@@ -1,0 +1,122 @@
+{
+  "groups": [
+    {
+      "host": "context",
+      "anchor": "headphones/choose",
+      "preview": "choose",
+      "destination": "Headphones \u203a Play this sentence",
+      "items": [
+        {
+          "id": "choose_0",
+          "label": "Select paired headphones",
+          "source": "forks/audiobook.koplugin/btui.lua:551"
+        },
+        {
+          "id": "choose_1",
+          "label": "Select discovered device and pair",
+          "source": "forks/audiobook.koplugin/btui.lua:551"
+        },
+        {
+          "id": "choose_2",
+          "label": "Scan for headphones",
+          "source": "forks/audiobook.koplugin/btui.lua:551"
+        },
+        {
+          "id": "choose_3",
+          "label": "Close and cancel queued sentence",
+          "source": "forks/audiobook.koplugin/btui.lua:551"
+        }
+      ]
+    },
+    {
+      "host": "context",
+      "anchor": "headphones/connecting",
+      "preview": "connecting",
+      "destination": "Headphones \u203a Connection in progress",
+      "items": [
+        {
+          "id": "connecting_0",
+          "label": "Wait for selected stereo route",
+          "source": "forks/audiobook.koplugin/main.lua:1816"
+        },
+        {
+          "id": "connecting_1",
+          "label": "Cancel request and queued playback",
+          "source": "forks/audiobook.koplugin/main.lua:1816"
+        }
+      ]
+    },
+    {
+      "host": "context",
+      "anchor": "headphones/failed",
+      "preview": "failed",
+      "destination": "Headphones \u203a Stereo unavailable",
+      "items": [
+        {
+          "id": "failed_0",
+          "label": "Retry the selected headphones",
+          "source": "forks/audiobook.koplugin/btmanager.lua:1643"
+        },
+        {
+          "id": "failed_1",
+          "label": "Choose another pair",
+          "source": "forks/audiobook.koplugin/btmanager.lua:1643"
+        },
+        {
+          "id": "failed_2",
+          "label": "Cancel queued playback",
+          "source": "forks/audiobook.koplugin/btmanager.lua:1643"
+        }
+      ]
+    },
+    {
+      "host": "context",
+      "anchor": "headphones/empty",
+      "preview": "empty",
+      "destination": "Headphones \u203a No known devices",
+      "items": [
+        {
+          "id": "empty_0",
+          "label": "Scan for headphones",
+          "source": "forks/audiobook.koplugin/btui.lua:583"
+        },
+        {
+          "id": "empty_1",
+          "label": "Close picker",
+          "source": "forks/audiobook.koplugin/btui.lua:583"
+        }
+      ]
+    },
+    {
+      "host": "context",
+      "anchor": "headphones/manual",
+      "preview": "manual",
+      "destination": "Headphones \u203a Manual playback entry",
+      "items": [
+        {
+          "id": "manual_0",
+          "label": "Connect selected headphones",
+          "source": "forks/audiobook.koplugin/btui.lua:551"
+        },
+        {
+          "id": "manual_1",
+          "label": "Return to reader and press Play",
+          "source": "forks/audiobook.koplugin/btui.lua:551"
+        }
+      ]
+    },
+    {
+      "host": "context",
+      "anchor": "headphones/power",
+      "preview": "power",
+      "destination": "Headphones \u203a Bluetooth unavailable",
+      "items": [
+        {
+          "id": "power_0",
+          "label": "Close and return to reader",
+          "source": "forks/audiobook.koplugin/main.lua:1875"
+        }
+      ]
+    }
+  ]
+}

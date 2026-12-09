@@ -1,0 +1,676 @@
+[
+  {
+    "key": "rotation_mode",
+    "format": "EPUB",
+    "choices": [
+      "90° counterclockwise",
+      "Upright (0°)",
+      "90° clockwise",
+      "Upside down (180°)"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "visible_pages",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details. Available in page mode."
+  },
+  {
+    "key": "h_page_margins",
+    "format": "EPUB",
+    "choices": [
+      "5 / 5",
+      "10 / 10",
+      "15 / 15",
+      "20 / 20",
+      "30 / 30",
+      "50 / 50",
+      "70 / 70",
+      "100 / 100",
+      "140 / 140"
+    ],
+    "note": "Presets follow the device defaults. Left 0–140, step 1, hold step 5. Right 0–140, step 1, hold step 5. Hold the setting label for its native value details."
+  },
+  {
+    "key": "sync_t_b_page_margins",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "t_page_margin",
+    "format": "EPUB",
+    "choices": [
+      "5",
+      "10",
+      "15",
+      "20",
+      "30",
+      "50",
+      "70",
+      "100",
+      "140"
+    ],
+    "note": "Presets follow the device defaults. Top 0–140, step 1, hold step 5. Bottom 0–140, step 1, hold step 5. Hold the setting label for its native value details."
+  },
+  {
+    "key": "b_page_margin",
+    "format": "EPUB",
+    "choices": [
+      "5",
+      "10",
+      "15",
+      "20",
+      "30",
+      "50",
+      "70",
+      "100",
+      "140"
+    ],
+    "note": "Presets follow the device defaults. Top 0–140, step 1, hold step 5. Bottom 0–140, step 1, hold step 5. Hold the setting label for its native value details."
+  },
+  {
+    "key": "view_mode",
+    "format": "EPUB",
+    "choices": [
+      "page",
+      "continuous"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "block_rendering_mode",
+    "format": "EPUB",
+    "choices": [
+      "legacy",
+      "flat",
+      "book",
+      "web"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "render_dpi",
+    "format": "EPUB",
+    "choices": [
+      "Off",
+      "48 dpi",
+      "96 dpi (1:1)",
+      "167 dpi",
+      "212 dpi",
+      "300 dpi"
+    ],
+    "note": "Custom, hold step 20. Hold the setting label for its native value details."
+  },
+  {
+    "key": "line_spacing",
+    "format": "EPUB",
+    "choices": [
+      "70%",
+      "75%",
+      "80%",
+      "85%",
+      "90%",
+      "95%",
+      "100%",
+      "105%",
+      "110%",
+      "115%",
+      "120%",
+      "125%",
+      "130%"
+    ],
+    "note": "Presets follow the device defaults. Custom 50–200, step 1, hold step 5. Hold the setting label for its native value details."
+  },
+  {
+    "key": "font_size",
+    "format": "EPUB",
+    "choices": [
+      "12",
+      "16",
+      "20",
+      "22",
+      "24",
+      "26",
+      "28",
+      "30",
+      "34",
+      "38",
+      "44"
+    ],
+    "note": "Size presets follow the configured defaults."
+  },
+  {
+    "key": "font_fine_tune",
+    "format": "EPUB",
+    "choices": [
+      "Decrease",
+      "Increase"
+    ],
+    "note": "Custom 12–255, step 0.5, hold step 4. Hold the setting label for its native value details. Adjust by 0.5 per tap."
+  },
+  {
+    "key": "word_spacing",
+    "format": "EPUB",
+    "choices": [
+      "small",
+      "medium",
+      "large"
+    ],
+    "note": "Scaling 10–500, step 1, hold step 10. Reduction 25–100, step 1, hold step 10. Hold the setting label for its native value details."
+  },
+  {
+    "key": "word_expansion",
+    "format": "EPUB",
+    "choices": [
+      "none",
+      "some",
+      "more"
+    ],
+    "note": "Custom 0–20, step 1, hold step 4. Hold the setting label for its native value details."
+  },
+  {
+    "key": "cjk_width_scaling",
+    "format": "EPUB",
+    "choices": [
+      "Custom CJK width scaling"
+    ],
+    "note": "Custom 100–150, step 1, hold step 5. Reached through Word expansion → CJK scaling."
+  },
+  {
+    "key": "font_gamma",
+    "format": "EPUB",
+    "choices": [
+      "0.8",
+      "1.0",
+      "1.45",
+      "1.90",
+      "2.50",
+      "4.0",
+      "8.0",
+      "15.0"
+    ],
+    "note": "Custom contrast uses the native nonlinear gamma table from 0.3 to 15. Hold the setting label for its native value details."
+  },
+  {
+    "key": "font_base_weight",
+    "format": "EPUB",
+    "choices": [
+      "-1",
+      "-½",
+      "0",
+      "+½",
+      "+1",
+      "+1½",
+      "+3"
+    ],
+    "note": "Custom -3–5.5, step 0.25, hold step 1. Hold the setting label for its native value details."
+  },
+  {
+    "key": "font_hinting",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "native",
+      "auto"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "font_kerning",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "fast",
+      "good",
+      "best"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "status_line",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "embedded_css",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "embedded_fonts",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "smooth_scaling",
+    "format": "EPUB",
+    "choices": [
+      "fast",
+      "best"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "nightmode_images",
+    "format": "EPUB",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "rotation_mode",
+    "format": "PDF",
+    "choices": [
+      "90° counterclockwise",
+      "Upright (0°)",
+      "90° clockwise",
+      "Upside down (180°)"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "trim_page",
+    "format": "PDF",
+    "choices": [
+      "none",
+      "auto",
+      "semi-auto",
+      "manual"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "page_margin",
+    "format": "PDF",
+    "choices": [
+      "0.05",
+      "0.10",
+      "0.25",
+      "0.40",
+      "0.55",
+      "0.70",
+      "0.85",
+      "1.00"
+    ],
+    "note": "Custom 0–1.50, step 0.01, hold step 0.10. Hold the setting label for its native value details."
+  },
+  {
+    "key": "auto_straighten",
+    "format": "PDF",
+    "choices": [
+      "0°",
+      "5°",
+      "10°",
+      "15°",
+      "25°"
+    ],
+    "note": "Custom value editor available. Hold the setting label for its native value details."
+  },
+  {
+    "key": "zoom_overlap_h",
+    "format": "PDF",
+    "choices": [
+      "0",
+      "12",
+      "24",
+      "36",
+      "48",
+      "60",
+      "72",
+      "84"
+    ],
+    "note": "Custom value editor available. Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "zoom_overlap_v",
+    "format": "PDF",
+    "choices": [
+      "0",
+      "12",
+      "24",
+      "36",
+      "48",
+      "60",
+      "72",
+      "84"
+    ],
+    "note": "Custom value editor available. Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "zoom_mode_type",
+    "format": "PDF",
+    "choices": [
+      "full",
+      "width",
+      "height"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "zoom_range_number",
+    "format": "PDF",
+    "choices": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "note": "Custom 0.1–8, step 0.1, hold step 1. Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "zoom_factor",
+    "format": "PDF",
+    "choices": [
+      "0.7",
+      "1",
+      "1.5",
+      "2",
+      "3",
+      "5",
+      "10",
+      "20"
+    ],
+    "note": "Custom 0.1–20, step 0.1, hold step 1. Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "zoom_mode_genus",
+    "format": "PDF",
+    "choices": [
+      "page",
+      "content",
+      "columns",
+      "rows",
+      "manual"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "zoom_direction",
+    "format": "PDF",
+    "choices": [
+      "Left to Right, Top to Bottom",
+      "Top to Bottom, Left to Right",
+      "Left to Right, Bottom to Top",
+      "Bottom to Top, Left to Right",
+      "Bottom to Top, Right to Left",
+      "Right to Left, Bottom to Top",
+      "Top to Bottom, Right to Left",
+      "Right to Left, Top to Bottom"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow off."
+  },
+  {
+    "key": "page_scroll",
+    "format": "PDF",
+    "choices": [
+      "page",
+      "continuous"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "page_gap_height",
+    "format": "PDF",
+    "choices": [
+      "0",
+      "2",
+      "4",
+      "8",
+      "16",
+      "32",
+      "64"
+    ],
+    "note": "Custom 0–256, step 1, hold step 10. Hold the setting label for its native value details."
+  },
+  {
+    "key": "line_spacing",
+    "format": "PDF",
+    "choices": [
+      "small",
+      "medium",
+      "large"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "justification",
+    "format": "PDF",
+    "choices": [
+      "auto",
+      "left",
+      "center",
+      "right",
+      "justify"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "font_size",
+    "format": "PDF",
+    "choices": [
+      "0.2",
+      "0.4",
+      "0.5",
+      "0.6",
+      "0.7",
+      "0.8",
+      "0.9",
+      "1.0",
+      "1.1",
+      "1.3",
+      "1.6",
+      "2.0"
+    ],
+    "note": "Font scaling factors apply in reflow mode. Available with reflow on."
+  },
+  {
+    "key": "font_fine_tune",
+    "format": "PDF",
+    "choices": [
+      "Decrease",
+      "Increase"
+    ],
+    "note": "Hold the setting label for its native value details. Adjust by 0.05 per tap. Available with reflow on."
+  },
+  {
+    "key": "word_spacing",
+    "format": "PDF",
+    "choices": [
+      "small",
+      "auto",
+      "large"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "text_wrap",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "contrast",
+    "format": "PDF",
+    "choices": [
+      "0.8",
+      "1.0",
+      "1.5",
+      "2.0",
+      "4.0",
+      "6.0",
+      "10.0",
+      "50.0"
+    ],
+    "note": "Custom 0.8–50, step 0.1, hold step 1. Hold the setting label for its native value details."
+  },
+  {
+    "key": "saturation",
+    "format": "PDF",
+    "choices": [
+      "0.2",
+      "0.5",
+      "1.0",
+      "1.2",
+      "1.4",
+      "1.6",
+      "1.8",
+      "2.0"
+    ],
+    "note": "Custom 0.2–2.0, step 0.1, hold step 0.2. Hold the setting label for its native value details."
+  },
+  {
+    "key": "white_threshold",
+    "format": "PDF",
+    "choices": [
+      "255",
+      "224",
+      "192",
+      "160",
+      "128",
+      "96",
+      "64",
+      "32"
+    ],
+    "note": "Custom 0–255, step 1, hold step 5. Hold the setting label for its native value details."
+  },
+  {
+    "key": "page_opt",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "background_cleanup",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "hw_dithering",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "sw_dithering",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "quality",
+    "format": "PDF",
+    "choices": [
+      "Low",
+      "Default",
+      "High"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "doc_language",
+    "format": "PDF",
+    "choices": [
+      "Installed OCR languages"
+    ],
+    "note": "Hold the setting label for its native value details. No OCR languages appears when training data is absent."
+  },
+  {
+    "key": "forced_ocr",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "writing_direction",
+    "format": "PDF",
+    "choices": [
+      "LTR",
+      "RTL",
+      "TBRTL"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "defect_size",
+    "format": "PDF",
+    "choices": [
+      "small",
+      "medium",
+      "large"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "detect_indent",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  },
+  {
+    "key": "nightmode_document",
+    "format": "PDF",
+    "choices": [
+      "off",
+      "on"
+    ],
+    "note": "Hold the setting label for its native value details."
+  },
+  {
+    "key": "max_columns",
+    "format": "PDF",
+    "choices": [
+      "1",
+      "2",
+      "3"
+    ],
+    "note": "Hold the setting label for its native value details. Available with reflow on."
+  }
+]

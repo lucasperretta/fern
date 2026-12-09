@@ -1,0 +1,366 @@
+diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
+new file mode 100644
+index 0000000..75c3c2d
+--- /dev/null
++++ b/StorytellerBookSync.lua
+@@ -0,0 +1,232 @@
++-- Check the server bookmark before writing from book open/close.
++local Api = require("StorytellerApi")
++local BookLink = require("StorytellerBookLink")
++local ButtonDialog = require("ui/widget/buttondialog")
++local InfoMessage = require("ui/widget/infomessage")
++local Locator = require("LocatorHelper")
++local NetworkMgr = require("ui/network/manager")
++local UIManager = require("ui/uimanager")
++local logger = require("logger")
++local socket = require("socket")
++local T = require("ffi/util").template
++local _ = require("gettext")
++
++local BookSync = {}
++BookSync.__index = BookSync
++
++function BookSync:new(plugin)
++    return setmetatable({
++        plugin = plugin,
++        active = plugin.settings.sync_on_book_boundaries ~= false,
++    }, self)
++end
++
++local function showNotice(message)
++    UIManager:show(InfoMessage:new{ text = message, timeout = 3 })
++end
++
++local function describe(locator)
++    local percent = locator.locations and locator.locations.totalProgression
++    return type(percent) == "number" and string.format("%.1f%%", percent * 100) or _("Unknown")
++end
++
++function BookSync:localPosition()
++    local plugin = self.plugin
++    if not plugin.ui.document then return nil end
++    return Locator.buildCurrentLocator(plugin.ui, plugin._epub_spine, plugin._epub_spine_meta)
++end
++
++-- Use a server read timestamp for the write. The server can reject a write if
++-- another client recorded a newer position after our read began.
++local function validLocator(locator)
++    if type(locator) ~= "table" or type(locator.href) ~= "string"
++            or type(locator.locations) ~= "table" then
++        return false
++    end
++    local locations = locator.locations
++    local fragments = locations.fragments
++    return (fragments == nil or (type(fragments) == "table"
++            and (fragments[1] == nil or type(fragments[1]) == "string")))
++        and (locations.totalProgression == nil or type(locations.totalProgression) == "number")
++end
++
++function BookSync:readRemote(uuid)
++    local settings = self.plugin.settings
++    local checked_at = math.floor(socket.gettime() * 1000)
++    local ok, data, code = Api:getPosition(settings.server_url, settings.auth_token, uuid)
++    if ok and type(data) == "table" and validLocator(data.locator) then
++        return { locator = data.locator, timestamp = data.timestamp, checked_at = checked_at }
++    elseif code == 404 then
++        return { checked_at = checked_at }
++    end
++    logger.warn("Storyteller book sync: could not check the server bookmark", code)
++end
++
++local function unchanged(previous, current)
++    return previous and current and previous.timestamp == current.timestamp
++        and ((not previous.locator and not current.locator)
++            or Locator.locatorsEqual(previous.locator, current.locator))
++end
++
++function BookSync:writeLocal(uuid, position, observed)
++    local settings = self.plugin.settings
++    local ok, _, code = Api:updatePosition(
++        settings.server_url, settings.auth_token, uuid, position, observed.checked_at)
++    if not ok then
++        logger.warn("Storyteller book sync: bookmark not updated", code)
++    end
++    return ok
++end
++
++function BookSync:context()
++    local plugin = self.plugin
++    if not self.active or not plugin:isLoggedIn() or not NetworkMgr:isConnected()
++            or not plugin.ui.document then
++        return
++    end
++    local local_position = self:localPosition()
++    if not local_position then return end
++    local uuid
++    BookLink.resolveBookUuid(plugin, function(resolved) uuid = resolved end)
++    if uuid then return uuid, local_position end
++end
++
++function BookSync:compare(show_errors)
++    if self.closed or self.dialog then return end
++    local plugin_settings = self.plugin.settings
++    local uuid, local_position = self:context()
++    self.waiting_for_wifi = self.active and self.plugin:isLoggedIn() and not NetworkMgr:isConnected()
++    local remote = uuid and self:readRemote(uuid)
++    if not remote then
++        if show_errors then showNotice(_("Could not check Storyteller. Check Wi-Fi and the book link.")) end
++        return
++    end
++
++    self.waiting_for_wifi = nil
++    self.session = {
++        uuid = uuid,
++        position = local_position,
++        server_url = plugin_settings.server_url,
++        token = plugin_settings.auth_token,
++    }
++    if not remote.locator then
++        self.session.remote = remote
++        if show_errors then showNotice(_("No bookmark on Storyteller yet.")) end
++        return
++    end
++
++    local plugin = self.plugin
++    local ui = plugin.ui
++    local xpath = Locator.createXPathFromLocator(remote.locator, plugin._epub_spine_map)
++    local function matchesScreen()
++        if Locator.locatorsEqual(self:localPosition(), remote.locator) then return true end
++        if xpath and ui.document:isXPointerInDocument(xpath) then
++            return ui.document:isXPointerInCurrentPage(xpath)
++        end
++        local page = Locator.getPageFromLocator(remote.locator, ui, plugin._epub_spine, plugin._epub_spine_map)
++        return page ~= nil and page == ui.document:getCurrentPage()
++    end
++
++    if matchesScreen() then
++        self.session.remote = remote
++        if show_errors then showNotice(_("Already in sync.")) end
++        return
++    end
++
++    local session = self.session
++    local function currentContext()
++        return not self.closed and self.session == session
++            and plugin.settings.server_url == session.server_url
++            and plugin.settings.auth_token == session.token
++            and ui.document and ui.doc_settings:readSetting("storyteller_book_uuid") == uuid
++    end
++    local function closeDialog()
++        self:dismiss()
++    end
++
++    self.dialog = ButtonDialog:new{
++        title = T(_("Choose a reading position\nKobo: %1   Storyteller: %2"),
++            describe(local_position), describe(remote.locator)),
++        dismissable = false,
++        buttons = {
++            {
++                {
++                    text = _("Keep Kobo"),
++                    callback = function()
++                        closeDialog()
++                        if not currentContext() then return end
++                        -- Check again after the user has had time to decide.
++                        local latest = self:readRemote(uuid)
++                        if not unchanged(remote, latest) then
++                            if latest then self:compare(true)
++                            else showNotice(_("Could not check Storyteller. Both positions were kept.")) end
++                            return
++                        end
++                        if self:writeLocal(uuid, local_position, latest) then
++                            local saved = self:readRemote(uuid)
++                            if saved and saved.timestamp == latest.checked_at
++                                    and Locator.locatorsEqual(saved.locator, local_position) then
++                                self.session.remote = saved
++                            end
++                            showNotice(_("Kobo position saved to Storyteller."))
++                        else
++                            showNotice(_("Could not save the Kobo position. Both positions were kept."))
++                        end
++                    end,
++                },
++                {
++                    text = _("Use Storyteller"),
++                    callback = function()
++                        closeDialog()
++                        if not currentContext() then return end
++                        plugin.engine:syncToRemoteLocator(remote.locator, xpath)
++                        if matchesScreen() then
++                            self.session.position = self:localPosition() or local_position
++                            self.session.remote = remote
++                        end
++                    end,
++                },
++            },
++            {
++                {
++                    text = _("Decide later"),
++                    callback = closeDialog,
++                },
++            },
++        },
++    }
++    UIManager:show(self.dialog)
++end
++
++function BookSync:dismiss()
++    if self.dialog then UIManager:close(self.dialog) end
++    self.dialog = nil
++end
++
++function BookSync:open()
++    UIManager:nextTick(function()
++        self:compare(false)
++    end)
++end
++
++function BookSync:close()
++    self.closed = true
++    self:dismiss()
++    local session = self.session
++    self.session = nil
++    local settings = self.plugin.settings
++    if not session or not session.remote or settings.server_url ~= session.server_url
++            or settings.auth_token ~= session.token then return end
++
++    local uuid, local_position = self:context()
++    if uuid ~= session.uuid or Locator.locatorsEqual(local_position, session.position) then return end
++
++    local remote = self:readRemote(uuid)
++    if not unchanged(session.remote, remote) then
++        -- CloseDocument runs during teardown. The next open will offer both positions.
++        return
++    end
++    self:writeLocal(uuid, local_position, remote)
++end
++
++return BookSync
+diff --git a/main.lua b/main.lua
+index 6c2c3cd..2202f6e 100644
+--- a/main.lua
++++ b/main.lua
+@@ -20,6 +20,7 @@ local T = require("ffi/util").template
+ local LocatorHelper = require("LocatorHelper")
+ local StorytellerAuth = require("StorytellerAuth")
+ local StorytellerBookLink = require("StorytellerBookLink")
++local StorytellerBookSync = require("StorytellerBookSync")
+ local StorytellerSyncEngine = require("StorytellerSyncEngine")
+ 
+ local StorytellerSync = WidgetContainer:extend{
+@@ -58,6 +59,7 @@ StorytellerSync.default_settings = {
+ 
+ function StorytellerSync:init()
+     self.settings = G_reader_settings:readSetting("storyteller_sync", self.default_settings)
++    self.book_sync = StorytellerBookSync:new(self)
+     self.engine = StorytellerSyncEngine:new(self)
+     self.engine:init()
+     self.ui.menu:registerToMainMenu(self)
+@@ -114,8 +116,17 @@ function StorytellerSync:getSubMenuItems()
+             end,
+             separator = true,
+         },
++        {
++            text = _("Sync on open and close"),
++            checked_func = function() return self.settings.sync_on_book_boundaries ~= false end,
++            callback = function()
++                self.settings.sync_on_book_boundaries = self.settings.sync_on_book_boundaries == false
++                UIManager:show(InfoMessage:new{ text = _("Reopen the book to apply this setting."), timeout = 3 })
++            end,
++        },
+         {
+             text = _("Automatically sync"),
++            enabled_func = function() return not self.book_sync.active end,
+             checked_func = function() return self.settings.auto_sync end,
+             callback = function()
+                 self.settings.auto_sync = not self.settings.auto_sync
+@@ -131,7 +142,7 @@ function StorytellerSync:getSubMenuItems()
+                     return _("Sync every # pages (disabled)")
+                 end
+             end,
+-            enabled_func = function() return self.settings.auto_sync end,
++            enabled_func = function() return not self.book_sync.active and self.settings.auto_sync end,
+             keep_menu_open = true,
+             callback = function(touchmenu_instance)
+                 local SpinWidget = require("ui/widget/spinwidget")
+@@ -238,7 +249,9 @@ end
+ -- ────────────────────────────────────────────────────────────
+ 
+ function StorytellerSync:sync()
+-    if self.engine then
++    if self.book_sync.active then
++        self.book_sync:compare(true)
++    elseif self.engine then
+         self.engine:syncFull(true, true)
+     end
+ end
+@@ -267,7 +280,7 @@ function StorytellerSync:onReaderReady()
+ 
+     self:registerEvents()
+ 
+-    if self:isLoggedIn() then
++    if not self.book_sync.active and self:isLoggedIn() then
+         StorytellerBookLink.resolveBookUuid(self, function(uuid)
+             if uuid then
+                 logger.info("StorytellerSync: Book auto-linked:", uuid)
+@@ -292,7 +305,9 @@ function StorytellerSync:onReaderReady()
+         end
+     end
+ 
+-    if self.engine then
++    if self.book_sync.active then
++        self.book_sync:open()
++    elseif self.engine then
+         self.engine:handleReaderReady()
+     end
+ end
+@@ -308,7 +323,10 @@ function StorytellerSync:_onCloseDocument()
+     self.onResume = nil
+     self.onSuspend = nil
+ 
+-    if self.engine then
++    if self.book_sync.active then
++        local ok = pcall(self.book_sync.close, self.book_sync)
++        if not ok then logger.warn("Storyteller book sync: close check failed") end
++    elseif self.engine then
+         self.engine:handleCloseDocument()
+     end
+ end
+@@ -329,28 +347,31 @@ end
+ 
+ function StorytellerSync:_onNetworkConnected()
+     logger.dbg("StorytellerSync: onNetworkConnected")
+-    if self.engine then
++    if self.book_sync.active then
++        if self.book_sync.waiting_for_wifi then self.book_sync:open() end
++    elseif self.engine then
+         self.engine:handleNetworkConnected()
+     end
+ end
+ 
+ function StorytellerSync:registerEvents()
+-    if self.settings.auto_sync then
+-        self.onCloseDocument = self._onCloseDocument
++    local boundary_sync = self.book_sync.active
++    self.onCloseDocument = (boundary_sync or self.settings.auto_sync) and self._onCloseDocument or nil
++    self.onNetworkConnected = (boundary_sync or self.settings.auto_sync) and self._onNetworkConnected or nil
++    if self.settings.auto_sync and not boundary_sync then
+         self.onPageUpdate = self._onPageUpdate
+         self.onResume = self._onResume
+         self.onSuspend = self._onSuspend
+-        self.onNetworkConnected = self._onNetworkConnected
+     else
+-        self.onCloseDocument = nil
+         self.onPageUpdate = nil
+         self.onResume = nil
+         self.onSuspend = nil
+-        self.onNetworkConnected = nil
+     end
+ end
+ 
+ function StorytellerSync:onCloseWidget()
++    self.book_sync.closed = true
++    self.book_sync:dismiss()
+     if self.engine then
+         self.engine:cleanup()
+     end

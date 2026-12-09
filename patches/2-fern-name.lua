@@ -1,0 +1,68 @@
+--[[
+Shows the Fern name inside the app.
+
+Fern is a fork of KOReader: the file browser title and the About dialog carry
+the Fern name, and About keeps KOReader's credit, version, license notice and
+address. Only what the reader sees changes: paths, settings files and module
+names stay KOReader's.
+]]
+local BD = require("ui/bidi")
+local Device = require("device")
+local InfoMessage = require("ui/widget/infomessage")
+local UIManager = require("ui/uimanager")
+local Version = require("version")
+local _ = require("gettext")
+local T = require("ffi/util").template
+local Screen = Device.screen
+
+local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+
+local M = { name = "Fern", logo = patch_dir .. "kobo-menu-icons/fern.svg" }
+
+-- The stock file browser title ("KOReader").
+require("apps/filemanager/filemanager").title = M.name
+
+function M.aboutText()
+    return T(_("%1\n\nA reading app for Kobo e-readers.\n\nBased on KOReader %2.\n\nLicensed under Affero GPL v3. All dependencies are free software.\n\nhttp://koreader.rocks"),
+        M.name, BD.ltr(Version:getCurrentRevision()))
+end
+
+-- The frond (docs/brand), drawn where the stock dialog shows KOReader's icon.
+-- It sits in kobo-menu-icons/, which ships as a whole folder.
+-- The dialog frees the image when it closes, so it is rendered per use. The
+-- frond's thin strokes need twice the stock icon's size to read as a logo.
+function M.aboutLogo()
+    local size = Screen:scaleBySize(2 * (DGENERIC_ICON_SIZE or 40))
+    local ok, image = pcall(function()
+        return require("ui/renderimage"):renderSVGImageFile(M.logo, size, size)
+    end)
+    if ok and image then return image, size end
+end
+
+function M.showAbout()
+    local image, size = M.aboutLogo()
+    UIManager:show(InfoMessage:new{
+        text = M.aboutText(),
+        icon = "koreader", -- when the frond cannot be drawn
+        image = image, image_width = size, image_height = size,
+        alpha = true,
+    })
+end
+
+-- Both menus build their About item afresh (common_info_menu_table is loaded
+-- with dofile per menu), so the item is renamed where each menu is set up.
+function M.patchMenu(Menu)
+    local setUpdateItemTable = Menu.setUpdateItemTable
+    function Menu:setUpdateItemTable(...)
+        local result = setUpdateItemTable(self, ...)
+        local about = self.menu_items and self.menu_items.about
+        if about then about.callback = M.showAbout end
+        return result
+    end
+end
+
+M.patchMenu(require("apps/filemanager/filemanagermenu"))
+M.patchMenu(require("apps/reader/modules/readermenu"))
+
+package.loaded.kobo_fern_name = M
+return M

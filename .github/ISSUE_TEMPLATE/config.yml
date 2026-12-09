@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Install help and questions
+    url: https://github.com/lucasperretta/fern/discussions
+    about: Ask how to install or use Fern. Issues are for bugs and feature requests.
+  - name: KOReader bugs
+    url: https://github.com/koreader/koreader/issues
+    about: If it also happens in stock KOReader without Fern's patches, report it to KOReader.
+  - name: Safety and rollback
+    url: https://github.com/lucasperretta/fern/blob/main/SAFETY.md
+    about: What an install touches, and how to undo it.

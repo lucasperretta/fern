@@ -1,0 +1,15 @@
+# Once a month, GitHub's Dependabot opens one pull request that updates the
+# pinned actions used by Fern's workflows. It runs on GitHub only.
+# The public repo is generated from the private one, so a merged update must
+# also be made in release/public/ there (see AGENTS.md, Publishing).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

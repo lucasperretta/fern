@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+probe_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+triple=arm-kobov5-linux-gnueabihf
+xtools="$probe_dir/stock/x-tools/$triple"
+libcroot="$xtools/$triple/sysroot"
+ndktools=${KOBO_LLVM_BIN:?Set KOBO_LLVM_BIN to the native Mac LLVM binary directory}
+exec "$ndktools/clang++" --target=arm-linux-gnueabihf --sysroot="$libcroot" --gcc-install-dir="$xtools/lib/gcc/$triple/14.2.0" -stdlib=libstdc++ --unwindlib=libgcc --rtlib=libgcc -isystem "$xtools/$triple/include/c++/14.2.0" -isystem "$xtools/$triple/include/c++/14.2.0/$triple" -isystem "$xtools/$triple/include/c++/14.2.0/backward" -L"$xtools/$triple/lib" -L"$xtools/lib/gcc/$triple/14.2.0" -march=armv7-a -mtune=cortex-a53 -mfpu=neon -mthumb -mfloat-abi=hard -fuse-ld=lld "$@"

@@ -1,0 +1,40 @@
+--- a/nickel.sh
++++ b/nickel.sh
+@@ -33,6 +33,7 @@
+     export PRODUCT
+     echo "Starting boot animation..."
+     animator.sh /etc/images/"${PRODUCT}"-on-*.raw.gz &
++    return_animator_pid=$!
+ fi
+ 
+ if [ -e "/etc/init.d/on-animator.sh" ]; then
+@@ -160,6 +161,29 @@
+     /etc/init.d/z-nickel-hardware-status
+     sync
+     /etc/rc.local
++elif [ "${PRODUCT}" = "monzaKobo" ] && [ -x /usr/libexec/nickel/udev-sync.sh ] &&
++    [ "$(cut -d, -f3 /mnt/onboard/.kobo/version)" = "6.0.279225" ]; then
++    # Mirror the Home-session part of this firmware's rc.local. The session
++    # bus and audio services normally survive KOReader; reuse them.
++    unset LD_LIBRARY_PATH QT_GSTREAMER_PLAYBIN_AUDIOSINK QT_GSTREAMER_PLAYBIN_AUDIOSINK_DEVICE_PARAMETER
++    CPU_CORES=$(nproc)
++    export CPU_CORES
++    . /usr/libexec/platform/nickel-env.sh
++    export QT_USE_SYSTEM_LINE_METRICS=1 RUST_BACKTRACE=1
++
++    if [ -n "${return_animator_pid}" ]; then
++        kill "${return_animator_pid}" 2>/dev/null
++        wait "${return_animator_pid}" 2>/dev/null
++    fi
++    sync
++    pidof pulseaudio >/dev/null || pulseaudio --system --daemonize --disallow-exit
++    pidof speech-dispatcher >/dev/null || speech-dispatcher --run-daemon
++    /usr/local/Kobo/hindenburg &
++    /usr/local/Kobo/memorylogger &
++    # Keep the inherited output; the previous Home session can still own its log.
++    /usr/local/Kobo/nickel -platform kobo &
++    /usr/libexec/nickel/udev-sync.sh &
++    echo "Libra Colour: requested normal firmware 6 Home startup" >>/mnt/onboard/.adds/koreader/crash.log
+ else
+     # Recreate Nickel's FIFO ourselves, like rcS does, because udev *will* write to it!
+     # Plus, we actually *do* want the stuff udev writes in there to be processed by Nickel, anyway.

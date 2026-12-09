@@ -1,0 +1,82 @@
+name: Lint
+
+# Cheap syntax checks that need no secrets, no device and no KOReader tree:
+# every Lua, Python, shell and JSON file outside forks/ must parse, and the
+# shell scripts must have no shellcheck errors (warnings and style are not checked).
+# The test suite is tests.yml; locally, tests/run-host.sh (docs/development.md).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    name: Syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install LuaJIT
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+
+      - name: Lua parses
+        run: |
+          status=0
+          while IFS= read -r -d '' file; do
+            FILE="$file" luajit -e 'local f, e = loadfile(os.getenv("FILE")) if not f then io.stderr:write(e, "\n") os.exit(1) end' || status=1
+          done < <(git ls-files -z -- '*.lua' ':!forks/')
+          exit $status
+
+      - name: Python parses
+        run: |
+          git ls-files -z -- '*.py' ':!forks/' | xargs -0 python3 -c '
+          import ast, sys
+          bad = 0
+          for name in sys.argv[1:]:
+              try:
+                  ast.parse(open(name, "rb").read(), name)
+              except SyntaxError as error:
+                  print(f"{name}:{error.lineno}: {error.msg}", file=sys.stderr)
+                  bad = 1
+          sys.exit(bad)
+          '
+
+      - name: Shell scripts parse
+        run: |
+          status=0
+          while IFS= read -r -d '' file; do
+            if [[ $(head -n 1 "$file") == *bash* ]]; then bash -n "$file" || status=1
+            else sh -n "$file" || status=1; fi
+          done < <(git ls-files -z -- '*.sh' ':!forks/')
+          exit $status
+
+      - name: Shell scripts pass shellcheck (errors only)
+        run: |
+          shellcheck --version | sed -n 2p
+          git ls-files -z -- '*.sh' ':!forks/' | xargs -0 --no-run-if-empty shellcheck --severity=error
+
+      - name: JSON parses
+        run: |
+          git ls-files -z -- '*.json' ':!forks/' | xargs -0 python3 -c '
+          import json, sys
+          bad = 0
+          for name in sys.argv[1:]:
+              try:
+                  json.load(open(name, encoding="utf-8"))
+              except ValueError as error:
+                  print(f"{name}: {error}", file=sys.stderr)
+                  bad = 1
+          sys.exit(bad)
+          '

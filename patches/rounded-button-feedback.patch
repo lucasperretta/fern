@@ -1,0 +1,61 @@
+diff --git a/patches/KoboPressFeedback.lua b/patches/KoboPressFeedback.lua
+--- a/patches/KoboPressFeedback.lua
++++ b/patches/KoboPressFeedback.lua
+@@ -1,12 +1,44 @@
++local BB = require("ffi/blitbuffer")
+ local UIManager = require("ui/uimanager")
+ 
+ local Press = {}
++local opacity = 0.24
+ 
+ -- Use a grayscale update and keep enough separation from white for e-ink.
+ function Press.paint(bb, x, y, w, h)
+-    bb:darkenRect(x, y, w, h, 0.24)
++    bb:darkenRect(x, y, w, h, opacity)
+ end
+ 
++function Press.paintFrame(bb, frame, x, y)
++    local w, h = frame.width or frame.dimen.w, frame.height or frame.dimen.h
++    local radius = frame.radius
++    if not radius or radius == 0 then
++        return Press.paint(bb, x, y, w, h)
++    end
++
++    -- Match FrameContainer's fill and border, including antialiased edges.
++    local mask = BB.new(w, h, BB.TYPE_BB8)
++    local inverse = bb:getInverse()
++    mask:setInverse(inverse)
++    mask:fill(BB.COLOR_BLACK)
++    local alpha = BB.Color8(0xFF * opacity)
++    local border, margin = frame.bordersize, frame.margin
++    if frame.background then
++        mask:paintRoundedRect(0, 0, w, h, alpha, radius + border)
++    end
++    if border > 0 then
++        mask:paintBorder(margin, margin, w - 2 * margin, h - 2 * margin, border, alpha, radius,
++            G_reader_settings:nilOrTrue("anti_alias_ui"))
++    end
++    -- The source supplies opacity values even when the destination is inverted.
++    if inverse == 1 then
++        mask:invertRect(0, 0, w, h)
++        mask:setInverse(0)
++    end
++    bb:colorblitFrom(mask, x, y, 0, 0, w, h, BB.COLOR_BLACK)
++    mask:free()
++end
++
+ function Press.cancel(widget)
+     local press = widget._button_press
+     if not press then return end
+diff --git a/patches/KoboPopup.lua b/patches/KoboPopup.lua
+--- a/patches/KoboPopup.lua
++++ b/patches/KoboPopup.lua
+@@ -112,7 +112,7 @@
+         bb:paintRoundedRect(x + inset + filled - math.floor(size / 2), ymid - math.floor(size / 2),
+             size, size, BB.COLOR_BLACK, math.floor(size / 2))
+     end
+-    if Press.isDown(self.owner, self) then Press.paint(bb, x, y, self.width, self.height) end
++    if Press.isDown(self.owner, self) then Press.paintFrame(bb, self[1], x, y) end
+ end
+ 
+ function Popup:u(units)

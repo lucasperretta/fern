@@ -1,0 +1,226 @@
+local root=assert(arg[1])
+local function class(base)
+    local t={}
+    t.__index=t
+    setmetatable(t,{__index=base})
+    function t:extend(o)
+        local c=class(self)
+        for k,v in pairs(o) do c[k]=v end
+        return c
+    end
+    function t:new(o)
+        o=setmetatable(o or {},self)
+        if o.init then o:init() end
+        return o
+    end
+    return t
+end
+local Widget=class()
+function Widget:free() self.freed=true end
+function Widget:paintTo(_,x,y) self.last_paint={x,y} end
+local Geom=class()
+function Geom:copy() return Geom:new{x=self.x,y=self.y,w=self.w,h=self.h} end
+function Geom:combine(b)
+    local x,y=math.min(self.x,b.x),math.min(self.y,b.y)
+    return Geom:new{x=x,y=y,w=math.max(self.x+self.w,b.x+b.w)-x,h=math.max(self.y+self.h,b.y+b.h)-y}
+end
+local dirty={}
+local UI={setDirty=function(_,obj,cb)
+    local m,r
+    if type(cb)=="function" then m,r=cb() else m=cb end
+    dirty[#dirty+1]={m,r,obj}
+end}
+local scheduled={}
+function UI:scheduleIn(_,fn) scheduled[#scheduled+1]=fn end
+function UI:unschedule(fn) for i=#scheduled,1,-1 do if scheduled[i]==fn then table.remove(scheduled,i) end end end
+local scale=1
+package.loaded["logger"]=setmetatable({}, {__index=function() return function() end end})
+package.loaded["device"]={screen={scaleBySize=function(_,n) return n*scale end}}
+package.loaded["ui/geometry"]=Geom
+package.loaded["ui/size"]={border={thin=1},padding={}}
+package.loaded["audiobook_gettext"]=function(s)return s end
+package.loaded["ffi/util"]={template=function(s)return s end}
+local BB
+if arg[2] then
+    -- Optional pixel-level test with KOReader's shipped Lua blitter on the Mac.
+    package.path = arg[2] .. "/?.lua;" .. package.path
+    BB = require("ffi/blitbuffer")
+else
+    local canvas = { getType=function()return 0 end, getInverse=function()return 0 end,
+        setInverse=function()end, blitFrom=function()end, free=function()end }
+    function canvas:addblitFrom(_, x, y, _, _, w, h, alpha)
+        self.blend={x,y,w,h,alpha}
+    end
+    BB = {COLOR_WHITE=255, new=function() return setmetatable({}, {__index=canvas}) end}
+end
+package.loaded["ffi/blitbuffer"] = BB
+package.loaded["ui/uimanager"]=UI
+table.insert(package.loaders,function(name)
+    if name:match("^ui/") then return function() return Widget end end
+end)
+local icon=dofile(root.."/miniicon.lua")
+local btn=icon("play_arrow",30,30,nil,true,BB.COLOR_WHITE,21)
+assert(btn[1].dimen.w==28 and btn[1][1].width==21)
+local initial=btn[1][1];btn:setSymbol("play_arrow");assert(btn[1][1]==initial)
+btn:setSymbol("pause");assert(btn[1][1]~=initial and initial.freed)
+assert(btn[1][1].file:match("/icons/lucide%-fine/pause%.svg$"))
+local f=assert(io.open(btn[1][1].file));assert(f:read("*a"):find("<svg"));f:close()
+local Player=dofile(root.."/audiobookplayer.lua")
+local opts,pauses,behind,focus={},0,{},0
+local p=setmetatable({width=600,height=800,dimen=Geom:new{x=0,y=756,w=600,h=44},visible=true,_minimized=true,
+    _mini_height=44,start_minimized=true,_tiny=false,is_playing=true,_corner_button=btn,
+    plugin={getSetting=function(_,k,default) return opts[k] or default end, setSetting=function(_,k,v) opts[k]=v end}, on_refocus=function()focus=focus+1 end,
+    on_play_pause=function()pauses=pauses+1 end,
+    _mini_play_pause=icon("pause",30,30),_mini_refocus=icon("expand_more",30,30),
+    _mini_bar=Widget:new{},_isEink=function()return true end,
+    _dispatchGestureBelow=function(_,e) behind[#behind+1]=e.args[1].ges;return true end,
+},Player)
+local function gesture(type,x,y)
+ return p:handleEvent{handler="onGesture",args={{ges=type,pos={x=x,y=y}}}}
+end
+assert(p:_miniCornerActionIcon()=="expand_more")
+p:_onMiniCornerAction()
+assert(p._tiny and opts.corner_audio_player and p.dimen.x==564 and p.dimen.y==764 and p.dimen.w==30 and p.alpha==0.4)
+assert(dirty[#dirty][2].w==600 and dirty[#dirty][2].h==44)
+local canvas=BB.new(600,800,BB.TYPE_BBRGB32)
+if arg[2] then
+    canvas:paintRectRGB32(0, 0, 600, 800, BB.ColorRGB32(100,150,200,255))
+    function btn:paintTo(bb,x,y)
+        self.last_paint={x,y}
+        bb:paintRect(x+1,y+1,1,1,BB.COLOR_BLACK)
+    end
+end
+p:paintTo(canvas,0,0)
+assert(btn.last_paint[1]==0 and btn.last_paint[2]==0 and not p._mini_bar.last_paint)
+if arg[2] then
+    local pixel=canvas:getPixel(565,765)
+    assert(pixel.r==60 and pixel.g==90 and pixel.b==120, "40% black over RGB background")
+    assert(canvas:getPixel(564,764).b==200 and canvas:getPixel(563,764).r==100, "preserve corners and outside pixels")
+else
+    assert(canvas.blend[1]==564 and canvas.blend[2]==764 and canvas.blend[5]==0.4)
+end
+opts.corner_player_opacity=100
+p:refreshCornerOpacity();p:paintTo(canvas,0,0)
+assert(p.alpha==1 and btn.last_paint[1]==564 and btn.last_paint[2]==764)
+opts.corner_player_opacity=40;p:refreshCornerOpacity()
+canvas:free()
+assert(gesture("tap",10,790) and pauses==0 and behind[1]=="tap")
+assert(gesture("double_tap",20,100) and pauses==0 and behind[2]=="double_tap")
+assert(gesture("tap",580,785) and pauses==1 and p._tiny)
+assert(gesture("double_tap",580,785) and pauses==2 and p._tiny)
+p:setPlaying(false)
+local glyph=dirty[#dirty][2]
+assert(btn.symbol=="play_arrow" and dirty[#dirty][1]=="ui" and p.alpha==0.4)
+assert(glyph.x==570 and glyph.y==770 and glyph.w==17 and glyph.h==17)
+p:setPlaying(true);assert(btn.symbol=="pause" and dirty[#dirty][2].h==glyph.h)
+local before_loading=#dirty
+p:setLoadingText("Loading")
+assert(btn.symbol=="hourglass" and #dirty==before_loading+1 and p.alpha==0.4)
+p:setLoadingText("Loading 2 / 8")
+assert(btn.symbol=="hourglass" and #dirty==before_loading+1, "Loading counts should not flash the corner")
+p:setLoadingText(nil)
+assert(btn.symbol=="pause" and #dirty==before_loading+2 and p.alpha==0.4)
+before_loading=#dirty
+p:setReturnHint(true);assert(p._return_hint_active and #dirty==before_loading)
+p:setReturnHint(false);assert(not p._return_hint_active and #dirty==before_loading)
+local n=#dirty;p:setPlaying(true);assert(#dirty==n)
+p.width,p.height=800,600;p:_applyMinimizedGeometry()
+assert(p.dimen.x==764 and p.dimen.y==564)
+assert(gesture("hold",779,579) and not p._tiny and opts.corner_audio_player==false and p.alpha==nil)
+assert(gesture("hold_pan",220,200) and #behind==2)
+assert(gesture("hold_release",220,200) and #behind==2 and not p._hold_on_bar)
+p:paintTo({},0,0); assert(p._mini_bar.last_paint[1]==0 and p._mini_bar.last_paint[2]==556)
+p._return_hint_active=true;assert(p:_miniCornerActionIcon()=="my_location");p:_onMiniCornerAction();assert(focus==1)
+-- The corner button stays at its original coordinates when seek controls are present.
+local back = icon("seek-back-15",29,28,nil,false,nil,21)
+local forward = icon("seek-forward-15",29,28,nil,false,nil,21)
+p._corner_seek = Widget:new{ { back, forward } }
+p._corner_seek_width, p._corner_seek_gap = 60, 4
+local jumps = {}
+p.on_skip_back = function(seconds) jumps[#jumps+1] = -seconds end
+p.on_skip_forward = function(seconds) jumps[#jumps+1] = seconds end
+p:_setTiny(true)
+assert(p.dimen.x==700 and p.dimen.w==94 and p:_cornerButtonX()==764 and p.alpha==0.4)
+opts.corner_skip_back = 30
+p:refreshCornerSkipIcons()
+assert(back.symbol=="seek-back-30" and forward.symbol=="seek-forward-15")
+for _, dir in ipairs{"back","forward"} do
+    for _, seconds in ipairs{15,30} do
+        local svg = assert(io.open(root.."/icons/lucide-fine/seek-"..dir.."-"..seconds..".svg"))
+        assert(svg:read("*a"):find("<path"))
+        svg:close()
+    end
+end
+assert(gesture("tap",710,580) and jumps[1]==-30)
+assert(gesture("double_tap",730,580) and jumps[2]==15 and #jumps==2)
+assert(gesture("tap",762,580) and #jumps==2 and #behind==3)
+assert(gesture("hold",710,580) and p._tiny)
+assert(gesture("hold_release",710,580) and not p._hold_on_bar)
+p:setLoadingText("Loading")
+assert(gesture("tap",710,580) and #jumps==2)
+p:setLoadingText(nil)
+assert(gesture("tap",779,579) and pauses==3)
+p:setPlaying(false)
+assert(dirty[#dirty][2].x==770 and dirty[#dirty][2].w==17)
+local combined=BB.new(800,600,BB.TYPE_BBRGB32)
+if arg[2] then combined:paintRectRGB32(0,0,800,600,BB.ColorRGB32(100,150,200,255)) end
+p:paintTo(combined,0,0)
+assert(btn.last_paint[1]==64 and p._corner_seek.last_paint[1]==0)
+if arg[2] then
+    local pixel=combined:getPixel(765,565)
+    assert(pixel.r==60 and pixel.g==90 and pixel.b==120)
+end
+combined:free()
+assert(gesture("hold",779,579) and not p._tiny)
+-- Leading Return to narration control in the fully minimized player.
+p._return_hint_active=false
+local ret=icon("my_location",30,30,nil,true,BB.COLOR_WHITE,21)
+p._corner_return,p._corner_return_gap=ret,4
+p:_setTiny(true)
+assert(p.dimen.x==700 and p.dimen.w==94, "no leading control while the page shows the narration")
+local before=#dirty
+p:setReturnHint(true)
+assert(p.dimen.x==666 and p.dimen.w==128 and p:_cornerButtonX()==764, "control grows leftward, transport stays")
+assert(#dirty==before+1 and dirty[#dirty][1]=="ui" and dirty[#dirty][3]=="all")
+local r=dirty[#dirty][2]
+assert(r.x==666 and r.w==128 and r.y==564 and r.h==30, "repaint covers old and new bounds")
+p:setReturnHint(true);assert(#dirty==before+1, "unchanged state requests no refresh")
+local c2=BB.new(800,600,BB.TYPE_BBRGB32)
+p:paintTo(c2,0,0)
+assert(ret.last_paint[1]==0 and p._corner_seek.last_paint[1]==34 and btn.last_paint[1]==98)
+c2:free()
+local f0,j0,b0,pz=focus,#jumps,#behind,pauses
+assert(gesture("tap",670,580) and focus==f0+1 and pauses==pz and #jumps==j0, "tap returns without touching playback")
+assert(gesture("double_tap",690,580) and focus==f0+2)
+assert(gesture("tap",698,580) and #behind==b0+1, "gap passes through to the page")
+assert(gesture("tap",710,580) and #jumps==j0+1 and jumps[#jumps]==-30, "seek still works beside the control")
+assert(gesture("tap",779,579) and pauses==pz+1)
+assert(gesture("hold",670,580) and p._tiny and p._hold_on_bar)
+assert(gesture("hold_release",670,580) and not p._hold_on_bar)
+p:setPlaying(not p.is_playing);assert(dirty[#dirty][2].x==770, "play glyph region unchanged")
+before=#dirty
+p:setReturnHint(false)
+assert(p.dimen.x==700 and #dirty==before+1 and dirty[#dirty][2].x==666 and dirty[#dirty][2].w==128, "hiding repaints the exposed page")
+p:setReturnHint(false);assert(#dirty==before+1, "idle matched page requests no refresh")
+p.visible=false;p:setReturnHint(true);assert(#dirty==before+1 and p.dimen.x==666, "hidden player updates layout without refresh")
+p.visible=true;p:setReturnHint(false)
+-- A quick second tap after the control hid on its own tap stays with the player.
+p:setReturnHint(true)
+local hide_on_refocus=p.on_refocus
+p.on_refocus=function() focus=focus+1 p:setReturnHint(false) end
+f0,b0=focus,#behind
+assert(gesture("tap",670,580) and focus==f0+1 and p.dimen.x==700)
+assert(gesture("tap",670,580) and focus==f0+1 and #behind==b0, "second tap is not a page turn")
+assert(gesture("tap",698,580) and #behind==b0, "a quick tap in the vacated gap is not a page turn")
+assert(#scheduled==1);scheduled[1]();table.remove(scheduled,1)
+assert(gesture("tap",670,580) and #behind==b0+1, "the page gets taps again after the guard")
+p:setReturnHint(true);assert(gesture("tap",670,580) and p.on_refocus and focus==f0+2)
+p:onCloseWidget();assert(#scheduled==0 and not p._return_swallow, "closing drops the guard")
+-- A failed return keeps the control and arms no guard.
+local f1=focus;p.on_refocus=function() focus=focus+1 end;p:setReturnHint(true)
+assert(gesture("tap",670,580) and focus==f1+1 and p.dimen.x==666 and #scheduled==0 and not p._return_swallow)
+p:_swallowReturnTaps({x=0,y=0,w=1,h=1});p:_dropReturnSwallow()
+assert(#scheduled==0 and not p._return_swallow, "rotation and resize drop the guard")
+p:setReturnHint(false)
+p.on_refocus=hide_on_refocus
+print("SVG, state, dirty bounds, rotation, seek controls, outside gestures, restore, refocus, corner return to narration: passed.")

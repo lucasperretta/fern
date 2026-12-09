@@ -1,0 +1,1520 @@
+diff --git a/audiobookplayer.lua b/audiobookplayer.lua
+index f3da230..3b89a8a 100644
+--- a/audiobookplayer.lua
++++ b/audiobookplayer.lua
+@@ -1060,7 +1060,10 @@ function AudiobookPlayer:onChapterList()
+     if not self._minimized then
+         pcall(function() self:onMinimize() end)
+     end
+-    UIManager:scheduleIn(0.25, function()
++    if self._chapter_list_action then UIManager:unschedule(self._chapter_list_action) end
++    self._chapter_list_action = function()
++        self._chapter_list_action = nil
++        if not UIManager:isWidgetShown(self) then return end
+         local ok, err = pcall(cb)
+         if not ok then
+             logger.err("AudiobookPlayer: chapter list failed:", err)
+@@ -1073,7 +1076,8 @@ function AudiobookPlayer:onChapterList()
+                 timeout = 6,
+             })
+         end
+-    end)
++    end
++    UIManager:scheduleIn(0.25, self._chapter_list_action)
+ end
+ 
+ function AudiobookPlayer:onShuffle()
+@@ -3105,6 +3109,10 @@ function AudiobookPlayer:onSetDimensions(size, rotation_mode)
+ end
+ 
+ function AudiobookPlayer:onCloseWidget()
++    if self._chapter_list_action then
++        UIManager:unschedule(self._chapter_list_action)
++        self._chapter_list_action = nil
++    end
+     -- Dismiss the speed picker if the player is closed while it is open.
+     if self._speed_dialog then
+         UIManager:close(self._speed_dialog)
+diff --git a/btmanager.lua b/btmanager.lua
+index 95f2d82..670fe19 100644
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -322,11 +322,11 @@ end
+ -- @string iface     interface
+ -- @string prop_name property name
+ -- @string variant   variant value (e.g. "variant:boolean:true")
+-local function set_property(path, iface, prop_name, variant)
++local function set_property(path, iface, prop_name, variant, timeout_ms)
+     local cmd = dbus_cmd(path, PROPS_IFACE .. ".Set",
+         string.format('string:"%s"', iface),
+         string.format('string:"%s"', prop_name),
+-        variant)
++        variant, timeout_ms)
+     return dbus(cmd)
+ end
+ 
+@@ -363,7 +363,7 @@ function BTManager:isPowered()
+         -- No working lipc: assume BT may be on (externally managed)
+         return true
+     end
+-    local out = get_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered")
++    local out = get_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", Device.model == "Kobo_monza" and 400 or nil)
+     return out:match("boolean true") ~= nil
+ end
+ 
+@@ -618,7 +618,7 @@ end
+ -- adapter first (required on Kobo Libra 2 and similar).
+ -- For Kindle, uses lipc to enable BT through Amazon firmware.
+ -- @treturn bool success
+-function BTManager:powerOn()
++function BTManager:powerOn(wait)
+     detectStack()
+     logger.warn("BTManager: powering on (stack:", bt_stack, ")")
+ 
+@@ -678,7 +678,9 @@ function BTManager:powerOn()
+         end
+     end
+ 
+-    if usesMonzaRadio(self) then
++    local monza = usesMonzaRadio(self)
++    if wait and not monza then return false end
++    if monza then
+         -- Nickel powers the Libra Colour's MediaTek radio through this node.
+         -- Starting bluetoothd alone cannot register an unpowered controller.
+         local util = require("ffi/util")
+@@ -700,14 +702,16 @@ function BTManager:powerOn()
+                 local state, received = get_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", 400)
+                 if received and state:match("boolean true") then return true end
+                 if received and state:match("boolean false") and not power_requested then
+-                    local _, ok = set_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", "variant:boolean:true")
++                    local _, ok = set_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", "variant:boolean:true", 700)
+                     if not ok then break end
+                     power_requested = true
+                     -- A late adapter still gets three chances to acknowledge the switch.
+                     remaining = math.max(remaining, 3)
+                 end
+             end
+-            if remaining > 0 then util.usleep(500000) end
++            if remaining > 0 then
++                if wait then wait(0.5) else util.usleep(500000) end
++            end
+         end
+         logger.warn("BTManager: Libra Colour BlueZ adapter did not power on")
+         return false
+@@ -910,6 +914,42 @@ function BTManager:powerOn()
+     return powered
+ end
+ 
++-- Keep the UI responsive while the Libra Colour adapter registers.
++function BTManager:powerOnReadAlong(active, done)
++    local pending = self._readalong_power
++    if pending then
++        pending[#pending + 1] = {active = active, done = done}
++        return
++    end
++    pending = {{active = active, done = done}}
++    self._readalong_power = pending
++    local worker = coroutine.create(function()
++        return self:powerOn(coroutine.yield)
++    end)
++    local UIManager = require("ui/uimanager")
++    local function step()
++        if self._readalong_power ~= pending then return end
++        for i = #pending, 1, -1 do
++            if not pending[i].active() then table.remove(pending, i) end
++        end
++        if #pending == 0 then
++            self._readalong_power = nil
++            return
++        end
++        local ok, result = coroutine.resume(worker)
++        if ok and coroutine.status(worker) ~= "dead" then
++            UIManager:scheduleIn(result, step)
++            return
++        end
++        self._readalong_power = nil
++        if not ok then logger.warn("BTManager: could not turn Bluetooth on:", result) end
++        for _, request in ipairs(pending) do
++            if request.active() then request.done(ok and result) end
++        end
++    end
++    step()
++end
++
+ --- Power off the Bluetooth adapter.
+ -- For BlueZ devices, also stops the bluetoothd daemon.
+ -- @treturn bool success
+@@ -1464,41 +1504,88 @@ function BTManager:autoReadAlongBluetoothEnabled(plugin)
+     return plugin:getSetting("bt_auto_enable_readalong", plugin:getSetting("bt_device_addr") ~= nil)
+ end
+ 
+-function BTManager:readAlongPulseSink(addr, exact)
+-    local preferred = (addr or ""):lower():gsub(":", "_")
+-    local list = io.popen("/usr/bin/pactl --server=unix:/run/pulse/native list short sinks")
+-    if not list then return end
+-    local sink
++local function listPulseSinks(native_monza)
++    local command = "/usr/bin/pactl --server=unix:/run/pulse/native list short sinks"
++    local list = io.popen((native_monza and "timeout 1 " or "") .. command .. " 2>/dev/null")
++    local sinks = {}
++    if not list then return sinks end
+     for line in list:lines() do
+         local name = line:match("^%s*%d+%s+([%w_.%-]+)%s")
+-        local stereo = Device.model ~= "Kobo_monza" or line:match("%s2ch%s")
+-        if stereo and name and (name:match("^bluez_sink%.") or name:match("^bluez_output%.")) then
+-            if not exact then sink = sink or name end
+-            if preferred ~= "" and name:lower():find(preferred, 1, true) then sink = name; break end
++        local mac = name and name:match("^bluez_sink%.(%x%x_%x%x_%x%x_%x%x_%x%x_%x%x)")
++            or name and name:match("^bluez_output%.(%x%x_%x%x_%x%x_%x%x_%x%x_%x%x)")
++        if (mac and line:match("%s2ch%s")) or (not native_monza and name
++                and (name:match("^bluez_sink%.") or name:match("^bluez_output%."))) then
++            local address = mac and mac:gsub("_", ":"):upper()
++            sinks[#sinks + 1] = {name = name, address = address}
+         end
+     end
+     list:close()
+-    return sink
++    return sinks
++end
++
++-- Menu refreshes share one sink list and validate each routed address once.
++function BTManager:readAlongPulseRoutes()
++    local routes, checked = {}, {}
++    for _, sink in ipairs(listPulseSinks(true)) do
++        local address = sink.address
++        if not checked[address] then
++            checked[address] = true
++            if self:isConnected(address, 400) then routes[address] = true end
++        end
++    end
++    return routes
++end
++
++function BTManager:readAlongPulseSink(addr, exact)
++    local preferred = type(addr) == "string" and addr:upper() or ""
++    local native_monza = Device.model == "Kobo_monza"
++    local fallback
++    for _, sink in ipairs(listPulseSinks(native_monza)) do
++        -- A dying Pulse sink can outlive the BlueZ link. IDLE and SUSPENDED
++        -- Pulse states are normal for connected headphones without playback.
++        if (sink.address == preferred or not exact)
++                and (not native_monza or self:isConnected(sink.address, 400)) then
++            if sink.address == preferred then return sink.name end
++            fallback = fallback or sink.name
++        end
++    end
++    return fallback
+ end
+ 
+ local A2DP_SINK_UUID = "0000110b-0000-1000-8000-00805f9b34fb"
+ 
+ local function requestConnection(path, prefer_media)
+     local method = prefer_media and (".ConnectProfile string:" .. A2DP_SINK_UUID) or ".Connect"
+-    local _, sent = dbus("dbus-send --system --type=method_call --dest=org.bluez "
+-        .. path .. " " .. DEVICE_IFACE .. method)
+-    return sent
++    local reply, ok = dbus(dbus_cmd(path, DEVICE_IFACE .. method, 700))
++    if ok or reply:find("org.freedesktop.DBus.Error.NoReply", 1, true) then
++        -- BlueZ can keep negotiating after the client stops waiting for a reply.
++        return true, true
++    end
++    return reply:find("org.bluez.Error.InProgress", 1, true)
++        or reply:find("org.bluez.Error.AlreadyConnected", 1, true)
++        or reply:find("br-connection-busy", 1, true), false
++end
++
++-- Cancel only a request issued by this plugin. Never tear down a usable route
++-- on suspend or on the way back to Nickel.
++function BTManager:cancelReadAlongBluetooth()
++    local request = self._restore_request
++    self._restore_request = nil
++    self:clearAudioDeviceCache()
++    if request and request.owns_link and not self:readAlongPulseSink(request.addr, true) then
++        self:disconnect(request.addr)
++    end
+ end
+ 
+--- One request per reader instance. The UI remains usable during headphone negotiation.
+--- Power-only requests never scan, pair or choose a device.
+-function BTManager:restoreReadAlongBluetooth(plugin, on_ready, manual)
++-- Automatic reconnect uses ordinary Connect for the saved device.
++-- Only explicit device selection may request the A2DP profile directly.
++function BTManager:restoreReadAlongBluetooth(plugin, on_ready, manual, reconnect_saved)
+     local addr = manual and manual.address or plugin:getSetting("bt_device_addr")
+     if addr and (type(addr) ~= "string" or not addr:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$")) then
+         if on_ready then on_ready(false) end
+         return false
+     end
+-    local request = { addr = addr, manual = manual, callbacks = {} }
++    local request = { addr = addr, manual = manual, reconnect_saved = reconnect_saved, callbacks = {} }
+     local function allowed(active)
+         if active.manual then return plugin:allowReadAlongBluetooth(active.manual.action) end
+         return self:autoReadAlongBluetoothEnabled(plugin) and plugin:allowReadAlongBluetooth()
+@@ -1511,6 +1598,7 @@ function BTManager:restoreReadAlongBluetooth(plugin, on_ready, manual)
+     local pending = self._restore_request
+     if pending and pending.addr == addr then
+         if manual then pending.manual = manual end
++        if reconnect_saved then pending.reconnect_saved = true end
+         if on_ready then table.insert(pending.callbacks, on_ready) end
+         return true
+     elseif pending and pending.manual and not manual then
+@@ -1519,68 +1607,90 @@ function BTManager:restoreReadAlongBluetooth(plugin, on_ready, manual)
+         return false
+     end
+     if on_ready then table.insert(request.callbacks, on_ready) end
++    self:cancelReadAlongBluetooth()
+     self._restore_request = request
+     local function finish(ok, reason)
+         if self._restore_request ~= request then return end
+-        self._restore_request = nil
+-        if not ok and reason then logger.warn("BTManager: reconnect:", reason) end
++        if ok then
++            self._restore_request = nil
++            self:clearAudioDeviceCache()
++        else
++            self:cancelReadAlongBluetooth()
++            if reason then logger.warn("BTManager: reconnect:", reason) end
++        end
+         for _, callback in ipairs(request.callbacks) do callback(ok, reason) end
+     end
+     local UIManager = require("ui/uimanager")
+-    UIManager:scheduleIn(0.1, function()
+-        if self._restore_request ~= request then return end
+-        if not allowed(request) then return finish(false) end
+-        if not usesMonzaRadio(self) or not self:powerOn() then
+-            return finish(false, _("Kobo Bluetooth adapter is unavailable."))
++    local time = require("ui/time")
++    local function waitForRoute(powered)
++        if not powered then
++            return finish(false, _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home."))
+         end
+-        if not addr and #request.callbacks == 0 then return finish(true) end
++        if not request.manual and not (request.reconnect_saved and addr)
++                and #request.callbacks == 0 then return finish(true) end
+ 
+-        local sent_connect, linked_at
+-        local function check(elapsed)
++        local deadline = time.now() + time.s(14)
++        local linked_at
++        local function check()
+             if self._restore_request ~= request then return end
+             if not allowed(request) then return finish(false) end
+-            local found = false
+-            if addr then
++            if self:readAlongPulseSink(addr, addr ~= nil) then return finish(true) end
++            local now = time.now()
++            if now >= deadline then
++                return finish(false, _("Headphones unavailable. Release them from other devices and try again."))
++            end
++            local promote = request.manual and request.automatic_connect_sent
++            if addr and (promote or (not request.sent and (request.manual or request.reconnect_saved))) then
+                 local path = mac_to_path(addr)
+-                local result
+-                result, found = get_property(path, DEVICE_IFACE, "Connected", 400)
+-                if found and result:match("boolean true") then
+-                    if self:readAlongPulseSink(addr, true) then return finish(true) end
+-                    linked_at = linked_at or elapsed
+-                    if request.manual and not sent_connect and elapsed - linked_at >= 3 then
+-                        -- An existing link can lack the media profile. Make one
+-                        -- profile request instead of disconnecting the headset.
+-                        sent_connect = true
++                local result, found = get_property(path, DEVICE_IFACE, "Connected", 400)
++                local linked = found and result:match("boolean true")
++                if linked then linked_at = linked_at or now else linked_at = nil end
++                if promote then
++                    -- Let the ordinary Connect finish and Pulse expose its route first.
++                    -- Do not retry Connect or claim ownership of the resulting link.
++                    if linked and now - linked_at >= time.s(3) then
++                        request.automatic_connect_sent = nil
+                         requestConnection(path, true)
+                     end
+-                else
+-                    linked_at = nil
+-                    if found and not sent_connect then
+-                        -- BlueZ can still be negotiating while Connected is false.
+-                        sent_connect = true
+-                        local prefer_media = false
+-                        if request.manual then
+-                            -- Ask a paired headset to switch its media audio to the Kobo.
+-                            -- Background reconnect keeps the ordinary Connect behavior.
+-                            local profiles, known = get_property(path, DEVICE_IFACE, "UUIDs", 400)
+-                            prefer_media = known and profiles:find(A2DP_SINK_UUID, 1, true) ~= nil
+-                        end
+-                        if not requestConnection(path, prefer_media) then
+-                            return finish(false, _("Could not request a Bluetooth connection."))
+-                        end
++                elseif linked and request.manual and now - linked_at >= time.s(3) then
++                    -- A profile error on an existing link does not rule out a late Pulse route.
++                    request.sent = true
++                    requestConnection(path, true)
++                elseif found and result:match("boolean false") then
++                    local disconnected = true
++                    local profiles = request.manual and get_property(path, DEVICE_IFACE, "UUIDs", 400)
++                    local prefer_media = profiles and profiles:find(A2DP_SINK_UUID, 1, true)
++                    local sent, initiated = requestConnection(path, prefer_media)
++                    if not sent and prefer_media then
++                        local current, known = get_property(path, DEVICE_IFACE, "Connected", 400)
++                        disconnected = known and current:match("boolean false") ~= nil
++                        sent, initiated = requestConnection(path, false)
++                    end
++                    request.sent = sent
++                    request.automatic_connect_sent = not request.manual and sent
++                    request.owns_link = request.manual and initiated and disconnected
++                    if not request.sent then
++                        return finish(false, _("Could not request a Bluetooth connection. Try again."))
+                     end
+                 end
+-            elseif self:readAlongPulseSink() then
+-                return finish(true)
+-            end
+-            if elapsed >= 14 then
+-                if not addr then return finish(false) end
+-                return finish(false, found and _("Headphones are unavailable for Kobo audio. Disconnect them from your other devices and try again.")
+-                    or _("The Kobo cannot find these paired headphones. Check Bluetooth devices and try again."))
+             end
+-            UIManager:scheduleIn(1, function() check(elapsed + 1) end)
++            UIManager:scheduleIn(1, check)
++        end
++        check()
++    end
++    UIManager:scheduleIn(0.1, function()
++        if self._restore_request ~= request then return end
++        if not allowed(request) then return finish(false) end
++        if not usesMonzaRadio(self) then
++            return finish(false, _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home."))
++        end
++        if self:isPowered() then
++            waitForRoute(true)
++        else
++            self:powerOnReadAlong(function()
++                return self._restore_request == request
++            end, waitForRoute)
+         end
+-        check(0)
+     end)
+     return true
+ end
+@@ -1606,7 +1716,7 @@ end
+ --   also returns true; check the log for its outcome)
+ function BTManager:restoreSavedDevice(plugin)
+     if plugin and self:supportsAutoReadAlongBluetooth() then
+-        return self:restoreReadAlongBluetooth(plugin)
++        return self:restoreReadAlongBluetooth(plugin, nil, nil, true)
+     end
+     detectStack()
+     if bt_stack ~= "bluez" then return true end
+@@ -1725,7 +1835,7 @@ function BTManager:startDiscovery()
+         return true
+     end
+     logger.dbg("BTManager: starting discovery")
+-    local _, ok = dbus(dbus_cmd(ADAPTER_PATH, ADAPTER_IFACE .. ".StartDiscovery"))
++    local _, ok = dbus(dbus_cmd(ADAPTER_PATH, ADAPTER_IFACE .. ".StartDiscovery", Device.model == "Kobo_monza" and 700 or nil))
+     return ok
+ end
+ 
+@@ -1737,7 +1847,7 @@ function BTManager:stopDiscovery()
+         return true
+     end
+     logger.dbg("BTManager: stopping discovery")
+-    local _, ok = dbus(dbus_cmd(ADAPTER_PATH, ADAPTER_IFACE .. ".StopDiscovery"))
++    local _, ok = dbus(dbus_cmd(ADAPTER_PATH, ADAPTER_IFACE .. ".StopDiscovery", Device.model == "Kobo_monza" and 700 or nil))
+     return ok
+ end
+ 
+@@ -1789,7 +1899,7 @@ function BTManager:listDevices()
+         absorb(kindleHashProp("ListDiscovered"))
+         return devices
+     end
+-    local cmd = dbus_cmd(ROOT_PATH, OBJMGR_IFACE .. ".GetManagedObjects")
++    local cmd = dbus_cmd(ROOT_PATH, OBJMGR_IFACE .. ".GetManagedObjects", Device.model == "Kobo_monza" and 700 or nil)
+     local output, ok = dbus(cmd)
+     if not ok then return {} end
+ 
+@@ -2186,6 +2296,13 @@ function BTManager:disconnect(address)
+         return kindleSetProp("Disconnect", address)
+     end
+     local path = mac_to_path(address)
++    if Device.model == "Kobo_monza" then
++        local out, ok = dbus(dbus_cmd(path, DEVICE_IFACE .. ".Disconnect", 700))
++        if ok or out:find("org.bluez.Error.NotConnected", 1, true)
++                or out:find("org.freedesktop.DBus.Error.UnknownObject", 1, true) then return true end
++        logger.warn("BTManager: disconnect:", out)
++        return false
++    end
+     local _, ok = dbus(dbus_cmd(path, DEVICE_IFACE .. ".Disconnect"))
+     return ok
+ end
+@@ -2208,10 +2325,10 @@ end
+ --- Check if a specific device is connected.
+ -- @string address  MAC address
+ -- @treturn bool
+-function BTManager:isConnected(address)
++function BTManager:isConnected(address, timeout_ms)
+     local path = mac_to_path(address)
+-    local out = get_property(path, DEVICE_IFACE, "Connected")
+-    return out:match("boolean true") ~= nil
++    local out, ok = get_property(path, DEVICE_IFACE, "Connected", timeout_ms)
++    return ok and out:match("boolean true") ~= nil
+ end
+ 
+ --- Check whether any audio-capable device is currently connected.
+@@ -2220,6 +2337,7 @@ end
+ -- device list, which is cached for five seconds, so it is cheap enough to poll.
+ -- @treturn bool
+ function BTManager:anyAudioDeviceConnected()
++    if self:supportsAutoReadAlongBluetooth() then return self:readAlongPulseSink() ~= nil end
+     local ok, devices = pcall(self.listAudioDevices, self)
+     if not ok or not devices then return false end
+     for _, dev in ipairs(devices) do
+diff --git a/btui.lua b/btui.lua
+index 723d79f..1df625b 100644
+--- a/btui.lua
++++ b/btui.lua
+@@ -41,6 +41,23 @@ function BtUI.buildBTDisconnectMenu(plugin)
+     return items
+ end
+ 
++local function liveAudioDevices(bt)
++    if not (bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth()) then
++        return bt:listAudioDevices()
++    end
++    bt:clearAudioDeviceCache()
++    local known_devices = bt:listAudioDevices()
++    local routes = #known_devices > 0 and bt:readAlongPulseRoutes() or {}
++    local devices = {}
++    for _, dev in ipairs(known_devices) do
++        devices[#devices + 1] = {
++            name = dev.name, address = dev.address, paired = dev.paired,
++            connected = routes[dev.address:upper()] == true,
++        }
++    end
++    return devices
++end
++
+ --- Top-level label for the Bluetooth menu entry.
+ -- Shows connected device name when available.
+ function BtUI.btMenuLabel(plugin)
+@@ -57,7 +74,7 @@ function BtUI.btMenuLabel(plugin)
+         return _("Bluetooth (off)")
+     end
+     -- Find a connected device to show its name
+-    local devices = bt:listAudioDevices()
++    local devices = liveAudioDevices(bt)
+     for _i, dev in ipairs(devices) do
+         if dev.connected then
+             local dname = dev.name ~= "" and dev.name or dev.address
+@@ -100,44 +117,56 @@ function BtUI.buildBluetoothMenu(plugin)
+         text = powered and _("Turn Bluetooth off") or _("Turn Bluetooth on"),
+         callback = function()
+             if powered then
++                if auto_option then plugin:holdReadAlongBluetooth(true) end
+                 local off = bt:powerOff()
+-                if off then
+-                    if auto_option then
+-                        plugin:holdReadAlongBluetooth(true)
+-                    else
+-                        plugin:setSetting("bt_device_addr", nil)
+-                    end
+-                end
++                if off and not auto_option then plugin:setSetting("bt_device_addr", nil) end
+                 UIManager:show(InfoMessage:new{
+                     text = off and _("Bluetooth turned off.") or _("Could not turn Bluetooth off."),
+                     timeout = 2,
+                 })
+             else
+-                UIManager:show(InfoMessage:new{
+-                    text = _("Turning Bluetooth on…"),
+-                    timeout = 1,
+-                })
+-                local ok = bt:powerOn()
+-                if ok then
+-                    if auto_option then
+-                        plugin:holdReadAlongBluetooth(false)
+-                        if bt:autoReadAlongBluetoothEnabled(plugin) then bt:restoreReadAlongBluetooth(plugin) end
+-                    end
+-                    UIManager:show(InfoMessage:new{
+-                        text = _("Bluetooth is on."),
+-                        timeout = 2,
+-                    })
+-                else
+-                    local msg
+-                    if Device.isKobo and Device:isKobo() and bt:getStackType() == "bluez" then
+-                        msg = _("Failed to power on Bluetooth.\n\nOn some Kobo models, the Bluetooth hardware must first be initialized by the stock reading software. Please exit KOReader, pair your headphones in the Kobo library, then return to KOReader.\n\nIf Bluetooth was already working in the Kobo library, generate a bug report (Audiobook > Generate bug report) and share it on GitHub.")
++                local restoring_saved, release_off_hold
++                local function finish(ok)
++                    if ok then
++                        if release_off_hold then plugin:holdReadAlongBluetooth(false) end
++                        if auto_option and not restoring_saved and bt:autoReadAlongBluetoothEnabled(plugin) then
++                            bt:restoreSavedDevice(plugin)
++                        end
++                        UIManager:show(InfoMessage:new{
++                            text = _("Bluetooth is on."),
++                            timeout = 2,
++                        })
+                     else
+-                        msg = _("Failed to power on Bluetooth.")
++                        local msg
++                        if auto_option then
++                            msg = _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home.")
++                        elseif Device.isKobo and Device:isKobo() and bt:getStackType() == "bluez" then
++                            msg = _("Failed to power on Bluetooth.\n\nOn some Kobo models, the Bluetooth hardware must first be initialized by the stock reading software. Please exit KOReader, pair your headphones in the Kobo library, then return to KOReader.\n\nIf Bluetooth was already working in the Kobo library, generate a bug report (Audiobook > Generate bug report) and share it on GitHub.")
++                        else
++                            msg = _("Failed to power on Bluetooth.")
++                        end
++                        UIManager:show(InfoMessage:new{
++                            text = msg,
++                            timeout = auto_option and 4 or 8,
++                        })
+                     end
+-                    UIManager:show(InfoMessage:new{
+-                        text = msg,
+-                        timeout = 8,
+-                    })
++                end
++                UIManager:show(InfoMessage:new{ text = _("Turning Bluetooth on…"), timeout = 2 })
++                if auto_option then
++                    local action = plugin:currentReadAlongBluetoothAction()
++                    release_off_hold = not plugin:allowReadAlongBluetooth()
++                    local pending = bt._restore_request
++                    -- The shared power callback may finish this restore before ours runs.
++                    restoring_saved = pending and (pending.reconnect_saved or pending.manual)
++                        and pending.addr == plugin:getSetting("bt_device_addr")
++                    UIManager:scheduleIn(0.1, function()
++                        bt:powerOnReadAlong(function()
++                            return not plugin._bt_closed and not plugin._bt_suspended
++                                and plugin:currentReadAlongBluetoothAction() == action
++                        end, finish)
++                    end)
++                else
++                    finish(bt:powerOn())
+                 end
+             end
+         end,
+@@ -151,16 +180,19 @@ function BtUI.buildBluetoothMenu(plugin)
+                 local enable = not bt:autoReadAlongBluetoothEnabled(plugin)
+                 plugin:setSetting("bt_auto_enable_readalong", enable)
+                 if enable then
+-                    plugin:holdReadAlongBluetooth(false)
+-                    bt:restoreReadAlongBluetooth(plugin)
++                    if not plugin:allowReadAlongBluetooth() then plugin:holdReadAlongBluetooth(false) end
++                    bt:restoreSavedDevice(plugin)
++                else
++                    plugin._bt_wake_request = nil
++                    if not (bt._restore_request and bt._restore_request.manual) then
++                        bt:cancelReadAlongBluetooth()
++                    end
+                 end
+             end,
+-            help_text = _("Turn Bluetooth on when KOReader starts or wakes, and reconnect your saved headphones. Turning Bluetooth off by hand pauses this until you reopen KOReader or turn it on again."),
++            help_text = _("Turn Bluetooth on when KOReader starts or wakes so headphones can reconnect. Turning Bluetooth off by hand pauses this until you reopen KOReader or turn it on again."),
+         })
+     end
+-    if not powered then
+-        return menu
+-    end
++    if not powered and not auto_option then return menu end
+ 
+     -- Scan for devices
+     table.insert(menu, {
+@@ -171,23 +203,21 @@ function BtUI.buildBluetoothMenu(plugin)
+     })
+ 
+     -- List known / visible devices — single-tap to connect
+-    local devices = bt:listAudioDevices()
+-    if #devices == 0 then
++    local devices = powered and liveAudioDevices(bt) or {}
++    if #devices == 0 and powered then
+         table.insert(menu, {
+             text = _("No devices found. Tap Scan above."),
+             enabled = false,
+         })
+     end
++    local first_device_row = #menu + 1
+     for _, dev in ipairs(devices) do
+         local label = dev.name ~= "" and dev.name or dev.address
+-        local icon = "  "
+-        if dev.connected then
+-            icon = "[*] "
+-        elseif dev.paired then
+-            icon = "✓ "
+-        end
+         table.insert(menu, {
+-            text = icon .. label,
++            text_func = function()
++                local icon = dev.connected and "[*] " or dev.paired and "✓ " or "  "
++                return icon .. label
++            end,
+             -- Tap = connect (or disconnect if already connected)
+             callback = function(touchmenu_instance)
+                 BtUI.btQuickConnect(plugin, dev, touchmenu_instance)
+@@ -202,40 +232,108 @@ function BtUI.buildBluetoothMenu(plugin)
+         })
+     end
+ 
++    if auto_option and #devices > 0 then
++        local function refreshDevices(first, last)
++            local routes = bt:readAlongPulseRoutes()
++            local changed = false
++            for i, dev in ipairs(devices) do
++                local connected = routes[dev.address:upper()] == true
++                local row = first_device_row + i - 1
++                if dev.connected ~= connected and (not first or (first <= row and row <= last)) then
++                    changed = true
++                end
++                dev.connected = connected
++            end
++            return changed
++        end
++
++        -- TouchMenu uses this hook before rendering the parent on Back.
++        menu.needs_refresh = true
++        menu.refresh_func = function()
++            refreshDevices()
++            return menu
++        end
++
++        local function refreshOpenMenu()
++            if plugin._bt_closed then return end
++            if plugin._bt_suspended then
++                local refreshes = plugin._bt_menu_refreshes or {}
++                refreshes[#refreshes + 1] = refreshOpenMenu
++                plugin._bt_menu_refreshes = refreshes
++                return
++            end
++            local covered = false
++            for widget in UIManager:topdown_widgets_iter() do
++                local touchmenu = widget.item_table and widget or widget[1]
++                if touchmenu and touchmenu.item_table == menu then
++                    if not covered then
++                        local first = touchmenu.perpage and (touchmenu.page - 1) * touchmenu.perpage + 1
++                        local last = first and first + touchmenu.perpage - 1
++                        if (not first or (last >= first_device_row and first < first_device_row + #devices))
++                                and refreshDevices(first, last) then
++                            touchmenu:updateItems()
++                        end
++                    end
++                    UIManager:scheduleIn(3, refreshOpenMenu)
++                    return
++                end
++                for _, parent in ipairs(touchmenu and touchmenu.item_table_stack or {}) do
++                    if parent == menu then
++                        UIManager:scheduleIn(3, refreshOpenMenu)
++                        return
++                    end
++                end
++                covered = covered or not widget.invisible
++            end
++        end
++        UIManager:scheduleIn(3, refreshOpenMenu)
++    end
++
+     return menu
+ end
+ 
+ --- Quick connect/disconnect: tap on a device row in the BT menu.
+-function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_playback)
++function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_playback, intent)
+     local bt = plugin.bt_manager
+-    local name = dev.name ~= "" and dev.name or dev.address
+-
+-    if dev.connected and not for_playback then
+-        -- Already connected → disconnect
+-        local disconnected = bt:disconnect(dev.address)
++    local target = intent or dev
++    local address = target.address
++    local name = target.name ~= "" and target.name or address
++    local disconnect, paired = target.connected, target.paired
++    local native = bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth()
++
++    if disconnect and not for_playback then
++        -- Honor the shown Disconnect action even if the headset left meanwhile.
++        if native and plugin:getSetting("bt_device_addr") == address then
++            plugin:holdReadAlongBluetooth(true)
++        end
++        local disconnected = bt:disconnect(address)
++        if dev.address == address then
++            if disconnected then
++                dev.connected = false
++            elseif native then
++                dev.connected = bt:readAlongPulseSink(address, true) ~= nil
++            end
++        end
+         if disconnected then
+-            dev.connected = false
+-            if bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth() then
+-                if plugin:getSetting("bt_device_addr") == dev.address then plugin:holdReadAlongBluetooth(true) end
+-            else
++            if not native then
+                 plugin:setSetting("bt_device_addr", nil)
+                 plugin:setSetting("bt_device_name", nil)
+             end
+         end
+         UIManager:show(InfoMessage:new{
+-            text = T(disconnected and _("Disconnected from %1.") or _("Could not disconnect from %1."), name),
++            text = T(disconnected and _("Disconnected from %1.") or _("Could not disconnect from %1. Try again."), name),
+             timeout = 2,
+         })
+-        -- Menu auto-refreshes via checked_func after callback returns
++        if touchmenu_instance then touchmenu_instance:updateItems() end
+         return
+     end
+ 
+     -- An explicit device selection supersedes a temporary manual-off request.
+     local action
+-    if bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth() then
++    if native then
+         local pending = bt._restore_request
+         -- Joining a pending attempt keeps the controller from receiving two Connect calls at once.
+-        if not pending or pending.addr ~= dev.address then
++        if not pending or pending.addr ~= address then
+             action = plugin:holdReadAlongBluetooth(false)
+         else
+             action = plugin:currentReadAlongBluetoothAction()
+@@ -251,23 +349,26 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
+         end,
+     }
+     plugin._bt_connect_notice = connecting
++    plugin._bt_connect_attempt = connecting
+     UIManager:show(connecting)
+ 
+     local function closeConnecting()
+         if plugin._bt_connect_notice ~= connecting then return end
+         UIManager:close(connecting)
++        plugin._bt_connect_notice = nil
+         -- On the Kobo, make the dismissal visible before refreshing the audio backend.
+         if action then UIManager:forceRePaint() end
+     end
+     local function finish(ok, err)
+-        if plugin._bt_connect_notice and plugin._bt_connect_notice ~= connecting then return end
++        if plugin._bt_connect_attempt ~= connecting then return end
++        plugin._bt_connect_attempt = nil
+         closeConnecting()
+         if action and not plugin:allowReadAlongBluetooth(action) then return end
+         if ok then
+             if action then plugin._bt_silent_warned = nil end
+-            dev.connected = true  -- update captured state
++            if dev.address == address then dev.connected = true end
+             -- Remember this as the preferred device
+-            plugin:setSetting("bt_device_addr", dev.address)
++            plugin:setSetting("bt_device_addr", address)
+             plugin:setSetting("bt_device_name", name)
+ 
+             -- Re-probe audio player now that BT is connected and bluealsa
+@@ -288,7 +389,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
+                 or engine.audio_player_type == "bluealsa")
+             -- The browser lacks a TTS engine, and Kobo's native PulseAudio
+             -- path checks the headphone sink when audiobook playback starts.
+-            local starts_playback = action and on_connected and on_connected(dev.address)
++            local starts_playback = action and on_connected and on_connected(address)
+             -- The reader shows its own loading notice for a queued sentence.
+             if not starts_playback then
+                 if has_bt_audio or not engine or (Device:isKobo() and bt:hasNativePulse()) then
+@@ -306,6 +407,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
+             end
+             -- Scan for AVRCP media control input device (may appear after connect)
+             UIManager:scheduleIn(2.0, function()
++                if action and not plugin:allowReadAlongBluetooth(action) then return end
+                 local BtMediaControl = dofile(
+                     (debug.getinfo(1, "S").source:match("^@(.*/)[^/]*$") or "./")
+                     .. "btmediacontrol.lua")
+@@ -314,7 +416,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
+         else
+             logger.warn("BtUI: connection failed:", err)
+             if action then
+-                UIManager:show(InfoMessage:new{ text = err or _("Could not connect to the headphones."), timeout = 5 })
++                if err then UIManager:show(InfoMessage:new{ text = err, timeout = 4 }) end
+                 if touchmenu_instance then touchmenu_instance:updateItems() end
+                 return
+             end
+@@ -333,29 +435,46 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
+         end
+     end
+     UIManager:scheduleIn(0.3, function()
+-        if action and not plugin:allowReadAlongBluetooth(action) then
++        local function active()
++            return plugin._bt_connect_attempt == connecting
++                and (not action or plugin:allowReadAlongBluetooth(action))
++        end
++        if plugin._bt_connect_attempt ~= connecting then return end
++        if not active() then
++            plugin._bt_connect_attempt = nil
+             closeConnecting()
+             return
+         end
+-        -- A pending request for this saved device already owns the connection.
+         local pending = action and bt._restore_request
+-        if not dev.paired and not dev.connected and not (pending and pending.addr == dev.address) then
+-            local ok, err = bt:pair(dev.address)
+-            if ok then
+-                dev.paired = true
++        local needs_pairing = not paired and not disconnect and not (pending and pending.addr == address)
++        local function connect(powered)
++            if not powered then
++                finish(false, _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home."))
++                return
++            end
++            if needs_pairing then
++                local ok, err = bt:pair(address)
++                if ok then
++                    if dev.address == address then dev.paired = true end
++                else
++                    -- Pairing may report failure but the device could still be
++                    -- connectable (e.g. already paired from a previous session
++                    -- but D-Bus Paired property lagged behind).  Try connecting
++                    -- anyway instead of bailing out immediately.
++                    logger.warn("BtUI: pairing reported failure:", err,
++                                "-- attempting connect anyway")
++                end
++            end
++            if action then
++                bt:restoreReadAlongBluetooth(plugin, finish, {address = address, action = action})
+             else
+-                -- Pairing may report failure but the device could still be
+-                -- connectable (e.g. already paired from a previous session
+-                -- but D-Bus Paired property lagged behind).  Try connecting
+-                -- anyway instead of bailing out immediately.
+-                logger.warn("BtUI: pairing reported failure:", err,
+-                            "-- attempting connect anyway")
++                finish(bt:connect(address))
+             end
+         end
+-        if action then
+-            bt:restoreReadAlongBluetooth(plugin, finish, {address = dev.address, action = action})
++        if action and needs_pairing and not bt:isPowered() then
++            bt:powerOnReadAlong(active, connect)
+         else
+-            finish(bt:connect(dev.address))
++            connect(true)
+         end
+     end)
+ end
+@@ -363,45 +482,41 @@ end
+ --- Long-press on a device row: show additional actions.
+ function BtUI.btDeviceHoldMenu(plugin, dev, touchmenu_instance)
+     local bt = plugin.bt_manager
+-    local name = dev.name ~= "" and dev.name or dev.address
++    local intent = {
++        address = dev.address,
++        name = dev.name,
++        paired = dev.paired,
++        connected = dev.connected,
++    }
++    local name = intent.name ~= "" and intent.name or intent.address
+     local ButtonDialog = require("ui/widget/buttondialog")
+-
+-    local buttons = {}
+-
+-    if dev.connected then
+-        table.insert(buttons, {{
+-            text = _("Disconnect"),
+-            callback = function()
+-                UIManager:close(plugin._bt_dialog)
+-                BtUI.btQuickConnect(plugin, dev)
+-                if touchmenu_instance then touchmenu_instance:updateItems() end
+-            end,
+-        }})
+-    else
+-        table.insert(buttons, {{
+-            text = _("Connect"),
+-            callback = function()
+-                UIManager:close(plugin._bt_dialog)
+-                BtUI.btQuickConnect(plugin, dev)
+-                if touchmenu_instance then
+-                    UIManager:scheduleIn(4, function()
+-                        if touchmenu_instance then touchmenu_instance:updateItems() end
+-                    end)
+-                end
+-            end,
+-        }})
++    local dialog
++    local function closeDialog()
++        if plugin._bt_dialog ~= dialog then return false end
++        plugin._bt_dialog = nil
++        UIManager:close(dialog)
++        return true
+     end
+ 
+-    if dev.paired then
++    local buttons = {{{
++        text = intent.connected and _("Disconnect") or _("Connect"),
++        callback = function()
++            if closeDialog() then
++                BtUI.btQuickConnect(plugin, dev, touchmenu_instance, nil, nil, intent)
++            end
++        end,
++    }}}
++
++    if intent.paired then
+         table.insert(buttons, {{
+             text = _("Forget (un-pair)"),
+             callback = function()
+-                UIManager:close(plugin._bt_dialog)
+-                local removed = bt:remove(dev.address)
++                if not closeDialog() then return end
++                local removed = bt:remove(intent.address)
+                 if removed and bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth() then
+                     plugin:holdReadAlongBluetooth(nil)
+                 end
+-                if removed and dev.address == plugin:getSetting("bt_device_addr", nil) then
++                if removed and intent.address == plugin:getSetting("bt_device_addr", nil) then
+                     plugin:setSetting("bt_device_addr", nil)
+                     plugin:setSetting("bt_device_name", nil)
+                 end
+@@ -415,22 +530,21 @@ function BtUI.btDeviceHoldMenu(plugin, dev, touchmenu_instance)
+     end
+ 
+     table.insert(buttons, {{
+-        text = T(_("%1"), dev.address),
++        text = T(_("%1"), intent.address),
+         enabled = false,
+     }})
+ 
+     table.insert(buttons, {{
+         text = _("Cancel"),
+-        callback = function()
+-            UIManager:close(plugin._bt_dialog)
+-        end,
++        callback = closeDialog,
+     }})
+ 
+-    plugin._bt_dialog = ButtonDialog:new{
++    dialog = ButtonDialog:new{
+         title = name,
+         buttons = buttons,
+     }
+-    UIManager:show(plugin._bt_dialog)
++    plugin._bt_dialog = dialog
++    UIManager:show(dialog)
+ end
+ 
+ -- Open directly from an explicit Play request that has no usable output.
+@@ -438,9 +552,8 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected)
+     if plugin._bt_closed or plugin._bt_suspended then return end
+     local bt = plugin.bt_manager
+     local Menu = require("ui/widget/menu")
+-    bt:clearAudioDeviceCache()
+     local items = {}
+-    for _, dev in ipairs(bt:listAudioDevices() or {}) do
++    for _, dev in ipairs(liveAudioDevices(bt)) do
+         local name = dev.name ~= "" and dev.name or dev.address
+         items[#items + 1] = {
+             text = name,
+@@ -469,9 +582,11 @@ end
+ 
+ function BtUI.btScanAndShow(plugin, on_scanned)
+     local bt = plugin.bt_manager
++    local native = bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth()
++    if native and (plugin._bt_closed or plugin._bt_suspended or plugin._bt_scan) then return end
+ 
+-    -- Ensure powered
+-    if not bt:isPowered() then
++    -- Older platforms keep their existing synchronous power path.
++    if not native and not bt:isPowered() then
+         local ok = bt:powerOn()
+         if not ok then
+             local msg
+@@ -493,17 +608,37 @@ function BtUI.btScanAndShow(plugin, on_scanned)
+         timeout = 2,
+     })
+ 
+-    -- Run the scan in a deferred callback so the InfoMessage can render
+-    UIManager:scheduleIn(0.5, function()
+-        bt:startDiscovery()
+-        -- Wait for scan results, then stop and show device list
++    local discovering = false
++    local function stopScan()
++        if discovering then bt:stopDiscovery() end
++        plugin._bt_scan = nil
++    end
++    if native then plugin._bt_scan = stopScan end
++    -- Run the scan in a deferred callback so the InfoMessage can render.
++    local function active() return plugin._bt_scan == stopScan end
++    local function scan(powered)
++        if not powered then
++            stopScan()
++            UIManager:show(InfoMessage:new{
++                text = _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home."),
++                timeout = 4,
++            })
++            return
++        end
++        discovering = bt:startDiscovery()
++        if native and not discovering then
++            stopScan()
++            UIManager:show(InfoMessage:new{ text = _("Could not scan for headphones. Try again."), timeout = 4 })
++            return
++        end
+         UIManager:scheduleIn(8, function()
+-            bt:stopDiscovery()
++            if native and plugin._bt_scan ~= stopScan then return end
++            if native then stopScan() else bt:stopDiscovery() end
+             if on_scanned then
+                 on_scanned()
+                 return
+             end
+-            local devices = bt:listAudioDevices()
++            local devices = liveAudioDevices(bt)
+             local lines = {}
+             for _, dev in ipairs(devices) do
+                 local tag = ""
+@@ -524,6 +659,14 @@ function BtUI.btScanAndShow(plugin, on_scanned)
+                 timeout = 6,
+             })
+         end)
++    end
++    UIManager:scheduleIn(0.5, function()
++        if native and not active() then return end
++        if native and not bt:isPowered() then
++            bt:powerOnReadAlong(active, scan)
++        else
++            scan(true)
++        end
+     end)
+ end
+ 
+diff --git a/main.lua b/main.lua
+index 3e8d4fd..cc254ba 100644
+--- a/main.lua
++++ b/main.lua
+@@ -61,10 +61,23 @@ function Audiobook:currentReadAlongBluetoothAction()
+     return bluetooth_action
+ end
+ 
++function Audiobook:_cancelBluetoothWork()
++    self._bt_connect_attempt = nil
++    if self.bt_manager then
++        self.bt_manager:cancelReadAlongBluetooth()
++        if self._bt_scan then self._bt_scan() end
++    end
++    if self._bt_connect_notice then
++        UIManager:close(self._bt_connect_notice)
++        self._bt_connect_notice = nil
++    end
++end
++
+ function Audiobook:holdReadAlongBluetooth(hold)
+     if hold ~= nil then bluetooth_manually_off = hold end
++    if hold then self._audiobook_pending_start = nil end
+     bluetooth_action = bluetooth_action + 1
+-    if self.bt_manager then self.bt_manager._restore_request = nil end
++    self:_cancelBluetoothWork()
+     self._bt_wake_request = nil
+     return bluetooth_action
+ end
+@@ -1794,20 +1807,28 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
+     end
+     if self._bt_closed or self._bt_suspended or self._audiobook_start_notice then return end
+     self._audiobook_pending_start = nil
++    -- Explicit Play replaces the old playback intent. Keep the shared route request.
++    if resume_after_connect then self._bt_wake_request = nil end
+ 
+     local function showNotice(text)
+-        local notice = InfoMessage:new{
+-            text = text, icon = "lucide-fine/hourglass", dismissable = false,
++        local notice
++        notice = InfoMessage:new{
++            text = text, icon = "lucide-fine/hourglass", dismissable = true,
+             honor_silent_mode = false,
++            dismiss_callback = function()
++                if self._audiobook_start_notice == notice then self._audiobook_start_notice = nil end
++            end,
+         }
+         self._audiobook_start_notice = notice
+         UIManager:show(notice)
+         return notice
+     end
+-    local document = self.ui.document
++    local document = self.ui and self.ui.document
++    local action = self:currentReadAlongBluetoothAction()
+     local function valid(notice)
+         if self._audiobook_start_notice ~= notice then return false end
+-        if self._bt_closed or self._bt_suspended or self.ui.document ~= document then
++        if self._bt_closed or self._bt_suspended or (self.ui and self.ui.document) ~= document
++                or action ~= self:currentReadAlongBluetoothAction() then
+             self:_closeAudiobookStartNotice()
+             return false
+         end
+@@ -1822,7 +1843,7 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
+             on_connected = function(address)
+                 if self._audiobook_pending_start ~= request then return end
+                 self._audiobook_pending_start = nil
+-                if self._bt_closed or self._bt_suspended or self.ui.document ~= document then return end
++                if self._bt_closed or self._bt_suspended or (self.ui and self.ui.document) ~= document then return end
+                 self:_startReaderAudiobook(start, true, address)
+                 return true
+             end
+@@ -1843,19 +1864,15 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
+         elseif bt:isPowered() then
+             chooseDevice()
+         else
+-            self:_closeAudiobookStartNotice()
+-            local enabling = showNotice(_("Turning Bluetooth on…"))
+-            UIManager:tickAfterNext(function()
+-                if not valid(enabling) then return end
+-                local pending = bt._restore_request
+-                if not pending then self:holdReadAlongBluetooth(false) end
+-                if bt:powerOn() then
++            local function active() return valid(notice) end
++            bt:powerOnReadAlong(active, function(powered)
++                if powered then
+                     chooseDevice()
+                 else
+                     self:_closeAudiobookStartNotice()
+                     UIManager:show(InfoMessage:new{
+                         text = _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home and try again."),
+-                        timeout = 5,
++                        timeout = 4,
+                     })
+                 end
+             end)
+@@ -2908,6 +2925,12 @@ end
+ 
+ function Audiobook:_doPlayAudioFile(file_path, playlist_files, start_position, abs_item_id, abs_item_metadata)
+     if not file_path or not self.media_sync then return end
++    return self:_startReaderAudiobook(function()
++        self:_startAudioFile(file_path, playlist_files, start_position, abs_item_id, abs_item_metadata)
++    end, true)
++end
++
++function Audiobook:_startAudioFile(file_path, playlist_files, start_position, abs_item_id, abs_item_metadata)
+     local playable_path = file_path
+ 
+     -- Probe duration and chapters from the audio file
+@@ -4271,7 +4294,6 @@ function Audiobook:resumeReadAlong()
+     if self.media_sync and self.media_sync.state == "paused" then
+         pcall(function() self:_ensureBtMediaControl() end)
+         pcall(function() self.media_sync:resume() end)
+-        pcall(function() BtMediaControl.sendPlaybackStatus("playing") end)
+         return
+     end
+     if self.sync_controller then
+@@ -4786,13 +4808,17 @@ end
+ -- leaves them holding audio hardware resources, which can crash the
+ -- entire device on some Kobo models.
+ function Audiobook:onSuspend()
++    bluetooth_action = bluetooth_action + 1
+     self._bt_suspended = true
+     self._audiobook_pending_start = nil
++    if self._overlay_job and self.bt_manager and self.bt_manager:supportsAutoReadAlongBluetooth() then
++        self:_cancelOverlayLoad("suspended")
++    end
+     self:_closeAudiobookStartNotice()
+     self._bt_wake_request = nil
+     self._paused_by_suspend = false
+     self._media_was_playing, self._suspend_was_playing, self._suspend_sentence_idx = nil, nil, nil
+-    if self.bt_manager then self.bt_manager._restore_request = nil end
++    self:_cancelBluetoothWork()
+     if self.session_recorder then
+         pcall(function() self.session_recorder:stop() end)
+     end
+@@ -4809,7 +4835,11 @@ function Audiobook:onSuspend()
+     -- Handle media playback suspend
+     if self.media_sync and (self.media_sync:isPlaying() or self.media_sync:isPaused()) then
+         self._media_was_playing = self.media_sync:isPlaying()
+-        pcall(function() self.media_sync:pause() end)
++        pcall(function()
++            self.media_sync:pause()
++            local engine = self.media_sync.media_engine
++            if engine then engine:releasePausedPulse() end
++        end)
+         self._paused_by_suspend = true
+         logger.warn("Audiobook: Suspend — paused media playback")
+         return
+@@ -4835,19 +4865,25 @@ end
+ 
+ function Audiobook:onResume()
+     self._bt_suspended = nil
++    if self.bt_manager then self.bt_manager:clearAudioDeviceCache() end
++    local refreshes = self._bt_menu_refreshes
++    self._bt_menu_refreshes = nil
++    for _, refresh in ipairs(refreshes or {}) do refresh() end
+     if self._init_ok and self.bt_manager and self.bt_manager:supportsAutoReadAlongBluetooth() then
+         if not self:allowReadAlongBluetooth() then
+             self._paused_by_suspend = false
+             return
+         end
+         if self.bt_manager:autoReadAlongBluetoothEnabled(self) then
++            if self._bt_wake_request then return end
+             local resume = self._paused_by_suspend and (self._media_was_playing or self._suspend_was_playing)
+             self._paused_by_suspend = false
+-            local request = {}
++            local request = resume and {}
+             self._bt_wake_request = request
+             self.bt_manager:restoreReadAlongBluetooth(self, resume and function(ok)
+-                if ok and self._bt_wake_request == request then self:_resumeAfterSuspend(request) end
+-            end or nil)
++                if self._bt_wake_request ~= request then return end
++                if ok then self:_resumeAfterSuspend(request) else self._bt_wake_request = nil end
++            end or nil, nil, true)
+             return
+         end
+     end
+@@ -4861,9 +4897,10 @@ function Audiobook:_resumeAfterSuspend(request)
+ 
+     -- Resume media playback
+     if self.media_sync and self._media_was_playing then
++        self._bt_wake_request = nil
+         self._media_was_playing = nil
+-        pcall(function() self.media_sync:resume() end)
+-        logger.warn("Audiobook: Resume — resumed media playback")
++        pcall(function() self.media_sync:resume(true) end)
++        logger.warn("Audiobook: Resume — requested media playback")
+         return
+     end
+ 
+@@ -4877,6 +4914,7 @@ function Audiobook:_resumeAfterSuspend(request)
+             and self.sync_controller.parsed_data then
+         UIManager:scheduleIn(1.5, function()
+             if request and self._bt_wake_request ~= request then return end
++            if request then self._bt_wake_request = nil end
+             self.sync_controller.reading_sentence_idx = sentence_idx - 1
+             self.sync_controller.state = self.sync_controller.STATE.PLAYING
+             if self.sync_controller.playback_bar then
+@@ -4889,6 +4927,7 @@ function Audiobook:_resumeAfterSuspend(request)
+             self.sync_controller:readNextSentence()
+         end)
+     else
++        if request then self._bt_wake_request = nil end
+         if self.sync_controller and self.sync_controller._applyBarVisibility then
+             self.sync_controller:_applyBarVisibility()
+         end
+@@ -5194,6 +5233,7 @@ end
+ 
+ function Audiobook:onCloseDocument()
+     self._bt_closed = true
++    self:_cancelBluetoothWork()
+     logger.warn("Audiobook: onCloseDocument event received")
+     pcall(self._cancelOverlayLoad, self, "document closed")
+     -- Re-assert the overlay inset into the sidecar before ReaderConfig writes
+@@ -5215,6 +5255,7 @@ end
+ -- without CloseDocument firing first, force-stop everything.
+ function Audiobook:onCloseWidget()
+     self._bt_closed = true
++    self:_cancelBluetoothWork()
+     logger.warn("Audiobook: onCloseWidget event received")
+     -- Do NOT stop the session recorder here for the same reason as above:
+     -- widget teardown can happen when switching documents, and we want the
+diff --git a/mediaengine.lua b/mediaengine.lua
+index aa7b75a..aea0dfd 100644
+--- a/mediaengine.lua
++++ b/mediaengine.lua
+@@ -1395,7 +1395,7 @@ function MediaEngine:_startAudiooutStallWatchdog(gen)
+     UIManager:scheduleIn(4, check)
+ end
+ 
+-function MediaEngine:play(on_complete, on_fail)
++function MediaEngine:play(on_complete, on_fail, pulse_sink)
+     if not self.current_path then
+         logger.err("MediaEngine: play() called without load()")
+         if on_fail then on_fail("no file loaded") end
+@@ -1472,7 +1472,7 @@ function MediaEngine:play(on_complete, on_fail)
+     elseif self.backend == self.BACKENDS.MPLAYER then
+         ok = self:_playMplayer(gen)
+     elseif self.backend == self.BACKENDS.FFMPEG_PIPE then
+-        ok = self:_playFfmpegPipe(gen)
++        ok = self:_playFfmpegPipe(gen, pulse_sink)
+     elseif self.backend == self.BACKENDS.GST_PLAY then
+         ok = self:_playGstPlay(gen)
+     elseif self.backend == self.BACKENDS.GST_PIPELINE then
+@@ -1878,7 +1878,7 @@ function MediaEngine:_bluealsaSinkCommand()
+         .. "aplay -f S16_LE -r 44100 -c 2 -D " .. bt:getBluealsaDevice()
+ end
+ 
+-function MediaEngine:_playFfmpegPipe(gen)
++function MediaEngine:_playFfmpegPipe(gen, pulse_sink)
+     -- ffmpeg decodes to raw PCM; on Kobo we pipe through gstreamer
+     -- to the MTK Bluetooth sink because aplay has no ALSA soundcards.
+     -- We use raw s16le instead of WAV because wavparse chokes on piped
+@@ -1905,16 +1905,17 @@ function MediaEngine:_playFfmpegPipe(gen)
+     -- gstreamer pipeline uses audio/x-raw caps instead of wavparse.
+     local player_cmd
+     local bt = self.plugin and self.plugin.bt_manager
+-    local pulse = Device:isKobo() and bt and bt:hasNativePulse()
++    local pulse = pulse_sink or (Device:isKobo() and bt and bt:hasNativePulse())
+     self._pulse_error_file = nil
+     if pulse then
+         local server = "unix:/run/pulse/native"
+         local addr = self.plugin:getSetting("bt_device_addr", "")
+-        local sink = bt:readAlongPulseSink(addr)
++        local sink = pulse_sink or bt:readAlongPulseSink(addr)
+         if not sink then
+             local message = "Kobo audio service has no connected Bluetooth headphone output."
+             if bt:supportsAutoReadAlongBluetooth() and self.plugin:allowReadAlongBluetooth()
+-                    and bt:autoReadAlongBluetoothEnabled(self.plugin) and bt:restoreReadAlongBluetooth(self.plugin) then
++                    and bt:autoReadAlongBluetoothEnabled(self.plugin)
++                    and bt:restoreReadAlongBluetooth(self.plugin, nil, nil, true) then
+                 message = addr ~= "" and "Reconnecting headphones. Try Play again once connected."
+                     or "Turning Bluetooth on. Select your headphones in Tools → Bluetooth, then press Play."
+             end
+@@ -1922,6 +1923,7 @@ function MediaEngine:_playFfmpegPipe(gen)
+             if self._on_fail then self._on_fail(message) end
+             return false
+         end
++        self._pulse_sink = sink
+         self._pulse_error_file = "/tmp/koreader-pulse-failure-" .. gen
+         os.remove(self._pulse_error_file)
+         -- paplay reports the server's stream time, already adjusted for output latency.
+@@ -3308,13 +3310,39 @@ function MediaEngine:pause()
+     end
+ end
+ 
++-- Suspend releases the paused stream. The next Play rebuilds it with the
++-- same track and callbacks at the frozen PulseAudio position.
++function MediaEngine:releasePausedPulse()
++    if not self.is_paused or not self._pulse_clock then return end
++    local position = self:getPosition()
++    self._seek_offset, self._paused_position = position, position
++    self._pulse_seek_paused = true
++    self:_nextGeneration()
++    if self._pulse_worker then stopPulseWorker(self._pulse_worker) end
++    self._pulse_worker, self.audio_pid, self._pulse_sink = nil, nil, nil
++    os.remove(self._pulse_clock.path)
++    self._pulse_clock = nil
++    if self._pulse_error_file then
++        os.remove(self._pulse_error_file)
++        self._pulse_error_file = nil
++    end
++end
++
+ function MediaEngine:resume()
+     if not self.is_playing or not self.is_paused then return end
+ 
++    if self._pulse_worker and not pulseWorkerRunning(self._pulse_worker) then
++        self:releasePausedPulse()
++    end
+     if self._pulse_seek_paused then
+-        self._pulse_seek_paused = nil
+-        self:play(self._on_complete, self._on_fail)
+-        return
++        local bt = self.plugin and self.plugin.bt_manager
++        local sink
++        if bt and bt:supportsAutoReadAlongBluetooth() then
++            -- Check again before play() stops the paused session.
++            sink = bt:readAlongPulseSink(self.plugin:getSetting("bt_device_addr"))
++            if not sink then return false, "no_pulse_sink" end
++        end
++        return self:play(self._on_complete, self._on_fail, sink)
+     end
+     if self._pulse_clock then self._paused_position = nil end
+ 
+@@ -3475,6 +3503,7 @@ function MediaEngine:resume()
+ end
+ 
+ function MediaEngine:stop()
++    self._pulse_sink = nil
+     if self._pulse_clock then
+         os.remove(self._pulse_clock.path)
+         self._pulse_clock = nil
+diff --git a/mediasync.lua b/mediasync.lua
+index 4379928..385a021 100644
+--- a/mediasync.lua
++++ b/mediasync.lua
+@@ -1389,6 +1389,23 @@ end
+ 
+ function MediaSync:resume(auto)
+     if self.state ~= self.STATE.PAUSED then return end
++    local engine = self.media_engine
++    local function waitForHeadphones()
++        if auto then return end
++        local generation = self._chain_generation
++        self.plugin:_startReaderAudiobook(function()
++            if self.media_engine == engine and self._chain_generation == generation then
++                self:resume(true)
++            end
++        end, true)
++    end
++    local bt = self.plugin and self.plugin.bt_manager
++    if engine and bt and (engine._pulse_clock or engine._pulse_seek_paused)
++            and bt:supportsAutoReadAlongBluetooth() then
++        local sink = bt:readAlongPulseSink(self.plugin:getSetting("bt_device_addr"))
++        if engine._pulse_sink ~= sink then engine:releasePausedPulse() end
++        if not sink then return waitForHeadphones() end
++    end
+     -- Resume exactly on the SMIL timeline pause mark before starting audio.
+     -- The _seek_offset/_paused_position writes are Android only for the same
+     -- reason as in pause(): non-Android backends derive position from
+@@ -1407,7 +1424,12 @@ function MediaSync:resume(auto)
+     end
+     self.state = self.STATE.PLAYING
+     if self.media_engine then
+-        pcall(function() self.media_engine:resume() end)
++        local ok, resumed, reason = pcall(self.media_engine.resume, self.media_engine)
++        if not ok or resumed == false or self.state ~= self.STATE.PLAYING then
++            if self.state == self.STATE.PLAYING then self.state = self.STATE.PAUSED end
++            if ok and reason == "no_pulse_sink" then waitForHeadphones() end
++            return
++        end
+         pcall(function()
+             local p2 = self.media_engine:getPosition()
+             if p2 and p2 > 0 then resume_pos = p2 end
+@@ -1917,14 +1939,14 @@ function MediaSync:_startSyncLoop(gen)
+         self._sync_timer = nil
+     end
+     local function tick()
+-        if self._chain_generation ~= gen or self.state ~= self.STATE.PLAYING then
++        if self._sync_timer ~= tick or self._chain_generation ~= gen or self.state ~= self.STATE.PLAYING then
+             return
+         end
+ 
+         local ok, pos = pcall(function() return self.media_engine:getPosition() end)
+         if not ok then
+             logger.err("MediaSync: getPosition() error in sync loop:", pos)
+-            self._sync_timer = UIManager:scheduleIn(0.05, tick)
++            UIManager:scheduleIn(0.05, tick)
+             return
+         end
+ 
+@@ -1940,10 +1962,11 @@ function MediaSync:_startSyncLoop(gen)
+         -- Check for sentence/chapter boundary advancement
+         self:_checkAutoAdvance(pos)
+ 
+-        self._sync_timer = UIManager:scheduleIn(0.05, tick)
++        UIManager:scheduleIn(0.05, tick)
+     end
+ 
+-    self._sync_timer = UIManager:scheduleIn(0.05, tick)
++    self._sync_timer = tick
++    UIManager:scheduleIn(0.05, tick)
+ end
+ 
+ --- Feed the full-screen player's optional line-by-line view (previous,
+@@ -2594,7 +2617,7 @@ function MediaSync:_startPositionPoller(gen)
+         self._position_timer = nil
+     end
+     local function poll()
+-        if self._chain_generation ~= gen then return end
++        if self._position_timer ~= poll or self._chain_generation ~= gen then return end
+         if self.state ~= self.STATE.PLAYING and self.state ~= self.STATE.PAUSED then
+             return
+         end
+@@ -2602,14 +2625,14 @@ function MediaSync:_startPositionPoller(gen)
+         local ok_pos, pos = pcall(function() return self.media_engine:getPosition() end)
+         if not ok_pos then
+             logger.err("MediaSync: getPosition() error in poller:", pos)
+-            self._position_timer = UIManager:scheduleIn(1.0, poll)
++            UIManager:scheduleIn(1.0, poll)
+             return
+         end
+ 
+         local ok_dur, dur = pcall(function() return self.media_engine:getDuration() end)
+         if not ok_dur then
+             logger.err("MediaSync: getDuration() error in poller:", dur)
+-            self._position_timer = UIManager:scheduleIn(1.0, poll)
++            UIManager:scheduleIn(1.0, poll)
+             return
+         end
+ 
+@@ -2661,10 +2684,11 @@ function MediaSync:_startPositionPoller(gen)
+             end
+         end
+ 
+-        self._position_timer = UIManager:scheduleIn(1.0, poll)
++        UIManager:scheduleIn(1.0, poll)
+     end
+ 
+-    self._position_timer = UIManager:scheduleIn(1.0, poll)
++    self._position_timer = poll
++    UIManager:scheduleIn(1.0, poll)
+ end
+ 
+ -- ---------------------------------------------------------------------------

@@ -1,0 +1,94 @@
+# Fern tools: extra entries for the list that opens when you hold the Fern tab.
+# Approved set: the five recommended rows plus Fern safe mode, Clear Fern page
+# cache and Save menu log (12 rows in all). See README.md in this folder.
+#
+# Kobo Libra Colour, firmware 6.0.279225, NickelMenu fork-v1.5 (Qt6, Fern build).
+# Needs tools.sh at /mnt/onboard/.adds/fern-tools/tools.sh.
+#
+# Order: NickelMenu reads the files in .adds/nm by name, then the lines in each
+# file from top to bottom. Installed as "tools", these entries land after
+# Fern and the two SSH entries and before USB connect.
+# Every row gets a thin line under it. Group separators are not available.
+# Keep the whole list at 12 rows or fewer so it fits above the Home bar.
+#
+# A label is one symbol, a space, then plain words. It cannot contain a colon.
+# Each symbol below was checked against the firmware's own font files.
+
+# ---------------------------------------------------------------------------
+# Recommended set
+# ---------------------------------------------------------------------------
+
+# Shows Wi-Fi address, SSH state, battery, free storage, Fern base, firmware and
+# menu build in one dialog. Read-only.
+menu_item :main :≡ Device info :cmd_output :5000 :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh info
+
+# Makes Kobo Home look for books added while it was not connected over USB
+# (copied over SSH, or downloaded in Fern). Quick scan, no USB screen.
+menu_item :main :▥ Rescan library :nickel_misc :rescan_books
+  chain_success :dbg_toast :Looking for new books.
+
+# Saves battery after reading: switches both radios off with Kobo's own controls.
+# Fern's launch turns them on again, and its launch entry is not changed.
+# Safety: this ends a running SSH session.
+menu_item :main :⊘ Wi-Fi and Bluetooth off :nickel_wifi :disable
+  chain_success :nickel_bluetooth :disable
+  chain_success :dbg_toast :Wi-Fi and Bluetooth are turning off.
+
+# Restarts the Kobo cleanly. Needs a second tap 1 to 10 seconds after the first, because
+# NickelMenu has no yes/no dialog. The first tap only shows the reminder.
+menu_item :main :↻ Restart Kobo :cmd_output :2000 :quiet :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh confirm restart
+  chain_success :skip :2
+  chain_failure :dbg_toast :Tap Restart Kobo again within 10 seconds to restart.
+  chain_always :skip :-1
+  chain_success :power :reboot
+
+# Powers the Kobo off cleanly. Same two-tap confirmation as Restart.
+menu_item :main :◯ Power off :cmd_output :2000 :quiet :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh confirm poweroff
+  chain_success :skip :2
+  chain_failure :dbg_toast :Tap Power off again within 10 seconds to power off.
+  chain_always :skip :-1
+  chain_success :power :shutdown
+
+# ---------------------------------------------------------------------------
+# Optional. Safe mode, page cache and menu log are switched on. The rest are off
+# with a leading "#". To use one, remove the
+# "#" from its menu_item line and from the chain lines under it.
+# ---------------------------------------------------------------------------
+
+# Recovery: turns all Fern patches off or on for the next launch, using
+# KOReader's own .patches_disabled marker. Does not touch the launcher.
+# Safety: with patches off, battery level, sleep, the in-Fern SSH entry and
+# read-along page layout can be wrong on firmware 6.
+menu_item :main :□ Fern safe mode :cmd_output :3000 :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh safe-mode
+
+# Switches Wi-Fi with Kobo's own control. Kobo's status bar shows the result.
+# Safety: switching it off ends a running SSH session.
+#menu_item :main :⇅ Wi-Fi on or off :nickel_wifi :toggle
+#  chain_success :dbg_toast :Wi-Fi switched. The status bar shows the result.
+
+# Switches Bluetooth with the same switch as Kobo Settings.
+# NickelMenu answers "Bluetooth change requested."
+#menu_item :main :♫ Bluetooth on or off :nickel_bluetooth :toggle
+
+# Deletes Fern's rendered-page cache only. Books, settings and reading
+# progress stay. Each book opens more slowly the first time afterwards.
+menu_item :main :⊗ Clear Fern page cache :cmd_output :9000 :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh clear-cache
+
+# Writes the menu and launcher lines of the system log to
+# .adds/fern-tools/menu-log.txt, to copy over USB when SSH is not available.
+menu_item :main :⬇ Save menu log :cmd_output :9000 :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh save-log
+
+# Full rescan: runs Kobo's whole USB connect and disconnect import, without a
+# cable. Slower than Rescan library.
+# Safety: untested on this Kobo, and USB handling here has misbehaved before.
+#menu_item :main :▦ Full library rescan :nickel_misc :rescan_books_full
+
+# Dark mode for Kobo's own reader. It does not change Fern.
+#menu_item :main :◐ Kobo dark mode :nickel_setting :toggle :dark_mode
+#  chain_success :dbg_toast :Kobo dark mode switched. It applies to Kobo books only.
+
+# Makes the power button take a screenshot of Kobo screens.
+# Safety: while this is on, a short press of the power button takes a
+# screenshot instead of putting the Kobo to sleep.
+# NickelMenu answers "enabled screenshots" or "disabled screenshots".
+#menu_item :main :▣ Screenshots on or off :nickel_setting :toggle :screenshots

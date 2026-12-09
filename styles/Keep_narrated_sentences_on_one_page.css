@@ -1,0 +1,4 @@
+/* Consumed by the local CREngine. Keep the book's inline typography. */
+span[type~="storyteller:sentence-span"] {
+    -cr-hint: keep-inline-sentence;
+}

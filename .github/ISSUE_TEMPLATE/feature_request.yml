@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest a change or an addition to Fern.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fern is a small project centered on reading and listening with Storyteller on a Kobo Libra Colour.
+        Ideas that fit that focus have the best chance.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, not the solution. What is hard or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Fern to do?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Read-along and narration
+        - Storyteller library, downloads or sync
+        - Headphones and Bluetooth
+        - Menus
+        - Home library and shelves
+        - Theme and colors
+        - Launch and Kobo Home
+        - Another Kobo model or firmware
+        - Install and docs
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried instead
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test this on my own device.
+        - label: I can work on a pull request.

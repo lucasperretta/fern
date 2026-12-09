@@ -1,0 +1,7 @@
+# Native Kobo Home tab: shows "Fern", a tap opens Fern, a long press opens this menu.
+# Needs the Fern NickelMenu build; stock fork-v1.5 ignores tap_item and always opens the menu.
+# Restart Nickel to rebuild the navigation bar. A missing icon falls back to the stock More icon.
+experimental:menu_main_15505_label:Fern
+experimental:menu_main_15505_icon:/mnt/onboard/.adds/nm/.fern.png
+experimental:menu_main_15505_icon_active:/mnt/onboard/.adds/nm/.fern-active.png
+experimental:menu_main_15505_tap_item:▤ Fern

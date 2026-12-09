@@ -1,0 +1,1838 @@
+[
+  {
+    "key": "highlight_options",
+    "path": [
+      "Style",
+      "Lighten"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 350
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Style",
+      "Underline"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 350
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Style",
+      "Strikethrough"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 350
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Style",
+      "Invert"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 350
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Highlight color"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 397
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Gray highlight opacity"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 397
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Use highlight color for selection"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 397
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Gray selection opacity"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 397
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Highlight line height"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 397
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Apply current style and color to all highlights"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 397
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Note marker",
+      "None"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 357
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Note marker",
+      "Underline"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 357
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Note marker",
+      "Side line"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 357
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Note marker",
+      "Side mark"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 357
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Write highlights into PDF",
+      "On"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 606
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Write highlights into PDF",
+      "Off"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 606
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Write highlights into PDF",
+      "Show reminder on book opening"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 606
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Write highlights into PDF",
+      "Write all highlights into PDF file…"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 606
+  },
+  {
+    "key": "highlight_options",
+    "path": [
+      "Write highlights into PDF",
+      "Delete all highlights from PDF file…"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 606
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Ask with popup dialog"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Do nothing"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Highlight"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Select and highlight"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Add note"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Translate"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Wikipedia"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Dictionary"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Default long-press action",
+      "Fulltext search"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 365
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight dialog position",
+      "Top"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 386
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight dialog position",
+      "Center"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 386
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight dialog position",
+      "Bottom"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 386
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight dialog position",
+      "Highlight position"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 386
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight prompt",
+      "None"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 379
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight prompt",
+      "Style"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 379
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight prompt",
+      "Color"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 379
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight prompt",
+      "Style and color"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 379
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Dictionary on single word selection"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 743
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Highlight very-long-press interval"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 743
+  },
+  {
+    "key": "long_press",
+    "path": [
+      "Auto-scroll when selection reaches a corner"
+    ],
+    "source": "frontend/apps/reader/modules/readerhighlight.lua",
+    "line": 743
+  },
+  {
+    "key": "frontlight",
+    "path": [
+      "Screen settings",
+      "Frontlight on or off"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 98
+  },
+  {
+    "key": "frontlight",
+    "path": [
+      "Screen settings",
+      "Appearance: Light or Dark"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 98
+  },
+  {
+    "key": "frontlight",
+    "path": [
+      "Screen settings",
+      "Brightness, with Min and Max"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 98
+  },
+  {
+    "key": "frontlight",
+    "path": [
+      "Screen settings",
+      "Warmth, with Cool and Warm"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 98
+  },
+  {
+    "key": "frontlight",
+    "path": [
+      "Screen settings",
+      "Advanced Screen settings"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 98
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Turn on or off"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Connect to saved network"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Cancel connecting"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Disconnect"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Retry after a failure"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Choose network…"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "network_wifi",
+    "path": [
+      "Wi-Fi",
+      "Network settings"
+    ],
+    "source": "patches/KoboStatusPopups.lua",
+    "line": 252
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Turn Bluetooth on or off"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 92
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Automatically enable Bluetooth for read-along"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 92
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Scan for new devices"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 92
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Saved headphones"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 92
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Discover nearby devices"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 92
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Saved headphones",
+      "Connect or disconnect"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 502
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Saved headphones",
+      "Forget paired device…"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 502
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Disconnect alert",
+      "Off"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 22
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Disconnect alert",
+      "15 s"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 22
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Disconnect alert",
+      "30 s"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 22
+  },
+  {
+    "key": "audiobook_bluetooth",
+    "path": [
+      "Disconnect alert",
+      "60 s"
+    ],
+    "source": "forks/audiobook.koplugin/btui.lua",
+    "line": 22
+  },
+  {
+    "key": "network_before_wifi_action",
+    "path": [
+      "Turn on"
+    ],
+    "source": "frontend/ui/network/manager.lua",
+    "line": 1006
+  },
+  {
+    "key": "network_before_wifi_action",
+    "path": [
+      "Prompt"
+    ],
+    "source": "frontend/ui/network/manager.lua",
+    "line": 1006
+  },
+  {
+    "key": "network_after_wifi_action",
+    "path": [
+      "Leave on"
+    ],
+    "source": "frontend/ui/network/manager.lua",
+    "line": 1047
+  },
+  {
+    "key": "network_after_wifi_action",
+    "path": [
+      "Turn off"
+    ],
+    "source": "frontend/ui/network/manager.lua",
+    "line": 1047
+  },
+  {
+    "key": "network_after_wifi_action",
+    "path": [
+      "Prompt"
+    ],
+    "source": "frontend/ui/network/manager.lua",
+    "line": 1047
+  },
+  {
+    "key": "back_to_exit",
+    "path": [
+      "Prompt"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 399
+  },
+  {
+    "key": "back_to_exit",
+    "path": [
+      "Always"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 399
+  },
+  {
+    "key": "back_to_exit",
+    "path": [
+      "Disable"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 399
+  },
+  {
+    "key": "back_in_reader",
+    "path": [
+      "Back to exit"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 457
+  },
+  {
+    "key": "back_in_reader",
+    "path": [
+      "Go to file browser"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 457
+  },
+  {
+    "key": "back_in_reader",
+    "path": [
+      "Go to previous location"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 457
+  },
+  {
+    "key": "back_in_reader",
+    "path": [
+      "Go to previous read page"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 457
+  },
+  {
+    "key": "back_in_filemanager",
+    "path": [
+      "Back to exit"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 428
+  },
+  {
+    "key": "back_in_filemanager",
+    "path": [
+      "Go to parent folder"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 428
+  },
+  {
+    "key": "skim_dialog_position",
+    "path": [
+      "Top"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 514
+  },
+  {
+    "key": "skim_dialog_position",
+    "path": [
+      "Center"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 514
+  },
+  {
+    "key": "skim_dialog_position",
+    "path": [
+      "Bottom"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 514
+  },
+  {
+    "key": "document_auto_save",
+    "path": [
+      "On close or suspend"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 675
+  },
+  {
+    "key": "document_auto_save",
+    "path": [
+      "Every 5 minutes"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 675
+  },
+  {
+    "key": "document_auto_save",
+    "path": [
+      "Every 15 minutes"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 675
+  },
+  {
+    "key": "document_auto_save",
+    "path": [
+      "Every 30 minutes"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 675
+  },
+  {
+    "key": "document_auto_save",
+    "path": [
+      "Every 60 minutes"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 675
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Always mark as finished"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Ask with popup dialog"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Do nothing"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Book status"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Delete file"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Open next file"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Go to beginning"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Return to file browser"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Mark book as finished"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "document_end_action",
+    "path": [
+      "Book status and return to file browser"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 766
+  },
+  {
+    "key": "units",
+    "path": [
+      "Metric system"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 816
+  },
+  {
+    "key": "units",
+    "path": [
+      "Imperial system"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 816
+  },
+  {
+    "key": "units",
+    "path": [
+      "Pixels"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 816
+  },
+  {
+    "key": "units",
+    "path": [
+      "Also show values in pixels"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 816
+  },
+  {
+    "key": "time",
+    "path": [
+      "Duration format",
+      "Classic"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 99
+  },
+  {
+    "key": "time",
+    "path": [
+      "Duration format",
+      "Modern"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 99
+  },
+  {
+    "key": "time",
+    "path": [
+      "Duration format",
+      "Letters"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 99
+  },
+  {
+    "key": "time",
+    "path": [
+      "Set time"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 155
+  },
+  {
+    "key": "time",
+    "path": [
+      "Set date"
+    ],
+    "source": "frontend/ui/elements/common_settings_menu_table.lua",
+    "line": 155
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Show all selected items at once"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Overlap status bar"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Bookmark count"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Current page"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Pages left in book"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Current page in chapter"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Pages left in chapter"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Battery percentage"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Time left to finish chapter"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Brightness level"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Warmth level"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "KOReader memory usage"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Wi-Fi status"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Page turning inverted"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Book author"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Book title"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Chapter title"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Custom text (hold to edit)"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Dynamic filler"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "External content"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1044
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Time"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1446
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Percentage read"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1446
+  },
+  {
+    "key": "status_bar",
+    "path": [
+      "Status bar items",
+      "Time left to finish book"
+    ],
+    "source": "frontend/apps/reader/modules/readerfooter.lua",
+    "line": 1446
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1295,
+    "path": [
+      "Manage collections",
+      "New collection"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1295,
+    "path": [
+      "Manage collections",
+      "Arrange collections"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1295,
+    "path": [
+      "Manage collections",
+      "Collections search"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1295,
+    "path": [
+      "Manage collections",
+      "Rename collection"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1295,
+    "path": [
+      "Manage collections",
+      "Remove collection…"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Reset all filters"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Select"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Search"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Arrange books"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Add a book"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Add books from folder"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 549,
+    "path": [
+      "Inside a collection",
+      "Add books from folder and subfolders"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Remove from collection…"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Move to collection"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Copy to collection"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Select all"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Deselect all"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Exit select mode"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 357,
+    "path": [
+      "Selected collection books",
+      "Select in file browser"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 990,
+    "path": [
+      "Collection options",
+      "Connect folders"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 990,
+    "path": [
+      "Collection options",
+      "Filter by type"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 990,
+    "path": [
+      "Collection options",
+      "Filter by status"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1213,
+    "path": [
+      "Connected folder",
+      "Disconnect folder"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1213,
+    "path": [
+      "Connected folder",
+      "Scan folder when showing collection"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 1213,
+    "path": [
+      "Connected folder",
+      "Include subfolders"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 764,
+    "path": [
+      "Sorting",
+      "Reverse sorting"
+    ]
+  },
+  {
+    "key": "collections",
+    "source": "frontend/apps/filemanager/filemanagercollection.lua",
+    "line": 764,
+    "path": [
+      "Sorting",
+      "Manual sorting"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 327,
+    "path": [
+      "History options",
+      "Filter by collection"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 327,
+    "path": [
+      "History options",
+      "Search filename and book metadata"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 327,
+    "path": [
+      "History options",
+      "Case-sensitive search"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 327,
+    "path": [
+      "History options",
+      "Clear history of deleted files…"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 232,
+    "path": [
+      "Book actions",
+      "Remove from history"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 232,
+    "path": [
+      "Book actions",
+      "Delete book…"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 232,
+    "path": [
+      "Book actions",
+      "Add to collection"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 232,
+    "path": [
+      "Book actions",
+      "Export highlights"
+    ]
+  },
+  {
+    "key": "history",
+    "source": "frontend/apps/filemanager/filemanagerhistory.lua",
+    "line": 232,
+    "path": [
+      "Book actions",
+      "Browse bookmarks"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 957,
+    "path": [
+      "Annotation options",
+      "Filter by edited highlighted text"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 957,
+    "path": [
+      "Annotation options",
+      "Filter by highlight style"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 957,
+    "path": [
+      "Annotation options",
+      "Filter by highlight color"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 957,
+    "path": [
+      "Annotation options",
+      "Export annotations"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 957,
+    "path": [
+      "Annotation options",
+      "Select bookmarks"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 822,
+    "path": [
+      "Selection",
+      "Select all"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 822,
+    "path": [
+      "Selection",
+      "Select page"
+    ]
+  },
+  {
+    "key": "bookmarks",
+    "source": "frontend/apps/reader/modules/readerbookmark.lua",
+    "line": 822,
+    "path": [
+      "Selection",
+      "Delete notes…"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Add catalog"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Browse catalog"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Search"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Downloads"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Sync all catalogs"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Force sync all catalogs"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Set maximum files to sync"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Set sync folder"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 101,
+    "path": [
+      "Catalogs",
+      "Set file types to sync"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 275,
+    "path": [
+      "Catalog settings",
+      "Catalog name"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 275,
+    "path": [
+      "Catalog settings",
+      "Catalog URL"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 275,
+    "path": [
+      "Catalog settings",
+      "Username (optional)"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 275,
+    "path": [
+      "Catalog settings",
+      "Password (optional)"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 275,
+    "path": [
+      "Catalog settings",
+      "Use server filenames"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 275,
+    "path": [
+      "Catalog settings",
+      "Sync catalog"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 1034,
+    "path": [
+      "Title actions when offered",
+      "Choose download format"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 1034,
+    "path": [
+      "Title actions when offered",
+      "Borrow"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 1034,
+    "path": [
+      "Title actions when offered",
+      "Page stream"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 1034,
+    "path": [
+      "Title actions when offered",
+      "Stream from page"
+    ]
+  },
+  {
+    "key": "opds",
+    "source": "plugins/opds.koplugin/opdsbrowser.lua",
+    "line": 1034,
+    "path": [
+      "Title actions when offered",
+      "Resume stream"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 469,
+    "path": [
+      "Server actions",
+      "Server settings"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 469,
+    "path": [
+      "Server actions",
+      "Sync now"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 469,
+    "path": [
+      "Server actions",
+      "Sync settings"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 469,
+    "path": [
+      "Server actions",
+      "Remove server…"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 469,
+    "path": [
+      "Server actions",
+      "Arrange servers"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 603,
+    "path": [
+      "Remote folder",
+      "New folder"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 603,
+    "path": [
+      "Remote folder",
+      "Upload file"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 603,
+    "path": [
+      "Remote folder",
+      "Upload selected files"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 603,
+    "path": [
+      "Remote folder",
+      "Server information"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 603,
+    "path": [
+      "Remote folder",
+      "Return to server list"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 376,
+    "path": [
+      "Remote selection",
+      "Select all files in folder"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 376,
+    "path": [
+      "Remote selection",
+      "Deselect all"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 376,
+    "path": [
+      "Remote selection",
+      "Download"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 376,
+    "path": [
+      "Remote selection",
+      "Delete…"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 376,
+    "path": [
+      "Remote selection",
+      "Exit select mode"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 730,
+    "path": [
+      "Download file",
+      "Choose folder"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 730,
+    "path": [
+      "Download file",
+      "Change filename"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 730,
+    "path": [
+      "Download file",
+      "Download"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 730,
+    "path": [
+      "Download file",
+      "Cancel"
+    ]
+  },
+  {
+    "key": "cloudstorage",
+    "source": "plugins/cloudstorage.koplugin/cloudstorage.lua",
+    "line": 730,
+    "path": [
+      "Download file",
+      "Confirm overwrite when file exists"
+    ]
+  }
+]

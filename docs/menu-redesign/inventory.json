@@ -1,0 +1,3429 @@
+{
+  "sources": [
+    "KOReader kobov5 v2026.07.1 stock reader_menu_order.lua and filemanager_menu_order.lua",
+    "frontend/ui/data/creoptions.lua and koptoptions.lua",
+    "Stock plugin registrations, source order override and Storyteller EPUB integration",
+    "Canonical Kobo settings and patches at a12391a"
+  ],
+  "groups": [
+    {
+      "host": "home",
+      "anchor": "home/library",
+      "destination": "Library",
+      "items": [
+        {
+          "id": "history",
+          "label": "Recently opened",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:173",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagerhistory.lua:24"
+        },
+        {
+          "id": "open_last_document",
+          "label": "Continue reading",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:174",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:831"
+        },
+        {
+          "id": "bookmark_browser",
+          "label": "Browse annotations",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:178",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagercollection.lua:52"
+        },
+        {
+          "id": "statistics",
+          "label": "Reading statistics",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:126",
+          "stock_group": "tools",
+          "registration": "plugins/statistics.koplugin/main.lua:1050"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/library",
+      "destination": "Library › Collections & favorites",
+      "items": [
+        {
+          "id": "favorites",
+          "label": "Favorites",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:176",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagercollection.lua:40"
+        },
+        {
+          "id": "collections",
+          "label": "Collections",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:177",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagercollection.lua:46"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Help & about",
+      "items": [
+        {
+          "id": "quickstart_guide",
+          "label": "Quickstart guide",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:188",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:32"
+        },
+        {
+          "id": "search_menu",
+          "label": "Menu search",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:190",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:40"
+        },
+        {
+          "id": "report_bug",
+          "label": "Report bug",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:192",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:47"
+        },
+        {
+          "id": "system_statistics",
+          "label": "System statistics",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:195",
+          "stock_group": "help",
+          "condition": "if enabled (Plugin)",
+          "registration": "plugins/systemstat.koplugin/main.lua:318"
+        },
+        {
+          "id": "version",
+          "label": "Version",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:196",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:118"
+        },
+        {
+          "id": "about",
+          "label": "About",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:197",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:127"
+        },
+        {
+          "id": "help",
+          "label": "Help & about",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:183",
+          "stock_group": "main",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:29"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Libraries & services",
+      "items": [
+        {
+          "id": "calibre",
+          "label": "Calibre",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:124",
+          "stock_group": "tools",
+          "registration": "plugins/calibre.koplugin/main.lua:80"
+        },
+        {
+          "id": "cloud_storage",
+          "label": "Cloud storage",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:127",
+          "stock_group": "tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:823"
+        },
+        {
+          "id": "cloudstorage",
+          "label": "Cloud storage plugin",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:128",
+          "stock_group": "tools",
+          "registration": "plugins/cloudstorage.koplugin/main.lua:91"
+        },
+        {
+          "id": "wallabag",
+          "label": "Wallabag",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:130",
+          "stock_group": "tools",
+          "registration": "plugins/wallabag.koplugin/main.lua:205"
+        },
+        {
+          "id": "news_downloader",
+          "label": "News downloader",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:131",
+          "stock_group": "tools",
+          "registration": "plugins/newsdownloader.koplugin/main.lua:173"
+        },
+        {
+          "id": "find_book_in_calibre_catalog",
+          "label": "Calibre metadata search",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:164",
+          "stock_group": "search",
+          "registration": "plugins/calibre.koplugin/main.lua:117"
+        },
+        {
+          "id": "opds",
+          "label": "OPDS catalog",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:166",
+          "stock_group": "search",
+          "registration": "plugins/opds.koplugin/main.lua:75"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Maintenance",
+      "items": [
+        {
+          "id": "terminal",
+          "label": "Terminal emulator",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:145",
+          "stock_group": "more_tools",
+          "registration": "plugins/terminal.koplugin/main.lua:527"
+        },
+        {
+          "id": "plugin_management",
+          "label": "Plugin management",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:147",
+          "stock_group": "more_tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:523"
+        },
+        {
+          "id": "patch_management",
+          "label": "Patch management",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:148",
+          "stock_group": "more_tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:527"
+        },
+        {
+          "id": "advanced_settings",
+          "label": "Advanced settings",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:149",
+          "stock_group": "more_tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:528"
+        },
+        {
+          "id": "developer_options",
+          "label": "Developer options",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:150",
+          "stock_group": "more_tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:535"
+        },
+        {
+          "id": "ota_update",
+          "label": "KOReader update",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:182",
+          "stock_group": "main",
+          "condition": "if Device:hasOTAUpdates()",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:26"
+        },
+        {
+          "id": "plugins_disable_external",
+          "label": "Disable external plugins and user-patches",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:193",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:107"
+        },
+        {
+          "id": "httpremote",
+          "label": "HTTP inspector",
+          "source": "plugins/httpinspector.koplugin/main.lua:143",
+          "condition": "Only when registered by the plugin in this context"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Power options",
+      "items": [
+        {
+          "id": "exit_menu",
+          "label": "Power options",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:185",
+          "stock_group": "main"
+        },
+        {
+          "id": "restart_koreader",
+          "label": "Restart KOReader",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:201",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canRestart()"
+        },
+        {
+          "id": "sleep",
+          "label": "Sleep",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:203",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canSuspend()"
+        },
+        {
+          "id": "poweroff",
+          "label": "Poweroff",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:204",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canPowerOff()"
+        },
+        {
+          "id": "reboot",
+          "label": "Reboot",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:205",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canReboot()"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Reading tools",
+      "items": [
+        {
+          "id": "read_timer",
+          "label": "Reading timer",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:123",
+          "stock_group": "tools",
+          "registration": "plugins/readtimer.koplugin/main.lua:309"
+        },
+        {
+          "id": "book_shortcuts",
+          "label": "Book shortcuts",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:141",
+          "stock_group": "more_tools",
+          "registration": "plugins/bookshortcuts.koplugin/main.lua:104"
+        },
+        {
+          "id": "exporter",
+          "label": "Exporter",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:125",
+          "stock_group": "tools",
+          "registration": "plugins/exporter.koplugin/main.lua:428"
+        },
+        {
+          "id": "move_to_archive",
+          "label": "Move to archive",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:129",
+          "stock_group": "tools",
+          "registration": "plugins/movetoarchive.koplugin/main.lua:52"
+        },
+        {
+          "id": "text_editor",
+          "label": "Text editor",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:132",
+          "stock_group": "tools",
+          "registration": "plugins/texteditor.koplugin/main.lua:112"
+        },
+        {
+          "id": "profiles",
+          "label": "Profiles",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:133",
+          "stock_group": "tools",
+          "registration": "plugins/profiles.koplugin/main.lua:90"
+        },
+        {
+          "id": "qrclipboard",
+          "label": "QR from clipboard",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:134",
+          "stock_group": "tools",
+          "registration": "plugins/qrclipboard.koplugin/main.lua:66"
+        },
+        {
+          "id": "more_tools",
+          "label": "More tools",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:136",
+          "stock_group": "tools",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:19"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Reading tools › Dictionaries & translation",
+      "items": [
+        {
+          "id": "dictionary_lookup",
+          "label": "Dictionary lookup",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:155",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:255"
+        },
+        {
+          "id": "dictionary_lookup_history",
+          "label": "Dictionary lookup history",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:156",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:261"
+        },
+        {
+          "id": "vocabbuilder",
+          "label": "Vocabulary builder",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:157",
+          "stock_group": "search",
+          "registration": "plugins/vocabbuilder.koplugin/main.lua:1964"
+        },
+        {
+          "id": "wikipedia_lookup",
+          "label": "Wikipedia lookup",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:159",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerwikipedia.lua:78"
+        },
+        {
+          "id": "wikipedia_history",
+          "label": "Wikipedia history",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:160",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerwikipedia.lua:82"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/more",
+      "destination": "More › Reading tools › Search",
+      "items": [
+        {
+          "id": "file_search",
+          "label": "File search",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:162",
+          "stock_group": "search",
+          "registration": "frontend/apps/filemanager/filemanagerfilesearcher.lua:42"
+        },
+        {
+          "id": "file_search_results",
+          "label": "Last file search results",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:163",
+          "stock_group": "search",
+          "registration": "frontend/apps/filemanager/filemanagerfilesearcher.lua:57"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings",
+      "items": [
+        {
+          "id": "document",
+          "label": "Document preferences",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:34",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:573"
+        },
+        {
+          "id": "device",
+          "label": "Device",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:37",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:805"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Audio",
+      "items": [
+        {
+          "id": "audiobook",
+          "label": "Audiobook",
+          "source": "settings/filemanager_menu_order.lua",
+          "condition": "When registered in this context"
+        },
+        {
+          "id": "audiobook_bluetooth",
+          "label": "Headphones",
+          "source": "settings/filemanager_menu_order.lua",
+          "condition": "When registered in this context"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Connections",
+      "items": [
+        {
+          "id": "network",
+          "label": "Wi-Fi & network",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:29",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:273"
+        },
+        {
+          "id": "network_wifi",
+          "label": "Wi-Fi networks",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:85",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_proxy",
+          "label": "Proxy",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:86",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_powersave",
+          "label": "Wi-Fi power saving",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:87",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_restore",
+          "label": "Restore Wi-Fi on startup or wake",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:88",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_info",
+          "label": "Network information",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:89",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_before_wifi_action",
+          "label": "Action when Wi-Fi is off",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:90",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_after_wifi_action",
+          "label": "Action after Wi-Fi use",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:91",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_dismiss_scan",
+          "label": "Dismiss scan after connection",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:92",
+          "stock_group": "network"
+        },
+        {
+          "id": "ssh",
+          "label": "SSH access",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:94",
+          "stock_group": "network",
+          "registration": "plugins/SSH.koplugin/main.lua:247"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Controls",
+      "items": [
+        {
+          "id": "navigation",
+          "label": "Navigation",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:33",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:396"
+        },
+        {
+          "id": "keyboard_layout",
+          "label": "Keyboard",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:49",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:809"
+        },
+        {
+          "id": "external_keyboard",
+          "label": "External keyboard",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:50",
+          "stock_group": "device",
+          "registration": "plugins/externalkeyboard.koplugin/main.lua:183",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "physical_buttons_setup",
+          "label": "Physical buttons setup",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:75",
+          "stock_group": "navigation",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:510"
+        },
+        {
+          "id": "a_type_to_search",
+          "label": "Type to search",
+          "source": "plugins/hotkeys.koplugin/main.lua:412",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "button_press_does_hotkeys",
+          "label": "Hardware key shortcuts",
+          "source": "plugins/hotkeys.koplugin/main.lua:429",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "hotkeys",
+          "label": "Keyboard shortcuts",
+          "source": "plugins/hotkeys.koplugin/main.lua:444",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Controls › Gestures",
+      "items": [
+        {
+          "id": "taps_and_gestures",
+          "label": "Taps and gestures",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:32",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:287"
+        },
+        {
+          "id": "gesture_manager",
+          "label": "Gesture manager",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:113",
+          "stock_group": "taps_and_gestures",
+          "registration": "plugins/gestures.koplugin/main.lua:849"
+        },
+        {
+          "id": "gesture_overview",
+          "label": "Gesture overview",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:114",
+          "stock_group": "taps_and_gestures",
+          "registration": "plugins/gestures.koplugin/main.lua:914"
+        },
+        {
+          "id": "gesture_intervals",
+          "label": "Gesture intervals",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:115",
+          "stock_group": "taps_and_gestures",
+          "registration": "plugins/gestures.koplugin/main.lua:650"
+        },
+        {
+          "id": "ignore_hold_corners",
+          "label": "Ignore long-press on corners",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:117",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:290"
+        },
+        {
+          "id": "screen_disable_double_tap",
+          "label": "Disable double tap",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:118",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:299"
+        },
+        {
+          "id": "menu_activate",
+          "label": "Menu activation",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:120",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:309"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Controls › Navigation",
+      "items": [
+        {
+          "id": "back_to_exit",
+          "label": "Back to exit",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:70",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:416"
+        },
+        {
+          "id": "back_in_filemanager",
+          "label": "Back in file browser",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:71",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:427"
+        },
+        {
+          "id": "back_in_reader",
+          "label": "Back in reader",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:72",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:455"
+        },
+        {
+          "id": "backspace_as_back",
+          "label": "Backspace works as back button",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:73",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:492",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "opening_page_location_stack",
+          "label": "Add opening page to location history",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:81",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:504"
+        },
+        {
+          "id": "skim_dialog_position",
+          "label": "Skim dialog position",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:82",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:519"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Device",
+      "items": [
+        {
+          "id": "device_status_alarm",
+          "label": "Device status alerts",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:55",
+          "stock_group": "device",
+          "registration": "frontend/apps/reader/modules/readerdevicestatus.lua:123"
+        },
+        {
+          "id": "charging_led",
+          "label": "Turn on the power LED when charging",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:56",
+          "stock_group": "device",
+          "condition": "Only when the firmware reports the capability",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:56"
+        },
+        {
+          "id": "screenshot",
+          "label": "Screenshot folder",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:67",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:842"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Device › USB",
+      "items": [
+        {
+          "id": "mass_storage_settings",
+          "label": "USB mass storage",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:65",
+          "stock_group": "device",
+          "condition": "if Device:canToggleMassStorage()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:45"
+        },
+        {
+          "id": "mass_storage_actions",
+          "label": "Mass storage actions",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:180",
+          "stock_group": "main",
+          "condition": "if Device:canToggleMassStorage()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:51"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Documents",
+      "items": [
+        {
+          "id": "document_metadata_location",
+          "label": "Document metadata location",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:41",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:623"
+        },
+        {
+          "id": "document_metadata_location_move",
+          "label": "Move book metadata",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:42",
+          "stock_group": "document",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:514"
+        },
+        {
+          "id": "document_auto_save",
+          "label": "Document auto save",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:43",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:664"
+        },
+        {
+          "id": "document_metadata_arc",
+          "label": "Book metadata archive",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:44",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:700"
+        },
+        {
+          "id": "document_end_action",
+          "label": "End of document action",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:45",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:765"
+        },
+        {
+          "id": "doc_setting_tweak",
+          "label": "Document setting overrides",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:144",
+          "stock_group": "more_tools",
+          "registration": "plugins/docsettingtweak.koplugin/main.lua:28"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Language, time & units",
+      "items": [
+        {
+          "id": "language",
+          "label": "Language",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:36",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:803"
+        },
+        {
+          "id": "language_support",
+          "label": "Language support",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:46",
+          "stock_group": "document"
+        },
+        {
+          "id": "font_ui_fallbacks",
+          "label": "Interface font fallbacks",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:51",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:814"
+        },
+        {
+          "id": "time",
+          "label": "Time and date",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:53",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:76"
+        },
+        {
+          "id": "units",
+          "label": "Units",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:54",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:816"
+        },
+        {
+          "id": "synchronize_time",
+          "label": "Synchronize clock",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:142",
+          "stock_group": "more_tools",
+          "registration": "plugins/timesync.koplugin/main.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Library",
+      "items": [
+        {
+          "id": "filemanager_display_mode",
+          "label": "Display mode",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:13",
+          "stock_group": "filemanager_settings",
+          "registration": "plugins/coverbrowser.koplugin/main.lua:168"
+        },
+        {
+          "id": "filebrowser_settings",
+          "label": "File browser settings",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:14",
+          "stock_group": "filemanager_settings",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:153"
+        },
+        {
+          "id": "show_filter",
+          "label": "Show filter",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:16",
+          "stock_group": "filemanager_settings",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:467"
+        },
+        {
+          "id": "sort_by",
+          "label": "Sort files by",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:17",
+          "stock_group": "filemanager_settings",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:468"
+        },
+        {
+          "id": "reverse_sorting",
+          "label": "Reverse sorting",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:18",
+          "stock_group": "filemanager_settings",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:469"
+        },
+        {
+          "id": "sort_mixed",
+          "label": "Folders and files mixed",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:19",
+          "stock_group": "filemanager_settings",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:479"
+        },
+        {
+          "id": "start_with",
+          "label": "Start with",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:21",
+          "stock_group": "filemanager_settings",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:494"
+        },
+        {
+          "id": "library_grid_layout",
+          "label": "Cover grid layout",
+          "source": "settings/filemanager_menu_order.lua",
+          "condition": "When registered in this context"
+        },
+        {
+          "id": "library_home_background",
+          "label": "Home background",
+          "source": "settings/filemanager_menu_order.lua",
+          "condition": "When registered in this context"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Library › Cover grid layout",
+      "items": [
+        {
+          "id": "vertical_swipe",
+          "label": "Swipe vertically to turn pages",
+          "source": "patches/2-clean-library-grid.lua:84"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Library › Cover grid layout › Landscape",
+      "items": [
+        {
+          "id": "grid_landscape_cols",
+          "label": "Books per row",
+          "source": "patches/2-clean-library-grid.lua:70"
+        },
+        {
+          "id": "grid_landscape_rows",
+          "label": "Rows per page",
+          "source": "patches/2-clean-library-grid.lua:71"
+        },
+        {
+          "id": "grid_landscape_gap",
+          "label": "Cover spacing",
+          "source": "patches/2-clean-library-grid.lua:72"
+        },
+        {
+          "id": "grid_landscape_radius",
+          "label": "Corner rounding",
+          "source": "patches/2-clean-library-grid.lua:73"
+        },
+        {
+          "id": "grid_landscape_margins",
+          "label": "Side margins",
+          "source": "patches/2-clean-library-grid.lua:74"
+        },
+        {
+          "id": "grid_landscape_crop",
+          "label": "Cover crop tolerance",
+          "source": "patches/2-clean-library-grid.lua:75"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Library › Cover grid layout › Portrait",
+      "items": [
+        {
+          "id": "grid_portrait_cols",
+          "label": "Books per row",
+          "source": "patches/2-clean-library-grid.lua:70"
+        },
+        {
+          "id": "grid_portrait_rows",
+          "label": "Rows per page",
+          "source": "patches/2-clean-library-grid.lua:71"
+        },
+        {
+          "id": "grid_portrait_gap",
+          "label": "Cover spacing",
+          "source": "patches/2-clean-library-grid.lua:72"
+        },
+        {
+          "id": "grid_portrait_radius",
+          "label": "Corner rounding",
+          "source": "patches/2-clean-library-grid.lua:73"
+        },
+        {
+          "id": "grid_portrait_margins",
+          "label": "Side margins",
+          "source": "patches/2-clean-library-grid.lua:74"
+        },
+        {
+          "id": "grid_portrait_crop",
+          "label": "Cover crop tolerance",
+          "source": "patches/2-clean-library-grid.lua:75"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Library › Home background",
+      "items": [
+        {
+          "id": "background_choice",
+          "label": "Off or an installed shelf style and its available variants",
+          "source": "patches/2-clean-library-grid.lua:127"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Lookup & search",
+      "items": [
+        {
+          "id": "search_settings",
+          "label": "Lookup and search preferences",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:153",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:252"
+        },
+        {
+          "id": "dictionary_settings",
+          "label": "Dictionary settings",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:169",
+          "stock_group": "search_settings",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:292"
+        },
+        {
+          "id": "wikipedia_settings",
+          "label": "Wikipedia settings",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:170",
+          "stock_group": "search_settings",
+          "registration": "frontend/apps/reader/modules/readerwikipedia.lua:137"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Screen",
+      "items": [
+        {
+          "id": "frontlight",
+          "label": "Frontlight",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:26",
+          "stock_group": "setting",
+          "condition": "if Device:hasFrontlight()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:33"
+        },
+        {
+          "id": "night_mode",
+          "label": "Light / Dark",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:27",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:266"
+        },
+        {
+          "id": "screen",
+          "label": "Screen",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:30",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:278"
+        },
+        {
+          "id": "screensaver",
+          "label": "Sleep screen",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:97",
+          "stock_group": "screen",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:497"
+        },
+        {
+          "id": "autodim",
+          "label": "Autodim",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:98",
+          "stock_group": "screen",
+          "registration": "plugins/autodim.koplugin/main.lua:51"
+        },
+        {
+          "id": "screen_rotation",
+          "label": "Screen rotation",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:100",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:281"
+        },
+        {
+          "id": "screen_dpi",
+          "label": "Screen DPI",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:102",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:282"
+        },
+        {
+          "id": "screen_eink_opt",
+          "label": "E-ink refresh",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:103",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:283"
+        },
+        {
+          "id": "autowarmth",
+          "label": "Autowarmth",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:104",
+          "stock_group": "screen",
+          "registration": "plugins/autowarmth.koplugin/main.lua:574"
+        },
+        {
+          "id": "color_rendering",
+          "label": "Color rendering",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:105",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:314"
+        },
+        {
+          "id": "screen_notification",
+          "label": "Notifications",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:110",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:284"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/settings",
+      "destination": "Settings › Sleep & power",
+      "items": [
+        {
+          "id": "battery_statistics",
+          "label": "Battery statistics",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:140",
+          "stock_group": "more_tools",
+          "registration": "plugins/batterystat.koplugin/main.lua:284"
+        },
+        {
+          "id": "keep_alive",
+          "label": "Keep device awake",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:143",
+          "stock_group": "more_tools",
+          "registration": "plugins/keepalive.koplugin/main.lua:73"
+        },
+        {
+          "id": "autostandby",
+          "label": "Auto-standby settings",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:57",
+          "stock_group": "device",
+          "registration": "plugins/autostandby.koplugin/main.lua:60",
+          "condition": "Only when the firmware reports the capability"
+        },
+        {
+          "id": "autosuspend",
+          "label": "Autosuspend",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:58",
+          "stock_group": "device",
+          "registration": "plugins/autosuspend.koplugin/main.lua:528"
+        },
+        {
+          "id": "autoshutdown",
+          "label": "Autoshutdown",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:59",
+          "stock_group": "device",
+          "registration": "plugins/autosuspend.koplugin/main.lua:554"
+        },
+        {
+          "id": "pageturn_power",
+          "label": "Wake up on page-turn button press",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:60",
+          "stock_group": "device",
+          "condition": "if Device:isKobo() and Device:hasKeys()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:243"
+        },
+        {
+          "id": "ignore_sleepcover",
+          "label": "Ignore all sleepcover events",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:61",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:218"
+        },
+        {
+          "id": "ignore_open_sleepcover",
+          "label": "Ignore sleepcover wakeup events",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:62",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:230"
+        },
+        {
+          "id": "cover_events",
+          "label": "Disable cover events",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:63",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:256",
+          "condition": "Only when the firmware reports the capability"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/audio",
+      "destination": "Audio",
+      "items": [
+        {
+          "id": "audiobook",
+          "label": "Audiobook",
+          "source": "settings/reader_menu_order.lua",
+          "condition": "When registered in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/audio",
+      "destination": "Audio › Headphones",
+      "items": [
+        {
+          "id": "audiobook_bluetooth",
+          "label": "Headphones",
+          "source": "settings/reader_menu_order.lua",
+          "condition": "When registered in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/book",
+      "destination": "Book › Book details",
+      "items": [
+        {
+          "id": "book_status",
+          "label": "Book status",
+          "source": "frontend/ui/elements/reader_menu_order.lua:237",
+          "stock_group": "main",
+          "registration": "frontend/apps/reader/modules/readerstatus.lua:19"
+        },
+        {
+          "id": "book_info",
+          "label": "Book info",
+          "source": "frontend/ui/elements/reader_menu_order.lua:238",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagerbookinfo.lua:62"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/book",
+      "destination": "Book › Bookmarks & highlights",
+      "items": [
+        {
+          "id": "bookmarks",
+          "label": "Bookmarks & highlights",
+          "source": "frontend/ui/elements/reader_menu_order.lua:15",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readerbookmark.lua:75"
+        },
+        {
+          "id": "bookmark_search",
+          "label": "Bookmark search",
+          "source": "frontend/ui/elements/reader_menu_order.lua:219",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerbookmark.lua:304"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/book",
+      "destination": "Book › Chapters",
+      "items": [
+        {
+          "id": "table_of_contents",
+          "label": "Chapters",
+          "source": "frontend/ui/elements/reader_menu_order.lua:14",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1186"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/book",
+      "destination": "Book › Find in book",
+      "items": [
+        {
+          "id": "fulltext_search",
+          "label": "Fulltext search",
+          "source": "frontend/ui/elements/reader_menu_order.lua:217",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readersearch.lua:226"
+        },
+        {
+          "id": "fulltext_search_findall_results",
+          "label": "Last fulltext search results",
+          "source": "frontend/ui/elements/reader_menu_order.lua:218",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readersearch.lua:232"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/book",
+      "destination": "Book › Go to page",
+      "items": [
+        {
+          "id": "go_to",
+          "label": "Go to page or location",
+          "source": "frontend/ui/elements/reader_menu_order.lua:25",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readergoto.lua:19"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/book",
+      "destination": "Book › Navigate",
+      "items": [
+        {
+          "id": "bookmark_browsing_mode",
+          "label": "Bookmark browsing mode",
+          "source": "frontend/ui/elements/reader_menu_order.lua:17",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readerbookmark.lua:92"
+        },
+        {
+          "id": "hide_nonlinear_flows",
+          "label": "Hide non-linear flows",
+          "source": "frontend/ui/elements/reader_menu_order.lua:20",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readerrolling.lua:420"
+        },
+        {
+          "id": "book_map",
+          "label": "Book map",
+          "source": "frontend/ui/elements/reader_menu_order.lua:22",
+          "stock_group": "navi",
+          "condition": "if Device:isTouchDevice() or useDPadAsActionKeys()",
+          "registration": "frontend/apps/reader/modules/readerthumbnail.lua:72"
+        },
+        {
+          "id": "page_browser",
+          "label": "Page browser",
+          "source": "frontend/ui/elements/reader_menu_order.lua:23",
+          "stock_group": "navi",
+          "condition": "if Device:isTouchDevice() or useDPadAsActionKeys()",
+          "registration": "frontend/apps/reader/modules/readerthumbnail.lua:85"
+        },
+        {
+          "id": "skim_to",
+          "label": "Skim book",
+          "source": "frontend/ui/elements/reader_menu_order.lua:26",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readergoto.lua:25"
+        },
+        {
+          "id": "autoturn",
+          "label": "Autoturn",
+          "source": "frontend/ui/elements/reader_menu_order.lua:27",
+          "stock_group": "navi",
+          "registration": "plugins/autoturn.koplugin/main.lua:127"
+        },
+        {
+          "id": "go_to_previous_location",
+          "label": "Go back to previous location",
+          "source": "frontend/ui/elements/reader_menu_order.lua:29",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readerlink.lua:472"
+        },
+        {
+          "id": "go_to_next_location",
+          "label": "Go forward to next location",
+          "source": "frontend/ui/elements/reader_menu_order.lua:30",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readerlink.lua:487"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Help & about",
+      "items": [
+        {
+          "id": "quickstart_guide",
+          "label": "Quickstart guide",
+          "source": "frontend/ui/elements/reader_menu_order.lua:248",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:32"
+        },
+        {
+          "id": "search_menu",
+          "label": "Menu search",
+          "source": "frontend/ui/elements/reader_menu_order.lua:250",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:40"
+        },
+        {
+          "id": "report_bug",
+          "label": "Report bug",
+          "source": "frontend/ui/elements/reader_menu_order.lua:252",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:47"
+        },
+        {
+          "id": "system_statistics",
+          "label": "System statistics",
+          "source": "frontend/ui/elements/reader_menu_order.lua:255",
+          "stock_group": "help",
+          "condition": "if enabled (Plugin)",
+          "registration": "plugins/systemstat.koplugin/main.lua:318"
+        },
+        {
+          "id": "version",
+          "label": "Version",
+          "source": "frontend/ui/elements/reader_menu_order.lua:256",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:118"
+        },
+        {
+          "id": "about",
+          "label": "About",
+          "source": "frontend/ui/elements/reader_menu_order.lua:257",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:127"
+        },
+        {
+          "id": "help",
+          "label": "Help & about",
+          "source": "frontend/ui/elements/reader_menu_order.lua:243",
+          "stock_group": "main",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:29"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Libraries & services",
+      "items": [
+        {
+          "id": "calibre",
+          "label": "Calibre",
+          "source": "frontend/ui/elements/reader_menu_order.lua:178",
+          "stock_group": "tools",
+          "registration": "plugins/calibre.koplugin/main.lua:80"
+        },
+        {
+          "id": "progress_sync",
+          "label": "Progress sync",
+          "source": "frontend/ui/elements/reader_menu_order.lua:181",
+          "stock_group": "tools",
+          "registration": "plugins/kosync.koplugin/main.lua:206"
+        },
+        {
+          "id": "cloudstorage",
+          "label": "Cloud storage plugin",
+          "source": "frontend/ui/elements/reader_menu_order.lua:182",
+          "stock_group": "tools",
+          "registration": "plugins/cloudstorage.koplugin/main.lua:91"
+        },
+        {
+          "id": "wallabag",
+          "label": "Wallabag",
+          "source": "frontend/ui/elements/reader_menu_order.lua:184",
+          "stock_group": "tools",
+          "registration": "plugins/wallabag.koplugin/main.lua:205"
+        },
+        {
+          "id": "news_downloader",
+          "label": "News downloader",
+          "source": "frontend/ui/elements/reader_menu_order.lua:185",
+          "stock_group": "tools",
+          "registration": "plugins/newsdownloader.koplugin/main.lua:173"
+        },
+        {
+          "id": "find_book_in_calibre_catalog",
+          "label": "Calibre metadata search",
+          "source": "frontend/ui/elements/reader_menu_order.lua:216",
+          "stock_group": "search",
+          "registration": "plugins/calibre.koplugin/main.lua:117"
+        },
+        {
+          "id": "opds",
+          "label": "OPDS catalog",
+          "source": "plugins/opds.koplugin/main.lua:75",
+          "condition": "Only when registered by the plugin in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Library",
+      "items": [
+        {
+          "id": "history",
+          "label": "Recently opened",
+          "source": "frontend/ui/elements/reader_menu_order.lua:230",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagerhistory.lua:24"
+        },
+        {
+          "id": "open_previous_document",
+          "label": "Open previous book",
+          "source": "frontend/ui/elements/reader_menu_order.lua:231",
+          "stock_group": "main",
+          "registration": "frontend/apps/reader/modules/readermenu.lua:313"
+        },
+        {
+          "id": "favorites",
+          "label": "Favorites",
+          "source": "frontend/ui/elements/reader_menu_order.lua:233",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagercollection.lua:40"
+        },
+        {
+          "id": "collections",
+          "label": "Collections",
+          "source": "frontend/ui/elements/reader_menu_order.lua:234",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagercollection.lua:46"
+        },
+        {
+          "id": "bookmark_browser",
+          "label": "Browse annotations",
+          "source": "frontend/ui/elements/reader_menu_order.lua:235",
+          "stock_group": "main",
+          "registration": "frontend/apps/filemanager/filemanagercollection.lua:52"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Maintenance",
+      "items": [
+        {
+          "id": "terminal",
+          "label": "Terminal emulator",
+          "source": "frontend/ui/elements/reader_menu_order.lua:199",
+          "stock_group": "more_tools",
+          "registration": "plugins/terminal.koplugin/main.lua:527"
+        },
+        {
+          "id": "plugin_management",
+          "label": "Plugin management",
+          "source": "frontend/ui/elements/reader_menu_order.lua:201",
+          "stock_group": "more_tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:523"
+        },
+        {
+          "id": "patch_management",
+          "label": "Patch management",
+          "source": "frontend/ui/elements/reader_menu_order.lua:202",
+          "stock_group": "more_tools",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:527"
+        },
+        {
+          "id": "ota_update",
+          "label": "KOReader update",
+          "source": "frontend/ui/elements/reader_menu_order.lua:242",
+          "stock_group": "main",
+          "condition": "if Device:hasOTAUpdates()",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:26"
+        },
+        {
+          "id": "plugins_disable_external",
+          "label": "Disable external plugins and user-patches",
+          "source": "frontend/ui/elements/reader_menu_order.lua:253",
+          "stock_group": "help",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:107"
+        },
+        {
+          "id": "httpremote",
+          "label": "HTTP inspector",
+          "source": "plugins/httpinspector.koplugin/main.lua:143",
+          "condition": "Only when registered by the plugin in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Power options",
+      "items": [
+        {
+          "id": "exit_menu",
+          "label": "Power options",
+          "source": "frontend/ui/elements/reader_menu_order.lua:245",
+          "stock_group": "main"
+        },
+        {
+          "id": "restart_koreader",
+          "label": "Restart KOReader",
+          "source": "frontend/ui/elements/reader_menu_order.lua:260",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canRestart()"
+        },
+        {
+          "id": "sleep",
+          "label": "Sleep",
+          "source": "frontend/ui/elements/reader_menu_order.lua:262",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canSuspend()"
+        },
+        {
+          "id": "poweroff",
+          "label": "Poweroff",
+          "source": "frontend/ui/elements/reader_menu_order.lua:263",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canPowerOff()"
+        },
+        {
+          "id": "reboot",
+          "label": "Reboot",
+          "source": "frontend/ui/elements/reader_menu_order.lua:264",
+          "stock_group": "exit_menu",
+          "condition": "if Device:canReboot()"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Reading tools",
+      "items": [
+        {
+          "id": "read_timer",
+          "label": "Reading timer",
+          "source": "frontend/ui/elements/reader_menu_order.lua:177",
+          "stock_group": "tools",
+          "registration": "plugins/readtimer.koplugin/main.lua:309"
+        },
+        {
+          "id": "statistics",
+          "label": "Reading statistics",
+          "source": "frontend/ui/elements/reader_menu_order.lua:180",
+          "stock_group": "tools",
+          "registration": "plugins/statistics.koplugin/main.lua:1050"
+        },
+        {
+          "id": "book_shortcuts",
+          "label": "Book shortcuts",
+          "source": "frontend/ui/elements/reader_menu_order.lua:195",
+          "stock_group": "more_tools",
+          "registration": "plugins/bookshortcuts.koplugin/main.lua:104"
+        },
+        {
+          "id": "exporter",
+          "label": "Exporter",
+          "source": "frontend/ui/elements/reader_menu_order.lua:179",
+          "stock_group": "tools",
+          "registration": "plugins/exporter.koplugin/main.lua:428"
+        },
+        {
+          "id": "move_to_archive",
+          "label": "Move to archive",
+          "source": "frontend/ui/elements/reader_menu_order.lua:183",
+          "stock_group": "tools",
+          "registration": "plugins/movetoarchive.koplugin/main.lua:52"
+        },
+        {
+          "id": "text_editor",
+          "label": "Text editor",
+          "source": "frontend/ui/elements/reader_menu_order.lua:186",
+          "stock_group": "tools",
+          "registration": "plugins/texteditor.koplugin/main.lua:112"
+        },
+        {
+          "id": "profiles",
+          "label": "Profiles",
+          "source": "frontend/ui/elements/reader_menu_order.lua:187",
+          "stock_group": "tools",
+          "registration": "plugins/profiles.koplugin/main.lua:90"
+        },
+        {
+          "id": "qrclipboard",
+          "label": "QR from clipboard",
+          "source": "frontend/ui/elements/reader_menu_order.lua:188",
+          "stock_group": "tools",
+          "registration": "plugins/qrclipboard.koplugin/main.lua:66"
+        },
+        {
+          "id": "more_tools",
+          "label": "More tools",
+          "source": "frontend/ui/elements/reader_menu_order.lua:190",
+          "stock_group": "tools",
+          "registration": "frontend/ui/elements/common_info_menu_table.lua:19"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Reading tools › Dictionaries & translation",
+      "items": [
+        {
+          "id": "dictionary_lookup",
+          "label": "Dictionary lookup",
+          "source": "frontend/ui/elements/reader_menu_order.lua:207",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:255"
+        },
+        {
+          "id": "dictionary_lookup_history",
+          "label": "Dictionary lookup history",
+          "source": "frontend/ui/elements/reader_menu_order.lua:208",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:261"
+        },
+        {
+          "id": "vocabbuilder",
+          "label": "Vocabulary builder",
+          "source": "frontend/ui/elements/reader_menu_order.lua:209",
+          "stock_group": "search",
+          "registration": "plugins/vocabbuilder.koplugin/main.lua:1964"
+        },
+        {
+          "id": "wikipedia_lookup",
+          "label": "Wikipedia lookup",
+          "source": "frontend/ui/elements/reader_menu_order.lua:211",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerwikipedia.lua:78"
+        },
+        {
+          "id": "wikipedia_history",
+          "label": "Wikipedia history",
+          "source": "frontend/ui/elements/reader_menu_order.lua:212",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerwikipedia.lua:82"
+        },
+        {
+          "id": "translate_current_page",
+          "label": "Translate current page",
+          "source": "frontend/ui/elements/reader_menu_order.lua:214",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerhighlight.lua:878"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings",
+      "items": [
+        {
+          "id": "document",
+          "label": "Document preferences",
+          "source": "frontend/ui/elements/reader_menu_order.lua:80",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:573"
+        },
+        {
+          "id": "device",
+          "label": "Device",
+          "source": "frontend/ui/elements/reader_menu_order.lua:83",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:805"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Connections",
+      "items": [
+        {
+          "id": "network",
+          "label": "Wi-Fi & network",
+          "source": "frontend/ui/elements/reader_menu_order.lua:75",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:273"
+        },
+        {
+          "id": "network_wifi",
+          "label": "Wi-Fi networks",
+          "source": "frontend/ui/elements/reader_menu_order.lua:133",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_proxy",
+          "label": "Proxy",
+          "source": "frontend/ui/elements/reader_menu_order.lua:134",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_powersave",
+          "label": "Wi-Fi power saving",
+          "source": "frontend/ui/elements/reader_menu_order.lua:135",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_restore",
+          "label": "Restore Wi-Fi on startup or wake",
+          "source": "frontend/ui/elements/reader_menu_order.lua:136",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_info",
+          "label": "Network information",
+          "source": "frontend/ui/elements/reader_menu_order.lua:137",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_before_wifi_action",
+          "label": "Action when Wi-Fi is off",
+          "source": "frontend/ui/elements/reader_menu_order.lua:138",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_after_wifi_action",
+          "label": "Action after Wi-Fi use",
+          "source": "frontend/ui/elements/reader_menu_order.lua:139",
+          "stock_group": "network"
+        },
+        {
+          "id": "network_dismiss_scan",
+          "label": "Dismiss scan after connection",
+          "source": "frontend/ui/elements/reader_menu_order.lua:140",
+          "stock_group": "network"
+        },
+        {
+          "id": "ssh",
+          "label": "SSH access",
+          "source": "frontend/ui/elements/reader_menu_order.lua:142",
+          "stock_group": "network",
+          "registration": "plugins/SSH.koplugin/main.lua:247"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Controls",
+      "items": [
+        {
+          "id": "navigation",
+          "label": "Navigation",
+          "source": "frontend/ui/elements/reader_menu_order.lua:79",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:396"
+        },
+        {
+          "id": "keyboard_layout",
+          "label": "Keyboard",
+          "source": "frontend/ui/elements/reader_menu_order.lua:97",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:809"
+        },
+        {
+          "id": "external_keyboard",
+          "label": "External keyboard",
+          "source": "frontend/ui/elements/reader_menu_order.lua:98",
+          "stock_group": "device",
+          "registration": "plugins/externalkeyboard.koplugin/main.lua:183",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "physical_buttons_setup",
+          "label": "Physical buttons setup",
+          "source": "frontend/ui/elements/reader_menu_order.lua:123",
+          "stock_group": "navigation",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:510"
+        },
+        {
+          "id": "a_type_to_search",
+          "label": "Type to search",
+          "source": "plugins/hotkeys.koplugin/main.lua:412",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "button_press_does_hotkeys",
+          "label": "Hardware key shortcuts",
+          "source": "plugins/hotkeys.koplugin/main.lua:429",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "hotkeys",
+          "label": "Keyboard shortcuts",
+          "source": "plugins/hotkeys.koplugin/main.lua:444",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Controls › Gestures",
+      "items": [
+        {
+          "id": "taps_and_gestures",
+          "label": "Taps and gestures",
+          "source": "frontend/ui/elements/reader_menu_order.lua:78",
+          "stock_group": "setting",
+          "condition": "if Device:isTouchDevice()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:287"
+        },
+        {
+          "id": "gesture_manager",
+          "label": "Gesture manager",
+          "source": "frontend/ui/elements/reader_menu_order.lua:162",
+          "stock_group": "taps_and_gestures",
+          "registration": "plugins/gestures.koplugin/main.lua:849"
+        },
+        {
+          "id": "gesture_overview",
+          "label": "Gesture overview",
+          "source": "frontend/ui/elements/reader_menu_order.lua:163",
+          "stock_group": "taps_and_gestures",
+          "registration": "plugins/gestures.koplugin/main.lua:914"
+        },
+        {
+          "id": "gesture_intervals",
+          "label": "Gesture intervals",
+          "source": "frontend/ui/elements/reader_menu_order.lua:164",
+          "stock_group": "taps_and_gestures",
+          "registration": "plugins/gestures.koplugin/main.lua:650"
+        },
+        {
+          "id": "ignore_hold_corners",
+          "label": "Ignore long-press on corners",
+          "source": "frontend/ui/elements/reader_menu_order.lua:166",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:290"
+        },
+        {
+          "id": "screen_disable_double_tap",
+          "label": "Disable double tap",
+          "source": "frontend/ui/elements/reader_menu_order.lua:167",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:299"
+        },
+        {
+          "id": "follow_links",
+          "label": "Links",
+          "source": "frontend/ui/elements/reader_menu_order.lua:169",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/apps/reader/modules/readerlink.lua:514"
+        },
+        {
+          "id": "menu_activate",
+          "label": "Menu activation",
+          "source": "frontend/ui/elements/reader_menu_order.lua:171",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:309"
+        },
+        {
+          "id": "page_turns",
+          "label": "Page turns",
+          "source": "frontend/ui/elements/reader_menu_order.lua:172",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/apps/reader/modules/readermenu.lua:277"
+        },
+        {
+          "id": "scrolling",
+          "label": "Scrolling",
+          "source": "frontend/ui/elements/reader_menu_order.lua:173",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/apps/reader/modules/readerscrolling.lua:90"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Controls › Navigation",
+      "items": [
+        {
+          "id": "back_to_exit",
+          "label": "Back to exit",
+          "source": "frontend/ui/elements/reader_menu_order.lua:118",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:416"
+        },
+        {
+          "id": "back_in_filemanager",
+          "label": "Back in file browser",
+          "source": "frontend/ui/elements/reader_menu_order.lua:119",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:427"
+        },
+        {
+          "id": "back_in_reader",
+          "label": "Back in reader",
+          "source": "frontend/ui/elements/reader_menu_order.lua:120",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:455"
+        },
+        {
+          "id": "backspace_as_back",
+          "label": "Backspace works as back button",
+          "source": "frontend/ui/elements/reader_menu_order.lua:121",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:492",
+          "condition": "Only if a compatible keyboard and its plugin are active; hidden for the bare Libra Colour"
+        },
+        {
+          "id": "opening_page_location_stack",
+          "label": "Add opening page to location history",
+          "source": "frontend/ui/elements/reader_menu_order.lua:129",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:504"
+        },
+        {
+          "id": "skim_dialog_position",
+          "label": "Skim dialog position",
+          "source": "frontend/ui/elements/reader_menu_order.lua:130",
+          "stock_group": "navigation",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:519"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Device",
+      "items": [
+        {
+          "id": "device_status_alarm",
+          "label": "Device status alerts",
+          "source": "frontend/ui/elements/reader_menu_order.lua:103",
+          "stock_group": "device",
+          "registration": "frontend/apps/reader/modules/readerdevicestatus.lua:123"
+        },
+        {
+          "id": "charging_led",
+          "label": "Turn on the power LED when charging",
+          "source": "frontend/ui/elements/reader_menu_order.lua:104",
+          "stock_group": "device",
+          "condition": "Only when the firmware reports the capability",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:56"
+        },
+        {
+          "id": "screenshot",
+          "label": "Screenshot folder",
+          "source": "frontend/ui/elements/reader_menu_order.lua:115",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:842"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Device › USB",
+      "items": [
+        {
+          "id": "mass_storage_settings",
+          "label": "USB mass storage",
+          "source": "frontend/ui/elements/reader_menu_order.lua:113",
+          "stock_group": "device",
+          "condition": "if Device:canToggleMassStorage()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:45"
+        },
+        {
+          "id": "mass_storage_actions",
+          "label": "Mass storage actions",
+          "source": "frontend/ui/elements/reader_menu_order.lua:240",
+          "stock_group": "main",
+          "condition": "if Device:canToggleMassStorage()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:51"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Documents",
+      "items": [
+        {
+          "id": "document_metadata_location",
+          "label": "Document metadata location",
+          "source": "frontend/ui/elements/reader_menu_order.lua:88",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:623"
+        },
+        {
+          "id": "document_auto_save",
+          "label": "Document auto save",
+          "source": "frontend/ui/elements/reader_menu_order.lua:89",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:664"
+        },
+        {
+          "id": "document_metadata_arc",
+          "label": "Book metadata archive",
+          "source": "frontend/ui/elements/reader_menu_order.lua:90",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:700"
+        },
+        {
+          "id": "document_end_action",
+          "label": "End of document action",
+          "source": "frontend/ui/elements/reader_menu_order.lua:91",
+          "stock_group": "document",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:765"
+        },
+        {
+          "id": "partial_rerendering",
+          "label": "Partial re-rendering",
+          "source": "frontend/ui/elements/reader_menu_order.lua:94",
+          "stock_group": "document",
+          "registration": "frontend/apps/reader/modules/readerrolling.lua:445"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Language, time & units",
+      "items": [
+        {
+          "id": "language",
+          "label": "Language",
+          "source": "frontend/ui/elements/reader_menu_order.lua:82",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:803"
+        },
+        {
+          "id": "language_support",
+          "label": "Language support",
+          "source": "frontend/ui/elements/reader_menu_order.lua:92",
+          "stock_group": "document"
+        },
+        {
+          "id": "font_ui_fallbacks",
+          "label": "Interface font fallbacks",
+          "source": "frontend/ui/elements/reader_menu_order.lua:99",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:814"
+        },
+        {
+          "id": "time",
+          "label": "Time and date",
+          "source": "frontend/ui/elements/reader_menu_order.lua:101",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:76"
+        },
+        {
+          "id": "units",
+          "label": "Units",
+          "source": "frontend/ui/elements/reader_menu_order.lua:102",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:816"
+        },
+        {
+          "id": "synchronize_time",
+          "label": "Synchronize clock",
+          "source": "frontend/ui/elements/reader_menu_order.lua:196",
+          "stock_group": "more_tools",
+          "registration": "plugins/timesync.koplugin/main.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Library",
+      "items": [
+        {
+          "id": "filemanager_display_mode",
+          "label": "Display mode",
+          "source": "plugins/coverbrowser.koplugin/main.lua:168",
+          "condition": "Only when registered by the plugin in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Lookup & search",
+      "items": [
+        {
+          "id": "search_settings",
+          "label": "Lookup and search preferences",
+          "source": "frontend/ui/elements/reader_menu_order.lua:205",
+          "stock_group": "search",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:252"
+        },
+        {
+          "id": "dictionary_settings",
+          "label": "Dictionary settings",
+          "source": "frontend/ui/elements/reader_menu_order.lua:222",
+          "stock_group": "search_settings",
+          "registration": "frontend/apps/reader/modules/readerdictionary.lua:292"
+        },
+        {
+          "id": "wikipedia_settings",
+          "label": "Wikipedia settings",
+          "source": "frontend/ui/elements/reader_menu_order.lua:223",
+          "stock_group": "search_settings",
+          "registration": "frontend/apps/reader/modules/readerwikipedia.lua:137"
+        },
+        {
+          "id": "translation_settings",
+          "label": "Translate current page",
+          "source": "frontend/ui/elements/reader_menu_order.lua:224",
+          "stock_group": "search_settings",
+          "registration": "frontend/apps/reader/modules/readerhighlight.lua:877"
+        },
+        {
+          "id": "fulltext_search_settings",
+          "label": "Fulltext search settings",
+          "source": "frontend/ui/elements/reader_menu_order.lua:226",
+          "stock_group": "search_settings",
+          "registration": "frontend/apps/reader/modules/readersearch.lua:120"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Reading navigation",
+      "items": [
+        {
+          "id": "navi_settings",
+          "label": "Chapters and bookmarks settings",
+          "source": "frontend/ui/elements/reader_menu_order.lua:18",
+          "stock_group": "navi",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1195"
+        },
+        {
+          "id": "toc_ticks_level_ignore",
+          "label": "Chapter tick depth",
+          "source": "frontend/ui/elements/reader_menu_order.lua:33",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1280"
+        },
+        {
+          "id": "toc_items_per_page",
+          "label": "ToC entries per page",
+          "source": "frontend/ui/elements/reader_menu_order.lua:35",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1345"
+        },
+        {
+          "id": "toc_items_font_size",
+          "label": "ToC entry font size",
+          "source": "frontend/ui/elements/reader_menu_order.lua:36",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1368"
+        },
+        {
+          "id": "toc_items_show_chapter_length",
+          "label": "Show chapter length",
+          "source": "frontend/ui/elements/reader_menu_order.lua:37",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1389"
+        },
+        {
+          "id": "toc_items_with_dots",
+          "label": "Dot leaders",
+          "source": "frontend/ui/elements/reader_menu_order.lua:38",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1400"
+        },
+        {
+          "id": "toc_alt_toc",
+          "label": "Alternative table of contents",
+          "source": "frontend/ui/elements/reader_menu_order.lua:40",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readertoc.lua:1201"
+        },
+        {
+          "id": "handmade_toc",
+          "label": "Custom table of contents",
+          "source": "frontend/ui/elements/reader_menu_order.lua:42",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readerhandmade.lua:130"
+        },
+        {
+          "id": "handmade_hidden_flows",
+          "label": "Custom hidden flows",
+          "source": "frontend/ui/elements/reader_menu_order.lua:43",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readerhandmade.lua:137"
+        },
+        {
+          "id": "handmade_settings",
+          "label": "Custom layout features",
+          "source": "frontend/ui/elements/reader_menu_order.lua:44",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readerhandmade.lua:152"
+        },
+        {
+          "id": "page_map",
+          "label": "Page map",
+          "source": "frontend/ui/elements/reader_menu_order.lua:46",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readerpagemap.lua:416"
+        },
+        {
+          "id": "bookmarks_settings",
+          "label": "Bookmarks",
+          "source": "frontend/ui/elements/reader_menu_order.lua:47",
+          "stock_group": "navi_settings",
+          "registration": "frontend/apps/reader/modules/readerbookmark.lua:104"
+        },
+        {
+          "id": "handmade_page_numbers",
+          "label": "Custom page numbers",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:145",
+          "condition": "Only when registered by the plugin in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Screen",
+      "items": [
+        {
+          "id": "frontlight",
+          "label": "Frontlight",
+          "source": "frontend/ui/elements/reader_menu_order.lua:72",
+          "stock_group": "setting",
+          "condition": "if Device:hasFrontlight()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:33"
+        },
+        {
+          "id": "night_mode",
+          "label": "Light / Dark",
+          "source": "frontend/ui/elements/reader_menu_order.lua:73",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:266"
+        },
+        {
+          "id": "screen",
+          "label": "Screen",
+          "source": "frontend/ui/elements/reader_menu_order.lua:76",
+          "stock_group": "setting",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:278"
+        },
+        {
+          "id": "screensaver",
+          "label": "Sleep screen",
+          "source": "frontend/ui/elements/reader_menu_order.lua:145",
+          "stock_group": "screen",
+          "registration": "frontend/apps/filemanager/filemanagermenu.lua:497"
+        },
+        {
+          "id": "coverimage",
+          "label": "Cover image",
+          "source": "frontend/ui/elements/reader_menu_order.lua:146",
+          "stock_group": "screen",
+          "registration": "plugins/coverimage.koplugin/main.lua:748"
+        },
+        {
+          "id": "autodim",
+          "label": "Autodim",
+          "source": "frontend/ui/elements/reader_menu_order.lua:147",
+          "stock_group": "screen",
+          "registration": "plugins/autodim.koplugin/main.lua:51"
+        },
+        {
+          "id": "screen_rotation",
+          "label": "Screen rotation",
+          "source": "frontend/ui/elements/reader_menu_order.lua:149",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:281"
+        },
+        {
+          "id": "screen_dpi",
+          "label": "Screen DPI",
+          "source": "frontend/ui/elements/reader_menu_order.lua:151",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:282"
+        },
+        {
+          "id": "screen_eink_opt",
+          "label": "E-ink refresh",
+          "source": "frontend/ui/elements/reader_menu_order.lua:152",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:283"
+        },
+        {
+          "id": "autowarmth",
+          "label": "Autowarmth",
+          "source": "frontend/ui/elements/reader_menu_order.lua:153",
+          "stock_group": "screen",
+          "registration": "plugins/autowarmth.koplugin/main.lua:574"
+        },
+        {
+          "id": "color_rendering",
+          "label": "Color rendering",
+          "source": "frontend/ui/elements/reader_menu_order.lua:154",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:314"
+        },
+        {
+          "id": "screen_notification",
+          "label": "Notifications",
+          "source": "frontend/ui/elements/reader_menu_order.lua:159",
+          "stock_group": "screen",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:284"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Selection & highlights",
+      "items": [
+        {
+          "id": "highlight_options",
+          "label": "Highlights",
+          "source": "frontend/ui/elements/reader_menu_order.lua:63",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readerhighlight.lua:397"
+        },
+        {
+          "id": "long_press",
+          "label": "Long-press on text",
+          "source": "frontend/ui/elements/reader_menu_order.lua:174",
+          "stock_group": "taps_and_gestures",
+          "registration": "frontend/apps/reader/modules/readerhighlight.lua:742"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Sleep & power",
+      "items": [
+        {
+          "id": "battery_statistics",
+          "label": "Battery statistics",
+          "source": "frontend/ui/elements/reader_menu_order.lua:194",
+          "stock_group": "more_tools",
+          "registration": "plugins/batterystat.koplugin/main.lua:284"
+        },
+        {
+          "id": "keep_alive",
+          "label": "Keep device awake",
+          "source": "frontend/ui/elements/reader_menu_order.lua:197",
+          "stock_group": "more_tools",
+          "registration": "plugins/keepalive.koplugin/main.lua:73"
+        },
+        {
+          "id": "autostandby",
+          "label": "Auto-standby settings",
+          "source": "frontend/ui/elements/reader_menu_order.lua:105",
+          "stock_group": "device",
+          "registration": "plugins/autostandby.koplugin/main.lua:60",
+          "condition": "Only when the firmware reports the capability"
+        },
+        {
+          "id": "autosuspend",
+          "label": "Autosuspend",
+          "source": "frontend/ui/elements/reader_menu_order.lua:106",
+          "stock_group": "device",
+          "registration": "plugins/autosuspend.koplugin/main.lua:528"
+        },
+        {
+          "id": "autoshutdown",
+          "label": "Autoshutdown",
+          "source": "frontend/ui/elements/reader_menu_order.lua:107",
+          "stock_group": "device",
+          "registration": "plugins/autosuspend.koplugin/main.lua:554"
+        },
+        {
+          "id": "pageturn_power",
+          "label": "Wake up on page-turn button press",
+          "source": "frontend/ui/elements/reader_menu_order.lua:108",
+          "stock_group": "device",
+          "condition": "if Device:isKobo() and Device:hasKeys()",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:243"
+        },
+        {
+          "id": "ignore_sleepcover",
+          "label": "Ignore all sleepcover events",
+          "source": "frontend/ui/elements/reader_menu_order.lua:109",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:218"
+        },
+        {
+          "id": "ignore_open_sleepcover",
+          "label": "Ignore sleepcover wakeup events",
+          "source": "frontend/ui/elements/reader_menu_order.lua:110",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:230"
+        },
+        {
+          "id": "cover_events",
+          "label": "Disable cover events",
+          "source": "frontend/ui/elements/reader_menu_order.lua:111",
+          "stock_group": "device",
+          "registration": "frontend/ui/elements/common_settings_menu_table.lua:256",
+          "condition": "Only when the firmware reports the capability"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Settings › Status bar",
+      "items": [
+        {
+          "id": "status_bar",
+          "label": "Reader status bar",
+          "source": "frontend/ui/elements/reader_menu_order.lua:85",
+          "stock_group": "setting",
+          "registration": "frontend/apps/reader/modules/readerfooter.lua:1081"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Storyteller",
+      "items": [
+        {
+          "id": "storyteller_sync",
+          "label": "Storyteller sync",
+          "source": "settings/reader_menu_order.lua",
+          "condition": "When registered in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Storyteller › Account",
+      "items": [
+        {
+          "id": "server",
+          "label": "Server URL",
+          "source": "plugins/storytellersync.koplugin/main.lua:95",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        },
+        {
+          "id": "auth",
+          "label": "Sign in / sign out",
+          "source": "plugins/storytellersync.koplugin/main.lua:102",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Storyteller › Book link",
+      "items": [
+        {
+          "id": "link",
+          "label": "Link / change linked book",
+          "source": "plugins/storytellersync.koplugin/main.lua:188",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/more",
+      "destination": "More › Storyteller › Reading position",
+      "items": [
+        {
+          "id": "boundaries",
+          "label": "Sync on open and close",
+          "source": "plugins/storytellersync.koplugin/main.lua:119",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        },
+        {
+          "id": "auto",
+          "label": "Automatically sync",
+          "source": "plugins/storytellersync.koplugin/main.lua:127",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        },
+        {
+          "id": "period",
+          "label": "Pages before sync",
+          "source": "plugins/storytellersync.koplugin/main.lua:135",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        },
+        {
+          "id": "sync",
+          "label": "Sync now",
+          "source": "plugins/storytellersync.koplugin/main.lua:167",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        },
+        {
+          "id": "push",
+          "label": "Push progress now",
+          "source": "plugins/storytellersync.koplugin/main.lua:174",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        },
+        {
+          "id": "pull",
+          "label": "Pull progress now",
+          "source": "plugins/storytellersync.koplugin/main.lua:181",
+          "condition": "EPUB only; preserve login, linkage and boundary-mode conditions"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text · EPUB & reflowable",
+      "items": [
+        {
+          "id": "line_spacing",
+          "label": "Line Spacing",
+          "source": "frontend/ui/data/creoptions.lua:361",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_size",
+          "label": "Font size",
+          "source": "frontend/ui/data/creoptions.lua:416",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_fine_tune",
+          "label": "Fine font size",
+          "source": "frontend/ui/data/creoptions.lua:428",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text · PDF & fixed-layout",
+      "items": [
+        {
+          "id": "line_spacing",
+          "label": "Line Spacing",
+          "source": "frontend/ui/data/koptoptions.lua:377",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_size",
+          "label": "Font size",
+          "source": "frontend/ui/data/koptoptions.lua:424",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_fine_tune",
+          "label": "Fine font size",
+          "source": "frontend/ui/data/koptoptions.lua:438",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Fixed-layout documents",
+      "items": [
+        {
+          "id": "switch_zoom_mode",
+          "label": "Switch zoom mode",
+          "source": "frontend/ui/elements/reader_menu_order.lua:58",
+          "stock_group": "typeset"
+        },
+        {
+          "id": "page_overlap",
+          "label": "Page overlap",
+          "source": "frontend/ui/elements/reader_menu_order.lua:60",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readermenu.lua:267"
+        },
+        {
+          "id": "panel_zoom_options",
+          "label": "Panel zoom (manga/comic)",
+          "source": "frontend/ui/elements/reader_menu_order.lua:65",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readerhighlight.lua:735"
+        },
+        {
+          "id": "djvu_render_mode",
+          "label": "Djvu render mode",
+          "source": "frontend/ui/elements/reader_menu_order.lua:66",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readermenu.lua:286"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Font",
+      "items": [
+        {
+          "id": "change_font",
+          "label": "Change font",
+          "source": "frontend/ui/elements/reader_menu_order.lua:55",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readerfont.lua:342"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Formatting",
+      "items": [
+        {
+          "id": "document_settings",
+          "label": "Document settings",
+          "source": "frontend/ui/elements/reader_menu_order.lua:50",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readermenu.lua:181"
+        },
+        {
+          "id": "speed_reading_module_perception_expander",
+          "label": "Perception expander",
+          "source": "frontend/ui/elements/reader_menu_order.lua:61",
+          "stock_group": "typeset",
+          "registration": "plugins/perceptionexpander.koplugin/main.lua:158"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Margins · EPUB & reflowable",
+      "items": [
+        {
+          "id": "h_page_margins",
+          "label": "L/R Margins",
+          "source": "frontend/ui/data/creoptions.lua:134",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "sync_t_b_page_margins",
+          "label": "Sync T/B Margins",
+          "source": "frontend/ui/data/creoptions.lua:179",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "t_page_margin",
+          "label": "Top Margin",
+          "source": "frontend/ui/data/creoptions.lua:195",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "b_page_margin",
+          "label": "Bottom Margin",
+          "source": "frontend/ui/data/creoptions.lua:248",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Page fit & reflow · PDF & fixed-layout",
+      "items": [
+        {
+          "id": "rotation_mode",
+          "label": "Rotation",
+          "source": "frontend/ui/data/koptoptions.lua:45",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "trim_page",
+          "label": "Page Crop",
+          "source": "frontend/ui/data/koptoptions.lua:99",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "page_margin",
+          "label": "Margin",
+          "source": "frontend/ui/data/koptoptions.lua:123",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "auto_straighten",
+          "label": "Auto Straighten",
+          "source": "frontend/ui/data/koptoptions.lua:140",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_overlap_h",
+          "label": "Horizontal overlap",
+          "source": "frontend/ui/data/koptoptions.lua:161",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_overlap_v",
+          "label": "Vertical overlap",
+          "source": "frontend/ui/data/koptoptions.lua:182",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_mode_type",
+          "label": "Fit",
+          "source": "frontend/ui/data/koptoptions.lua:203",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_range_number",
+          "label": "Zoom range",
+          "source": "frontend/ui/data/koptoptions.lua:221",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_factor",
+          "label": "Zoom factor",
+          "source": "frontend/ui/data/koptoptions.lua:252",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_mode_genus",
+          "label": "Zoom to",
+          "source": "frontend/ui/data/koptoptions.lua:280",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "zoom_direction",
+          "label": "Direction",
+          "source": "frontend/ui/data/koptoptions.lua:302",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "page_scroll",
+          "label": "View Mode",
+          "source": "frontend/ui/data/koptoptions.lua:343",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "page_gap_height",
+          "label": "Page Gap",
+          "source": "frontend/ui/data/koptoptions.lua:355",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "justification",
+          "label": "Alignment",
+          "source": "frontend/ui/data/koptoptions.lua:391",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "text_wrap",
+          "label": "Reflow",
+          "source": "frontend/ui/data/koptoptions.lua:472",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Page layout · EPUB & reflowable",
+      "items": [
+        {
+          "id": "rotation_mode",
+          "label": "Rotation",
+          "source": "frontend/ui/data/creoptions.lua:55",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "visible_pages",
+          "label": "Two Columns",
+          "source": "frontend/ui/data/creoptions.lua:103",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "view_mode",
+          "label": "View Mode",
+          "source": "frontend/ui/data/creoptions.lua:305",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "status_line",
+          "label": "Alt Status Bar",
+          "source": "frontend/ui/data/creoptions.lua:668",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Reflow & OCR · PDF & fixed-layout",
+      "items": [
+        {
+          "id": "doc_language",
+          "label": "Document Language",
+          "source": "frontend/ui/data/koptoptions.lua:623",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "forced_ocr",
+          "label": "Forced OCR",
+          "source": "frontend/ui/data/koptoptions.lua:637",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "writing_direction",
+          "label": "Writing Direction",
+          "source": "frontend/ui/data/koptoptions.lua:648",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "defect_size",
+          "label": "Reflow Speckle Ignore Size",
+          "source": "frontend/ui/data/koptoptions.lua:667",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "detect_indent",
+          "label": "Indentation",
+          "source": "frontend/ui/data/koptoptions.lua:681",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "max_columns",
+          "label": "Document Columns",
+          "source": "frontend/ui/data/koptoptions.lua:703",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Rendering & images · EPUB & reflowable",
+      "items": [
+        {
+          "id": "block_rendering_mode",
+          "label": "Render Mode",
+          "source": "frontend/ui/data/creoptions.lua:317",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "render_dpi",
+          "label": "Zoom (dpi)",
+          "source": "frontend/ui/data/creoptions.lua:332",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "smooth_scaling",
+          "label": "Image Scaling",
+          "source": "frontend/ui/data/creoptions.lua:720",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "nightmode_images",
+          "label": "Invert Images",
+          "source": "frontend/ui/data/creoptions.lua:732",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Rendering & images · PDF & fixed-layout",
+      "items": [
+        {
+          "id": "contrast",
+          "label": "Contrast",
+          "source": "frontend/ui/data/koptoptions.lua:489",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "saturation",
+          "label": "Saturation",
+          "source": "frontend/ui/data/koptoptions.lua:510",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "white_threshold",
+          "label": "White Threshold",
+          "source": "frontend/ui/data/koptoptions.lua:534",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "page_opt",
+          "label": "Dewatermark",
+          "source": "frontend/ui/data/koptoptions.lua:552",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "background_cleanup",
+          "label": "Background cleanup",
+          "source": "frontend/ui/data/koptoptions.lua:565",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "hw_dithering",
+          "label": "Hardware dithering",
+          "source": "frontend/ui/data/koptoptions.lua:579",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "sw_dithering",
+          "label": "Software dithering",
+          "source": "frontend/ui/data/koptoptions.lua:592",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "quality",
+          "label": "Quality",
+          "source": "frontend/ui/data/koptoptions.lua:605",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "nightmode_document",
+          "label": "Invert Document",
+          "source": "frontend/ui/data/koptoptions.lua:693",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Typography & styles",
+      "items": [
+        {
+          "id": "set_render_style",
+          "label": "Render style",
+          "source": "frontend/ui/elements/reader_menu_order.lua:52",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readertypeset.lua:452"
+        },
+        {
+          "id": "style_tweaks",
+          "label": "Style tweaks",
+          "source": "frontend/ui/elements/reader_menu_order.lua:53",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readerstyletweak.lua:723"
+        },
+        {
+          "id": "typography",
+          "label": "Typography",
+          "source": "frontend/ui/elements/reader_menu_order.lua:56",
+          "stock_group": "typeset",
+          "registration": "frontend/apps/reader/modules/readertypography.lua:573"
+        },
+        {
+          "id": "doc_setting_tweak",
+          "label": "Document setting overrides",
+          "source": "frontend/ui/elements/reader_menu_order.lua:198",
+          "stock_group": "more_tools",
+          "registration": "plugins/docsettingtweak.koplugin/main.lua:28"
+        },
+        {
+          "id": "typesetfootnotes",
+          "label": "Footnotes",
+          "source": "frontend/apps/reader/modules/readerlink.lua:506",
+          "condition": "Only when registered by the plugin in this context"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Typography & styles · EPUB & reflowable",
+      "items": [
+        {
+          "id": "word_spacing",
+          "label": "Word Spacing",
+          "source": "frontend/ui/data/creoptions.lua:457",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "word_expansion",
+          "label": "Word Expansion",
+          "source": "frontend/ui/data/creoptions.lua:500",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "cjk_width_scaling",
+          "label": "CJK width scaling",
+          "source": "frontend/ui/data/creoptions.lua:544",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_gamma",
+          "label": "Contrast",
+          "source": "frontend/ui/data/creoptions.lua:571",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_base_weight",
+          "label": "Font Weight",
+          "source": "frontend/ui/data/creoptions.lua:596",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_hinting",
+          "label": "Font Hinting",
+          "source": "frontend/ui/data/creoptions.lua:630",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "font_kerning",
+          "label": "Font Kerning",
+          "source": "frontend/ui/data/creoptions.lua:645",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "embedded_css",
+          "label": "Embedded Style",
+          "source": "frontend/ui/data/creoptions.lua:681",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        },
+        {
+          "id": "embedded_fonts",
+          "label": "Embedded Fonts",
+          "source": "frontend/ui/data/creoptions.lua:693",
+          "format": "EPUB & reflowable",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/text",
+      "destination": "Text › Typography & styles · PDF & fixed-layout",
+      "items": [
+        {
+          "id": "word_spacing",
+          "label": "Word Gap",
+          "source": "frontend/ui/data/koptoptions.lua:460",
+          "format": "PDF & fixed-layout",
+          "hold": "Preserve the native long-press default/value editor where offered"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "home/rail",
+      "destination": "Panel rail",
+      "items": [
+        {
+          "id": "exit",
+          "label": "Exit KOReader",
+          "source": "frontend/ui/elements/filemanager_menu_order.lua:208",
+          "stock_group": "exit_menu"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "reader/rail",
+      "destination": "Panel rail",
+      "items": [
+        {
+          "id": "exit",
+          "label": "Exit KOReader",
+          "source": "frontend/ui/elements/reader_menu_order.lua:267",
+          "stock_group": "exit_menu"
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "host": "home",
+      "id": "ignore_battery_optimizations",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:64"
+    },
+    {
+      "host": "home",
+      "id": "android_volume_keys",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:77"
+    },
+    {
+      "host": "home",
+      "id": "android_haptic_feedback",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:78"
+    },
+    {
+      "host": "home",
+      "id": "android_back_button",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:79"
+    },
+    {
+      "host": "home",
+      "id": "start_bq",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:207"
+    },
+    {
+      "host": "reader",
+      "id": "toggle_bookmark",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:16"
+    },
+    {
+      "host": "reader",
+      "id": "selection_text",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:64"
+    },
+    {
+      "host": "reader",
+      "id": "start_content_selection",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:67"
+    },
+    {
+      "host": "reader",
+      "id": "ignore_battery_optimizations",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:112"
+    },
+    {
+      "host": "reader",
+      "id": "android_volume_keys",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:125"
+    },
+    {
+      "host": "reader",
+      "id": "android_haptic_feedback",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:126"
+    },
+    {
+      "host": "reader",
+      "id": "android_back_button",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:127"
+    },
+    {
+      "host": "reader",
+      "id": "start_bq",
+      "reason": "Non-Kobo platform, D-pad, or non-touch control",
+      "source": "frontend/ui/elements/reader_menu_order.lua:266"
+    },
+    {
+      "host": "home",
+      "id": "progress_sync",
+      "reason": "This stock plugin registers only for an open document",
+      "source": "plugins/kosync.koplugin/main.lua:206"
+    },
+    {
+      "host": "home",
+      "id": "hello_world",
+      "reason": "Upstream sample plugin disabled in its source",
+      "source": "plugins/hello.koplugin/main.lua:33"
+    },
+    {
+      "host": "home",
+      "id": "autoturn",
+      "reason": "This stock plugin registers only for an open document",
+      "source": "plugins/autoturn.koplugin/main.lua:127"
+    },
+    {
+      "host": "home",
+      "id": "speed_reading_module_perception_expander",
+      "reason": "This stock plugin registers only for an open document",
+      "source": "plugins/perceptionexpander.koplugin/main.lua:158"
+    },
+    {
+      "host": "home",
+      "id": "auto_frontlight",
+      "reason": "No provider for this legacy stock order key in pinned package",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:139"
+    },
+    {
+      "host": "home",
+      "id": "file_ext_assoc",
+      "reason": "OS file association capability absent on Kobo",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:66"
+    },
+    {
+      "host": "home",
+      "id": "screen_timeout",
+      "reason": "Android screen timeout only",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:107"
+    },
+    {
+      "host": "home",
+      "id": "fullscreen",
+      "reason": "Native Kobo always uses full screen",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:108"
+    },
+    {
+      "host": "home",
+      "id": "coverimage",
+      "reason": "This stock plugin registers only for an open document",
+      "source": "plugins/coverimage.koplugin/main.lua:748"
+    },
+    {
+      "host": "reader",
+      "id": "hello_world",
+      "reason": "Upstream sample plugin disabled in its source",
+      "source": "plugins/hello.koplugin/main.lua:33"
+    },
+    {
+      "host": "reader",
+      "id": "auto_frontlight",
+      "reason": "No provider for this legacy stock order key in pinned package",
+      "source": "frontend/ui/elements/reader_menu_order.lua:193"
+    },
+    {
+      "host": "reader",
+      "id": "file_ext_assoc",
+      "reason": "OS file association capability absent on Kobo",
+      "source": "frontend/ui/elements/reader_menu_order.lua:114"
+    },
+    {
+      "host": "reader",
+      "id": "screen_timeout",
+      "reason": "Android screen timeout only",
+      "source": "frontend/ui/elements/reader_menu_order.lua:156"
+    },
+    {
+      "host": "reader",
+      "id": "fullscreen",
+      "reason": "Native Kobo always uses full screen",
+      "source": "frontend/ui/elements/reader_menu_order.lua:157"
+    }
+  ],
+  "order_key_counts": {
+    "home": 133,
+    "reader": 172
+  },
+  "notes": [
+    "The reader inventory records ownership of the same actions even where its existing upper menu remains an entry point. Home is KOReader Library, not native Kobo Home.",
+    "This source inventory is a superset. Native show/enable predicates, plugin registration, account state, hardware support, and book format determine which rows appear. Conditions from inline comments are illustrative, not exhaustive.",
+    "The stock file browser sort controls govern ordinary folders; Home Sort books keeps its six Storyteller choices.",
+    "All choices, long-press callbacks, custom values, default/per-document overrides, and generated plugin entries remain bound to their original native settings object."
+  ],
+  "direct_surfaces": [
+    {
+      "surface": "Home footer › More",
+      "source": "patches/kobo-bottom-panel.lua:23",
+      "items": [
+        "Screen settings",
+        "Advanced screen settings",
+        "Select books",
+        "Network settings",
+        "Folder actions"
+      ]
+    },
+    {
+      "surface": "Home footer › More › Folder actions",
+      "source": "frontend/apps/filemanager/filemanager.lua:531",
+      "items": [
+        "Select files",
+        "New folder",
+        "Paste when clipboard contains a file",
+        "Set this folder as Home",
+        "Go to Home folder",
+        "Open random document",
+        "Registered folder actions and book shortcuts when available"
+      ]
+    },
+    {
+      "surface": "Home footer › Sort books",
+      "source": "patches/storyteller-home/StorytellerHome.lua:328",
+      "items": [
+        "Last read",
+        "Recently added",
+        "Title A–Z",
+        "Title Z–A",
+        "Author A–Z",
+        "Series order"
+      ]
+    },
+    {
+      "surface": "Home footer › Cloud",
+      "source": "patches/kobo-bottom-panel.lua:224",
+      "items": [
+        "Show server books",
+        "Hide server books"
+      ]
+    },
+    {
+      "surface": "Home footer › Sync",
+      "source": "patches/kobo-bottom-panel.lua:62",
+      "items": [
+        "Refresh catalog",
+        "Retry catalog refresh after failure",
+        "View catalog status",
+        "How to sign in from a local EPUB"
+      ]
+    },
+    {
+      "surface": "Home status bar › Search",
+      "source": "patches/storyteller-home/StorytellerHomeSearch.lua:45",
+      "items": [
+        "Filter by title, author or series",
+        "Close keyboard",
+        "Clear search and return to full library"
+      ]
+    }
+  ]
+}

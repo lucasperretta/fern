@@ -1,0 +1,70 @@
+name: Tests
+
+# The host test suite, tests/run-host.sh --fork, against the same pinned inputs a
+# contributor uses locally: LuaJIT built from its pinned commit and the stock
+# KOReader v2026.07.1 (kobov5) release, checked by SHA-256. tests/setup-host.sh
+# fetches both; the cache key is that script's hash, so changing a pin rebuilds them.
+#
+# A skipped test fails the job unless it is listed in EXPECTED_SKIPS: those need a
+# host-built CREngine module, built probes or the QEMU render harness, which CI
+# does not have. Remove a name from the list once CI can run it.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:      # release.yml runs the suite before it builds
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_SKIPS: >-
+        pagination-smoke
+        sentence-pagination
+        menu-render
+        fork/kobo-cue-end
+        fork-installed/kobo-cue-end
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore pinned inputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/fern-test   # tests/setup-host.sh's default cache
+          key: fern-test-${{ runner.os }}-${{ hashFiles('tests/setup-host.sh') }}
+
+      - name: Fetch and build pinned inputs
+        run: tests/setup-host.sh >>"$GITHUB_ENV"
+
+      - name: Run tests/run-host.sh --fork
+        run: |
+          set -o pipefail
+          tests/run-host.sh --fork 2>&1 | tee "$RUNNER_TEMP/run-host.txt"
+
+      - name: Allow only the expected skips
+        if: success()
+        run: |
+          skipped=$(sed -n 's/^Skipped://p' "$RUNNER_TEMP/run-host.txt")
+          unexpected=
+          for name in $skipped; do
+            case " $EXPECTED_SKIPS " in *" $name "*) ;; *) unexpected="$unexpected $name" ;; esac
+          done
+          if [ -n "$unexpected" ]; then
+            echo "::error title=Unexpected skips::These tests were skipped but are not in EXPECTED_SKIPS:$unexpected"
+            grep '^SKIP' "$RUNNER_TEMP/run-host.txt"
+            exit 1
+          fi
+          echo "Skipped, as expected:${skipped:- none}"

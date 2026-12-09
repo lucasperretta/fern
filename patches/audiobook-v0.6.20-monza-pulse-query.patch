@@ -1,0 +1,27 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -1504,11 +1504,14 @@
+     return plugin:getSetting("bt_auto_enable_readalong", plugin:getSetting("bt_device_addr") ~= nil)
+ end
+ 
++-- Monza ships Python but does not install a timeout command. The alarm
++-- survives exec, so the deadline belongs to pactl itself.
++local PULSE_LIMIT = [[/usr/bin/python3 -IS -c 'import os, signal, sys; signal.signal(signal.SIGALRM, signal.SIG_DFL); signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGALRM}); signal.alarm(1); os.execv(sys.argv[1], sys.argv[1:])' ]]
+ local PULSE_LIST = "/usr/bin/pactl --server=unix:/run/pulse/native list"
+ local PULSE_EXIT = '; echo "__EXIT:$?"'
+ 
+ local function listPulseSinks(native_monza, capture)
+-    local command = (native_monza and "timeout 1 " or "") .. PULSE_LIST .. " short sinks 2>/dev/null"
++    local command = (native_monza and PULSE_LIMIT or "") .. PULSE_LIST .. " short sinks 2>/dev/null"
+     if capture then command = "LC_ALL=C " .. command .. PULSE_EXIT end
+     local list = io.popen(command)
+     local sinks = {}
+@@ -1564,7 +1567,7 @@
+ local function logPulseRouteFailure(addr, capture, reason)
+     local profile, channels, streams = "unknown", "unknown", "unknown"
+     local details = "error"
+-    local list = io.popen("LC_ALL=C timeout 1 " .. PULSE_LIST .. " 2>/dev/null" .. PULSE_EXIT)
++    local list = io.popen("LC_ALL=C " .. PULSE_LIMIT .. PULSE_LIST .. " 2>/dev/null" .. PULSE_EXIT)
+     if list then
+         local output = list:read("*a") or ""
+         list:close()

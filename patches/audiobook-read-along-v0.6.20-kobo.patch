@@ -1,0 +1,279 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -758,7 +758,7 @@
+                 if not is_bluetoothd_running() then
+                     local daemon = bluetoothd_path or "bluetoothd"
+                     logger.warn("BTManager: starting bluetoothd from:", daemon)
+-                    os.execute(daemon .. " 2>/dev/null &")
++                    os.execute("cd / && " .. daemon .. " </dev/null >/dev/null 2>&1 &")
+                     os.execute("sleep 1")
+                 end
+             else
+@@ -766,7 +766,7 @@
+                 if not is_bluetoothd_running() then
+                     local daemon = bluetoothd_path or "bluetoothd"
+                     logger.warn("BTManager: starting bluetoothd from:", daemon)
+-                    os.execute(daemon .. " 2>/dev/null &")
++                    os.execute("cd / && " .. daemon .. " </dev/null >/dev/null 2>&1 &")
+                     os.execute("sleep 1")
+                     if not is_bluetoothd_running() then
+                         logger.warn("BTManager: bluetoothd failed to start from", daemon)
+@@ -780,7 +780,7 @@
+                     logger.warn("BTManager: bluetoothd already running, restarting to pick up new adapter")
+                     os.execute("killall bluetoothd 2>/dev/null; sleep 1")
+                     local daemon = bluetoothd_path or "bluetoothd"
+-                    os.execute(daemon .. " 2>/dev/null &")
++                    os.execute("cd / && " .. daemon .. " </dev/null >/dev/null 2>&1 &")
+                     os.execute("sleep 1")
+                     had_to_restart_btd = true
+                 end
+@@ -1030,7 +1030,12 @@
+ --- Check whether any bluealsa daemon can be launched: the firmware's
+ -- own binary or the bundled build.
+ -- @treturn bool
++function BTManager:hasNativePulse()
++    return os.execute("test -S /run/pulse/native && test -x /usr/bin/paplay && test -x /usr/bin/pactl") == 0
++end
++
+ function BTManager:hasBluealsaAvailable()
++    if self:hasNativePulse() then return false end
+     return findSystemBluealsaBin() ~= nil or findBluealsaBin() ~= nil
+ end
+ 
+@@ -1069,7 +1074,7 @@
+     if not is_bluetoothd_running() then
+         local daemon = bluetoothd_path or "bluetoothd"
+         logger.warn("BTManager: starting bluetoothd before bluealsa (endpoints need BlueZ)")
+-        os.execute(daemon .. " 2>/dev/null &")
++        os.execute("cd / && " .. daemon .. " </dev/null >/dev/null 2>&1 &")
+         os.execute("sleep 2")
+     end
+ 
+--- a/mediaengine.lua
++++ b/mediaengine.lua
+@@ -1854,7 +1854,43 @@
+     -- Raw PCM format: s16le, 44100 Hz, stereo.
+     -- gstreamer pipeline uses audio/x-raw caps instead of wavparse.
+     local player_cmd
+-    if has_mtk_sink then
++    local bt = self.plugin and self.plugin.bt_manager
++    local pulse = Device:isKobo() and bt and bt:hasNativePulse()
++    self._pulse_error_file = nil
++    if pulse then
++        local server = "unix:/run/pulse/native"
++        local list = io.popen("/usr/bin/pactl --server=" .. server .. " list short sinks")
++        local sink
++        local addr = self.plugin:getSetting("bt_device_addr", "")
++        local preferred = (addr or ""):lower():gsub(":", "_")
++        if list then
++            for line in list:lines() do
++                local name = line:match("^%s*%d+%s+([%w_.%-]+)%s")
++                if name and (name:match("^bluez_sink%.") or name:match("^bluez_output%.")) then
++                    sink = sink or name
++                    if preferred ~= "" and name:lower():find(preferred,1,true) then sink = name end
++                end
++            end
++            list:close()
++        end
++        if not sink then
++            local message = "Kobo audio service has no connected Bluetooth headphone output."
++            logger.warn("MediaEngine:", message)
++            if self._on_fail then self._on_fail(message) end
++            return false
++        end
++        self._pulse_error_file = "/tmp/koreader-pulse-failure-" .. gen
++        os.remove(self._pulse_error_file)
++        -- paplay reports the server's stream time, already adjusted for output latency.
++        self._pulse_clock = {
++            path = "/tmp/koreader-pulse-time-" .. gen,
++            start = offset, last = offset, speed = self._playback_speed or 1,
++        }
++        os.remove(self._pulse_clock.path)
++        self.position_latency_s = 0
++        player_cmd = "LC_ALL=C /usr/bin/paplay --verbose --server=" .. server .. " --device=" .. sink
++            .. " --raw --format=s16le --rate=44100 --channels=2 2>" .. self._pulse_clock.path
++    elseif has_mtk_sink then
+         player_cmd = 'gst-launch-1.0 fdsrc fd=0 ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! audioconvert ! audioresample ! mtkbtmwrpcaudiosink'
+     else
+         player_cmd = 'aplay -f S16_LE -r 44100 -c 2'
+@@ -1935,9 +1971,15 @@
+         )
+     end
+ 
++    if pulse then
++        local offset_arg = offset > 0 and string.format(" -ss %.3f", offset) or ""
++        cmd = string.format(
++            '("%s" -loglevel error%s -i "%s"%s -ar 44100 -ac 2 -f s16le -%s || echo decoder > %s) | (%s || echo headphones > %s)',
++            ffmpeg, offset_arg, path, atempo, wav_out, self._pulse_error_file, player_cmd, self._pulse_error_file)
++    end
+     logger.warn("MediaEngine: ffmpeg-pipe launch gen=", gen,
+         "offset=", offset,
+-        "sink=", player_cmd:match("bluealsa") and "bluealsa"
++        "sink=", pulse and "PulseAudio" or player_cmd:match("bluealsa") and "bluealsa"
+             or (has_mtk_sink and "mtkbtmwrpcaudiosink" or "aplay"),
+         "wav_out=", wav_out ~= "" and "yes" or "no",
+         "cmd=", cmd:sub(1, 220))
+@@ -2984,6 +3026,16 @@
+                     end
+                 end
+ 
++                local failure = self._pulse_error_file and io.open(self._pulse_error_file, "r")
++                if failure then
++                    local reason = failure:read("*l") or "output"
++                    failure:close()
++                    os.remove(self._pulse_error_file)
++                    local message = "Kobo audio playback failed: " .. reason
++                    logger.warn("MediaEngine:", message)
++                    if self._on_fail then self._on_fail(message) end
++                    return
++                end
+                 if premature and self:_isKindle() then
+                     logger.warn("MediaEngine: premature pipeline exit at", pos,
+                         "dur=", dur, "— treating as fail (A2DP recovery)")
+@@ -3095,6 +3147,9 @@
+     pcall(function() live_pos = self:getPosition() or 0 end)
+     if not live_pos or live_pos < 0 then live_pos = 0 end
+ 
++    if self._pulse_clock then
++        self._paused_position = live_pos
++    end
+     self.is_paused = true
+     self._pause_start_time = UIManager:getTime()
+ 
+@@ -3197,6 +3252,13 @@
+ function MediaEngine:resume()
+     if not self.is_playing or not self.is_paused then return end
+ 
++    if self._pulse_seek_paused then
++        self._pulse_seek_paused = nil
++        self:play(self._on_complete, self._on_fail)
++        return
++    end
++    if self._pulse_clock then self._paused_position = nil end
++
+     if self._audioout_released_on_pause then
+         self._audioout_released_on_pause = nil
+         local pos = self._paused_position or 0
+@@ -3352,6 +3414,13 @@
+ end
+ 
+ function MediaEngine:stop()
++    if self._pulse_clock then
++        os.remove(self._pulse_clock.path)
++        self._pulse_clock = nil
++        self._paused_position = nil
++    end
++    if self._pulse_seek_paused then self._paused_position = nil end
++    self._pulse_seek_paused = nil
+     self:_nextGeneration()
+     self.is_playing = false
+     self.is_paused = false
+@@ -3674,6 +3743,7 @@
+         -- Preserve callbacks before stop() nils them.
+         local saved_on_complete = self._on_complete
+         local saved_on_fail = self._on_fail
++        local paused_pulse = not was_playing and (self._pulse_clock or self._pulse_seek_paused)
+         self._seek_offset = target
+         self._play_start_time = UIManager:getTime()
+         self._total_pause_ms = 0
+@@ -3690,6 +3760,10 @@
+         -- was always cancelled, so seeks (and volume changes, which seek to
+         -- re-apply the gain) silently killed playback.
+         local restart_gen = self.play_generation
++        if paused_pulse then
++            self._pulse_seek_paused = true
++            self._paused_position = target
++        end
+         -- Only restart playback if we were actually playing before the seek.
+         -- When paused, restore the paused state so resume() can restart us.
+         if was_playing then
+@@ -3788,6 +3862,20 @@
+     return last
+ end
+ 
++local function pulsePosition(clock, duration)
++    local f = io.open(clock.path, "rb")
++    if f then
++        local size = f:seek("end") or 0
++        f:seek("set", math.max(0, size - 512))
++        local tail = f:read("*a") or ""
++        f:close()
++        for sample in tail:gmatch("Time:%s*(%d+%.%d+)%s+sec;") do
++            clock.last = math.max(clock.last, clock.start + tonumber(sample) * clock.speed)
++        end
++    end
++    return math.min(clock.last, duration or math.huge)
++end
++
+ function MediaEngine:getPosition()
+     -- During a seek gap (after stop, before play restarts), return the seek
+     -- offset so the UI doesn't flicker back to zero.
+@@ -3805,6 +3893,10 @@
+     -- Kindle A2DP pause-halt: pipeline is gone; hold the saved pause position.
+     if self.is_paused and self._paused_position ~= nil then
+         return self._paused_position
++    end
++
++    if self._pulse_clock then
++        return pulsePosition(self._pulse_clock, self.current_duration)
+     end
+ 
+     -- Android: MediaPlayer position; while paused prefer the saved pause mark.
+--- a/main.lua
++++ b/main.lua
+@@ -925,6 +925,7 @@
+                     {
+                         text_func = function()
+                             local styles = {
++                                yellow = _("Yellow background"),
+                                 background = _("Background"),
+                                 underline = _("Underline"),
+                                 box = _("Box"),
+--- a/menubuilder.lua
++++ b/menubuilder.lua
+@@ -899,6 +899,7 @@
+ 
+ function MenuBuilder.buildHighlightStyleMenu(plugin)
+     local styles = {
++        { id = "yellow", text = _("Yellow background") },
+         { id = "background", text = _("Background highlight") },
+         { id = "underline", text = _("Underline") },
+         { id = "box", text = _("Box border") },
+--- a/highlightmanager.lua
++++ b/highlightmanager.lua
+@@ -151,7 +151,9 @@
+             region.h = math.max(0, bar_top - region.y)
+         end
+         if region.h > 0 then
+-            UIManager:setDirty(self.ui.dialog or "all", "ui", region)
++            local color_refresh = self.current_style == "yellow" or self._last_style_yellow
++            UIManager:setDirty(self.ui.dialog or "all", color_refresh and "partial" or "ui", region, color_refresh)
++            self._last_style_yellow = self.current_style == "yellow"
+         end
+     end
+     self._last_boxes = new_boxes
+@@ -1025,6 +1027,7 @@
+     end
+     if not bb then return end
+     local style = self.current_style
++    local yellow = style == "yellow" and self.ui.highlight:getHighlightColor("yellow")
+     local line_w = Screen:scaleBySize(2)
+     local sw, sh = Screen:getWidth(), Screen:getHeight()
+ 
+@@ -1052,6 +1055,8 @@
+             elseif style == self.STYLES.UNDERLINE then
+                 bb:paintRect(bx, by + bh - line_w, bw, line_w,
+                     Blitbuffer.COLOR_BLACK)
++            elseif yellow then
++                self.ui.view:drawHighlightRect(bb, _x, _y, {x=bx, y=by, w=bw, h=bh}, "lighten", yellow)
+             elseif style == self.STYLES.BACKGROUND then
+                 -- Match KOReader's native "lighten" highlight style:
+                 -- darkenRect dims existing pixels by a factor (0.2 = 20%),
+@@ -1302,6 +1307,7 @@
+         { id = "invert", name = _("Invert (best for e-ink)") },
+         { id = "underline", name = _("Underline") },
+         { id = "box", name = _("Box") },
++        { id = "yellow", name = _("Yellow background") },
+         { id = "background", name = _("Background") },
+     }
+     for _, style in ipairs(style_names) do

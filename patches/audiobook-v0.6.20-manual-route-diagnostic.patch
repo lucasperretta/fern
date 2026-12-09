@@ -1,0 +1,204 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -1504,12 +1504,18 @@
+     return plugin:getSetting("bt_auto_enable_readalong", plugin:getSetting("bt_device_addr") ~= nil)
+ end
+ 
+-local function listPulseSinks(native_monza)
+-    local command = "/usr/bin/pactl --server=unix:/run/pulse/native list short sinks"
+-    local list = io.popen((native_monza and "timeout 1 " or "") .. command .. " 2>/dev/null")
++local PULSE_LIST = "/usr/bin/pactl --server=unix:/run/pulse/native list"
++local PULSE_EXIT = '; echo "__EXIT:$?"'
++
++local function listPulseSinks(native_monza, capture)
++    local command = (native_monza and "timeout 1 " or "") .. PULSE_LIST .. " short sinks 2>/dev/null"
++    if capture then command = "LC_ALL=C " .. command .. PULSE_EXIT end
++    local list = io.popen(command)
+     local sinks = {}
++    if capture then capture.short_query = "error" end
+     if not list then return sinks end
+     for line in list:lines() do
++        if capture and line:match("^__EXIT:0%s*$") then capture.short_query = "ok" end
+         local name = line:match("^%s*%d+%s+([%w_.%-]+)%s")
+         local mac = name and name:match("^bluez_sink%.(%x%x_%x%x_%x%x_%x%x_%x%x_%x%x)")
+             or name and name:match("^bluez_output%.(%x%x_%x%x_%x%x_%x%x_%x%x_%x%x)")
+@@ -1536,11 +1542,12 @@
+     return routes
+ end
+ 
+-function BTManager:readAlongPulseSink(addr, exact)
++function BTManager:readAlongPulseSink(addr, exact, capture)
+     local preferred = type(addr) == "string" and addr:upper() or ""
+     local native_monza = Device.model == "Kobo_monza"
+     local fallback
+-    for _, sink in ipairs(listPulseSinks(native_monza)) do
++    for _, sink in ipairs(listPulseSinks(native_monza, capture)) do
++        if capture and sink.address == preferred then capture.short_stereo = true end
+         -- A dying Pulse sink can outlive the BlueZ link. IDLE and SUSPENDED
+         -- Pulse states are normal for connected headphones without playback.
+         if (sink.address == preferred or not exact)
+@@ -1550,20 +1557,106 @@
+         end
+     end
+     return fallback
++end
++
++-- Take one read-only snapshot before failure cleanup can drop the link.
++-- Log fixed categories only. Pulse names, addresses and client metadata stay local.
++local function logPulseRouteFailure(addr, capture, reason)
++    local profile, channels, streams = "unknown", "unknown", "unknown"
++    local details = "error"
++    local list = io.popen("LC_ALL=C timeout 1 " .. PULSE_LIST .. " 2>/dev/null" .. PULSE_EXIT)
++    if list then
++        local output = list:read("*a") or ""
++        list:close()
++        if output:match("__EXIT:0%s*$") then
++            details = "ok"
++            local card_ids, sinks = {}, {}
++            local target, address = addr:upper():gsub(":", "_"), addr:upper()
++            local objects = {}
++            local object
++            for line in output:gmatch("[^\r\n]+") do
++                local kind, id = line:match("^([%a ]+) #(%d+)$")
++                if kind then
++                    object = {kind = kind, id = id}
++                    objects[#objects + 1] = object
++                elseif object then
++                    local name = line:match("^%s+Name:%s+(%S+)")
++                    local key, property = line:match('^%s+([%w_.]+) = "([^"]+)"%s*$')
++                    local identity = name and name:upper():match("^BLUEZ[%w_]*%.([%x_]+)")
++                    if identity == target
++                            or (key == "api.bluez5.address" or key == "device.string" or key == "device.address")
++                                and property:upper() == address
++                            or (key == "bluez.path" or key == "api.bluez5.path")
++                                and property:upper():match("/DEV_([%x_]+)$") == target then
++                        object.target = true
++                    end
++                    object.profile = object.profile or line:match("^%s+Active Profile:%s+(%S+)")
++                    object.card = object.card or line:match("^%s+Card:%s+(%d+)")
++                    object.channels = object.channels or line:match("^%s+Sample Specification:.-%s(%d+)ch%s")
++                    object.sink = object.sink or line:match("^%s+Sink:%s+(%d+)")
++                end
++            end
++            profile, channels, streams = "absent", "absent", "none"
++            for _, entry in ipairs(objects) do
++                if entry.kind == "Card" and entry.target then
++                    card_ids[entry.id] = true
++                    local active = entry.profile
++                    local family = "unknown"
++                    if active then
++                        if active:match("^a2dp[_%-]") then family = "a2dp"
++                        elseif active:match("^headset[_%-]") or active:match("^handsfree[_%-]") then
++                            family = "headset"
++                        elseif active == "off" then family = "off"
++                        else family = "other" end
++                    end
++                    profile = profile == "absent" and family or (profile == family and profile or "mixed")
++                end
++            end
++            for _, entry in ipairs(objects) do
++                if entry.kind == "Sink" then
++                    local selected = entry.target or card_ids[entry.card]
++                    sinks[entry.id] = selected and "target" or "other"
++                    if selected then
++                        local count = entry.channels
++                        local group = count == "2" and "stereo" or count == "1" and "mono"
++                            or count and "other" or "unknown"
++                        channels = channels == "absent" and group or (channels == group and channels or "mixed")
++                    end
++                end
++            end
++            for _, entry in ipairs(objects) do
++                if entry.kind == "Sink Input" then
++                    local destination = sinks[entry.sink] or "unknown"
++                    streams = streams == "none" and destination or (streams == destination and streams or "mixed")
++                end
++            end
++        end
++    end
++    local short_stereo = capture.short_query == "ok" and (capture.short_stereo and "yes" or "no") or "unknown"
++    logger.warn(string.format("BTManager: manual route failure reason=%s profile_request=%s"
++        .. " short_query=%s short_target_stereo=%s details_query=%s target_profile=%s"
++        .. " target_channels=%s streams=%s",
++        reason, capture.profile_request or "not_requested", capture.short_query, short_stereo,
++        details, profile, channels, streams))
+ end
+ 
+ local A2DP_SINK_UUID = "0000110b-0000-1000-8000-00805f9b34fb"
+ 
+-local function requestConnection(path, prefer_media)
++local function requestConnection(path, prefer_media, capture)
+     local method = prefer_media and (".ConnectProfile string:" .. A2DP_SINK_UUID) or ".Connect"
+     local reply, ok = dbus(dbus_cmd(path, DEVICE_IFACE .. method, 700))
+-    if ok or reply:find("org.freedesktop.DBus.Error.NoReply", 1, true) then
++    local no_reply = reply:find("org.freedesktop.DBus.Error.NoReply", 1, true)
++    local busy = reply:find("org.bluez.Error.InProgress", 1, true)
++        or reply:find("org.bluez.Error.AlreadyConnected", 1, true)
++        or reply:find("br-connection-busy", 1, true)
++    if prefer_media and capture then
++        capture.profile_request = ok and "accepted" or no_reply and "no_reply" or busy and "busy" or "rejected"
++    end
++    if ok or no_reply then
+         -- BlueZ can keep negotiating after the client stops waiting for a reply.
+         return true, true
+     end
+-    return reply:find("org.bluez.Error.InProgress", 1, true)
+-        or reply:find("org.bluez.Error.AlreadyConnected", 1, true)
+-        or reply:find("br-connection-busy", 1, true), false
++    return busy, false
+ end
+ 
+ -- Cancel only a request issued by this plugin. Never tear down a usable route
+@@ -1631,14 +1724,22 @@
+ 
+         local deadline = time.now() + time.s(14)
+         local linked_at
++        local profile_probe = {}
+         local function check()
+             if self._restore_request ~= request then return end
+             if not allowed(request) then return finish(false) end
+-            if self:readAlongPulseSink(addr, addr ~= nil) then return finish(true) end
++            local capture = request.manual and addr and profile_probe
++            if capture then capture.short_stereo = nil end
++            if self:readAlongPulseSink(addr, addr ~= nil, capture) then return finish(true) end
+             local now = time.now()
+             if now >= deadline then
+                 if addr then
+                     local connected, known = get_property(mac_to_path(addr), DEVICE_IFACE, "Connected", 400)
++                    if capture then
++                        local reason = not known and "bluez_unknown"
++                            or connected:match("boolean true") and "linked_timeout" or "disconnected_timeout"
++                        logPulseRouteFailure(addr, capture, reason)
++                    end
+                     if known and connected:match("boolean true") then
+                         logger.warn("BTManager: headset linked without stereo at reconnect timeout")
+                         return finish(false, _("Stereo audio unavailable. Try Bluetooth again."))
+@@ -1661,17 +1762,17 @@
+                     -- Do not retry Connect or claim ownership of the resulting link.
+                     if linked and now - linked_at >= time.s(3) then
+                         request.automatic_connect_sent = nil
+-                        requestConnection(path, true)
++                        requestConnection(path, true, capture)
+                     end
+                 elseif linked and request.manual and now - linked_at >= time.s(3) then
+                     -- A profile error on an existing link does not rule out a late Pulse route.
+                     request.sent = true
+-                    requestConnection(path, true)
++                    requestConnection(path, true, capture)
+                 elseif found and result:match("boolean false") then
+                     local disconnected = true
+                     local profiles = request.manual and get_property(path, DEVICE_IFACE, "UUIDs", 400)
+                     local prefer_media = profiles and profiles:find(A2DP_SINK_UUID, 1, true)
+-                    local sent, initiated = requestConnection(path, prefer_media)
++                    local sent, initiated = requestConnection(path, prefer_media, capture)
+                     if not sent and prefer_media then
+                         local current, known = get_property(path, DEVICE_IFACE, "Connected", 400)
+                         disconnected = known and current:match("boolean false") ~= nil
+@@ -1681,6 +1782,7 @@
+                     request.automatic_connect_sent = not request.manual and sent
+                     request.owns_link = request.manual and initiated and disconnected
+                     if not request.sent then
++                        if capture then logPulseRouteFailure(addr, capture, "connect_rejected") end
+                         return finish(false, _("Could not request a Bluetooth connection. Try again."))
+                     end
+                 end

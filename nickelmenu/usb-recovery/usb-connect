@@ -1,0 +1,4 @@
+menu_item :main :USB connect :cmd_output :3500:quiet:exec /bin/sh /mnt/onboard/.adds/usb-connect/control.sh native
+    chain_success :nickel_misc :force_usb_connection
+    chain_failure :cmd_output :3500:quiet:exec /bin/sh /mnt/onboard/.adds/usb-connect/control.sh reconcile
+    chain_failure :dbg_toast :USB unavailable. Check the data cable and return to Kobo Home.

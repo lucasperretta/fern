@@ -1,0 +1,2 @@
+menu_item :main :▶ Start SSH :cmd_output :9500 :exec /bin/sh /mnt/onboard/.adds/local-ssh/control.sh start
+menu_item :main :■ Stop SSH  :cmd_output :9500 :exec /bin/sh /mnt/onboard/.adds/local-ssh/control.sh stop

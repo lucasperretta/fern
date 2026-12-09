@@ -1,0 +1,4 @@
+Lucide v0.468.0, ISC license.
+https://github.com/lucide-icons/lucide/tree/0.468.0/icons
+KOReader trial stroke weight: 1.6 on the 24-unit source viewBox.
+This set has no battery icons: the battery is painted by patches/KoboBatteryIcon.lua.

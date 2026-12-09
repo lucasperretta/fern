@@ -1,0 +1,91 @@
+name: Bug report
+description: Something in Fern does not work as described.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Fern is compatible with the Kobo Libra Colour on firmware 6.0.x.
+        **Remove private data** from logs and screenshots first: serial numbers, Wi-Fi names, Bluetooth addresses, server addresses and tokens.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Read-along and narration
+        - Storyteller library, downloads or sync
+        - Headphones and Bluetooth
+        - Menus (panel, reader sheets, Home sheets)
+        - Home library and shelves
+        - Theme and colors
+        - Battery indicator and status bar
+        - Fern Home button and launch (Wi-Fi, Bluetooth)
+        - Install, release package or rollback
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+      placeholder: |
+        1. Opened a read-along book from Home.
+        2. Double-tapped a sentence.
+        3. Expected narration to start there. Instead …
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Kobo model
+      placeholder: Kobo Libra Colour
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Kobo firmware
+      description: Kobo Home → More → Settings → Device information.
+      placeholder: 6.0.279225
+    validations:
+      required: true
+  - type: input
+    id: fern-version
+    attributes:
+      label: Fern version
+      description: The version in the release ZIP name, or the commit you installed from.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: koreader-version
+    attributes:
+      label: KOReader version
+      placeholder: v2026.07.1
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Often
+        - Sometimes
+        - Once
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or photos
+      description: A photo of the screen helps for display problems. For crashes, attach `.adds/koreader/crash.log` after removing private data.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I restarted the Kobo and the problem is still there.
+          required: true
+        - label: I removed private data from everything I attached.
+          required: true

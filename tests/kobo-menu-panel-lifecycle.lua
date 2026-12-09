@@ -1,0 +1,609 @@
+-- run-host: {repo} {stock}
+--[[
+Kobo menu panel: gesture hooks and lifecycle against the stock menu modules.
+
+Usage: luajit tests/kobo-menu-panel-lifecycle.lua <repo root> <stock koreader root>
+
+The stock FileManagerMenu, ReaderMenu, ReaderConfig, InputContainer touch zones
+and TouchMenu run unchanged; their host UIs are minimal InputContainers.
+]]
+local root, stock = assert(arg[1], "repo root"), assert(arg[2], "stock koreader root")
+local env = dofile(root .. "/tests/kobo-menu-panel-env.lua")(root, stock)
+local UI, Event, Geom = env.UI, env.Event, env.Geom
+
+local failures = 0
+local function check(cond, msg)
+    if not cond then
+        failures = failures + 1
+        io.stderr:write("FAIL: " .. msg .. "\n")
+    end
+end
+
+-- Stock menu modules with their heavy collaborators inert.
+for _, name in ipairs{ "apps/cloudstorage/cloudstorage", "apps/filemanager/filemanagersetdefaults",
+    "apps/filemanager/filemanagerutil", "cache", "fontlist", "pluginloader", "readhistory",
+    "ui/widget/booklist", "ui/widget/doublespinwidget", "ui/widget/filechooser", "ui/widget/keyvaluepage",
+    "ui/widget/spinwidget", "ui/widget/multiconfirmbox" } do
+    package.loaded[name] = setmetatable({}, { __index = function() return function() end end })
+end
+local InputContainer = require("ui/widget/container/inputcontainer")
+local closes = {}
+local FileManager = InputContainer:extend{ name = "filemanager" }
+function FileManager:onClose()
+    closes[#closes + 1] = { host = self, panel_open = self._kobo_panel ~= nil }
+    UI:close(self)
+    return true
+end
+local ReaderUI = InputContainer:extend{ name = "reader" }
+function ReaderUI:onClose()
+    closes[#closes + 1] = { host = self, panel_open = self._kobo_panel ~= nil }
+    self.document = nil
+    UI:close(self)
+    return true
+end
+package.loaded["apps/filemanager/filemanager"] = FileManager
+package.loaded["apps/reader/readerui"] = ReaderUI
+
+local dialogs = {}
+local ConfigDialog = package.loaded["ui/widget/configdialog"]
+function ConfigDialog:new(o)
+    local dialog = env.WidgetContainer:new(o)
+    dialog.kobo_stock_config = true
+    function dialog.onShowConfigPanel() end
+    dialogs[#dialogs + 1] = dialog
+    return dialog
+end
+
+local FileManagerMenu = require("apps/filemanager/filemanagermenu")
+local ReaderMenu = require("apps/reader/modules/readermenu")
+local ReaderConfig = require("apps/reader/modules/readerconfig")
+local stock_show_config = ReaderConfig.onShowConfigMenu
+local stock_reader_swipe_menu = ReaderMenu.onSwipeShowMenu
+local stock_reader_tap_menu = ReaderMenu.onTapShowMenu
+
+-- Shared reader chrome (2-material-library-icons.lua contract).
+local home_calls = {}
+local StatusBar = env.WidgetContainer:extend{}
+function StatusBar.height() return 129 end
+function StatusBar:getSize() return Geom:new{ w = 1264, h = 129 } end
+function StatusBar:paintTo() end
+function StatusBar:onShow() self.shown = (self.shown or 0) + 1 end
+function StatusBar:onCloseWidget() self.closed = (self.closed or 0) + 1 end
+local pending = {}
+package.loaded.kobo_reader_chrome = {
+    StatusBar = StatusBar, StatusPopups = {},
+    isHome = function(chooser) return chooser.path == "/home" end,
+    goHome = function(reader, search, before)
+        home_calls[#home_calls + 1] = { reader = reader, search = search }
+        if pending[reader] or not reader.document then return end
+        pending[reader] = true
+        if before then before() end
+        UI:nextTick(function() if reader.document then reader:onClose() end end)
+    end,
+}
+
+env.load("2-kobo-menu-panel.lua")
+local api = package.loaded.kobo_menu_panel
+check(api and api.show, "kobo_menu_panel.show is published")
+
+local W, H = 1264, 1680
+local function ges(kind, x, y, direction)
+    return { ges = kind, pos = Geom:new{ x = x, y = y, w = 0, h = 0 }, direction = direction, time = 0 }
+end
+local function top()
+    local entry = UI.stack[#UI.stack]
+    return entry and entry.widget
+end
+local function dirtyCount(mode)
+    local n = 0
+    for _, d in ipairs(UI.dirty) do if d.mode == mode then n = n + 1 end end
+    return n
+end
+
+-- ── Home ─────────────────────────────────────────────────────────────────
+local function newHome(path)
+    UI:reset()
+    local fm = FileManager:new{ file_chooser = { path = path or "/home" } }
+    fm.menu = FileManagerMenu:new{ ui = fm }
+    fm.menu.tab_item_table = env.tree("filemanager", {})
+    fm.menu:initGesListener()
+    fm[1] = fm.menu
+    UI:show(fm)
+    return fm
+end
+
+do
+    local fm = newHome()
+    -- Top edge, south swipe.
+    check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south"))), "home top swipe handled")
+    local panel = fm._kobo_panel
+    check(panel and panel.host == "home", "home top swipe opens the Home panel")
+    check(top() == panel.show_parent, "Home panel is the top window")
+    -- The bottom zone opens the same panel, not a second one.
+    local shown = #UI.shown
+    check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))), "home bottom swipe handled")
+    check(#UI.shown == shown and fm._kobo_panel == panel, "both edges share one panel")
+    -- × closes once, with one flash and no late work.
+    UI.dirty = {}
+    panel:closeMenu()
+    panel:closeMenu()
+    check(fm._kobo_panel == nil and not UI:isWidgetShown(panel.show_parent), "× closes the Home panel")
+    check(dirtyCount("flashui") == 1, "one close refresh after a repeated close, got " .. dirtyCount("flashui"))
+    check(#UI.ticks == 0 and #UI.scheduled == 0, "no work queued after dismissal")
+    -- Bottom zone alone.
+    check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))), "bottom swipe opens")
+    check(fm._kobo_panel ~= nil, "bottom zone north swipe opens the Home panel")
+    fm._kobo_panel:closeMenu()
+    -- Other directions in the bottom zone are not taken.
+    check(not fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "south"))), "bottom south swipe ignored")
+    check(fm._kobo_panel == nil, "bottom south swipe does not open the panel")
+    -- Tap-only activation: swipes keep their stock meaning.
+    fm.menu.activation_menu = "tap"
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north")))
+    check(fm._kobo_panel == nil, "tap-only activation ignores the bottom swipe")
+    fm.menu.activation_menu = "swipe_tap"
+end
+
+do
+    -- Outside Home the stock upper menu opens (TouchMenu in a CenterContainer).
+    local fm = newHome("/books")
+    local opened = false
+    local show_menu = fm.menu.onShowMenu
+    fm.menu.onShowMenu = function() opened = true; return true end
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    check(opened and fm._kobo_panel == nil, "outside Home the top swipe opens the stock menu")
+    check(not fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))),
+        "outside Home the bottom swipe is not taken")
+    check(fm._kobo_panel == nil, "outside Home no panel")
+    fm.menu.onShowMenu = show_menu
+end
+
+do
+    -- Rotation at Home: close, then reopen on the same tab after the host relayout.
+    local fm = newHome()
+    api.show("home", fm, fm.menu)
+    local panel = fm._kobo_panel
+    panel:switchMenuTab(2)
+    fm.menu:handleEvent(Event:new("SetDimensions", Geom:new{ w = H, h = W }))
+    check(not UI:isWidgetShown(panel.show_parent), "rotation closes the panel")
+    UI:runTicks()
+    local reopened = fm._kobo_panel
+    check(reopened and reopened ~= panel and reopened.cur_tab == 2, "rotation reopens the panel on its tab")
+    -- Rotation, then the host closes before the tick: no reopen.
+    fm.menu:handleEvent(Event:new("SetDimensions", Geom:new{ w = W, h = H }))
+    fm:onClose()
+    UI:runTicks()
+    check(fm._kobo_panel == nil, "no reopen after the host closed")
+    -- Opening a book closes FileManager: the panel goes first.
+    fm = newHome()
+    api.show("home", fm, fm.menu)
+    closes = {}
+    fm:onClose()
+    check(closes[1] and closes[1].panel_open == false, "FileManager close closes the panel first")
+    check(#UI.stack == 0, "nothing left on the stack")
+end
+
+do
+    -- Exit on the rail runs the native Exit action once and closes the panel.
+    local fm = newHome()
+    local exits = 0
+    local tree = fm.menu.tab_item_table
+    for _, tab in ipairs(tree) do
+        for _, item in ipairs(tab) do
+            if item.id == "exit" then item.callback = function() exits = exits + 1 end end
+        end
+    end
+    api.show("home", fm, fm.menu)
+    local panel = fm._kobo_panel
+    check(panel.exit_item and panel.exit_item.id == "exit", "rail Exit is the native exit item")
+    panel:onMenuSelect(panel.exit_item)
+    check(exits == 1, "rail Exit invokes the native exit once")
+    check(fm._kobo_panel == nil, "rail Exit closes the panel")
+end
+
+do
+    -- Back pops one subpage; at the top it closes, like stock TouchMenu.
+    local fm = newHome()
+    api.show("home", fm, fm.menu)
+    local panel = fm._kobo_panel
+    panel:switchMenuTab(2)
+    local first = panel.item_table
+    panel:onMenuSelect(first[1])
+    check(#panel.item_table_stack == 1 and panel.item_table ~= first, "a group opens a subpage")
+    panel:onBack()
+    check(#panel.item_table_stack == 0 and panel.item_table == first, "Back pops the subpage")
+    check(fm._kobo_panel == panel, "Back on a subpage keeps the panel open")
+    panel:onBack()
+    check(fm._kobo_panel == nil, "Back on the first screen closes the panel")
+end
+
+do
+    -- A stale reference (closed elsewhere) does not block opening.
+    local fm = newHome()
+    api.show("home", fm, fm.menu)
+    local stale = fm._kobo_panel
+    for i = #UI.stack, 1, -1 do if UI.stack[i].widget == stale.show_parent then table.remove(UI.stack, i) end end
+    fm._kobo_panel = stale
+    api.show("home", fm, fm.menu)
+    check(fm._kobo_panel ~= stale and UI:isWidgetShown(fm._kobo_panel.show_parent), "stale panel reference is replaced")
+end
+
+-- ── Reader ───────────────────────────────────────────────────────────────
+local function newReader(kind)
+    UI:reset()
+    local doc = env.document(kind or "cre")
+    local reader = ReaderUI:new{ document = doc.document, keyselection = { stopHighlightIndicator = function() end } }
+    reader.menu = ReaderMenu:new{ ui = reader }
+    reader.menu.tab_item_table = env.tree("reader", {})
+    reader.menu:initGesListener()
+    reader.config = ReaderConfig:new{ ui = reader, document = doc.document, configurable = doc.document.configurable }
+    -- ReaderUI registers its modules as child widgets.
+    reader[1], reader[2] = reader.menu, reader.config
+    reader.handled_as_swipe = 0
+    function reader:onHandledAsSwipe() self.handled_as_swipe = self.handled_as_swipe + 1 end
+    UI:show(reader)
+    return reader
+end
+
+check(ReaderConfig.onShowConfigMenu == stock_show_config, "ShowConfigMenu keeps the stock dialog")
+check(ReaderMenu.onSwipeShowMenu == stock_reader_swipe_menu and ReaderMenu.onTapShowMenu == stock_reader_tap_menu,
+    "reader upper menu gestures are stock")
+
+do
+    local reader = newReader()
+    -- Bottom swipe opens the book panel under the status bar.
+    check(reader:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))), "reader bottom swipe handled")
+    local panel = reader._kobo_panel
+    check(panel and panel.host == "reader" and panel.top == 129, "reader bottom swipe opens the book panel")
+    check(reader.handled_as_swipe == 1, "pan scroll is cancelled (HandledAsSwipe)")
+    check(#panel.tab_item_table == 4 and panel.tab_item_table[1].kobo_key == "book", "book panel rail")
+    panel:closeMenu()
+    -- The stock dialog stays on its key and dispatcher event.
+    reader:handleEvent(Event:new("ShowConfigMenu"))
+    check(top() and top().kobo_stock_config and reader._kobo_panel == nil, "ShowConfigMenu opens the stock dialog")
+    UI:close(top())
+    -- The upper edge keeps the stock reader menu.
+    local opened = false
+    local show_menu = reader.menu.onShowMenu
+    reader.menu.onShowMenu = function() opened = true; return true end
+    reader:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    check(opened and reader._kobo_panel == nil, "reader top swipe opens the stock menu")
+    reader.menu.onShowMenu = show_menu
+end
+
+do
+    -- Status-bar Home: one panel close and one native book close.
+    local reader = newReader()
+    api.show("reader", reader, reader.menu)
+    local panel = reader._kobo_panel
+    local container = panel.show_parent
+    local status
+    for _, entry in ipairs(UI.stack) do if entry.widget == container then status = true end end
+    check(status, "reader panel container shown")
+    closes = {}
+    -- The container's status bar is the first child handler; reach its callbacks.
+    local bar
+    local up = 1
+    while true do
+        local name, value = debug.getupvalue(container.paintTo, up)
+        if not name then break end
+        if name == "status" then bar = value end
+        up = up + 1
+    end
+    check(bar and bar.back, "reader panel has the shared status bar")
+    bar.back()
+    bar.back()
+    check(reader._kobo_panel == nil, "Home closes the panel first")
+    UI:runTicks()
+    check(#closes == 1 and closes[1].host == reader, "Home closes the book once")
+    check(bar.shown == 1 and bar.closed == 1, "status bar shown and closed once")
+end
+
+do
+    -- Reader closes while the panel is open (another path than Home).
+    local reader = newReader()
+    api.show("reader", reader, reader.menu)
+    closes = {}
+    reader:onClose()
+    check(closes[1] and closes[1].panel_open == false, "reader close closes the panel first")
+    check(#UI.stack == 0, "reader and panel gone")
+    check(#UI.ticks == 0 and #UI.scheduled == 0, "no late work after reader close")
+end
+
+do
+    -- Rotation in a book: ReaderView sends SetDimensions to the reader's modules.
+    local reader = newReader("kopt")
+    api.show("reader", reader, reader.menu)
+    local panel = reader._kobo_panel
+    panel:switchMenuTab(2)
+    reader:handleEvent(Event:new("SetDimensions", Geom:new{ w = H, h = W }))
+    check(not UI:isWidgetShown(panel.show_parent), "rotation closes the reader panel")
+    UI:runTicks()
+    check(reader._kobo_panel and reader._kobo_panel.cur_tab == 2, "rotation reopens the reader panel on its tab")
+    -- Text tab of a PDF has the fixed-layout rows.
+    local rows = {}
+    for _, item in ipairs(reader._kobo_panel.tab_item_table[2]) do rows[#rows + 1] = env.text(item) end
+    check(table.concat(rows, "|") == "Zoom|Cropping|Contrast|Reflow & columns|More page options",
+        "PDF Text tab rows: " .. table.concat(rows, "|"))
+    reader._kobo_panel:closeMenu()
+end
+
+do
+    -- Suspend and resume: one rebuild on resume, nothing while idle or after close.
+    local reader = newReader()
+    reader.audiobook = {
+        _init_ok = true, _hasMediaOverlays = function() return true end,
+        media_sync = { state = "playing", playback_bar = { chapter_title = "Chapter 8" } },
+        onMediaPlayPause = function(self) self.toggled = (self.toggled or 0) + 1 end,
+        startMediaPlayback = function(self) self.started = (self.started or 0) + 1 end,
+    }
+    api.show("reader", reader, reader.menu)
+    local panel = reader._kobo_panel
+    UI:runTicks()
+    check(#UI.ticks == 0 and #UI.scheduled == 0, "no idle work while the panel is open")
+    local card = panel.tab_item_table[1][1].kobo_card
+    check(card and card.glyph == "pause" and card.detail == "Playing · Chapter 8", "narration card shows playing")
+    UI:broadcastEvent(Event:new("Suspend"))
+    reader.audiobook.media_sync.state = "paused"
+    UI:broadcastEvent(Event:new("Resume"))
+    check(#UI.ticks == 1, "resume queues one rebuild")
+    UI.dirty = {}
+    UI:runTicks()
+    check(#UI.dirty == 1 and UI.dirty[1].mode == "ui", "resume rebuild is one ui refresh")
+    check(card.glyph == "play" and card.detail == "Paused · Chapter 8", "narration card follows the player after resume")
+    -- Tapping the card toggles the live state and closes the panel once.
+    UI.dirty = {}
+    panel:onMenuSelect(panel.tab_item_table[1][1])
+    check(reader.audiobook.toggled == 1 and reader._kobo_panel == nil, "narration card toggles and closes")
+    check(dirtyCount("flashui") == 1, "narration card closes once")
+    UI:broadcastEvent(Event:new("Resume"))
+    check(#UI.ticks == 0 and #UI.scheduled == 0, "no work after dismissal on resume")
+    -- A loading player is not started twice.
+    reader.audiobook.media_sync.state = "loading"
+    api.show("reader", reader, reader.menu)
+    reader._kobo_panel:onMenuSelect(reader._kobo_panel.tab_item_table[1][1])
+    check(not reader.audiobook.started and reader.audiobook.toggled == 1, "loading narration is not restarted")
+end
+
+do
+    -- Audio speed stepper: player limits, and the row value refreshes.
+    local reader = newReader()
+    local speeds = {}
+    local bar = { tts_mode = false, playback_speed = 0.5, _speedText = function(self) return self.playback_speed .. "×" end }
+    bar.on_speed = function(speed) speeds[#speeds + 1] = speed; bar.playback_speed = speed end
+    reader.audiobook = { _init_ok = true, media_sync = { state = "playing", playback_bar = bar } }
+    api.show("reader", reader, reader.menu)
+    local panel = reader._kobo_panel
+    local speed = panel.tab_item_table[3][1]
+    check(speed.kobo_stepper and speed.enabled_func(), "speed stepper enabled while narration plays")
+    speed.kobo_stepper.step("-")
+    check(speeds[1] == 0.5, "speed stays at the player minimum")
+    speed.kobo_stepper.step("+")
+    check(speeds[2] == 0.55, "speed steps by 0.05")
+    check(#UI.ticks == 1, "stepper refreshes the panel once")
+    bar.tts_mode = true
+    bar.playback_speed = 0.25
+    speed.kobo_stepper.step("-")
+    check(speeds[3] == 0.25, "speech speed minimum is 0.25")
+    UI:runTicks()
+    panel:closeMenu()
+    reader.audiobook.media_sync.state = "stopped"
+    api.show("reader", reader, reader.menu)
+    check(reader._kobo_panel.tab_item_table[3][1].enabled_func() == false, "speed disabled without narration")
+end
+
+-- ── Refresh regions, press feedback and row input ────────────────────────
+-- A blitbuffer stand-in: the panel paints through it, nothing is drawn.
+local bb = setmetatable({}, { __index = function() return function() end end })
+local function paintShown(panel)
+    panel.show_parent:paintTo(bb, 0, 0)
+end
+local function rowNamed(panel, label)
+    for _, widget in ipairs(panel.widgets) do
+        local item = widget.item
+        if item and env.text(item) == label then return widget end
+    end
+end
+
+do
+    -- Open flashes once (is_fresh survives init) and, in a book, covers the
+    -- status-bar strip the container paints; close covers it too.
+    local reader = newReader()
+    UI.dirty = {}
+    api.show("reader", reader, reader.menu)
+    local panel = reader._kobo_panel
+    local open = UI.dirty[1]
+    check(#UI.dirty == 1 and open.mode == "flashui", "reader open is one flashui refresh, got "
+        .. tostring(open and open.mode) .. " x" .. #UI.dirty)
+    check(open and open.widget == panel.show_parent, "reader open refresh targets the shown container")
+    check(open and open.region.y == 0 and open.region.y + open.region.h >= panel.top + panel.dimen.h,
+        "reader open refresh includes the status-bar strip")
+    UI.dirty = {}
+    panel:switchMenuTab(2)
+    check(#UI.dirty == 1 and UI.dirty[1].mode == "ui" and UI.dirty[1].region.y == panel.top,
+        "a later rebuild is a ui refresh of the panel only")
+    UI.dirty = {}
+    panel:closeMenu()
+    local close = UI.dirty[#UI.dirty]
+    check(close and close.mode == "flashui" and close.region.y == 0
+        and close.region.h >= panel.top + panel.dimen.h, "reader close refresh includes the status-bar strip")
+end
+
+do
+    -- At Home the container paints only the panel: no strip in its regions.
+    local fm = newHome()
+    UI.dirty = {}
+    api.show("home", fm, fm.menu)
+    local panel = fm._kobo_panel
+    check(#UI.dirty == 1 and UI.dirty[1].mode == "flashui" and UI.dirty[1].region.y == panel.top,
+        "home open is one flashui refresh of the panel")
+    UI.dirty = {}
+    panel:closeMenu()
+    check(UI.dirty[1] and UI.dirty[1].region.y == panel.top, "home close refreshes the panel area")
+end
+
+do
+    -- No close flash while the host is being replaced (stock TouchMenu).
+    local reader = newReader()
+    api.show("reader", reader, reader.menu)
+    reader.tearing_down = true
+    UI.dirty = {}
+    reader:onClose()
+    check(dirtyCount("flashui") == 0, "no close flash while the reader tears down")
+end
+
+do
+    -- Press feedback through the real container: touch, paint, release.
+    local fm = newHome()
+    api.show("home", fm, fm.menu)
+    local panel = fm._kobo_panel
+    panel:switchMenuTab(1)
+    paintShown(panel)
+    local row = rowNamed(panel, "Recently opened")
+    check(row ~= nil, "Recently opened row painted")
+    local d = row.dimen
+    local pos = { x = d.x + 20, y = d.y + 10 }
+    UI.dirty = {}
+    UI:sendEvent(Event:new("Gesture", ges("touch", pos.x, pos.y)))
+    check(panel._button_press and panel._button_press.down and panel._button_press.target == row,
+        "touch on a row starts press feedback")
+    check(UI.dirty[1] and UI.dirty[1].widget == panel.show_parent and UI.dirty[1].mode == "ui",
+        "press feedback repaints the shown container")
+    paintShown(panel)
+    UI:sendEvent(Event:new("Gesture", ges("tap", pos.x, pos.y)))
+    check(not (panel._button_press and panel._button_press.down), "release clears press feedback")
+    if fm._kobo_panel then fm._kobo_panel:closeMenu() end
+    check(#UI.scheduled == 0, "no press expiry left after close")
+end
+
+do
+    -- Checkbox rows: a tap on the drawn box reaches checkmark_callback, a tap
+    -- on the label the item callback (stock TouchMenu).
+    UI:reset()
+    local calls = {}
+    local item = { text = "Font family fonts", checked_func = function() return false end, keep_menu_open = true,
+        callback = function() calls[#calls + 1] = "callback" end,
+        checkmark_callback = function() calls[#calls + 1] = "checkmark" end }
+    local container = env.WidgetContainer:new{ dimen = Geom:new{ w = W, h = H } }
+    local panel = env.load("KoboMenuPanel.lua").Panel:new{ host = "reader", top = 129, show_parent = container,
+        tab_item_table = { { kobo_caption = "T", kobo_icon = "type", item } }, not_shown = true }
+    panel.not_shown = nil
+    container[1] = panel
+    UI:show(container)
+    panel:onShow()
+    panel:updateItems(1)
+    panel:paintTo(bb, 0, 0)
+    local row = rowNamed(panel, "Font family fonts")
+    local d = row.dimen
+    panel:handleEvent(Event:new("Gesture", ges("tap", d.x + d.w - 5, d.y + math.floor(d.h / 2))))
+    panel:paintTo(bb, 0, 0)
+    row = rowNamed(panel, "Font family fonts")
+    d = row.dimen
+    panel:handleEvent(Event:new("Gesture", ges("tap", d.x + 30, d.y + math.floor(d.h / 2))))
+    check(calls[1] == "checkmark" and calls[2] == "callback",
+        "checkbox tap reaches checkmark_callback, label tap the callback: " .. table.concat(calls, ","))
+    UI:close(container)
+end
+
+do
+    -- Glyphs: radio choices show only the ✓ of the chosen row (no empty box);
+    -- with color rendering off (this environment) green glyphs use the ink set.
+    UI:reset()
+    local function glyphs(row)
+        local files = {}
+        for _, part in ipairs(row.parts) do
+            local file = part.widget.file
+            if file then files[#files + 1] = file:match("([^/]+/[^/]+)%.svg$") end
+        end
+        return table.concat(files, ",")
+    end
+    local tab = { kobo_caption = "T", kobo_icon = "type",
+        { text = "Chosen", radio = true, checked_func = function() return true end, callback = function() end },
+        { text = "Other", radio = true, checked_func = function() return false end, callback = function() end },
+        { text = "Toggle", checked_func = function() return false end, callback = function() end },
+    }
+    local panel = env.load("KoboMenuPanel.lua").Panel:new{ host = "home", top = 129,
+        tab_item_table = { tab }, not_shown = true }
+    panel.not_shown = nil
+    UI:show(panel)
+    panel:updateItems(1)
+    check(glyphs(rowNamed(panel, "Chosen")) == "ink/check", "chosen radio shows ✓: " .. glyphs(rowNamed(panel, "Chosen")))
+    check(glyphs(rowNamed(panel, "Other")) == "", "unchosen radio shows nothing: " .. glyphs(rowNamed(panel, "Other")))
+    check(glyphs(rowNamed(panel, "Toggle")):match("ink/box$") ~= nil, "unchecked toggle shows an empty box: "
+        .. glyphs(rowNamed(panel, "Toggle")))
+    UI:close(panel)
+end
+
+do
+    -- Option values honor the stock precision; untitled options read as words.
+    local Kobo = env.load("KoboMenuPanel.lua")
+    local doc = env.document("kopt")
+    doc.document.configurable.page_margin = 0.15
+    local margin = Kobo.optionItem(function() end, doc, "page_margin")
+    check(margin and margin.kobo_stepper and margin.kobo_stepper.value() == "0.15",
+        "PDF page margin shows two decimals: " .. tostring(margin and margin.kobo_stepper and margin.kobo_stepper.value()))
+    -- The presets and the stepper are told apart, in sentence case, in both formats.
+    for _, kind in ipairs{ "kopt", "cre" } do
+        local d = kind == "kopt" and doc or env.document("cre")
+        local size = Kobo.optionItem(function() end, d, "font_size")
+        local fine = Kobo.optionItem(function() end, d, "font_fine_tune")
+        check(size and env.text(size) == "Font size presets", kind .. " font_size row is Font size presets: "
+            .. tostring(size and env.text(size)))
+        check(fine and env.text(fine) == "Font size", kind .. " font_fine_tune row is Font size: "
+            .. tostring(fine and env.text(fine)))
+    end
+    local spacing = Kobo.optionItem(function() end, env.document("cre"), "line_spacing")
+    check(spacing and spacing.kobo_stepper.value() == "100%", "EPUB line spacing reads 100% as in the gallery: "
+        .. tostring(spacing and spacing.kobo_stepper.value()))
+end
+
+do
+    -- Every page and subpage builds without error, in EPUB, PDF and at Home
+    -- (catches option rows whose stock fields have unexpected types).
+    local pages = 0
+    local function walk(panel, path, depth)
+        if depth > 6 then return end
+        for p = 1, panel.page_num or 1 do
+            local ok, err = pcall(panel.onGotoPage, panel, p)
+            pages = pages + 1
+            check(ok, "page builds: " .. path .. " p" .. p .. ": " .. tostring(err))
+        end
+        local list = {}
+        for _, item in ipairs(panel.item_table) do list[#list + 1] = item end
+        for _, item in ipairs(list) do
+            if item.sub_item_table_func or item.sub_item_table then
+                local name = item.text_func and item.text_func() or item.text or "?"
+                local before = #panel.item_table_stack
+                local ok, err = pcall(panel.onMenuSelect, panel, item)
+                check(ok, "subpage opens: " .. path .. " › " .. tostring(name) .. ": " .. tostring(err))
+                if ok and #panel.item_table_stack > before then
+                    walk(panel, path .. " › " .. tostring(name), depth + 1)
+                    panel:backToUpperMenu(true)
+                end
+            end
+        end
+    end
+    for _, kind in ipairs{ "cre", "kopt" } do
+        local reader = newReader(kind)
+        reader:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north")))
+        local panel = reader._kobo_panel
+        for t = 1, #panel.tab_item_table do
+            panel:switchMenuTab(t)
+            walk(panel, kind .. ":" .. panel.tab_item_table[t].kobo_caption, 0)
+        end
+    end
+    local fm = newHome()
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    local panel = fm._kobo_panel
+    for t = 1, #panel.tab_item_table do
+        panel:switchMenuTab(t)
+        walk(panel, "home:" .. panel.tab_item_table[t].kobo_caption, 0)
+    end
+    check(pages > 100, "page walk covered " .. pages .. " pages")
+end
+
+if failures > 0 then
+    io.stderr:write(failures .. " lifecycle failure(s)\n")
+    os.exit(1)
+end
+print("Panel lifecycle passed: Home edges, reader bottom swipe, stock upper menus and config dialog, ×, Back, Exit, status-bar Home, rotation, host close, suspend/resume, narration and speed")

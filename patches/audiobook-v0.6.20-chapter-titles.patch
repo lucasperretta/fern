@@ -1,0 +1,49 @@
+--- a/epubmediaoverlay.lua
++++ b/epubmediaoverlay.lua
+@@ -574,11 +574,10 @@
+     local ncx = self:_extractFromZip(epub_path, p)
+     if not ncx or ncx == "" then return {} end
+     local titles = {}
+-    -- Flat scan is fine for the common non-nested navMap; with nesting the
+-    -- first label per target document still wins, which is what we want.
+-    for block in ncx:gmatch("<navPoint[%z\1-\255]-</navPoint>") do
++    -- Each navPoint declares its content before any nested navPoints.
++    for block in ncx:gmatch("(<navPoint%f[%s>].-<content%s[^>]*>)") do
+         local label = block:match("<text>" .. RE_ANY_LAZY .. "</text>")
+-        local src = block:match('src="([^"#]+)')
++        local src = block:match('<content%s[^>]-src="([^"#]+)')
+         if label and src then
+             local base = src:match("([^/]+)$")
+             if base and not titles[base] then
+@@ -846,7 +845,7 @@
+ -- audio. That directory is already wiped when the EPUB's size or mtime
+ -- changes (_ensureCacheDir), so a stale file cannot outlive its book.
+ -- Bump TIMING_CACHE_VERSION whenever the parse output changes shape.
+-local TIMING_CACHE_VERSION = 1
++local TIMING_CACHE_VERSION = 2
+ local TIMING_CACHE_NAME = ".timing.v" .. TIMING_CACHE_VERSION .. ".bin"
+ 
+ local function stringBuffer()
+--- a/audiobookplayer.lua
++++ b/audiobookplayer.lua
+@@ -834,8 +834,7 @@
+     -- TTS carries no time on the bar: read-along has no meaningful clock
+     -- (there is no audio timeline, only sentences), so the line is dropped.
+     self._mini_title = TextWidget:new{
+-        text = (self.chapter_title and self.chapter_title ~= "" and self.chapter_title)
+-            or self.output_name or self.title or _("Audiobook"),
++        text = self:_miniTitleText(),
+         face = Font:getFace("cfont", 13),
+         max_width = center_max_width,
+         truncate_left = false,
+@@ -1757,6 +1756,10 @@
+         return _("Return to read-aloud")
+     end
+     local track = self.chapter_title
++    if self.start_minimized and not self.tts_mode and not self.large_mini_bar
++            and track and track:lower():match("%.x?html?$") then
++        return ""
++    end
+     if not track or track == "" then
+         track = self.output_name
+     end

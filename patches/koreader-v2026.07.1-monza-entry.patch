@@ -1,0 +1,67 @@
+--- a/koreader.sh
++++ b/koreader.sh
+@@ -193,8 +193,15 @@
+         #eval "$(awk -v 'RS="\0"' '/^(DBUS_SESSION_BUS_ADDRESS|NICKEL_HOME|WIFI_MODULE|LANG|INTERFACE)=/{gsub("\047", "\047\\\047\047"); print "export \047" $0 "\047"}' "/proc/$(pidof -s nickel)/environ")"
+     fi
+ 
++    # Firmware 6 owns BlueZ and queues hardware events while Home is absent.
++    # The version record exposes the firmware in field 3 and model UUID in field 6.
++    monza_native_session=false
++    case "$(cut -d, -f3,6 /mnt/onboard/.kobo/version 2>/dev/null)" in
++        6.0.279225,*390) monza_native_session=true ;;
++    esac
++
+     # If bluetooth is enabled, kill it.
+-    if [ -e "/sys/devices/platform/bt/rfkill/rfkill0/state" ]; then
++    if [ "${monza_native_session}" != true ] && [ -e "/sys/devices/platform/bt/rfkill/rfkill0/state" ]; then
+         # That's on sunxi, at least
+         IFS= read -r bt_state <"/sys/devices/platform/bt/rfkill/rfkill0/state"
+         if [ "${bt_state}" = "1" ]; then
+@@ -204,7 +211,7 @@
+             ./luajit frontend/device/kobo/ntx_io.lua 126 0
+         fi
+     fi
+-    if grep -q "^sdio_bt_pwr " "/proc/modules"; then
++    if [ "${monza_native_session}" != true ] && grep -q "^sdio_bt_pwr " "/proc/modules"; then
+         # And that's on NXP SoCs
+         rmmod sdio_bt_pwr
+     fi
+@@ -217,7 +224,37 @@
+     #       as we want to be able to use our own per-if processes w/ custom args later on.
+     #       A SIGTERM does not break anything, it'll just prevent automatic lease renewal until the time
+     #       KOReader actually sets the if up itself (i.e., it'll do)...
+-    killall -q -TERM nickel hindenburg sickel fickel strickel fontickel adobehost foxitpdf iink dhcpcd-dbus dhcpcd bluealsa bluetoothd fmon nanoclock.lua memorylogger QtWebEngineProcess
++    if [ "${monza_native_session}" = true ]; then
++        event_dir=/run/kobo/udev
++        if [ ! -L "$event_dir/fifo" ] && [ -p "$event_dir/fifo" ]; then
++            # A returning Home may still be copying backlog into fifo. Let it
++            # finish before those names can refer to the same file.
++            waited=0
++            while pkill -0 -x udev-sync.sh; do
++                if [ "$waited" -ge 15 ]; then
++                    logger -t koreader "Home is still replaying hardware events; staying in Home"
++                    exit 1
++                fi
++                sleep 1
++                waited=$((waited + 1))
++            done
++            # While Nickel still reads its FIFO, redirect the name atomically.
++            # Writers that already chose fifo now append to backlog, as do new
++            # events. Home unlinks this name before creating its next FIFO.
++            redirect="$event_dir/.koreader-fifo-$$"
++            [ ! -e "$redirect" ] && [ ! -L "$redirect" ] || exit 1
++            [ ! -L "$event_dir/backlog" ] &&
++                { [ ! -e "$event_dir/backlog" ] || [ -f "$event_dir/backlog" ]; } || exit 1
++            ln -s backlog "$redirect" || exit 1
++            if ! mv -f "$redirect" "$event_dir/fifo"; then
++                rm -f "$redirect"
++                exit 1
++            fi
++        fi
++    else
++        killall -q -TERM bluealsa bluetoothd
++    fi
++    killall -q -TERM nickel hindenburg sickel fickel strickel fontickel adobehost foxitpdf iink dhcpcd-dbus dhcpcd fmon nanoclock.lua memorylogger QtWebEngineProcess
+ 
+     # Wait for Nickel to die... (oh, procps with killall -w, how I miss you...)
+     kill_timeout=0

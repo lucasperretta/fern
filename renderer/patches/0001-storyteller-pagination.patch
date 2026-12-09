@@ -1,0 +1,381 @@
+diff --git a/crengine/include/cssdef.h b/crengine/include/cssdef.h
+index 93fe932e8ca69dadee9197e38d61a2197ff95bfe..4c05fb78b3ece1142c90d652222eb474146e1b1b 100644
+--- a/crengine/include/cssdef.h
++++ b/crengine/include/cssdef.h
+@@ -439,6 +439,7 @@ enum css_generic_value_t {
+ // does not overflow the screen (in some cases, reducing its size more than actually needed).
+ // One can use this hint on IMG to avoid any such resize, trusting the publisher's CSS to do
+ // the right things to avoid any overflow.
++#define CSS_CR_HINT_KEEP_INLINE_SENTENCE    0x00000040 // page-mode keep for marked inline sentences
+ #define CSS_CR_HINT_NO_CAP_IMAGE_SIZE       0x00000020 // -cr-hint: no-cap-image-size
+ 
+ // A node with these should be considered as TOC item of level N when building alternate TOC
+diff --git a/crengine/include/lvpagesplitter.h b/crengine/include/lvpagesplitter.h
+index 310079e0f9a7401c3c6b11d702e5c774e30be7b6..c437d270439e87643dc06f34087b2ed4861eb1a5 100644
+--- a/crengine/include/lvpagesplitter.h
++++ b/crengine/include/lvpagesplitter.h
+@@ -53,6 +53,7 @@
+ #define RN_SPLIT_DISCARD_AT_START 0x400
+ 
+ #define RN_LINE_IS_RTL 0x1000
++#define RN_INLINE_SENTENCE_START 0x2000
+ 
+ #define RN_GET_SPLIT_BEFORE(flags) ((flags >> RN_SPLIT_BEFORE) & 0x7)
+ #define RN_GET_SPLIT_AFTER(flags)  ((flags >> RN_SPLIT_AFTER)  & 0x7)
+@@ -524,6 +525,9 @@ class LVRendPageContext
+         return ref;
+     }
+ 
++    int sentence_trial_start = 0;
++    int sentence_max_bottom = 0;
++    bool has_sentence_footnotes = false;
+     void split();
+ public:
+ 
+@@ -579,6 +583,8 @@ public:
+     LVPtrVector<LVRendLineInfo> * getLines() {
+         return &lines;
+     };
++    bool allowsSentencePreview() const { return page_list && !curr_note && !has_sentence_footnotes && current_flow == 0; }
++    void previewSentencePages(LVRendPageList & pages);
+     void Finalize();
+ };
+ 
+diff --git a/crengine/include/lvrend.h b/crengine/include/lvrend.h
+index f960ed8d52d449669fdf44626a323e798a558982..16cfcc4777d464cca519e8e6ce7453217478a821 100644
+--- a/crengine/include/lvrend.h
++++ b/crengine/include/lvrend.h
+@@ -43,6 +43,7 @@
+ #define RENDER_RECT_FLAG_BOX_IS_POSITIONNED                 0x0400 // for inlineBox (when X/Y set in its erm_final)
+ #define RENDER_RECT_FLAG_DO_MATH_TRANSFORM                  0x0800 // do math glyph stretching
+ #define RENDER_RECT_FLAG_BOX_IS_DISCARDED                   0x1000 // source inlineBox hidden in favor of a ::first-line clone owner
++#define RENDER_RECT_FLAG_SENTENCE_STARTS_PAGE               0x2000 // persisted on an opted-in inline span
+ #define RENDER_RECT_FLAG_TEMP_USED_AS_CSS_CHECK_CACHE       0x8000 // has been cleared and is used as a CSS checks cache
+ 
+ #define RENDER_RECT_SET_FLAG(r, f)     ( r.setFlags( r.getFlags() | RENDER_RECT_FLAG_##f ) )
+diff --git a/crengine/include/lvtinydom.h b/crengine/include/lvtinydom.h
+index b1c7044c6f1b723ef17ba8f4955bc53f91493d8a..720afa0afa21968f3c52d51632ba126eaf411fca 100644
+--- a/crengine/include/lvtinydom.h
++++ b/crengine/include/lvtinydom.h
+@@ -69,6 +69,7 @@ extern const int gDOMVersionCurrent;
+ #define DOC_FLAG_ENABLE_DOC_FONTS       8
+ /// docFlag mask, force page breaks on non-linear fragments (EPUB)
+ #define DOC_FLAG_NONLINEAR_PAGEBREAK   16
++#define DOC_FLAG_SCROLL_VIEW            32
+ /// default docFlag set
+ #define DOC_FLAG_DEFAULTS (DOC_FLAG_ENABLE_INTERNAL_STYLES|DOC_FLAG_ENABLE_FOOTNOTES|DOC_FLAG_ENABLE_DOC_FONTS)
+ 
+diff --git a/crengine/src/lvdocview.cpp b/crengine/src/lvdocview.cpp
+index 0deb8c0c271492c3573b50efbdf887710d3898ad..14c1485fbfcfaf8090db39574c0e590a81798ecf 100644
+--- a/crengine/src/lvdocview.cpp
++++ b/crengine/src/lvdocview.cpp
+@@ -3108,7 +3108,8 @@ void LVDocView::Render(int dx, int dy, LVRendPageList * pages) {
+         CRLog::debug("Render(width=%d, height=%d, fontSize=%d, currentFontSize=%d, 0 char width=%d)", dx, dy,
+                      m_font_size, m_font->getSize(), m_font->getCharWidth('0'));
+ 		//CRLog::trace("calling render() for document %08X font=%08X", (unsigned int)m_doc, (unsigned int)m_font.get() );
+-		bool did_rerender = m_doc->render(pages, isDocumentOpened() ? m_callback : NULL, dx, dy,
++		m_doc->setDocFlag(DOC_FLAG_SCROLL_VIEW, m_view_mode == DVM_SCROLL);
++        bool did_rerender = m_doc->render(pages, isDocumentOpened() ? m_callback : NULL, dx, dy,
+ 					m_showCover, m_showCover ? dy + m_pageMargins.bottom * 4 : 0,
+ 					m_font, m_def_interline_space, m_props,
+ 					m_pageMargins.left, m_pageMargins.right);
+diff --git a/crengine/src/lvpagesplitter.cpp b/crengine/src/lvpagesplitter.cpp
+index 7aba9f60154d218b3c3b58ca2575dbd8e2de87ea..09f1fa6d425836209527a1e4ef18abc4922d1d3c 100644
+--- a/crengine/src/lvpagesplitter.cpp
++++ b/crengine/src/lvpagesplitter.cpp
+@@ -127,6 +127,7 @@ void LVRendPageContext::enterFootNote( lString32 id )
+         CRLog::error("Nested entering note" );
+         return;
+     }
++    has_sentence_footnotes = true;
+     curr_note = getOrCreateFootNote( id, true, false ).get();
+ }
+ 
+@@ -138,6 +139,7 @@ void LVRendPageContext::enterFootNote( lString32Collection & ids, bool appending
+         CRLog::error("Nested entering note" );
+         return;
+     }
++    has_sentence_footnotes = true;
+     curr_note = getOrCreateFootNote( ids, appending ).get();
+     curr_note_id = curr_note->getId();
+ }
+@@ -188,6 +190,10 @@ void LVRendPageContext::AddLine( int starty, int endy, int flags )
+     if ( curr_note!=NULL )
+         flags |= RN_SPLIT_FOOT_NOTE;
+     LVRendLineInfo * line = new LVRendLineInfo(starty, endy, flags, current_flow);
++    if ( !curr_note && lines.length() && line->getSplitBefore() == RN_SPLIT_ALWAYS
++            && (lines[lines.length()-1]->getSplitAfter()!=RN_SPLIT_AVOID || line->flags & RN_INLINE_SENTENCE_START) && line->getStart() >= sentence_max_bottom )
++        sentence_trial_start = lines.length();
++    if (endy > sentence_max_bottom) sentence_max_bottom = endy;
+     lines.add( line );
+     current_flow_empty = false;
+     if ( curr_note != NULL ) {
+@@ -1245,7 +1251,7 @@ public:
+         }
+     }
+ 
+-    void splitToPages() {
++    void splitToPages(int from=0) {
+         // A "line" is a slice of the document, it's a unit of what can be stacked
+         // into pages. It has a y coordinate as start and an other at end,
+         // that make its height.
+@@ -1267,8 +1273,9 @@ public:
+         // widows/orphans, lines of text surrounded by floats spanning them...
+         //
+         // Check for and handle lines per group of non-breakable lines
+-        int start = 0;
+-        for ( int i=0; i < nb_lines; i++ ) {
++        int start = from;
++        if (from) resetCurPageData(lines[from]->getStart());
++        for ( int i=from; i < nb_lines; i++ ) {
+             #ifdef DEBUG_PAGESPLIT
+                 LVRendLineInfo * line = lines[i];
+                 printf("PS:   line %d>%d h=%d, flags=<%d|%d>\n",
+@@ -1283,7 +1290,7 @@ public:
+                 LVRendLineInfo * nxt_line = lines[i+1];
+                 int cur_after = cur_line->getSplitAfter();
+                 int nxt_before = nxt_line->getSplitBefore();
+-                if ( cur_after==RN_SPLIT_AVOID || nxt_before==RN_SPLIT_AVOID) {
++                if ( (cur_after==RN_SPLIT_AVOID || nxt_before==RN_SPLIT_AVOID) && !(nxt_line->flags & RN_INLINE_SENTENCE_START) ) {
+                     // Should stick together
+                     continue;
+                 }
+@@ -1375,6 +1382,14 @@ void LVRendPageContext::split()
+ #endif // USE_LEGACY_PAGESPLITTER
+ }
+ 
++void LVRendPageContext::previewSentencePages(LVRendPageList & result)
++{
++#ifndef USE_LEGACY_PAGESPLITTER
++    PageSplitState2 state(&result, lines, page_h, doc_font_size);
++    state.splitToPages(sentence_trial_start);
++#endif
++}
++
+ void LVRendPageContext::Finalize()
+ {
+     split();
+diff --git a/crengine/src/lvrend.cpp b/crengine/src/lvrend.cpp
+index 265f2372e4a09037d5928e3d19e479d6468ab033..4abf4a28804cc6fd5187d45a663940c98dd3986b 100644
+--- a/crengine/src/lvrend.cpp
++++ b/crengine/src/lvrend.cpp
+@@ -12,6 +12,8 @@
+ *******************************************************/
+ 
+ #include <stdlib.h>
++#include <algorithm>
++#include <vector>
+ #include <string.h>
+ #include "../include/lvtextfm.h"
+ #include "../include/lvtinydom.h"
+@@ -3261,6 +3263,25 @@ bool renderAsListStylePositionInside( const css_style_ref_t style, bool is_rtl=f
+ //=======================================================================
+ // Render final block
+ //=======================================================================
++// A separate rendering hint makes this behavior an explicit user style.
++static bool isNarratedSentence(ldomNode * node) {
++    if (!node->isElement() || node->getRendMethod() != erm_inline ||
++            !STYLE_HAS_CR_HINT(node->getStyle(), KEEP_INLINE_SENTENCE) || node->getNodeName() != U"span")
++        return false;
++    const lString32 & value = node->getAttributeValue(attr_type);
++    const lString32 token(U"storyteller:sentence-span");
++    int start = 0;
++    while (start < value.length()) {
++        while (start < value.length() && value[start] <= 32) ++start;
++        int end = start;
++        while (end < value.length() && value[end] > 32) ++end;
++        if (end - start == token.length() && value.substr(start, end-start) == token)
++            return true;
++        start = end;
++    }
++    return false;
++}
++
+ // This renderFinalBlock() is NOT the equivalent of renderBlockElement()
+ // for nodes with erm_final ! But ldomNode::renderFinalBlock() IS.
+ //
+@@ -3375,6 +3396,17 @@ void renderFinalBlock( ldomNode * enode, LFormattedText * txform, RenderRectAcce
+             }
+         }
+         lUInt32 flags = styleToTextFmtFlags( is_block, style, baseflags, direction );
++        // An explicit sentence seam is the only extra line break within running prose.
++        // Store it on the original span so drawing, selection and cached layout agree.
++        if ( isNarratedSentence(enode) && !enode->getDocument()->getDocFlag(DOC_FLAG_SCROLL_VIEW) &&
++                !(flags & LTEXT_FLAG_NEWLINE) ) {
++            RenderRectAccessor cue_rect(enode);
++            if ( RENDER_RECT_HAS_FLAG(cue_rect, SENTENCE_STARTS_PAGE) ) {
++                flags |= styleToTextFmtFlags(true, style, 0, direction) &
++                    (LTEXT_FLAG_NEWLINE | (LTEXT_FLAG_NEWLINE << LTEXT_LAST_LINE_ALIGN_SHIFT) | LTEXT_LAST_LINE_IF_NOT_FIRST);
++                indent = 0;
++            }
++        }
+         // Note:
+         // - baseflags (passed by reference) is shared and re-used by this node's siblings
+         //   (all inline); it should carry newline/horizontal aligment flag, which should
+@@ -7367,6 +7399,91 @@ int BlockFloatFootprint::getTopShiftX(int final_width, bool get_right_shift)
+     return shift_x;
+ }
+ 
++// Return true when one new seam requires rewrapping this final block. Subsequent paragraphs
++// see the real lines and margins emitted by the normal block renderer.
++struct SentenceExtent {
++    int first = -1;
++    int last = -1;
++};
++
++static bool planSentenceLines(ldomNode * block, LFormattedTextRef & text,
++        const std::vector<ldomNode *> & cues, FlowState * flow, std::vector<int> & flags) {
++    auto * context = flow->getPageContext();
++    std::vector<SentenceExtent> extents(cues.size());
++    std::vector<int> owners(text->GetSrcCount(), -1);
++    for (int i = 0; i < text->GetSrcCount(); ++i) {
++        auto * node = static_cast<ldomNode *>(text->GetSrcInfo(i)->object);
++        while (node && node != block && node->getParentNode() != block)
++            node = node->getParentNode();
++        auto it = std::find(cues.begin(), cues.end(), node);
++        if (it != cues.end())
++            owners[i] = static_cast<int>(it - cues.begin());
++    }
++    int count = text->GetLineCount();
++    int orphans = static_cast<int>(block->getStyle()->orphans) - css_orphans_widows_1 + 1;
++    int widows = static_cast<int>(block->getStyle()->widows) - css_orphans_widows_1 + 1;
++    flags.assign(count, 0);
++    for (int i = 0; i < count; ++i) {
++        auto * line = text->GetLineInfo(i);
++        if ((i > 0 && i < orphans) || (line->flags & LTEXT_LINE_SPLIT_AVOID_BEFORE))
++            flags[i] |= RN_SPLIT_BEFORE_AVOID;
++        if ((i < count - 1 && count - 1 - i < widows) || (line->flags & LTEXT_LINE_SPLIT_AVOID_AFTER))
++            flags[i] |= RN_SPLIT_AFTER_AVOID;
++        for (int w = 0; w < line->word_count; ++w) {
++            int cue = owners[line->words[w].src_text_index];
++            if (cue < 0) continue;
++            if (extents[cue].first < 0) extents[cue].first = i;
++            extents[cue].last = i;
++        }
++    }
++    bool needs_preview = false;
++    for (size_t i = 0; i < cues.size(); ++i) {
++        int first = extents[i].first;
++        if (first < 0) continue;
++        if (extents[i].last > first)
++            needs_preview = true;
++        RenderRectAccessor box(cues[i]);
++        if (RENDER_RECT_HAS_FLAG(box, SENTENCE_STARTS_PAGE)) {
++            flags[first] &= ~RN_SPLIT_BEFORE_AVOID;
++            flags[first] |= RN_SPLIT_BEFORE_ALWAYS | RN_INLINE_SENTENCE_START;
++            if (first > 0) flags[first - 1] &= ~RN_SPLIT_AFTER_AVOID;
++        }
++    }
++    if (!needs_preview) return false;
++    auto * lines = context->getLines();
++    int original_count = lines->length();
++    int top = flow->getCurrentAbsoluteY();
++    for (int i = 0; i < count; ++i) {
++        auto * line = text->GetLineInfo(i);
++        lines->add(new LVRendLineInfo(top + line->y, top + line->y + line->height, flags[i]));
++    }
++    LVRendPageList pages;
++    context->previewSentencePages(pages);
++    lines->erase(original_count, count);
++    for (size_t i = 0; i < cues.size(); ++i) {
++        auto extent = extents[i];
++        if (extent.first < 0 || extent.last <= extent.first) continue;
++        const auto * first = text->GetLineInfo(extent.first);
++        const auto * last = text->GetLineInfo(extent.last);
++        if (last->y + last->height - first->y > static_cast<unsigned>(context->getPageHeight()))
++            continue;
++        if (pages.FindNearestPage(top + first->y, 0) != pages.FindNearestPage(top + last->y, 0)) {
++            RenderRectAccessor box(cues[i]);
++            if (!RENDER_RECT_HAS_FLAG(box, SENTENCE_STARTS_PAGE)) {
++                RENDER_RECT_SET_FLAG(box, SENTENCE_STARTS_PAGE);
++                box.push();
++                return true;
++            }
++        }
++        // An as-yet unrendered heading or keep-with-next rule may move these lines. Retain
++        // each fitted sentence as a unit so the final pages agree with the paragraph plan.
++        for (int line = extent.first + 1; line <= extent.last; ++line)
++            if (!(flags[line] & RN_INLINE_SENTENCE_START))
++                flags[line] |= RN_SPLIT_BEFORE_AVOID;
++    }
++    return false;
++}
++
+ // Enhanced block rendering
+ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int container_width, lUInt32 flags )
+ {
+@@ -9012,7 +9129,39 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int
+                     // (No need to account for margin-top, as we pushed vertical margin
+                     // just above if there were floats.)
+ 
+-                int final_h = enode->renderFinalBlock( txform, &fmt, inner_width, &float_footprint );
++                // Keep the publisher's normal layout in unmarked or complex containers.
++                std::vector<ldomNode *> sentence_cues;
++                bool allow_sentence_plan = flow->getPageContext()->allowsSentencePreview() &&
++                        !enode->getDocument()->getDocFlag(DOC_FLAG_SCROLL_VIEW) && !isFootNoteBody &&
++                        !flow->hasActiveFloats() && !flow->getAvoidPbInside() && break_inside != RN_SPLIT_AVOID &&
++                        padding_top == 0 && padding_bottom == 0;
++                for (int j = 0; j < enode->getChildCount(); ++j) {
++                    ldomNode * child = enode->getChildNode(j);
++                    if (!isNarratedSentence(child))
++                        continue;
++                    RenderRectAccessor box(child);
++                    if (RENDER_RECT_HAS_FLAG(box, SENTENCE_STARTS_PAGE)) {
++                        RENDER_RECT_UNSET_FLAG(box, SENTENCE_STARTS_PAGE);
++                        box.push();
++                    }
++                    if (allow_sentence_plan) {
++                        sentence_cues.push_back(child);
++                        // Bound work for generated documents with entire chapters in one paragraph.
++                        if (sentence_cues.size() > 128) {
++                            sentence_cues.clear();
++                            allow_sentence_plan = false;
++                        }
++                    }
++                }
++                int final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
++                std::vector<int> sentence_flags;
++                if (!sentence_cues.empty() && txform->GetLineCount() > 1 && !txform->GetFloatCount()) {
++                    flow->pushVerticalMargin();
++                    while (planSentenceLines(enode, txform, sentence_cues, flow, sentence_flags)) {
++                        enode->getDocument()->getRendBlockCache().remove(enode);
++                        final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
++                    }
++                }
+                 int final_min_y = float_footprint.getFinalMinY();
+                 int final_max_y = float_footprint.getFinalMaxY();
+ 
+@@ -9122,6 +9271,8 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int
+                             line_flags |= RN_SPLIT_AFTER_AVOID;
+                     }
+ 
++                    if (!sentence_flags.empty())
++                        line_flags = sentence_flags[i];
+                     flow->addContentLine(line->height, line_flags, line->baseline);
+ 
+                     // See if there are links to footnotes in that line, and add
+diff --git a/crengine/src/lvstsheet.cpp b/crengine/src/lvstsheet.cpp
+index 2eeb9d1f6e6e6b32b2ebd9ef1cd62bd2d2549dd8..40939770af7491c4b620b5dd2853248b57fad2e9 100644
+--- a/crengine/src/lvstsheet.cpp
++++ b/crengine/src/lvstsheet.cpp
+@@ -3572,6 +3572,7 @@ bool LVCssDeclaration::parse( const char * &decl, bool higher_importance, lxmlDo
+                         else if ( substr_icompare("extend-footnote-inpage", decl) ) hints |= CSS_CR_HINT_EXTEND_FOOTNOTE_INPAGE|CSS_CR_HINT_INSIDE_FOOTNOTE_INPAGE;
+                         else if ( substr_icompare("non-linear", decl) )             hints |= CSS_CR_HINT_NON_LINEAR;
+                         else if ( substr_icompare("non-linear-combining", decl) )   hints |= CSS_CR_HINT_NON_LINEAR_COMBINING;
++                        else if ( substr_icompare("keep-inline-sentence", decl) ) hints |= CSS_CR_HINT_KEEP_INLINE_SENTENCE;
+                         else if ( substr_icompare("strut-confined", decl) )         hints |= CSS_CR_HINT_STRUT_CONFINED;
+                         else if ( substr_icompare("cjk-tailored", decl) )           hints |= CSS_CR_HINT_CJK_TAILORED;
+                         else if ( substr_icompare("fit-glyphs", decl) )             hints |= CSS_CR_HINT_FIT_GLYPHS;
+diff --git a/crengine/src/lvtinydom.cpp b/crengine/src/lvtinydom.cpp
+index 0ef7ac2302deb0b8c611bc44a1aca08db7659899..d57d1a603a7425129d726e8f00a1190ff0085cec 100644
+--- a/crengine/src/lvtinydom.cpp
++++ b/crengine/src/lvtinydom.cpp
+@@ -93,7 +93,7 @@ extern const int gDOMVersionCurrent = DOM_VERSION_CURRENT;
+ 
+ /// change in case of incompatible changes in swap/cache file format to avoid using incompatible swap file
+ // increment to force complete reload/reparsing of old file
+-#define CACHE_FILE_FORMAT_VERSION "3.05.80k"
++#define CACHE_FILE_FORMAT_VERSION "3.05.80s"
+ /// increment following value to force re-formatting of old book after load
+ #define FORMATTING_VERSION_ID 0x0034
+ 

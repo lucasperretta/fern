@@ -1,0 +1,108 @@
+from pathlib import Path
+from collections import defaultdict
+import json, html,re
+p=Path(__file__).resolve().parents[1]
+def load(f):return json.loads((p/f).read_text())
+inventory=load('inventory.json')
+leaves=defaultdict(list)
+for f in ['nested.json','supplement.json']:
+ if (p/f).exists():
+  for n in load(f):leaves[n['key']].append(n['path'])
+formats={}
+if (p/'format-choices.json').exists():
+ for n in load('format-choices.json'):formats[(n['key'],n['format'])]=n
+pages={}
+def page(host,parts):
+    k=(host,*parts)
+    if k not in pages:pages[k]={}
+    return pages[k]
+def add(host,path,label,target=None,note=None):
+    rows=page(host,path); current=rows.setdefault(label,{'label':label})
+    if target:current['target']=target
+    if note:current['note']=note
+def chain(host,parts):
+    for n in range(1,len(parts)):
+        add(host,parts[:n],parts[n],(host,*parts[:n+1]))
+def expand(host,parts,items):
+    page(host,parts);chain(host,parts)
+    for i in items:add(host,parts,i)
+for g in inventory['groups']:
+ host={'home':'Home panel','reader':'Reader panel'}[g['host']]
+ parts=g['destination'].split(' › ')
+ # Format-specific pages share the Text rail.
+ if parts[0].startswith('Text · '):parts=['Text',parts[0].split(' · ')[1]]
+ page(host,parts);chain(host,parts)
+ for i in g['items']:
+    label=i['label']; key=i['id']; path=parts if label.lower()==parts[-1].lower() else parts+[label]
+    if len(path)>len(parts):add(host,parts,label,note=i.get('hold'))
+    for raw in leaves.get(key,[]):
+        names=list(raw)
+        if names and names[0].casefold()==label.casefold():names=names[1:]
+        if not names:continue
+        full=path+names
+        chain(host,full)
+    fmt='EPUB' if 'EPUB' in g['destination'] else 'PDF' if 'PDF' in g['destination'] else None
+    choice=formats.get((key,fmt))
+    if choice:
+        add(host,parts,label,(host,*path),note=choice.get('note'))
+        expand(host,path,choice['choices'])
+for g in inventory.get('direct_surfaces',[]):expand('Home shortcuts',g['surface'].split(' › '),g['items'])
+for name,fn in [('Context menus','actions.json'),('Headphone picker','headphones.json')]:
+ for g in load(fn)['groups']:
+    state=g['anchor'].split('/')[-1]
+    loc=re.sub(r'(?<!^)(?=[A-Z])',' ',state).replace('_',' ').lower()
+    title=g['destination'].split(' › ')[-1]
+    parts=[('Reader' if g['host']=='reader' else 'Library'),title+' · '+loc] if name=='Context menus' else ['Choose headphones',title]
+    expand(name,parts,[i['label'] for i in g['items']])
+    if not g['items']:add(name,parts,'Book or account details',note='Information view. Back returns to the originating popup.')
+# Explicit first screens and book-supplied rows, which stock order identifiers do
+# not enumerate until a particular document or audio track is open.
+expand('Reader panel',['Book','Chapters'],['Current chapter marker','Chapter list from the open book','Select a chapter to jump','No table of contents available'])
+for dest,labels in [('Speed',['Decrease or increase by 0.05×','Decrease or increase by 0.1×','Speed presets']),('Sleep timer',['Hours','Minutes','Start timer','Cancel active timer']),('Audio chapters',['Current track','Tracks or chapters from the active audiobook','Select a track to seek'])]:
+    expand('Reader panel',['Audio',dest],labels)
+add('Reader panel',['Book'],'Play or pause original narration',note='Visible for a linked, playable audiobook. Resume the current passage or select headphones if required.')
+for dest,rows in [('Library',['Continue reading','Recently opened','Collections & favorites','Browse annotations','Reading statistics']),('Book',['Play or pause original narration','Chapters','Bookmarks & highlights','Find in book','Go to page','Navigate','Book details']),('Audio',['Speed','Sleep timer','Audio chapters','Headphones','Audiobook'])]:
+    entries=page('Home panel' if dest=='Library' else 'Reader panel',[dest])
+    entries.update({}) 
+    ordered={k:entries[k] for k in rows if k in entries}
+    ordered.update(entries)
+    entries.clear();entries.update(ordered)
+# Leaves at the end of a path are rows, not one-control empty pages.
+for rows in pages.values():
+ for r in rows.values():
+    if r.get('target') not in pages:r.pop('target',None)
+# Include overview cards that show the quick controls encountered before the detailed menu tree.
+overview=[
+('Home panel','Library','Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics'),
+('Home panel','Settings','Library layout · Screen · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device'),
+('Home panel','More','Libraries & services · Reading tools · Maintenance · Help & about · Power options'),
+('Reader panel','Book','Play or pause original narration · Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details'),
+('Reader panel','Text','EPUB: font, size, line spacing and margins. PDF: zoom, cropping, contrast and reflow. Advanced controls follow the active format.'),
+('Reader panel','Audio','Speed · Sleep timer · Audio chapters · Headphones · Narration settings'),
+('Reader panel','More','Settings · Library · Storyteller · Dictionaries & translation · Reading tools · Maintenance · Help & about · Power options'),
+]
+# Root groups without direct stock entries still have visible parent pages.
+for host,root,_ in overview:page(host,[root])
+descriptions={
+ 'Home panel':'Either swipe edge on KOReader Home opens the top panel. Its left rail stays attached to the status bar. Continue reading opens the book directly. Sort, Cloud and Sync stay in the footer.',
+ 'Reader panel':'The bottom swipe opens this top-attached panel. Outside Home the existing upper-edge menus retain their gestures. The status-bar Home control closes the reader once and returns to Home. A panel Back changes one level.',
+ 'Home shortcuts':'Home footer and status actions retain their existing positions. Sort applies the chosen order and closes. Cloud toggles server books. Folder commands retain the current folder as their target.',
+ 'Context menus':'A long press acts on the touched passage or book. Floating sheets retain the selection, and reveal only actions supported by the current file, selection, account and plugins.',
+ 'Headphone picker':'A ready stereo route plays the double-tapped sentence directly. Otherwise one sheet offers saved headphones, Scan and Cancel. Retry uses the selected pair. Choosing another pair returns to the list. Manual Bluetooth management never starts narration.',
+}
+host_order=list(descriptions)
+def idof(k):return 'p'+str(keys.index(k))
+keys=sorted(pages,key=lambda k:(host_order.index(k[0]),k[1:]))
+out=[{'id':idof(k),'host':k[0],'path':k[1:],'rows':[dict(r,**({'target':idof(r['target'])} if 'target'in r else {})) for r in v.values()]} for k in keys for v in [pages[k]]]
+def esc(x):return html.escape(x)
+md=['# Kobo menu redesign','', '## Entry points and controls','','The narrow rail pairs each category icon with a small caption below it. The active category also has a visible selection mark, and the panel heading names the current screen. The icon and caption share one full-width tap target. **Exit KOReader** is a compact, labeled control at the foot of the attached rail on Home and in the reader, including subscreens. It invokes the existing native Exit action and preserves any configured confirmation. The × dismisses only the panel. The reader’s status-bar Home returns to the library through the normal book-close path.','']
+for h in host_order:md+=['**'+h+'.** '+descriptions[h],'']
+md+=['## First screens','']+[f'- **{h} → {s}.** {a}' for h,s,a in overview]
+md+=['','## Complete destination tree','', 'Each path below is a proposed screen or submenu. The bullets are its controls. Repeated destinations under Home and Reader show the two entry paths to the same setting. Values supplied by the device, book or account use live lists.','']
+for d in out:
+ md+=['### '+' → '.join([d['host'],*d['path']]),'']+['- '+r['label']+(' — '+r['note'] if r.get('note') else '') for r in d['rows']]+['']
+md+=['## Interaction and delivery plan','','1. Bind the proposed hierarchy to the registered KOReader actions. Keep their enabled, visible, hold and per-book default behavior. Route newly registered actions to More → Plugins with their native children.','2. Render panel branches in place. Use the existing status bar. Preserve the original upper menus outside Home and direct footer controls.','3. Build the contextual sheets and preserve their originating selection, book, download job or headset. Confirm destructive actions. Test the actual reader-close, bookmark, cancellation and wake callbacks.','4. Compare old and new reachable actions for Home, EPUB and PDF and with optional plugins enabled and disabled. Test portrait, landscape, large text, Light and Dark, focus order and physical page keys.','5. After approval and review, make one reversible USB transfer. Back up live originals and verify readback. Leave USB mounted while another installation is pending and hand back explicitly before device testing. Check taps, dismissal, e-ink cleanup and idle reading on the Kobo.','', '## Availability','','The installed book, dictionaries, voices, networks, devices and plugins supply live lists. Those entries vary. Native value editors retain their range, custom values and long-press defaults. The catalog records source-backed screens; it is not a physical-device test.','','## Outside the Libra Colour menu','','These upstream controls were excluded or are conditional in the source audit:','']
+for x in inventory['excluded']:md.append('- '+x['host']+' · '+x['id']+' · '+x['reason'])
+(p/'FULL-PLAN.md').write_text('\n'.join(md)+'\n')
+(p/'full-plan-data.json').write_text(json.dumps({'screens':out,'overview':overview,'descriptions':descriptions},ensure_ascii=False,separators=(',',':')))
+print(len(out),'screens and nested paths;',sum(len(x['rows']) for x in out),'rows')

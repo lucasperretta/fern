@@ -1,0 +1,42 @@
+diff --git a/crengine/include/lvfntman.h b/crengine/include/lvfntman.h
+index 86e449f7c30e67236404480212d3d19e974f9787..504a87c8edbe7b16ceec724f4a618245c87d9150 100644
+--- a/crengine/include/lvfntman.h
++++ b/crengine/include/lvfntman.h
+@@ -150,11 +150,25 @@ struct LVFontGlyphCacheItem
+         //       Given the alignment constraints on bmp, the only sane way to compute that is via offsetof.
+         return offsetof(LVFontGlyphCacheItem, bmp) + (bmp_pitch * bmp_height);
+     }
++    static LVFontGlyphCacheItem * allocateItem(int pitch, int height)
++    {
++        size_t size = offsetof(LVFontGlyphCacheItem, bmp) + (pitch * height);
++#if defined(__linux__) && defined(__arm__)
++        // ARM32 malloc may return 8-byte alignment, but bmp gives this type 16-byte alignment.
++        if (size < sizeof(LVFontGlyphCacheItem)) // tiny or empty glyph bitmap
++            size = sizeof(LVFontGlyphCacheItem);
++        void * storage = NULL;
++        if (posix_memalign(&storage, alignof(LVFontGlyphCacheItem), size) != 0)
++            return NULL;
++        return static_cast<LVFontGlyphCacheItem *>(storage);
++#else
++        return static_cast<LVFontGlyphCacheItem *>(malloc(size));
++#endif
++    }
+     static LVFontGlyphCacheItem * newItem( LVFontLocalGlyphCache * local_cache, lChar32 ch, int w, int h, int pitch = 0, lUInt8 pixfmt = 1 )
+     {
+         if (!pitch) pitch = w * pixfmt;
+-        LVFontGlyphCacheItem * item = (LVFontGlyphCacheItem *)malloc( offsetof(LVFontGlyphCacheItem, bmp)
+-                                                                        + (pitch * h) );
++        LVFontGlyphCacheItem * item = allocateItem(pitch, h);
+ 	if (item) {
+ 	    item->data.ch = ch;
+ 	    item->bmp_width = (lUInt16)w;
+@@ -176,8 +190,7 @@ struct LVFontGlyphCacheItem
+     static LVFontGlyphCacheItem *newItem(LVFontLocalGlyphCache* local_cache, lUInt32 glyph_index, int w, int h, int pitch = 0, lUInt8 pixfmt = 1)
+     {
+         if (!pitch) pitch = w * pixfmt;
+-        LVFontGlyphCacheItem * item = (LVFontGlyphCacheItem *)malloc( offsetof(LVFontGlyphCacheItem, bmp)
+-                                                                        + (pitch * h) );
++        LVFontGlyphCacheItem * item = allocateItem(pitch, h);
+         if (item) {
+             item->data.gindex = glyph_index;
+             item->bmp_width = (lUInt16) w;

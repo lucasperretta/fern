@@ -1,0 +1,15 @@
+# Reader audio dialogs
+
+The double-tap action is the fork's aligned playback action. It carries the selected sentence and book through the route check. If usable stereo is already present, playback starts directly. The picker receives a callback when resuming the specific start is permitted. On the generic reader entry it can instead ask the user to connect, then tap Play. A management reconnect has no queued sentence.
+
+| Situation | Proposed presentation and existing behavior to retain |
+| --- | --- |
+| Double-tap without a usable stereo route | One opaque rounded dialog over the same reading page with the shared status bar. Paired and discovered headphones use their existing names. Tapping a row starts that exact connection. Scan is a separate secondary action. |
+| Waiting for the selected route | Reuse the dialog for one short status line and Cancel. No countdown animation or polling added by the design. Cancel, a newer request, book close, Bluetooth Off or suspend invalidates the outstanding sentence before a late result can start it. |
+| Stereo confirmed | Dismiss immediately and start the exact queued sentence once. Generic/manual entry connects and returns to the reader; explicit Play starts narration. |
+| Connection failure | Keep the same dialog with the observed failure, Retry and Choose another pair. Preserve the selected sentence for a new, explicit retry only while its original book/action is valid. This is a proposed flow improvement; the installed picker currently closes and shows a timeout notice. |
+| No known device; discovery; radio power failure | Show Scan, then return to discovered devices, or report failed power-on with Kobo Home guidance. Disable repeated scans while an attempt is active. Distinguish pairing, link, and usable stereo. Device management, held Disconnect/Forget and confirmed unpair stay in Bluetooth settings. |
+| Existing player controls | Keep the compact player and expanded player working directly. Speed popup retains 0.05 and 0.1 increments, five presets and source-dependent bounds. Sleep timer retains hours/minutes and the active-timer cancellation. Chapters opens the audio track list. Saved-position prompts retain Resume, contextual current position and From start. These use the same outside-panel dialog frame; controls invoked within the top panel stay in that panel. |
+| Other advisories | Keep no-route Reconnect/Play anyway for its existing advisory context only; do not show Play anyway in a queued original-narration headset picker. Connection notes, active scan confirmation and resume prompts must not stack multiple feedback dialogs for one outcome. |
+
+Sources: audiobook fork main.lua (_startReaderAudiobook, selected-text route and sleep timer), btui.lua (showPlaybackDevicePicker, btQuickConnect, btScanAndShow, _showBtSilentDialog), btmanager.lua (terminal route check) and audiobookplayer.lua (onChapterList, onSpeed, onSleepTimer). Example headset names, page number and passage are preview data. The preview simulates connection outcomes without device or server access.

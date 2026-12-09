@@ -1,0 +1,102 @@
+Fern
+====
+
+Fern is a fork of KOReader for the Kobo Libra Colour.
+Copyright (C) 2026 Lucas Perretta and the Fern contributors.
+
+Fern's own files are licensed under the GNU Affero General Public License,
+version 3 (see LICENSE). Fern is not affiliated with, endorsed by or supported
+by KOReader, Kobo, Rakuten or the Storyteller project. It comes with no warranty.
+
+Each folder under forks/ keeps the license of the project it comes from. The
+files there are that project's work plus Fern's changes on top.
+
+
+Software Fern builds on
+-----------------------
+
+KOReader
+  https://github.com/koreader/koreader
+  Copyright (C) the KOReader contributors. AGPL-3.0.
+  Fern's user patches (patches/*.lua) extend KOReader v2026.07.1 at run time.
+  The files patches/koreader-v2026.07.1-*.patch change files shipped by that
+  release; the release package carries the patched copies. Fern keeps
+  KOReader's license and credits.
+
+Audiobook Read-Along (audiobook.koplugin)
+  https://github.com/stradichenko/audiobook.koplugin
+  Copyright (C) stradichenko and contributors. AGPL-3.0.
+  forks/audiobook.koplugin is that project at v0.6.20 with Fern's changes.
+  The tree also carries the third-party parts upstream ships, each under its
+  own terms, among them FFmpeg builds (bin/), sanoTTS and sanoTTS-jp, the Koko
+  TTS sources, an espeak-ng wrapper and Open JTalk
+  (sanotts-jp/csrc/openjtalk/COPYING). See that folder's README and license files.
+
+NickelMenu
+  https://github.com/pgaskin/NickelMenu
+  Copyright (c) 2020-2025 Patrick Gaskin. MIT.
+  Qt6 fork by Nico Verbruggen: https://github.com/nicoverbruggen/NickelMenu
+  forks/NickelMenu is Nico Verbruggen's fork at fork-v1.5 with one Fern change
+  (tap to launch, long press for the menu). It includes NickelHook
+  (https://github.com/pgaskin/NickelHook, Patrick Gaskin, MIT).
+
+CREngine (crengine)
+  https://github.com/koreader/crengine
+  CoolReader engine, (c) Vadim Lopatin 1998-2009 and contributors; maintained
+  by the KOReader project. GNU GPL version 2, except its thirdparty/ folder,
+  whose parts carry their own licenses.
+  forks/crengine and renderer/patches hold Fern's two changes: whole narrated
+  sentences on one page, and an ARM glyph-cache alignment fix.
+
+Storyteller Sync (storytellersync.koplugin)
+  https://github.com/Sirozha1337/storytellersync.koplugin
+  Copyright (c) 2026 Sergey Chernyaev. MIT.
+  Not vendored. patches/storyteller-book-sync.patch and
+  patches/storyteller-keep-kobo-responsive-v2.patch are changes to version
+  1.2.0 of that plugin; a complete release package includes the patched plugin
+  with its license.
+
+Storyteller
+  https://storyteller-platform.gitlab.io
+  The self-hosted read-along platform Fern is designed to work with. No
+  Storyteller code is included.
+
+
+Icons, fonts and artwork
+------------------------
+
+Lucide icons, v0.468.0
+  https://lucide.dev  ISC License.
+  Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part
+  of Feather (MIT). All other copyright (c) for Lucide are held by Lucide
+  Contributors 2022.
+  Used, some redrawn at a finer stroke or recolored, in icons/lucide-fine,
+  patches/kobo-menu-icons, patches/kobo-popup-icons and the audiobook fork's
+  icons/lucide-fine and icons/kobo-menu. Each folder has the license text and a
+  SOURCE.txt.
+
+Material Icons and Material Symbols
+  https://github.com/google/material-design-icons  Apache License 2.0. Google.
+  icons/material-home (Material Icons Round and the Material Symbols Rounded
+  battery family; changes are listed in its SOURCE.txt and BATTERY-SOURCE.txt)
+  and the audiobook fork's icons/material-round (unchanged).
+
+Noto fonts
+  https://fonts.google.com/noto  SIL Open Font License 1.1.
+  KOReader bundles the Noto Sans and Noto Serif fonts, and Fern's interface
+  uses them. Fern ships no font files.
+
+Fern logo, Home tab icons, Home backgrounds and shelves
+  Original work for this project (docs/brand, nickelmenu/fern-tab,
+  assets/home-backgrounds; generators in source/). AGPL-3.0 like the rest of
+  Fern. The placeholder book cover used by the render harness
+  (tests/menu-render/assets/cover.jpg) was drawn for this project; its title
+  and author are invented.
+
+
+Trademarks
+----------
+
+Kobo and Libra Colour are trademarks of Rakuten Kobo Inc. KOReader, NickelMenu,
+Storyteller, Bluetooth, Wi-Fi, AirPods and other names belong to their owners.
+They are used here only to describe compatibility.

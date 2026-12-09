@@ -1,0 +1,11 @@
+--- a/mediaengine.lua
++++ b/mediaengine.lua
+@@ -1888,7 +1888,7 @@
+         }
+         os.remove(self._pulse_clock.path)
+         self.position_latency_s = 0
+-        player_cmd = "LC_ALL=C /usr/bin/paplay --verbose --server=" .. server .. " --device=" .. sink
++        player_cmd = "LC_ALL=C /usr/bin/paplay --verbose --latency-msec=100 --server=" .. server .. " --device=" .. sink
+             .. " --raw --format=s16le --rate=44100 --channels=2 2>" .. self._pulse_clock.path
+     elseif has_mtk_sink then
+         player_cmd = 'gst-launch-1.0 fdsrc fd=0 ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! audioconvert ! audioresample ! mtkbtmwrpcaudiosink'

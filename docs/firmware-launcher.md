@@ -1,0 +1,65 @@
+# 🧭 Firmware and launcher
+
+On firmware 6.0.279225, Lucas confirmed that the Qt6 NickelMenu fork could launch KOReader via **Abrir KOReader**. The KOReader installer set the Kobo library scanner to exclude hidden app folders. Firmware and package pins are in the [pre-reset inventory](../KOBO-CUSTOMIZATIONS.md). For the reset inspection and deferred launcher choice, see the current plan (the local project plan, `STATE.md`).
+
+## 📥 Stock reader trial on December 8, 2026
+
+On the mounted Libra Colour (model 390), the reader, its menu entry and the library scanner exclusion were absent. The official stock release was installed on firmware 6.0.279225. The package was `koreader-kobov5-v2026.07.1.zip`, SHA-256 `b20ec657a4abe745994590b7b1233c692909b8f4b4160643a4bd453622aba1e6`. All 1,044 files installed under `.adds/koreader/` matched the archive byte for byte. [Release assets](https://github.com/koreader/koreader/releases/expanded_assets/v2026.07.1)
+
+The new `.adds/nm/koreader` contains `menu_item:main:KOReader:cmd_spawn:quiet:exec /mnt/onboard/.adds/koreader/koreader.sh`. The existing SSH entry matched its backup after installation. The USB configuration gained the upstream `[FeatureSettings]` / `ExcludeSyncFolders` rule before the reader was published. The trial used only the release’s `koreader/` directory. The Mac safely ejected the volume. [Manual install guide](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices#alternative-manual-installation-method-based-on-nickelmenu)
+
+To undo this trial, preserve any new reader data first, then remove the dedicated menu entry and reader directory. The pre-install configuration and SSH menu are saved under `private/stock-reader-trial/`, outside Git. If reverting the scanner rule, remove only the added setting and its section if empty, after removing the reader and checking other hidden app folders. Preserve newer Nickel settings. Record normal exit, unplugged battery and suspend as independent hardware outcomes.
+
+## 🏠 Returning to Kobo Home
+
+Before the reset, Lucas saw indefinite loading after exiting KOReader. Touch briefly redrew the screen and partly responded. Sleep/wake did not recover it. Lucas recalls recovery by reset, with the kind unspecified. A Clara Colour owner reported the same hang on the same firmware and KOReader release with external plugins disabled. **Exit → Reboot** returned them to Home. The proposed return-to-Home script edit remains untested in that report. Nickelite recorded an exit hang on a Clara BW on this firmware. On the post-reset stock reader trial Lucas confirmed touch worked inside KOReader and normal Exit failed again, before adding any read-along plugins. Lucas confirmed a power-button restart returned this unit to Home and tapping My Books opened the library. Stock normal exit failed. The local patch passed the normal-exit test described below. The underlying cause remains unconfirmed. [Kobo power-cycle instructions](https://help.kobo.com/hc/en-us/articles/360024580433-Fix-battery-and-charging-issues) [KOReader issue](https://github.com/koreader/koreader/issues/16484) · [Nickelite hardware test](https://github.com/open-source-arena/Nickelite/blob/main/docs/feature-matrix.md)
+
+## 🔋 Battery and suspend
+
+On 2026-12-08, the pre-reset investigation reviewed firmware 6 battery and suspend reports. The guarded user patch for the renamed battery interface was a proposal for this model and firmware. On the post-reset stock trial Lucas observed 99% in Kobo Home and 0% with the charging symbol in KOReader while unplugged. The installed MTK suspend logic skips a request when it reads charging. In the one-minute unplugged test, Lucas reported that the UI showed “Sleeping”, the indicator light stayed on, the device appeared awake, and he returned normally. The device log retrieved via Kobo Home USB confirms five skipped suspend requests from 16:02:47 to 16:03:48. Each reports that KOReader considered the device plugged in. No request reached kernel suspend in this interval. The likely cause of the false charging reading is the battery interface rename documented upstream on this model and firmware. The combined trial below records the installed patch. [Battery issue](https://github.com/koreader/koreader/issues/16422) · [Upstream fix and user-patch tests](https://github.com/koreader/koreader/pull/16423)
+
+## 🧪 Combined sleep and exit trial
+
+Installed December 8, 2026 in one Kobo Home USB session. Both files matched their expected SHA-256 after copying. The USB volume was safely ejected. The device log from the stock baseline is preserved privately at `private/stock-reader-trial/crash-before-power-exit.log`.
+
+- **Sleep and battery.** The [late user patch](../patches/2-kobo-fw6-battery.lua) goes in `.adds/koreader/patches/`. On Kobo_monza it switches the percentage and charging-status files only if both old files are absent and the replacement provides a valid reading. It invalidates cached capacity and refreshes the charging LED through KOReader’s existing setting. The stock charging guard remains enabled. The patch passed a Lua 5.1 syntax check and nine simulated cases. The post-repair log shows 99% Discharging at 16:12:31. Lucas reported successful sleep/wake. The screen entered sleep mode at 16:12:45 and 16:12:54 and returned 6 s and 3 s later. Both intervals ended before the stock 15 s suspend delay. In the timed retest the patch read 99% Discharging at 16:18:11. KOReader logged entry into the suspend sequence at 16:18:37 and a successful return from suspend-to-RAM at 16:20:06, 89 seconds apart. The retest log is in private/stock-reader-trial/crash-after-timed-suspend.log.
+- **Normal exit.** The [launcher diff](../patches/koreader-v2026.07.1-monza-exit.patch) applies to stock `.adds/koreader/nickel.sh`. On firmware 6.0.279225 with the branded product name `monzaKobo` and the modern hardware-event helper, it stops its own animation process, uses the firmware’s Nickel environment, reuses surviving services and starts Home with queued hardware events replayed. It leaves the OS startup files alone. Verified shell syntax and forward/reverse application against the archived release. The exit log marker indicates that startup was requested. Lucas confirmed ordinary **Exit → Exit** returned directly to Home. The device log records exit code 0 at 16:13:05 followed by the patched Home startup marker. The timed retest also recorded exit code 0 at 16:20:21 and the marker. Home’s USB prompt failed afterward on this run. See the [USB observations](usb.md).
+- **Rollback and updates.** The Lua patch can be removed independently. To undo the exit change on this exact build, restore `koreader/nickel.sh` from the pinned official release ZIP or reverse the diff. Stock script SHA-256 is `08afdc4674714739a56a4ef9f36d92dd56ba7abdd32cf136f8b5bb791edd91df`, patched script is `d69ac39a203d44086a36860db7587d1ae0ab5db40538f3ebd23522bc22907681`. On a new release compare upstream behavior first and test normal exit and sleep separately. This is a local patch to a shipped KOReader script plus a user patch. No upstream fork exists.
+
+## 🔑 Root access
+
+The pre-reset investigation reviewed stock SSH and made no firmware change or remote login. The [post-reset SSH trial](local-ssh.md) records the later firmware inspection, dedicated key, pinned host fingerprint, live account check and remaining acceptance tests.
+
+## 🔧 Entry-script revision for Bluetooth and USB
+
+The local `.adds/koreader/koreader.sh` patch is separate from the earlier `nickel.sh` return fix. Apply [the entry diff](../patches/koreader-v2026.07.1-monza-entry.patch) to the pinned v2026.07.1 release with `patch -p1` and retain execute permissions. Original SHA-256 `bb33c29c88ed982f2b7a8620ad0d3dbb42973693319be2b1961c70decde7c3b8`; deployed SHA-256 `ab512f4d0609e8376944933682a368d5c7b61a66fd9cd26c4ffefb450b15dedc`. Reverse the diff or restore this single file from the archive for rollback. Eleven modeled firmware, radio and USB event cases passed; physical startup and USB prompting require retesting. See [Bluetooth](audio-bluetooth.md) and [USB evidence](usb.md).
+
+## 🏠 Minimal Kobo Home
+
+Lucas selected NickelHome v0.7 with the default minimal layout. It hides the two rotating Home slots (store promotions including *Coming soon*, plus personal suggestions in the same slots) and the bottom notices. The current read and My Books stay available when the library contains a book. The mod affects stock Kobo Home. It is an upstream add-on separate from NickelMenu and the Fern user patches. The author marks firmware 6 support experimental. [Upstream settings and compatibility](https://github.com/nicoverbruggen/NickelHome/blob/v0.7/README.md)
+
+Use the Qt6 `Kobo.tgz` from the [v0.7 release](https://github.com/nicoverbruggen/NickelHome/releases/tag/v0.7). Its SHA-256 is `77bfd0d933f6c3312bb394ccd0a7d6207be88a02748504e2ab42165ed42fddff`. The only archive member is `imageformats/libnickelhome.so`, SHA-256 `d6d8b4b1b38e18779be040dbd51067f1538fc8cfa17f6aadf855389d0f722991`. On this firmware the native boot updater reads `.kobo/Kobo.tgz`. The approved archive was copied by SSH while unplugged, read back, then a normal restart was issued. No existing NickelHome configuration or waiting firmware package was present. After reboot on 2026-12-08, the updater had consumed the package, the installed library matched the release hash, and the running Nickel process had loaded it. The boot log reported `enabled=1` and row flags `1/0/1/0/1`. A live framebuffer capture showed the *Tides of Verdance* cover and reading progress, blank space where promotions and notices used to appear, and the bottom navigation including My Books and NickelMenu. The temporary screen capture was discarded.
+
+To adjust the layout, edit `.adds/nickel-home/config` and reboot. Set `nhm_enabled:0` to disable it. To uninstall, create `.adds/nickel-home/uninstall-now` and reboot. Check that the mod library is gone. The existing NickelMenu launcher and its SSH entries are independent.
+
+## ⚙️ Options tab
+
+The Qt6 NickelMenu config at `.adds/nm/options-ui` renames its stock Kobo Home tab to **Options** and points both icon states to the hidden transparent `.adds/nm/.options.png`. The binary and installed documentation support these experimental settings. A normal restart reloads Nickel's navigation bar. Both files matched the Mac after USB transfer. The pending check is that the tab shows the sliders icon and opens the usual shortcuts after restart.
+
+To roll back the whole grid, clock and launcher batch, restore the files from `private/grid-clock-options-20261208-195748/` and remove `.adds/nm/options-ui`, `.adds/nm/.options.png` and `.adds/koreader/patches/2-exit-options-label.lua`. Restart the Kobo. The original launcher configuration is in its existing files.
+
+### 🧩 Apps name and Lucide grid icon
+
+The current trial renames **Options** to **Apps** and uses the Lucide grid glyph for both native icon states. It reuses `.adds/nm/options-ui` and `.adds/nm/.options.png`. The new files matched USB readback. Restart the Kobo to reload the tab. The previous files are in `private/lucide-apps-bars-sort-20261208-202714/`.
+
+## 🏷 Apps label check
+
+The December 8 USB check found `experimental:menu_main_15505_label:Apps` in `.adds/nm/options-ui`, with the Lucide tab icon and no other label override. A normal reboot rebuilds the native navigation bar. If **Options** still appears after reboot, inspect the running NickelMenu configuration before applying another label file. Lucas confirmed **Apps** appeared after a normal restart.
+
+## 📶 Wi-Fi before reader launch
+
+After Fern reported an unavailable `wpa_supplicant` control socket when starting SSH, Lucas requested Wi-Fi on every **Apps → KOReader** launch. The updated [NickelMenu entry](../nickelmenu/koreader) requests native Wi-Fi enable and silent connection to a saved network, alongside the existing Bluetooth enable. The [readiness helper](../nickelmenu/wifi.py) waits up to eight seconds for association and an IPv4 address. On timeout, Fern still opens and the launcher logs that it could not confirm Wi-Fi.
+
+The installed NickelMenu variant's archived source and matching firmware library expose both actions. A blind review and host checks passed for the chain, association, address wait and timeout. The readiness helper succeeded against the live Wi-Fi connection before installation. The launcher and helper matched post-install SHA-256 readback over SSH. Testing from Wi-Fi off and verifying the connection after opening Fern remain pending. For rollback, restore `.adds/nm/koreader` from `private/kobo-wifi-and-page-hold-kj81CU/previous.tar` and remove `.adds/kobo-launch/wifi.py`.
+
+The December 9 source review found that Nickel starts Wi-Fi before the helper shell, allowing association and DHCP to proceed while the Bluetooth helper runs. The host experiment that started both helpers together reached Fern before a late DHCP lease arrived. The device kept its existing launcher. The host timings do not establish physical launch latency.

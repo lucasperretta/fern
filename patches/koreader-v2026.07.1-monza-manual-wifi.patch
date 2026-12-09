@@ -1,0 +1,107 @@
+--- a/enable-wifi.sh
++++ b/enable-wifi.sh
+@@ -67,6 +67,12 @@
+         ;;
+ esac
+ 
++# Only the synchronous Monza backend opts into the stricter bring-up checks.
++monza_manual=false
++if [ "${1}" = "--monza-manual" ] && [ "${POWER_TOGGLE}" = "wmt" ]; then
++    monza_manual=true
++fi
++
+ # Load the requested module if it isn't already
+ insmod_asneeded() {
+     kmod="${1}"
+@@ -103,7 +109,14 @@
+         # Enable the LPBK test (this'll block for ~1.3s)
+         echo "7 9 1" >/proc/driver/wmt_dbg
+         # Finally, power on the chip
+-        echo 1 >/dev/wmtWifi
++        if ! echo 1 >/dev/wmtWifi && [ "${monza_manual}" = true ]; then
++            # A failed write can still be followed by interface registration.
++            sleep 1
++            if [ ! -d "/sys/class/net/${INTERFACE}" ]; then
++                echo "[enable-wifi.sh] MediaTek power-on failed, retrying once" >&2
++                echo 1 >/dev/wmtWifi
++            fi
++        fi
+         ;;
+     *)
+         if ! grep -q "^sdio_wifi_pwr " "/proc/modules"; then
+@@ -208,7 +221,19 @@
+ esac
+ 
+ # Bring the network interface up & setup WiFi
+-ifconfig "${INTERFACE}" up
++if [ "${monza_manual}" = true ]; then
++    attempts=0
++    while [ ! -d "/sys/class/net/${INTERFACE}" ] && [ "${attempts}" -lt 4 ]; do
++        usleep 250000
++        attempts=$((attempts + 1))
++    done
++    if [ ! -d "/sys/class/net/${INTERFACE}" ] || ! ifconfig "${INTERFACE}" up; then
++        echo "[enable-wifi.sh] MediaTek interface ${INTERFACE} did not come up" >&2
++        exit 1
++    fi
++else
++    ifconfig "${INTERFACE}" up
++fi
+ [ "${WIFI_MODULE}" = "dhd" ] && wlarm_le -i "${INTERFACE}" up
+ 
+ # The wifi config moved in FW 5.x
+@@ -223,4 +248,17 @@
+     WPA_SUPP_EXTRA_PARAMS="-s"
+ fi
+ pkill -0 wpa_supplicant ||
+-    wpa_supplicant -D "${WPA_SUPPLICANT_DRIVER}" ${WPA_SUPP_EXTRA_PARAMS} -i "${INTERFACE}" -c "${WPA_SUPP_CONF}" -C /var/run/wpa_supplicant -B
++    wpa_supplicant -D "${WPA_SUPPLICANT_DRIVER}" ${WPA_SUPP_EXTRA_PARAMS} -i "${INTERFACE}" -c "${WPA_SUPP_CONF}" -C /var/run/wpa_supplicant -B ||
++    exit $?
++
++if [ "${monza_manual}" = true ]; then
++    for attempt in 1 2 3 4 5; do
++        if [ -S "/var/run/wpa_supplicant/${INTERFACE}" ] &&
++            [ "$(wpa_cli -p /var/run/wpa_supplicant -i "${INTERFACE}" ping 2>/dev/null)" = "PONG" ]; then
++            exit 0
++        fi
++        [ "${attempt}" = 5 ] || usleep 250000
++    done
++    echo "[enable-wifi.sh] MediaTek supplicant did not answer PING on ${INTERFACE}" >&2
++    exit 1
++fi
+--- a/frontend/device/kobo/device.lua
++++ b/frontend/device/kobo/device.lua
+@@ -21,10 +21,10 @@
+ local function no() return false end
+ local function NOP() return end
+ 
+-local function koboEnableWifi(toggle)
++local function koboEnableWifi(toggle, monza_manual)
+     if toggle == true then
+         logger.info("Kobo Wi-Fi: enabling Wi-Fi")
+-        os.execute("./enable-wifi.sh")
++        return os.execute(monza_manual and "./enable-wifi.sh --monza-manual" or "./enable-wifi.sh")
+     else
+         logger.info("Kobo Wi-Fi: disabling Wi-Fi")
+         os.execute("./disable-wifi.sh")
+@@ -1017,6 +1017,8 @@
+ end
+ 
+ function Kobo:initNetworkManager(NetworkMgr)
++    local monza_manual = self.model == "Kobo_monza" and os.getenv("WIFI_MODULE") == "wlan_drv_gen4m"
++
+     function NetworkMgr:turnOffWifi(complete_callback)
+         self:releaseIP()
+         koboEnableWifi(false)
+@@ -1026,7 +1028,10 @@
+     end
+ 
+     function NetworkMgr:turnOnWifi(complete_callback, interactive)
+-        koboEnableWifi(true)
++        if koboEnableWifi(true, monza_manual) ~= 0 and monza_manual then
++            self.wifi_toggle_long_press = nil
++            return false
++        end
+         return self:reconnectOrShowNetworkMenu(complete_callback, interactive)
+     end
+ 

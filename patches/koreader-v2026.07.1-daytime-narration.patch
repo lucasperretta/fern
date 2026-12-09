@@ -1,0 +1,190 @@
+diff --git a/.adds/koreader/plugins/audiobook.koplugin/highlightmanager.lua b/.adds/koreader/plugins/audiobook.koplugin/highlightmanager.lua
+--- a/.adds/koreader/plugins/audiobook.koplugin/highlightmanager.lua
++++ b/.adds/koreader/plugins/audiobook.koplugin/highlightmanager.lua
+@@ -134,6 +134,68 @@
+     return true
+ end
+ 
++-- CRe can draw colored text without setting a dithering hint.
++local function isGrayscale(bb, x, y, w, h)
++    x, y, w, h = bb:getPhysicalRect(x, y, w, h)
++    for row = y, y + h - 1 do
++        local pixels = bb:getPixelP(x, row)
++        for col = 0, w - 1 do
++            local pixel = pixels[col]
++            if pixel.r ~= pixel.g or pixel.g ~= pixel.b then return false end
++        end
++    end
++    return true
++end
++
++function HighlightManager:_offerDaytimeRefresh(region, boxes, page, dialog)
++    local previous = self._painted_focus
++    local cue = self._aligned_sentence
++    local ui = self.ui
++    if not (UIManager.preferUIForRegionalPartial and Device.model == "Kobo_monza"
++            and dialog and not Screen.night_mode and self.plugin and cue
++            and previous and previous.boxes == self._last_boxes
++            and previous.page == page and previous.pos == self._pending_view_pos
++            and previous.document == ui.document and previous.layout == self._focus_layout
++            and previous.width == self._focus_width and previous.height == self._focus_height
++            and (previous.fragment_id ~= cue.fragment_id or previous.text_doc ~= cue.text_doc)
++            and ui.view.view_mode == "page" and ui.view.state.drawn
++            and not dialog.dithered and ui.view.img_count == 0
++            and self.plugin:getSetting("aligned_focus_day_waveform_trial", false) == true) then
++        return
++    end
++
++    local bb = Screen.bb
++    if Screen.viewport or not bb or bb:getType() ~= Blitbuffer.TYPE_BBRGB32 then return end
++    -- Use the same alignment as the driver and bound the cost of scanning.
++    local x, y, w, h = bb:getBoundedRect(region.x, region.y, region.w, region.h, Screen.alignment_constraint or 16)
++    if w <= 1 or h <= 1 or w * h > self._focus_width * self._focus_height / 8
++            or not isGrayscale(bb, x, y, w, h) then
++        return
++    end
++
++    UIManager:preferUIForRegionalPartial(region, function()
++        local painted = self._painted_focus
++        if Screen.night_mode or Screen.swipe_animations or dialog.dithered
++                or Screen.bb ~= bb or ui.view.img_count ~= 0 or self.ui ~= ui or ui.dialog ~= dialog
++                or ui.document ~= previous.document or self._aligned_sentence ~= cue
++                or not painted or painted == previous or painted.boxes ~= boxes
++                or not ui.view.highlight
++                or (ui.view.highlight.temp and next(ui.view.highlight.temp))
++                or self.plugin:getSetting("aligned_focus_day_waveform_trial", false) ~= true then
++            return false
++        end
++        local top = UIManager:getNthTopWidget()
++        local bar = self.plugin.media_sync and self.plugin.media_sync.playback_bar
++        local region_bottom = y + h
++        if y < (ui.rolling.current_header_height or 0) or region_bottom > painted.bottom then
++            return false
++        end
++        local reader_exposed = top == dialog or (bar and top == bar and bar._minimized and bar.dimen
++            and region_bottom <= bar.dimen.y and UIManager:getNthTopWidget(2) == dialog)
++        return reader_exposed and isGrayscale(bb, x, y, w, h)
++    end)
++end
++
+ --[[--
+ Refresh the screen region covering the previous and new highlight boxes.
+ Pages containing images are refreshed dithered by KOReader (slow waveform),
+@@ -165,7 +227,11 @@
+         end
+         if region.h > 0 then
+             local color_refresh = self.current_style == "yellow" or self._last_style_yellow
+-            UIManager:setDirty(self.ui.dialog or "all", (color_refresh or focus > 0) and "partial" or "ui", region, color_refresh)
++            local dialog = self.ui.dialog
++            if focus > 0 and not color_refresh then
++                self:_offerDaytimeRefresh(region, new_boxes, page, dialog)
++            end
++            UIManager:setDirty(dialog or "all", (color_refresh or focus > 0) and "partial" or "ui", region, color_refresh)
+             self._last_style_yellow = self.current_style == "yellow"
+         end
+     end
+@@ -1120,6 +1186,7 @@
+             bb:lightenRect(x + rect[1], y + rect[2], rect[3] - rect[1], rect[4] - rect[2], opacity)
+         end
+     end
++    return visible
+ end
+ 
+ --[[--
+@@ -1128,6 +1195,7 @@
+ @param bb BlitBuffer The screen framebuffer
+ --]]
+ function HighlightManager:_paintOverlay(bb, _x, _y)
++    self._painted_focus = nil
+     local boxes = self._pending_boxes
+     if not boxes or #boxes == 0 then return end
+     if not self:_boxesMatchCurrentView() then
+@@ -1145,8 +1213,17 @@
+         local view = self.ui.view
+         local bottom = Screen:getHeight()
+         if view.footer_visible and view.footer then bottom = bottom - view.footer:getHeight() end
+-        paintSentenceFocus(bb, boxes, _x, _y, Screen:getWidth(), self.ui.rolling.current_header_height or 0,
++        local painted = paintSentenceFocus(bb, boxes, _x, _y, Screen:getWidth(), self.ui.rolling.current_header_height or 0,
+             bottom, self._focus_dim / 100)
++        local cue = self._aligned_sentence
++        if painted and cue and UIManager.preferUIForRegionalPartial and Device.model == "Kobo_monza" then
++            self._painted_focus = {
++                boxes = boxes, fragment_id = cue.fragment_id, text_doc = cue.text_doc,
++                document = self.ui.document, page = self._pending_view_page, pos = self._pending_view_pos,
++                layout = self._focus_layout, width = self._focus_width, height = self._focus_height,
++                bottom = bottom,
++            }
++        end
+         return
+     end
+     local style = self.current_style
+@@ -1385,6 +1462,7 @@
+ --]]
+ function HighlightManager:clearHighlights()
+     self._aligned_sentence = nil
++    self._painted_focus = nil
+     self._focus_dim = 0
+     if self._selection_active and self.ui and self.ui.document then
+         pcall(function() self.ui.document:clearSelection() end)
+diff --git a/.adds/koreader/plugins/audiobook.koplugin/main.lua b/.adds/koreader/plugins/audiobook.koplugin/main.lua
+--- a/.adds/koreader/plugins/audiobook.koplugin/main.lua
++++ b/.adds/koreader/plugins/audiobook.koplugin/main.lua
+@@ -1026,6 +1026,19 @@
+                                 end,
+                             })
+                         end,
++                    },
++                    {
++                        text = _("Daytime narration refresh trial"),
++                        enabled_func = function()
++                            return Device.model == "Kobo_monza" and UIManager.preferUIForRegionalPartial ~= nil
++                        end,
++                        checked_func = function()
++                            return self:getSetting("aligned_focus_day_waveform_trial", false) == true
++                        end,
++                        callback = function()
++                            self:toggleSetting("aligned_focus_day_waveform_trial", false)
++                        end,
++                        help_text = _("Off uses the current refresh. On tries a different refresh for dimmed narration on grayscale pages in Light mode on the Kobo Libra Colour."),
+                     },
+                     {
+                         text_func = function()
+diff --git a/.adds/koreader/frontend/ui/uimanager.lua b/.adds/koreader/frontend/ui/uimanager.lua
+--- a/.adds/koreader/frontend/ui/uimanager.lua
++++ b/.adds/koreader/frontend/ui/uimanager.lua
+@@ -1073,6 +1073,12 @@
+     full = Screen.refreshFull,
+ }
+ 
++-- Mark a fresh, single-use region for an optional UI waveform. A merge builds
++-- a new Geom, so only the original unmerged request can carry this callback.
++function UIManager:preferUIForRegionalPartial(region, check)
++    region.prefer_ui_for_partial = check
++end
++
+ --[[
+ Compares refresh mode.
+ 
+@@ -1297,6 +1303,13 @@
+     for _, refresh in ipairs(self._refresh_stack) do
+         -- Honor dithering hints from *anywhere* in the dirty stack
+         refresh.dither = update_dither(refresh.dither, dithered)
++        local mode = refresh.mode
++        local prefer_ui = refresh.region.prefer_ui_for_partial
++        refresh.region.prefer_ui_for_partial = nil
++        if prefer_ui and mode == "partial" and #self._refresh_stack == 1
++                and not refresh.dither and prefer_ui() then
++            mode = "ui"
++        end
+         -- If HW dithering is disabled, unconditionally drop the dither flag
+         if not Screen.hw_dithering then
+             refresh.dither = nil
+@@ -1307,7 +1320,7 @@
+         -- Remember the refresh region
+         self._last_refresh_region = refresh.region:copy()
+         --]]
+-        refresh_methods[refresh.mode](Screen,
++        refresh_methods[mode](Screen,
+             refresh.region.x, refresh.region.y,
+             refresh.region.w, refresh.region.h,
+             refresh.dither)

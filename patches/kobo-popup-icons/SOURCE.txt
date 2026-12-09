@@ -1,0 +1,3 @@
+Lucide icons, ISC license. The thin-line variants follow the approved Kobo design gallery.
+The settings glyph is from the Kobo audiobook plugin's Lucide icon set.
+https://lucide.dev/

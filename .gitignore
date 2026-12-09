@@ -1,0 +1,27 @@
+# Local records of device transfers (backups, receipts). Never commit these.
+private/
+
+# Build and render output
+dist/
+tests/menu-render/out/
+tests/menu-render/render.gz
+*.log
+
+# Device and account data
+*.trace
+settings.reader.lua
+opds.lua
+authorized_keys
+hostkey*
+*.sdr/
+
+# OS and editor noise
+.DS_Store
+._*
+__pycache__/
+*.pyc
+*.orig
+*.rej
+
+# Each agent's local project plan (state file). Never committed.
+/STATE.md

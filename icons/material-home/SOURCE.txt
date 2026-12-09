@@ -1,0 +1,3 @@
+Google Material Design Icons, Material Icons Round (24 px)
+https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/src
+Apache License 2.0; see LICENSE. The local add.svg adds a 0.65-unit rounded stroke for use in the Kobo header. The other Material Icons Round assets are unchanged. The theme.svg and more.svg glyphs are original local additions. This set has no battery icons: the battery is painted by patches/KoboBatteryIcon.lua.

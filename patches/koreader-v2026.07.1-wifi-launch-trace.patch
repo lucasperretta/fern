@@ -1,0 +1,111 @@
+diff --git a/.adds/koreader/frontend/device/kobo/device.lua b/.adds/koreader/frontend/device/kobo/device.lua
+index 45757802a80f3e9a7e5957f404031693e8268946..8d9c199cf640a7395c8f9dbe51d79a56f2d9a0e1 100755
+--- a/.adds/koreader/frontend/device/kobo/device.lua
++++ b/.adds/koreader/frontend/device/kobo/device.lua
+@@ -1061,7 +1061,24 @@ function Kobo:initNetworkManager(NetworkMgr)
+ 
+     -- Kill Wi-Fi if NetworkMgr:isWifiOn() and NOT NetworkMgr:isConnected()
+     -- (i.e., if the launcher left the Wi-Fi in an inconsistent state: modules loaded, but no route to gateway).
+-    if NetworkMgr:isWifiOn() and not NetworkMgr:isConnected() then
++    local wifi_on = NetworkMgr:isWifiOn()
++    local connected = wifi_on and NetworkMgr:isConnected()
++    if os.getenv("KOBO_APPS_WIFI_TRACE") == "1" then
++        local trace = io.open("/mnt/onboard/.adds/kobo-launch/wifi-launch.trace", "a")
++        if trace then
++            local uptime = "unknown"
++            local clock = io.open("/proc/uptime", "r")
++            if clock then
++                local line = clock:read("*l")
++                clock:close()
++                uptime = line and line:match("^%S+") or "unknown"
++            end
++            trace:write(("%s reader_before_cleanup iface=%s usable_address=%s cleanup=%s\n")
++                :format(uptime, tostring(wifi_on), tostring(connected), tostring(wifi_on and not connected)))
++            trace:close()
++        end
++    end
++    if wifi_on and not connected then
+         logger.info("Kobo Wi-Fi: Left in an inconsistent state by launcher!")
+         NetworkMgr:turnOffWifi()
+     end
+diff --git a/.adds/koreader/frontend/ui/network/manager.lua b/.adds/koreader/frontend/ui/network/manager.lua
+index b764a4223aa86fbe3f120f43089d27facb9fe155..c16bd3edc7a7fe59e557facc1422eb2e5f3527b4 100755
+--- a/.adds/koreader/frontend/ui/network/manager.lua
++++ b/.adds/koreader/frontend/ui/network/manager.lua
+@@ -148,6 +148,28 @@ function NetworkMgr:init()
+ 
+     self:queryNetworkState()
+     self.wifi_was_on = G_reader_settings:isTrue("wifi_was_on")
++    if os.getenv("KOBO_APPS_WIFI_TRACE") == "1" then
++        local trace = io.open("/mnt/onboard/.adds/kobo-launch/wifi-launch.trace", "a")
++        if trace then
++            local uptime = "unknown"
++            local clock = io.open("/proc/uptime", "r")
++            if clock then
++                local line = clock:read("*l")
++                clock:close()
++                uptime = line and line:match("^%S+") or "unknown"
++            end
++            local function wifiSetting(key)
++                if not G_reader_settings:has(key) then
++                    return "unset"
++                end
++                return tostring(G_reader_settings:isTrue(key))
++            end
++            trace:write(("%s reader_startup iface=%s usable_address=%s wifi_was_on=%s auto_restore_wifi=%s\n")
++                :format(uptime, tostring(self.is_wifi_on), tostring(self.is_connected),
++                    wifiSetting("wifi_was_on"), wifiSetting("auto_restore_wifi")))
++            trace:close()
++        end
++    end
+     -- Trigger an initial NetworkConnected event if WiFi was already up when we were launched
+     if self.is_connected then
+         -- NOTE: This needs to be delayed because we run on require, while NetworkListener gets spun up sliiightly later on FM/ReaderUI init...
+diff --git a/.adds/koreader/koreader.sh b/.adds/koreader/koreader.sh
+index 197ebcdad0fcf5dd5ef94404f81483cb9de15175..6504a77ddef835ee4e72743c0d54c631daaa0152 100755
+--- a/.adds/koreader/koreader.sh
++++ b/.adds/koreader/koreader.sh
+@@ -254,6 +254,27 @@ if [ "${VIA_NICKEL}" = "true" ]; then
+     else
+         killall -q -TERM bluealsa bluetoothd
+     fi
++    trace_wifi_handoff() {
++        [ "${KOBO_APPS_WIFI_TRACE:-}" = 1 ] || return 0
++        read -r wifi_uptime wifi_idle 2>/dev/null </proc/uptime || wifi_uptime=unknown
++        wifi_iface_present=0
++        wifi_ctrl_present=0
++        [ ! -d /sys/class/net/wlan0 ] || wifi_iface_present=1
++        [ ! -S /var/run/wpa_supplicant/wlan0 ] || wifi_ctrl_present=1
++        wifi_ipv4=unknown
++        if wifi_addresses=$(ip -4 addr show dev wlan0 2>/dev/null); then
++            case "$wifi_addresses" in
++                *"inet "*) wifi_ipv4=1 ;;
++                *) wifi_ipv4=0 ;;
++            esac
++        elif [ "$wifi_iface_present" = 0 ]; then
++            wifi_ipv4=0
++        fi
++        wifi_nickel=stopped
++        if pkill -0 nickel; then wifi_nickel=running; fi
++        printf '%s %s iface=%s socket=%s ipv4=%s nickel=%s\n' "${wifi_uptime:-unknown}" "$1" "$wifi_iface_present" "$wifi_ctrl_present" "$wifi_ipv4" "$wifi_nickel" >>/mnt/onboard/.adds/kobo-launch/wifi-launch.trace || :
++    }
++    trace_wifi_handoff before_nickel_stop
+     killall -q -TERM nickel hindenburg sickel fickel strickel fontickel adobehost foxitpdf iink dhcpcd-dbus dhcpcd fmon nanoclock.lua memorylogger QtWebEngineProcess
+ 
+     # Wait for Nickel to die... (oh, procps with killall -w, how I miss you...)
+@@ -266,6 +287,7 @@ if [ "${VIA_NICKEL}" = "true" ]; then
+         usleep 250000
+         kill_timeout=$((kill_timeout + 1))
+     done
++    trace_wifi_handoff after_nickel_wait
+     # Remove Nickel's FIFO to avoid udev & udhcpc scripts hanging on open() on it...
+     rm -f /tmp/nickel-hardware-status
+ 
+@@ -471,6 +493,7 @@ while [ ${RETURN_VALUE} -ne 0 ]; do
+ 
+     ./reader.lua "$@" >>crash.log 2>&1
+     RETURN_VALUE=$?
++    unset KOBO_APPS_WIFI_TRACE
+ 
+     # Did we crash?
+     if [ ${RETURN_VALUE} -ne 0 ] && [ ${RETURN_VALUE} -ne ${KO_RC_RESTART} ] && [ ${RETURN_VALUE} -ne ${KO_RC_USBMS} ] && [ ${RETURN_VALUE} -ne ${KO_RC_HALT} ]; then

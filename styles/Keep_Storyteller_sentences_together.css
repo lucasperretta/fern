@@ -1,0 +1,7 @@
+/* Storyteller marks each narrated segment with epub:type. CRe matches the local attribute name. */
+span[type~="storyteller:sentence-span"] {
+    display: block !important;
+    page-break-inside: avoid !important;
+    margin-top: 0;
+    margin-bottom: 0;
+}

@@ -1,0 +1,735 @@
+--- a/.adds/koreader/frontend/device/generic/device.lua
++++ b/.adds/koreader/frontend/device/generic/device.lua
+@@ -447,7 +447,9 @@
+             -- make sure we murder WiFi again (because restore WiFi on resume could have kicked in).
+             if self:hasWifiToggle() then
+                 local network_manager = require("ui/network/manager")
+-                if network_manager:isWifiOn() then
++                if network_manager.quietWifi then network_manager.quietWifi.suspended = true end
++                if network_manager:isWifiOn() or (network_manager.quietWifi
++                        and (network_manager.quietWifi.connection or network_manager.quietWifi.cleanup)) then
+                     network_manager:disableWifi()
+                 end
+             end
+@@ -480,7 +482,9 @@
+             --       without us being aware of it (i.e., wifi_was_on still unset or false),
+             --       because suspend will at best fail, and at worst deadlock the system if Wi-Fi is on,
+             --       regardless of who enabled it!
+-            if network_manager:isWifiOn() then
++            if network_manager.quietWifi then network_manager.quietWifi.suspended = true end
++            if network_manager:isWifiOn() or (network_manager.quietWifi
++                    and (network_manager.quietWifi.connection or network_manager.quietWifi.cleanup)) then
+                 network_manager:disableWifi()
+             end
+         end
+--- a/.adds/koreader/frontend/device/kobo/device.lua
++++ b/.adds/koreader/frontend/device/kobo/device.lua
+@@ -994,6 +994,15 @@
+ end
+ 
+ function Kobo:exit()
++    local network = package.loaded["ui/network/manager"]
++    if network and network.quietWifi then
++        if network.quietWifi.connection or network.quietWifi.cleanup then
++            network:disableWifi()
++        else
++            network.quietWifi:cancel()
++        end
++    end
++
+     -- Re-enable key repeat on exit, that's the default state
+     self:toggleKeyRepeat(true)
+ 
+@@ -1043,7 +1052,7 @@
+         "wpa_supplicant", {ctrl_interface = "/var/run/wpa_supplicant/" .. net_if})
+ 
+     function NetworkMgr:obtainIP()
+-        os.execute("./obtain-ip.sh")
++        return os.execute("./obtain-ip.sh")
+     end
+ 
+     function NetworkMgr:releaseIP()
+@@ -1052,6 +1061,12 @@
+ 
+     function NetworkMgr:restoreWifiAsync()
+         os.execute("./restore-wifi-async.sh")
++    end
++
++    if monza_manual then
++        NetworkMgr.quietWifi = require("ui/network/koboquietwifi").new(NetworkMgr, function()
++            return koboEnableWifi(true, monza_manual) == 0
++        end)
+     end
+ 
+     NetworkMgr.isWifiOn = NetworkMgr.sysfsWifiOn
+@@ -1394,7 +1409,11 @@
+     -- Murder Wi-Fi (again, c.f., `Device:onPowerEvent`) if NetworkMgr is attempting to connect or currently connected...
+     -- (Most likely because of a rerunWhenOnline in a Suspend handler)
+     local network_mgr = require("ui/network/manager")
+-    if network_mgr:isWifiOn() then
++    local quiet_wifi = network_mgr.quietWifi
++    if quiet_wifi then
++        quiet_wifi.suspended = true
++    end
++    if network_mgr:isWifiOn() or (quiet_wifi and (quiet_wifi.connection or quiet_wifi.cleanup)) then
+         logger.info("Kobo suspend: had to kill Wi-Fi")
+         network_mgr:disableWifi()
+     end
+@@ -1522,6 +1541,11 @@
+         -- basically, a is wakeup (for activate), d is sleep (for deactivate), and we don't care about s (set res),
+         -- and l (led signal level, actually a NOP on NTX kernels).
+         ffiUtil.writeToSysfs("a", self.hasIRGridSysfsKnob)
++    end
++
++    local network = package.loaded["ui/network/manager"]
++    if network and network.quietWifi then
++        network.quietWifi.suspended = false
+     end
+ 
+     -- A full suspend may have toggled the LED off.
+--- /dev/null
++++ b/.adds/koreader/frontend/ui/network/koboquietwifi.lua
+@@ -0,0 +1,269 @@
++local ffi = require("ffi")
++local ffiutil = require("ffi/util")
++local Event = require("ui/event")
++local UIManager = require("ui/uimanager")
++local logger = require("logger")
++local time = require("ui/time")
++require("ffi/posix_h")
++local C = ffi.C
++local SIGKILL = 9
++
++local QuietWifi = {}
++QuietWifi.__index = QuietWifi
++
++function QuietWifi.new(manager, enable_radio)
++    return setmetatable({ manager = manager, enable_radio = enable_radio, generation = 0 }, QuietWifi)
++end
++
++local function kill(pid)
++    C.kill(-pid, SIGKILL)
++    C.kill(pid, SIGKILL)
++end
++
++local function stop(pid)
++    -- An unreaped worker owns this PID. Wait before explicit Off, suspend or
++    -- exit continues so it cannot race the existing Wi-Fi shutdown.
++    local status = ffi.new("int[1]")
++    local ret
++    repeat
++        ret = C.waitpid(pid, status, C.WNOHANG)
++    until ret >= 0 or ffi.errno() ~= C.EINTR
++    if ret == 0 then
++        kill(pid)
++        repeat
++            ret = C.waitpid(pid, status, 0)
++        until ret >= 0 or ffi.errno() ~= C.EINTR
++    end
++    if ret == pid then
++        -- lj-wpaclient ordinarily unlinks this socket when its client closes.
++        os.remove("/tmp/lj-wpaclient-" .. pid)
++    end
++end
++
++function QuietWifi:cancel()
++    self.generation = self.generation + 1
++    for _, kind in ipairs{ "connection", "dns", "cleanup" } do
++        local job = self[kind]
++        if job then
++            UIManager:unschedule(job.poll)
++            stop(job.pid)
++            self[kind] = nil
++        end
++    end
++    self.confirmed_online = nil
++    self.manual_callbacks = nil
++end
++
++function QuietWifi:start(kind, seconds, work, complete)
++    local pid, err = ffiutil.runInSubProcess(function()
++        -- Exit status is the IPC. This avoids a pipe surviving in wpa_supplicant or DHCP.
++        local ok, success = pcall(work)
++        if not ok then
++            logger.warn("Kobo Wi-Fi: background " .. kind .. " failed")
++        end
++        C._exit(ok and success and 0 or 1)
++    end)
++    if not pid then
++        logger.warn("Kobo Wi-Fi: could not start background " .. kind, err)
++        return false
++    end
++    C.setpgid(pid, pid)
++    local job = { pid = pid, callbacks = {}, seen = {} }
++    local deadline = time.monotonic() + time.s(seconds)
++    local status = ffi.new("int[1]")
++    job.poll = function()
++        local ret = C.waitpid(pid, status, C.WNOHANG)
++        if ret == 0 then
++            if not job.timed_out and time.monotonic() >= deadline then
++                job.timed_out = true
++                kill(pid)
++            end
++            UIManager:scheduleIn(0.25, job.poll)
++            return
++        elseif ret < 0 and ffi.errno() == C.EINTR then
++            UIManager:scheduleIn(0.25, job.poll)
++            return
++        end
++        if ret == pid and kind == "connection" then
++            os.remove("/tmp/lj-wpaclient-" .. pid)
++        end
++        self[kind] = nil
++        complete(job.callbacks, not job.timed_out and ret == pid and status[0] == 0)
++    end
++    self[kind] = job
++    UIManager:scheduleIn(0.25, job.poll)
++    return true
++end
++
++local function addCallback(job, callback, key)
++    key = key or callback
++    if key and not job.seen[key] then
++        job.seen[key] = true
++        table.insert(job.callbacks, callback)
++    end
++end
++
++function QuietWifi:runCallbacks(callbacks, generation)
++    for _, callback in ipairs(callbacks) do
++        if self.generation ~= generation or not self.manager:isConnected() then
++            return
++        end
++        local ok, err = pcall(callback)
++        if not ok then
++            logger.warn("Kobo Wi-Fi: network callback failed", err)
++        end
++    end
++end
++
++function QuietWifi:connect()
++    local network = self.manager
++    local configured = network:isWifiOn() and network:getConfiguredNetworks()
++    if not configured then
++        if not self.enable_radio() then return false end
++        configured = network:getConfiguredNetworks() or {}
++    end
++    local has_native_network = false
++    for _, entry in ipairs(configured) do
++        if not (entry.flags or ""):find("[DISABLED]", 1, true) then
++            has_native_network = true
++            break
++        end
++    end
++    local deadline = time.monotonic() + time.s(15)
++    local current = network:getCurrentNetwork(true)
++    if not current and next(network:getAllSavedNetworks().data) then
++        local preferred
++        for _, entry in ipairs(network:getNetworkList() or {}) do
++            if entry.password and (not preferred or entry.signal_quality > preferred.signal_quality) then
++                preferred = entry
++            end
++        end
++        current = network:getCurrentNetwork(true)
++        if preferred and not current then
++            network:authenticateNetwork(preferred, true)
++            current = network:getCurrentNetwork(true)
++        end
++    end
++    while not current and has_native_network and time.monotonic() < deadline do
++        ffiutil.usleep(250000)
++        current = network:getCurrentNetwork(true)
++    end
++    if not current then
++        return false
++    end
++    -- A single worker owns DHCP. If another association appears before the lease
++    -- arrives, the result isn't usable for the network we started DHCP on.
++    if network:obtainIP() ~= 0 then
++        return false
++    end
++    local associated = network:getCurrentNetwork(true)
++    return associated and associated.ssid == current.ssid and network:isConnected()
++end
++
++function QuietWifi:finishManualConnection()
++    local job = self.manual_callbacks
++    self.manual_callbacks = nil
++    if job then
++        self:runCallbacks(job.callbacks, self.generation)
++    end
++end
++
++function QuietWifi:request(callback)
++    local network = self.manager
++    if self.suspended or self.disabling or self.cleanup then
++        return false
++    end
++    if self.connection then
++        addCallback(self.connection, callback)
++        return true
++    end
++    if network.pending_connection then
++        self.manual_callbacks = self.manual_callbacks or { callbacks = {}, seen = {} }
++        addCallback(self.manual_callbacks, callback)
++        return true
++    end
++    for widget in UIManager:topdown_widgets_iter() do
++        if widget.is_network_picker then
++            return false
++        end
++    end
++
++    local generation = self.generation
++    self.confirmed_online = nil
++    if not self:start("connection", 65, function() return self:connect() end, function(callbacks, success)
++        network:queryNetworkState()
++        local current = success and network.is_connected and network:getCurrentNetwork(true)
++        if not current then
++            network.lease_ssid = nil
++            logger.info("Kobo Wi-Fi: background connection did not complete")
++            -- Keep this separate from the UI thread, including on timeout.
++            local function disconnected()
++                network.pending_connection = false
++                UIManager:broadcastEvent(Event:new("NetworkDisconnected"))
++                network:queryNetworkState()
++            end
++            if not self:start("cleanup", 15, function() network:turnOffWifi() end, disconnected) then
++                disconnected()
++            end
++            return
++        end
++        network.pending_connection = false
++        network.lease_ssid = current.ssid
++        network.wifi_was_on = true
++        G_reader_settings:makeTrue("wifi_was_on")
++        UIManager:broadcastEvent(Event:new("NetworkConnected"))
++        self:runCallbacks(callbacks, generation)
++    end) then
++        return false
++    end
++    network.pending_connection = true
++    addCallback(self.connection, callback)
++    UIManager:broadcastEvent(Event:new("NetworkConnecting"))
++    return self.connection ~= nil
++end
++
++function QuietWifi:restore()
++    local network = self.manager
++    if not network:isConnected() then
++        self:request()
++    end
++end
++
++function QuietWifi:whenOnline(callback)
++    local network = self.manager
++    if self.suspended or self.disabling or self.cleanup then
++        return true
++    end
++    if self.confirmed_online and network:isConnected() then
++        return false
++    end
++    if self.connection or network.pending_connection or not network:isConnected() then
++        if callback then
++            network:setBeforeActionFlag()
++            -- Separate the callback key from LAN callbacks for the same function.
++            if self:request() then
++                local job = self.connection or self.manual_callbacks
++                job.online_keys = job.online_keys or {}
++                job.online_keys[callback] = job.online_keys[callback] or {}
++                addCallback(job, function() self:whenOnline(callback) end, job.online_keys[callback])
++            end
++        end
++        return true
++    end
++    if not self.dns then
++        local generation = self.generation
++        if not self:start("dns", 12, function() return network:isOnline() end, function(callbacks, online)
++            if online then
++                self.confirmed_online = true
++                self:runCallbacks(callbacks, generation)
++                self.confirmed_online = nil
++            end
++        end) then
++            return true
++        end
++    end
++    addCallback(self.dns, callback)
++    return true
++end
++
++return QuietWifi
+--- a/.adds/koreader/frontend/ui/network/manager.lua
++++ b/.adds/koreader/frontend/ui/network/manager.lua
+@@ -42,6 +42,9 @@
+ 
+ -- Common chunk of stuff we have to do when aborting a connection attempt
+ function NetworkMgr:_abortWifiConnection()
++    if self.quietWifi then
++        self.quietWifi:cancel()
++    end
+     -- Cancel any pending connectivity check, because it wouldn't achieve anything
+     self:unscheduleConnectivityCheck()
+ 
+@@ -127,6 +130,9 @@
+         self.pending_connectivity_check = false
+         -- We're done, so we can stop blocking concurrent connection attempts
+         self.pending_connection = false
++        if self.quietWifi then
++            self.quietWifi:finishManualConnection()
++        end
+     else
+         UIManager:scheduleIn(0.25, self.connectivityCheck, self, iter + 1, callback, widget)
+     end
+@@ -165,14 +171,27 @@
+     end
+     -- Trigger an initial NetworkConnected event if WiFi was already up when we were launched
+     if self.is_connected then
++        if self.quietWifi then
++            local current = self:getCurrentNetwork(true)
++            if current then
++                -- Adopt the existing launcher lease without rerunning DHCP.
++                self.lease_ssid = current.ssid
++                self.wifi_was_on = true
++                G_reader_settings:makeTrue("wifi_was_on")
++            end
++        end
+         -- NOTE: This needs to be delayed because we run on require, while NetworkListener gets spun up sliiightly later on FM/ReaderUI init...
+         UIManager:nextTick(UIManager.broadcastEvent, UIManager, Event:new("NetworkConnected"))
+     else
+         -- Attempt to restore wifi in the background if necessary
+         if Device:hasWifiRestore() and self.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi") then
+             logger.dbg("NetworkMgr: init will restore Wi-Fi in the background")
+-            self:restoreWifiAsync()
+-            self:scheduleConnectivityCheck()
++            if self.quietWifi then
++                self.quietWifi:restore()
++            else
++                self:restoreWifiAsync()
++                self:scheduleConnectivityCheck()
++            end
+         end
+     end
+ 
+@@ -371,6 +390,11 @@
+ 
+ -- Wrappers around turnOnWifi & turnOffWifi with proper Event signaling
+ function NetworkMgr:enableWifi(wifi_cb, interactive)
++    if self.quietWifi and (self.quietWifi.connection or self.quietWifi.cleanup) then
++        local long_press = self.wifi_toggle_long_press
++        self:disableWifi()
++        self.wifi_toggle_long_press = long_press
++    end
+     -- NOTE: Let the backend run the wifi_cb via a connectivity check once it's *actually* attempted a connection,
+     --       as it knows best when that actually happens (especially reconnectOrShowNetworkMenu), unlike us.
+     local connectivity_cb = function()
+@@ -417,6 +441,11 @@
+ end
+ 
+ function NetworkMgr:disableWifi(cb, interactive)
++    local quiet_wifi = self.quietWifi
++    if quiet_wifi then
++        quiet_wifi.disabling = true
++        quiet_wifi:cancel()
++    end
+     -- DHCP lease is released when Wi-Fi goes down, so the tracked SSID is no longer valid.
+     self.lease_ssid = nil
+     local complete_callback = function()
+@@ -439,6 +468,9 @@
+ 
+     self:turnOffWifi(complete_callback)
+ 
++    if quiet_wifi then
++        quiet_wifi.disabling = nil
++    end
+     if interactive then
+         self.wifi_was_on = false
+         G_reader_settings:makeFalse("wifi_was_on")
+@@ -530,6 +562,11 @@
+ end
+ 
+ function NetworkMgr:turnOnWifiAndWaitForConnection(callback)
++    if self.quietWifi and self.pending_connection
++            and G_reader_settings:readSetting("wifi_enable_action") == "turn_on" then
++        self.quietWifi:request(callback)
++        return
++    end
+     -- Just run the callback if WiFi is already up *and* the lease is for the current network.
+     if self:isWifiOn() and self:isConnected() then
+         if self:hasLeaseForCurrentNetwork() then
+@@ -623,6 +660,16 @@
+ 
+     local wifi_enable_action = G_reader_settings:readSetting("wifi_enable_action")
+     if wifi_enable_action == "turn_on" then
++        if self.quietWifi then
++            if not self.pending_connection and not self.quietWifi.suspended
++                    and not self.quietWifi.disabling and self:isWifiOn()
++                    and self:hasLeaseForCurrentNetwork() then
++                if callback then callback() end
++            else
++                self.quietWifi:request(callback)
++            end
++            return
++        end
+         return self:turnOnWifiAndWaitForConnection(callback)
+     elseif wifi_enable_action == "ignore" then
+         return self:doNothingAndWaitForConnection(callback)
+@@ -711,7 +758,11 @@
+ --       it will just attempt to re-connect, *without* running the callback.
+ -- c.f., ReaderWikipedia:onShowWikipediaLookup @ frontend/apps/reader/modules/readerwikipedia.lua
+ function NetworkMgr:runWhenOnline(callback)
+-    if self:isOnline() then
++    if self.quietWifi and G_reader_settings:readSetting("wifi_enable_action") == "turn_on" then
++        if not self.quietWifi:whenOnline(callback) then
++            callback()
++        end
++    elseif self:isOnline() then
+         callback()
+     else
+         --- @note: Avoid infinite recursion, beforeWifiAction only guarantees isConnected, not isOnline.
+@@ -726,7 +777,11 @@
+ -- This one is for callbacks that only require isConnected, and since that's guaranteed by beforeWifiAction,
+ -- you also have a guarantee that the callback *will* run.
+ function NetworkMgr:runWhenConnected(callback)
+-    if self:isConnected() then
++    if self.quietWifi and self.pending_connection
++            and G_reader_settings:readSetting("wifi_enable_action") == "turn_on" then
++        self.quietWifi:request(callback)
++    elseif self:isConnected() and not (self.quietWifi and (self.quietWifi.cleanup or self.quietWifi.suspended
++            or self.quietWifi.disabling)) then
+         callback()
+     else
+         self:beforeWifiAction(callback)
+@@ -740,6 +795,9 @@
+ --       it will just attempt to re-connect, *without* running the callback.
+ -- c.f., ReaderWikipedia:lookupWikipedia @ frontend/apps/reader/modules/readerwikipedia.lua
+ function NetworkMgr:willRerunWhenOnline(callback)
++    if self.quietWifi and G_reader_settings:readSetting("wifi_enable_action") == "turn_on" then
++        return self.quietWifi:whenOnline(callback)
++    end
+     if not self:isOnline() then
+         --- @note: Avoid infinite recursion, beforeWifiAction only guarantees isConnected, not isOnline.
+         if not self:isConnected() then
+@@ -756,7 +814,13 @@
+ -- This one is for callbacks that only require isConnected, and since that's guaranteed by beforeWifiAction,
+ -- you also have a guarantee that the callback *will* run.
+ function NetworkMgr:willRerunWhenConnected(callback)
+-    if not self:isConnected() then
++    if self.quietWifi and self.pending_connection
++            and G_reader_settings:readSetting("wifi_enable_action") == "turn_on" then
++        self.quietWifi:request(callback)
++        return true
++    end
++    if not self:isConnected() or (self.quietWifi and (self.quietWifi.cleanup or self.quietWifi.suspended
++            or self.quietWifi.disabling)) then
+         self:beforeWifiAction(callback)
+         return true
+     end
+@@ -788,7 +852,11 @@
+ 
+     -- In case we abort before the beforeWifiAction, we won't pass it the callback, but run it ourselves,
+     -- to avoid it firing too late (or at the very least being pinned for too long).
+-    local info = self:beforeWifiAction()
++    if self.quietWifi and (self.quietWifi.connection or self.quietWifi.cleanup) then
++        return false
++    end
++    self:setBeforeActionFlag()
++    local info = self:turnOnWifiAndWaitForConnection()
+     -- NOTE: Unlike turnOnWifiAndWaitForConnection, we're not reentrant,
+     --       so if there's already a connection attempt pending,
+     --       we can afford to *try* to wait for its success,
+@@ -919,7 +987,13 @@
+             -- Notify TouchMenu to update item check state
+             touchmenu_instance:updateItems()
+         end -- complete_callback()
+-        if fully_connected then
++        if self.quietWifi and (self.quietWifi.connection or self.quietWifi.cleanup) then
++            if long_press then
++                self:toggleWifiOn(complete_callback, true, true)
++            else
++                self:toggleWifiOff(complete_callback, true)
++            end
++        elseif fully_connected then
+             self:toggleWifiOff(complete_callback, true)
+         elseif self.is_wifi_on and not self.is_connected then
+             -- ask whether user wants to connect or turn off wifi
+--- a/.adds/koreader/frontend/ui/network/networklistener.lua
++++ b/.adds/koreader/frontend/ui/network/networklistener.lua
+@@ -52,7 +52,8 @@
+ end
+ 
+ function NetworkListener:onToggleWifi()
+-    if not NetworkMgr:isWifiOn() then
++    local quiet_wifi = NetworkMgr.quietWifi
++    if not NetworkMgr:isWifiOn() and not (quiet_wifi and (quiet_wifi.connection or quiet_wifi.cleanup)) then
+         enableWifi()
+     else
+         disableWifi()
+@@ -207,8 +208,15 @@
+ 
+     -- If we haven't already (e.g., via Generic's onPowerEvent), kill Wi-Fi.
+     -- Do so only on devices where we have explicit management of Wi-Fi: assume the host system does things properly elsewhere.
+-    if Device:hasWifiManager() and NetworkMgr:isWifiOn() then
++    local quiet_wifi = NetworkMgr.quietWifi
++    if quiet_wifi then
++        quiet_wifi.suspended = true
++    end
++    if Device:hasWifiManager() and (NetworkMgr:isWifiOn()
++            or (quiet_wifi and (quiet_wifi.connection or quiet_wifi.cleanup))) then
+         NetworkMgr:disableWifi()
++    elseif quiet_wifi then
++        quiet_wifi:cancel()
+     end
+ 
+     -- Wi-Fi will be down, unschedule unconditionally
+@@ -219,10 +227,18 @@
+ -- If the platform implements NetworkMgr:restoreWifiAsync, run it as needed
+ if Device:hasWifiRestore() then
+     function NetworkListener:onResume()
++        local quiet_wifi = NetworkMgr.quietWifi
++        if quiet_wifi then
++            quiet_wifi.suspended = false
++        end
+         if NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi") then
+             logger.dbg("NetworkListener: onResume will restore Wi-Fi in the background")
+-            NetworkMgr:restoreWifiAsync()
+-            NetworkMgr:scheduleConnectivityCheck()
++            if quiet_wifi then
++                quiet_wifi:restore()
++            else
++                NetworkMgr:restoreWifiAsync()
++                NetworkMgr:scheduleConnectivityCheck()
++            end
+         end
+     end
+ end
+--- a/.adds/koreader/frontend/ui/network/wpa_supplicant.lua
++++ b/.adds/koreader/frontend/ui/network/wpa_supplicant.lua
+@@ -77,7 +77,7 @@
+ end
+ 
+ --- Authenticates network.
+-function WpaSupplicant:authenticateNetwork(network)
++function WpaSupplicant:authenticateNetwork(network, quiet)
+     local wcli, reply, err
+ 
+     wcli, err = WpaClient.new(self.wpa_supplicant.ctrl_interface)
+@@ -107,7 +107,9 @@
+     else
+         if not network.psk then
+             network.psk = calculatePsk(network.ssid, network.password)
+-            self:saveNetwork(network)
++            if not quiet then
++                self:saveNetwork(network)
++            end
+         end
+         reply, err = wcli:setNetwork(nw_id, "psk", network.psk)
+         if reply == nil or reply == "FAIL" then
+@@ -120,12 +122,19 @@
+     wcli:attach()
+     local cnt = 0
+     local failure_cnt = 0
+-    local max_retry = 30
+-    local info = InfoMessage:new{text = _("Authenticating…")}
++    local max_retry = quiet and 12 or 30
++    local info
++    local function showProgress(text)
++        if not quiet then
++            if info then UIManager:close(info) end
++            info = InfoMessage:new{ text = text }
++            UIManager:show(info)
++            UIManager:forceRePaint()
++        end
++    end
+     local success = false
+     local msg = _("Authenticated")
+-    UIManager:show(info)
+-    UIManager:forceRePaint()
++    showProgress(_("Authenticating…"))
+     while cnt < max_retry do
+         -- Start by checking if we're not actually connected already...
+         -- NOTE: This is mainly to catch corner-cases where our preferred network list differs from the system's,
+@@ -138,12 +147,8 @@
+             break
+         else
+             if state then
+-                UIManager:close(info)
+-                -- Make the state prettier
+                 local first, rest = state:sub(1, 1), state:sub(2)
+-                info = InfoMessage:new{text = string.upper(first) .. string.lower(rest) .. "…"}
+-                UIManager:show(info)
+-                UIManager:forceRePaint()
++                showProgress(string.upper(first) .. string.lower(rest) .. "…")
+             end
+         end
+ 
+@@ -151,10 +156,7 @@
+         local ev = wcli:readEvent()
+         if ev ~= nil then
+             if not ev:isScanEvent() then
+-                UIManager:close(info)
+-                info = InfoMessage:new{text = ev.msg}
+-                UIManager:show(info)
+-                UIManager:forceRePaint()
++                showProgress(ev.msg)
+             end
+             if ev:isAuthSuccessful() then
+                 network.wpa_supplicant_id = nw_id
+@@ -176,8 +178,10 @@
+         wcli:removeNetwork(nw_id)
+     end
+     wcli:close()
+-    UIManager:close(info)
+-    UIManager:forceRePaint()
++    if info then
++        UIManager:close(info)
++        UIManager:forceRePaint()
++    end
+     if cnt >= max_retry then
+         success, msg = false, _("Timed out")
+     end
+@@ -194,7 +198,7 @@
+     wcli:close()
+ end
+ 
+-function WpaSupplicant:getCurrentNetwork()
++function WpaSupplicant:getCurrentNetwork(require_associated)
+     local wcli, err = WpaClient.new(self.wpa_supplicant.ctrl_interface)
+     if wcli == nil then
+         return nil, T(CLIENT_INIT_ERR_MSG, err)
+@@ -205,7 +209,7 @@
+     nw, err = wcli:getConnectedNetwork()
+     logger.dbg("WpaSupplicant:getCurrentNetwork: Connected network:", nw and nw or err)
+     -- Then fall back to the flag check...
+-    if nw == nil then
++    if nw == nil and not require_associated then
+         nw, err = wcli:getCurrentNetwork()
+         logger.dbg("WpaSupplicant:getCurrentNetwork: Current network:", nw and nw or err)
+     end
+--- a/.adds/koreader/frontend/ui/widget/networksetting.lua
++++ b/.adds/koreader/frontend/ui/widget/networksetting.lua
+@@ -404,6 +404,9 @@
+     disconnect_callback = nil,
+ }
+ 
++-- Keep automatic connections out of an explicitly opened picker.
++NetworkSetting.is_network_picker = true
++
+ function NetworkSetting:init()
+     self.width = self.width or Screen:getWidth() - Screen:scaleBySize(50)
+     self.width = math.min(self.width, Screen:scaleBySize(600))
+@@ -527,8 +530,13 @@
+ 
+ function NetworkSetting:onCloseWidget()
+     -- If we don't have a connectivity check ticking, assume we're done with this connection attempt *now*
+-    if not NetworkMgr.pending_connectivity_check then
++    local quiet_wifi = NetworkMgr.quietWifi
++    if not NetworkMgr.pending_connectivity_check
++            and not (quiet_wifi and (quiet_wifi.connection or quiet_wifi.cleanup)) then
+         NetworkMgr.pending_connection = false
++        if quiet_wifi then
++            quiet_wifi.manual_callbacks = nil
++        end
+     end
+     UIManager:setDirty(nil, "ui", self.popup.dimen)
+ end

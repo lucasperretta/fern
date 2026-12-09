@@ -1,0 +1,4 @@
+# Native Kobo Home tab appearance. Restart Nickel to rebuild the navigation bar.
+experimental:menu_main_15505_label:Apps
+experimental:menu_main_15505_icon:/mnt/onboard/.adds/nm/.options.png
+experimental:menu_main_15505_icon_active:/mnt/onboard/.adds/nm/.options.png

@@ -1,0 +1,291 @@
+--- a/StorytellerBookSync.lua
++++ b/StorytellerBookSync.lua
+@@ -3,2 +3,3 @@
+ local BookLink = require("StorytellerBookLink")
++local BookmarkJob = require("StorytellerBookmarkJob")
+ local ButtonDialog = require("ui/widget/buttondialog")
+@@ -62,2 +63,3 @@
+     logger.warn("Storyteller book sync: could not check the server bookmark", code)
++    return nil, code
+ end
+@@ -77,3 +79,3 @@
+     end
+-    return ok
++    return ok, code
+ end
+@@ -94,4 +96,3 @@
+ function BookSync:compare(show_errors)
+-    if self.closed or self.dialog then return end
+-    local plugin_settings = self.plugin.settings
++    if self.closed or self.dialog or self.keep_kobo_job then return end
+     local uuid, local_position = self:context()
+@@ -105,2 +106,8 @@
+     self.waiting_for_wifi = nil
++    self:presentComparison(uuid, local_position, remote, show_errors)
++end
++
++function BookSync:presentComparison(uuid, local_position, remote, show_errors)
++    local plugin = self.plugin
++    local settings = plugin.settings
+     self.session = {
+@@ -108,4 +115,4 @@
+         position = local_position,
+-        server_url = plugin_settings.server_url,
+-        token = plugin_settings.auth_token,
++        server_url = settings.server_url,
++        token = settings.auth_token,
+     }
+@@ -117,4 +124,4 @@
+ 
+-    local plugin = self.plugin
+     local ui = plugin.ui
++    local document, doc_settings = ui.document, ui.doc_settings
+     local xpath = Locator.createXPathFromLocator(remote.locator, plugin._epub_spine_map)
+@@ -140,9 +147,13 @@
+             and plugin.settings.auth_token == session.token
+-            and ui.document and ui.doc_settings:readSetting("storyteller_book_uuid") == uuid
++            and ui.document == document and ui.doc_settings == doc_settings
++            and doc_settings:readSetting("storyteller_book_uuid") == uuid
+     end
++    local dialog
+     local function closeDialog()
++        if self.dialog ~= dialog then return false end
+         self:dismiss()
++        return true
+     end
+ 
+-    self.dialog = ButtonDialog:new{
++    dialog = ButtonDialog:new{
+         title = T(_("Choose a reading position\nKobo: %1   Storyteller: %2"),
+@@ -155,21 +166,6 @@
+                     callback = function()
+-                        closeDialog()
+-                        if not currentContext() then return end
+-                        -- Check again after the user has had time to decide.
+-                        local latest = self:readRemote(uuid)
+-                        if not unchanged(remote, latest) then
+-                            if latest then self:compare(true)
+-                            else showNotice(_("Could not check Storyteller. Both positions were kept.")) end
+-                            return
++                        if closeDialog() and currentContext()
++                                and Locator.locatorsEqual(self:localPosition(), local_position) then
++                            self:keepKobo(session, remote, currentContext)
+                         end
+-                        if self:writeLocal(uuid, local_position, latest) then
+-                            local saved = self:readRemote(uuid)
+-                            if saved and saved.timestamp == latest.checked_at
+-                                    and Locator.locatorsEqual(saved.locator, local_position) then
+-                                self.session.remote = saved
+-                            end
+-                            showNotice(_("Kobo position saved to Storyteller."))
+-                        else
+-                            showNotice(_("Could not save the Kobo position. Both positions were kept."))
+-                        end
+                     end,
+@@ -179,4 +175,3 @@
+                     callback = function()
+-                        closeDialog()
+-                        if not currentContext() then return end
++                        if not closeDialog() or not currentContext() then return end
+                         plugin.engine:syncToRemoteLocator(remote.locator, xpath)
+@@ -197,5 +192,78 @@
+     }
+-    UIManager:show(self.dialog)
++    self.dialog = dialog
++    UIManager:show(dialog)
++end
++
++local function checkFailed(code)
++    if code == 401 or code == 403 then
++        showNotice(_("Storyteller denied access. The Kobo position was kept."))
++    else
++        showNotice(_("Could not check Storyteller. The Kobo position was kept."))
++    end
++end
++
++function BookSync:keepKobo(session, remote, currentContext)
++    local uuid, position = session.uuid, session.position
++    local function start(work, done, timeout)
++        self.keep_kobo_job = BookmarkJob.start(work, function(result)
++            self.keep_kobo_job = nil
++            if currentContext() then done(result or {}) end
++        end, timeout)
++        if not self.keep_kobo_job then checkFailed() end
++    end
++
++    if not NetworkMgr:isConnected() then
++        checkFailed()
++        return
++    end
++
++    start(function()
++        local latest, code = self:readRemote(uuid)
++        return { latest = latest, code = code }
++    end, function(result)
++        local latest = result.latest
++        if not latest or not NetworkMgr:isConnected() then
++            checkFailed(result.code)
++            return
++        end
++        if not Locator.locatorsEqual(self:localPosition(), position) then return end
++        if not unchanged(remote, latest) then
++            self:presentComparison(uuid, position, latest, true)
++            return
++        end
++
++        start(function()
++            local ok, code = self:writeLocal(uuid, position, latest)
++            local saved
++            if ok or code == 409 then saved = self:readRemote(uuid) end
++            return { ok = ok, code = code, saved = saved }
++        end, function(write)
++            local saved = write.saved
++            if write.ok and saved and saved.timestamp == latest.checked_at
++                    and Locator.locatorsEqual(saved.locator, position) then
++                session.remote = saved
++            elseif saved and not unchanged(remote, saved) then
++                if Locator.locatorsEqual(self:localPosition(), position) then
++                    self:presentComparison(uuid, position, saved, true)
++                end
++                return
++            end
++            if write.ok then
++                showNotice(_("Kobo position saved to Storyteller."))
++            elseif write.code == 401 or write.code == 403 then
++                checkFailed(write.code)
++            else
++                showNotice(_("Could not confirm the Storyteller save. The Kobo position was kept."))
++            end
++        end, 22)
++    end, 12)
+ end
+ 
++function BookSync:cancelKeepKobo()
++    if self.keep_kobo_job then
++        self.keep_kobo_job()
++        self.keep_kobo_job = nil
++    end
++end
++
+ function BookSync:dismiss()
+@@ -203,2 +271,3 @@
+     self.dialog = nil
++    self:cancelKeepKobo()
+ end
+@@ -213,2 +282,3 @@
+     self.closed = true
++    local keep_kobo_pending = self.keep_kobo_job
+     self:dismiss()
+@@ -217,3 +287,3 @@
+     local settings = self.plugin.settings
+-    if not session or not session.remote or settings.server_url ~= session.server_url
++    if keep_kobo_pending or not session or not session.remote or settings.server_url ~= session.server_url
+             or settings.auth_token ~= session.token then return end
+--- a/StorytellerBookmarkJob.lua
++++ b/StorytellerBookmarkJob.lua
+@@ -0,0 +1,73 @@
++-- Run blocking network I/O away from the UI. Results contain no credentials.
++local FFIUtil = require("ffi/util")
++local UIManager = require("ui/uimanager")
++local ffi = require("ffi")
++local json = require("json")
++local time = require("ui/time")
++
++local Job = {}
++if ffi.os == "Linux" then ffi.cdef("int prctl(int option, ...);") end
++
++local function reap(job)
++    if FFIUtil.isSubProcessDone(job.pid) then
++        os.remove(job.output)
++    else
++        UIManager:scheduleIn(0.25, reap, job)
++    end
++end
++
++local function stop(job)
++    if job.stopped then return end
++    job.stopped = true
++    UIManager:unschedule(job.poll)
++    if not FFIUtil.isSubProcessDone(job.pid) then
++        ffi.C.kill(job.pid, 9)
++        reap(job)
++    else
++        os.remove(job.output)
++    end
++end
++
++function Job.start(work, done, timeout)
++    local allocated, output = pcall(os.tmpname)
++    if not allocated or not output then return end
++    local parent_pid = ffi.C.getpid()
++    local pid = FFIUtil.runInSubProcess(function()
++        if ffi.os == "Linux" then
++            local signal = ffi.cast("unsigned long", 9)
++            local zero = ffi.cast("unsigned long", 0)
++            local set_parent_death_signal = 1 -- PR_SET_PDEATHSIG
++            if ffi.C.prctl(set_parent_death_signal, signal, zero, zero, zero) ~= 0
++                    or ffi.C.getppid() ~= parent_pid then return end
++        end
++        local result = work()
++        if type(result) ~= "table" then return end
++        local encoded = json.encode(result)
++        local file = assert(io.open(output, "wb"))
++        file:write(encoded)
++        file:close()
++    end)
++    if not pid then os.remove(output); return end
++    local job = { pid = pid, output = output }
++    local deadline = time.now() + time.s(timeout)
++    job.poll = function()
++        if job.stopped then return end
++        if FFIUtil.isSubProcessDone(pid) then
++            local file = io.open(output, "rb")
++            local result = file and file:read("*a")
++            if file then file:close() end
++            stop(job)
++            local ok, decoded = pcall(json.decode, result or "")
++            if ok and type(decoded) == "table" then done(decoded) else done(nil, "backend") end
++        elseif time.now() >= deadline then
++            stop(job)
++            done(nil, "network")
++        else
++            UIManager:scheduleIn(0.25, job.poll)
++        end
++    end
++    UIManager:scheduleIn(0.25, job.poll)
++    return function() stop(job) end
++end
++
++return Job
+--- a/StorytellerAuth.lua
++++ b/StorytellerAuth.lua
+@@ -134,2 +134,3 @@
+             -- Success!
++            plugin.book_sync:cancelKeepKobo()
+             plugin.settings.auth_token = poll_data.access_token
+@@ -161,2 +162,3 @@
+ function StorytellerAuth.logout(plugin, menu)
++    plugin.book_sync:cancelKeepKobo()
+     plugin.settings.auth_token = nil
+--- a/StorytellerBookLink.lua
++++ b/StorytellerBookLink.lua
+@@ -109,2 +109,5 @@
+                     callback = function()
++                        if book.uuid ~= plugin.ui.doc_settings:readSetting("storyteller_book_uuid") then
++                            plugin.book_sync:cancelKeepKobo()
++                        end
+                         plugin.ui.doc_settings:saveSetting("storyteller_book_uuid", book.uuid)
+--- a/main.lua
++++ b/main.lua
+@@ -232,5 +232,9 @@
+                         if url and url ~= "" and url ~= "https://" then
+-                            self.settings.server_url = url:gsub("/$", "")
++                            url = url:gsub("/$", "")
+                         else
+-                            self.settings.server_url = nil
++                            url = nil
++                        end
++                        if url ~= self.settings.server_url then
++                            self.book_sync:cancelKeepKobo()
++                            self.settings.server_url = url
+                         end

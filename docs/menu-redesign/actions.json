@@ -1,0 +1,1434 @@
+{
+  "groups": [
+    {
+      "host": "reader",
+      "anchor": "context/text",
+      "preview": "text",
+      "destination": "Selected passage",
+      "items": [
+        {
+          "id": "text_0",
+          "label": "Play narration from here",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "text_1",
+          "label": "Highlight",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "text_2",
+          "label": "Add note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "text_3",
+          "label": "Dictionary",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "text_4",
+          "label": "More actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/textMore",
+      "preview": "text",
+      "destination": "Selection actions",
+      "items": [
+        {
+          "id": "textMore_0",
+          "label": "Copy",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textMore_1",
+          "label": "Translate",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textMore_2",
+          "label": "Find in book",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textMore_3",
+          "label": "Extend selection",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textMore_4",
+          "label": "Read aloud with text-to-speech",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "textMore_5",
+          "label": "Wikipedia",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textMore_6",
+          "label": "Text tools",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/textTools",
+      "preview": "text",
+      "destination": "Text tools",
+      "items": [
+        {
+          "id": "textTools_0",
+          "label": "Generate QR code",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textTools_1",
+          "label": "View HTML",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textTools_2",
+          "label": "Hyphenate (eligible single word)",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textTools_3",
+          "label": "Follow link (selected link)",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textTools_4",
+          "label": "Share Text (supported platforms)",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "textTools_5",
+          "label": "Registered plugin actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/word",
+      "preview": "word",
+      "destination": "Selected word",
+      "items": [
+        {
+          "id": "word_0",
+          "label": "Dictionary",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "word_1",
+          "label": "Highlight",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "word_2",
+          "label": "Add note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "word_3",
+          "label": "Play narration from here",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "word_4",
+          "label": "More actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/wordMore",
+      "preview": "word",
+      "destination": "Word actions",
+      "items": [
+        {
+          "id": "wordMore_0",
+          "label": "Copy",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "wordMore_1",
+          "label": "Translate",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "wordMore_2",
+          "label": "Find in book",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "wordMore_3",
+          "label": "Extend selection",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "wordMore_4",
+          "label": "Read aloud with text-to-speech",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "wordMore_5",
+          "label": "Wikipedia",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "wordMore_6",
+          "label": "Hyphenate",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "wordMore_7",
+          "label": "Text tools",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/link",
+      "preview": "link",
+      "destination": "Selected link",
+      "items": [
+        {
+          "id": "link_0",
+          "label": "Follow link",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "link_1",
+          "label": "Play narration from here",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "link_2",
+          "label": "Highlight",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "link_3",
+          "label": "Add note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "link_4",
+          "label": "Dictionary",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "link_5",
+          "label": "More actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/handmade",
+      "preview": "handmade",
+      "destination": "Selection actions",
+      "items": [
+        {
+          "id": "handmade_0",
+          "label": "Start or edit TOC chapter",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        },
+        {
+          "id": "handmade_1",
+          "label": "Copy",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        },
+        {
+          "id": "handmade_2",
+          "label": "Translate",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        },
+        {
+          "id": "handmade_3",
+          "label": "Find in book",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        },
+        {
+          "id": "handmade_4",
+          "label": "Extend selection",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        },
+        {
+          "id": "handmade_5",
+          "label": "Read aloud with text-to-speech",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "handmade_6",
+          "label": "Wikipedia",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        },
+        {
+          "id": "handmade_7",
+          "label": "Text tools",
+          "source": "frontend/apps/reader/modules/readerhandmade.lua:383"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/note",
+      "preview": "note",
+      "destination": "Saved note",
+      "items": [
+        {
+          "id": "note_0",
+          "label": "Edit note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "note_1",
+          "label": "Highlight actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "note_2",
+          "label": "Delete note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "note_3",
+          "label": "Delete highlight",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/highlight",
+      "preview": "highlight",
+      "destination": "Saved highlight",
+      "items": [
+        {
+          "id": "highlight_0",
+          "label": "Edit note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "highlight_1",
+          "label": "Style",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "highlight_2",
+          "label": "Color",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "highlight_3",
+          "label": "Adjust selection",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "highlight_4",
+          "label": "More actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/savedMore",
+      "preview": "highlight",
+      "destination": "Highlight actions",
+      "items": [
+        {
+          "id": "savedMore_0",
+          "label": "Details",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedMore_1",
+          "label": "Text selection actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedMore_2",
+          "label": "Extend",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedMore_3",
+          "label": "Delete highlight",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/savedSelection",
+      "preview": "highlight",
+      "destination": "Selection actions",
+      "items": [
+        {
+          "id": "savedSelection_0",
+          "label": "Play narration from here",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "savedSelection_1",
+          "label": "Highlight",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedSelection_2",
+          "label": "Add note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedSelection_3",
+          "label": "Dictionary",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedSelection_4",
+          "label": "More actions",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "savedSelection_5",
+          "label": "Extend",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/boundaries",
+      "preview": "highlight",
+      "destination": "Adjust selection",
+      "items": [
+        {
+          "id": "boundaries_0",
+          "label": "Start earlier",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "boundaries_1",
+          "label": "Start later",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "boundaries_2",
+          "label": "End earlier",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "boundaries_3",
+          "label": "End later",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "boundaries_4",
+          "label": "Move by character (hold)",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/dictionary",
+      "preview": "text",
+      "destination": "shore",
+      "items": [
+        {
+          "id": "dictionary_0",
+          "label": "Highlight",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictionary_1",
+          "label": "Find in book",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictionary_2",
+          "label": "Play narration from here",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "dictionary_3",
+          "label": "More actions",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/dictMore",
+      "preview": "text",
+      "destination": "Dictionary actions",
+      "items": [
+        {
+          "id": "dictMore_0",
+          "label": "Translate",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_1",
+          "label": "Wikipedia",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_2",
+          "label": "Text selection",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_3",
+          "label": "Read aloud with text-to-speech",
+          "source": "forks/audiobook.koplugin/main.lua:216"
+        },
+        {
+          "id": "dictMore_4",
+          "label": "Results & dictionaries",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_5",
+          "label": "Find in definition",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_6",
+          "label": "First and last dictionaries (hold navigation arrows)",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_7",
+          "label": "Follow link (selected link)",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_8",
+          "label": "Registered dictionary actions",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_9",
+          "label": "Search dictionary",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_10",
+          "label": "Search with preset",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "dictMore_11",
+          "label": "Vocabulary builder action when registered",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/wiki",
+      "preview": "text",
+      "destination": "Wikipedia",
+      "items": [
+        {
+          "id": "wiki_0",
+          "label": "Full article",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "wiki_1",
+          "label": "Language",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "wiki_2",
+          "label": "Save as EPUB",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        },
+        {
+          "id": "wiki_3",
+          "label": "Search dictionary",
+          "source": "frontend/ui/widget/dictquicklookup.lua:713"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/translation",
+      "preview": "text",
+      "destination": "Translation",
+      "items": [
+        {
+          "id": "translation_0",
+          "label": "Source language",
+          "source": "frontend/ui/translator.lua"
+        },
+        {
+          "id": "translation_1",
+          "label": "Target language",
+          "source": "frontend/ui/translator.lua"
+        },
+        {
+          "id": "translation_2",
+          "label": "Translate",
+          "source": "frontend/ui/translator.lua"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/multi",
+      "preview": "multi",
+      "destination": "2 books selected",
+      "items": [
+        {
+          "id": "multi_0",
+          "label": "Add to collection",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "multi_1",
+          "label": "Reading status",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "multi_2",
+          "label": "View selected books",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "multi_3",
+          "label": "Selection & file options",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/collections",
+      "preview": "multi",
+      "destination": "Add to collection",
+      "items": [
+        {
+          "id": "collections_0",
+          "label": "Favorites",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "collections_1",
+          "label": "New collection…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "collections_2",
+          "label": "Add items to collections (bulk)",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "collections_3",
+          "label": "Remove from collection (single)",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "collections_4",
+          "label": "Favorites membership",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/status",
+      "preview": "multi",
+      "destination": "Reading status",
+      "items": [
+        {
+          "id": "status_0",
+          "label": "Reading",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "status_1",
+          "label": "On hold",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "status_2",
+          "label": "Finished",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/chosen",
+      "preview": "multi",
+      "destination": "Selected books",
+      "items": [
+        {
+          "id": "chosen_0",
+          "label": "Tides of Verdance",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "chosen_1",
+          "label": "Tides of Glass",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/bulkMore",
+      "preview": "multi",
+      "destination": "Selection & file options",
+      "items": [
+        {
+          "id": "bulkMore_0",
+          "label": "Select all files in folder",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkMore_1",
+          "label": "Deselect all",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkMore_2",
+          "label": "Highlights & bookmarks",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkMore_3",
+          "label": "Files & folders",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkMore_4",
+          "label": "Refresh book information",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkMore_5",
+          "label": "Reset document settings…",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkMore_6",
+          "label": "Exit selection",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/annotations",
+      "preview": "multi",
+      "destination": "Highlights & bookmarks",
+      "items": [
+        {
+          "id": "annotations_0",
+          "label": "Browse bookmarks",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "annotations_1",
+          "label": "Export highlights",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/bulkFiles",
+      "preview": "multi",
+      "destination": "Files & folders",
+      "items": [
+        {
+          "id": "bulkFiles_0",
+          "label": "Move…",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkFiles_1",
+          "label": "Copy…",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkFiles_2",
+          "label": "Folder shortcuts",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkFiles_3",
+          "label": "New folder",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "bulkFiles_4",
+          "label": "Delete selected files…",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/book",
+      "preview": "book",
+      "destination": "Tides of Verdance",
+      "items": [
+        {
+          "id": "book_0",
+          "label": "Open book",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "book_1",
+          "label": "Manage collections",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "book_2",
+          "label": "Book details",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "book_3",
+          "label": "Select books",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "book_4",
+          "label": "More actions",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/details",
+      "preview": "book",
+      "destination": "Book details",
+      "items": [
+        {
+          "id": "details_0",
+          "label": "Book information",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "details_1",
+          "label": "Cover",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "details_2",
+          "label": "Description",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/bookMore",
+      "preview": "book",
+      "destination": "Book actions",
+      "items": [
+        {
+          "id": "bookMore_0",
+          "label": "Reading status",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "bookMore_1",
+          "label": "Highlights & bookmarks",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "bookMore_2",
+          "label": "Files & folders",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "bookMore_3",
+          "label": "Cover & metadata",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/fileOne",
+      "preview": "book",
+      "destination": "File actions",
+      "items": [
+        {
+          "id": "fileOne_0",
+          "label": "Open with…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_1",
+          "label": "Rename…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_2",
+          "label": "Cut",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_3",
+          "label": "Copy",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_4",
+          "label": "Reset document settings…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_5",
+          "label": "Delete local book…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_6",
+          "label": "Paste (clipboard available)",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_7",
+          "label": "Convert (supported file)",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "fileOne_8",
+          "label": "Execute script (eligible file)",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/cover",
+      "preview": "book",
+      "destination": "Cover & metadata",
+      "items": [
+        {
+          "id": "cover_0",
+          "label": "Ignore cover",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "cover_1",
+          "label": "Ignore metadata",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "cover_2",
+          "label": "Refresh cached book information",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "cover_3",
+          "label": "Unignore cover",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "cover_4",
+          "label": "Unignore metadata",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/downloads",
+      "preview": "downloads",
+      "destination": "Tides of Ember",
+      "items": [
+        {
+          "id": "downloads_0",
+          "label": "Download book",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "downloads_1",
+          "label": "Book details",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/downloading",
+      "preview": "downloads",
+      "destination": "Tides of Ember",
+      "items": [
+        {
+          "id": "downloading_0",
+          "label": "Cancel download…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "downloading_1",
+          "label": "Book details",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/cancelJob",
+      "preview": "downloads",
+      "destination": "Cancel this download?",
+      "items": [
+        {
+          "id": "cancelJob_0",
+          "label": "Keep downloading",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "cancelJob_1",
+          "label": "Cancel download",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/cloudDetails",
+      "preview": "downloads",
+      "destination": "Book details",
+      "items": []
+    },
+    {
+      "host": "home",
+      "anchor": "context/more",
+      "preview": "more",
+      "destination": "More",
+      "items": [
+        {
+          "id": "more_0",
+          "label": "Select books",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "more_1",
+          "label": "Folder actions",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "more_2",
+          "label": "Screen settings",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "more_3",
+          "label": "Network settings",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "more_4",
+          "label": "Advanced screen settings",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/folders",
+      "preview": "more",
+      "destination": "Folder actions",
+      "items": [
+        {
+          "id": "folders_0",
+          "label": "New folder",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_1",
+          "label": "Folder shortcuts",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_2",
+          "label": "Add or remove shortcut",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_3",
+          "label": "Set as Home folder",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_4",
+          "label": "Go to Home folder",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_5",
+          "label": "Open random document",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_6",
+          "label": "Extract book information",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_7",
+          "label": "Select files",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_8",
+          "label": "Paste (clipboard available)",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_9",
+          "label": "Import files (platform-dependent)",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        },
+        {
+          "id": "folders_10",
+          "label": "Switch to SD card or internal storage (supported devices)",
+          "source": "frontend/apps/filemanager/filemanager.lua:537"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/sync",
+      "preview": "sync",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "sync_0",
+          "label": "Sync again",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "sync_1",
+          "label": "Current account sign-in required",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "sync_2",
+          "label": "Retry failed catalog refresh",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "sync_3",
+          "label": "Permission denied",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "sync_4",
+          "label": "Catalog refreshing",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        },
+        {
+          "id": "sync_5",
+          "label": "Offline cached catalog",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/transfer",
+      "preview": "transfer",
+      "destination": "Tides of Ember",
+      "items": [
+        {
+          "id": "transfer_0",
+          "label": "Cancel download…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "transfer_1",
+          "label": "Book details",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/signedout",
+      "preview": "signedout",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "signedout_0",
+          "label": "How to sign in",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/loginHelp",
+      "preview": "signedout",
+      "destination": "Sign in to Storyteller",
+      "items": []
+    },
+    {
+      "host": "home",
+      "anchor": "context/offline",
+      "preview": "offline",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "offline_0",
+          "label": "Sync now",
+          "source": "patches/kobo-bottom-panel.lua:20"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/sort",
+      "preview": "sort",
+      "destination": "Sort books",
+      "items": [
+        {
+          "id": "sort_0",
+          "label": "Last read",
+          "source": "patches/storyteller-home/StorytellerHome.lua:328"
+        },
+        {
+          "id": "sort_1",
+          "label": "Recently added",
+          "source": "patches/storyteller-home/StorytellerHome.lua:328"
+        },
+        {
+          "id": "sort_2",
+          "label": "Title A–Z",
+          "source": "patches/storyteller-home/StorytellerHome.lua:328"
+        },
+        {
+          "id": "sort_3",
+          "label": "Title Z–A",
+          "source": "patches/storyteller-home/StorytellerHome.lua:328"
+        },
+        {
+          "id": "sort_4",
+          "label": "Author A–Z",
+          "source": "patches/storyteller-home/StorytellerHome.lua:328"
+        },
+        {
+          "id": "sort_5",
+          "label": "Series order",
+          "source": "patches/storyteller-home/StorytellerHome.lua:328"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/extended",
+      "preview": "text",
+      "destination": "Extended selection",
+      "items": [
+        {
+          "id": "extended_0",
+          "label": "Highlight selected range",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "extended_1",
+          "label": "Add note",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        },
+        {
+          "id": "extended_2",
+          "label": "Exit select mode",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:92"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/plugin",
+      "preview": "plugin",
+      "destination": "Text tools",
+      "items": [
+        {
+          "id": "plugin_0",
+          "label": "Generate QR code",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:1480"
+        },
+        {
+          "id": "plugin_1",
+          "label": "View HTML",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:1480"
+        },
+        {
+          "id": "plugin_2",
+          "label": "Start TOC chapter",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:1480"
+        },
+        {
+          "id": "plugin_3",
+          "label": "Hyphenate",
+          "source": "frontend/apps/reader/modules/readerhighlight.lua:1480"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/clipboard",
+      "preview": "clipboard",
+      "destination": "File actions",
+      "items": [
+        {
+          "id": "clipboard_0",
+          "label": "Open with…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "clipboard_1",
+          "label": "Rename…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "clipboard_2",
+          "label": "Cut",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "clipboard_3",
+          "label": "Copy",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "clipboard_4",
+          "label": "Paste",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "clipboard_5",
+          "label": "Reset document settings…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        },
+        {
+          "id": "clipboard_6",
+          "label": "Delete local book…",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/syncfail",
+      "preview": "syncfail",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "syncfail_0",
+          "label": "Catalog refresh failed. The server could not be reached.",
+          "source": "patches/kobo-bottom-panel.lua:62"
+        },
+        {
+          "id": "syncfail_1",
+          "label": "Retry catalog sync",
+          "source": "patches/kobo-bottom-panel.lua:62"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/syncretry",
+      "preview": "syncretry",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "syncretry_0",
+          "label": "Catalog refresh failed. The saved catalog is available.",
+          "source": "patches/kobo-bottom-panel.lua:62"
+        },
+        {
+          "id": "syncretry_1",
+          "label": "Retry catalog sync",
+          "source": "patches/kobo-bottom-panel.lua:62"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/syncing",
+      "preview": "sync",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "syncing_0",
+          "label": "Refreshing catalog…",
+          "source": "patches/kobo-bottom-panel.lua:62"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/synced",
+      "preview": "sync",
+      "destination": "Storyteller sync",
+      "items": [
+        {
+          "id": "synced_0",
+          "label": "Catalog up to date.",
+          "source": "patches/kobo-bottom-panel.lua:62"
+        }
+      ]
+    },
+    {
+      "host": "reader",
+      "anchor": "context/ready",
+      "preview": "ready",
+      "destination": "Selected passage",
+      "items": [
+        {
+          "id": "ready_0",
+          "label": "Play narration from here",
+          "source": "forks/audiobook.koplugin/main.lua:246"
+        },
+        {
+          "id": "ready_1",
+          "label": "Highlight",
+          "source": "forks/audiobook.koplugin/main.lua:246"
+        },
+        {
+          "id": "ready_2",
+          "label": "Add note",
+          "source": "forks/audiobook.koplugin/main.lua:246"
+        },
+        {
+          "id": "ready_3",
+          "label": "Dictionary",
+          "source": "forks/audiobook.koplugin/main.lua:246"
+        },
+        {
+          "id": "ready_4",
+          "label": "More actions",
+          "source": "forks/audiobook.koplugin/main.lua:246"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Installed action labels and conditions are described in actions-map.md. Examples use sample data."
+  ]
+}

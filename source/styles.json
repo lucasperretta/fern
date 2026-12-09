@@ -1,0 +1,398 @@
+[
+  {
+    "id": "M1",
+    "name": "Paper fibers",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"140\" height=\"120\" patternUnits=\"userSpaceOnUse\"><path d=\"M131 31l2 1 M23 40l2 0 M64 92l3 0 M41 13l3 0 M32 36l3 0 M55 24l1 1 M53 112l2 -1 M24 0l4 1 M101 103l4 1 M139 106l4 -1 M1 3l4 0 M74 92l2 0 M98 53l3 1 M66 44l4 0 M71 85l4 0 M128 111l3 -1 M82 70l2 0 M85 42l3 0 M20 0l3 0 M25 103l2 0 M106 82l1 0 M119 10l4 -1 M27 75l2 0 M139 46l3 0 M123 105l2 0 M88 108l2 1 M5 53l2 1 M41 41l4 0 M3 58l4 1 M59 43l1 -1 M128 39l1 1 M77 59l2 0 M32 13l2 -1 M43 31l1 0 M136 115l1 0 M57 15l3 1 M22 10l2 0 M97 32l4 1 M130 35l3 1 M77 55l3 0 M54 14l4 0 M85 82l3 0 M139 118l3 0 M79 12l4 0 M68 71l1 0 M131 88l1 0 M62 112l1 0 M21 87l4 1 M62 97l4 1 M101 71l3 1 M22 50l1 -1 M18 76l1 0 M72 82l1 0 M107 88l2 1 M139 71l1 -1 M32 74l1 0 M129 91l4 -1 M98 95l2 -1 M53 61l2 0 M118 21l3 -1 M130 92l1 0 M17 99l3 1 M71 63l3 0 M87 97l2 1 M50 60l4 0 M25 59l1 -1 M53 7l2 1 M100 16l4 0 M113 104l3 0 M111 94l3 0 M34 100l2 1 M75 67l3 1 M30 48l2 -1 M105 43l2 -1 M43 33l3 -1 M101 8l2 0 M137 62l4 1 M86 90l1 0 M117 66l4 0 M78 49l1 1 M61 118l3 0 M20 112l1 0 M74 81l3 -1 M40 39l1 -1 M115 35l3 0 M91 65l2 0 M138 55l3 0 M86 62l1 -1 M107 118l1 1 M71 38l4 0 M27 118l2 -1 M15 103l3 0 M39 48l2 -1 M72 118l4 -1 M37 77l3 1 M104 47l1 1 M136 69l1 -1 M77 105l1 1 M137 101l3 -1 M21 67l4 0 M38 53l2 1 M97 95l4 0 M95 97l2 0 M82 87l1 1 M54 70l4 1 M26 115l4 0 M82 94l1 -1 M14 3l2 0 M1 75l4 -1 M2 118l1 0 M131 14l1 -1 M54 94l3 1 M13 49l4 -1 M38 9l3 -1 M126 37l3 -1 M89 56l3 0 M34 5l3 0 M49 23l3 0 M85 76l1 -1 M8 16l2 -1 M21 13l2 1 M108 16l1 0 M23 32l3 0 M18 4l4 0 M100 78l1 -1 M30 108l1 0 M123 43l2 1 M43 17l2 0 M88 99l2 1 M81 105l4 0 M44 2l2 0 M27 67l1 1 M115 10l2 0 M35 90l2 1 M61 81l4 0 M23 55l3 1 M16 84l2 -1 M3 111l4 -1 M2 52l1 -1 M10 109l4 1 M26 11l2 0 M112 44l1 0 M77 53l1 0 M132 18l4 -1 M139 8l3 -1 M67 113l3 -1 M55 110l3 0 M23 37l2 0 M2 43l2 -1 M95 43l3 1 M125 4l1 0 M70 92l3 -1 M16 77l2 1 M6 58l2 0 M82 5l2 1 M112 21l4 1 M67 25l4 -1 M66 27l4 -1 M4 30l2 -1 M38 10l3 0 M5 67l2 0 M91 90l2 0 M13 34l4 0 M73 66l2 1 M25 30l1 0 M75 102l3 0 M66 60l4 -1 M90 111l2 0 M44 19l4 1 M39 10l2 0 M124 46l4 0 M2 95l3 -1 M110 35l2 1 M115 62l3 -1 M87 116l2 1 M68 52l1 -1 M73 31l3 -1 M40 3l4 -1 M30 55l3 1 M79 40l3 1 M8 6l3 -1 M125 49l2 0 M91 5l4 -1 M63 13l2 0 M96 56l4 0 M93 77l4 0 M40 28l2 0 M79 59l3 -1 M35 9l3 1 M27 66l1 -1 M55 36l2 -1 M120 92l3 0 M86 25l2 0 M21 114l1 1 M91 47l1 1 M73 88l1 1 M56 10l2 1 M22 97l1 0 M94 96l3 1 M100 85l3 0 M44 69l2 -1 M60 40l2 -1 M126 97l2 0 M16 104l4 -1 M124 96l1 -1 M30 15l2 -1 M74 118l1 0 M64 16l1 1 M94 25l3 1 M105 66l1 0 M11 38l3 1 M92 75l2 -1 M117 4l4 0 M10 16l4 -1 M17 17l1 1 M4 38l1 1 M106 14l4 0 M78 61l1 -1 M86 91l3 0 M92 104l4 0 M63 2l1 0 M92 88l4 1 M129 6l2 0 M1 77l4 0 M48 4l1 0 M49 116l4 0 M77 51l2 -1 M68 105l3 0 M3 23l3 -1 M15 26l4 -1 M111 49l1 0 M85 10l2 -1 M86 27l2 0 M64 71l2 0 M33 19l2 1 M19 102l2 0 M136 45l4 -1 M19 37l2 -1 M48 89l3 1 M139 12l2 -1 M38 95l2 0 M56 0l2 0 M81 84l4 0 M75 39l2 1 M56 26l4 1\" fill=\"none\" stroke=\"#84817a\" stroke-width=\".38\" opacity=\".34\"/></pattern></defs><path fill=\"#f4f2ed\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Chalk paper",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"140\" height=\"120\" patternUnits=\"userSpaceOnUse\"><path d=\"M131 31l2 1 M23 40l2 0 M64 92l3 0 M41 13l3 0 M32 36l3 0 M55 24l1 1 M53 112l2 -1 M24 0l4 1 M101 103l4 1 M139 106l4 -1 M1 3l4 0 M74 92l2 0 M98 53l3 1 M66 44l4 0 M71 85l4 0 M128 111l3 -1 M82 70l2 0 M85 42l3 0 M20 0l3 0 M25 103l2 0 M106 82l1 0 M119 10l4 -1 M27 75l2 0 M139 46l3 0 M123 105l2 0 M88 108l2 1 M5 53l2 1 M41 41l4 0 M3 58l4 1 M59 43l1 -1 M128 39l1 1 M77 59l2 0 M32 13l2 -1 M43 31l1 0 M136 115l1 0 M57 15l3 1 M22 10l2 0 M97 32l4 1 M130 35l3 1 M77 55l3 0 M54 14l4 0 M85 82l3 0 M139 118l3 0 M79 12l4 0 M68 71l1 0 M131 88l1 0 M62 112l1 0 M21 87l4 1 M62 97l4 1 M101 71l3 1 M22 50l1 -1 M18 76l1 0 M72 82l1 0 M107 88l2 1 M139 71l1 -1 M32 74l1 0 M129 91l4 -1 M98 95l2 -1 M53 61l2 0 M118 21l3 -1 M130 92l1 0 M17 99l3 1 M71 63l3 0 M87 97l2 1 M50 60l4 0 M25 59l1 -1 M53 7l2 1 M100 16l4 0 M113 104l3 0 M111 94l3 0 M34 100l2 1 M75 67l3 1 M30 48l2 -1 M105 43l2 -1 M43 33l3 -1 M101 8l2 0 M137 62l4 1 M86 90l1 0 M117 66l4 0 M78 49l1 1 M61 118l3 0 M20 112l1 0 M74 81l3 -1 M40 39l1 -1 M115 35l3 0 M91 65l2 0 M138 55l3 0 M86 62l1 -1 M107 118l1 1 M71 38l4 0 M27 118l2 -1 M15 103l3 0 M39 48l2 -1 M72 118l4 -1 M37 77l3 1 M104 47l1 1 M136 69l1 -1 M77 105l1 1 M137 101l3 -1 M21 67l4 0 M38 53l2 1 M97 95l4 0 M95 97l2 0 M82 87l1 1 M54 70l4 1 M26 115l4 0 M82 94l1 -1 M14 3l2 0 M1 75l4 -1 M2 118l1 0 M131 14l1 -1 M54 94l3 1 M13 49l4 -1 M38 9l3 -1 M126 37l3 -1 M89 56l3 0 M34 5l3 0 M49 23l3 0 M85 76l1 -1 M8 16l2 -1 M21 13l2 1 M108 16l1 0 M23 32l3 0 M18 4l4 0 M100 78l1 -1 M30 108l1 0 M123 43l2 1 M43 17l2 0 M88 99l2 1 M81 105l4 0 M44 2l2 0 M27 67l1 1 M115 10l2 0 M35 90l2 1 M61 81l4 0 M23 55l3 1 M16 84l2 -1 M3 111l4 -1 M2 52l1 -1 M10 109l4 1 M26 11l2 0 M112 44l1 0 M77 53l1 0 M132 18l4 -1 M139 8l3 -1 M67 113l3 -1 M55 110l3 0 M23 37l2 0 M2 43l2 -1 M95 43l3 1 M125 4l1 0 M70 92l3 -1 M16 77l2 1 M6 58l2 0 M82 5l2 1 M112 21l4 1 M67 25l4 -1 M66 27l4 -1 M4 30l2 -1 M38 10l3 0 M5 67l2 0 M91 90l2 0 M13 34l4 0 M73 66l2 1 M25 30l1 0 M75 102l3 0 M66 60l4 -1 M90 111l2 0 M44 19l4 1 M39 10l2 0 M124 46l4 0 M2 95l3 -1 M110 35l2 1 M115 62l3 -1 M87 116l2 1 M68 52l1 -1 M73 31l3 -1 M40 3l4 -1 M30 55l3 1 M79 40l3 1 M8 6l3 -1 M125 49l2 0 M91 5l4 -1 M63 13l2 0 M96 56l4 0 M93 77l4 0 M40 28l2 0 M79 59l3 -1 M35 9l3 1 M27 66l1 -1 M55 36l2 -1 M120 92l3 0 M86 25l2 0 M21 114l1 1 M91 47l1 1 M73 88l1 1 M56 10l2 1 M22 97l1 0 M94 96l3 1 M100 85l3 0 M44 69l2 -1 M60 40l2 -1 M126 97l2 0 M16 104l4 -1 M124 96l1 -1 M30 15l2 -1 M74 118l1 0 M64 16l1 1 M94 25l3 1 M105 66l1 0 M11 38l3 1 M92 75l2 -1 M117 4l4 0 M10 16l4 -1 M17 17l1 1 M4 38l1 1 M106 14l4 0 M78 61l1 -1 M86 91l3 0 M92 104l4 0 M63 2l1 0 M92 88l4 1 M129 6l2 0 M1 77l4 0 M48 4l1 0 M49 116l4 0 M77 51l2 -1 M68 105l3 0 M3 23l3 -1 M15 26l4 -1 M111 49l1 0 M85 10l2 -1 M86 27l2 0 M64 71l2 0 M33 19l2 1 M19 102l2 0 M136 45l4 -1 M19 37l2 -1 M48 89l3 1 M139 12l2 -1 M38 95l2 0 M56 0l2 0 M81 84l4 0 M75 39l2 1 M56 26l4 1\" fill=\"none\" stroke=\"#84817a\" stroke-width=\".38\" opacity=\".34\"/></pattern></defs><path fill=\"#f4f2ed\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Cream pulp",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"140\" height=\"120\" patternUnits=\"userSpaceOnUse\"><path d=\"M131 31l2 1 M23 40l2 0 M64 92l3 0 M41 13l3 0 M32 36l3 0 M55 24l1 1 M53 112l2 -1 M24 0l4 1 M101 103l4 1 M139 106l4 -1 M1 3l4 0 M74 92l2 0 M98 53l3 1 M66 44l4 0 M71 85l4 0 M128 111l3 -1 M82 70l2 0 M85 42l3 0 M20 0l3 0 M25 103l2 0 M106 82l1 0 M119 10l4 -1 M27 75l2 0 M139 46l3 0 M123 105l2 0 M88 108l2 1 M5 53l2 1 M41 41l4 0 M3 58l4 1 M59 43l1 -1 M128 39l1 1 M77 59l2 0 M32 13l2 -1 M43 31l1 0 M136 115l1 0 M57 15l3 1 M22 10l2 0 M97 32l4 1 M130 35l3 1 M77 55l3 0 M54 14l4 0 M85 82l3 0 M139 118l3 0 M79 12l4 0 M68 71l1 0 M131 88l1 0 M62 112l1 0 M21 87l4 1 M62 97l4 1 M101 71l3 1 M22 50l1 -1 M18 76l1 0 M72 82l1 0 M107 88l2 1 M139 71l1 -1 M32 74l1 0 M129 91l4 -1 M98 95l2 -1 M53 61l2 0 M118 21l3 -1 M130 92l1 0 M17 99l3 1 M71 63l3 0 M87 97l2 1 M50 60l4 0 M25 59l1 -1 M53 7l2 1 M100 16l4 0 M113 104l3 0 M111 94l3 0 M34 100l2 1 M75 67l3 1 M30 48l2 -1 M105 43l2 -1 M43 33l3 -1 M101 8l2 0 M137 62l4 1 M86 90l1 0 M117 66l4 0 M78 49l1 1 M61 118l3 0 M20 112l1 0 M74 81l3 -1 M40 39l1 -1 M115 35l3 0 M91 65l2 0 M138 55l3 0 M86 62l1 -1 M107 118l1 1 M71 38l4 0 M27 118l2 -1 M15 103l3 0 M39 48l2 -1 M72 118l4 -1 M37 77l3 1 M104 47l1 1 M136 69l1 -1 M77 105l1 1 M137 101l3 -1 M21 67l4 0 M38 53l2 1 M97 95l4 0 M95 97l2 0 M82 87l1 1 M54 70l4 1 M26 115l4 0 M82 94l1 -1 M14 3l2 0 M1 75l4 -1 M2 118l1 0 M131 14l1 -1 M54 94l3 1 M13 49l4 -1 M38 9l3 -1 M126 37l3 -1 M89 56l3 0 M34 5l3 0 M49 23l3 0 M85 76l1 -1 M8 16l2 -1 M21 13l2 1 M108 16l1 0 M23 32l3 0 M18 4l4 0 M100 78l1 -1 M30 108l1 0 M123 43l2 1 M43 17l2 0 M88 99l2 1 M81 105l4 0 M44 2l2 0 M27 67l1 1 M115 10l2 0 M35 90l2 1 M61 81l4 0 M23 55l3 1 M16 84l2 -1 M3 111l4 -1 M2 52l1 -1 M10 109l4 1 M26 11l2 0 M112 44l1 0 M77 53l1 0 M132 18l4 -1 M139 8l3 -1 M67 113l3 -1 M55 110l3 0 M23 37l2 0 M2 43l2 -1 M95 43l3 1 M125 4l1 0 M70 92l3 -1 M16 77l2 1 M6 58l2 0 M82 5l2 1 M112 21l4 1 M67 25l4 -1 M66 27l4 -1 M4 30l2 -1 M38 10l3 0 M5 67l2 0 M91 90l2 0 M13 34l4 0 M73 66l2 1 M25 30l1 0 M75 102l3 0 M66 60l4 -1 M90 111l2 0 M44 19l4 1 M39 10l2 0 M124 46l4 0 M2 95l3 -1 M110 35l2 1 M115 62l3 -1 M87 116l2 1 M68 52l1 -1 M73 31l3 -1 M40 3l4 -1 M30 55l3 1 M79 40l3 1 M8 6l3 -1 M125 49l2 0 M91 5l4 -1 M63 13l2 0 M96 56l4 0 M93 77l4 0 M40 28l2 0 M79 59l3 -1 M35 9l3 1 M27 66l1 -1 M55 36l2 -1 M120 92l3 0 M86 25l2 0 M21 114l1 1 M91 47l1 1 M73 88l1 1 M56 10l2 1 M22 97l1 0 M94 96l3 1 M100 85l3 0 M44 69l2 -1 M60 40l2 -1 M126 97l2 0 M16 104l4 -1 M124 96l1 -1 M30 15l2 -1 M74 118l1 0 M64 16l1 1 M94 25l3 1 M105 66l1 0 M11 38l3 1 M92 75l2 -1 M117 4l4 0 M10 16l4 -1 M17 17l1 1 M4 38l1 1 M106 14l4 0 M78 61l1 -1 M86 91l3 0 M92 104l4 0 M63 2l1 0 M92 88l4 1 M129 6l2 0 M1 77l4 0 M48 4l1 0 M49 116l4 0 M77 51l2 -1 M68 105l3 0 M3 23l3 -1 M15 26l4 -1 M111 49l1 0 M85 10l2 -1 M86 27l2 0 M64 71l2 0 M33 19l2 1 M19 102l2 0 M136 45l4 -1 M19 37l2 -1 M48 89l3 1 M139 12l2 -1 M38 95l2 0 M56 0l2 0 M81 84l4 0 M75 39l2 1 M56 26l4 1\" fill=\"none\" stroke=\"#9f7659\" stroke-width=\".38\" opacity=\".34\"/></pattern></defs><path fill=\"#f2ede9\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Fine fibers",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"140\" height=\"120\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(0.68)\"><path d=\"M131 31l2 1 M23 40l2 0 M64 92l3 0 M41 13l3 0 M32 36l3 0 M55 24l1 1 M53 112l2 -1 M24 0l4 1 M101 103l4 1 M139 106l4 -1 M1 3l4 0 M74 92l2 0 M98 53l3 1 M66 44l4 0 M71 85l4 0 M128 111l3 -1 M82 70l2 0 M85 42l3 0 M20 0l3 0 M25 103l2 0 M106 82l1 0 M119 10l4 -1 M27 75l2 0 M139 46l3 0 M123 105l2 0 M88 108l2 1 M5 53l2 1 M41 41l4 0 M3 58l4 1 M59 43l1 -1 M128 39l1 1 M77 59l2 0 M32 13l2 -1 M43 31l1 0 M136 115l1 0 M57 15l3 1 M22 10l2 0 M97 32l4 1 M130 35l3 1 M77 55l3 0 M54 14l4 0 M85 82l3 0 M139 118l3 0 M79 12l4 0 M68 71l1 0 M131 88l1 0 M62 112l1 0 M21 87l4 1 M62 97l4 1 M101 71l3 1 M22 50l1 -1 M18 76l1 0 M72 82l1 0 M107 88l2 1 M139 71l1 -1 M32 74l1 0 M129 91l4 -1 M98 95l2 -1 M53 61l2 0 M118 21l3 -1 M130 92l1 0 M17 99l3 1 M71 63l3 0 M87 97l2 1 M50 60l4 0 M25 59l1 -1 M53 7l2 1 M100 16l4 0 M113 104l3 0 M111 94l3 0 M34 100l2 1 M75 67l3 1 M30 48l2 -1 M105 43l2 -1 M43 33l3 -1 M101 8l2 0 M137 62l4 1 M86 90l1 0 M117 66l4 0 M78 49l1 1 M61 118l3 0 M20 112l1 0 M74 81l3 -1 M40 39l1 -1 M115 35l3 0 M91 65l2 0 M138 55l3 0 M86 62l1 -1 M107 118l1 1 M71 38l4 0 M27 118l2 -1 M15 103l3 0 M39 48l2 -1 M72 118l4 -1 M37 77l3 1 M104 47l1 1 M136 69l1 -1 M77 105l1 1 M137 101l3 -1 M21 67l4 0 M38 53l2 1 M97 95l4 0 M95 97l2 0 M82 87l1 1 M54 70l4 1 M26 115l4 0 M82 94l1 -1 M14 3l2 0 M1 75l4 -1 M2 118l1 0 M131 14l1 -1 M54 94l3 1 M13 49l4 -1 M38 9l3 -1 M126 37l3 -1 M89 56l3 0 M34 5l3 0 M49 23l3 0 M85 76l1 -1 M8 16l2 -1 M21 13l2 1 M108 16l1 0 M23 32l3 0 M18 4l4 0 M100 78l1 -1 M30 108l1 0 M123 43l2 1 M43 17l2 0 M88 99l2 1 M81 105l4 0 M44 2l2 0 M27 67l1 1 M115 10l2 0 M35 90l2 1 M61 81l4 0 M23 55l3 1 M16 84l2 -1 M3 111l4 -1 M2 52l1 -1 M10 109l4 1 M26 11l2 0 M112 44l1 0 M77 53l1 0 M132 18l4 -1 M139 8l3 -1 M67 113l3 -1 M55 110l3 0 M23 37l2 0 M2 43l2 -1 M95 43l3 1 M125 4l1 0 M70 92l3 -1 M16 77l2 1 M6 58l2 0 M82 5l2 1 M112 21l4 1 M67 25l4 -1 M66 27l4 -1 M4 30l2 -1 M38 10l3 0 M5 67l2 0 M91 90l2 0 M13 34l4 0 M73 66l2 1 M25 30l1 0 M75 102l3 0 M66 60l4 -1 M90 111l2 0 M44 19l4 1 M39 10l2 0 M124 46l4 0 M2 95l3 -1 M110 35l2 1 M115 62l3 -1 M87 116l2 1 M68 52l1 -1 M73 31l3 -1 M40 3l4 -1 M30 55l3 1 M79 40l3 1 M8 6l3 -1 M125 49l2 0 M91 5l4 -1 M63 13l2 0 M96 56l4 0 M93 77l4 0 M40 28l2 0 M79 59l3 -1 M35 9l3 1 M27 66l1 -1 M55 36l2 -1 M120 92l3 0 M86 25l2 0 M21 114l1 1 M91 47l1 1 M73 88l1 1 M56 10l2 1 M22 97l1 0 M94 96l3 1 M100 85l3 0 M44 69l2 -1 M60 40l2 -1 M126 97l2 0 M16 104l4 -1 M124 96l1 -1 M30 15l2 -1 M74 118l1 0 M64 16l1 1 M94 25l3 1 M105 66l1 0 M11 38l3 1 M92 75l2 -1 M117 4l4 0 M10 16l4 -1 M17 17l1 1 M4 38l1 1 M106 14l4 0 M78 61l1 -1 M86 91l3 0 M92 104l4 0 M63 2l1 0 M92 88l4 1 M129 6l2 0 M1 77l4 0 M48 4l1 0 M49 116l4 0 M77 51l2 -1 M68 105l3 0 M3 23l3 -1 M15 26l4 -1 M111 49l1 0 M85 10l2 -1 M86 27l2 0 M64 71l2 0 M33 19l2 1 M19 102l2 0 M136 45l4 -1 M19 37l2 -1 M48 89l3 1 M139 12l2 -1 M38 95l2 0 M56 0l2 0 M81 84l4 0 M75 39l2 1 M56 26l4 1\" fill=\"none\" stroke=\"#84817a\" stroke-width=\".38\" opacity=\".34\"/></pattern></defs><path fill=\"#f4f2ed\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M2",
+    "name": "Dot matrix",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"14\" height=\"14\" patternUnits=\"userSpaceOnUse\"><circle cx=\"7\" cy=\"7\" r=\"1\" fill=\"#caccc9\"/></pattern></defs><path fill=\"#f7f8f5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Pin dots",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"14\" height=\"14\" patternUnits=\"userSpaceOnUse\"><circle cx=\"7\" cy=\"7\" r=\"1\" fill=\"#caccc9\"/></pattern></defs><path fill=\"#f7f8f5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Cool gray dots",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"14\" height=\"14\" patternUnits=\"userSpaceOnUse\"><circle cx=\"7\" cy=\"7\" r=\"1\" fill=\"#bfc5d0\"/></pattern></defs><path fill=\"#f2f3f5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Wide matrix",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"14\" height=\"14\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(1.45)\"><circle cx=\"7\" cy=\"7\" r=\"1\" fill=\"#caccc9\"/></pattern></defs><path fill=\"#f7f8f5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M3",
+    "name": "Contour map",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f5f7f4\" d=\"M0 0h320v380H0z\"/><path d=\"M-55 -20C 10 42 57 -63 119 -51S 184 16 249 -6S 293 -83 365 -80 M-55 5C 10 67 57 -38 119 -26S 184 41 249 19S 293 -58 365 -55 M-55 30C 10 92 57 -13 119 -1S 184 66 249 44S 293 -33 365 -30 M-55 55C 10 117 57 12 119 24S 184 91 249 69S 293 -8 365 -5 M-55 80C 10 142 57 37 119 49S 184 116 249 94S 293 17 365 20 M-55 105C 10 167 57 62 119 74S 184 141 249 119S 293 42 365 45 M-55 130C 10 192 57 87 119 99S 184 166 249 144S 293 67 365 70 M-55 155C 10 217 57 112 119 124S 184 191 249 169S 293 92 365 95 M-55 180C 10 242 57 137 119 149S 184 216 249 194S 293 117 365 120 M-55 205C 10 267 57 162 119 174S 184 241 249 219S 293 142 365 145 M-55 230C 10 292 57 187 119 199S 184 266 249 244S 293 167 365 170 M-55 255C 10 317 57 212 119 224S 184 291 249 269S 293 192 365 195 M-55 280C 10 342 57 237 119 249S 184 316 249 294S 293 217 365 220 M-55 305C 10 367 57 262 119 274S 184 341 249 319S 293 242 365 245\" fill=\"none\" stroke=\"#bfc6c0\" stroke-width=\"1.25\"/></svg>"
+      ],
+      [
+        "Cloud contours",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f5f7f4\" d=\"M0 0h320v380H0z\"/><path d=\"M-55 -20C 10 42 57 -63 119 -51S 184 16 249 -6S 293 -83 365 -80 M-55 5C 10 67 57 -38 119 -26S 184 41 249 19S 293 -58 365 -55 M-55 30C 10 92 57 -13 119 -1S 184 66 249 44S 293 -33 365 -30 M-55 55C 10 117 57 12 119 24S 184 91 249 69S 293 -8 365 -5 M-55 80C 10 142 57 37 119 49S 184 116 249 94S 293 17 365 20 M-55 105C 10 167 57 62 119 74S 184 141 249 119S 293 42 365 45 M-55 130C 10 192 57 87 119 99S 184 166 249 144S 293 67 365 70 M-55 155C 10 217 57 112 119 124S 184 191 249 169S 293 92 365 95 M-55 180C 10 242 57 137 119 149S 184 216 249 194S 293 117 365 120 M-55 205C 10 267 57 162 119 174S 184 241 249 219S 293 142 365 145 M-55 230C 10 292 57 187 119 199S 184 266 249 244S 293 167 365 170 M-55 255C 10 317 57 212 119 224S 184 291 249 269S 293 192 365 195 M-55 280C 10 342 57 237 119 249S 184 316 249 294S 293 217 365 220 M-55 305C 10 367 57 262 119 274S 184 341 249 319S 293 242 365 245\" fill=\"none\" stroke=\"#bfc6c0\" stroke-width=\"1.25\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Slate contours",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f1f2f4\" d=\"M0 0h320v380H0z\"/><path d=\"M-55 -20C 10 42 57 -63 119 -51S 184 16 249 -6S 293 -83 365 -80 M-55 5C 10 67 57 -38 119 -26S 184 41 249 19S 293 -58 365 -55 M-55 30C 10 92 57 -13 119 -1S 184 66 249 44S 293 -33 365 -30 M-55 55C 10 117 57 12 119 24S 184 91 249 69S 293 -8 365 -5 M-55 80C 10 142 57 37 119 49S 184 116 249 94S 293 17 365 20 M-55 105C 10 167 57 62 119 74S 184 141 249 119S 293 42 365 45 M-55 130C 10 192 57 87 119 99S 184 166 249 144S 293 67 365 70 M-55 155C 10 217 57 112 119 124S 184 191 249 169S 293 92 365 95 M-55 180C 10 242 57 137 119 149S 184 216 249 194S 293 117 365 120 M-55 205C 10 267 57 162 119 174S 184 241 249 219S 293 142 365 145 M-55 230C 10 292 57 187 119 199S 184 266 249 244S 293 167 365 170 M-55 255C 10 317 57 212 119 224S 184 291 249 269S 293 192 365 195 M-55 280C 10 342 57 237 119 249S 184 316 249 294S 293 217 365 220 M-55 305C 10 367 57 262 119 274S 184 341 249 319S 293 242 365 245\" fill=\"none\" stroke=\"#b6bec9\" stroke-width=\"1.25\"/></svg>"
+      ],
+      [
+        "Sweeping lines",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f5f7f4\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(-24 -18) scale(1.12)\"><path d=\"M-55 -20C 10 42 57 -63 119 -51S 184 16 249 -6S 293 -83 365 -80 M-55 5C 10 67 57 -38 119 -26S 184 41 249 19S 293 -58 365 -55 M-55 30C 10 92 57 -13 119 -1S 184 66 249 44S 293 -33 365 -30 M-55 55C 10 117 57 12 119 24S 184 91 249 69S 293 -8 365 -5 M-55 80C 10 142 57 37 119 49S 184 116 249 94S 293 17 365 20 M-55 105C 10 167 57 62 119 74S 184 141 249 119S 293 42 365 45 M-55 130C 10 192 57 87 119 99S 184 166 249 144S 293 67 365 70 M-55 155C 10 217 57 112 119 124S 184 191 249 169S 293 92 365 95 M-55 180C 10 242 57 137 119 149S 184 216 249 194S 293 117 365 120 M-55 205C 10 267 57 162 119 174S 184 241 249 219S 293 142 365 145 M-55 230C 10 292 57 187 119 199S 184 266 249 244S 293 167 365 170 M-55 255C 10 317 57 212 119 224S 184 291 249 269S 293 192 365 195 M-55 280C 10 342 57 237 119 249S 184 316 249 294S 293 217 365 220 M-55 305C 10 367 57 262 119 274S 184 341 249 319S 293 242 365 245\" fill=\"none\" stroke=\"#bfc6c0\" stroke-width=\"1.25\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M4",
+    "name": "Woven linen",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"13\" height=\"13\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(33)\"><path d=\"M0 0h13M0 0v13\" stroke=\"#d4d1cd\" stroke-width=\"1.5\"/><path d=\"M0 7h13M7 0v13\" stroke=\"#e0deda\" stroke-width=\".45\"/></pattern></defs><path fill=\"#f6f4f0\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Soft linen",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"13\" height=\"13\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(33)\"><path d=\"M0 0h13M0 0v13\" stroke=\"#d4d1cd\" stroke-width=\"1.5\"/><path d=\"M0 7h13M7 0v13\" stroke=\"#e0deda\" stroke-width=\".45\"/></pattern></defs><path fill=\"#f6f4f0\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Natural linen",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"13\" height=\"13\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(33)\"><path d=\"M0 0h13M0 0v13\" stroke=\"#dbcfc0\" stroke-width=\"1.5\"/><path d=\"M0 7h13M7 0v13\" stroke=\"#e4dbd0\" stroke-width=\".45\"/></pattern></defs><path fill=\"#f4f1ec\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Open weave",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"13\" height=\"13\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(33) scale(1.35)\"><path d=\"M0 0h13M0 0v13\" stroke=\"#d4d1cd\" stroke-width=\"1.5\"/><path d=\"M0 7h13M7 0v13\" stroke=\"#e0deda\" stroke-width=\".45\"/></pattern></defs><path fill=\"#f6f4f0\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M5",
+    "name": "Notebook",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f7f7f7\" d=\"M0 0h320v380H0z\"/><path d=\"M0 24h320 M0 48h320 M0 72h320 M0 96h320 M0 120h320 M0 144h320 M0 168h320 M0 192h320 M0 216h320 M0 240h320 M0 264h320 M0 288h320 M0 312h320 M0 336h320 M0 360h320 M27 0v380\" fill=\"none\" stroke=\"#c8cbce\" stroke-width=\"1\"/></svg>"
+      ],
+      [
+        "Faint rules",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f7f7f7\" d=\"M0 0h320v380H0z\"/><path d=\"M0 24h320 M0 48h320 M0 72h320 M0 96h320 M0 120h320 M0 144h320 M0 168h320 M0 192h320 M0 216h320 M0 240h320 M0 264h320 M0 288h320 M0 312h320 M0 336h320 M0 360h320 M27 0v380\" fill=\"none\" stroke=\"#c8cbce\" stroke-width=\"1\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Blue-gray rules",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f2f3f6\" d=\"M0 0h320v380H0z\"/><path d=\"M0 24h320 M0 48h320 M0 72h320 M0 96h320 M0 120h320 M0 144h320 M0 168h320 M0 192h320 M0 216h320 M0 240h320 M0 264h320 M0 288h320 M0 312h320 M0 336h320 M0 360h320 M27 0v380\" fill=\"none\" stroke=\"#c0c5d0\" stroke-width=\"1\"/></svg>"
+      ],
+      [
+        "Wide ruled",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f7f7f7\" d=\"M0 0h320v380H0z\"/><path d=\"M0 32h320 M0 64h320 M0 96h320 M0 128h320 M0 160h320 M0 192h320 M0 224h320 M0 256h320 M0 288h320 M0 320h320 M0 352h320 M0 384h320 M0 416h320 M0 448h320 M0 480h320 M27 0v380\" fill=\"none\" stroke=\"#c8cbce\" stroke-width=\"1\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M6",
+    "name": "Scallop print",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"58\" height=\"30\" patternUnits=\"userSpaceOnUse\"><path d=\"M-29 30Q0 1 29 30Q58 1 87 30M-58 15Q-29 -14 0 15Q29 -14 58 15Q87 -14 116 15\" fill=\"none\" stroke=\"#c4c3bd\" stroke-width=\"1.15\"/></pattern></defs><path fill=\"#f6f5f0\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Faded arches",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"58\" height=\"30\" patternUnits=\"userSpaceOnUse\"><path d=\"M-29 30Q0 1 29 30Q58 1 87 30M-58 15Q-29 -14 0 15Q29 -14 58 15Q87 -14 116 15\" fill=\"none\" stroke=\"#c4c3bd\" stroke-width=\"1.15\"/></pattern></defs><path fill=\"#f6f5f0\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Warm stone",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"58\" height=\"30\" patternUnits=\"userSpaceOnUse\"><path d=\"M-29 30Q0 1 29 30Q58 1 87 30M-58 15Q-29 -14 0 15Q29 -14 58 15Q87 -14 116 15\" fill=\"none\" stroke=\"#d0c0ab\" stroke-width=\"1.15\"/></pattern></defs><path fill=\"#f4f1ec\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Large scallops",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"58\" height=\"30\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(1.3)\"><path d=\"M-29 30Q0 1 29 30Q58 1 87 30M-58 15Q-29 -14 0 15Q29 -14 58 15Q87 -14 116 15\" fill=\"none\" stroke=\"#c4c3bd\" stroke-width=\"1.15\"/></pattern></defs><path fill=\"#f6f5f0\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M7",
+    "name": "Silver wash",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f8f8f8\" d=\"M0 0h320v380H0z\"/><defs><linearGradient id=\"TILE\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#f8f8f8\"/><stop offset=\".52\" stop-color=\"#f0f1f1\"/><stop offset=\"1\" stop-color=\"#dfe3e4\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".21\" d=\"M0 190L320 92V0H0z\"/></svg>"
+      ],
+      [
+        "Pale silver",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f8f8f8\" d=\"M0 0h320v380H0z\"/><defs><linearGradient id=\"TILE\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#f8f8f8\"/><stop offset=\".52\" stop-color=\"#f0f1f1\"/><stop offset=\"1\" stop-color=\"#dfe3e4\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".21\" d=\"M0 190L320 92V0H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Cool pewter",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f3f4f6\" d=\"M0 0h320v380H0z\"/><defs><linearGradient id=\"TILE\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#f3f4f6\"/><stop offset=\".52\" stop-color=\"#ebedf0\"/><stop offset=\"1\" stop-color=\"#dadde3\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".21\" d=\"M0 190L320 92V0H0z\"/></svg>"
+      ],
+      [
+        "High silver wash",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f8f8f8\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(0 -32) scale(1.15)\"><defs><linearGradient id=\"TILE\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#f8f8f8\"/><stop offset=\".52\" stop-color=\"#f0f1f1\"/><stop offset=\"1\" stop-color=\"#dfe3e4\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".21\" d=\"M0 190L320 92V0H0z\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M8",
+    "name": "Ink shoreline",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6f7f7\" d=\"M0 0h320v380H0z\"/><path d=\"M320 167v213H0V276C37 262 60 311 102 290c43-21 32-55 83-51c40 2 64-46 135-72Z\" fill=\"#e4e7e8\"/><path d=\"M320 216v164H0v-60c39-25 72 3 124-17c35-13 45-48 76-45c52 6 74-40 120-42Z\" fill=\"#d9dddf\"/><path d=\"M320 254v126H0v-25c42-20 76-10 140-33c36-13 47-37 85-35c39 2 57-30 95-33Z\" fill=\"#d0d6d8\"/></svg>"
+      ],
+      [
+        "Mist shoreline",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6f7f7\" d=\"M0 0h320v380H0z\"/><path d=\"M320 167v213H0V276C37 262 60 311 102 290c43-21 32-55 83-51c40 2 64-46 135-72Z\" fill=\"#e4e7e8\"/><path d=\"M320 216v164H0v-60c39-25 72 3 124-17c35-13 45-48 76-45c52 6 74-40 120-42Z\" fill=\"#d9dddf\"/><path d=\"M320 254v126H0v-25c42-20 76-10 140-33c36-13 47-37 85-35c39 2 57-30 95-33Z\" fill=\"#d0d6d8\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Blue-gray ink",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f2f3f5\" d=\"M0 0h320v380H0z\"/><path d=\"M320 167v213H0V276C37 262 60 311 102 290c43-21 32-55 83-51c40 2 64-46 135-72Z\" fill=\"#dfe2e7\"/><path d=\"M320 216v164H0v-60c39-25 72 3 124-17c35-13 45-48 76-45c52 6 74-40 120-42Z\" fill=\"#d3d7df\"/><path d=\"M320 254v126H0v-25c42-20 76-10 140-33c36-13 47-37 85-35c39 2 57-30 95-33Z\" fill=\"#cacfd8\"/></svg>"
+      ],
+      [
+        "Higher tide",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6f7f7\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(0 -65) scale(1.18)\"><path d=\"M320 167v213H0V276C37 262 60 311 102 290c43-21 32-55 83-51c40 2 64-46 135-72Z\" fill=\"#e4e7e8\"/><path d=\"M320 216v164H0v-60c39-25 72 3 124-17c35-13 45-48 76-45c52 6 74-40 120-42Z\" fill=\"#d9dddf\"/><path d=\"M320 254v126H0v-25c42-20 76-10 140-33c36-13 47-37 85-35c39 2 57-30 95-33Z\" fill=\"#d0d6d8\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "M9",
+    "name": "Cross grid",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"28\" height=\"28\" patternUnits=\"userSpaceOnUse\"><path d=\"M14 10v8m-4-4h8\" fill=\"none\" stroke=\"#c4c6c5\" stroke-width=\"1.2\"/></pattern></defs><path fill=\"#f4f5f3\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Faint crosses",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"28\" height=\"28\" patternUnits=\"userSpaceOnUse\"><path d=\"M14 10v8m-4-4h8\" fill=\"none\" stroke=\"#c4c6c5\" stroke-width=\"1.2\"/></pattern></defs><path fill=\"#f4f5f3\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Cool gray crosses",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"28\" height=\"28\" patternUnits=\"userSpaceOnUse\"><path d=\"M14 10v8m-4-4h8\" fill=\"none\" stroke=\"#b9bfcb\" stroke-width=\"1.2\"/></pattern></defs><path fill=\"#eff0f3\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Wide cross grid",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"28\" height=\"28\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(1.5)\"><path d=\"M14 10v8m-4-4h8\" fill=\"none\" stroke=\"#c4c6c5\" stroke-width=\"1.2\"/></pattern></defs><path fill=\"#f4f5f3\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C1",
+    "name": "Sea glass",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6f0e6\" d=\"M0 0h320v380H0z\"/><path fill=\"#dcebea\" d=\"M0 153c62 31 98 6 163-8c50-11 107-21 157 10v225H0Z\"/><path fill=\"#d6e4ed\" d=\"M0 239c70 25 113-19 174-25c49-5 104 16 146 1v165H0Z\"/><path fill=\"#e4dfeb\" d=\"M0 327c53-7 93-31 155-25c52 5 109 26 165 3v75H0Z\"/><path fill=\"#f0e7e2\" d=\"M0 66C113 28 218 123 320 60V0H0Z\"/></svg>"
+      ],
+      [
+        "Sea mist",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6f0e6\" d=\"M0 0h320v380H0z\"/><path fill=\"#dcebea\" d=\"M0 153c62 31 98 6 163-8c50-11 107-21 157 10v225H0Z\"/><path fill=\"#d6e4ed\" d=\"M0 239c70 25 113-19 174-25c49-5 104 16 146 1v165H0Z\"/><path fill=\"#e4dfeb\" d=\"M0 327c53-7 93-31 155-25c52 5 109 26 165 3v75H0Z\"/><path fill=\"#f0e7e2\" d=\"M0 66C113 28 218 123 320 60V0H0Z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Periwinkle tide",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f0f6e6\" d=\"M0 0h320v380H0z\"/><path fill=\"#dce1eb\" d=\"M0 153c62 31 98 6 163-8c50-11 107-21 157 10v225H0Z\"/><path fill=\"#d9d7ec\" d=\"M0 239c70 25 113-19 174-25c49-5 104 16 146 1v165H0Z\"/><path fill=\"#ebdfe9\" d=\"M0 327c53-7 93-31 155-25c52 5 109 26 165 3v75H0Z\"/><path fill=\"#eef0e2\" d=\"M0 66C113 28 218 123 320 60V0H0Z\"/></svg>"
+      ],
+      [
+        "Higher tide",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6f0e6\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(0 -32) scale(1.14)\"><path fill=\"#dcebea\" d=\"M0 153c62 31 98 6 163-8c50-11 107-21 157 10v225H0Z\"/><path fill=\"#d6e4ed\" d=\"M0 239c70 25 113-19 174-25c49-5 104 16 146 1v165H0Z\"/><path fill=\"#e4dfeb\" d=\"M0 327c53-7 93-31 155-25c52 5 109 26 165 3v75H0Z\"/><path fill=\"#f0e7e2\" d=\"M0 66C113 28 218 123 320 60V0H0Z\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C2",
+    "name": "Desert dusk",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6ecdb\" d=\"M0 0h320v380H0z\"/><path fill=\"#f1dfca\" d=\"M0 257c84 2 133-123 220-108c37 7 66 25 100 26v205H0Z\"/><path fill=\"#edcec0\" d=\"M0 304c90-8 146-112 232-90c44 11 60 6 88 0v166H0Z\"/><path fill=\"#d7bbb4\" d=\"M0 349c83-26 138-93 204-77c53 13 81 28 116 14v94H0Z\"/><circle cx=\"243\" cy=\"91\" r=\"28\" fill=\"#e8c2a1\"/></svg>"
+      ],
+      [
+        "Pale sand",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6ecdb\" d=\"M0 0h320v380H0z\"/><path fill=\"#f1dfca\" d=\"M0 257c84 2 133-123 220-108c37 7 66 25 100 26v205H0Z\"/><path fill=\"#edcec0\" d=\"M0 304c90-8 146-112 232-90c44 11 60 6 88 0v166H0Z\"/><path fill=\"#d7bbb4\" d=\"M0 349c83-26 138-93 204-77c53 13 81 28 116 14v94H0Z\"/><circle cx=\"243\" cy=\"91\" r=\"28\" fill=\"#e8c2a1\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Rose dunes",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f3e2de\" d=\"M0 0h320v380H0z\"/><path fill=\"#edd1ce\" d=\"M0 257c84 2 133-123 220-108c37 7 66 25 100 26v205H0Z\"/><path fill=\"#eac3c8\" d=\"M0 304c90-8 146-112 232-90c44 11 60 6 88 0v166H0Z\"/><path fill=\"#d6b5bd\" d=\"M0 349c83-26 138-93 204-77c53 13 81 28 116 14v94H0Z\"/><circle cx=\"243\" cy=\"91\" r=\"28\" fill=\"#e0aba9\"/></svg>"
+      ],
+      [
+        "Closer dunes",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f6ecdb\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(-68 -16) scale(1.25)\"><path fill=\"#f1dfca\" d=\"M0 257c84 2 133-123 220-108c37 7 66 25 100 26v205H0Z\"/><path fill=\"#edcec0\" d=\"M0 304c90-8 146-112 232-90c44 11 60 6 88 0v166H0Z\"/><path fill=\"#d7bbb4\" d=\"M0 349c83-26 138-93 204-77c53 13 81 28 116 14v94H0Z\"/><circle cx=\"243\" cy=\"91\" r=\"28\" fill=\"#e8c2a1\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C3",
+    "name": "Terrazzo",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"154\" height=\"124\" patternUnits=\"userSpaceOnUse\"><path d=\"M7 111l2 3l-3 2l-2 -2z\" fill=\"#d3a896\"/><path d=\"M98 97l2 4l-4 2l-2 -2z\" fill=\"#bbcbb4\"/><path d=\"M76 96l3 3l-3 3l-3 -3z\" fill=\"#d7bc92\"/><path d=\"M126 42l4 4l-4 4l-4 -4z\" fill=\"#b2bfc8\"/><path d=\"M98 82l5 4l-4 5l-5 -5z\" fill=\"#c4b8cc\"/><path d=\"M123 91l4 4l-4 4l-4 -4z\" fill=\"#d3a896\"/><path d=\"M57 16l1 5l-5 1l-1 -1z\" fill=\"#bbcbb4\"/><path d=\"M54 105l5 4l-4 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M99 54l5 3l-3 5l-5 -5z\" fill=\"#b2bfc8\"/><path d=\"M88 114l4 2l-2 4l-4 -4z\" fill=\"#c4b8cc\"/><path d=\"M16 69l3 3l-3 3l-3 -3z\" fill=\"#d3a896\"/><path d=\"M37 31l3 5l-5 3l-3 -3z\" fill=\"#bbcbb4\"/><path d=\"M49 21l5 2l-2 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M78 53l1 4l-4 1l-1 -1z\" fill=\"#b2bfc8\"/><path d=\"M36 60l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M80 112l3 2l-2 3l-3 -3z\" fill=\"#d3a896\"/><path d=\"M58 56l4 2l-2 4l-4 -4z\" fill=\"#bbcbb4\"/><path d=\"M145 113l5 4l-4 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M131 9l1 2l-2 1l-1 -1z\" fill=\"#b2bfc8\"/><path d=\"M139 57l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M132 63l1 2l-2 1l-1 -1z\" fill=\"#d3a896\"/><path d=\"M9 15l2 5l-5 2l-2 -2z\" fill=\"#bbcbb4\"/><path d=\"M126 18l3 2l-2 3l-3 -3z\" fill=\"#d7bc92\"/><path d=\"M137 38l2 3l-3 2l-2 -2z\" fill=\"#b2bfc8\"/><path d=\"M2 47l3 2l-2 3l-3 -3z\" fill=\"#c4b8cc\"/><path d=\"M110 12l2 5l-5 2l-2 -2z\" fill=\"#d3a896\"/><path d=\"M100 84l5 5l-5 5l-5 -5z\" fill=\"#bbcbb4\"/><path d=\"M64 54l1 5l-5 1l-1 -1z\" fill=\"#d7bc92\"/><path d=\"M35 26l2 5l-5 2l-2 -2z\" fill=\"#b2bfc8\"/><path d=\"M87 29l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M109 25l4 4l-4 4l-4 -4z\" fill=\"#d3a896\"/><path d=\"M80 21l3 5l-5 3l-3 -3z\" fill=\"#bbcbb4\"/><path d=\"M106 89l2 4l-4 2l-2 -2z\" fill=\"#d7bc92\"/><path d=\"M95 89l3 5l-5 3l-3 -3z\" fill=\"#b2bfc8\"/></pattern></defs><path fill=\"#f6f2ea\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Powder chips",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"154\" height=\"124\" patternUnits=\"userSpaceOnUse\"><path d=\"M7 111l2 3l-3 2l-2 -2z\" fill=\"#d3a896\"/><path d=\"M98 97l2 4l-4 2l-2 -2z\" fill=\"#bbcbb4\"/><path d=\"M76 96l3 3l-3 3l-3 -3z\" fill=\"#d7bc92\"/><path d=\"M126 42l4 4l-4 4l-4 -4z\" fill=\"#b2bfc8\"/><path d=\"M98 82l5 4l-4 5l-5 -5z\" fill=\"#c4b8cc\"/><path d=\"M123 91l4 4l-4 4l-4 -4z\" fill=\"#d3a896\"/><path d=\"M57 16l1 5l-5 1l-1 -1z\" fill=\"#bbcbb4\"/><path d=\"M54 105l5 4l-4 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M99 54l5 3l-3 5l-5 -5z\" fill=\"#b2bfc8\"/><path d=\"M88 114l4 2l-2 4l-4 -4z\" fill=\"#c4b8cc\"/><path d=\"M16 69l3 3l-3 3l-3 -3z\" fill=\"#d3a896\"/><path d=\"M37 31l3 5l-5 3l-3 -3z\" fill=\"#bbcbb4\"/><path d=\"M49 21l5 2l-2 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M78 53l1 4l-4 1l-1 -1z\" fill=\"#b2bfc8\"/><path d=\"M36 60l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M80 112l3 2l-2 3l-3 -3z\" fill=\"#d3a896\"/><path d=\"M58 56l4 2l-2 4l-4 -4z\" fill=\"#bbcbb4\"/><path d=\"M145 113l5 4l-4 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M131 9l1 2l-2 1l-1 -1z\" fill=\"#b2bfc8\"/><path d=\"M139 57l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M132 63l1 2l-2 1l-1 -1z\" fill=\"#d3a896\"/><path d=\"M9 15l2 5l-5 2l-2 -2z\" fill=\"#bbcbb4\"/><path d=\"M126 18l3 2l-2 3l-3 -3z\" fill=\"#d7bc92\"/><path d=\"M137 38l2 3l-3 2l-2 -2z\" fill=\"#b2bfc8\"/><path d=\"M2 47l3 2l-2 3l-3 -3z\" fill=\"#c4b8cc\"/><path d=\"M110 12l2 5l-5 2l-2 -2z\" fill=\"#d3a896\"/><path d=\"M100 84l5 5l-5 5l-5 -5z\" fill=\"#bbcbb4\"/><path d=\"M64 54l1 5l-5 1l-1 -1z\" fill=\"#d7bc92\"/><path d=\"M35 26l2 5l-5 2l-2 -2z\" fill=\"#b2bfc8\"/><path d=\"M87 29l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M109 25l4 4l-4 4l-4 -4z\" fill=\"#d3a896\"/><path d=\"M80 21l3 5l-5 3l-3 -3z\" fill=\"#bbcbb4\"/><path d=\"M106 89l2 4l-4 2l-2 -2z\" fill=\"#d7bc92\"/><path d=\"M95 89l3 5l-5 3l-3 -3z\" fill=\"#b2bfc8\"/></pattern></defs><path fill=\"#f6f2ea\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Coral and sage",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"154\" height=\"124\" patternUnits=\"userSpaceOnUse\"><path d=\"M7 111l2 3l-3 2l-2 -2z\" fill=\"#d198a0\"/><path d=\"M98 97l2 4l-4 2l-2 -2z\" fill=\"#c5cab5\"/><path d=\"M76 96l3 3l-3 3l-3 -3z\" fill=\"#d59f94\"/><path d=\"M126 42l4 4l-4 4l-4 -4z\" fill=\"#b3c7c7\"/><path d=\"M98 82l5 4l-4 5l-5 -5z\" fill=\"#bcb9cb\"/><path d=\"M123 91l4 4l-4 4l-4 -4z\" fill=\"#d198a0\"/><path d=\"M57 16l1 5l-5 1l-1 -1z\" fill=\"#c5cab5\"/><path d=\"M54 105l5 4l-4 5l-5 -5z\" fill=\"#d59f94\"/><path d=\"M99 54l5 3l-3 5l-5 -5z\" fill=\"#b3c7c7\"/><path d=\"M88 114l4 2l-2 4l-4 -4z\" fill=\"#bcb9cb\"/><path d=\"M16 69l3 3l-3 3l-3 -3z\" fill=\"#d198a0\"/><path d=\"M37 31l3 5l-5 3l-3 -3z\" fill=\"#c5cab5\"/><path d=\"M49 21l5 2l-2 5l-5 -5z\" fill=\"#d59f94\"/><path d=\"M78 53l1 4l-4 1l-1 -1z\" fill=\"#b3c7c7\"/><path d=\"M36 60l1 2l-2 1l-1 -1z\" fill=\"#bcb9cb\"/><path d=\"M80 112l3 2l-2 3l-3 -3z\" fill=\"#d198a0\"/><path d=\"M58 56l4 2l-2 4l-4 -4z\" fill=\"#c5cab5\"/><path d=\"M145 113l5 4l-4 5l-5 -5z\" fill=\"#d59f94\"/><path d=\"M131 9l1 2l-2 1l-1 -1z\" fill=\"#b3c7c7\"/><path d=\"M139 57l1 2l-2 1l-1 -1z\" fill=\"#bcb9cb\"/><path d=\"M132 63l1 2l-2 1l-1 -1z\" fill=\"#d198a0\"/><path d=\"M9 15l2 5l-5 2l-2 -2z\" fill=\"#c5cab5\"/><path d=\"M126 18l3 2l-2 3l-3 -3z\" fill=\"#d59f94\"/><path d=\"M137 38l2 3l-3 2l-2 -2z\" fill=\"#b3c7c7\"/><path d=\"M2 47l3 2l-2 3l-3 -3z\" fill=\"#bcb9cb\"/><path d=\"M110 12l2 5l-5 2l-2 -2z\" fill=\"#d198a0\"/><path d=\"M100 84l5 5l-5 5l-5 -5z\" fill=\"#c5cab5\"/><path d=\"M64 54l1 5l-5 1l-1 -1z\" fill=\"#d59f94\"/><path d=\"M35 26l2 5l-5 2l-2 -2z\" fill=\"#b3c7c7\"/><path d=\"M87 29l1 2l-2 1l-1 -1z\" fill=\"#bcb9cb\"/><path d=\"M109 25l4 4l-4 4l-4 -4z\" fill=\"#d198a0\"/><path d=\"M80 21l3 5l-5 3l-3 -3z\" fill=\"#c5cab5\"/><path d=\"M106 89l2 4l-4 2l-2 -2z\" fill=\"#d59f94\"/><path d=\"M95 89l3 5l-5 3l-3 -3z\" fill=\"#b3c7c7\"/></pattern></defs><path fill=\"#f6edea\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Large chips",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"154\" height=\"124\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(1.48)\"><path d=\"M7 111l2 3l-3 2l-2 -2z\" fill=\"#d3a896\"/><path d=\"M98 97l2 4l-4 2l-2 -2z\" fill=\"#bbcbb4\"/><path d=\"M76 96l3 3l-3 3l-3 -3z\" fill=\"#d7bc92\"/><path d=\"M126 42l4 4l-4 4l-4 -4z\" fill=\"#b2bfc8\"/><path d=\"M98 82l5 4l-4 5l-5 -5z\" fill=\"#c4b8cc\"/><path d=\"M123 91l4 4l-4 4l-4 -4z\" fill=\"#d3a896\"/><path d=\"M57 16l1 5l-5 1l-1 -1z\" fill=\"#bbcbb4\"/><path d=\"M54 105l5 4l-4 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M99 54l5 3l-3 5l-5 -5z\" fill=\"#b2bfc8\"/><path d=\"M88 114l4 2l-2 4l-4 -4z\" fill=\"#c4b8cc\"/><path d=\"M16 69l3 3l-3 3l-3 -3z\" fill=\"#d3a896\"/><path d=\"M37 31l3 5l-5 3l-3 -3z\" fill=\"#bbcbb4\"/><path d=\"M49 21l5 2l-2 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M78 53l1 4l-4 1l-1 -1z\" fill=\"#b2bfc8\"/><path d=\"M36 60l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M80 112l3 2l-2 3l-3 -3z\" fill=\"#d3a896\"/><path d=\"M58 56l4 2l-2 4l-4 -4z\" fill=\"#bbcbb4\"/><path d=\"M145 113l5 4l-4 5l-5 -5z\" fill=\"#d7bc92\"/><path d=\"M131 9l1 2l-2 1l-1 -1z\" fill=\"#b2bfc8\"/><path d=\"M139 57l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M132 63l1 2l-2 1l-1 -1z\" fill=\"#d3a896\"/><path d=\"M9 15l2 5l-5 2l-2 -2z\" fill=\"#bbcbb4\"/><path d=\"M126 18l3 2l-2 3l-3 -3z\" fill=\"#d7bc92\"/><path d=\"M137 38l2 3l-3 2l-2 -2z\" fill=\"#b2bfc8\"/><path d=\"M2 47l3 2l-2 3l-3 -3z\" fill=\"#c4b8cc\"/><path d=\"M110 12l2 5l-5 2l-2 -2z\" fill=\"#d3a896\"/><path d=\"M100 84l5 5l-5 5l-5 -5z\" fill=\"#bbcbb4\"/><path d=\"M64 54l1 5l-5 1l-1 -1z\" fill=\"#d7bc92\"/><path d=\"M35 26l2 5l-5 2l-2 -2z\" fill=\"#b2bfc8\"/><path d=\"M87 29l1 2l-2 1l-1 -1z\" fill=\"#c4b8cc\"/><path d=\"M109 25l4 4l-4 4l-4 -4z\" fill=\"#d3a896\"/><path d=\"M80 21l3 5l-5 3l-3 -3z\" fill=\"#bbcbb4\"/><path d=\"M106 89l2 4l-4 2l-2 -2z\" fill=\"#d7bc92\"/><path d=\"M95 89l3 5l-5 3l-3 -3z\" fill=\"#b2bfc8\"/></pattern></defs><path fill=\"#f6f2ea\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C4",
+    "name": "Lilac gingham",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"42\" height=\"42\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0h20v42H0z\" fill=\"#cabbd4\" opacity=\".31\"/><path d=\"M0 0h42v20H0z\" fill=\"#dfb2b9\" opacity=\".35\"/><path d=\"M20 0v42M0 20h42\" stroke=\"#fff\" stroke-width=\".55\" opacity=\".7\"/></pattern></defs><path fill=\"#f8f3f1\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Faded check",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"42\" height=\"42\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0h20v42H0z\" fill=\"#cabbd4\" opacity=\".31\"/><path d=\"M0 0h42v20H0z\" fill=\"#dfb2b9\" opacity=\".35\"/><path d=\"M20 0v42M0 20h42\" stroke=\"#fff\" stroke-width=\".55\" opacity=\".7\"/></pattern></defs><path fill=\"#f8f3f1\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Sage gingham",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"42\" height=\"42\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0h20v42H0z\" fill=\"#d3bcbc\" opacity=\".31\"/><path d=\"M0 0h42v20H0z\" fill=\"#d3deb3\" opacity=\".35\"/><path d=\"M20 0v42M0 20h42\" stroke=\"#fff\" stroke-width=\".55\" opacity=\".7\"/></pattern></defs><path fill=\"#f3f8f1\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Small check",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"42\" height=\"42\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(0.64)\"><path d=\"M0 0h20v42H0z\" fill=\"#cabbd4\" opacity=\".31\"/><path d=\"M0 0h42v20H0z\" fill=\"#dfb2b9\" opacity=\".35\"/><path d=\"M20 0v42M0 20h42\" stroke=\"#fff\" stroke-width=\".55\" opacity=\".7\"/></pattern></defs><path fill=\"#f8f3f1\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C5",
+    "name": "Morning haze",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f9f8f5\" d=\"M0 0h320v380H0z\"/><defs><linearGradient id=\"TILE\" x1=\"0\" x2=\".15\" y1=\"0\" y2=\"1\"><stop stop-color=\"#dde4ee\"/><stop offset=\".48\" stop-color=\"#f5ede7\"/><stop offset=\"1\" stop-color=\"#ebd6ce\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><ellipse cx=\"40\" cy=\"225\" rx=\"145\" ry=\"32\" fill=\"#fff8ec\" opacity=\".32\" transform=\"rotate(-18 40 220)\"/></svg>"
+      ],
+      [
+        "First light",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f9f8f5\" d=\"M0 0h320v380H0z\"/><defs><linearGradient id=\"TILE\" x1=\"0\" x2=\".15\" y1=\"0\" y2=\"1\"><stop stop-color=\"#dde4ee\"/><stop offset=\".48\" stop-color=\"#f5ede7\"/><stop offset=\"1\" stop-color=\"#ebd6ce\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><ellipse cx=\"40\" cy=\"225\" rx=\"145\" ry=\"32\" fill=\"#fff8ec\" opacity=\".32\" transform=\"rotate(-18 40 220)\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Lavender dawn",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f7f9f5\" d=\"M0 0h320v380H0z\"/><defs><linearGradient id=\"TILE\" x1=\"0\" x2=\".15\" y1=\"0\" y2=\"1\"><stop stop-color=\"#e3deed\"/><stop offset=\".48\" stop-color=\"#f2f5e7\"/><stop offset=\"1\" stop-color=\"#e9eacf\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><ellipse cx=\"40\" cy=\"225\" rx=\"145\" ry=\"32\" fill=\"#f7faf1\" opacity=\".32\" transform=\"rotate(-18 40 220)\"/></svg>"
+      ],
+      [
+        "Higher horizon",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f9f8f5\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(0 -30) scale(1.14)\"><defs><linearGradient id=\"TILE\" x1=\"0\" x2=\".15\" y1=\"0\" y2=\"1\"><stop stop-color=\"#dde4ee\"/><stop offset=\".48\" stop-color=\"#f5ede7\"/><stop offset=\"1\" stop-color=\"#ebd6ce\"/></linearGradient></defs><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><ellipse cx=\"40\" cy=\"225\" rx=\"145\" ry=\"32\" fill=\"#fff8ec\" opacity=\".32\" transform=\"rotate(-18 40 220)\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C6",
+    "name": "Herbarium",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"75\" height=\"84\" patternUnits=\"userSpaceOnUse\"><g transform=\"translate(12 18)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#798e70\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(56 58) rotate(100) scale(.86)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#798e70\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><circle cx=\"46\" cy=\"24\" r=\"2.5\" fill=\"#cb9d83\"/><circle cx=\"23\" cy=\"64\" r=\"2.2\" fill=\"#b7ad81\"/></pattern></defs><path fill=\"#edf0e5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Pressed leaves",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"75\" height=\"84\" patternUnits=\"userSpaceOnUse\"><g transform=\"translate(12 18)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#798e70\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(56 58) rotate(100) scale(.86)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#798e70\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><circle cx=\"46\" cy=\"24\" r=\"2.5\" fill=\"#cb9d83\"/><circle cx=\"23\" cy=\"64\" r=\"2.2\" fill=\"#b7ad81\"/></pattern></defs><path fill=\"#edf0e5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Blue herbarium",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"75\" height=\"84\" patternUnits=\"userSpaceOnUse\"><g transform=\"translate(12 18)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#71838d\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(56 58) rotate(100) scale(.86)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#71838d\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><circle cx=\"46\" cy=\"24\" r=\"2.5\" fill=\"#85c987\"/><circle cx=\"23\" cy=\"64\" r=\"2.2\" fill=\"#83b59b\"/></pattern></defs><path fill=\"#e5f0ef\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Large sprigs",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"75\" height=\"84\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(1.34)\"><g transform=\"translate(12 18)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#798e70\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><g transform=\"translate(56 58) rotate(100) scale(.86)\"><path d=\"M0 30Q11 16 20 0M10 17Q1 15 2 7Q8 9 10 17M14 10Q13 2 17 -2Q20 2 14 10M8 21Q15 14 20 18Q17 23 8 21\" fill=\"none\" stroke=\"#798e70\" opacity=\".63\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g><circle cx=\"46\" cy=\"24\" r=\"2.5\" fill=\"#cb9d83\"/><circle cx=\"23\" cy=\"64\" r=\"2.2\" fill=\"#b7ad81\"/></pattern></defs><path fill=\"#edf0e5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C7",
+    "name": "Orbital atlas",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f0eff3\" d=\"M0 0h320v380H0z\"/><g fill=\"none\" stroke-width=\"1.3\"><ellipse cx=\"247\" cy=\"299\" rx=\"26\" ry=\"14\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"39\" ry=\"26\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"52\" ry=\"38\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/><ellipse cx=\"247\" cy=\"299\" rx=\"65\" ry=\"50\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"78\" ry=\"62\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"91\" ry=\"74\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/><ellipse cx=\"247\" cy=\"299\" rx=\"104\" ry=\"86\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"117\" ry=\"98\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"130\" ry=\"110\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/></g><circle cx=\"247\" cy=\"299\" r=\"7\" fill=\"#cfc3ac\"/><circle cx=\"33\" cy=\"82\" r=\"4\" fill=\"#bbcad6\"/><circle cx=\"80\" cy=\"57\" r=\"2\" fill=\"#c2afc2\"/><circle cx=\"130\" cy=\"170\" r=\"2\" fill=\"#c2afc2\"/></svg>"
+      ],
+      [
+        "Faint orbits",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f0eff3\" d=\"M0 0h320v380H0z\"/><g fill=\"none\" stroke-width=\"1.3\"><ellipse cx=\"247\" cy=\"299\" rx=\"26\" ry=\"14\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"39\" ry=\"26\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"52\" ry=\"38\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/><ellipse cx=\"247\" cy=\"299\" rx=\"65\" ry=\"50\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"78\" ry=\"62\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"91\" ry=\"74\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/><ellipse cx=\"247\" cy=\"299\" rx=\"104\" ry=\"86\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"117\" ry=\"98\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"130\" ry=\"110\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/></g><circle cx=\"247\" cy=\"299\" r=\"7\" fill=\"#cfc3ac\"/><circle cx=\"33\" cy=\"82\" r=\"4\" fill=\"#bbcad6\"/><circle cx=\"80\" cy=\"57\" r=\"2\" fill=\"#c2afc2\"/><circle cx=\"130\" cy=\"170\" r=\"2\" fill=\"#c2afc2\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Copper and teal",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f3eff1\" d=\"M0 0h320v380H0z\"/><g fill=\"none\" stroke-width=\"1.3\"><ellipse cx=\"247\" cy=\"299\" rx=\"26\" ry=\"14\" transform=\"rotate(-34 247 299)\" stroke=\"#ceb6bd\"/><ellipse cx=\"247\" cy=\"299\" rx=\"39\" ry=\"26\" transform=\"rotate(-34 247 299)\" stroke=\"#d0bfd9\"/><ellipse cx=\"247\" cy=\"299\" rx=\"52\" ry=\"38\" transform=\"rotate(-34 247 299)\" stroke=\"#c3cbab\"/><ellipse cx=\"247\" cy=\"299\" rx=\"65\" ry=\"50\" transform=\"rotate(-34 247 299)\" stroke=\"#ceb6bd\"/><ellipse cx=\"247\" cy=\"299\" rx=\"78\" ry=\"62\" transform=\"rotate(-34 247 299)\" stroke=\"#d0bfd9\"/><ellipse cx=\"247\" cy=\"299\" rx=\"91\" ry=\"74\" transform=\"rotate(-34 247 299)\" stroke=\"#c3cbab\"/><ellipse cx=\"247\" cy=\"299\" rx=\"104\" ry=\"86\" transform=\"rotate(-34 247 299)\" stroke=\"#ceb6bd\"/><ellipse cx=\"247\" cy=\"299\" rx=\"117\" ry=\"98\" transform=\"rotate(-34 247 299)\" stroke=\"#d0bfd9\"/><ellipse cx=\"247\" cy=\"299\" rx=\"130\" ry=\"110\" transform=\"rotate(-34 247 299)\" stroke=\"#c3cbab\"/></g><circle cx=\"247\" cy=\"299\" r=\"7\" fill=\"#b4cead\"/><circle cx=\"33\" cy=\"82\" r=\"4\" fill=\"#cabcd5\"/><circle cx=\"80\" cy=\"57\" r=\"2\" fill=\"#c1b2b0\"/><circle cx=\"130\" cy=\"170\" r=\"2\" fill=\"#c1b2b0\"/></svg>"
+      ],
+      [
+        "Rings toward center",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill=\"#f0eff3\" d=\"M0 0h320v380H0z\"/><g transform=\"translate(-102 -59) scale(1.23)\"><g fill=\"none\" stroke-width=\"1.3\"><ellipse cx=\"247\" cy=\"299\" rx=\"26\" ry=\"14\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"39\" ry=\"26\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"52\" ry=\"38\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/><ellipse cx=\"247\" cy=\"299\" rx=\"65\" ry=\"50\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"78\" ry=\"62\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"91\" ry=\"74\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/><ellipse cx=\"247\" cy=\"299\" rx=\"104\" ry=\"86\" transform=\"rotate(-34 247 299)\" stroke=\"#c4b5cf\"/><ellipse cx=\"247\" cy=\"299\" rx=\"117\" ry=\"98\" transform=\"rotate(-34 247 299)\" stroke=\"#becbda\"/><ellipse cx=\"247\" cy=\"299\" rx=\"130\" ry=\"110\" transform=\"rotate(-34 247 299)\" stroke=\"#ccaeaa\"/></g><circle cx=\"247\" cy=\"299\" r=\"7\" fill=\"#cfc3ac\"/><circle cx=\"33\" cy=\"82\" r=\"4\" fill=\"#bbcad6\"/><circle cx=\"80\" cy=\"57\" r=\"2\" fill=\"#c2afc2\"/><circle cx=\"130\" cy=\"170\" r=\"2\" fill=\"#c2afc2\"/></g></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C8",
+    "name": "Paper quilt",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"120\" height=\"120\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0h60v60zM60 60l60-60v60z\" fill=\"#d9cde3\"/><path d=\"M0 60h60L0 120zM60 60h60l-60 60z\" fill=\"#d6e2d6\"/><path d=\"M60 0v60L0 0zM120 60v60H60z\" fill=\"#ebd7c9\"/><path d=\"M0 120l60-60v60z\" fill=\"#e7dfe7\"/></pattern></defs><path fill=\"#f2ede5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Pale quilt",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"120\" height=\"120\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0h60v60zM60 60l60-60v60z\" fill=\"#d9cde3\"/><path d=\"M0 60h60L0 120zM60 60h60l-60 60z\" fill=\"#d6e2d6\"/><path d=\"M60 0v60L0 0zM120 60v60H60z\" fill=\"#ebd7c9\"/><path d=\"M0 120l60-60v60z\" fill=\"#e7dfe7\"/></pattern></defs><path fill=\"#f2ede5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Peach and teal",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"120\" height=\"120\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0h60v60zM60 60l60-60v60z\" fill=\"#cecfe2\"/><path d=\"M0 60h60L0 120zM60 60h60l-60 60z\" fill=\"#dee2d6\"/><path d=\"M60 0v60L0 0zM120 60v60H60z\" fill=\"#eacad1\"/><path d=\"M0 120l60-60v60z\" fill=\"#e2dfe7\"/></pattern></defs><path fill=\"#f2e5e6\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Small tiles",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"120\" height=\"120\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(0.64)\"><path d=\"M0 0h60v60zM60 60l60-60v60z\" fill=\"#d9cde3\"/><path d=\"M0 60h60L0 120zM60 60h60l-60 60z\" fill=\"#d6e2d6\"/><path d=\"M60 0v60L0 0zM120 60v60H60z\" fill=\"#ebd7c9\"/><path d=\"M0 120l60-60v60z\" fill=\"#e7dfe7\"/></pattern></defs><path fill=\"#f2ede5\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  },
+  {
+    "id": "C9",
+    "name": "Print confetti",
+    "options": [
+      [
+        "Original",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"64\" height=\"76\" patternUnits=\"userSpaceOnUse\"><path d=\"M15 12l5 3m26 36 5-4M8 53l4 5\" stroke=\"#ba9db5\" stroke-width=\"1.9\" stroke-linecap=\"round\"/><path d=\"M36 18l3-5m-14 23 5 1m19 26 1 4\" stroke=\"#96b0a1\" stroke-width=\"1.7\" stroke-linecap=\"round\"/><circle cx=\"55\" cy=\"25\" r=\"1.65\" fill=\"#c9a06f\"/><circle cx=\"25\" cy=\"62\" r=\"1.45\" fill=\"#d29f94\"/></pattern></defs><path fill=\"#faf4e9\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Faded flecks",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"64\" height=\"76\" patternUnits=\"userSpaceOnUse\"><path d=\"M15 12l5 3m26 36 5-4M8 53l4 5\" stroke=\"#ba9db5\" stroke-width=\"1.9\" stroke-linecap=\"round\"/><path d=\"M36 18l3-5m-14 23 5 1m19 26 1 4\" stroke=\"#96b0a1\" stroke-width=\"1.7\" stroke-linecap=\"round\"/><circle cx=\"55\" cy=\"25\" r=\"1.65\" fill=\"#c9a06f\"/><circle cx=\"25\" cy=\"62\" r=\"1.45\" fill=\"#d29f94\"/></pattern></defs><path fill=\"#faf4e9\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/><path fill=\"#fff\" opacity=\".46\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Citrus confetti",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"64\" height=\"76\" patternUnits=\"userSpaceOnUse\"><path d=\"M15 12l5 3m26 36 5-4M8 53l4 5\" stroke=\"#ad9eb9\" stroke-width=\"1.9\" stroke-linecap=\"round\"/><path d=\"M36 18l3-5m-14 23 5 1m19 26 1 4\" stroke=\"#9caf97\" stroke-width=\"1.7\" stroke-linecap=\"round\"/><circle cx=\"55\" cy=\"25\" r=\"1.65\" fill=\"#c67279\"/><circle cx=\"25\" cy=\"62\" r=\"1.45\" fill=\"#d096b0\"/></pattern></defs><path fill=\"#f8ebeb\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ],
+      [
+        "Small flecks",
+        "<svg viewBox=\"0 0 320 380\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><defs><pattern id=\"TILE\" width=\"64\" height=\"76\" patternUnits=\"userSpaceOnUse\" patternTransform=\"scale(0.66)\"><path d=\"M15 12l5 3m26 36 5-4M8 53l4 5\" stroke=\"#ba9db5\" stroke-width=\"1.9\" stroke-linecap=\"round\"/><path d=\"M36 18l3-5m-14 23 5 1m19 26 1 4\" stroke=\"#96b0a1\" stroke-width=\"1.7\" stroke-linecap=\"round\"/><circle cx=\"55\" cy=\"25\" r=\"1.65\" fill=\"#c9a06f\"/><circle cx=\"25\" cy=\"62\" r=\"1.45\" fill=\"#d29f94\"/></pattern></defs><path fill=\"#faf4e9\" d=\"M0 0h320v380H0z\"/><path fill=\"url(#TILE)\" d=\"M0 0h320v380H0z\"/></svg>"
+      ]
+    ]
+  }
+]
