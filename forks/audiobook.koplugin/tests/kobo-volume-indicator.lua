@@ -117,6 +117,13 @@ assert(not probe:setLevel(60), "same level: nothing to redraw")
 local before_icon = probe.icon
 probe:setLevel(0); assert(probe.icon ~= before_icon and before_icon.freed and probe.icon.file:match("volume_mute%.svg$"))
 probe:setLevel(100); assert(probe.text.text == "100%" and probe.getSize(probe).w == size.w, "fixed width")
+-- The empty bar keeps a sturdy outline: thicker than the capsule's thin one.
+local borders = {}
+probe:setLevel(0)
+probe.track:paintTo({ paintRoundedRect = function() end,
+    paintBorder = function(_, _x, _y, _w, _h, bw) borders[#borders + 1] = bw end }, 0, 0)
+assert(#borders == 1 and borders[1] == 2 and probe.track.height == V.TRACK_HEIGHT and V.TRACK_HEIGHT == 12,
+    "the track's outline is the thick border")
 probe:free()
 
 -- ── A narration player in the corner ──
@@ -281,11 +288,32 @@ p:showVolumeIndicator(); rect = p._volume_hud_rect; fire(2)
 assert(last().obj == "all" and last().region == rect, "a closing book: the box")
 reader.tearing_down = nil
 
+-- Power within the hide delay: the sleep screen covers the indicator, so it
+-- goes quietly. No flash on the sleep screen, no pending hide, and the event
+-- still passes on.
+local saver = { name = "ScreenSaver", covers_fullscreen = true }
+UI._window_stack = { { widget = reader }, { widget = p }, { widget = saver } }
+p:_applyVolume(-10)
+assert(p:isVolumeIndicatorShown() and #timers(2) == 1)
+n = #dirty
+assert(p:handleEvent({ handler = "onSuspend", args = {} }) == false, "the event is not swallowed")
+assert(not p:isVolumeIndicatorShown() and #timers(2) == 0, "dropped with its hide timer")
+assert(fire(2) == 0 and #dirty == n and fulls(n) == 0, "nothing refreshes over the sleep screen")
+fire(0.6)
+UI._window_stack = { { widget = reader }, { widget = p } }
+
 -- A volume set elsewhere (another control) shows it too.
 n = #dirty
 p:updateVolume(30)
 assert(p:isVolumeIndicatorShown() and p._volume_hud.pct == 30 and #dirty == n + 1)
 fire(2)
+
+-- A caller that confirms the level itself updates it quietly.
+n = #dirty
+p:updateVolume(40, true)
+assert(p.volume_pct == 40 and not p:isVolumeIndicatorShown() and #dirty == n and #timers(2) == 0,
+    "quiet update: no indicator")
+p.volume_pct = 30
 
 -- Hidden or suppressed player: the level changes, nothing shows.
 p.visible = false
@@ -344,4 +372,4 @@ assert(last().mode == "ui")
 fire(0.6); fire(2)
 assert(last().mode == "ui" and last().obj == "all", "no flash without e-ink")
 assert(#scheduled == 0, "no timers left")
-print("Volume indicator: shown on every change and at both limits, one restart per burst, 10 even steps, off-grid levels, regional fast refresh, flashing hide once after a burst (whole page in a book), no window, page buttons, hidden and full-screen player, close: passed.")
+print("Volume indicator: shown on every change and at both limits, one restart per burst, 10 even steps, off-grid levels, regional fast refresh, flashing hide once after a burst (whole page in a book), quiet drop on sleep, no window, page buttons, hidden and full-screen player, close: passed.")

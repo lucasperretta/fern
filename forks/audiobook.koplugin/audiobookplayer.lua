@@ -2818,7 +2818,10 @@ end
 --- A level that differs from the one shown also shows the indicator; the
 --- player's own apply (MediaSync:setVolume after _applyVolume) does not
 --- show it a second time.
-function AudiobookPlayer:updateVolume(pct)
+-- @int pct the level in percent
+-- @bool quiet update the readouts only, never the indicator (for a caller
+-- that confirms the level itself, such as the speech volume picker)
+function AudiobookPlayer:updateVolume(pct, quiet)
     pct = tonumber(pct)
     if not pct then return end
     local changed = pct ~= self.volume_pct
@@ -2831,7 +2834,7 @@ function AudiobookPlayer:updateVolume(pct)
             end)
         end
     end
-    if changed then self:showVolumeIndicator() end
+    if changed and not quiet then self:showVolumeIndicator() end
 end
 
 --- Where the volume indicator goes: centered, just above the corner player
@@ -3256,6 +3259,13 @@ function AudiobookPlayer:handleEvent(event)
     -- 1) ReaderUI sees old mode -> does full re-layout
     -- 2) Screen rotates atomically
     -- 3) Our widget rebuilds for the new orientation
+    -- Sleep: drop the volume indicator without a repaint. The sleep screen
+    -- already covers it and the wake redraws the page, so its hide timer
+    -- must not flash a box over the sleep screen. The event goes on as usual
+    -- (the minimized player passes it through, so no onSuspend method here).
+    if event.handler == "onSuspend" then
+        self:hideVolumeIndicator(true)
+    end
     if event.handler == "onSetRotationMode" then
         local new_mode = event.args and event.args[1]
         logger.warn("ABP onSetRotationMode event, mode=", new_mode,

@@ -2406,7 +2406,7 @@ function MenuBuilder.showTtsSettingsPicker(plugin)
                     if plugin.sync_controller and plugin.sync_controller.playback_bar
                         and plugin.sync_controller.playback_bar.updateVolume then
                         pcall(function()
-                            plugin.sync_controller.playback_bar:updateVolume(math.floor(v * 100))
+                            plugin.sync_controller.playback_bar:updateVolume(math.floor(v * 100), true)
                         end)
                     end
                     UIManager:show(InfoMessage:new{
