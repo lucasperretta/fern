@@ -1046,43 +1046,77 @@ local function surroundingRow(ui, get_panel)
     return item
 end
 
+-- The plugin's pagebuttons.lua (the page-button selects), loaded as
+-- speedprefs.lua is.
+local button_modules = {}
+local function pageButtons(plugin)
+    local path = plugin.path or "plugins/audiobook.koplugin"
+    if button_modules[path] == nil then
+        local ok, module = pcall(dofile, path .. "/pagebuttons.lua")
+        button_modules[path] = ok and type(module) == "table" and type(module.choice) == "function"
+            and type(module.selects) == "table" and module or false
+    end
+    return button_modules[path] or nil
+end
+
+-- A select row: its value is the current choice, and it opens a page of
+-- that select's choices (as Theme & colors › Battery style does), each a
+-- radio row with a caption saying what it does.
+local function selectRow(PB, plugin, name, row, enabled)
+    local function choices()
+        local page = { kobo_title = row.text }
+        for _i, choice in ipairs(PB.selects[name].choices) do
+            local item
+            item = {
+                text = choice.text, radio = true, kobo_caption = choice.caption,
+                checked_func = function() return PB.choice(plugin, name).id == choice.id end,
+                callback = function() PB.setChoice(plugin, name, choice.id) end,
+            }
+            item.kobo_widget = function(panel, width)
+                return SpeedRow:new{ panel = panel, item = item, width = width, height = panel.row_h }
+            end
+            page[#page + 1] = item
+        end
+        return page
+    end
+    row.enabled_func = enabled
+    row.mandatory_func = function() return PB.choice(plugin, name).text end
+    row.sub_item_table_func = choices
+    return row
+end
+
 -- Audio tab: the page buttons drive narration (the plugin's pagebuttons.lua),
--- and Sentence steps, with which a press steps sentences and a hold changes
--- the volume (off by default; it needs the first switch).
+-- and two selects under the switch say what a press and a hold do (disabled
+-- while the switch is off). Without the selects (an older plugin), the
+-- switch alone.
 local function pageButtonsRows(ui)
     local plugin = ui.audiobook
     if not (plugin and plugin.getSetting and plugin.setSetting) then return nil end
-    local key, sentences_key = "page_buttons_audio", "page_buttons_sentences"
+    local key = "page_buttons_audio"
     local function on() return plugin:getSetting(key, true) ~= false end
-    local function sentences() return plugin:getSetting(sentences_key, false) == true end
     local item
     item = {
         text = _("Page buttons control audio"), kobo_icon = "volume", menu_item_id = "kobo_page_buttons_audio",
-        help_text = _("While narration plays or is paused and its player is in front, the upper page button (the right one in landscape) turns the volume up and the other one down, in ten steps. Hold the volume-up button to play or pause, the other one for the next quick speed. With Sentence steps on, a press moves by sentence instead. Off, or without narration, the buttons turn pages as usual."),
+        kobo_caption = _("While the narration player is in front"),
+        help_text = _("While narration plays or is paused and its player is in front, the page buttons do what Button press and Button hold say. The volume-up button is the upper one (the right one in landscape), and volume moves in ten steps. Off, or without narration, the buttons turn pages as usual."),
         checked_func = on,
         callback = function() plugin:setSetting(key, not on()) end,
         keep_menu_open = true,
     }
     item.kobo_widget = function(panel, width)
-        -- The caption says what the buttons do now.
-        item.kobo_caption = sentences() and _("Sentences; hold for volume")
-            or _("Volume; hold for play/pause and speed")
         return SpeedRow:new{ panel = panel, item = item, width = width, height = panel.row_h, indent = true }
     end
-    local steps
-    steps = {
-        text = _("Sentence steps"), kobo_icon = "skip", menu_item_id = "kobo_page_buttons_sentences",
-        kobo_caption = _("Press for a sentence, hold for volume"),
-        help_text = _("With Page buttons control audio on, a short press of a page button moves narration to the next or previous sentence, in the direction the button turns pages. Holding a button changes the volume and keeps changing it while you hold: the upper button (the right one in landscape) turns it up. Off, a press changes the volume."),
-        enabled_func = on,
-        checked_func = sentences,
-        callback = function() plugin:setSetting(sentences_key, not sentences()) end,
-        keep_menu_open = true,
-    }
-    steps.kobo_widget = function(panel, width)
-        return SpeedRow:new{ panel = panel, item = steps, width = width, height = panel.row_h, indent = true }
-    end
-    return item, steps
+    local PB = pageButtons(plugin)
+    if not PB then return item end
+    local press = selectRow(PB, plugin, "press", {
+        text = _("Button press"), kobo_icon = "tap", menu_item_id = "kobo_page_buttons_press",
+        help_text = _("What a short press of a page button does while the narration player is in front. Volume: the volume-up button turns it up, the other down. Sentence: narration moves to the next or previous sentence, in the direction the button turns pages."),
+    }, on)
+    local hold = selectRow(PB, plugin, "hold", {
+        text = _("Button hold"), kobo_icon = "timer", menu_item_id = "kobo_page_buttons_hold",
+        help_text = _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes at once and keeps changing while you hold."),
+    }, on)
+    return item, press, hold
 end
 
 local function audioRows(ui, get_panel)
@@ -1096,7 +1130,7 @@ local function audioRows(ui, get_panel)
             if bar then bar[method](bar) end
         end
     end
-    local buttons, sentence_steps = pageButtonsRows(ui)
+    local buttons, button_press, button_hold = pageButtonsRows(ui)
     local rows = {
         speedRow(ui, get_panel),
         surroundingRow(ui, get_panel) or false,
@@ -1119,7 +1153,8 @@ local function audioRows(ui, get_panel)
             keep_menu_open = true,
         },
         buttons or false,
-        sentence_steps or false,
+        button_press or false,
+        button_hold or false,
     }
     local list = {}
     for _i, row in ipairs(rows) do if row then list[#list + 1] = row end end
