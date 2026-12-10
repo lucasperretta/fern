@@ -127,18 +127,6 @@ clear_cache() {
     say "Cleared ${size:-the page cache}. Each book takes longer to open the first time."
 }
 
-# Copies the menu and launcher lines of the system log to USB storage.
-save_log() {
-    out=$board/.adds/fern-tools/menu-log.txt
-    command -v logread >/dev/null 2>&1 || say 'The system log is not available. Nothing saved.'
-    logread 2>/dev/null | grep -i -E 'nickelmenu|koreader-launch' | tail -n 400 >"$out.new"
-    [ -s "$out.new" ] || { rm -f "$out.new"; say 'No menu or launcher lines in the system log. Nothing saved.'; }
-    mv "$out.new" "$out" || say 'Could not save the log.'
-    sync
-    lines=$(wc -l <"$out" | tr -d ' ')
-    say "Saved $lines log lines to .adds/fern-tools/menu-log.txt. Copy it over USB."
-}
-
 # Radio log: what is needed to date a MediaTek Wi-Fi and Bluetooth radio wedge
 # (docs/wifi-radio.md). The kernel log, the system log and Fern's radio markers all
 # live in RAM, so a restart erases them. This copies them to USB storage first.
@@ -278,7 +266,6 @@ case "${1:-}" in
     info) info ;;
     safe-mode) safe_mode ;;
     clear-cache) clear_cache ;;
-    save-log) save_log ;;
     radio-log) radio_log ;;
     # Non-zero, so a mismatched install can never pass for a confirmed tap.
     *) printf '%s\n' 'Unknown tool.'; exit 2 ;;
