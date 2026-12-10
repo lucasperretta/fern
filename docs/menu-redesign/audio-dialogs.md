@@ -19,13 +19,13 @@ The double-tap action is the fork's aligned playback action. It carries the sele
 
 Approved December 9 in the [playback speed design](speed.html), which replaces the old speed popup for narration. One speed serves every book.
 
-- **Speed button.** It sits on the classic bar (the slot the text-to-speech bar uses for its speed) and on the corner player, left of the skip pair, in the same frame and opacity as its neighbors. It has been 46 dp wide with a 13 pt label since the December 9 device check. The large bar lists Speed under "Arrange the bar's buttons".
+- **Speed button.** It sits on the classic bar (the slot the text-to-speech bar uses for its speed) and on the corner player, as the pill's segment left of the skip pair (a bare label; a dashed line under it while a speed waits). It has been 46 dp wide with a 13 pt label since the December 9 device check. The large bar lists Speed under "Arrange the bar's buttons".
 - **Tap** moves to the next faster quick speed and wraps from the fastest to the slowest; from a speed that is not a quick speed it moves to the next faster one.
 - **Hold** on the button, on the bar or the corner player, opens the Playback speed dial as a sheet above the player. A hold on the corner Play/Pause still reopens the bar.
 - **Dial.** It shows the speed large. − and + step 0.05 (hold steps 0.1). A tappable 0.5–3× scale moves in 0.05 steps; the design's quick-speed triangles were dropped on December 9 because the chips list them. Chips set a speed and keep the sheet open. "Save X as a quick speed" adds the current one. Edit removes chips (two to eight), adds one or resets the defaults (0.8, 0.9, 1, 1.1, 1.3, 1.5 and 2×, always sorted, no duplicates). "Time left at this speed" shows only when the book's length is known. Every gesture on or beside the open dial stays with it (a tap outside closes it), and a rotation lays it out again above the rebuilt player. The old ±0.1 buttons and five presets are gone.
 - **Applying.** The label changes at once and the speed applies about 0.7 s after the last change, so several quick taps restart the audio once; the waiting label is marked with a refresh of the button alone. Every speed change keeps read-along in sync: the highlighted sentence and page turns follow the audio, with no sentence played twice or skipped.
 - **Panel.** Audio › Speed keeps its inline stepper and stays usable while narration is stopped (the speed is used at the next start). Tapping its name opens a Playback speed page inside the panel with the dial's controls (its scale still marks the quick speeds with triangles) and a "Show on the corner player" switch.
-- **Settings.** Narration settings › General settings has the same switch as "Corner player: Speed button", shown by default. Hidden, the corner player keeps its earlier size and tap areas.
+- **Settings.** Narration settings › General settings has the same switch as "Corner player: Speed button", shown by default. Hidden, the pill drops the speed segment and Back, Skip and Play/Pause keep their places.
 
 ## 📖 Page buttons control audio
 

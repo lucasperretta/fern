@@ -19,7 +19,7 @@ The maintainer accepted the final look, and the panel shipped in Fern 1.0.0. Thi
 - The text-selection menu opens next to the selected text, like stock KOReader, not at the mockups' fixed spot near the bottom (maintainer decision, 2026-12-09).
 - Respect the existing cover repaint, regional press feedback, rounded corners, and idle-reading refresh rules. Opening a review example is never grounds to change or write a real bookmark, download, network setting or headset state.
 
-The [compact-player addition](#-return-to-narration-acceptance) extends this design. Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
+The [compact-player addition](#-return-to-narration-acceptance) extends this design. The corner player's pill layout and the volume indicator are specified in [corner-player.md](corner-player.md). Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
 
 ## 🔧 Changing the panel
 
