@@ -15,8 +15,7 @@
 -- hold changes the volume, repeating while the button stays down; paused steps
 -- with playback latency, an exact put-back of an off-grid level, and "previous"
 -- into the part before landing on its last highlighted group. The sentence
--- mode cases use the older Sentence steps switch, so they also cover its
--- migration; the last cases set the press and hold selects directly: every
+-- mode cases set press Sentence and hold Volume; the last cases cover every
 -- choice, the mixed pairs, the defaults, and saving a select.
 -- Arguments: the plugin checkout, the page-hold patch, the stock KOReader tree and
 -- an empty temporary directory.
@@ -453,9 +452,10 @@ R.case("13. 10 even volume steps; volume up works from silent, below the top and
     expectVolume(s, 0.1, "grid level heard")
 end)
 
--- Saved by the older Sentence steps switch: press Sentence, hold Volume.
+-- Press Sentence, hold Volume.
 local function sentenceSession(volume, at, part, opts)
-    return newSession({ media_volume_pct = volume or 50, page_buttons_sentences = true }, at, part, opts)
+    return newSession({ media_volume_pct = volume or 50, page_buttons_press = "sentence", page_buttons_hold = "volume" },
+        at, part, opts)
 end
 local function heardCue(s)
     local pos, cue = s:heard()
@@ -671,14 +671,15 @@ R.case("20. sentence mode without sentence timing: Back and Skip as on the corne
 end)
 
 R.case("21. sentence mode needs the main switch; the volume mode is unchanged by it", function()
-    local s = newSession({ media_volume_pct = 50, page_buttons_audio = false, page_buttons_sentences = true })
+    local s = newSession({ media_volume_pct = 50, page_buttons_audio = false,
+        page_buttons_press = "sentence", page_buttons_hold = "volume" })
     press(194, SHORT)
     assert(normal[1] == "onKeyPress:RPgFwd" and normal[2] == "onKeyRelease:RPgFwd", "switch off: page turn")
     press(194, HOLD)
     assert(reader.endpoint == "GoToEnd", "switch off: page-hold jump")
     assert(s.player.volume_pct == 50, "no audio action")
     s.settings.page_buttons_audio = true
-    s.settings.page_buttons_sentences = false
+    s.settings.page_buttons_press = "volume"
     normal = {}
     local cue = heardCue(s)
     press(194, SHORT)
@@ -749,7 +750,7 @@ R.case("22. sentence mode: paused steps with playback latency, an exact put-back
     assert(heardCue(s) == one[before.first].fragment_id, "then the group before, got " .. heardCue(s))
 end)
 
-R.case("23. the selects: defaults, a stale or unknown id, the older switch, and saving one", function()
+R.case("23. the selects: defaults, a stale or unknown id, and saving one", function()
     local store = { settings = {} }
     function store:getSetting(k, d) if self.settings[k] == nil then return d end return self.settings[k] end
     function store:setSetting(k, v) self.settings[k] = v end
@@ -766,25 +767,15 @@ R.case("23. the selects: defaults, a stale or unknown id, the older switch, and 
     end
     store.settings.page_buttons_press = "gone"
     assert(PageButtons.choice(store, "press").id == "volume", "an id that no longer exists reads as the default")
-    -- The older switch on: press Sentence, hold Volume, until a select is saved.
-    store.settings = { page_buttons_sentences = true }
-    assert(PageButtons.choice(store, "press").id == "sentence" and PageButtons.choice(store, "hold").id == "volume",
-        "the older switch keeps its meaning")
-    store.settings.page_buttons_sentences = false
-    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "play_speed",
-        "the older switch off: the defaults")
-    store.settings.page_buttons_sentences = true
-    assert(PageButtons.setChoice(store, "hold", "play_speed") == true, "saving a choice")
-    assert(store.settings.page_buttons_press == "sentence" and store.settings.page_buttons_hold == "play_speed"
-        and store.settings.page_buttons_sentences == nil,
-        "saving one select keeps the other's choice and drops the older switch")
-    assert(PageButtons.choice(store, "press").id == "sentence", "still Sentence after the switch is gone")
-    -- A saved select wins over the older switch.
-    store.settings = { page_buttons_sentences = true, page_buttons_press = "volume" }
-    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "volume",
-        "a saved select wins; the unsaved one still follows the switch")
+    store.settings = {}
+    assert(PageButtons.setChoice(store, "hold", "volume") == true, "saving a choice")
+    assert(store.settings.page_buttons_hold == "volume" and store.settings.page_buttons_press == nil,
+        "saving one select leaves the other alone")
+    assert(PageButtons.choice(store, "hold").id == "volume" and PageButtons.choice(store, "press").id == "volume",
+        "the saved choice reads back; the other keeps its default")
     assert(PageButtons.setChoice(store, "press", "nope") == false and PageButtons.setChoice(store, "nope", "volume") == false
-        and store.settings.page_buttons_sentences == true, "an unknown select or choice saves nothing")
+        and store.settings.page_buttons_press == nil and store.settings.page_buttons_hold == "volume",
+        "an unknown select or choice saves nothing")
 end)
 
 R.case("24. every choice pair: press Sentence with the original holds, press Volume with the volume hold", function()
