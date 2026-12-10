@@ -36,7 +36,7 @@ local VolumeIndicator = {
     ICON = 34,
     GAP = 12,
     TRACK_WIDTH = 132,
-    TRACK_HEIGHT = 10,
+    TRACK_HEIGHT = 12,
     FONT_SIZE = 16,
 }
 
@@ -63,7 +63,9 @@ function VolumeIndicator.fillWidth(pct, w, h)
     return math.min(w, math.max(h, math.floor(w * pct / 100 + 0.5)))
 end
 
--- The fill bar: an outlined rounded track filled from the left.
+-- The fill bar: an outlined rounded track filled from the left. Its outline
+-- is thicker than the capsule's, so the empty bar at 0 % still reads after a
+-- fast e-ink refresh.
 local Track = Widget:extend{
     width = 0,
     height = 0,
@@ -83,7 +85,7 @@ function Track:paintTo(bb, x, y)
     if fill > 0 then
         bb:paintRoundedRect(x, y, fill, h, Blitbuffer.COLOR_BLACK, r)
     end
-    bb:paintBorder(x, y, w, h, Size.border.thin, Blitbuffer.COLOR_BLACK, r)
+    bb:paintBorder(x, y, w, h, Size.border.thick, Blitbuffer.COLOR_BLACK, r)
 end
 
 local Indicator = {}
@@ -99,8 +101,8 @@ function Indicator:_build(pct)
     local s = function(v) return Screen:scaleBySize(v) end
     local V = VolumeIndicator
     local h = s(V.HEIGHT)
-    -- The corner pill's thin outline: the capsule, its track and the
-    -- player read as one family.
+    -- The corner pill's thin outline: the capsule and the player read as
+    -- one family.
     local border = Size.border.thin
     local face = Font:getFace("cfont", V.FONT_SIZE)
     -- The label box fits the widest label shown, so the capsule never
