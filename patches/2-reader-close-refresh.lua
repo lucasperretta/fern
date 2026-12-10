@@ -11,11 +11,13 @@
 -- Never counted as a close: toasts, invisible windows, the sleep screen
 -- (stock already refreshes it), the narration player itself (its own show,
 -- hide and minimize own their refreshes), and any window that sets
--- `fern_no_close_flash = true`. Notices that only tell something (InfoMessage,
--- timed or not) and the keyboard never start the refresh, so progress notices
--- (narration starting, headphones connecting) close quietly; menus, sheets and
--- dialogs that ask for a choice still flash. The minimized narration player stays on
--- screen over the book and does not block the refresh.
+-- `fern_no_close_flash = true`. Timed notices, notices that only tell something
+-- (InfoMessage) and the keyboard never start the refresh when code closes them, so
+-- progress notices (narration starting, headphones connecting) close quietly; an
+-- untimed notice the reader taps away, and menus, sheets and dialogs that ask for a
+-- choice, still flash. A refresh left by a dialog that closed under the sleep screen
+-- is dropped on wake, which stock already refreshes in full. The minimized narration
+-- player stays on screen over the book and does not block the refresh.
 -- Sentence changes, seeks and page turns are not closes and never flash.
 --
 -- Delete this file to restore stock close refreshes.
@@ -67,7 +69,24 @@ end
 
 -- Closing these never starts a refresh, but lets one already pending run.
 local function transient(window)
-    return window.timeout or window.name == "VirtualKeyboard" or isNotice(window)
+    return window.timeout or window.name == "VirtualKeyboard"
+        or (isNotice(window) and not window._fern_user_closed)
+end
+
+-- Mark a notice the reader dismissed by tap or key, so its close counts as a dialog's.
+local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
+if ok and type(InfoMessage) == "table" then
+    for _, name in ipairs({ "onTapClose", "onAnyKeyPressed" }) do
+        local handler = rawget(InfoMessage, name)
+        if type(handler) == "function" then
+            InfoMessage[name] = function(self, ...)
+                self._fern_user_closed = true
+                local result = handler(self, ...)
+                self._fern_user_closed = nil
+                return result
+            end
+        end
+    end
 end
 
 local function visibleWindow()
@@ -81,6 +100,10 @@ local pending = setmetatable({}, { __mode = "k" })
 
 local closeWindow = UIManager.close
 function UIManager:close(widget, refreshtype, ...)
+    if widget and (widget.name == "ScreenSaver" or widget.name == "ScreenSaverLock") then
+        -- The wake refreshes the whole screen: drop a refresh left by a close under the sleep screen.
+        for book in pairs(pending) do pending[book] = nil end
+    end
     -- The first full-screen window under the closing one: the book, if it is open there.
     local book
     if widget and not ignored(widget) then
