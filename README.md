@@ -22,9 +22,6 @@
   <sub><b>Compatible with:</b> Kobo Libra Colour · firmware 6.0.x</sub>
 </p>
 
-> [!WARNING]
-> **First release.** Fern 1.0 is the first public release. Back up your Kobo before you install it.
-
 ---
 
 Fern turns a Kobo Libra Colour into a read-along reader. Open a book from your [Storyteller](https://storyteller-platform.gitlab.io) server, put on your headphones, and the audiobook plays while the page follows the narrator, sentence by sentence. Your Storyteller library sits on the Home screen, books download with a tap, and your place stays in sync with your other devices.
