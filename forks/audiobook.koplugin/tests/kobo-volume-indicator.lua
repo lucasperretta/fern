@@ -2,8 +2,9 @@
 -- every change shows the indicator, also at 0 % and at the maximum where the
 -- level does not move; quick presses restart the audio once (the debounce
 -- really cancels); levels stay on the 10 % grid; the indicator refreshes only
--- its own box (fast on e-ink), hides by itself with a regional repaint, is
--- painted by the player (no window, so the page buttons still reach the
+-- its own box (fast on e-ink), hides by itself with one flashing refresh (in a
+-- book, the whole page; elsewhere its box) and never flashes between changes,
+-- is painted by the player (no window, so the page buttons still reach the
 -- player), and follows the player's shape.
 -- Usage: luajit tests/kobo-volume-indicator.lua <audiobook.koplugin>
 local root = assert(arg[1], "pass the plugin dir")
@@ -45,6 +46,13 @@ function Widget:paintTo(bb, x, y) self.last_paint = { x, y, bb } end
 
 local dirty, scheduled, delays, shown = {}, {}, {}, {}
 local UI = { _window_stack = {} }
+function UI:topdown_widgets_iter()
+    local i = #self._window_stack + 1
+    return function()
+        i = i - 1
+        if i > 0 then return self._window_stack[i].widget end
+    end
+end
 function UI:setDirty(obj, cb)
     local m, r
     if type(cb) == "function" then m, r = cb() else m = cb end
@@ -89,7 +97,8 @@ local V = assert(Player.speedModule("volumeindicator"), "volumeindicator.lua loa
 -- ── The indicator's pieces ──
 assert(V.symbol(0) == "volume_mute" and V.symbol(10) == "volume_down" and V.symbol(50) == "volume_down"
     and V.symbol(60) == "volume_up" and V.symbol(100) == "volume_up", "speaker icon per level")
-assert(V.label(0) == "0%" and V.label(50) == "50%" and V.label(100) == "Max", "level text")
+assert(V.label(0) == "0%" and V.label(50) == "50%" and V.label(100) == "100%" and V.label(120) == "100%",
+    "level text, 100% at the maximum")
 assert(V.fillWidth(0, 132, 10) == 0 and V.fillWidth(10, 132, 10) == 13 and V.fillWidth(1, 132, 10) == 10
     and V.fillWidth(100, 132, 10) == 132 and V.fillWidth(150, 132, 10) == 132, "fill width")
 for _, name in ipairs{ "volume_mute", "volume_down", "volume_up" } do
@@ -100,13 +109,14 @@ end
 local probe = V:new(50)
 local size = probe:getSize()
 assert(size.h == V.HEIGHT and size.w > V.TRACK_WIDTH, "a capsule wider than its track")
-assert(probe.frame.radius == math.floor(V.HEIGHT / 2) and probe.frame.background == 255 and probe.frame.bordersize == 2,
-    "rounded ends, white, outlined")
+assert(probe.frame.radius == math.floor(V.HEIGHT / 2) and probe.frame.background == 255 and probe.frame.bordersize == 1,
+    "rounded ends, white, the pill's thin outline")
+assert(probe.icon_size == V.ICON and probe.text_box.dimen.w == 32, "label box fits the widest label shown (100%)")
 assert(probe:setLevel(60) and probe.track.pct == 60 and probe.text.text == "60%")
 assert(not probe:setLevel(60), "same level: nothing to redraw")
 local before_icon = probe.icon
 probe:setLevel(0); assert(probe.icon ~= before_icon and before_icon.freed and probe.icon.file:match("volume_mute%.svg$"))
-probe:setLevel(100); assert(probe.text.text == "Max" and probe.getSize(probe).w == size.w, "fixed width")
+probe:setLevel(100); assert(probe.text.text == "100%" and probe.getSize(probe).w == size.w, "fixed width")
 probe:free()
 
 -- ── A narration player in the corner ──
@@ -143,7 +153,7 @@ assert(#dirty == n + 1 and last().obj == p and last().mode == "fast" and last().
 assert(#applied == 0 and #timers(0.6) == 1 and #timers(2) == 1, "apply waits; hide timer runs")
 assert(#shown == 0, "no window")
 
--- M1: quick presses restart the audio once, at the last level.
+-- Debounce: quick presses restart the audio once, at the last level.
 local first_apply = timers(0.6)[1]
 p:_applyVolume(10); p:_applyVolume(10); p:_applyVolume(10)
 assert(p.volume_pct == 90 and p._volume_hud.pct == 90)
@@ -157,12 +167,12 @@ n = #dirty
 p:updateVolume(90)
 assert(#dirty == n, "the player's own apply does not show it twice")
 
--- At the maximum: the indicator shows Max on every press, nothing restarts.
+-- At the maximum: the indicator shows 100% on every press, nothing restarts.
 p:_applyVolume(10)
 assert(fire(0.6) == 1 and applied[#applied] == 100)
 n = #dirty
 local na = #applied
-assert(p:_applyVolume(10) == 100 and p._volume_hud.text.text == "Max" and p._volume_hud.track.pct == 100)
+assert(p:_applyVolume(10) == 100 and p._volume_hud.text.text == "100%" and p._volume_hud.track.pct == 100)
 assert(#dirty == n + 1 and last().mode == "fast" and last().region == p._volume_hud_rect, "shown at the limit")
 assert(#timers(0.6) == 0 and #applied == na, "no restart at the limit")
 p:_applyVolume(10)
@@ -201,25 +211,75 @@ assert(painted and painted[1] == p._volume_hud_rect.x and painted[2] == p._volum
 assert(p._corner_button.last_paint[3].layer, "the corner itself still blends")
 p.alpha = nil
 
--- Auto-hide: the page under the box comes back, regionally, without a flash.
+local function fulls(from)
+    local count = 0
+    for i = from + 1, #dirty do if dirty[i].mode == "full" then count = count + 1 end end
+    return count
+end
+
+-- Auto-hide, no book under the corner (Home): its box flashes once.
 rect = p._volume_hud_rect
 n = #dirty
 assert(fire(2) == 1 and not p:isVolumeIndicatorShown())
-assert(#dirty == n + 1 and last().obj == "all" and last().mode == "ui" and last().region == rect,
-    "regional repaint of the windows below")
+assert(#dirty == n + 1 and last().obj == "all" and last().mode == "full" and last().region == rect,
+    "a flashing refresh of the box, repainted from the windows below")
 p._volume_hud.frame.last_paint = nil
 p:paintTo(canvas, 0, 0)
 assert(not p._volume_hud.frame.last_paint, "hidden: not painted")
 
 -- Keys still reach the player: the indicator is no window.
 local PageButtons = dofile(root .. "/pagebuttons.lua")
-local reader = { name = "ReaderUI" }
+local reader = { name = "ReaderUI", covers_fullscreen = true, document = {} }
 UI._window_stack = { { widget = reader }, { widget = p } }
 plugin.media_sync = { playback_bar = p, state = "playing" }
 p:_applyVolume(-10)
 assert(#UI._window_stack == 2 and #shown == 0, "nothing added to the window stack")
 assert(PageButtons.player() == p, "the page buttons still drive the player while it shows")
-fire(0.6); fire(2)
+fire(0.6)
+
+-- In a book: a burst of changes keeps its fast box refreshes and never
+-- flashes; the hide gives the whole page one full refresh, in the frame
+-- that repaints the book (as after a menu closes over it).
+n = #dirty
+for _i = 1, 4 do
+    p:_applyVolume(10)
+    assert(last().mode == "fast" and last().region == p._volume_hud_rect, "each change: fast, its box only")
+    assert(#timers(2) == 1, "a new change restarts the one pending hide")
+end
+assert(fulls(n) == 0, "no flash while it shows")
+fire(0.6)
+n = #dirty
+assert(fire(2) == 1 and not p:isVolumeIndicatorShown())
+assert(#dirty == n + 1 and fulls(n) == 1, "the hide: one refresh, full")
+assert(last().obj == reader and last().region == nil, "the whole page, with the book repainted under the player")
+assert(fire(2) == 0 and #dirty == n + 1, "nothing more after the hide")
+
+-- A change before the hide cancels the pending hide: no flash at the old time.
+p:_applyVolume(-10)
+local pending_hide = timers(2)[1]
+n = #dirty
+p:_applyVolume(-10)
+assert(timers(2)[1] ~= pending_hide and #timers(2) == 1, "the earlier hide is cancelled")
+pending_hide()
+assert(p:isVolumeIndicatorShown() and fulls(n) == 0, "a stale hide does nothing")
+fire(0.6)
+assert(fire(2) == 1 and fulls(n) == 1, "one flash, after the last change")
+
+-- A dialog over the book still flashes the whole page; a full-screen window
+-- over the book (or a book closing) gets only the box flash.
+local dialog = { name = "Dialog" }
+UI._window_stack = { { widget = reader }, { widget = dialog }, { widget = p } }
+p:showVolumeIndicator(); fire(2)
+assert(last().obj == reader and last().mode == "full" and last().region == nil)
+local other = { name = "FileManager", covers_fullscreen = true }
+UI._window_stack = { { widget = reader }, { widget = other }, { widget = p } }
+p:showVolumeIndicator(); rect = p._volume_hud_rect; fire(2)
+assert(last().obj == "all" and last().mode == "full" and last().region == rect, "Home over the book: the box")
+UI._window_stack = { { widget = reader }, { widget = p } }
+reader.tearing_down = true
+p:showVolumeIndicator(); rect = p._volume_hud_rect; fire(2)
+assert(last().obj == "all" and last().region == rect, "a closing book: the box")
+reader.tearing_down = nil
 
 -- A volume set elsewhere (another control) shows it too.
 n = #dirty
@@ -239,6 +299,7 @@ p.suppressed = false
 fire(0.6)
 
 -- The full-screen player: centered on the cover, and its ♪ readout repaints.
+-- It covers the book, so its hide flashes the indicator's box only.
 p._minimized, p._tiny = false, false
 n = #dirty
 p:_applyVolume(10)
@@ -251,6 +312,12 @@ p:showVolumeIndicator()
 rect = p._volume_hud_rect
 assert(rect.x == 20 + math.floor((400 - hud_w) / 2) and rect.y == 100 + math.floor((300 - V.HEIGHT) / 2),
     "centered on the cover")
+n = #dirty
+fire(2)
+assert(#dirty == n + 1 and last().obj == "all" and last().mode == "full" and last().region == rect,
+    "over the full-screen player: the box flashes, not the book")
+p:showVolumeIndicator()
+rect = p._volume_hud_rect
 p.cover_frame = nil
 -- The player shrinks to the corner while it shows: the old box is uncovered.
 p._minimized, p._tiny = true, true
@@ -262,15 +329,19 @@ assert(last().region == p._volume_hud_rect and p._volume_hud_rect.y == 764 - V.H
 -- Closing the player takes the indicator along; a waiting level still applies.
 rect = p._volume_hud_rect
 n = #dirty
+local hud = p._volume_hud
 p:onCloseWidget()
 assert(not p:isVolumeIndicatorShown() and #timers(2) == 0)
-assert(dirty[n + 1].obj == "all" and dirty[n + 1].region == rect)
+assert(hud.frame == nil and p._volume_hud == nil, "the indicator is freed with the player")
+assert(dirty[n + 1].obj == "all" and dirty[n + 1].mode == "ui" and dirty[n + 1].region == rect,
+    "regional repaint: the player's close owns the screen's refresh")
 assert(fire(0.6) == 1 and applied[#applied] == 70, "the waiting level applies")
 
--- A display without e-ink refreshes it with "ui".
+-- A display without e-ink refreshes it, and its hide, with "ui".
 p._isEink = function() return false end
 p:_applyVolume(-10)
 assert(last().mode == "ui")
 fire(0.6); fire(2)
+assert(last().mode == "ui" and last().obj == "all", "no flash without e-ink")
 assert(#scheduled == 0, "no timers left")
-print("Volume indicator: shown on every change and at both limits, one restart per burst, 10 even steps, off-grid levels, regional fast refresh, auto-hide, no window, page buttons, hidden and full-screen player, close: passed.")
+print("Volume indicator: shown on every change and at both limits, one restart per burst, 10 even steps, off-grid levels, regional fast refresh, flashing hide once after a burst (whole page in a book), no window, page buttons, hidden and full-screen player, close: passed.")

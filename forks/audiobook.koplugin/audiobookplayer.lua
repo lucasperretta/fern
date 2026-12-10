@@ -207,6 +207,9 @@ AudiobookPlayer.CORNER_SEGMENT_WIDTH = 32
 AudiobookPlayer.CORNER_PILL_PAD = 4
 AudiobookPlayer.CORNER_GAP = 6
 AudiobookPlayer.CORNER_DIVIDER_INSET = 8
+--- The play/pause glyph in its circle, a little smaller than the pill's
+--- 21 dp icons so it sits with the same air inside the round frame.
+AudiobookPlayer.CORNER_PLAY_ICON = 18
 
 --- Volume: the grid every change lands on (ten even steps from 0 to 100),
 --- how long after the last change the level applies (each apply restarts
@@ -996,7 +999,7 @@ function AudiobookPlayer:setupUI()
         local seg = Screen:scaleBySize(AudiobookPlayer.CORNER_SEGMENT_WIDTH)
         local bg = self:_getThemeBackground()
         self._corner_button = miniIcon(self._loading_text and "hourglass" or (self.is_playing and "pause" or "play_arrow"),
-            size, size, nil, true, bg, 21, math.floor(size / 2))
+            size, size, nil, true, bg, AudiobookPlayer.CORNER_PLAY_ICON, math.floor(size / 2))
         self._corner_pad = Screen:scaleBySize(AudiobookPlayer.CORNER_PILL_PAD)
         self._corner_gap = Screen:scaleBySize(AudiobookPlayer.CORNER_GAP)
         if self._corner_pill then self._corner_pill:free() end
@@ -2853,7 +2856,8 @@ end
 
 --- Show the volume indicator at the current level (or update it while it
 --- shows) and restart its hide timer. Only the indicator's box refreshes,
---- with a fast partial refresh on e-ink. Nothing shows while the player is
+--- with a fast partial refresh on e-ink; a burst of changes never flashes,
+--- only the hide does (hideVolumeIndicator). Nothing shows while the player is
 --- hidden or suppressed, or when the indicator cannot load.
 function AudiobookPlayer:showVolumeIndicator()
     if not self.visible or self.suppressed then return false end
@@ -2895,18 +2899,54 @@ function AudiobookPlayer:showVolumeIndicator()
     return true
 end
 
---- Hide the volume indicator: repaint the page under it, in its box only,
---- without a flash.
--- @bool quiet drop it without a repaint (the screen is redrawn anyway)
-function AudiobookPlayer:hideVolumeIndicator(quiet)
+-- Drop the indicator and its hide timer; returns the box it covered.
+function AudiobookPlayer:_dropVolumeIndicator()
     if self._volume_hud_timer then
         UIManager:unschedule(self._volume_hud_timer)
         self._volume_hud_timer = nil
     end
     local rect = self._volume_hud_rect
     self._volume_hud_rect = nil
-    if rect and not quiet then
+    return rect
+end
+
+--- The open book the corner player sits on, when the book is the
+--- full-screen window under it. Nil over the full-screen player, Home or
+--- another full-screen window, and while a book closes.
+function AudiobookPlayer:_bookUnder()
+    if not self._minimized or type(UIManager.topdown_widgets_iter) ~= "function" then return nil end
+    for window in UIManager:topdown_widgets_iter() do
+        if window ~= self and window.covers_fullscreen then
+            if window.name == "ReaderUI" and window.document ~= nil and not window.tearing_down then
+                return window
+            end
+            return nil
+        end
+    end
+    return nil
+end
+
+--- Hide the volume indicator with one flashing refresh that clears its
+--- ghost. In a book, the whole page gets a "full" refresh in the frame that
+--- repaints it, the same refresh as after a menu closes over the book
+--- (2-reader-close-refresh.lua). Elsewhere (the full-screen player, Home)
+--- only the indicator's box flashes. Each change while it shows keeps its
+--- fast partial refresh; only the hide flashes, once, after the last change.
+-- @bool quiet drop it without a repaint (the screen is redrawn anyway)
+function AudiobookPlayer:hideVolumeIndicator(quiet)
+    local rect = self:_dropVolumeIndicator()
+    if not rect or quiet then return end
+    if not self:_isEink() then
         UIManager:setDirty("all", function() return "ui", rect end)
+        return
+    end
+    local book = self:_bookUnder()
+    if book then
+        -- Repaints the book and every window above it, then flashes the
+        -- whole screen.
+        UIManager:setDirty(book, function() return "full" end)
+    else
+        UIManager:setDirty("all", function() return "full", rect end)
     end
 end
 
@@ -3796,8 +3836,16 @@ end
 function AudiobookPlayer:onCloseWidget()
     self:_dropReturnSwallow()
     -- The indicator goes with the player: its box is repainted from the
-    -- windows left below. A volume still waiting to apply still applies.
-    self:hideVolumeIndicator()
+    -- windows left below, without a flash of its own (the player's close
+    -- owns the screen's refresh). A volume still waiting to apply still applies.
+    local hud_rect = self:_dropVolumeIndicator()
+    if hud_rect then
+        UIManager:setDirty("all", function() return "ui", hud_rect end)
+    end
+    if self._volume_hud then
+        self._volume_hud:free()
+        self._volume_hud = nil
+    end
     if self._chapter_list_action then
         UIManager:unschedule(self._chapter_list_action)
         self._chapter_list_action = nil

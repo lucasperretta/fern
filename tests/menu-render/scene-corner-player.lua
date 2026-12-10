@@ -81,19 +81,21 @@ local function emitBB(name, bb)
     print("KOBO_PNG_END " .. name)
     step("rendered " .. name)
 end
--- Night mode on the device inverts what is painted; the PNG shows the panel.
+-- Night mode paints into an inverted buffer, which holds what the panel
+-- shows: the PNG is that buffer as stored (a dark page), as in
+-- scene-battery.lua.
 local function emit(name)
     if screen.night_mode then
         local copy = screen.bb:copy()
         copy:setInverse(0)
-        copy:invertRect(0, 0, copy:getWidth(), copy:getHeight())
         emitBB(name, copy)
         copy:free()
     else
         emitBB(name, screen.bb)
     end
 end
--- A crop around the player, enlarged, to judge the pill's details.
+-- A crop around the player, enlarged, to judge the pill's details. The blit
+-- reads what was painted, so a night crop is inverted back to the panel.
 local function emitCrop(name, x, y, w, h, factor)
     x, y = math.max(0, x), math.max(0, y)
     w, h = math.min(w, W - x), math.min(h, H - y)
@@ -158,6 +160,26 @@ local function geom(name, p)
         r and ("%d,%d %dx%d"):format(r.x, r.y, r.w, r.h) or "-"))
 end
 
+-- The play/pause circle's outline must be continuous: walk it a degree at a
+-- time, halfway through its thickness, and expect ink at every step.
+local function checkRing(name, p)
+    local btn, layout = p._corner_button, p:_cornerLayout()
+    local d = math.min(btn.width, btn.height)
+    local bw = math.max(1, btn.bordersize)
+    local cx = p.dimen.x + layout.play_x + btn.width / 2
+    local cy = p.dimen.y + btn.height / 2
+    local mid = d / 2 - bw / 2
+    local gaps = 0
+    for deg = 0, 359 do
+        local a = math.rad(deg)
+        local px = math.floor(cx + mid * math.cos(a))
+        local py = math.floor(cy + mid * math.sin(a))
+        if screen.bb:getPixel(px, py):getColor8().a > 0x80 then gaps = gaps + 1 end
+    end
+    print(("KOBO_GEOM %s ring d=%d bw=%d gaps=%d"):format(name, d, bw, gaps))
+    if gaps > 0 then print(("KOBO_BAD %s ring has %d gaps"):format(name, gaps)) end
+end
+
 local function state(name, opts, crop)
     local good, why = pcall(function()
         local p = newPlayer(opts)
@@ -180,6 +202,7 @@ local function state(name, opts, crop)
         underlay()
         p:paintTo(screen.bb, 0, 0)
         geom(name, p)
+        if p._minimized and p._tiny and (opts.opacity or 100) == 100 then checkRing(name, p) end
         emit(name)
         if crop then
             local pad = screen:scaleBySize(16)
@@ -196,14 +219,14 @@ local function state(name, opts, crop)
 end
 
 local function states(suffix)
-    -- The pill (R7): playing and paused, the speed label shown and hidden,
-    -- the return control, a speed waiting to apply, 100 % and 40 % opacity.
+    -- The pill: playing and paused, the speed label shown and hidden, the
+    -- return control, a speed waiting to apply, 100 % and 40 % opacity.
     state("pill-playing" .. suffix, { speed = false }, true)
     state("pill-paused" .. suffix, { playing = false }, true)
     state("pill-return" .. suffix, { return_hint = true }, true)
     state("pill-pending" .. suffix, { pending = true, rate = 1.25 }, true)
     state("pill-opacity40" .. suffix, { opacity = 40 }, true)
-    -- The volume indicator (R6) above the corner player, at 0, 50 and 100 %.
+    -- The volume indicator above the corner player, at 0, 50 and 100 %.
     state("volume-0" .. suffix, { indicator = 0, zoom_indicator = true })
     state("volume-50" .. suffix, { indicator = 50, zoom_indicator = true })
     state("volume-100" .. suffix, { indicator = 100, zoom_indicator = true })
@@ -214,6 +237,9 @@ local function states(suffix)
 end
 
 states("")
+-- The speed label at its shortest and widest, in the real pill.
+state("pill-speed-1", { rate = 1 }, true)
+state("pill-speed-2.95", { rate = 2.95 }, true)
 
 -- Grayscale: an 8-bit buffer, as with color rendering off.
 KOBO_COLOR = false
