@@ -332,9 +332,14 @@ function BtMediaControl._tryEvdevApproach()
         logger.warn("BtMediaControl: AVRCP device already opened:", dev_path)
         -- Just ensure our keys are in the event map
         BtMediaControl._mergeMediaKeyMap()
+        -- A node we opened earlier stays ours: a later start must not hand it
+        -- to KOReader, or it is never closed and its dead fd blocks the node
+        -- the next connection creates at the same path.
+        local ours = BtMediaControl._evdev_opened_by_us
+            and BtMediaControl._avrcp_evdev_path == dev_path
         BtMediaControl._avrcp_evdev_path = dev_path
         BtMediaControl._evdev_active = true
-        BtMediaControl._evdev_opened_by_us = false
+        BtMediaControl._evdev_opened_by_us = ours and true or false
         return true
     end
 
@@ -414,6 +419,24 @@ function BtMediaControl._mergeMediaKeyMap()
 
     BtMediaControl._keys_installed = true
     logger.warn("BtMediaControl: Media key map + adapters + handlers installed")
+end
+
+--[[--
+Close the AVRCP evdev device we opened and forget it, keeping the key map,
+the handlers and the plugin. Used before the radio goes off for sleep: the
+node disappears with the link, and the wake reconnect creates a new one,
+often at the same path, which start() or rescan() then opens afresh.
+--]]
+function BtMediaControl.releaseDevice()
+    local path = BtMediaControl._avrcp_evdev_path
+    if path and Device.input and BtMediaControl._evdev_opened_by_us then
+        pcall(Device.input.close, Device.input, path)
+        logger.warn("BtMediaControl: Closed AVRCP evdev for sleep:", path)
+    end
+    BtMediaControl._avrcp_evdev_path = nil
+    BtMediaControl._evdev_active = false
+    BtMediaControl._evdev_opened_by_us = false
+    BtMediaControl._last_sent_status = nil
 end
 
 --[[--

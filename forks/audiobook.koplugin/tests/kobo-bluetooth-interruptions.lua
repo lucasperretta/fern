@@ -312,6 +312,11 @@ advance(3)
 assert(not plugin._bt_wake_request and tts_starts == 0)
 print("PASS repeated wake preserves a shared resume, and disabling auto cancels resume while manual Connect continues")
 
+-- These cases keep the radio on through sleep, as while charging (the MTK Kobo
+-- then skips the kernel sleep). tests/kobo-sleep-bluetooth.lua covers the
+-- radio going off for sleep.
+Device.isMTK = function() return true end
+Device.powerd = {isCharging = function() return true end}
 for _, menu_state in ipairs({"open", "closed", "reopened", "submenu"}) do
     setup()
     local dev = state.devices[saved]
