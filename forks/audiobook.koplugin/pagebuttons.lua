@@ -79,7 +79,7 @@ local PageButtons = {
     KEY = "page_buttons_audio",
     -- Same threshold as patches/2-physical-page-hold.lua.
     HOLD_US = 550000,
-    -- Volume repeat while a button is held (sentence mode). Shorter than the
+    -- Volume repeat while a button is held (Button hold: Volume). Shorter than the
     -- player's 0.6 s apply delay, so a long hold restarts the audio once.
     REPEAT_S = 0.4,
     -- 10 even steps from silent to full.
