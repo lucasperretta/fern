@@ -11,11 +11,17 @@ Date: 2026-12-10 · code just after Fern 1.0.0 · Scope: Fern's own code (the KO
 - **Evidence level:** host only. Every finding except E10 (right-to-left flip, which needs a FriBidi build) has a reproduction test that fails on today's code; E20's test uses a stand-in for KOReader's JSON library. Nothing was run on the Kobo; each entry lists device steps where they help.
 - **Verdicts:** CONFIRMED means the code shows the bug on a reachable path and a host test reproduces it. PLAUSIBLE means it is reachable in the code but not proven (an unmeasured rate, a missing build, or an input no server was shown to send).
 
+![Findings by area and severity: audiobook player 5 wrong behavior, 3 edge case, 3 minor; page layout renderer 4, 7, 1; Fern interface and app 3, 10, 5](renders/findings-by-area.png)
+
 ## 🧭 Where bugs cluster
 
 - **Renderer seam loop.** When a narrated sentence crosses a page, the fork lays the paragraph out a second time. Several bugs share that cause (W6–W9, E4–E10): upstream's formatter keeps state from the first layout, and the forced break ignores keeps that the line layout asked for. One fix for the inline-box state (clear the "positioned" and "rendered" marks on every inline box and embedded block before each re-layout) covers E7, E8 and E9 together.
 - **Storyteller sync session.** Many paths leave the per-book session out of step with what the server holds (W10–W12, E13–E17, E20, M8–M9). The result is usually the same: close and sleep writes are skipped and the next open asks “Choose a reading position” again.
 - **Shell commands and process lifetime in the audiobook player** (W1, E1, M3).
+
+![Diagram: a narrated sentence would cross the page bottom, the fork sets a forced break and lays the paragraph out again; reused state causes E7, E8, E9 and lost keeps cause W6, W9, E5](renders/seam-loop.png)
+
+The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a computer (not the device), stock on the left and Fern's fork on the right, with invented filler text.
 
 ## ◆ Decisions for the maintainer
 
@@ -242,6 +248,8 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
 
 ### 🟠 W6 · CONFIRMED · wrong behavior · 📄 Page layout renderer · A moved first sentence strands the heading above it at the page bottom
 
+![Stock keeps the heading with its paragraph; the fork leaves the heading alone at the page bottom](renders/page-w6-stranded-heading.png)
+
 
 - **Sources:** B-a1 (reviewer a), B1 (reviewer b).
 - **Where:** `src/lvrend.cpp:7446-7450` (seam flags set on the cue's first line, also when `first == 0`); `src/lvpagesplitter.cpp:1293` (`RN_INLINE_SENTENCE_START` overrides the AVOID check); `src/lvpagesplitter.cpp:193-195` (trial start uses the same exception).
@@ -284,6 +292,8 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
 
 ### 🟠 W8 · CONFIRMED · wrong behavior · 📄 Page layout renderer · `::first-line` paragraphs: seam after line 0 and opening words drawn twice
 
+![The fork draws a first-line paragraph's opening words on both pages](renders/page-w8-first-line-twice.png)
+
 
 - **Sources:** B4 (reviewer b). Reviewer a's unverified `::first-line` lead (not counted there) asked whether lvtextfm "repeats or drops text". It repeats.
 - **Where:** owner mapping `src/lvrend.cpp:7414-7421` (clone sources under `pseudoElem[FirstLine]` climb to the pseudo element, so line-0 words get owner `-1`). Seam applied at `src/lvrend.cpp:3401-3408` to the original span, whose head was already laid out by the clone line.
@@ -306,6 +316,8 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   **Risk:** low. Those openers fall back to stock pagination. Mapping clones back to their originals would keep the feature, but it needs lvtextfm work on resuming a span after the clone line: higher risk.
 
 ### 🟠 W9 · CONFIRMED · wrong behavior · 📄 Page layout renderer · An inside list marker or `::before` text is stranded at the page bottom
+
+![The fork leaves an inside list bullet alone at the page bottom](renders/page-w9-stranded-list-marker.png)
 
 
 - **Where:** `src/lvrend.cpp:3401-3408` together with `:7446-7449`.
@@ -531,6 +543,8 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
 
 ### 🟡 E5 · CONFIRMED · edge case · 📄 Page layout renderer · A seam lands inside an `initial-letter` drop cap
 
+![The fork breaks the page after the first line beside a drop cap, and part of the cap shows again on the next page](renders/page-e5-drop-cap-seam.png)
+
 
 - **Where:** `src/lvrend.cpp:3401-3408` (seam newline), `:7428` and `:7446-7449` (`planSentenceLines`), `src/lvpagesplitter.cpp:1293` (`RN_INLINE_SENTENCE_START` beats any AVOID). Upstream: `src/lvtextfm.cpp:3644-3646`, `:5643`.
 - **Trigger:** publisher CSS `p::first-letter { initial-letter: 3 }` (stock KOReader ships no style tweak that sets `initial-letter`; float drop caps are excluded by the float check). The paragraph's first cue is short enough to end on line 0, the next cue starts on line 0 and crosses the page bottom. Most drop caps open a chapter at the top of a fresh page, where this cannot happen, so it needs a drop cap in mid-chapter (section openings) near a page bottom.
@@ -552,7 +566,7 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   - Sweeps 116–144 filler words before `<p class="dc"><span cue c1>Once upon a time.</span> <span cue c2>Second sentence w0…w29 end.</span> <span cue c3>…</span></p>`.
   - Fork: 8 of 15 layouts end a page right after line 0. Example, filler 126: page 0 `h=378` ends `… f125 Once upon a time.`, `c1 y=348-378`, page 1 starts `Second sentence …` at y=378. The three-line cap sinks to about y=429, so its lower two thirds lie past the end of page 0.
   - Stock: 0 of 15 (control). At filler 126 stock keeps page 0 at `h=459` and splits c2 lower down.
-  - Not verified on host: the reviewer's pixel claim that the cap's lower part is also drawn at the top of page 1. The text-run trace does not record the cap on page 1, and the probe has no pixel output. The page break inside the exclusion is what is confirmed.
+  - Later confirmed on host by the pixel render above: part of the cap is also drawn at the top of the next page. The verifier's text-run trace could not show this, because it records text runs, not pixels.
 - **Why the severity changed:** the output is visibly wrong when it happens, but the trigger needs publisher `initial-letter`, a cue ending on line 0, and the drop-cap paragraph near a page bottom in mid-chapter.
 - **Suggested fix:** do not seam a cue whose new first line would sit inside an initial-letter exclusion. Simplest: skip sentence planning for a final block whose first letter is an applied initial-letter inline box (the formatter knows via `getInitialLetterInlineBoxPseudoElem`). The reviewer's first option (check the cue's new first line for `LTEXT_LINE_SPLIT_AVOID_BEFORE` after the re-render) would not work as written, because that line is a formatter paragraph start and never gets the flag; check the line after it, or the exclusion's `end_y`, instead. Risk: low; it only removes seams in drop-cap paragraphs, which fall back to stock page flow.
 
