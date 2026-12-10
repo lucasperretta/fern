@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +30,8 @@ SHELL_BIN = os.environ.get("TEST_SH", "/bin/sh")
 KOREADER = ".adds/koreader"
 FAULT = "/tmp/fern-wifi-radio-fault"
 OFF_FAILED = "/tmp/fern-wifi-off-failed"
+RADIO_LOG_STATE = "/tmp/fern-wifi-radio-log"
+RADIO_LOG_TOOL = "/mnt/onboard/.adds/fern-tools/tools.sh"
 
 
 def load(name, path):
@@ -72,6 +75,8 @@ class Device:
         self.net = tmp / "net"
         self.fault = tmp / "fault"
         self.off_failed = tmp / "off-failed"
+        self.radio_log_state = tmp / "radio-log-state"
+        self.tool = tmp / "tools.sh"
         self.log = tmp / "log"
         for folder in (self.bin, self.net):
             folder.mkdir(parents=True, exist_ok=True)
@@ -88,7 +93,7 @@ class Device:
         stub(self.bin, "pkill", f'n=$(cat "{tmp}/alive"); [ "$n" -gt 0 ] || exit 1; '
                                 f'echo $((n - 1)) >"{tmp}/alive"; echo "pkill $*" >>"{self.log}"; exit 0')
 
-    def fake_helper(self, helper_text):
+    def fake_helper(self, helper_text, radio_log_limit=None):
         """The helper with every device path pointed at this fake device."""
         fake_write = (f'wmt_write() {{\n    echo "write $1" >>"{self.log}"\n'
                       f'    result=$(head -n 1 "{self.tmp}/writes"); sed -i.bak 1d "{self.tmp}/writes"\n'
@@ -99,11 +104,18 @@ class Device:
         assert helper_text.count(original) == 1, "wmt_write changed; update the fake"
         text = helper_text.replace(original, fake_write)
         text = (text.replace("/sys/class/net/", f"{self.net}/").replace(FAULT, str(self.fault))
-                .replace(OFF_FAILED, str(self.off_failed)))
+                .replace(OFF_FAILED, str(self.off_failed)).replace(RADIO_LOG_STATE, str(self.radio_log_state))
+                .replace(RADIO_LOG_TOOL, str(self.tool)))
+        # The radio log's watcher waits in real time: the fake sleep above is the radio's clock.
+        assert text.count('(sleep "$3"; kill "$job")') == 1, "radio log watcher changed; update the fake"
+        text = text.replace('(sleep "$3"; kill "$job")', '(/bin/sleep "$3"; kill "$job")')
+        if radio_log_limit is not None:
+            assert text.count("RADIO_LOG_LIMIT=20\n") == 1
+            text = text.replace("RADIO_LOG_LIMIT=20\n", f"RADIO_LOG_LIMIT={radio_log_limit}\n")
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
         # The fake device itself may live under /tmp (Linux runners): mask it first.
-        code = code.replace(str(self.tmp), "<fake>")
-        for device_path in ("/dev/", "/sys/", "/tmp/"):
+        code = code.replace(str(self.tmp), "<fake>").replace("/dev/null", "<null>")
+        for device_path in ("/dev/", "/sys/", "/tmp/", "/mnt/"):
             assert device_path not in code, f"unredirected {device_path} in the helper"
         return text
 
@@ -235,6 +247,122 @@ class PowerHelperTest(CoreTree):
             self.assertEqual((done.returncode, device.events()), (1, []))
 
 
+class RadioLogAutoSaveTest(CoreTree):
+    """wmt-wifi-power.sh saves a radio log by itself when it first records a fault."""
+
+    TOOLS = {
+        # The tool always exits 0 and says on its first line whether it saved.
+        "ok": 'sleep 1\necho "Saved radio-log-20261210-120000.txt in .adds/fern-tools: 10 kernel lines."',
+        "fail": 'echo "Could not save the radio log. Check the free storage."',
+        "stuck": "sleep 30",
+    }
+
+    def run_helper(self, tmp, mode, writes, tool="ok", stale_fault=False, off_failed=False, state=None,
+                   limit=None):
+        device = Device(tmp, writes)
+        if stale_fault:
+            device.fault.write_text("")
+        if off_failed:
+            device.off_failed.write_text("")
+        if state:
+            device.radio_log_state.write_text(state + "\n")
+        if tool:
+            device.tool.write_text(f'echo "$*" >>"{tmp}/tool-calls"\n{self.TOOLS[tool]}\n')
+        script = tmp / "wmt-wifi-power.sh"
+        script.write_text(device.fake_helper(self.helper, limit))
+        started = time.monotonic()
+        done = device.run(script, mode)
+        return done, device, time.monotonic() - started
+
+    def state_after(self, device, seconds=10):
+        # The save runs on after the helper has exited: wait for its result.
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            state = device.radio_log_state.read_text().strip() if device.radio_log_state.exists() else None
+            if state != "running":
+                return state
+            time.sleep(0.1)
+        return "running"
+
+    def calls(self, tmp):
+        path = tmp / "tool-calls"
+        return path.read_text().splitlines() if path.exists() else []
+
+    def test_first_fault_saves_in_the_background(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, elapsed = self.run_helper(tmp, "on", ["eio", "eio"])
+            self.assertEqual(done.returncode, 3)
+            self.assertTrue(device.fault.exists())
+            self.assertIn("saving a radio log in the background", done.stderr)
+            # The caller (enable-wifi.sh, the Wi-Fi worker, the UI) never waits for the tool.
+            self.assertLess(elapsed, 1)
+            self.assertEqual(device.radio_log_state.read_text().strip(), "running")
+            self.assertEqual(self.state_after(device), "saved")
+            self.assertEqual(self.calls(tmp), ["radio-log"])
+            self.assertFalse((tmp / "radio-log-state.out").exists())
+
+    def test_unregistered_fault_saves_too(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "unregistered", [], off_failed=True)
+            self.assertEqual(done.returncode, 3)
+            self.assertEqual(self.state_after(device), "saved")
+            self.assertEqual(self.calls(tmp), ["radio-log"])
+
+    def test_known_fault_saves_nothing_more(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "on", ["eio", "eio"], stale_fault=True, state="saved")
+            self.assertEqual(done.returncode, 3)
+            self.assertNotIn("radio log", done.stderr)
+            time.sleep(0.5)
+            self.assertEqual(self.calls(tmp), [])
+            self.assertEqual(device.radio_log_state.read_text().strip(), "saved")
+
+    def test_new_fault_replaces_an_old_state(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "on", ["eio", "eio"], state="failed")
+            self.assertEqual(done.returncode, 3)
+            self.assertEqual(self.state_after(device), "saved")
+            self.assertEqual(self.calls(tmp), ["radio-log"])
+
+    def test_missing_tools_save_nothing(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "on", ["eio", "eio"], tool=None, state="saved")
+            self.assertEqual(done.returncode, 3)
+            self.assertIn("no radio log saved: the Fern tools are not installed", done.stderr)
+            self.assertFalse(device.radio_log_state.exists())
+
+    def test_failed_save_is_recorded(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "on", ["eio", "eio"], tool="fail")
+            self.assertEqual(done.returncode, 3)
+            self.assertEqual(self.state_after(device), "failed")
+
+    def test_stuck_save_is_stopped(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            started = time.monotonic()
+            done, device, elapsed = self.run_helper(tmp, "on", ["eio", "eio"], tool="stuck", limit=1)
+            self.assertEqual(done.returncode, 3)
+            self.assertLess(elapsed, 1)
+            self.assertEqual(self.state_after(device), "failed")
+            self.assertLess(time.monotonic() - started, 6)
+
+    def test_power_on_clears_the_state(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "on", ["ok"], stale_fault=True, state="saved")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertFalse(device.fault.exists())
+            self.assertFalse(device.radio_log_state.exists())
+            self.assertEqual(self.calls(tmp), [])
+
+
 class EnableScriptTest(CoreTree):
     """The patched enable-wifi.sh --monza-manual with the fake radio."""
 
@@ -335,9 +463,12 @@ class PatchedFilesTest(CoreTree):
     def test_package_lists(self):
         self.assertIn("wmt-wifi-power.sh", build.CORE_NEW)
         self.assertEqual(build.sha256_file(STOCK / "disable-wifi.sh"), build.CORE_STOCK["disable-wifi.sh"])
-        self.assertEqual([entry[0] for entry in build.CORE_PATCHES[-2:]], [
-            "patches/koreader-v2026.07.1-wifi-radio-fault.patch",
-            "patches/koreader-v2026.07.1-wifi-auto-restart.patch"])
+        # The radio patch, then the restart patch, after every other Wi-Fi patch they build on.
+        names = [entry[0] for entry in build.CORE_PATCHES]
+        radio = names.index("patches/koreader-v2026.07.1-wifi-radio-fault.patch")
+        self.assertEqual(names[radio + 1], "patches/koreader-v2026.07.1-wifi-auto-restart.patch")
+        for earlier in ("monza-manual-wifi", "wifi-launch-trace", "quiet-wake"):
+            self.assertLess(names.index(f"patches/koreader-v2026.07.1-{earlier}.patch"), radio)
 
 
 class DashRerunTest(unittest.TestCase):
@@ -349,7 +480,7 @@ class DashRerunTest(unittest.TestCase):
         if not os.access("/bin/dash", os.X_OK):
             self.skipTest("no /bin/dash")
         done = subprocess.run([sys.executable, "-B", __file__, str(ROOT), str(STOCK),
-                               "PowerHelperTest", "EnableScriptTest"],
+                               "PowerHelperTest", "RadioLogAutoSaveTest", "EnableScriptTest"],
                               env=dict(os.environ, TEST_SH="/bin/dash"), capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr[-3000:])
         self.assertIn("OK", done.stderr)
@@ -411,8 +542,21 @@ local function file_exists(path)
 end
 local real_open = io.open
 local paths = {}
+local state_path, state_reads = nil, 0
+local scheduled, later = {}, {}
 io.open = function(path, mode)
     if mode == "wb" and paths[path] then note("write " .. paths[path]) end
+    if path == state_path then
+        -- wmt-wifi-power.sh's radio log, still running: it ends after a few checks, or
+        -- never ("autosave-stuck", where the restart's 9 s pass instead).
+        state_reads = state_reads + 1
+        if has.autosaving and state_reads == 3 then
+            local f = real_open(path, "wb"); f:write("saved\n"); f:close()
+        elseif has["autosave-stuck"] and state_reads == 5 then
+            for _, f in ipairs(later) do scheduled[#scheduled + 1] = f end
+            later = {}
+        end
+    end
     return real_open(path, mode)
 end
 local real_execute = os.execute
@@ -423,12 +567,12 @@ end
 local real_remove = os.remove
 os.remove = function(path)
     if path == "/tmp/fern-wifi-radio-fault" then fault = false; note("remove fault"); return true end
+    if path == "/tmp/fern-wifi-radio-log" then note("remove radio log state"); return true end
     return real_remove(path)
 end
 local function inert()
     return setmetatable({}, { __index = function(t, k) local f = function() end; rawset(t, k, f); return f end })
 end
-local scheduled, later = {}, {}
 local function drain(limit)
     for _ = 1, limit or 50 do
         local f = table.remove(scheduled, 1)
@@ -462,6 +606,10 @@ package.loaded["ui/uimanager"] = UIManager
 package.loaded["ui/event"] = { new = function(_, name) return { name = name } end }
 package.loaded["libs/libkoreader-lfs"] = { attributes = function(path, what)
     if path == "/tmp/fern-wifi-radio-fault" then return fault and "file" or nil end
+    if what == "modification" and path == state_path and file_exists(path) then
+        -- A save left "running" by a caller killed half a minute ago, or a fresh one.
+        return has["autosave-stale"] and os.time() - 30 or os.time()
+    end
     if path:sub(1, 1) == "/" and path:sub(1, #work) == work and file_exists(path) then return "file" end
 end }
 -- Read-along as the audiobook plugin exposes it.
@@ -529,6 +677,14 @@ Device.initNetworkManager = function(_, nm)
         QuietWifi.open_once_path = (has["flag-fail"] and missing or work .. "/") .. "open-fern-once"
         QuietWifi.restart_spent_path = work .. "/spent"
         QuietWifi.radio_log_tool = work .. "/tools.sh"
+        QuietWifi.radio_log_state_path = work .. "/radio-log-state"
+        state_path = QuietWifi.radio_log_state_path
+        local state = has.autosaved and "saved"
+            or (has.autosaving or has["autosave-stuck"] or has["autosave-stale"]) and "running"
+            or has["autosave-failed"] and "failed"
+        if state then
+            local f = real_open(state_path, "wb"); f:write(state .. "\n"); f:close()
+        end
         paths[QuietWifi.restart_guard_path] = "guard"
         paths[QuietWifi.open_once_path] = "flag"
         local start = QuietWifi.start
@@ -823,7 +979,9 @@ class QuietWifiFaultTest(LuaHarness):
         self.assertEqual(rows.count(NOTICE), 1)
 
     def test_interface_present_clears_fault(self):
-        self.assertEqual(self.run_lua("clear-on-interface")[-2:], ["remove fault", "fault false"])
+        # The radio log state of the fault goes with it.
+        self.assertEqual(self.run_lua("clear-on-interface")[-3:],
+                         ["remove fault", "remove radio log state", "fault false"])
 
 
 class AutoRestartTest(LuaHarness):
@@ -958,6 +1116,39 @@ class AutoRestartTest(LuaHarness):
         self.assertInOrder(rows, [row for row in self.RESTART if row != "worker"][:-1] + ["reboot radio-log=false"])
         self.assertTrue(any("no radio log before the restart" in row for row in rows), rows)
         self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=none")
+
+    def test_radio_log_saved_with_the_fault_is_not_saved_again(self):
+        rows = self.auto("home,known,autosaved")
+        self.assertInOrder(rows, ["show " + RESTARTING,
+                                  "log Kobo Wi-Fi: the radio log of this fault was saved when it was recorded",
+                                  "write guard", "write flag", "sync", "reboot radio-log=false"])
+        self.assertNotIn("worker", rows[rows.index("show " + RESTARTING):])
+        self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=none")
+
+    def test_radio_log_still_saving_is_waited_for(self):
+        rows = self.auto("home,discover,autosaving")
+        self.assertInOrder(rows, ["show " + RESTARTING,
+                                  "log Kobo Wi-Fi: the radio log of this fault was saved when it was recorded",
+                                  "write guard", "write flag", "sync", "reboot radio-log=false"])
+        self.assertNotIn("worker", rows[rows.index("show " + RESTARTING):])
+        # Bounded: a save that never ends holds the restart for the same 9 s at most.
+        rows = self.auto("home,known,autosave-stuck")
+        self.assertInOrder(rows, ["show " + RESTARTING,
+                                  "log Kobo Wi-Fi: the radio log before the restart did not end; going on",
+                                  "write guard", "write flag", "sync", "reboot radio-log=false"])
+        self.assertEqual(sum(row.startswith("reboot") for row in rows), 1, rows)
+
+    def test_failed_radio_log_of_the_fault_is_saved_again(self):
+        rows = self.auto("home,known,autosave-failed")
+        self.assertRestarted(rows)
+
+    def test_radio_log_left_running_is_saved_again(self):
+        # Without setsid, a cancelled Wi-Fi worker can stop the save before its result:
+        # a "running" older than the save's limit plus 5 s counts as failed.
+        rows = self.auto("home,known,autosave-stale")
+        self.assertIn("log Kobo Wi-Fi: the radio log of this fault stopped without a result", rows)
+        self.assertRestarted(rows)
+        self.assertNotIn("log Kobo Wi-Fi: the radio log before the restart did not end; going on", rows)
 
     def test_stuck_radio_log_still_restarts(self):
         # A worker that is never reaped: the 9 s fallback still goes on to the restart.
