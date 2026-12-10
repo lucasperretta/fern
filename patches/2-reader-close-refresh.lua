@@ -8,11 +8,14 @@
 -- (the panel closing to open a sheet), so the page flashes once, after the
 -- last close.
 --
--- Never counted as a close: toasts, invisible windows, timed notices, the
--- keyboard, the sleep screen (stock already refreshes it), the narration
--- player itself (its own show, hide and minimize own their refreshes), and
--- any window that sets `fern_no_close_flash = true`. The minimized narration
--- player stays on screen over the book and does not block the refresh.
+-- Never counted as a close: toasts, invisible windows, the sleep screen
+-- (stock already refreshes it), the narration player itself (its own show,
+-- hide and minimize own their refreshes), and any window that sets
+-- `fern_no_close_flash = true`. Notices that only tell something (InfoMessage,
+-- timed or not) and the keyboard never start the refresh, so progress notices
+-- (narration starting, headphones connecting) close quietly; menus, sheets and
+-- dialogs that ask for a choice still flash. The minimized narration player stays on
+-- screen over the book and does not block the refresh.
 -- Sentence changes, seeks and page turns are not closes and never flash.
 --
 -- Delete this file to restore stock close refreshes.
@@ -48,9 +51,23 @@ local function ignored(window)
         or window.name == "ScreenSaver" or window.name == "ScreenSaverLock"
 end
 
+-- A notice that only tells something: stock InfoMessage or a subclass.
+-- Not loaded yet means no window can be one.
+local function isNotice(window)
+    local InfoMessage = package.loaded["ui/widget/infomessage"]
+    if type(InfoMessage) ~= "table" then return false end
+    local class = getmetatable(window)
+    for _ = 1, 16 do
+        if class == nil then return false end
+        if class == InfoMessage then return true end
+        class = getmetatable(class)
+    end
+    return false
+end
+
 -- Closing these never starts a refresh, but lets one already pending run.
 local function transient(window)
-    return window.timeout or window.name == "VirtualKeyboard"
+    return window.timeout or window.name == "VirtualKeyboard" or isNotice(window)
 end
 
 local function visibleWindow()
