@@ -7,8 +7,9 @@
 -- route is lost. Powering the radio off clears the link and the sink, as the
 -- real driver does. Covers:
 --   * the radio goes off for sleep only when the wake reconnect turns it back
---     on (not while charging, with automatic reconnect off or Bluetooth off
---     by hand), and the wake reconnects from a clean state;
+--     on (not while charging, with automatic reconnect off, with no saved
+--     headset or with Bluetooth off by hand), and the wake reconnects from a
+--     clean state;
 --   * unplugged while asleep on the charger: the radio goes off before the
 --     kernel sleep that follows;
 --   * the wake logs its route result;
@@ -423,6 +424,25 @@ plugin:onResume()
 advance(5)
 assert(state.stops == 0 and state.resumes == 0)
 resultLine("wake without headphones, no automatic reconnect: read-along off only when no route")
+
+-- 7b. No saved headset and no session: nothing to reconnect, so the radio
+-- stays on and the wake neither waits for a route nor logs a failure.
+setup()
+settings.bt_device_addr = nil
+plugin.media_sync.stop()
+state.stops = 0
+plugin:onSuspend()
+assert(state.power_offs == 0 and state.powered, "radio left on without a saved headset")
+advance(300)
+plugin:onResume()
+advance(0.2)
+local polled = queue[1] ~= nil or bt._restore_request ~= nil
+advance(20)
+assert(not polled, "no route polling after the wake")
+assert(state.power_ons == 0 and #state.commands == 0 and state.stops == 0)
+assert(not hasLog("wake Bluetooth route failed"), "no failure logged")
+assert(hasLog("no saved headset"), "the skipped check is logged")
+resultLine("no saved headset: radio left on, no wake polling")
 
 -- 8. Sleep timer: "put device to sleep" takes the full sleep path.
 setup()
