@@ -5050,6 +5050,15 @@ function Audiobook:_powerOffBluetoothForSleep()
     return ok and off == true
 end
 
+--- Unplugged while asleep. Sleep left the radio on because the device was
+--- charging, but stock goes back to sleep after an unplug without a new
+--- Suspend event, and this time the kernel sleeps. Turn the radio off now,
+--- before that sleep. Never consumes the event.
+function Audiobook:onNotCharging()
+    if not (self._bt_suspended and self._init_ok) or Device:isAndroid() then return end
+    self:_powerOffBluetoothForSleep()
+end
+
 --- Cancel the resume a rotation queued after pausing playback. Returns it.
 function Audiobook:_cancelRotationResume()
     local pending = self._rotation_resume
@@ -5059,7 +5068,8 @@ function Audiobook:_cancelRotationResume()
     return pending
 end
 
---- R2: the headphones did not come back after sleep, so read-along ends.
+--- Wake without the headphones: they did not come back after sleep, so
+--- read-along ends.
 --- The position is saved and the mini player goes away. A Play, a stop, a
 --- book change or a newer sleep since the wake leaves the session alone.
 function Audiobook:_endReadAlongAfterWake()
