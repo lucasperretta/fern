@@ -1,18 +1,18 @@
 # 🧰 Fern tools for the long-press list
 
-Status: installed on the Kobo in the December 9 batches (`.adds/nm/tools` and `.adds/fern-tools/tools.sh`): the five core rows plus Fern safe mode, Clear Fern page cache and Save menu log. The [device checks](#-device-checks-before-relying-on-it) below are pending.
+Status: installed on the Kobo in the December 9 batches (`.adds/nm/tools` and `.adds/fern-tools/tools.sh`): the five core rows plus Fern safe mode, Clear Fern page cache and Save menu log. Save radio log is new: host-tested, not installed yet. The [device checks](#-device-checks-before-relying-on-it) below are pending.
 
 Extra entries for the NickelMenu list that opens when you hold the **Fern** tab on Kobo Home. Target: Libra Colour, firmware 6.0.279225, NickelMenu fork-v1.5 (Qt6, Fern build).
 
 | File | Purpose | Install path |
 |---|---|---|
 | [tools](tools) | The menu entries, in NickelMenu syntax | `.adds/nm/tools` |
-| [tools.sh](tools.sh) | Helper for Device info, the two-tap confirmation and three optional tools | `.adds/fern-tools/tools.sh` |
+| [tools.sh](tools.sh) | Helper for Device info, the two-tap confirmation and four optional tools | `.adds/fern-tools/tools.sh` |
 | [test-tools.py](test-tools.py) | Mac checks for the helper on a throwaway fake device tree | not installed |
 
 ## ✅ Entries
 
-Five core rows. With the three optional rows that are switched on and the three other entries (▤ Fern, ▶ Start SSH, ■ Stop SSH), the list has 11 rows.
+Five core rows. With the four optional rows that are switched on and the three other entries (▤ Fern, ▶ Start SSH, ■ Stop SSH), the list has 12 rows.
 
 | Label | Symbol | What it does | Action | Symbol check | Risk |
 |---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Five core rows. With the three optional rows that are switched on and the three 
 
 ## 🧩 Optional entries
 
-Fern safe mode, Clear Fern page cache and Save menu log are switched on. The rest stay in [tools](tools) behind a leading `#`. The list holds at most 12 rows, so one more fits; turn one off before adding a second.
+Fern safe mode, Clear Fern page cache, Save menu log and Save radio log are switched on. The rest stay in [tools](tools) behind a leading `#`. The list holds at most 12 rows and is now full: turn one row off before adding another.
 
 | Label | Symbol | What it does | Action | Symbol check | State and risk |
 |---|---|---|---|---|---|
@@ -33,11 +33,28 @@ Fern safe mode, Clear Fern page cache and Save menu log are switched on. The res
 | Bluetooth on or off | ♫ U+266B | Same switch as Kobo Settings. | `nickel_bluetooth:toggle` | ✅ | Off. Low. Fixed reply: "Bluetooth change requested." |
 | Clear Fern page cache | ⊗ U+2297 | Deletes `.adds/koreader/cache/cr3cache` and recreates it empty. Books, settings and progress stay. | `cmd_output` 9000 ms → `tools.sh clear-cache` | ✅ | On. Low. The folder path comes from upstream KOReader and is not confirmed on this Kobo. |
 | Save menu log | ⬇ U+2B07 | Writes the menu and launcher lines of the system log to `.adds/fern-tools/menu-log.txt` for USB. | `cmd_output` 9000 ms → `tools.sh save-log` | ✅ | On. Low. Reports when the system log is missing or has no matching lines. |
+| Save radio log | ≈ U+2248 | Saves what a restart would erase, to date a Wi-Fi or Bluetooth radio fault: the whole kernel log, the radio lines of the system log, and Fern's radio state (the two Wi-Fi fault markers and their times, `wlan0`, the Wi-Fi driver module, `hci0`, uptime). Writes `.adds/fern-tools/radio-log-<date>-<time>.txt` for USB and keeps the five newest. See [What to save first](#-save-radio-log-before-a-restart). | `cmd_output` 9000 ms → `tools.sh radio-log` | ✅ | On. Low. Read-only toward the radio. Each reader stops after 2 s. Reports what was missing. |
 | Full library rescan | ▦ U+25A6 | Runs Kobo's whole USB connect and disconnect import without a cable. | `nickel_misc:rescan_books_full` | ✅ | Off; last choice. Medium. Untested here, and USB handling on this Kobo has misbehaved before. |
 | Kobo dark mode | ◐ U+25D0 | Dark mode for Kobo's own reader. Does not change Fern. | `nickel_setting:toggle:dark_mode`, `dbg_toast` | ✅ | Off; little value with Fern. No risk. |
 | Screenshots on or off | ▣ U+25A3 | The power button takes screenshots of Kobo screens. | `nickel_setting:toggle:screenshots` | ✅ | Off; not advised. Medium. While on, a short press of the power button takes a screenshot instead of sleeping. Fixed reply: "enabled screenshots". |
 
-The prepared [USB connect entry](../usb-recovery/README.md) has no symbol; if it is ever installed, use **⇄ USB connect** (U+21C4, ✅). It is probably not installed (see its notes). It would take the twelfth row.
+The prepared [USB connect entry](../usb-recovery/README.md) has no symbol; if it is ever installed, use **⇄ USB connect** (U+21C4, ✅). It is probably not installed (see its notes). The list is full, so it would need another row turned off.
+
+## 📡 Save radio log before a restart
+
+When Fern says Wi-Fi isn't responding and the Kobo needs a restart, hold **Fern** and tap **≈ Save radio log** first, then restart. The MediaTek Wi-Fi and Bluetooth chip can wedge until a restart ([Wi-Fi radio notes](../../docs/wifi-radio.md)), and the only records that could date the cause live in RAM. A restart erases them.
+
+- **What it saves.** One text file, `.adds/fern-tools/radio-log-<date>-<time>.txt`, with three parts:
+  - **Radio state:** the time saved, the uptime, Fern's two Wi-Fi fault markers in `/tmp` (present or absent, with the time each was written), whether `wlan0`, the `wlan_drv_gen4m` module and `hci0` are present.
+  - **System log, radio lines:** Wi-Fi, Bluetooth, supplicant, DHCP, WMT, network, USB, suspend and resume, menu and launcher lines, newest 2,000. Stock firmware 6 has syslogd write `/var/log/messages` (on tmpfs, rotated once to `messages.0`; read from the firmware's `/etc/syslog-startup.conf`), so the tool reads those files and falls back to `logread` when they are absent.
+  - **Kernel log:** the whole `dmesg` ring buffer, newest 8,000 lines. It isn't filtered, because the trigger is unknown and the lines that date it (USB, sleep and charging) don't name the radio. The kernel already bounds the buffer.
+- **Dating.** Kernel lines carry seconds since boot. With the saved time and uptime at the top of the file, a line at T seconds happened (uptime − T) seconds before the save.
+- **Bounds.** Each reader stops after 2 s, so a run ends well inside the 9 s `cmd_output` limit. Lines are cut at 512 characters, so one file stays under about 5 MB. Only the five newest radio logs are kept, and hidden work files left by an interrupted run are removed; the tool deletes nothing else.
+- **Safety.** Read-only toward the radio: no write to `/dev/wmt*`, no Wi-Fi, Bluetooth, Kobo or Fern setting changed. Nothing is sent anywhere; the file stays on the Kobo until you copy it.
+- **Privacy.** The logs can contain network names and device addresses. Check the file before you share it.
+- **Missing parts.** Without a kernel log or a system log it still saves the rest and says which part was missing. If the storage is full it says so and keeps the older files.
+
+Save menu log reads only `logread`. Given the firmware's syslog setup above, it may report that the system log is not available; device check 8 shows which.
 
 ## 🚫 Evaluated and left out
 
@@ -70,10 +87,11 @@ All checks ran on the Mac. None is a device result.
 - **Firmware.** The pinned firmware ZIP matched its recorded SHA-256 (`48b77717…58f2ac`). Fonts, stylesheets and libraries below come from its root filesystem. Its Nickel library matches SHA-256 `82c87726…9a7a44`.
 - **Menu font.** The firmware stylesheet sets menu rows to `DefaultSerif`, italic, 34 px. NickelMenu creates its rows with the italic flag. `DefaultSerif` is replaced at run time; the shipped **Rakuten Serif** is the likely target (inferred, not proven).
 - **Symbols.** Rakuten Serif has 523 glyphs and none of the symbols, including the three in use today. Kobo's display plugin uses fontconfig (`QFontconfigDatabase`), which falls back to other system fonts. ▤ exists only in DejaVu Sans, DejaVu Serif and DejaVu Sans Mono, so today's list already depends on that fallback. Every symbol proposed here is present in all three DejaVu families, upright and slanted, read from the font files' character maps with a small Python reader. fontTools is not installed and nothing was installed.
+- **Radio log symbol.** ≈ U+2248 reads as radio waves and is distinct from ⬇ (Save menu log). The same reader found it in all six firmware faces it checks (DejaVu Sans, Serif and Sans Mono, upright and slanted) and not in Rakuten Serif, so it falls back to DejaVu like the other symbols. Passed over: ∿ and ⌇ (DejaVu Sans only), ≋ and ⌁ (not in DejaVu Serif), ⏦ (no firmware font).
 - **Symbols rejected.** No firmware font has ⏻ ⏼ ⏾ (power), ⎙, ⌛ or ᛒ. ⓘ exists only in the Japanese fonts. ⚙ ☾ ✈ ⚠ ⌫ ✕ ℹ are in DejaVu Sans but not DejaVu Serif, so they were passed over for symbols with the same coverage as ▤.
 - **Actions.** Every action used is enabled for Qt6 in `src/action.h`. Each symbol its code looks up is defined in the firmware's Nickel library: rescan (both kinds), power, Wi-Fi, the Qt6 Bluetooth path, settings, toast and dialog. The six Settings tables NickelMenu checks at run time have the layout it expects. The source has no firmware-version gate; it resolves symbols at run time.
-- **Parser.** NickelMenu's own `config.c`, `action.c` and `util.c` were compiled for the Mac with `-DNM_QT_MAJOR=6`. They parsed `tools` as shipped at the time (5 items), with every optional entry switched on (13 items), and together with the entries present at the time (9 rows; the installed list now has 11, see above), with no error. A later independent review parsed the installed files plus the USB connect entry as 12 rows in the order above, with `▤ Fern` matching exactly one row. A port of the chain loop confirmed both paths of the two-tap chain: first tap shows the reminder only, second tap runs the power action.
-- **Helper.** `python3 -B test-tools.py` passes under dash and bash in POSIX mode: Device info content and length, no serial number shown, fifteen confirmation cases (including two taps 20 ms apart across a second boundary, which never confirm), safe mode on and off, cache clearing limited to its folder, log saving.
+- **Parser.** NickelMenu's own `config.c`, `action.c` and `util.c` were compiled for the Mac with `-DNM_QT_MAJOR=6`. They parsed `tools` as shipped at the time (5 items), with every optional entry switched on (13 items), and together with the entries present at the time (9 rows; the installed list now has 11, see above), with no error. A later independent review parsed the installed files plus the USB connect entry as 12 rows in the order above, with `▤ Fern` matching exactly one row. A port of the chain loop confirmed both paths of the two-tap chain: first tap shows the reminder only, second tap runs the power action. With Save radio log, the same parser (built from the fork's `config.c`, `action.c`, `util.c` and `generator.c` with stub actions) reads `koreader`, `local-ssh` and `tools` as 12 rows, with `≈ Save radio log` last and `▤ Fern` matching one row.
+- **Helper.** `python3 -B test-tools.py` passes under dash and bash in POSIX mode: Device info content and length, no serial number shown, fifteen confirmation cases (including two taps 20 ms apart across a second boundary, which never confirm), safe mode on and off, cache clearing limited to its folder, log saving. For the radio log, with stand-ins for `dmesg`, `logread` and `date`: file name and contents, marker and interface reporting, logread lines filtered to radio lines, `/var/log/messages` read before logread (rotated copy first), the 8,000- and 2,000-line limits and 512-character lines, missing or failing `dmesg`, missing system log, readers that hang (stopped after 2 s, partial output kept, the run under 7 s), five newest files kept and nothing else deleted, unwritable storage, and nothing written outside `.adds/fern-tools`. `tests/run-host.sh` runs it as `fern-tools`.
 - **Safe mode.** KOReader v2026.07.1 `frontend/userpatch.lua` skips all user patches while `patches/.patches_disabled` exists.
 
 ## 🧪 Device checks before relying on it
@@ -85,7 +103,8 @@ All checks ran on the Mac. None is a device result.
 5. **Rescan library** after adding a book over SSH: the book appears in My Books.
 6. **Fern safe mode**: tap it, open Fern (plain KOReader, no Fern menus), return to Home, tap it again, open Fern (Fern menus are back).
 7. **Clear Fern page cache** with Fern closed: it reports the size cleared, and a book opens normally, a little slower the first time.
-8. **Save menu log**: it reports a line count, and `.adds/fern-tools/menu-log.txt` is readable over USB.
+8. **Save menu log**: it reports a line count and `.adds/fern-tools/menu-log.txt` is readable over USB, or it says the system log is not available (possible on stock firmware 6; see [Save radio log](#-save-radio-log-before-a-restart)). Report which.
+9. **Save radio log**: the row shows ≈. One tap reports kernel and system log line counts within a few seconds and names a `radio-log-…txt` file readable over USB. Check that the file has kernel lines with times since boot and system log lines with clock times, and report any "not available" note. Wi-Fi and the headphones work as before.
 
 ## ↩️ Removal
 

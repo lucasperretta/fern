@@ -1,6 +1,7 @@
 # Fern tools: extra entries for the list that opens when you hold the Fern tab.
 # Approved set: the five recommended rows plus Fern safe mode, Clear Fern page
-# cache and Save menu log (12 rows in all). See README.md in this folder.
+# cache, Save menu log and Save radio log (12 rows in all, with Fern and the two
+# SSH entries). See README.md in this folder.
 #
 # Kobo Libra Colour, firmware 6.0.279225, NickelMenu fork-v1.5 (Qt6, Fern build).
 # Needs tools.sh at /mnt/onboard/.adds/fern-tools/tools.sh.
@@ -77,6 +78,12 @@ menu_item :main :⊗ Clear Fern page cache :cmd_output :9000 :exec /bin/sh /mnt/
 # Writes the menu and launcher lines of the system log to
 # .adds/fern-tools/menu-log.txt, to copy over USB when SSH is not available.
 menu_item :main :⬇ Save menu log :cmd_output :9000 :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh save-log
+
+# Saves the kernel log, the radio lines of the system log and Fern's Wi-Fi fault
+# state to .adds/fern-tools/radio-log-<date>-<time>.txt (the five newest are kept).
+# Use it when Fern says Wi-Fi needs a restart, before restarting: a restart erases
+# these logs. Read-only toward the radio. The file stays on the Kobo.
+menu_item :main :≈ Save radio log :cmd_output :9000 :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh radio-log
 
 # Full rescan: runs Kobo's whole USB connect and disconnect import, without a
 # cable. Slower than Rescan library.
