@@ -1,8 +1,9 @@
 -- run-host: {patches}/2-reader-close-refresh.lua {stock}
 -- Drives the stock UIManager window stack with the reader close-refresh patch:
 -- one full refresh after the last menu, dialog or panel over an open book closes,
--- and none for toasts, notices (timed or not), the keyboard, the narration player,
--- the sleep screen, marked overlays, a book being closed or Home.
+-- or an untimed notice the reader taps away, and none for toasts, notices closed by
+-- code, the keyboard, the narration player, the sleep screen (nor a close under it),
+-- marked overlays, a book being closed or Home.
 local patch, stock = assert(arg[1], "pass the patch"), assert(arg[2], "pass the stock KOReader tree")
 package.path = stock .. "/frontend/?.lua;" .. package.path
 local noop = function() end
@@ -21,6 +22,12 @@ local ui = require("ui/uimanager")
 -- Record the refreshes that closes and shows request instead of driving a screen.
 local requested = {}
 function ui:_refresh(mode) if mode then requested[#requested + 1] = mode end end
+-- A stand-in for stock InfoMessage, loaded before the patch so it can mark taps.
+local Widget = require("ui/widget/widget")
+local InfoMessage = Widget:extend{ modal = true, dismissable = true }
+function InfoMessage:onTapClose() ui:close(self); return true end
+InfoMessage.onAnyKeyPressed = InfoMessage.onTapClose
+package.loaded["ui/widget/infomessage"] = InfoMessage
 local stock_close = ui.close
 dofile(patch)
 assert(ui.close ~= stock_close, "patch did not wrap UIManager:close")
@@ -117,9 +124,6 @@ check(fulls() == 1, "flash once the notice over the closed menu goes")
 
 -- 💬 Notices that only tell (stock InfoMessage, with no timeout) start no flash either,
 -- but let a pending one run; a dialog that asks, built on the same Widget base, still flashes.
-local Widget = require("ui/widget/widget")
-local InfoMessage = Widget:extend{ modal = true, dismissable = true }
-package.loaded["ui/widget/infomessage"] = InfoMessage
 local progress = InfoMessage:extend(window{ text = "Connecting" })
 ui:show(progress); frame()
 ui:close(progress)
@@ -134,6 +138,17 @@ local confirm = Widget:extend(window{ name = "ConfirmBox" })
 ui:show(confirm); frame()
 ui:close(confirm)
 check(fulls() == 1, "a dialog that asks should still flash")
+-- 👆 An untimed notice the reader taps or keys away is a dialog: it flashes. A timed one stays quiet.
+for _, dismiss in ipairs({ "onTapClose", "onAnyKeyPressed" }) do
+    local told = InfoMessage:extend(window{ text = "Saved" })
+    ui:show(told); frame()
+    told[dismiss](told)
+    check(fulls() == 1, "an untimed notice dismissed by " .. dismiss .. " should flash")
+end
+local timed = InfoMessage:extend(window{ text = "Saved", timeout = 3 })
+ui:show(timed); frame()
+timed:onTapClose()
+check(fulls() == 0, "a timed notice tapped away flashed")
 
 -- 🎧 The narration player hiding, showing or rebuilding never flashes.
 ui:close(player)
@@ -162,6 +177,20 @@ for _, name in ipairs({ "ScreenSaver", "ScreenSaverLock" }) do
     ui:show(saver); frame()
     ui:close(saver)
     check(fulls() == 0, name .. " close added a flash")
+end
+-- 💤 A dialog closed while the sleep screen is up leaves nothing for after the wake.
+for _, name in ipairs({ "ScreenSaver", "ScreenSaverLock" }) do
+    local picker = window{ name = "HeadphonePicker" }
+    local saver = window{ name = name, covers_fullscreen = true }
+    ui:show(picker); ui:show(saver); frame()
+    ui:close(picker)
+    check(fulls() == 0, "a close under the sleep screen flashed")
+    ui:close(saver)
+    check(fulls() == 0, name .. " close added a flash")
+    local wake_notice = window{ timeout = 3 }
+    ui:show(wake_notice); frame()
+    ui:close(wake_notice)
+    check(fulls() == 0, "a flash left from sleep ran after the wake")
 end
 
 -- ⚡ A close that already asks for a full refresh gets no second one.
@@ -194,4 +223,4 @@ package.loaded["ui/uimanager"] = { close = fake_close, setDirty = noop, topdown_
 dofile(patch)
 check(package.loaded["ui/uimanager"].close == fake_close, "patch wrapped an unknown UIManager")
 
-print("Reader close refresh: menus, nesting, overlays, notices, dialogs, player, sleep, teardown and Home passed.")
+print("Reader close refresh: menus, nesting, overlays, notices, taps, dialogs, player, sleep, teardown and Home passed.")
