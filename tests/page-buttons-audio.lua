@@ -12,7 +12,12 @@
 -- in front, the volume being heard, speed cycling with wrap, no page turn for a
 -- claimed press, and the sentence mode: a press steps to the next or previous
 -- sentence (or highlighted group), across audio parts and while paused, and a
--- hold changes the volume, repeating while the button stays down.
+-- hold changes the volume, repeating while the button stays down; paused steps
+-- with playback latency, an exact put-back of an off-grid level, and "previous"
+-- into the part before landing on its last highlighted group. The sentence
+-- mode cases use the older Sentence steps switch, so they also cover its
+-- migration; the last cases set the press and hold selects directly: every
+-- choice, the mixed pairs, the defaults, and saving a select.
 -- Arguments: the plugin checkout, the page-hold patch, the stock KOReader tree and
 -- an empty temporary directory.
 local fork = assert(arg[1], "pass the audiobook plugin dir"):gsub("/?$", "/")
@@ -106,8 +111,10 @@ local book = W.sampleBook()
 local reader = { name = "ReaderUI", document = {} }
 function reader:handleEvent(event) self.endpoint = event.name end
 
-local function newSession(settings, at, part)
-    local s = W.session(book, { settings = settings or { media_volume_pct = 50 }, at = at, start = part })
+local function newSession(settings, at, part, opts)
+    opts = opts or {}
+    local s = W.session(book, { settings = settings or { media_volume_pct = 50 }, at = at, start = part,
+        mode = opts.mode, latency = opts.latency })
     local ms = s.ms
     local shown = {}
     local bar = setmetatable({
@@ -446,8 +453,9 @@ R.case("13. 10 even volume steps; volume up works from silent, below the top and
     expectVolume(s, 0.1, "grid level heard")
 end)
 
-local function sentenceSession(volume, at, part)
-    return newSession({ media_volume_pct = volume or 50, page_buttons_sentences = true }, at, part)
+-- Saved by the older Sentence steps switch: press Sentence, hold Volume.
+local function sentenceSession(volume, at, part, opts)
+    return newSession({ media_volume_pct = volume or 50, page_buttons_sentences = true }, at, part, opts)
 end
 local function heardCue(s)
     local pos, cue = s:heard()
@@ -675,6 +683,160 @@ R.case("21. sentence mode needs the main switch; the volume mode is unchanged by
     local cue = heardCue(s)
     press(194, SHORT)
     assert(s.player.volume_pct == 40 and heardCue(s) == cue, "sentence mode off: a press is volume again")
+end)
+
+R.case("22. sentence mode: paused steps with playback latency, an exact put-back, and groups across parts", function()
+    -- A backend with audio in flight (2.7 s): paused, the held position is
+    -- already the audible one, so the steps count from the mark.
+    local s = sentenceSession(50, startOf("a3") - 0.5, nil, { mode = "wall", latency = 2.7 })
+    local waited = 0
+    while heardCue(s) ~= "a3" and waited < 10 do s:run(0.05); waited = waited + 0.05 end
+    s:run(0.3)
+    assert(heardCue(s) == "a3", "hearing a3 before the pause")
+    s.ms:pause()
+    s:run(0.3)
+    assert(s.ms.state == "paused" and s.engine.position_latency_s == 2.7, "paused with latency")
+    press(194, SHORT)
+    s:run(1)
+    assert(s.ms._current_sentence_idx == book.cue_by_id.a4.idx,
+        "paused next: the mark moves on to a4, got " .. tostring(s.ms._current_sentence_idx))
+    press(194, SHORT)
+    s:run(1)
+    assert(s.ms._current_sentence_idx == book.cue_by_id.a5.idx, "paused next again: a5")
+    press(193, SHORT)
+    s:run(1)
+    assert(s.ms._current_sentence_idx == book.cue_by_id.a4.idx, "paused previous: back to a4, not two back")
+    assert(s.ms.state == "paused", "still paused")
+
+    -- A level saved off the grid comes back exactly after a late timer.
+    s = sentenceSession(25, startOf("a4") + 0.1)
+    s:run(0.3)
+    expectVolume(s, 0.25, "off-grid level heard")
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    s:run(0.6)
+    assert(s.player.volume_pct == 30, "the timer stepped onto the grid")
+    emit(UP[0], "onKeyRelease", clock_us + SHORT)
+    assert(s.player.volume_pct == 25, "a short press puts back 25, got " .. tostring(s.player.volume_pct))
+    -- The volume-up button is the page-back one in portrait.
+    expectHeard(s, "a3", "and steps to the previous sentence")
+    s:run(1)
+    assert(s.player.volume_pct == 25 and s.settings.media_volume_pct == 25, "25 kept and saved")
+    expectVolume(s, 0.25, "25 heard")
+
+    -- Previous into the part before, with e-ink cue grouping: the start of
+    -- that part's last highlighted group, as MediaSync groups it on load.
+    local Utils = dofile(fork .. "utils.lua")
+    local two = book.by_path["/b/two.mp4"].timing
+    s = sentenceSession(50, two[1].start_time + 0.5, 2)
+    s.ms.playlist_files = s.playlist
+    s.settings.highlight_group_cues = true
+    s.ms.CUE_GROUP_MIN_S = 4 -- this book's cues are long: group them in pairs
+    s:run(0.3)
+    local one = book.by_path["/b/one.mp4"].timing
+    local groups = Utils.buildCueGroups(one, 4)
+    local last = groups[#groups]
+    assert(last.last > last.first, "the first part ends in a group of several cues")
+    press(193, SHORT)
+    s:run(1)
+    local id, _, file = heardCue(s)
+    assert(file == "/b/one.mp4" and id == one[last.first].fragment_id,
+        ("previous lands on the last group's first cue %s, got %s in %s"):format(one[last.first].fragment_id, id, tostring(file)))
+    -- And the next step back is the group before it.
+    press(193, SHORT)
+    s:run(1)
+    local before = groups[#groups - 1]
+    assert(heardCue(s) == one[before.first].fragment_id, "then the group before, got " .. heardCue(s))
+end)
+
+R.case("23. the selects: defaults, a stale or unknown id, the older switch, and saving one", function()
+    local store = { settings = {} }
+    function store:getSetting(k, d) if self.settings[k] == nil then return d end return self.settings[k] end
+    function store:setSetting(k, v) self.settings[k] = v end
+    local press_select, hold_select = PageButtons.selects.press, PageButtons.selects.hold
+    assert(press_select.choices[1].id == "volume" and hold_select.choices[1].id == "play_speed",
+        "the first choice is the original behavior")
+    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "play_speed",
+        "nothing saved: the defaults")
+    for _, select in pairs(PageButtons.selects) do
+        for _, choice in ipairs(select.choices) do
+            assert(type(choice.text) == "string" and type(choice.caption) == "string" and type(choice.run) == "function",
+                "every choice has a name, a caption and an action: " .. choice.id)
+        end
+    end
+    store.settings.page_buttons_press = "gone"
+    assert(PageButtons.choice(store, "press").id == "volume", "an id that no longer exists reads as the default")
+    -- The older switch on: press Sentence, hold Volume, until a select is saved.
+    store.settings = { page_buttons_sentences = true }
+    assert(PageButtons.choice(store, "press").id == "sentence" and PageButtons.choice(store, "hold").id == "volume",
+        "the older switch keeps its meaning")
+    store.settings.page_buttons_sentences = false
+    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "play_speed",
+        "the older switch off: the defaults")
+    store.settings.page_buttons_sentences = true
+    assert(PageButtons.setChoice(store, "hold", "play_speed") == true, "saving a choice")
+    assert(store.settings.page_buttons_press == "sentence" and store.settings.page_buttons_hold == "play_speed"
+        and store.settings.page_buttons_sentences == nil,
+        "saving one select keeps the other's choice and drops the older switch")
+    assert(PageButtons.choice(store, "press").id == "sentence", "still Sentence after the switch is gone")
+    -- A saved select wins over the older switch.
+    store.settings = { page_buttons_sentences = true, page_buttons_press = "volume" }
+    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "volume",
+        "a saved select wins; the unsaved one still follows the switch")
+    assert(PageButtons.setChoice(store, "press", "nope") == false and PageButtons.setChoice(store, "nope", "volume") == false
+        and store.settings.page_buttons_sentences == true, "an unknown select or choice saves nothing")
+end)
+
+R.case("24. every choice pair: press Sentence with the original holds, press Volume with the volume hold", function()
+    -- Press Sentence, hold Play/pause, speed.
+    local s = newSession({ media_volume_pct = 50, page_buttons_press = "sentence", page_buttons_hold = "play_speed" },
+        startOf("a2") + 1.0)
+    s:run(0.5)
+    assert(heardCue(s) == "a2", "in a2")
+    clock_us = clock_us + 2000000
+    emit(194, "onKeyPress", clock_us)
+    s:run(0.8)
+    assert(s.player.volume_pct == 50, "no repeating volume while held: this hold is not Volume")
+    emit(194, "onKeyRelease", clock_us + SHORT)
+    expectHeard(s, "a3", "a press steps a sentence")
+    press(UP[0], HOLD)
+    assert(s.ms.state == "paused" and s.player.volume_pct == 50, "a hold on the volume-up button pauses")
+    press(UP[0], HOLD)
+    assert(s.ms.state == "playing", "and plays")
+    press(other(UP[0]), HOLD)
+    assert(s.player.playback_speed == 1.1, "a hold on the other button: next quick speed")
+    noPageTurn(s, s.page, "sentence press with play/pause holds")
+
+    -- Press Volume, hold Volume.
+    s = newSession({ media_volume_pct = 50, page_buttons_press = "volume", page_buttons_hold = "volume" })
+    s:run(2)
+    local cue = heardCue(s)
+    press(UP[0], SHORT)
+    assert(s.player.volume_pct == 60, "a press is one volume step")
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    s:run(0.6)
+    assert(s.player.volume_pct == 70, "a hold steps at the threshold")
+    s:run(0.4)
+    assert(s.player.volume_pct == 80, "and repeats while held")
+    emit(UP[0], "onKeyRelease", clock_us + 1100000)
+    s:run(1)
+    assert(s.player.volume_pct == 80 and s.ms.state == "playing", "the release adds nothing and does not pause")
+    -- A short press the timer reached late: the hold's step goes back, then the press's own step.
+    clock_us = clock_us + 2000000
+    emit(other(UP[0]), "onKeyPress", clock_us)
+    s:run(0.6)
+    assert(s.player.volume_pct == 70, "the late timer stepped down")
+    emit(other(UP[0]), "onKeyRelease", clock_us + SHORT)
+    assert(s.player.volume_pct == 70, "put back to 80, then one press step down: 70, got " .. s.player.volume_pct)
+    local now = heardCue(s)
+    assert(book.cue_by_id[now].order >= book.cue_by_id[cue].order, "no sentence step")
+    noPageTurn(s, s.page, "volume press with the volume hold")
+
+    -- A select changed while narration runs applies to the next press.
+    s.settings.page_buttons_press = "sentence"
+    press(194, SHORT)
+    assert(s.player.volume_pct == 70, "now a press is a sentence step, not volume")
 end)
 
 R.finish()
