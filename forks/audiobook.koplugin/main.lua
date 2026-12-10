@@ -1130,7 +1130,15 @@ function Audiobook:addToMainMenu(menu_items)
                         text = _("Page buttons control audio"),
                         checked_func = function() return self:getSetting("page_buttons_audio", true) ~= false end,
                         callback = function() self:toggleSetting("page_buttons_audio", true) end,
-                        help_text = _("While narration plays or is paused and its player is in front, the top page button turns the volume up and the bottom one down. Hold the top button to play or pause, the bottom one for the next quick speed. Off, or without narration, the buttons turn pages as usual."),
+                        help_text = _("While narration plays or is paused and its player is in front, the upper page button (the right one in landscape) turns the volume up and the other one down, in ten steps. Hold the volume-up button to play or pause, the other one for the next quick speed. With sentence steps on, a press moves by sentence instead. Off, or without narration, the buttons turn pages as usual."),
+                    },
+                    {
+                        -- Same setting as the Fern panel's Audio › Sentence steps.
+                        text = _("Page buttons: sentence steps"),
+                        enabled_func = function() return self:getSetting("page_buttons_audio", true) ~= false end,
+                        checked_func = function() return self:getSetting("page_buttons_sentences", false) == true end,
+                        callback = function() self:setSetting("page_buttons_sentences", self:getSetting("page_buttons_sentences", false) ~= true) end,
+                        help_text = _("With Page buttons control audio on, a short press of a page button moves narration to the next or previous sentence, in the direction the button turns pages. Holding a button changes the volume and keeps changing it while you hold: the upper button (the right one in landscape) turns it up. Off, a press changes the volume."),
                     },
                     {
                         text = _("Auto-advance pages"),

@@ -5,10 +5,14 @@
 -- read-along test world's virtual clock (tests/support/speed-world.lua).
 --
 -- Covers: routing in a session and outside it, short press vs hold (the patch's
--- 550 ms on hardware timestamps), top and bottom in all four rotations with and
--- without inverted page-turn buttons (KOReader's own rotation map, read from the
--- stock tree), the setting off, a dialog or text-to-speech in front, the volume
--- being heard, speed cycling with wrap, and no page turn for a claimed press.
+-- 550 ms on hardware timestamps), the volume-up button in all four rotations with
+-- and without inverted page-turn buttons (KOReader's own rotation map, read from
+-- the stock tree: the upper button in portrait, the right one in landscape), the
+-- 10-step volume grid and its limits, the setting off, a dialog or text-to-speech
+-- in front, the volume being heard, speed cycling with wrap, no page turn for a
+-- claimed press, and the sentence mode: a press steps to the next or previous
+-- sentence (or highlighted group), across audio parts and while paused, and a
+-- hold changes the volume, repeating while the button stays down.
 -- Arguments: the plugin checkout, the page-hold patch, the stock KOReader tree and
 -- an empty temporary directory.
 local fork = assert(arg[1], "pass the audiobook plugin dir"):gsub("/?$", "/")
@@ -86,6 +90,7 @@ local function class(base)
     return t
 end
 local Widget = class()
+function Widget:getSize() return { w = 0, h = 0 } end
 package.loaded["ui/size"] = { border = { thin = 1 }, padding = { large = 10 }, line = {}, span = {} }
 package.loaded["ui/font"] = { getFace = function() return {} end }
 package.loaded["ffi/blitbuffer"] = { COLOR_WHITE = 255, COLOR_GRAY = 128, COLOR_BLACK = 0 }
@@ -101,8 +106,8 @@ local book = W.sampleBook()
 local reader = { name = "ReaderUI", document = {} }
 function reader:handleEvent(event) self.endpoint = event.name end
 
-local function newSession(settings)
-    local s = W.session(book, { settings = settings or { media_volume_pct = 50 } })
+local function newSession(settings, at, part)
+    local s = W.session(book, { settings = settings or { media_volume_pct = 50 }, at = at, start = part })
     local ms = s.ms
     local shown = {}
     local bar = setmetatable({
@@ -172,6 +177,9 @@ end
 -- 193 is the upper button in portrait (stock Kobo map: 193 RPgBack, PgBack on top).
 local TOP = { [0] = 193, [1] = 194, [2] = 194, [3] = 193 }
 local function other(code) return code == 193 and 194 or 193 end
+-- The volume-up button as the reader sees it: the upper one in portrait
+-- (upright or flipped), the right one in landscape (the other of the left one).
+local UP = { [0] = TOP[0], [1] = other(TOP[1]), [2] = TOP[2], [3] = other(TOP[3]) }
 
 R.case("1. outside a session: stock page turn and page-hold jumps", function()
     local s = newSession()
@@ -196,9 +204,15 @@ R.case("2. in a session: short press is volume, heard, and turns no page", funct
     s:run(3)
     local page = s.page
     local restarts = #s.streams
+    local shows = 0
+    if s.player.showVolumeIndicator then
+        -- The player's volume indicator shows every change.
+        local show = s.player.showVolumeIndicator
+        s.player.showVolumeIndicator = function(self, ...) shows = shows + 1; return show(self, ...) end
+    end
     press(TOP[0], SHORT)
     assert(s.player.volume_pct == 60, "top: volume up one step (10 %)")
-    assert(s.shown[#s.shown] == "vol 60%", "bar shows the level")
+    assert(shows == 1 or s.shown[#s.shown] == "vol 60%", "the player shows the level")
     expectVolume(s, 0.6, "volume up")
     assert(#s.streams == restarts + 1, "one restart for the change")
     press(other(TOP[0]), SHORT)
@@ -261,23 +275,34 @@ R.case("5. the hold threshold matches the page-hold patch", function()
     assert(s.player.volume_pct == 60 and s.ms.state == "paused", "550 ms is a hold")
 end)
 
-R.case("6. top and bottom in every rotation, with and without inverted buttons", function()
+R.case("6. volume up in every rotation (upper in portrait, right in landscape), any inversion", function()
     local s = newSession({ media_volume_pct = 50 })
     s.ms:pause()
+    assert(UP[0] == 193 and UP[1] == 193 and UP[2] == 194 and UP[3] == 194, "volume-up codes per rotation")
     for _, inversion in ipairs({ "none", "input_invert_page_turn_keys", "input_invert_right_page_turn_keys" }) do
         flags = {}
         if inversion ~= "none" then flags[inversion] = true end
         for mode = 0, 3 do
             rotation = mode
             local before = s.player.volume_pct
-            press(TOP[mode], SHORT)
+            press(UP[mode], SHORT)
             assert(s.player.volume_pct == before + 10,
-                ("%s, rotation %d: physical top %d is volume up"):format(inversion, mode, TOP[mode]))
-            press(other(TOP[mode]), SHORT)
+                ("%s, rotation %d: button %d (%s) is volume up"):format(inversion, mode, UP[mode],
+                    mode % 2 == 0 and "upper" or "right"))
+            press(other(UP[mode]), SHORT)
             assert(s.player.volume_pct == before,
-                ("%s, rotation %d: physical bottom is volume down"):format(inversion, mode))
+                ("%s, rotation %d: the other button is volume down"):format(inversion, mode))
+            -- The volume-up button's hold is play/pause in every rotation.
+            press(UP[mode], HOLD)
+            assert(s.ms.state == "playing", ("%s, rotation %d: hold on volume up plays"):format(inversion, mode))
+            press(UP[mode], HOLD)
+            assert(s.ms.state == "paused", ("%s, rotation %d: and pauses"):format(inversion, mode))
         end
     end
+    flags, rotation = {}, 1
+    assert(PageButtons.isVolumeUp("RPgFwd") and not PageButtons.isVolumeUp("RPgBack"),
+        "landscape, uninverted: Fwd (on the right) raises the volume")
+    rotation = 0
     -- Both inversions at once cancel out, as Device:init applies them.
     flags = { input_invert_page_turn_keys = true, input_invert_right_page_turn_keys = true }
     rotation = 0
@@ -377,6 +402,279 @@ R.case("12. without the page-hold patch's timestamps: the dispatch time decides"
     end)
     package.loaded["ui/time"] = saved
     assert(ok, err)
+end)
+
+R.case("13. 10 even volume steps; volume up works from silent, below the top and at the top", function()
+    assert(PageButtons.nextVolume(95, true) == 100 and PageButtons.nextVolume(95, false) == 90
+        and PageButtons.nextVolume(5, true) == 10 and PageButtons.nextVolume(5, false) == 0
+        and PageButtons.nextVolume(100, true) == 100 and PageButtons.nextVolume(0, false) == 0
+        and PageButtons.nextVolume(40, true) == 50 and PageButtons.nextVolume(40, false) == 30, "the 10 % grid")
+    local s = newSession({ media_volume_pct = 0 })
+    s:run(1)
+    local calls = 0
+    local apply = s.player._applyVolume
+    s.player._applyVolume = function(self, d) calls = calls + 1; return apply(self, d) end
+    local levels = {}
+    for i = 1, 10 do press(UP[0], SHORT); levels[i] = s.player.volume_pct end
+    assert(table.concat(levels, ",") == "10,20,30,40,50,60,70,80,90,100", "up from silent: " .. table.concat(levels, ","))
+    expectVolume(s, 1.0, "full after ten steps up")
+    local restarts = #s.streams
+    press(UP[0], SHORT)
+    assert(s.player.volume_pct == 100 and calls == 11, "at the top the press still reaches the player's volume path")
+    s:run(1)
+    assert(#s.streams == restarts, "at the top: no restart")
+    levels = {}
+    for i = 1, 10 do press(other(UP[0]), SHORT); levels[i] = s.player.volume_pct end
+    assert(table.concat(levels, ",") == "90,80,70,60,50,40,30,20,10,0", "down to silent: " .. table.concat(levels, ","))
+    s:run(1)
+    press(UP[0], SHORT)
+    assert(s.player.volume_pct == 10, "up from silent")
+    expectVolume(s, 0.1, "volume up heard from silent")
+    -- Just below the top: the device's own case before the top press looked dead.
+    s = newSession({ media_volume_pct = 90 })
+    s:run(1)
+    press(UP[0], SHORT)
+    assert(s.player.volume_pct == 100, "90 → 100")
+    expectVolume(s, 1.0, "volume up heard below the top")
+    -- A level saved off the grid joins it in the pressed direction.
+    s = newSession({ media_volume_pct = 95 })
+    press(other(UP[0]), SHORT)
+    assert(s.player.volume_pct == 90, "95 down → 90")
+    s = newSession({ media_volume_pct = 5 })
+    press(UP[0], SHORT)
+    assert(s.player.volume_pct == 10, "5 up → 10")
+    expectVolume(s, 0.1, "grid level heard")
+end)
+
+local function sentenceSession(volume, at, part)
+    return newSession({ media_volume_pct = volume or 50, page_buttons_sentences = true }, at, part)
+end
+local function heardCue(s)
+    local pos, cue = s:heard()
+    return cue.fragment_id, pos, s.truth.file
+end
+local function startOf(id) return book.cue_by_id[id].start_time end
+-- After a step: the audio restarts at the new sentence's start and it is heard.
+local function expectHeard(s, id, what)
+    local waited, got = 0, nil
+    while waited <= 1.5 do
+        s:run(0.05)
+        waited = waited + 0.05
+        got = heardCue(s)
+        if got == id then break end
+    end
+    assert(got == id, ("%s: hearing %s, expected %s"):format(what, got, id))
+    local st = s.streams[#s.streams]
+    assert(math.abs(st.start - startOf(id)) < 0.05,
+        ("%s: the audio restarted at %.2f, not at %s's start %.2f"):format(what, st.start, id, startOf(id)))
+end
+-- Check sync only from here (a step back replays on purpose).
+local function syncFromHere(s)
+    s.mark_from, s.paint_from = #s.streams, W.now()
+    s.max = { drift = 0, wrong = 0, blank = 0, page = 0 }
+end
+
+R.case("14. sentence mode: a press steps to the next or previous sentence, no volume, no page key", function()
+    local s = sentenceSession(50, startOf("a2") + 1.0)
+    s:run(0.5)
+    assert(heardCue(s) == "a2", "in a2")
+    -- Portrait, uninverted: 194 is page forward (bottom), 193 page back (top).
+    press(194, SHORT)
+    expectHeard(s, "a3", "next")
+    press(194, SHORT)
+    expectHeard(s, "a4", "next again")
+    press(193, SHORT)
+    expectHeard(s, "a3", "previous")
+    -- Two quick presses step two sentences (the second reads the seek target).
+    press(193, SHORT)
+    press(193, SHORT)
+    expectHeard(s, "a1", "two quick presses back")
+    press(193, SHORT)
+    expectHeard(s, "a1", "before the first sentence: the first one again")
+    assert(s.player.volume_pct == 50, "a press changes no volume")
+    noPageTurn(s, s.page, "sentence presses")
+    syncFromHere(s)
+    s:run(5)
+    s:assertSync("after sentence steps")
+end)
+
+R.case("15. sentence mode follows the page direction in every rotation and inversion", function()
+    local s = sentenceSession(50, startOf("a5") + 0.5)
+    s:run(0.3)
+    for _, inversion in ipairs({ "none", "input_invert_page_turn_keys" }) do
+        flags = {}
+        if inversion ~= "none" then flags[inversion] = true end
+        for mode = 0, 3 do
+            rotation = mode
+            -- The code KOReader names page forward here.
+            local fwd = Device.input:handleKeyBoardEv({ code = 194, handler = "onKeyPress" }).args[1].key
+            fwd = fwd:find("Fwd", 1, true) and 194 or 193
+            local before = heardCue(s)
+            local streams = #s.streams
+            press(fwd, SHORT)
+            s:run(1)
+            assert(#s.streams == streams + 1, ("%s, rotation %d: one restart"):format(inversion, mode))
+            local after = heardCue(s)
+            assert(book.cue_by_id[after].order == book.cue_by_id[before].order + 1,
+                ("%s, rotation %d: page forward steps on (%s → %s)"):format(inversion, mode, before, after))
+            press(other(fwd), SHORT)
+            s:run(1)
+            assert(heardCue(s) == before, ("%s, rotation %d: page back steps back"):format(inversion, mode))
+        end
+    end
+    flags, rotation = {}, 0
+    assert(s.player.volume_pct == 50 and #normal == 0, "no volume, no page key")
+end)
+
+R.case("16. sentence mode: a hold steps the volume at the threshold and repeats while held", function()
+    local s = sentenceSession(50)
+    s:run(3)
+    local cue = heardCue(s)
+    local restarts = #s.streams
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    s:run(0.5)
+    assert(s.player.volume_pct == 50, "nothing before the hold threshold")
+    s:run(0.1)
+    assert(s.player.volume_pct == 60, "first step at the threshold, while held")
+    emit(UP[0], "onKeyRepeat", clock_us + 700000)
+    s:run(0.4)
+    assert(s.player.volume_pct == 70, "repeats while held")
+    s:run(0.4)
+    assert(s.player.volume_pct == 80, "and again")
+    emit(UP[0], "onKeyRelease", clock_us + 1450000)
+    s:run(1.2)
+    assert(s.player.volume_pct == 80, "the release stops it and adds nothing")
+    expectVolume(s, 0.8, "held volume heard")
+    assert(#s.streams == restarts + 1, ("one audio restart for the whole hold, got %d"):format(#s.streams - restarts))
+    local now = heardCue(s)
+    assert(book.cue_by_id[now].order >= book.cue_by_id[cue].order, "a hold steps no sentence")
+    noPageTurn(s, s.page, "volume hold")
+    -- Down to silent: the repeat stops at the limit (one press shows it there).
+    s = sentenceSession(20)
+    local calls = 0
+    local apply = s.player._applyVolume
+    s.player._applyVolume = function(self, d) calls = calls + 1; return apply(self, d) end
+    clock_us = clock_us + 2000000
+    emit(other(UP[0]), "onKeyPress", clock_us)
+    s:run(3)
+    assert(s.player.volume_pct == 0 and calls == 3, ("hold down: 10, 0, then one press at the limit (calls %d)"):format(calls))
+    emit(other(UP[0]), "onKeyRelease", clock_us + 3000000)
+    s:run(1)
+    assert(calls == 3 and next(PageButtons._pending) == nil, "nothing more after the release")
+    s:run(1)
+    s:assertSync("after volume holds")
+end)
+
+R.case("17. sentence mode: the release timestamps decide, whatever the timer did", function()
+    -- A short press whose release reached the reader late: the timer already
+    -- stepped the volume; it goes back and the press steps a sentence.
+    local s = sentenceSession(50, startOf("a4") + 0.1)
+    s:run(0.3)
+    clock_us = clock_us + 2000000
+    emit(194, "onKeyPress", clock_us)
+    s:run(0.6)
+    assert(s.player.volume_pct == 40, "the timer stepped (194 lowers the volume in portrait)")
+    emit(194, "onKeyRelease", clock_us + SHORT)
+    assert(s.player.volume_pct == 50, "a short press puts the volume back")
+    expectHeard(s, "a5", "and steps to the next sentence")
+    s:run(1)
+    expectVolume(s, 0.5, "the volume heard is the one from before")
+    -- A hold whose timer never ran (input lagged the other way): one step on release.
+    press(UP[0], HOLD)
+    assert(s.player.volume_pct == 60, "a hold released before the timer ran: one step")
+    s:run(1)
+    assert(s.player.volume_pct == 60, "and no late step after it")
+end)
+
+R.case("18. sentence mode across the book's audio parts, at its ends, and while paused", function()
+    -- The last sentence of the first part: next is the first of the second part.
+    local last = book.by_path["/b/one.mp4"].timing
+    last = last[#last]
+    local s = sentenceSession(50, last.start_time + 0.5)
+    s.ms.playlist_files = s.playlist -- the book's parts, as the plugin starts them
+    s:run(0.3)
+    press(194, SHORT)
+    s:run(1)
+    local id, _, file = heardCue(s)
+    assert(file == "/b/two.mp4" and id == book.by_path["/b/two.mp4"].timing[1].fragment_id,
+        ("next crosses into the second part, got %s in %s"):format(id, tostring(file)))
+    press(193, SHORT)
+    s:run(1)
+    id, _, file = heardCue(s)
+    assert(file == "/b/one.mp4" and id == last.fragment_id, "previous crosses back, got " .. id)
+    -- Paused: the mark moves, nothing plays, Play starts at the new sentence.
+    s = sentenceSession(50, startOf("a2") + 0.5)
+    s:run(0.5)
+    s.ms:pause()
+    s:run(0.3)
+    local mark = s:heard()
+    press(194, SHORT)
+    s:run(1)
+    assert(s.ms.state == "paused" and s:heard() == mark, "still paused, nothing heard")
+    assert(s.ms._current_sentence_idx == book.cue_by_id.a3.idx, "the mark is on the next sentence")
+    s.ms:resume()
+    expectHeard(s, "a3", "Play after a paused step")
+    -- The last sentence of the book: next does nothing.
+    local final = book.by_path["/b/two.mp4"].timing
+    final = final[#final]
+    s = sentenceSession(50, final.start_time + 0.2, 2)
+    s.ms.playlist_files = { s.playlist[1], s.playlist[2] } -- this book's parts only
+    s:run(0.3)
+    local streams = #s.streams
+    press(194, SHORT)
+    s:run(0.5)
+    id, _, file = heardCue(s)
+    assert(id == final.fragment_id and file == "/b/two.mp4" and #s.streams == streams, "book end: nothing happens")
+    noPageTurn(s, s.page, "book end")
+end)
+
+R.case("19. sentence mode with e-ink cue grouping: one step per highlighted group", function()
+    local s = sentenceSession(50, startOf("a1") + 0.5)
+    -- a2 and a3 painted as one group, every other entry alone.
+    local groups = {}
+    for i = 1, #s.ms.timing_data do groups[i] = i <= 2 and i or (i == 3 and 2 or i - 1) end
+    s.ms._entry_cue_group = groups
+    s:run(0.3)
+    press(194, SHORT)
+    expectHeard(s, "a2", "next: the group's first sentence")
+    press(194, SHORT)
+    expectHeard(s, "a4", "next: past the whole group")
+    press(193, SHORT)
+    expectHeard(s, "a2", "previous: the group's first sentence")
+    s:runTo(startOf("a3") + 0.5)
+    press(193, SHORT)
+    expectHeard(s, "a1", "previous from inside the group's second sentence: the group before")
+    s.ms._entry_cue_group = nil
+end)
+
+R.case("20. sentence mode without sentence timing: Back and Skip as on the corner player", function()
+    local s = sentenceSession(50)
+    s:run(1)
+    local skips = {}
+    s.player.on_skip_forward = function(sec) skips[#skips + 1] = "forward " .. tostring(sec) end
+    s.player.on_skip_back = function(sec) skips[#skips + 1] = "back " .. tostring(sec) end
+    s.ms.overlay_mode = false
+    s.settings.corner_skip_back = 30
+    press(194, SHORT)
+    press(193, SHORT)
+    assert(table.concat(skips, ",") == "forward 15,back 30", "skips with the corner seconds: " .. table.concat(skips, ","))
+    s.ms.overlay_mode = true
+end)
+
+R.case("21. sentence mode needs the main switch; the volume mode is unchanged by it", function()
+    local s = newSession({ media_volume_pct = 50, page_buttons_audio = false, page_buttons_sentences = true })
+    press(194, SHORT)
+    assert(normal[1] == "onKeyPress:RPgFwd" and normal[2] == "onKeyRelease:RPgFwd", "switch off: page turn")
+    press(194, HOLD)
+    assert(reader.endpoint == "GoToEnd", "switch off: page-hold jump")
+    assert(s.player.volume_pct == 50, "no audio action")
+    s.settings.page_buttons_audio = true
+    s.settings.page_buttons_sentences = false
+    normal = {}
+    local cue = heardCue(s)
+    press(194, SHORT)
+    assert(s.player.volume_pct == 40 and heardCue(s) == cue, "sentence mode off: a press is volume again")
 end)
 
 R.finish()

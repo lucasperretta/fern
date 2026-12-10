@@ -1046,24 +1046,43 @@ local function surroundingRow(ui, get_panel)
     return item
 end
 
--- Audio tab: the page buttons drive narration (the plugin's pagebuttons.lua).
-local function pageButtonsRow(ui)
+-- Audio tab: the page buttons drive narration (the plugin's pagebuttons.lua),
+-- and Sentence steps, with which a press steps sentences and a hold changes
+-- the volume (off by default; it needs the first switch).
+local function pageButtonsRows(ui)
     local plugin = ui.audiobook
     if not (plugin and plugin.getSetting and plugin.setSetting) then return nil end
-    local key = "page_buttons_audio"
+    local key, sentences_key = "page_buttons_audio", "page_buttons_sentences"
+    local function on() return plugin:getSetting(key, true) ~= false end
+    local function sentences() return plugin:getSetting(sentences_key, false) == true end
     local item
     item = {
         text = _("Page buttons control audio"), kobo_icon = "volume", menu_item_id = "kobo_page_buttons_audio",
-        kobo_caption = _("Volume; hold for play/pause and speed"),
-        help_text = _("While narration plays or is paused and its player is in front, the top page button turns the volume up and the bottom one down. Hold the top button to play or pause, the bottom one for the next quick speed. Off, or without narration, the buttons turn pages as usual."),
-        checked_func = function() return plugin:getSetting(key, true) ~= false end,
-        callback = function() plugin:setSetting(key, plugin:getSetting(key, true) == false) end,
+        help_text = _("While narration plays or is paused and its player is in front, the upper page button (the right one in landscape) turns the volume up and the other one down, in ten steps. Hold the volume-up button to play or pause, the other one for the next quick speed. With Sentence steps on, a press moves by sentence instead. Off, or without narration, the buttons turn pages as usual."),
+        checked_func = on,
+        callback = function() plugin:setSetting(key, not on()) end,
         keep_menu_open = true,
     }
     item.kobo_widget = function(panel, width)
+        -- The caption says what the buttons do now.
+        item.kobo_caption = sentences() and _("Sentences; hold for volume")
+            or _("Volume; hold for play/pause and speed")
         return SpeedRow:new{ panel = panel, item = item, width = width, height = panel.row_h, indent = true }
     end
-    return item
+    local steps
+    steps = {
+        text = _("Sentence steps"), kobo_icon = "skip", menu_item_id = "kobo_page_buttons_sentences",
+        kobo_caption = _("Press for a sentence, hold for volume"),
+        help_text = _("With Page buttons control audio on, a short press of a page button moves narration to the next or previous sentence, in the direction the button turns pages. Holding a button changes the volume and keeps changing it while you hold: the upper button (the right one in landscape) turns it up. Off, a press changes the volume."),
+        enabled_func = on,
+        checked_func = sentences,
+        callback = function() plugin:setSetting(sentences_key, not sentences()) end,
+        keep_menu_open = true,
+    }
+    steps.kobo_widget = function(panel, width)
+        return SpeedRow:new{ panel = panel, item = steps, width = width, height = panel.row_h, indent = true }
+    end
+    return item, steps
 end
 
 local function audioRows(ui, get_panel)
@@ -1077,6 +1096,7 @@ local function audioRows(ui, get_panel)
             if bar then bar[method](bar) end
         end
     end
+    local buttons, sentence_steps = pageButtonsRows(ui)
     local rows = {
         speedRow(ui, get_panel),
         surroundingRow(ui, get_panel) or false,
@@ -1098,7 +1118,8 @@ local function audioRows(ui, get_panel)
             callback = open("onChapterList"),
             keep_menu_open = true,
         },
-        pageButtonsRow(ui) or false,
+        buttons or false,
+        sentence_steps or false,
     }
     local list = {}
     for _i, row in ipairs(rows) do if row then list[#list + 1] = row end end
