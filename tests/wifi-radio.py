@@ -1,9 +1,10 @@
 """MediaTek Wi-Fi radio: checked power changes, the restart notice and the launch check.
 
-Covers patches/koreader-v2026.07.1-wifi-radio-fault.patch on top of the other core
-patches (applied to the pinned stock tree as release/build-release.py does), and the
-launcher's --keep-off check in nickelmenu/wifi.py. Every device path is redirected
-into a temporary directory; nothing touches /dev, /sys, /proc or /tmp on the host.
+Covers patches/koreader-v2026.07.1-wifi-radio-fault.patch and the automatic restart in
+patches/koreader-v2026.07.1-wifi-auto-restart.patch on top of the other core patches
+(applied to the pinned stock tree as release/build-release.py does), and the launcher's
+--keep-off check in nickelmenu/wifi.py. Every device path is redirected into a temporary
+directory; nothing touches /dev, /sys, /proc, /tmp or /mnt on the host.
 
 Usage: python3 -B tests/wifi-radio.py <repo root> <stock KOReader tree>
 """
@@ -334,7 +335,9 @@ class PatchedFilesTest(CoreTree):
     def test_package_lists(self):
         self.assertIn("wmt-wifi-power.sh", build.CORE_NEW)
         self.assertEqual(build.sha256_file(STOCK / "disable-wifi.sh"), build.CORE_STOCK["disable-wifi.sh"])
-        self.assertEqual(build.CORE_PATCHES[-1][0], "patches/koreader-v2026.07.1-wifi-radio-fault.patch")
+        self.assertEqual([entry[0] for entry in build.CORE_PATCHES[-2:]], [
+            "patches/koreader-v2026.07.1-wifi-radio-fault.patch",
+            "patches/koreader-v2026.07.1-wifi-auto-restart.patch"])
 
 
 class DashRerunTest(unittest.TestCase):
@@ -360,7 +363,17 @@ def luajit():
 
 
 LUA_HARNESS = r'''
-local core, stock, scenario, settings_out = ...
+local core, stock, scenario, settings_out, work, options = ...
+-- "auto" scenarios: the automatic restart. Options, comma-separated, set up the session.
+local has = {}
+for option in (options or ""):gmatch("[^,]+") do has[option] = true end
+local auto = scenario == "auto"
+local now = 0              -- seconds on the monotonic clock
+local real_getenv = os.getenv
+os.getenv = function(name)
+    if name == "FERN_HOME_LAUNCH" then return has.home and "1" or nil end
+    return real_getenv(name)
+end
 package.path = core .. "/frontend/?.lua;" .. stock .. "/frontend/?.lua;" .. package.path
 local ffi = require("ffi")
 ffi.cdef[[
@@ -379,8 +392,8 @@ local fault = false        -- /tmp/fern-wifi-radio-fault, as wmt-wifi-power.sh w
 local wifi_on = false      -- wlan0 present
 local connected = false
 local worker_exit = 1      -- exit status of background workers (real forked children)
-local settings = { wifi_was_on = true, wifi_enable_action = "turn_on",
-                   auto_restore_wifi = scenario == "startup-fault" or scenario == "background-fault" }
+local settings = { wifi_was_on = not (auto and has.wifioff), wifi_enable_action = "turn_on",
+                   auto_restore_wifi = scenario == "startup-fault" or scenario == "background-fault" or auto }
 G_reader_settings = {
     readSetting = function(_, k) return settings[k] end,
     isTrue = function(_, k) return settings[k] == true end,
@@ -388,8 +401,25 @@ G_reader_settings = {
     makeFalse = function(_, k) settings[k] = false end,
     delSetting = function(_, k) settings[k] = nil end,
     has = function(_, k) return settings[k] ~= nil end,
+    flush = function() note("flush reader settings") end,
 }
 G_defaults = { readSetting = function() end }
+local function file_exists(path)
+    local f = io.open(path, "rb")
+    if f then f:close() end
+    return f ~= nil
+end
+local real_open = io.open
+local paths = {}
+io.open = function(path, mode)
+    if mode == "wb" and paths[path] then note("write " .. paths[path]) end
+    return real_open(path, mode)
+end
+local real_execute = os.execute
+os.execute = function(command)
+    if command == "sync" then note("sync"); return 0 end
+    return real_execute(command)
+end
 local real_remove = os.remove
 os.remove = function(path)
     if path == "/tmp/fern-wifi-radio-fault" then fault = false; note("remove fault"); return true end
@@ -398,7 +428,7 @@ end
 local function inert()
     return setmetatable({}, { __index = function(t, k) local f = function() end; rawset(t, k, f); return f end })
 end
-local scheduled = {}
+local scheduled, later = {}, {}
 local function drain(limit)
     for _ = 1, limit or 50 do
         local f = table.remove(scheduled, 1)
@@ -408,29 +438,63 @@ local function drain(limit)
 end
 local UIManager = {
     show = function(_, w) if w and w.text then note("show " .. tostring(w.text)) end end,
-    scheduleIn = function(_, s, f) scheduled[#scheduled + 1] = f end,
+    scheduleIn = function(_, s, f)
+        -- Auto scenarios: a long timer (the radio log's fallback, connectFor's limit) runs
+        -- only once the short work in flight has settled, as it would in real time.
+        if auto and s >= 5 then later[#later + 1] = f else scheduled[#scheduled + 1] = f end
+    end,
     nextTick = function(_, f) end,
     unschedule = function(_, f)
-        for i = #scheduled, 1, -1 do if scheduled[i] == f then table.remove(scheduled, i) end end
+        for _, list in ipairs{ scheduled, later } do
+            for i = #list, 1, -1 do if list[i] == f then table.remove(list, i) end end
+        end
     end,
     broadcastEvent = function(_, e) note("event " .. tostring(e and e.name)) end,
     topdown_widgets_iter = function() return function() end end,
-    close = function() end, forceRePaint = function() end, setDirty = function() end,
+    close = function(_, w) if auto and w and w.text then note("close " .. tostring(w.text)) end end,
+    forceRePaint = function() end, setDirty = function() end,
+    flushSettings = function() note("flush settings") end,
 }
+UIManager.reboot_action = function()
+    note("reboot radio-log=" .. tostring(file_exists(work .. "/radio-log.calls")))
+end
 package.loaded["ui/uimanager"] = UIManager
 package.loaded["ui/event"] = { new = function(_, name) return { name = name } end }
 package.loaded["libs/libkoreader-lfs"] = { attributes = function(path, what)
-    if path == "/tmp/fern-wifi-radio-fault" and fault then return "file" end
+    if path == "/tmp/fern-wifi-radio-fault" then return fault and "file" or nil end
+    if path:sub(1, 1) == "/" and path:sub(1, #work) == work and file_exists(path) then return "file" end
 end }
-package.loaded["logger"] = inert()
-package.loaded["ui/time"] = { monotonic = function() return 0 end, s = function(x) return x end }
+-- Read-along as the audiobook plugin exposes it.
+local function narrate(paused)
+    package.loaded["apps/reader/readerui"] = { instance = { audiobook = { media_engine = {
+        isPlaying = function() return true end, isPaused = function() return paused end } } } }
+end
+if auto then
+    -- The restart's decisions, as the crash log shows them.
+    local function log(...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+        note("log " .. table.concat(parts, " "))
+    end
+    package.loaded["logger"] = { info = log, warn = log, dbg = function() end, err = log }
+else
+    package.loaded["logger"] = inert()
+end
+package.loaded["ui/time"] = { monotonic = function() return now end, s = function(x) return x end }
 package.loaded["gettext"] = function(s) return s end
 package.loaded["ffi/posix_h"] = true
+-- Workers exit at once with worker_exit; the radio log worker really runs its command.
+local run_next_worker = false
 package.loaded["ffi/util"] = { template = function(s) return s end,
-    runInSubProcess = function()
+    runInSubProcess = function(work_function)
         note("worker")
+        local run = run_next_worker
+        run_next_worker = false
         local pid = C.fork()
-        if pid == 0 then C._exit(worker_exit) end
+        if pid == 0 then
+            if run then work_function() end
+            C._exit(worker_exit)
+        end
         return pid
     end }
 package.loaded["ui/widget/infomessage"] = { new = function(_, o) return o end }
@@ -458,7 +522,29 @@ Device.initNetworkManager = function(_, nm)
         if enable_result == "fault" then fault = true end
         return false
     end
-    nm.quietWifi = dofile(core .. "/frontend/ui/network/koboquietwifi.lua").new(nm, function()
+    local QuietWifi = dofile(core .. "/frontend/ui/network/koboquietwifi.lua")
+    if auto then
+        local missing = work .. "/missing/"
+        QuietWifi.restart_guard_path = (has["guard-fail"] and missing or work .. "/") .. "guard"
+        QuietWifi.open_once_path = (has["flag-fail"] and missing or work .. "/") .. "open-fern-once"
+        QuietWifi.restart_spent_path = work .. "/spent"
+        QuietWifi.radio_log_tool = work .. "/tools.sh"
+        paths[QuietWifi.restart_guard_path] = "guard"
+        paths[QuietWifi.open_once_path] = "flag"
+        local start = QuietWifi.start
+        QuietWifi.start = function(self, kind, ...)
+            if kind == "radiolog" and has["narration-starts"] then
+                narrate(false)            -- play tapped while the log is saved
+            end
+            if kind == "radiolog" and has["log-stuck"] then
+                note("stuck worker")      -- a worker that is never reaped: its job never ends
+                return true
+            end
+            run_next_worker = kind == "radiolog"
+            return start(self, kind, ...)
+        end
+    end
+    nm.quietWifi = QuietWifi.new(nm, function()
         note("radio attempt"); return false
     end)
 end
@@ -482,6 +568,17 @@ end
 local function reap()
     -- Let forked workers exit before their poll runs.
     os.execute("sleep 0.2")
+end
+local function settle()
+    for _ = 1, 100 do
+        if #scheduled == 0 then
+            if #later == 0 then return end
+            scheduled[1] = table.remove(later, 1)   -- time passes
+        end
+        os.execute("sleep 0.05")
+        drain(20)
+    end
+    error("still scheduled: " .. #scheduled)
 end
 
 local nm
@@ -570,6 +667,50 @@ elseif scenario == "whenonline-fault" then
     fault = true
     nm:runWhenOnline(function() note("action ran") end)
     drain()
+elseif auto then
+    if has.flag then assert(io.open(work .. "/open-fern-once", "w")):close() end
+    if has.guard then assert(io.open(work .. "/guard", "w")):close() end
+    if has.spent then assert(io.open(work .. "/spent", "w")):close() end
+    if has.narration or has.paused then narrate(has.paused == true) end
+    if has.known then fault = true end
+    if has.connected then wifi_on, connected = true, true end
+    if has.works then worker_exit = 0 end
+    nm = dofile(core .. "/frontend/ui/network/manager.lua")
+    note("opened")
+    if has.late then now = 31 end
+    if has.discover then
+        fault = true                  -- what the startup bring-up's wmt-wifi-power.sh recorded
+        reap()
+    elseif has.works then
+        wifi_on, connected = true, true
+        reap()
+    end
+    settle()
+    -- Would a startup fault restart now? (Shows that only the path decides below.)
+    local quiet = nm.quietWifi
+    note("blocker " .. (quiet.restartBlocker and tostring((quiet:restartBlocker())) or "unavailable"))
+    fault = fault or has.wake or has.connectfor
+    if has.wake then
+        nm.quietWifi:restore()        -- the wake restore (NetworkListener:onResume)
+        settle()
+    elseif has.tap then
+        nm:enableWifi(nil, true)      -- a Wi-Fi tap
+        settle()
+    elseif has.connectfor then
+        nm.quietWifi:connectFor(10, function(ok, why) note("connectFor " .. tostring(ok) .. " " .. tostring(why)) end)
+        settle()
+    elseif has["connectfor-discover"] then
+        -- Background work whose own bring-up finds the wedge.
+        nm.quietWifi:connectFor(10, function(ok, why) note("connectFor " .. tostring(ok) .. " " .. tostring(why)) end)
+        fault = true
+        reap()
+        settle()
+    end
+    local calls = io.open(work .. "/radio-log.calls", "rb")
+    note(("files guard=%s flag=%s spent=%s radio-log=%s"):format(tostring(file_exists(work .. "/guard")),
+        tostring(file_exists(work .. "/open-fern-once")), tostring(file_exists(work .. "/spent")),
+        calls and calls:read("*l") or "none"))
+    if calls then calls:close() end
 elseif scenario == "clear-on-interface" then
     fault = true
     wifi_on = true
@@ -580,10 +721,11 @@ io.write(table.concat(out, "\n"), "\n")
 '''
 
 NOTICE = "show Wi-Fi isn’t responding. Restart the Kobo to fix it."
+RESTARTING = "Wi-Fi isn’t responding. Restarting the Kobo…"
 
 
-class QuietWifiFaultTest(CoreTree):
-    """The patched KOReader Lua: no silent retries, one notice, the user's choice kept."""
+class LuaHarness(CoreTree):
+    """Runs LUA_HARNESS scenarios against the staged core Lua."""
 
     @classmethod
     def setUpClass(cls):
@@ -593,7 +735,7 @@ class QuietWifiFaultTest(CoreTree):
         popups.mkdir()
         shutil.copyfile(ROOT / "patches/KoboStatusPopups.lua", popups / "KoboStatusPopups.lua")
 
-    def run_lua(self, scenario, on_checkpoint=None):
+    def run_lua(self, scenario, on_checkpoint=None, options="", before=None):
         lua = luajit()
         if not lua:
             self.skipTest("LuaJIT unavailable (set LUAJIT)")
@@ -601,8 +743,13 @@ class QuietWifiFaultTest(CoreTree):
             harness = Path(tmp) / "harness.lua"
             harness.write_text(LUA_HARNESS)
             settings = Path(tmp) / "settings.reader.lua"
+            work = Path(tmp) / "work"
+            work.mkdir()
+            if before:
+                before(work)
             rows = []
-            with subprocess.Popen([lua, str(harness), str(self.core), str(STOCK), scenario, str(settings)],
+            with subprocess.Popen([lua, str(harness), str(self.core), str(STOCK), scenario, str(settings),
+                                   str(work), options],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   text=True) as process:
                 for line in process.stdout:
@@ -617,6 +764,10 @@ class QuietWifiFaultTest(CoreTree):
                 process.wait(timeout=60)
             self.assertEqual(process.returncode, 0, errors)
             return [row for row in rows if row]
+
+
+class QuietWifiFaultTest(LuaHarness):
+    """The patched KOReader Lua: no silent retries, one notice, the user's choice kept."""
 
     def test_startup_with_known_fault(self):
         rows = self.run_lua("startup-fault")
@@ -673,6 +824,159 @@ class QuietWifiFaultTest(CoreTree):
 
     def test_interface_present_clears_fault(self):
         self.assertEqual(self.run_lua("clear-on-interface")[-2:], ["remove fault", "fault false"])
+
+
+class AutoRestartTest(LuaHarness):
+    """The automatic restart: only for a fault found when Fern opens from Kobo Home, once."""
+
+    RESTART = ["flush settings", "flush reader settings", "show " + RESTARTING, "worker",
+               "write guard", "write flag", "sync", "reboot radio-log=true"]
+
+    def auto(self, options, tool="ok"):
+        def before(work):
+            if tool != "missing":
+                (work / "tools.sh").write_text(
+                    f'#!/bin/sh\necho "$*" >>"{work}/radio-log.calls"\nexit {0 if tool == "ok" else 1}\n')
+        return self.run_lua("auto", options=options, before=before)
+
+    def assertInOrder(self, rows, expected):
+        position = 0
+        for row in expected:
+            self.assertIn(row, rows[position:], f"{row!r} missing or out of order in {rows}")
+            position = rows.index(row, position) + 1
+
+    def assertRestarted(self, rows):
+        self.assertInOrder(rows, self.RESTART)
+        self.assertEqual(sum(row.startswith("reboot") for row in rows), 1, rows)
+        self.assertNotIn(NOTICE, rows)
+        self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=radio-log")
+
+    def assertMessageOnly(self, rows, files="files guard=false flag=false spent=false radio-log=none"):
+        self.assertFalse(any(row.startswith("reboot") for row in rows), rows)
+        self.assertNotIn("show " + RESTARTING, rows)
+        self.assertEqual(rows.count(NOTICE), 1, rows)
+        self.assertEqual(rows[-1], files)
+
+    def test_startup_known_fault_restarts_once(self):
+        rows = self.auto("home,known")
+        self.assertRestarted(rows)
+        self.assertNotIn("radio attempt", rows)
+
+    def test_first_power_on_failure_at_startup_restarts(self):
+        rows = self.auto("home,discover")
+        self.assertRestarted(rows)
+        # The failed bring-up's own power-off finishes before the restart starts.
+        self.assertLess(rows.index("event NetworkDisconnected"), rows.index("flush settings"))
+
+    # In the next three, a fault found by the startup restore would restart ("blocker nil"):
+    # only the path keeps these from restarting.
+    def test_wake_shows_message(self):
+        rows = self.auto("home,wifioff,wake")
+        self.assertIn("blocker nil", rows)
+        self.assertMessageOnly(rows)
+
+    def test_wifi_tap_shows_message(self):
+        rows = self.auto("home,wifioff,tap")
+        self.assertIn("blocker nil", rows)
+        self.assertIn("enable attempt", rows)
+        self.assertMessageOnly(rows)
+
+    def test_background_work_stays_silent(self):
+        for options in ("home,wifioff,connectfor", "home,wifioff,connectfor-discover"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertIn("blocker nil", rows)
+                self.assertIn("connectFor false radio_fault", rows)
+                self.assertFalse(any(row.startswith(("reboot", "show ")) for row in rows), rows)
+
+    def test_narration_playing_shows_message(self):
+        rows = self.auto("home,known,narration")
+        self.assertMessageOnly(rows)
+        self.assertIn("log Kobo Wi-Fi: no automatic restart: narration is playing", rows)
+        self.assertRestarted(self.auto("home,known,paused"))  # paused narration doesn't hold it
+
+    def test_narration_started_during_radio_log_shows_message(self):
+        rows = self.auto("home,known,narration-starts")
+        self.assertNotIn("write guard", rows)
+        self.assertNotIn("sync", rows)
+        self.assertInOrder(rows, ["show " + RESTARTING, "worker", "log Kobo Wi-Fi: no automatic restart: narration is playing",
+                                  "close " + RESTARTING, NOTICE])
+        self.assertMessageOnly([row for row in rows if row != "show " + RESTARTING],
+                               "files guard=false flag=false spent=false radio-log=radio-log")
+
+    def test_late_fault_shows_message(self):
+        for options in ("home,known,late", "home,discover,late"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertMessageOnly(rows)
+                self.assertIn("log Kobo Wi-Fi: no automatic restart: more than 30 s since Fern opened", rows)
+
+    def test_not_opened_from_home_shows_message(self):
+        # KOReader restarting itself in place (koreader.sh unsets FERN_HOME_LAUNCH).
+        rows = self.auto("known")
+        self.assertMessageOnly(rows)
+        self.assertIn("log Kobo Wi-Fi: no automatic restart: Fern was not opened from Kobo Home", rows)
+
+    def test_guard_with_fault_shows_message_and_clears(self):
+        rows = self.auto("home,known,guard")
+        self.assertMessageOnly(rows, "files guard=false flag=false spent=true radio-log=none")
+        # A second launch in the same boot: still no restart.
+        self.assertMessageOnly(self.auto("home,known,spent"), "files guard=false flag=false spent=true radio-log=none")
+
+    def test_guard_cleared_when_wifi_works(self):
+        for options in ("home,guard,connected", "home,guard,works"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertIn("log Kobo Wi-Fi: Wi-Fi works; clearing the automatic restart guard", rows)
+                self.assertEqual(rows[-1], "files guard=false flag=false spent=false radio-log=none")
+
+    def test_guard_kept_until_checked(self):
+        # Wi-Fi off by the user: no fault and no Wi-Fi result yet.
+        rows = self.auto("home,guard,wifioff")
+        self.assertIn("blocker this fault already had its automatic restart", rows)
+        self.assertEqual(rows[-1], "files guard=true flag=false spent=false radio-log=none")
+
+    def test_failed_guard_or_flag_write_shows_message(self):
+        for options in ("home,known,guard-fail", "home,known,flag-fail"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertNotIn("sync", rows)
+                self.assertInOrder(rows, ["show " + RESTARTING, "write guard", "close " + RESTARTING, NOTICE])
+                self.assertMessageOnly([row for row in rows if row != "show " + RESTARTING],
+                                       "files guard=false flag=false spent=false radio-log=radio-log")
+
+    def test_flag_deleted_at_every_start(self):
+        for options in ("flag,wifioff", "home,flag,connected"):
+            with self.subTest(options):
+                self.assertEqual(self.auto(options)[-1], "files guard=false flag=false spent=false radio-log=none")
+
+    def test_radio_log_never_blocks_the_restart(self):
+        rows = self.auto("home,known", tool="fail")
+        self.assertRestarted(rows)
+        self.assertIn("log Kobo Wi-Fi: the radio log before the restart failed or timed out", rows)
+        rows = self.auto("home,known", tool="missing")
+        self.assertInOrder(rows, [row for row in self.RESTART if row != "worker"][:-1] + ["reboot radio-log=false"])
+        self.assertTrue(any("no radio log before the restart" in row for row in rows), rows)
+        self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=none")
+
+    def test_stuck_radio_log_still_restarts(self):
+        # A worker that is never reaped: the 9 s fallback still goes on to the restart.
+        rows = self.auto("home,known,log-stuck")
+        self.assertInOrder(rows, ["show " + RESTARTING, "stuck worker",
+                                  "log Kobo Wi-Fi: the radio log before the restart did not end; going on",
+                                  "write guard", "write flag", "sync", "reboot radio-log=false"])
+        self.assertEqual(sum(row.startswith("reboot") for row in rows), 1, rows)
+        self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=none")
+
+    def test_home_launch_marked_for_the_first_session_only(self):
+        script = (self.core / "koreader.sh").read_text()
+        export = script.index("export FERN_HOME_LAUNCH=1")
+        # Set where koreader.sh has stopped Kobo Home, unset after the first reader.lua run.
+        self.assertLess(script.index("rm -f /tmp/nickel-hardware-status"), export)
+        reader = script.index('./reader.lua "$@"')
+        self.assertLess(export, reader)
+        self.assertLess(reader, script.index("unset FERN_HOME_LAUNCH"))
+        self.assertLess(script.index("unset FERN_HOME_LAUNCH"), script.index("# Did we crash?"))
 
 
 class LauncherTest(unittest.TestCase):

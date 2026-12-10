@@ -21,6 +21,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <functional>
 
 #include <NickelHook.h>
@@ -29,6 +30,7 @@
 #include "action.h"
 #include "config.h"
 #include "nickelmenu.h"
+#include "openonce.h"
 #include "util.h"
 
 typedef QWidget MenuTextItem; // it's actually a subclass, but we don't need its functionality directly, so we'll stay on the safe side
@@ -496,12 +498,25 @@ public:
         nm_tab_tap_item_last_run.start();
     }
 
+    // touched returns true if any press, anywhere, was seen since this
+    // gesture (and so the tab) was created.
+    bool touched() const {
+        return any_press;
+    }
+
+    // tab_uncovered returns true if the tab is visible and is the widget drawn
+    // at its own center in its window (see hits).
+    bool tab_uncovered() const {
+        return btn && btn->isVisible() && hits(btn->mapToGlobal(btn->rect().center()));
+    }
+
 protected:
     bool eventFilter(QObject *obj, QEvent *ev) override {
         switch (ev->type()) {
         case QEvent::MouseButtonPress:
         case QEvent::TouchBegin:
             pointer_down = true;
+            any_press = true;
             if (closing_press)
                 break; // the press that closed the popup, replayed by Qt
             ignore_tap = false; // a new press: the closing tap is over
@@ -682,11 +697,126 @@ private:
     bool have_touch_id = false; // touch_id holds the point that started this press
     int touch_id = 0;           // id of the touch point that started the hold
     bool pointer_down = false;  // any press seen, anywhere, and no release since
+    bool any_press = false;     // any press seen, anywhere, since the gesture was created
     bool closing_press = false; // the current press closed the popup; ignore it until its release
     bool ignore_tap = false;    // ignore one tapped() from the press that closed the popup
     bool restore_on_release = false;       // a long press opened the popup; restore the tab's colors on release
     bool warned_no_default_colors = false; // the missing defaultColors symbol was logged
 };
+
+// Fern: nm_tab_tap_item_find returns the main menu item whose label is exactly
+// tap_item in the current config, or NULL.
+static nm_menu_item_t *nm_tab_tap_item_find(const char *tap_item) {
+    size_t items_n;
+    nm_menu_item_t **items = nm_global_config_items(&items_n);
+    for (size_t i = 0; items && i < items_n; i++) {
+        nm_menu_item_t *it = items[i];
+        if (it->loc == NM_MENU_LOCATION(main) && !strcmp(it->lbl, tap_item))
+            return it;
+    }
+    return NULL;
+}
+
+// Fern: how long after Nickel builds the tab the open-once launch waits, so
+// Home has settled and any boot-time dialog has had time to appear.
+#define NM_TAB_OPEN_ONCE_DELAY_MS 8000
+
+// Fern: the once-per-process latch of experimental:menu_main_15505_open_once.
+// File-static, like the tap guard, so a rebuilt Home bar never checks again.
+static nm_open_once_state_t nm_tab_open_once_state;
+
+// Fern: experimental:menu_main_15505_open_once:<path> opens Fern once by
+// itself after a restart that Fern asked for. Fern writes the flag file just
+// before it restarts the Kobo. The first time Nickel builds the tab in a
+// process, the flag is taken away and deleted before anything else (see
+// openonce.h), so it is consumed even if the launch fails and never fires
+// twice. If it was fresh, the tab's tap item runs once, after
+// NM_TAB_OPEN_ONCE_DELAY_MS, through the same nm_menu_item_do a tap uses,
+// unless at that moment the tab is gone, hidden or covered, a popup, a modal
+// dialog or another window is up (USB connection, low battery, setup), the
+// screen was touched since the tab was built, or the tap item already ran.
+// Every decision is logged with an "open_once:" prefix. Without the option
+// nothing is read and nothing changes.
+static void nm_tab_open_once(QObject *context, QWidget *tab, NMTabGesture *gesture) {
+    const char *path = nm_global_config_experimental("menu_main_15505_open_once");
+    if (!path)
+        return;
+
+    nm_open_once_info_t info;
+    nm_open_once_result_t r = nm_open_once_consume(&nm_tab_open_once_state, path, time(NULL), &info);
+    if (info.step)
+        NM_LOG("open_once: %s of the flag '%s' failed: %s", info.step, path, strerror(info.err));
+    switch (r) {
+    case NM_OPEN_ONCE_DONE:
+        NM_LOG("open_once: already checked in this Nickel process, not checking '%s' again", path);
+        return;
+    case NM_OPEN_ONCE_BAD_PATH:
+        NM_LOG("open_once: '%s' is not an absolute file path, ignoring the option", path);
+        return;
+    case NM_OPEN_ONCE_ABSENT:
+        NM_LOG("open_once: no flag at '%s'", path);
+        return;
+    case NM_OPEN_ONCE_FRESH:
+        break;
+    case NM_OPEN_ONCE_STALE:
+        NM_LOG("open_once: flag '%s' deleted, %lld s old (limit %d s, %d s ahead), not opening", path, info.age_s, NM_OPEN_ONCE_MAX_AGE_S, NM_OPEN_ONCE_FUTURE_S);
+        return;
+    default:
+        NM_LOG("open_once: flag '%s': %s, not opening", path, nm_open_once_result_str(r));
+        return;
+    }
+
+    NM_LOG("open_once: flag '%s' deleted, %lld s old, running the tap item in %d ms", path, info.age_s, NM_TAB_OPEN_ONCE_DELAY_MS);
+    QPointer<QWidget> btn(tab);
+    // The timer belongs to context, the tab's shim, which also owns gesture:
+    // if Nickel destroys the bar first, the timer goes with it.
+    QTimer::singleShot(NM_TAB_OPEN_ONCE_DELAY_MS, context, [btn, gesture] {
+        if (!btn || !btn->isVisible()) {
+            NM_LOG("open_once: the NickelMenu tab is gone or hidden, not opening");
+            return;
+        }
+        if (QWidget *w = QApplication::activePopupWidget()) {
+            NM_LOG("open_once: a popup is open (%s), not opening", w->metaObject()->className());
+            return;
+        }
+        if (QWidget *w = QApplication::activeModalWidget()) {
+            NM_LOG("open_once: a modal dialog is open (%s), not opening", w->metaObject()->className());
+            return;
+        }
+        QWidget *active = QApplication::activeWindow();
+        if (active && active != btn->window()) {
+            NM_LOG("open_once: another window is active (%s), not opening", active->metaObject()->className());
+            return;
+        }
+        if (!gesture->tab_uncovered()) {
+            NM_LOG("open_once: something covers the NickelMenu tab, not opening");
+            return;
+        }
+        if (gesture->touched()) {
+            NM_LOG("open_once: the screen was touched since the tab was built, not opening");
+            return;
+        }
+        if (gesture->tap_item_guarded()) {
+            NM_LOG("open_once: the tap item ran %lld ms ago, not running it again", static_cast<long long>(gesture->tap_item_elapsed()));
+            return;
+        }
+
+        nm_global_config_update();
+        const char *tap_item = nm_global_config_experimental("menu_main_15505_tap_item");
+        nm_menu_item_t *it = tap_item ? nm_tab_tap_item_find(tap_item) : NULL;
+        if (!it) {
+            NM_LOG("open_once: tap item '%s' is not a main menu item, not opening", tap_item ? tap_item : "(not set)");
+            return;
+        }
+
+        NM_LOG("open_once: running item '%s'...", it->lbl);
+        gesture->cancel();
+        gesture->tap_item_ran(); // a tap during the run is ignored, as after a tap
+        nm_menu_item_do(it, NULL, NULL);
+        gesture->tap_item_ran();
+        NM_LOG("open_once: done");
+    });
+}
 
 extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavView *_this, QWidget *parent) {
     NM_LOG("MainNavView::MainNavView(%p, %p)", _this, parent);
@@ -946,13 +1076,7 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
         nm_global_config_update();
 
         if (const char *tap_item = nm_global_config_experimental("menu_main_15505_tap_item")) {
-            size_t items_n;
-            nm_menu_item_t **items = nm_global_config_items(&items_n);
-            for (size_t i = 0; items && i < items_n; i++) {
-                nm_menu_item_t *it = items[i];
-                if (it->loc != NM_MENU_LOCATION(main) || strcmp(it->lbl, tap_item))
-                    continue;
-
+            if (nm_menu_item_t *it = nm_tab_tap_item_find(tap_item)) {
                 // The long-press timer is left alone here, so holding the tab
                 // still opens the popup during the guard window.
                 if (gesture->tap_item_guarded()) {
@@ -986,6 +1110,8 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
         NM_LOG("Added button last, at layout index %d.", bl->count() - 1);
     }
     _this->ensurePolished();
+
+    nm_tab_open_once(sh, btn, gesture);
 }
 
 // _nm_menu_hook4_item gets/sets the current menu item. It must only be called

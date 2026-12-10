@@ -68,7 +68,7 @@ RENDERER_STYLE = "Keep_narrated_sentences_on_one_page.css"
 RENDERER_SHA256 = "be7f0889cf2e8e7a62a0df6b8b3d8cffa93a38132d71b0c981f2abc588409dcb"
 # Kobo.tgz records its build time, so only the library inside it is pinned.
 NICKELMENU_MEMBER = "imageformats/libnm.so"
-NICKELMENU_LIB_SHA256 = "4c6bedc7076ff11c29ed451fa88423dfeb099371694d2c88f2160a07d77e1861"
+NICKELMENU_LIB_SHA256 = "5f6b0ed2d3846f999a8d0d7658f8543e1fb2b25595ae068e93048aeae4d9ae40"
 
 # Stock KOReader v2026.07.1 (kobov5) files the core patches modify, with their hashes.
 CORE_STOCK = {
@@ -94,6 +94,7 @@ CORE_PATCHES = [
     ("patches/koreader-v2026.07.1-wifi-launch-trace.patch", "", None),
     ("patches/koreader-v2026.07.1-quiet-wake.patch", "", None),
     ("patches/koreader-v2026.07.1-wifi-radio-fault.patch", "", None),
+    ("patches/koreader-v2026.07.1-wifi-auto-restart.patch", "", None),
 ]
 
 # Storyteller Sync 1.2.0 at the pinned commit.
