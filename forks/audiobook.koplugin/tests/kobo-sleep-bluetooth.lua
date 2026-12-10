@@ -9,8 +9,10 @@
 --   * the radio goes off for sleep only when the wake reconnect turns it back
 --     on (not while charging, with automatic reconnect off or Bluetooth off
 --     by hand), and the wake reconnects from a clean state;
+--   * unplugged while asleep on the charger: the radio goes off before the
+--     kernel sleep that follows;
 --   * the wake logs its route result;
---   * R2: a wake without the headphones ends read-along with the position
+--   * a wake without the headphones ends read-along with the position
 --     saved; a returning headset, a Play or a newer sleep keeps it;
 --   * the sleep timer's "put device to sleep" takes the full sleep path;
 --   * a rotation just before sleep cannot restart audio during sleep;
@@ -295,6 +297,31 @@ advance(20)
 assert(state.power_ons == 0 and #state.commands == 0 and state.resumes == 1 and state.stops == 0)
 resultLine("charging: radio left on, live route resumes")
 
+-- 3b. Asleep on the charger, then unplugged. Stock goes back to sleep without
+-- a new Suspend event, so the unplug turns the radio off before the kernel
+-- sleep that follows.
+setup({ charging = true })
+state.charging = false
+assert(not plugin:onNotCharging() and state.power_offs == 0, "an unplug while awake changes nothing")
+state.charging = true
+plugin:onSuspend()
+assert(state.power_offs == 0 and state.powered)
+advance(60)
+state.charging = false
+assert(not plugin:onNotCharging(), "the event is not consumed")
+assert(state.power_offs == 1 and not state.powered, "radio off after the unplug")
+assert(state.closes == 1 and not Media._evdev_active, "button node closed before the radio goes off")
+plugin:onNotCharging()
+assert(state.power_offs == 1, "a second unplug event changes nothing")
+kernelSleep()
+plugin:onResume()
+advance(20)
+assert(state.power_ons == 1 and #state.commands == 1 and not state.commands[1].profile,
+    "one power-on and one ordinary Connect")
+assert(state.resumes == 1 and state.stale_resumes == 0 and state.stops == 0, "resumed into the fresh route")
+assert(Media._evdev_active and state.opens == 2, "buttons work after the wake")
+resultLine("unplugged while asleep: radio off before the kernel sleep, fresh route on wake")
+
 -- 4a. Automatic reconnect off: nothing turns the radio back on, so leave it.
 setup({ auto = false })
 plugin:onSuspend()
@@ -326,7 +353,7 @@ assert(state.power_offs == 1 and state.power_ons == 1 and #state.commands == 1)
 assert(state.resumes == 1 and state.stale_resumes == 0 and state.stops == 0)
 resultLine("quick wake: one reconnect, one resume")
 
--- 6a. R2: the headphones are gone on wake. Read-along ends, position saved.
+-- 6a. Wake without the headphones: read-along ends, the position is saved.
 setup()
 plugin:onSuspend()
 state.dev.available = false
@@ -339,9 +366,9 @@ assert(state.resumes == 0 and state.stops == 1 and state.saved_positions == 1, "
 assert(visible and visible.timeout and visible.text:find("Read%-along is off"), "short notice")
 assert(hasLog("wake Bluetooth route failed"))
 assert(plugin._bt_wake_request == nil and plugin._wake_readalong == nil)
-resultLine("R2 headphones gone: read-along off with the position saved")
+resultLine("wake without headphones: read-along off with the position saved")
 
--- 6b. R2: the headset comes back within the wake window: read-along stays.
+-- 6b. The headset comes back within the wake window: read-along stays.
 setup({ paused = true })
 plugin:onSuspend()
 state.dev.available = false
@@ -354,9 +381,9 @@ advance(3)
 state.dev.sink = true
 advance(20)
 assert(state.stops == 0 and state.dev.sink and playback.state == "paused")
-resultLine("R2 headset back in time: read-along stays")
+resultLine("wake, headset back in time: read-along stays")
 
--- 6c. R2: a Play during the wake window is the reader's own choice.
+-- 6c. A Play during the wake window is the reader's own choice.
 setup({ paused = true })
 plugin:onSuspend()
 state.dev.available = false
@@ -367,9 +394,9 @@ plugin:_startReaderAudiobook(function() end, true)
 advance(25)
 assert(state.pickers == 1, "the Play opens the headphone picker")
 assert(state.stops == 0, "a Play keeps the session")
-resultLine("R2 Play during the wake window: session kept")
+resultLine("wake, Play during the wake window: session kept")
 
--- 6d. R2: a newer sleep during the wake window drops the old decision.
+-- 6d. A newer sleep during the wake window drops the old decision.
 setup({ paused = true })
 plugin:onSuspend()
 state.dev.available = false
@@ -379,9 +406,9 @@ advance(3)
 plugin:onSuspend()
 advance(30)
 assert(state.stops == 0 and plugin._wake_readalong == nil)
-resultLine("R2 newer sleep: no stop while asleep")
+resultLine("wake, newer sleep: no stop while asleep")
 
--- 7. R2 with automatic reconnect off: one route check on wake.
+-- 7. Automatic reconnect off: one route check on wake.
 setup({ auto = false })
 plugin:onSuspend()
 state.dev.connected, state.dev.sink = false, false
@@ -395,7 +422,7 @@ advance(300)
 plugin:onResume()
 advance(5)
 assert(state.stops == 0 and state.resumes == 0)
-resultLine("R2 without automatic reconnect: off only when no route")
+resultLine("wake without headphones, no automatic reconnect: read-along off only when no route")
 
 -- 8. Sleep timer: "put device to sleep" takes the full sleep path.
 setup()
