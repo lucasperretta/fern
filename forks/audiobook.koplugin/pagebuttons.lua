@@ -14,13 +14,8 @@ select says (PageButtons.selects, saved as `page_buttons_press` and
                                 previous one
     hold    Play/pause and      the volume-up button plays or pauses, the
             speed (default)     other steps to the next quick speed
-            Volume              one step at once and then repeating while
-                                the button stays down
-
-Settings saved before the selects existed keep their meaning: the older
-Sentence steps switch (`page_buttons_sentences`) on reads as press Sentence
-and hold Volume until a select is changed, which saves both selects and
-drops it.
+            Volume              one step after a short hold, then
+                                repeating while the button stays down
 
 Volume moves on a grid of 10 even steps (0, 10, ... 100 %): a level saved
 off the grid moves to the next grid value in the pressed direction. Every
@@ -82,9 +77,6 @@ turns a page nor also runs the press choice.
 
 local PageButtons = {
     KEY = "page_buttons_audio",
-    -- The older Sentence steps switch the selects replace: read until a
-    -- select is saved, then dropped.
-    LEGACY_KEY = "page_buttons_sentences",
     -- Same threshold as patches/2-physical-page-hold.lua.
     HOLD_US = 550000,
     -- Volume repeat while a button is held (sentence mode). Shorter than the
@@ -131,31 +123,20 @@ local function find(select, id)
 end
 
 --- The choice a select ("press" or "hold") has now: the saved one, else the
---- one the older Sentence steps switch meant, else the first (the default).
---- A saved id that no longer exists reads as the default.
+--- first (the default). A saved id that no longer exists reads as the
+--- default.
 function PageButtons.choice(store, name)
     local select = assert(PageButtons.selects[name], name)
     local get = store and store.getSetting
     if not get then return select.choices[1] end
-    local id = store:getSetting(select.key)
-    if id == nil and store:getSetting(PageButtons.LEGACY_KEY, false) == true then id = select.legacy end
-    return find(select, id) or select.choices[1]
+    return find(select, store:getSetting(select.key)) or select.choices[1]
 end
 
---- Saves a select's choice. Both selects are saved, with the other one's
---- current choice, so the older switch no longer applies, then it is dropped.
---- False for an unknown name or id.
+--- Saves a select's choice. False for an unknown name or id.
 function PageButtons.setChoice(store, name, id)
     local select = PageButtons.selects[name]
     if not (select and find(select, id) and store and store.setSetting) then return false end
-    local values = {}
-    for _, other in ipairs(PageButtons.select_order) do
-        values[other] = other == name and id or PageButtons.choice(store, other).id
-    end
-    for _, other in ipairs(PageButtons.select_order) do
-        store:setSetting(PageButtons.selects[other].key, values[other], true)
-    end
-    store:setSetting(PageButtons.LEGACY_KEY, nil)
+    store:setSetting(select.key, id)
     return true
 end
 
@@ -370,7 +351,6 @@ end
 --             it (a hold released before the first run runs it once)
 --   undo(player, press)  takes back an early run when the release shows a
 --             short press after all
--- legacy: the choice the older Sentence steps switch meant when it was on.
 
 local function stepVolume(player, press)
     return PageButtons.stepVolume(player, press.up)
@@ -393,11 +373,10 @@ PageButtons.select_order = { "press", "hold" }
 PageButtons.selects = {
     press = {
         key = "page_buttons_press",
-        legacy = "sentence",
         choices = {
             {
                 id = "volume", text = _("Volume"),
-                caption = _("The volume-up button up, the other down"),
+                caption = _("One button turns the volume up, the other down"),
                 run = stepVolume,
             },
             {
@@ -412,11 +391,10 @@ PageButtons.selects = {
     },
     hold = {
         key = "page_buttons_hold",
-        legacy = "volume",
         choices = {
             {
                 id = "play_speed", text = _("Play/pause, speed"),
-                caption = _("Volume-up button plays or pauses; the other, next speed"),
+                caption = _("Volume-up button: play or pause. The other: next speed"),
                 run = function(player, press)
                     if press.up then
                         player:onPlayPause()
