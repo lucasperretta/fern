@@ -53,6 +53,14 @@ Kobo's published GPL kernel for this device contains the driver: [kobolabs/Kobo-
   - [`wifi.py`](../nickelmenu/wifi.py) returns at once in both skip cases. It clears the marker when Nickel's connection is ready.
   - If Nickel doesn't connect, Fern's own background restore takes over when **Automatically restore Wi-Fi** is on.
 
+## 📡 When the restart notice appears
+
+The cause of a wedge is still unknown, and the records that could date it (the kernel log, the system log and the fault markers) live in RAM, so the restart erases them. Before restarting:
+
+1. Exit Fern to Kobo Home, hold **Fern** and tap **≈ Save radio log**. It saves them to `.adds/fern-tools/radio-log-<date>-<time>.txt` and doesn't touch the radio ([Fern tools](../nickelmenu/fern-tools/README.md#-save-radio-log-before-a-restart)).
+2. Restart the Kobo. Wi-Fi comes back on its own.
+3. Copy the radio log over USB with the crash log (`.adds/koreader/crash.log`) and the launch trace (`.adds/kobo-launch/wifi-launch.trace`).
+
 ## 🔌 Background Wi-Fi for other features
 
 Features that need the network without the user, such as a sync when the Kobo locks, use these calls. Nothing here touches the user's saved choice.
@@ -94,7 +102,7 @@ Run with the headphones connected, so that Bluetooth stays protected.
 6. **Out of range.** Turn the router off or move out of range, then launch. Expect launch within about 12 s and no restart notice. Tap Wi-Fi On in the Fern popup and let it fail. Back in range, exit and relaunch: expect Wi-Fi to connect at launch.
 7. **Bluetooth.** After each step, check that narration still plays on the headphones.
 
-From the crash log, report these lines: `wmt-wifi-power.sh` messages, `Input/output error`, `did not come up`, and `radio is not responding`. Also report whether `/tmp/fern-wifi-off-failed` or `/tmp/fern-wifi-radio-fault` exists. If a wedge happens, confirm the notice, restart, and check that Wi-Fi returns on its own. Also check that `/tmp` is tmpfs (`mount | grep ' /tmp '`).
+From the crash log, report these lines: `wmt-wifi-power.sh` messages, `Input/output error`, `did not come up`, and `radio is not responding`. Also report whether `/tmp/fern-wifi-off-failed` or `/tmp/fern-wifi-radio-fault` exists. If a wedge happens, confirm the notice, save the radio log ([above](#-when-the-restart-notice-appears)), restart, and check that Wi-Fi returns on its own. Also check that `/tmp` is tmpfs (`mount | grep ' /tmp '`).
 
 ## 📦 Install and rollback
 
