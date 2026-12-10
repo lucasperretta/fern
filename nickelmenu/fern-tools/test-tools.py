@@ -111,12 +111,11 @@ for shell in shells:
     check("clear cache: nothing else in koreader removed",
           os.path.isfile(os.path.join(board, ".adds/koreader/git-rev")) and os.path.isdir(os.path.join(board, ".adds/koreader/patches")))
 
+    # Save menu log was removed: its tool name is now unknown, and a file it saved
+    # earlier stays on the Kobo (the radio log cleanup below must keep it).
     code, out = run("save-log")
-    check("save log: no logread, nothing saved, exit 0", code == 0 and out.startswith("The system log is not available"))
-    put("bin/logread", "#!/bin/sh\necho 'Dec  9 nickelmenu: test line'\n")
-    os.chmod(os.path.join(root, "bin/logread"), 0o755)
-    code, out = run("save-log")
-    check("save log: writes the file, exit 0", code == 0 and os.path.isfile(os.path.join(board, ".adds/fern-tools/menu-log.txt")), out)
+    check("save log: removed, reported as an unknown tool", code == 2 and out.strip() == "Unknown tool.", out)
+    put("mnt/onboard/.adds/fern-tools/menu-log.txt", "Dec  9 nickelmenu: saved before the row was removed\n")
 
     # ---- Save radio log ---------------------------------------------------------
     tools_dir = os.path.join(board, ".adds/fern-tools")
@@ -159,7 +158,6 @@ for shell in shells:
                 seen[os.path.relpath(p, root)] = (st.st_size, st.st_mtime_ns)
         return seen
 
-    os.remove(os.path.join(root, "bin/logread"))
     for d in ["sys/class/bluetooth/hci0", "sys/class/net", "dev"]:
         os.makedirs(os.path.join(root, d), exist_ok=True)
     put("dev/wmtWifi", "")
@@ -197,14 +195,16 @@ for shell in shells:
     put("tmp/fern-wifi-off-failed", "")
     stand_in("logread", 'echo "Dec 10 10:05:04 kobo daemon.info wpa_supplicant[812]: wlan0: CTRL-EVENT-DISCONNECTED"\n'
                         'echo "Dec 10 10:05:05 kobo user.info nickel: library sorted"\n'
-                        'echo "Dec 10 10:05:06 kobo daemon.info dhcpcd[900]: wlan0: no IPv6 Routers available"\n')
+                        'echo "Dec 10 10:05:06 kobo daemon.info dhcpcd[900]: wlan0: no IPv6 Routers available"\n'
+                        'echo "Dec 10 10:05:07 kobo user.info nickel: [NickelMenu] tap item launched"\n')
     put("clock", "2026-12-10 10:19:00 UTC\n")
     code, out = run("radio-log")
     text = read_log("radio-log-20261210-101900.txt")
-    check("radio log: logread radio lines only",
+    check("radio log: logread radio lines only, menu and launcher lines kept",
           section(text, "System log") == ["Dec 10 10:05:04 kobo daemon.info wpa_supplicant[812]: wlan0: CTRL-EVENT-DISCONNECTED",
-                                          "Dec 10 10:05:06 kobo daemon.info dhcpcd[900]: wlan0: no IPv6 Routers available"]
-          and "2 system log lines" in out and "not available" not in out, out)
+                                          "Dec 10 10:05:06 kobo daemon.info dhcpcd[900]: wlan0: no IPv6 Routers available",
+                                          "Dec 10 10:05:07 kobo user.info nickel: [NickelMenu] tap item launched"]
+          and "3 system log lines" in out and "not available" not in out, out)
     check("radio log: markers and interfaces follow the device",
           "(/tmp/fern-wifi-radio-fault): absent" in text and "(/tmp/fern-wifi-off-failed): present" in text
           and "Wi-Fi interface wlan0: present" in text and "radio fault" not in out)
