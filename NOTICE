@@ -45,7 +45,7 @@ CREngine (crengine)
   CoolReader engine, (c) Vadim Lopatin 1998-2009 and contributors; maintained
   by the KOReader project. GNU GPL version 2, except its thirdparty/ folder,
   whose parts carry their own licenses.
-  forks/crengine and renderer/patches hold Fern's two changes: whole narrated
+  renderer/patches holds Fern's two changes: whole narrated
   sentences on one page, and an ARM glyph-cache alignment fix.
 
 Storyteller Sync (storytellersync.koplugin)

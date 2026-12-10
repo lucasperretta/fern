@@ -99,8 +99,8 @@ python3 -B release/build-release.py --tree . --version 0.1.0 --out dist \
 | `fern` | the tree | Copies the user patches, modules, icons, backgrounds and menu order |
 | `launcher` | the tree | Copies the NickelMenu entry, tab config, icons and helpers, and checks that the tab's `tap_item` names the entry |
 | `audiobook` | the tree | Copies the files listed in `packaging/audiobook-overlay.txt`, and builds the pinned `btmanager.lua` |
-| `core` | `--koreader-stock`: the unzipped official v2026.07.1 kobov5 release | Verifies ten stock files by hash, applies the six core patches in order, ships the results |
-| `storytellersync` | `--storytellersync-src`: [Storyteller Sync](https://github.com/Sirozha1337/storytellersync.koplugin) at commit `ef852ec05e04b62569a83805ba7f54a7a9246d90` | Verifies the source by hash, applies Fern's two patches, ships the plugin |
+| `core` | `--koreader-stock`: the unzipped official v2026.07.1 kobov5 release | Verifies every stock file it patches by hash, applies the core patches in order, ships the results |
+| `storytellersync` | `--storytellersync-src`: [Storyteller Sync](https://github.com/Sirozha1337/storytellersync.koplugin) at commit `ef852ec05e04b62569a83805ba7f54a7a9246d90` | Verifies the source by hash, applies Fern's patches, ships the plugin |
 | `nickelmenu` | `--nickelmenu-package`: `Kobo.tgz` from the fork build | Verifies it and ships it as `.kobo/Kobo.tgz` |
 | `renderer` | `--cre-module`: `libkoreader-cre.so` from the renderer build | Verifies its hash, ships it with its loader and style tweak |
 
@@ -118,7 +118,7 @@ To release:
 2. Push the tag `v<version>`. The release workflow (`.github/workflows/release.yml`) runs the tests, builds with `--require-complete`, writes `SHA256SUMS`, attests the ZIP's build provenance and creates a **draft** release with that section as its notes and the ZIP, its `.sha256` file and `SHA256SUMS` attached.
 3. Install the ZIP from the draft on a device by following [install.md](install.md) exactly as written. Publish the draft only after that.
 
-The workflow takes `Kobo.tgz` and `libkoreader-cre.so` from the repository's `build-inputs-v2026.07.1` release, a release that holds build inputs only. A maintainer creates it once per KOReader base, from builds whose hashes match the ones `build-release.py` pins:
+The workflow takes `Kobo.tgz` and `libkoreader-cre.so` from the repository's `build-inputs-v2026.07.1` release, a release that holds build inputs only. A maintainer creates it once per KOReader base, before the first release tag on that base, from builds whose hashes match the ones `build-release.py` pins: `RENDERER_SHA256` for the module, and `NICKELMENU_LIB_SHA256` for the `imageformats/libnm.so` inside `Kobo.tgz` (`tar -xOzf Kobo.tgz ./imageformats/libnm.so | shasum -a 256`). It is a pre-release, so it is never shown as the latest release:
 
 ```sh
 gh release create build-inputs-v2026.07.1 --prerelease \
@@ -127,7 +127,7 @@ gh release create build-inputs-v2026.07.1 --prerelease \
     Kobo.tgz libkoreader-cre.so
 ```
 
-A rebuilt input with a new hash needs the matching pin changed in `build-release.py` in the same pull request, and the assets replaced (`gh release upload --clobber`).
+Releases on the public repository are immutable, so published assets can't be replaced. A rebuilt input with a new hash needs the matching pin changed in `build-release.py` in its own reviewed pull request, a new inputs release (for example `build-inputs-v2026.07.1-2`), and `BUILD_INPUTS_TAG` in `release.yml` pointed at it. A new KOReader base gets a new `build-inputs-<version>` release the same way.
 
 ## 🔑 SSH on demand
 

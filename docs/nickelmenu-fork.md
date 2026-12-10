@@ -1,13 +1,13 @@
 # 🏠 NickelMenu fork: Fern Home tab
 
-Status: 🔄 the earlier `fork-v1.5-fern.4-g0503555` build (tab last) is on the Kobo, where it showed the stuck dark tab fixed below. The build `fork-v1.5-fern.7-g29a3b0f`, with that fix and the tab in the second position, is built on the maintainer's Docker host and prepared in the repo, not installed.
+Current build: `fork-v1.5-fern.7-g29a3b0f`; its library is pinned in `release/build-release.py`.
 
-The Kobo Home bottom bar keeps NickelMenu's tab, labelled **Fern** with its own icon, as the second tab, right after the first stock tab (Home). A tap opens Fern through the existing launcher entry, with its Wi-Fi and Bluetooth chain. A long press opens the usual NickelMenu list (SSH, USB recovery and the other entries).
+The Kobo Home bottom bar keeps NickelMenu's tab, labelled **Fern** with its own icon, as the second tab, right after the first stock tab (Home). A tap opens Fern through the existing launcher entry, with its Wi-Fi and Bluetooth chain. A long press opens the usual NickelMenu list (SSH, the [Fern tools](../nickelmenu/fern-tools/README.md) and the other entries).
 
 ## 🧬 Base and change
 
-- **Base.** Nico Verbruggen's Qt6 NickelMenu fork, tag `fork-v1.5` (commit `3463076`), the version installed on the Kobo. Upstream: <https://github.com/nicoverbruggen/NickelMenu> (remote `upstream`; nothing pushed).
-- **Checkout.** `forks/NickelMenu`, branch `fern/home-tap-launch`, seven commits on top of the tag: `52a942b` adds the feature, `d8e413f` applies the review fixes, `75e39e1` applies the recheck fixes, `57839c8` makes the long-press hit test accept an ancestor of the tab, `d77dd29` adds the tab-position option, `17e9df7` restores the tab's colors after a long press and `29a3b0f` extends the position option to `second` and numbered positions. NickelHook submodule unchanged at `03abed0`.
+- **Base.** Nico Verbruggen's Qt6 NickelMenu fork, tag `fork-v1.5` (commit `3463076`), the base of the installed Fern build. Upstream: <https://github.com/nicoverbruggen/NickelMenu> (remote `upstream`; nothing pushed).
+- **Checkout.** `forks/NickelMenu`, branch `fern/home-tap-launch`, seven commits on top of the tag: the feature, two rounds of review fixes, a long-press hit test that accepts an ancestor of the tab, the tab-position option, restoring the tab's colors after a long press, and `second` and numbered positions (tip `29a3b0f`). NickelHook submodule unchanged at `03abed0`.
 - **Code.** `src/nickelmenu.cc` and the option list in `res/doc`. Stock fork-v1.5 only connects the tab's `tapped()` signal, which always opens the popup, and always adds the tab last. The patch adds two opt-in settings:
 
   `experimental:menu_main_15505_tap_item:<label>`
@@ -37,31 +37,21 @@ If long press does not work on the device (for example, Nickel consumes the raw 
 
 ## 🔨 Build
 
-Built on the maintainer's Docker host (maintainer's private notes, `private/agent/private-details.md`) in the pinned kobuild Qt6 image from `tools/build.sh`: `ghcr.io/nicoverbruggen/kobuild:qt6-v0.5.3@sha256:b939301323e1bed0bf6b0bee43b8791db2efdf01231d4245c1f972d57433644a`. Following the server-access rules, Docker was driven through the host's local Portainer API rather than the Docker CLI. Sources went over SSH.
+Build in the pinned kobuild Qt6 image from `tools/build.sh`, `ghcr.io/nicoverbruggen/kobuild:qt6-v0.5.3@sha256:b939301323e1bed0bf6b0bee43b8791db2efdf01231d4245c1f972d57433644a`:
 
-1. Copy `Makefile src res NickelHook test/package.py` into a temporary directory on the build host (`mktemp -d ~/nm-fern-build.XXXXXX`, subfolders `src-tree/` and `out/`). Take them from the commit with `git archive`, and NickelHook from its pinned commit, so uncommitted files stay out of the build. The current build is `git archive` of `29a3b0f` with a clean tree (the built `src/nickelmenu.cc` was checked by hash on the build host), as was the earlier fix build of `17e9df7`. The earlier tab-position build was made before its change was committed: `git archive` of `57839c8` with the working-tree `src/nickelmenu.cc` and `res/doc` copied over it.
-2. Pull the image by digest: `POST /api/endpoints/<local>/docker/images/create?fromImage=<image@digest>`.
-3. Create and start one container that mirrors the Qt6 branch of `tools/build.sh`. Use user `1000:1000`, `HOME=/tmp`, network `none`, working directory `/work`, and binds `src-tree:/src:ro` and `out:/work:rw`. The entry point is `sh -ec` with the script's body and arguments `6 fork-v1.5-fern.7-g29a3b0f 2`, which runs:
+```sh
+sh tools/build.sh --qt 6 --version fork-v1.5-fern.7-g29a3b0f
+```
 
-   ```sh
-   make NH_QT_MAJOR=6 NM_UNINSTALL_CONFIGDIR=1 VERSION=fork-v1.5-fern.7-g29a3b0f clean
-   make NH_QT_MAJOR=6 NM_UNINSTALL_CONFIGDIR=1 VERSION=fork-v1.5-fern.7-g29a3b0f -j2 all
-   make NH_QT_MAJOR=6 NM_UNINSTALL_CONFIGDIR=1 VERSION=fork-v1.5-fern.7-g29a3b0f strip
-   make NH_QT_MAJOR=6 NM_UNINSTALL_CONFIGDIR=1 VERSION=fork-v1.5-fern.7-g29a3b0f kobo
-   python3 /src/test/package.py Kobo.tgz --qt 6 --readelf arm-linux-gnueabihf-readelf
-   ```
+`tools/build.sh` copies `Makefile src res NickelHook` from the checkout it is run in, so uncommitted files would be built too. Run it from a clean checkout, or first extract the commit with `git archive` (with NickelHook at its pinned commit) and build from that; otherwise mark the version `-dirty`. The script runs, with `NH_QT_MAJOR=6 NM_UNINSTALL_CONFIGDIR=1 VERSION=<version>`, `make clean`, `make all`, `make strip` and `make kobo`, then `test/package.py Kobo.tgz --qt 6` to check the package. The maintainer's build host runs the same steps through its container API; that procedure is in the maintainer's private records.
 
-   The version is `fork-v1.5-fern.<n>-g<commit>`: `<n>` counts the Fern changes on top of the tag and `<commit>` is the commit built. `-dirty` marks a build that includes uncommitted changes, as the earlier `fork-v1.5-fern.5-g57839c8-dirty` did (the fifth change, on top of `57839c8`). The `fern.6` and `fern.7` builds have none. The build `fork-v1.5-fern.4-g0503555` named the same tree as `57839c8` before its commits were re-signed.
+The version is `fork-v1.5-fern.<n>-g<commit>`: `<n>` counts the Fern changes on top of the tag and `<commit>` is the commit built. `-dirty` marks a build that includes uncommitted changes.
 
-4. Read the logs, delete the container, copy `Kobo.tgz` and `libnm.so` back over SSH, then delete the build directory and the image. For the `fern.7` build the image deletion was not done, so the pinned image remains on the build host.
-
-On a machine where the Docker CLI is permitted, the equivalent command is `sh tools/build.sh --qt 6 --version fork-v1.5-fern.7-g29a3b0f`.
-
-**Toolchain check.** Each Fern build is paired with a control: the same container on unmodified `fork-v1.5` with version `fork-v1.5`. Each time the control reproduced the installed `libnm.so` byte for byte (SHA-256 `8ae1b75f1e7f5e3b56659c9dd338318078d797e4591aa5e64065501019ac601a`, the library inside the archived stock package). The only difference in the Fern build is the patch.
+**Toolchain check.** Each Fern build is paired with a control: the same container on unmodified `fork-v1.5` with version `fork-v1.5`. Each time the control reproduced the installed stock `libnm.so` byte for byte (SHA-256 `8ae1b75f1e7f5e3b56659c9dd338318078d797e4591aa5e64065501019ac601a`, the library inside the archived stock package). The only difference in the Fern build is the patch.
 
 **Reproducibility.** Only `libnm.so` is reproducible. `Kobo.tgz` embeds the build time as the modification time of its tar member, so its hash changes on every build; compare the library inside it instead.
 
-**Artifacts** (git-ignored, `private/nickelmenu-fern-build-second/`, with `SHA256SUMS`, `build.log` and `baseline-build.log`), build `fork-v1.5-fern.7-g29a3b0f`, with the tab-color fix and the tab second under `position:second`:
+**Artifacts** (git-ignored, `private/nickelmenu-fern-build-second/`, with `SHA256SUMS`, `build.log` and `baseline-build.log`), build `fork-v1.5-fern.7-g29a3b0f`:
 
 | File | SHA-256 |
 |---|---|
@@ -69,27 +59,19 @@ On a machine where the Docker CLI is permitted, the equivalent command is `sh to
 | `libnm.so` (pinned in `release/build-release.py`) | `4c6bedc7076ff11c29ed451fa88423dfeb099371694d2c88f2160a07d77e1861` |
 | `baseline-libnm.so` (the control build, not for install) | `8ae1b75f1e7f5e3b56659c9dd338318078d797e4591aa5e64065501019ac601a` |
 
-The tab-first build with the color fix, `fork-v1.5-fern.6-g17e9df7`, stays in `private/nickelmenu-fern-build-fix/`: `Kobo.tgz` `179691dfa491759f0f4b0f77bad737fd54f13001233b42ab90393e9ab9c1820e`, `libnm.so` `f5819e7b619c8481d22e552ceb02210e17fd856c435e90e6eed0b66b75cfd113`; with the config's `position:second` it puts the tab last, so use `position:first` with it. The tab-first build without the color fix, `fork-v1.5-fern.5-g57839c8-dirty`, stays in `private/nickelmenu-fern-build-first/`: `Kobo.tgz` `77e901297ffc76ad3dbf1977eb5b2380f8ff5abd3229679f5e40231428a0dfbc`, `libnm.so` `53f9c07ddba79b6ade90ae73183a230ae3bb20ceeb0071f2250baa732c2d294c`. The build before it, `fork-v1.5-fern.4-g0503555` (tab always last), stays in `private/nickelmenu-fern-build/`: `Kobo.tgz` `f0ade32a0172c5fd08883da451975745e887912d74baf080983999acf2e9f23b`, `libnm.so` `6448ffbaa3771fd085ce29358c34ad5b28629e1e4803e109c1474c47e38f4ac1`. To package one of these with `release/build-release.py`, pass `--nickelmenu-lib-sha256` with its library hash.
+Earlier builds (`fern.4` to `fern.6`) and their hashes are in the maintainer's private records. To package one of them with `release/build-release.py`, pass `--nickelmenu-lib-sha256` with its library hash. Each build compiled with `-Werror` and the package checker passed paths, permissions, ARM hard-float and Qt6 dependencies. The Qt5 target was not built.
 
-Each build compiled with `-Werror` and the package checker passed paths, permissions, ARM hard-float and Qt6 dependencies. The Qt5 target was not built.
+Then clean up as [Builds and cleanup](../AGENTS.md#-builds-and-cleanup) in AGENTS.md says.
 
-## 📦 Install (proposed, not applied)
+## 📦 Install
 
-Apply in one USB session after review, following [the USB procedure](usb.md):
+`release/build-release.py` packages the Fern tab files with the rest of Fern: `.adds/nm/koreader` (the `▤ Fern` entry), `.adds/nm/options-ui` from [nickelmenu/fern-tab/options-ui](../nickelmenu/fern-tab/options-ui) (label **Fern**, icons `.adds/nm/.fern.png` and `.adds/nm/.fern-active.png`, `tap_item` `▤ Fern`, `position` `second`), the two icons, and `.kobo/Kobo.tgz`. Install the `.adds/` files with the [batch transfer tool](usb.md#-manifest-batch-transfer-tool) and copy `Kobo.tgz` to `.kobo/` in the same USB session. Read back, eject and let the boot updater consume the package; NickelMenu rewrites `.adds/nm/doc` once for the new version.
 
-1. Compare the device's current `.adds/nm/options-ui` and `.adds/nm/koreader` with the expected installed versions by SHA-256. Stop if either differs; something changed on the device since the last recorded install.
-   - `options-ui`: [nickelmenu/appearance/options-ui](../nickelmenu/appearance/options-ui), the **Apps** tab (`b2af769c54666f8d0142fbd1108ce8a97197ddd5feed703e29172de1c58d4538`).
-   - `koreader`: the version from commit `e91df40` (`git show e91df40:nickelmenu/koreader`, `335968b4d9db0ac64f727f7bc8138c3b9b1b8d146fd6cd31ea3de05469d1ace9`). It is the last recorded install of this file (Wi-Fi trace transfer manifest, a local record at `private/records/home-trace-transfer.tsv`). The later `0dc267e` version (`7cbd5c9b79a7d84e765138f3c0544727470edad0fc65f5366f6679df0ad2f575`), which adds uptime stamps to the launch trace, has no install record. If the device has it, stop and reconcile the record first.
-
-   Then back up both files to the Mac. Never leave a backup as a non-dot file inside `.adds/nm`: NickelMenu reads every such file as config, so the copy would duplicate the menu entries and its old options could win over the new ones.
-2. Copy `private/nickelmenu-fern-build-second/Kobo.tgz` to `.kobo/Kobo.tgz`. The earlier builds ignore `position:second` and put the tab last; those in `private/nickelmenu-fern-build-first/` and `private/nickelmenu-fern-build/` also leave the tab dark after a long press.
-3. Replace `.adds/nm/options-ui` with [nickelmenu/fern-tab/options-ui](../nickelmenu/fern-tab/options-ui). It sets the label to **Fern**, the icons to `.adds/nm/.fern.png` and `.adds/nm/.fern-active.png`, `tap_item` to `▤ Fern` and `position` to `second`.
-4. Install [nickelmenu/koreader](../nickelmenu/koreader). Against the `0dc267e` version only its label changed, from `▤ KOReader` to `▤ Fern`, to match `tap_item`. Against the installed `e91df40` version it also carries the `0dc267e` uptime stamps in its trace command; its Wi-Fi and Bluetooth actions are unchanged. Ship the matching `0dc267e` launch-trace changes in the same session, or decide before install that this entry goes alone. Copy the icons [.fern.png](../nickelmenu/fern-tab/.fern.png) and [.fern-active.png](../nickelmenu/fern-tab/.fern-active.png) to `.adds/nm/`.
-5. Read back hashes, eject, and let the boot updater consume the package. NickelMenu rewrites `.adds/nm/doc` once for the new version.
+Never leave a backup as a non-dot file inside `.adds/nm`: NickelMenu reads every such file as config, so the copy would duplicate the menu entries and its old options could win over the new ones.
 
 ## ↩️ Rollback
 
-Copy the archived stock package `recovery/Kobo-readalong-recovery/packages/NickelMenu-fork-v1.5/Kobo.tgz` (SHA-256 `a0fb20abadcda1bed4b29d1bd351f5f08e64b249d1ad30393f955923079900b8`) to `.kobo/Kobo.tgz` and restart. Restore the backed-up `options-ui`, or [nickelmenu/appearance/options-ui](../nickelmenu/appearance/options-ui) for the previous **Apps** tab, and restore the backed-up `koreader` entry so its label is `▤ KOReader` again. The icons can stay; nothing references them once `options-ui` is restored. The stock build ignores a leftover `tap_item` line.
+Copy the archived stock package `recovery/Kobo-readalong-recovery/packages/NickelMenu-fork-v1.5/Kobo.tgz` (SHA-256 `a0fb20abadcda1bed4b29d1bd351f5f08e64b249d1ad30393f955923079900b8`) to `.kobo/Kobo.tgz` and restart. Roll back the `.adds/` files with the batch tool's `rollback` (it undoes the whole batch, including any unrelated files it carried), or restore `options-ui` and the `koreader` entry by hand from the batch's preimage under `private/<batch>/preimage/files/`. The icons can stay; nothing references them once `options-ui` is restored. The stock build ignores a leftover `tap_item` line.
 
 ## 🧪 Device test
 

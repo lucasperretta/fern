@@ -197,7 +197,7 @@ need_cre pagination-smoke &&
     lua pagination-smoke tests/pagination-smoke.lua "$CRE" "$(newdir)" "$STOCK/data" "$CRE_FONT" "$CRE_FAMILY"
 
 known pulse-clock.lua
-# A new temporary clock-log path, then the patched mediaengine.lua.
+# docs/recovery-upgrade.md, Pre-reset baseline step 4: a new temporary clock-log path, then the patched mediaengine.lua.
 need_fork pulse-clock &&
     lua pulse-clock tests/pulse-clock.lua "$(newdir)/clock.log" "$FORK/mediaengine.lua"
 

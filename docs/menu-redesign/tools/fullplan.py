@@ -47,26 +47,58 @@ for g in inventory['groups']:
         add(host,parts,label,(host,*path),note=choice.get('note'))
         expand(host,path,choice['choices'])
 for g in inventory.get('direct_surfaces',[]):expand('Home shortcuts',g['surface'].split(' › '),g['items'])
+# Plain names for the preview states of each context sheet (anchor ids in actions.json).
+STATES={
+ 'text':'passage','textMore':'passage','textTools':'passage','word':'single word','wordMore':'single word',
+ 'link':'link','handmade':'Handmade TOC editing','note':'saved note','highlight':'saved highlight',
+ 'savedMore':'saved highlight','savedSelection':'saved highlight','boundaries':'saved highlight',
+ 'dictionary':'dictionary lookup','dictMore':'dictionary lookup','wiki':'lookup','translation':'lookup',
+ 'extended':'select mode','plugin':'plugin actions','ready':'narration ready',
+ 'multi':'several books','collections':'several books','status':'several books','chosen':'several books',
+ 'bulkMore':'several books','annotations':'several books','bulkFiles':'several books',
+ 'book':'local book','details':'local book','bookMore':'local book','fileOne':'local book','cover':'local book',
+ 'clipboard':'file on the clipboard','downloads':'server book','cloudDetails':'server book',
+ 'downloading':'downloading','cancelJob':'downloading','transfer':'transfer list',
+ 'more':'Home footer','folders':'Home footer','sort':'Home footer',
+ 'sync':'signed in','signedout':'signed out','loginHelp':'signed out','offline':'offline',
+ 'syncfail':'server unreachable','syncretry':'saved catalog available','syncing':'refreshing','synced':'up to date',
+}
+# Preview sample titles and words, shown as examples.
+SAMPLES={'Tides of Verdance':'Example book','Tides of Ember':'Example server book','Tides of Glass':'Example book 2','shore':'Example word','2 books selected':'N books selected'}
+def sample(x):return SAMPLES.get(x,x)
 for name,fn in [('Context menus','actions.json'),('Headphone picker','headphones.json')]:
  for g in load(fn)['groups']:
     state=g['anchor'].split('/')[-1]
-    loc=re.sub(r'(?<!^)(?=[A-Z])',' ',state).replace('_',' ').lower()
-    title=g['destination'].split(' › ')[-1]
-    parts=[('Reader' if g['host']=='reader' else 'Library'),title+' · '+loc] if name=='Context menus' else ['Choose headphones',title]
-    expand(name,parts,[i['label'] for i in g['items']])
+    title=sample(g['destination'].split(' › ')[-1])
+    parts=[('Reader' if g['host']=='reader' else 'Library'),title+' ('+STATES[state]+')'] if name=='Context menus' else ['Choose headphones',title]
+    expand(name,parts,[sample(i['label']) for i in g['items']])
     if not g['items']:add(name,parts,'Book or account details',note='Information view. Back returns to the originating popup.')
 # Explicit first screens and book-supplied rows, which stock order identifiers do
 # not enumerate until a particular document or audio track is open.
 expand('Reader panel',['Book','Chapters'],['Current chapter marker','Chapter list from the open book','Select a chapter to jump','No table of contents available'])
-for dest,labels in [('Speed',['Decrease or increase by 0.05×','Decrease or increase by 0.1×','Speed presets']),('Sleep timer',['Hours','Minutes','Start timer','Cancel active timer']),('Audio chapters',['Current track','Tracks or chapters from the active audiobook','Select a track to seek'])]:
+for dest,labels in [('Speed',['Current speed, − and + by 0.05× (hold: 0.1×)','Scale from 0.5× to 3× in 0.05× steps','Quick speeds (tap to set; the page stays open)','Save the current speed as a quick speed','Edit quick speeds (two to eight; reset to defaults)','Time left at this speed (when the book length is known)','Show on the corner player']),('Sleep timer',['Hours','Minutes','Start timer','Cancel active timer']),('Chapters',['Current track','Tracks or chapters from the active audiobook','Select a track to seek'])]:
     expand('Reader panel',['Audio',dest],labels)
+add('Reader panel',['Audio'],'Speed',note='Inline − / + by 0.05×; usable while narration is stopped. The name opens the Playback speed page.')
+add('Reader panel',['Audio'],'Surrounding text',note='Inline − / + by 10 %: how visible the text around the narrated sentence is.')
+add('Reader panel',['Audio'],'Page buttons control audio',note='On by default: while the player is in front, page buttons change the volume; hold for play/pause and the next quick speed.')
 add('Reader panel',['Book'],'Play or pause original narration',note='Visible for a linked, playable audiobook. Resume the current passage or select headphones if required.')
-for dest,rows in [('Library',['Continue reading','Recently opened','Collections & favorites','Browse annotations','Reading statistics']),('Book',['Play or pause original narration','Chapters','Bookmarks & highlights','Find in book','Go to page','Navigate','Book details']),('Audio',['Speed','Sleep timer','Audio chapters','Headphones','Audiobook'])]:
+for dest,rows in [('Library',['Continue reading','Recently opened','Collections & favorites','Browse annotations','Reading statistics']),('Book',['Play or pause original narration','Chapters','Bookmarks & highlights','Find in book','Go to page','Navigate','Book details']),('Audio',['Speed','Surrounding text','Sleep timer','Chapters','Page buttons control audio','Headphones','Audiobook'])]:
     entries=page('Home panel' if dest=='Library' else 'Reader panel',[dest])
     entries.update({}) 
     ordered={k:entries[k] for k in rows if k in entries}
     ordered.update(entries)
     entries.clear();entries.update(ordered)
+# Stock labels that read as truncated out of their menu.
+LABELS={'except on the second page of a new chapter':('Except on the second page of a new chapter','refines Always flash on chapter boundaries'),
+ 'Stretch to fit screen (with limit':('Stretch to fit screen (with limit: N %)',None)}
+for rows in pages.values():
+ if any(old in rows for old in LABELS):
+  items=list(rows.items());rows.clear()
+  for label,r in items:
+   if label in LABELS:
+    label,note=LABELS[label];r['label']=label
+    if note:r['note']=note
+   rows[label]=r
 # Leaves at the end of a path are rows, not one-control empty pages.
 for rows in pages.values():
  for r in rows.values():
@@ -74,17 +106,17 @@ for rows in pages.values():
 # Include overview cards that show the quick controls encountered before the detailed menu tree.
 overview=[
 ('Home panel','Library','Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics'),
-('Home panel','Settings','Library layout · Screen · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device'),
-('Home panel','More','Libraries & services · Reading tools · Maintenance · Help & about · Power options'),
+('Home panel','Settings','Library · Screen · Theme & colors (when present; see theme-notes.md) · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search'),
+('Home panel','More','Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options'),
 ('Reader panel','Book','Play or pause original narration · Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details'),
 ('Reader panel','Text','EPUB: font, size, line spacing and margins. PDF: zoom, cropping, contrast and reflow. Advanced controls follow the active format.'),
-('Reader panel','Audio','Speed · Sleep timer · Audio chapters · Headphones · Narration settings'),
-('Reader panel','More','Settings · Library · Storyteller · Dictionaries & translation · Reading tools · Maintenance · Help & about · Power options'),
+('Reader panel','Audio','Speed · Surrounding text · Sleep timer · Chapters · Page buttons control audio · Headphones · Narration settings'),
+('Reader panel','More','Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller'),
 ]
 # Root groups without direct stock entries still have visible parent pages.
 for host,root,_ in overview:page(host,[root])
 descriptions={
- 'Home panel':'Either swipe edge on KOReader Home opens the top panel. Its left rail stays attached to the status bar. Continue reading opens the book directly. Sort, Cloud and Sync stay in the footer.',
+ 'Home panel':'Either swipe edge on Fern Home opens the top panel. Its left rail stays attached to the status bar. Continue reading opens the book directly. Sort, Cloud and Sync stay in the footer.',
  'Reader panel':'Either edge (tap or swipe) and the Menu key open this top-attached panel; it replaces the stock top menu and bottom dialog gestures. The status-bar Home control closes the reader once and returns to Home. A panel Back changes one level.',
  'Home shortcuts':'Home footer and status actions retain their existing positions. Sort applies the chosen order and closes. Cloud toggles server books. Folder commands retain the current folder as their target.',
  'Context menus':'A long press acts on the touched passage or book. Floating sheets retain the selection, and reveal only actions supported by the current file, selection, account and plugins.',
@@ -95,13 +127,13 @@ def idof(k):return 'p'+str(keys.index(k))
 keys=sorted(pages,key=lambda k:(host_order.index(k[0]),k[1:]))
 out=[{'id':idof(k),'host':k[0],'path':k[1:],'rows':[dict(r,**({'target':idof(r['target'])} if 'target'in r else {})) for r in v.values()]} for k in keys for v in [pages[k]]]
 def esc(x):return html.escape(x)
-md=['# Kobo menu redesign','', '## Entry points and controls','','The narrow rail pairs each category icon with a small caption below it. The active category also has a visible selection mark, and the panel heading names the current screen. The icon and caption share one full-width tap target. **Exit KOReader** is a compact, labeled control at the foot of the attached rail on Home and in the reader, including subscreens. It invokes the existing native Exit action and preserves any configured confirmation. The × dismisses only the panel. The reader’s status-bar Home returns to the library through the normal book-close path.','']
+md=['# Kobo menu redesign','', '## Entry points and controls','','The narrow rail pairs each category icon with a small caption below it. The active category also has a visible selection mark, and the panel heading names the current screen. The icon and caption share one full-width tap target. **Exit** is a compact, labeled control at the foot of the attached rail on Home and in the reader, including subscreens. It invokes the existing native Exit action and preserves any configured confirmation. The × dismisses only the panel. The reader’s status-bar Home returns to the library through the normal book-close path.','']
 for h in host_order:md+=['**'+h+'.** '+descriptions[h],'']
 md+=['## First screens','']+[f'- **{h} → {s}.** {a}' for h,s,a in overview]
-md+=['','## Complete destination tree','', 'Each path below is a proposed screen or submenu. The bullets are its controls. Repeated destinations under Home and Reader show the two entry paths to the same setting. Values supplied by the device, book or account use live lists.','']
+md+=['','## Complete destination tree','', 'Each path below is a screen or submenu. The bullets are its controls. Repeated destinations under Home and Reader show the two entry paths to the same setting. Values supplied by the device, book or account use live lists.','']
 for d in out:
  md+=['### '+' → '.join([d['host'],*d['path']]),'']+['- '+r['label']+(' — '+r['note'] if r.get('note') else '') for r in d['rows']]+['']
-md+=['## Interaction and delivery plan','','1. Bind the proposed hierarchy to the registered KOReader actions. Keep their enabled, visible, hold and per-book default behavior. Route newly registered actions to More → Plugins with their native children.','2. Render panel branches in place. Use the existing status bar. Replace the stock top menu at Home and in a book; keep the direct footer controls.','3. Build the contextual sheets and preserve their originating selection, book, download job or headset. Confirm destructive actions. Test the actual reader-close, bookmark, cancellation and wake callbacks.','4. Compare old and new reachable actions for Home, EPUB and PDF and with optional plugins enabled and disabled. Test portrait, landscape, large text, Light and Dark, focus order and physical page keys.','5. After approval and review, make one reversible USB transfer. Back up live originals and verify readback. Leave USB mounted while another installation is pending and hand back explicitly before device testing. Check taps, dismissal, e-ink cleanup and idle reading on the Kobo.','', '## Availability','','The installed book, dictionaries, voices, networks, devices and plugins supply live lists. Those entries vary. Native value editors retain their range, custom values and long-press defaults. The catalog records source-backed screens; it is not a physical-device test.','','## Outside the Libra Colour menu','','These upstream controls were excluded or are conditional in the source audit:','']
+md+=['## Interaction and delivery plan','','1. Bind the proposed hierarchy to the registered KOReader actions. Keep their enabled, visible, hold and per-book default behavior. Route newly registered actions to More → Plugins with their native children.','2. Render panel branches in place. Use the existing status bar. Replace the stock top menu at Home and in a book; keep the direct footer controls.','3. Build the contextual sheets and preserve their originating selection, book, download job or headset. Confirm destructive actions. Test the actual reader-close, bookmark, cancellation and wake callbacks.','4. Compare old and new reachable actions for Home, EPUB and PDF and with optional plugins enabled and disabled. Test portrait, landscape, large text, Light and Dark, focus order and physical page keys.','5. Install and test on the Kobo as in step 2 of *Before installing a panel change* in the [menu redesign README](README.md#-changing-the-panel).','', '## Availability','','The installed book, dictionaries, voices, networks, devices and plugins supply live lists. Those entries vary. Native value editors retain their range, custom values and long-press defaults. The catalog records source-backed screens; it is not a physical-device test.','','## Outside the Libra Colour menu','','These upstream controls were excluded or are conditional in the source audit:','']
 for x in inventory['excluded']:md.append('- '+x['host']+' · '+x['id']+' · '+x['reason'])
 (p/'FULL-PLAN.md').write_text('\n'.join(md)+'\n')
 (p/'full-plan-data.json').write_text(json.dumps({'screens':out,'overview':overview,'descriptions':descriptions},ensure_ascii=False,separators=(',',':')))

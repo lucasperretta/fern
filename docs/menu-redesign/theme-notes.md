@@ -1,6 +1,6 @@
 # 🎨 Theme and colors: design notes
 
-Status: approved and built in `patches/` (tested on the Mac only, not installed); see [Implementation](#-implementation). The design preview is [theme.html](theme.html); open it locally. Its tabs show where the page lives, the main screen, the palette picker, intensity, where colors apply, a pressed state, and grayscale and night. The Screen switch simulates design colors, an approximate Kaleido 3 look, grayscale and night mode.
+Status: approved, built in `patches/` and shipped in Fern 1.0.0; the Kaleido hues and ghosting are still to check on the device. See [Implementation](#-implementation). The design preview is [theme.html](theme.html); open it locally. Its tabs show where the page lives, the main screen, the palette picker, intensity, where colors apply, a pressed state, and grayscale and night. The Screen switch simulates design colors, an approximate Kaleido 3 look, grayscale and night mode.
 
 ## 🧭 Where it lives
 
@@ -46,30 +46,29 @@ Each palette defines two colors: an **accent** and a **tint**. The tint is its M
 
 | Token | Derivation | Used by (today's `colors()` in KoboMenuPanel.lua) |
 |---|---|---|
-| accent | accent, with saturation scaled ×1, ×1, ×1.12 or ×1.25 by level | `green`: row and rail icons, rail mark, ✓, card label |
-| tint | `mix(white, tint, f)`, f = 0.55 / 1 / 1.5 / 2, clamped | press multiply (`KoboPressFeedback`), `rail_active`, dialog active fill |
+| accent | accent, with saturation scaled ×1, ×1.12 or ×1.25 by level (Medium, Strong, Vivid) | `green`: row and rail icons, rail mark, ✓, card label |
+| tint | `mix(white, tint, f)`, f = 1 / 1.5 / 2, clamped | press multiply (`KoboPressFeedback`), `rail_active`, dialog active fill |
 | card | `mix(paper, tint, 0.45)` | `card` |
 | card line | `mix(tint, accent, 0.35)` | `card_line` |
 | rail | `mix(paper, tint, 0.5)` | `rail` |
 | rail line | `mix(tint, accent, 0.22)` | `rail_line` |
 | step / step line | `mix(paper, tint, 0.35)` / `mix(tint, accent, 0.4)` | `step`, `step_line` |
 | rail glyph | `mix(accent, ink, 0.6)` | active rail icon (`#243f32` today) |
-| gray press | darken 6 / 10 / 15 / 20 % | grayscale press, and color press when its scope excludes the widget |
+| gray press | darken 10 / 15 / 20 % | grayscale press, and color press when its scope excludes the widget |
 
 Sage at Medium overrides the derived values with today's exact constants: tint `#e1eadc`, card `#f2f3e9`, card line `#a8b19f`, rail `#f0f1e8`, rail line `#afb8a7`, rail glyph `#243f32`, step `#f3f4eb`, step line `#9ca793`. The unchanged neutrals stay as they are for every palette: ink, muted, `row_line`, `head_line`, `edge`, `exit_line` and `disabled`. Every accent has at least 5:1 contrast on paper; the lowest is Ochre at 5.16. Pressed text stays dark because the tint is a multiply.
 
 ## 🖌️ Icon recoloring
 
-Today `tools/menuplan.py` writes the `ink`, `green` and `muted` SVG sets (58 glyphs each), and `KoboMenuPanel.icon()` loads `kobo-menu-icons/<tone>/<name>.svg`.
+Today `tools/menuplan.py` writes the `ink`, `green` and `muted` SVG sets, and `KoboMenuPanel.icon()` loads `kobo-menu-icons/<tone>/<name>.svg`.
 
-- **Recommended: runtime tint.** Keep the generated sets unchanged, so `green` stays Sage. For any other palette, render the `ink` glyph once per size as an alpha mask and paint it with `colorblitFromRGB32(mask, …, accent)`. The panel already uses that path for colored text. Cache the result per glyph, size and accent, and clear the cache on a palette change. This adds no files on the FAT volume and works for every palette and intensity. When color rendering is off, the code already falls back to the ink set.
-- **Alternative: generated sets.** `menuplan.py` could write `kobo-menu-icons/<palette>/` for all 28 palettes (about 1,600 small SVGs). That is simpler at runtime, but it means more files to ship and verify over USB, and the vivid accent saturation would need its own sets.
+Decision: runtime tint, built as `Theme.tintedIcon` (see [Implementation](#-implementation)); per-palette generated icon sets were rejected because they would add about 1,600 files to ship and verify over USB.
 
 Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a small theme module instead of its constants, and `Press.attach` passes a zone (`panel`, `sheet`, `popup`, `status`, `library`). The scope decides between the color multiply and the gray darken per zone. Today's night-mode branch is unchanged. With `kobo_theme_night_hues`, the palette colors are rotated 180° in hue before painting, so they come out right after inversion.
 
 ## 🌗 E-ink, grayscale and night
 
-- **Kaleido 3:** the color filter shows roughly a third of a pastel's saturation, on a darker, warmer paper. Soft tints can read as white, and Medium is gentle. Strong is the recommended level for pastels. The preview's Kaleido look is a CSS approximation (`saturate(.42) contrast(.9) brightness(.965)`); only the device can confirm it.
+- **Kaleido 3:** the color filter shows roughly a third of a pastel's saturation, on a darker, warmer paper. Light tints can read as white, and Medium is gentle. Strong is the recommended level for pastels. The preview's Kaleido look is a CSS approximation (`saturate(.42) contrast(.9) brightness(.965)`); only the device can confirm it.
 - **Grayscale (color rendering off):** icons use the ink set, and the press darkens by the intensity amount (Medium = today's 10%). Surfaces turn into their luma grays (Rec. 601, as `color()` does today), so palettes differ only slightly.
 - **Night:** KOReader inverts the buffer, which today turns pine icons rose and the sage press plum. **Keep palette hues** pre-shifts the colors so they survive the inversion. It is off by default to preserve current behavior.
 
@@ -79,53 +78,53 @@ Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a s
 
 ### Greens & sage
 
-| Palette | Accent | Tint (Medium) | Card | Card line | Tint Soft | Tint Strong | Tint Vivid |
-|---|---|---|---|---|---|---|---|
-| Sage (default) | `#3c6252` | `#e1eadc` | `#f2f3e9` | `#a8b19f` | `#eef3ec` | `#d2e0ca` | `#c3d5b9` |
-| Moss | `#566a2c` | `#e4eacc` | `#f3f4e3` | `#b2bd94` | `#f0f3e3` | `#d6e0b2` | `#c9d599` |
-| Eucalyptus | `#3b6563` | `#d9e9e4` | `#eef4ee` | `#a2bbb7` | `#eaf3f0` | `#c6ded6` | `#b3d3c9` |
-| Mint | `#2e6a54` | `#d3eee0` | `#ebf6ec` | `#99c0af` | `#e7f6ee` | `#bde6d0` | `#a7ddc1` |
-| Olive | `#5f612e` | `#e9e8cb` | `#f5f4e3` | `#b9b994` | `#f3f2e2` | `#dedcb1` | `#d3d197` |
-| Pistachio | `#4f7330` | `#e2efcc` | `#f2f7e3` | `#afc495` | `#eff6e3` | `#d4e7b2` | `#c5df99` |
+| Palette | Accent | Tint (Medium) | Card | Card line | Tint Strong | Tint Vivid |
+|---|---|---|---|---|---|---|
+| Sage (default) | `#3c6252` | `#e1eadc` | `#f2f3e9` | `#a8b19f` | `#d2e0ca` | `#c3d5b9` |
+| Moss | `#566a2c` | `#e4eacc` | `#f3f4e3` | `#b2bd94` | `#d6e0b2` | `#c9d599` |
+| Eucalyptus | `#3b6563` | `#d9e9e4` | `#eef4ee` | `#a2bbb7` | `#c6ded6` | `#b3d3c9` |
+| Mint | `#2e6a54` | `#d3eee0` | `#ebf6ec` | `#99c0af` | `#bde6d0` | `#a7ddc1` |
+| Olive | `#5f612e` | `#e9e8cb` | `#f5f4e3` | `#b9b994` | `#dedcb1` | `#d3d197` |
+| Pistachio | `#4f7330` | `#e2efcc` | `#f2f7e3` | `#afc495` | `#d4e7b2` | `#c5df99` |
 
 ### Rainbow pastels
 
-| Palette | Accent | Tint (Medium) | Card | Card line | Tint Soft | Tint Strong | Tint Vivid |
-|---|---|---|---|---|---|---|---|
-| Rose | `#994a5c` | `#f6dbe1` | `#fbeeed` | `#d5a8b2` | `#faebee` | `#f2c9d2` | `#edb7c3` |
-| Coral | `#a24f3b` | `#f8ddd3` | `#fcefe6` | `#daab9e` | `#fbece7` | `#f4ccbd` | `#f1bba7` |
-| Apricot | `#985a1f` | `#fae4cc` | `#fdf2e3` | `#d8b48f` | `#fcf0e3` | `#f8d6b2` | `#f5c999` |
-| Butter | `#7a6513` | `#f6ecc0` | `#fbf5de` | `#cbbd83` | `#faf5dc` | `#f2e2a0` | `#edd981` |
-| Sky | `#37658a` | `#d9e7f3` | `#eef3f5` | `#a0bace` | `#eaf2f8` | `#c6dbed` | `#b3cfe7` |
-| Periwinkle | `#4b5795` | `#dfe2f6` | `#f1f1f6` | `#abb1d4` | `#edeffa` | `#cfd4f2` | `#bfc5ed` |
-| Lavender | `#6a5292` | `#e7def3` | `#f4eff5` | `#bbadd1` | `#f2edf8` | `#dbceed` | `#cfbde7` |
-| Orchid | `#85507b` | `#f1dbec` | `#f9eef2` | `#cbaac4` | `#f7ebf5` | `#eac9e2` | `#e3b7d9` |
+| Palette | Accent | Tint (Medium) | Card | Card line | Tint Strong | Tint Vivid |
+|---|---|---|---|---|---|---|
+| Rose | `#994a5c` | `#f6dbe1` | `#fbeeed` | `#d5a8b2` | `#f2c9d2` | `#edb7c3` |
+| Coral | `#a24f3b` | `#f8ddd3` | `#fcefe6` | `#daab9e` | `#f4ccbd` | `#f1bba7` |
+| Apricot | `#985a1f` | `#fae4cc` | `#fdf2e3` | `#d8b48f` | `#f8d6b2` | `#f5c999` |
+| Butter | `#7a6513` | `#f6ecc0` | `#fbf5de` | `#cbbd83` | `#f2e2a0` | `#edd981` |
+| Sky | `#37658a` | `#d9e7f3` | `#eef3f5` | `#a0bace` | `#c6dbed` | `#b3cfe7` |
+| Periwinkle | `#4b5795` | `#dfe2f6` | `#f1f1f6` | `#abb1d4` | `#cfd4f2` | `#bfc5ed` |
+| Lavender | `#6a5292` | `#e7def3` | `#f4eff5` | `#bbadd1` | `#dbceed` | `#cfbde7` |
+| Orchid | `#85507b` | `#f1dbec` | `#f9eef2` | `#cbaac4` | `#eac9e2` | `#e3b7d9` |
 
 ### Woods & earth
 
-| Palette | Accent | Tint (Medium) | Card | Card line | Tint Soft | Tint Strong | Tint Vivid |
-|---|---|---|---|---|---|---|---|
-| Oak | `#7a5532` | `#efe2cf` | `#f8f1e4` | `#c6b198` | `#f6efe5` | `#e7d4b7` | `#dfc59f` |
-| Walnut | `#5f4330` | `#e6d9cd` | `#f4ede4` | `#b7a496` | `#f1eae4` | `#dac6b4` | `#cdb39b` |
-| Cherry wood | `#8a4431` | `#f0d9cf` | `#f8ede4` | `#cca598` | `#f7eae5` | `#e8c6b7` | `#e1b39f` |
-| Birch | `#75664a` | `#eee8d8` | `#f7f4e8` | `#c4baa6` | `#f6f2ea` | `#e6dcc4` | `#ddd1b1` |
-| Terracotta | `#a04b30` | `#f5d9cb` | `#faede3` | `#d7a795` | `#faeae2` | `#f0c6b1` | `#ebb397` |
-| Ochre | `#8a661a` | `#f3e4c0` | `#faf2de` | `#ceb886` | `#f8f0dc` | `#edd6a0` | `#e7c981` |
-| Clay | `#87584a` | `#eedbd3` | `#f7eee6` | `#caada3` | `#f6ebe7` | `#e6c9bd` | `#ddb7a7` |
-| Stone | `#4d5a61` | `#e0e6e8` | `#f1f3f0` | `#adb5b9` | `#eef1f2` | `#d0dadc` | `#c1cdd1` |
+| Palette | Accent | Tint (Medium) | Card | Card line | Tint Strong | Tint Vivid |
+|---|---|---|---|---|---|---|
+| Oak | `#7a5532` | `#efe2cf` | `#f8f1e4` | `#c6b198` | `#e7d4b7` | `#dfc59f` |
+| Walnut | `#5f4330` | `#e6d9cd` | `#f4ede4` | `#b7a496` | `#dac6b4` | `#cdb39b` |
+| Cherry wood | `#8a4431` | `#f0d9cf` | `#f8ede4` | `#cca598` | `#e8c6b7` | `#e1b39f` |
+| Birch | `#75664a` | `#eee8d8` | `#f7f4e8` | `#c4baa6` | `#e6dcc4` | `#ddd1b1` |
+| Terracotta | `#a04b30` | `#f5d9cb` | `#faede3` | `#d7a795` | `#f0c6b1` | `#ebb397` |
+| Ochre | `#8a661a` | `#f3e4c0` | `#faf2de` | `#ceb886` | `#edd6a0` | `#e7c981` |
+| Clay | `#87584a` | `#eedbd3` | `#f7eee6` | `#caada3` | `#e6c9bd` | `#ddb7a7` |
+| Stone | `#4d5a61` | `#e0e6e8` | `#f1f3f0` | `#adb5b9` | `#d0dadc` | `#c1cdd1` |
 
 ### Bold & deep
 
-| Palette | Accent | Tint (Medium) | Card | Card line | Tint Soft | Tint Strong | Tint Vivid |
-|---|---|---|---|---|---|---|---|
-| Forest | `#1f5a3c` | `#cfe6d6` | `#e9f3e8` | `#91b5a0` | `#e5f1e8` | `#b7dac2` | `#9fcdad` |
-| Teal | `#0d6b70` | `#c9ebea` | `#e7f5f1` | `#87bebf` | `#e1f4f3` | `#aee1e0` | `#93d7d5` |
-| Indigo | `#2e4a8f` | `#d3ddf6` | `#ebeff6` | `#99aad2` | `#e7ecfa` | `#bdccf2` | `#a7bbed` |
-| Berry | `#8c2c58` | `#f4cfe0` | `#fae8ec` | `#d096b0` | `#f9e5ee` | `#eeb7d0` | `#e99fc1` |
-| Pumpkin | `#ab4f17` | `#fbd9c0` | `#fdedde` | `#dfa985` | `#fdeadc` | `#f9c6a0` | `#f7b381` |
-| Plum | `#5e2f6e` | `#e6d3ee` | `#f4eaf2` | `#b69ac1` | `#f1e7f6` | `#dabde6` | `#cda7dd` |
+| Palette | Accent | Tint (Medium) | Card | Card line | Tint Strong | Tint Vivid |
+|---|---|---|---|---|---|---|
+| Forest | `#1f5a3c` | `#cfe6d6` | `#e9f3e8` | `#91b5a0` | `#b7dac2` | `#9fcdad` |
+| Teal | `#0d6b70` | `#c9ebea` | `#e7f5f1` | `#87bebf` | `#aee1e0` | `#93d7d5` |
+| Indigo | `#2e4a8f` | `#d3ddf6` | `#ebeff6` | `#99aad2` | `#bdccf2` | `#a7bbed` |
+| Berry | `#8c2c58` | `#f4cfe0` | `#fae8ec` | `#d096b0` | `#eeb7d0` | `#e99fc1` |
+| Pumpkin | `#ab4f17` | `#fbd9c0` | `#fdedde` | `#dfa985` | `#f9c6a0` | `#f7b381` |
+| Plum | `#5e2f6e` | `#e6d3ee` | `#f4eaf2` | `#b69ac1` | `#dabde6` | `#cda7dd` |
 
-## Additions approved by Lucas (December 9)
+## Additions approved December 9
 
 - **Background tint:** menus and sheets use a soft wash of the palette color instead of white.
 - **Colored bars:** the top and bottom bars, in the reader and at Home, use the palette color.
@@ -136,10 +135,10 @@ Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a s
 
 ## 🧩 Implementation
 
-Built in `patches/`, tested on the Mac only (host tests and QEMU renders), not installed.
+Built in `patches/`, tested on the Mac (host tests and QEMU renders) and shipped in Fern 1.0.0.
 
 - **One module.** [KoboTheme.lua](../../patches/KoboTheme.lua) holds the palettes, the token math and the settings, and is shared as `package.loaded.kobo_theme`. Consumers call `Theme.resolved()` when they paint, so a change shows on the next paint without a restart. The menu repaints its own panel, and the whole screen only when a change alters something outside it: the bars or shelves switch, the battery rows, or the palette, intensity or a reset while bars, shelves or the Soft fill are in use (the night palette and night hues only in night mode).
-- **Fail-safe load.** The panel, sheets, press feedback and Status Bar load the theme through [KoboThemeLoad.lua](../../patches/KoboThemeLoad.lua). If `KoboTheme.lua` is missing, raises or returns no module, they get a stand-in that paints the default look (the colors of a fresh install), logs once and never raises; the Theme & colors menu and `2-kobo-theme.lua` stay off. Ship both files together.
+- **Fail-safe load.** The panel, sheets, press feedback and Status Bar load the theme through [KoboThemeLoad.lua](../../patches/KoboThemeLoad.lua). If `KoboTheme.lua` is missing, raises or returns no module, they get a stand-in that paints the pre-theme look (Sage at Medium, not the Strong default), logs once and never raises; the Theme & colors menu and `2-kobo-theme.lua` stay off. Ship both files together.
 - **Consumers:**
   - Panel: [KoboMenuPanel.lua](../../patches/KoboMenuPanel.lua).
   - Sheets and popups: [KoboActionSheet.lua](../../patches/KoboActionSheet.lua), [2-kobo-home-sheets.lua](../../patches/2-kobo-home-sheets.lua) and [KoboPopup.lua](../../patches/KoboPopup.lua). An open sheet keeps its colors until it is opened again.
@@ -168,7 +167,7 @@ Preview: [battery.html](battery.html), generated by [tools/battery-proposal.py](
 - Below 15% the fill is red. While charging, and when charged on the charger, the fill is green with a bolt.
 - In grayscale the bolt and the fill length carry the meaning. In night mode red and green are pre-compensated so they show true after inversion.
 
-Implementation (tested on the Mac only, not installed): [KoboBatteryIcon.lua](../../patches/KoboBatteryIcon.lua) paints the mark with Blitbuffer in the battery slot of [the Status Bar](../../patches/kobo-status-bar.lua). Ship both files together. The old `battery_android_frame_*` icons are no longer used.
+Implementation (shipped in Fern 1.0.0): [KoboBatteryIcon.lua](../../patches/KoboBatteryIcon.lua) paints the mark with Blitbuffer in the battery slot of [the Status Bar](../../patches/kobo-status-bar.lua). Ship both files together. The old `battery_android_frame_*` icons are no longer used.
 
 | Key (`G_reader_settings`) | Values | Default |
 |---|---|---|

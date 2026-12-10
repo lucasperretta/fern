@@ -20,7 +20,7 @@ The script downloads the pinned toolchain, KOReader release, `koreader-base` and
 - **0001** adds the page-break hint used by the style tweak *Keep narrated sentences on one page*.
 - **0002** fixes the engine's glyph cache allocation on 32-bit ARM. The cache item needs 16-byte alignment, and `malloc` there can return an 8-byte-aligned address, which crashed a Clang build with SIGBUS.
 
-The same changes are in `forks/crengine` as source.
+Apply them to upstream CREngine at the pinned `crengine` revision above to get the changed source.
 
 ## 📎 Artifacts
 

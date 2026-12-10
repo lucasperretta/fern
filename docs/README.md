@@ -16,20 +16,18 @@ Also in the repository: [SAFETY.md](../SAFETY.md) (what an install changes and w
 
 ## 🧭 Project notes
 
-These are the maintainer's working notes, published so that contributors and their agents have the same context. They record what was tried, what was installed and how to undo it, in the order it happened. Where a note says "(maintainer's private notes)" or names a path under `private/`, the value or record is kept out of the repository on purpose; [AGENTS.md](../AGENTS.md#-private-context) explains why.
+These are the maintainer's working notes, published so that contributors and their agents have the same context. They record how each part works, how it was installed and how to undo it. Where a note says "(maintainer's private notes)" or names a path under `private/`, the value or record is kept out of the repository on purpose; [AGENTS.md](../AGENTS.md#-private-context) explains why.
 
 | Note | Covers |
 |---|---|
-| [USB access and the batch transfer tool](usb.md) | Mounting, safe eject, each USB install with its rollback, and the manifest format of `recovery/kobo-batch-transfer.py` |
+| [USB access and the batch transfer tool](usb.md) | Mac specifics, the batch transfer tool's manifest, commands and records, and the Connect-prompt known issue |
 | [Recovery and upgrades](recovery-upgrade.md) | Verifying the saved baseline, rollback, moving to a new upstream version |
-| [Home repair and launch trace](home-launch-follow-up.md) | The short-filename Home fallback, rounded presses, reading the Wi-Fi launch trace |
-| [Popup, Wi-Fi and narration refresh](popup-wifi-focus.md) | One install batch: what changed, how it was verified, how to restore |
 | [Menu redesign handoff](menu-redesign/README.md) | The approved design, the decisions to preserve, the shared contracts between patches |
 | [Theme notes](menu-redesign/theme-notes.md) | Palettes, color math, where colors apply, the battery indicator |
 | [Context actions](menu-redesign/actions-map.md) · [audio dialogs](menu-redesign/audio-dialogs.md) | The callbacks and state transitions behind the sheets and the headphone picker |
 
 Design references, in [`menu-redesign/`](menu-redesign/): [Theme & colors](menu-redesign/theme.html), [battery indicator](menu-redesign/battery.html) and [headphone picker](menu-redesign/headphones.html) previews, the menu inventory (`inventory.json`, `nested.json`, `supplement.json`, `format-choices.json`, `headphones.json`) and the tools that generate the panel plan. They are browser mock-ups, not device captures; where they differ from the device, the device is the reference.
 
-More notes (audio and Bluetooth, display, library sync, the launcher, the NickelMenu fork, sentence pagination, SSH, the project plan and the full panel previews) are being prepared for publication and will appear here.
+Every other note (audio and Bluetooth, display, library sync, the launcher, the NickelMenu fork, sentence pagination, the Wi-Fi radio, reader options, plugin maintenance and SSH) is listed in the [topic index](index.md).
 
 - [`brand/`](brand/): the frond mark and the Home tab icons.

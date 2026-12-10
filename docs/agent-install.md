@@ -21,7 +21,7 @@ You are working on someone's e-reader and its library. Go step by step, check be
 - `.adds/kobo-launch/`
 - `.adds/nm/koreader`, `.adds/nm/options-ui`, `.adds/nm/.fern.png`, `.adds/nm/.fern-active.png`
 - `.kobo/Kobo.tgz`
-- `.kobo/Kobo/Kobo eReader.conf`, only to add the one `ExcludeSyncFolders` line in step 5
+- `.kobo/Kobo/Kobo eReader.conf`, only to add the one `ExcludeSyncFolders` line in step 6
 - a backup folder and a download folder on the computer, both outside the Kobo
 
 ### Never touch
@@ -65,7 +65,7 @@ Read `KOBO/.kobo/version`. It is one line with six comma-separated fields.
 | Field | Meaning | Required |
 |---|---|---|
 | 1 | Serial number | **Private. Never print, log or report it.** |
-| 3 | Firmware | Starts with `6.0.`. Reference build: `6.0.279225`. Another `6.0.x` build: warn the user that it is not confirmed and that the Bluetooth launch helper will do nothing, then ask before going on |
+| 3 | Firmware | Starts with `6.0.`. Reference build: `6.0.279225`. Another `6.0.x` build: warn the user that it is not confirmed and that the launch fix, the clean return to Kobo Home, and the Wi-Fi and Bluetooth launch helpers switch themselves off, so Exit can hang as in stock KOReader, then ask before going on |
 | 6 | Model ID | Ends with `390` |
 
 Check free space on `KOBO`: at least 300 MB. You cannot read the battery over USB; rely on the user's answer.
@@ -80,7 +80,7 @@ Download to a folder on the computer:
 | `koreader-kobov5-v2026.07.1.zip` | `https://github.com/koreader/koreader/releases/tag/v2026.07.1` | SHA-256 `b20ec657a4abe745994590b7b1233c692909b8f4b4160643a4bd453622aba1e6` |
 | Audiobook Read-Along v0.6.20 release bundle | `https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20` | It unpacks to an `audiobook.koplugin` folder containing `main.lua` and `_meta.lua`. Record its SHA-256 in your report |
 
-Never use a Fern ZIP whose name ends in `-incomplete`. Skip the KOReader and plugin downloads if step 6 finds them already installed. Unzip each archive into its own empty folder. Read the package's `INSTALL.txt`: it lists the components and pinned hashes of that release.
+Never use a Fern ZIP whose name ends in `-incomplete`. Skip the KOReader and plugin downloads if `.adds/koreader/git-rev` already reads `v2026.07.1` and the plugin folder exists (see step 6). Unzip each archive into its own empty folder. Read the package's `INSTALL.txt`: it lists the components and pinned hashes of that release.
 
 ### 5. Back up
 

@@ -14,7 +14,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3c6252"></a>
   <img alt="Device: Kobo Libra Colour" src="https://img.shields.io/badge/device-Kobo%20Libra%20Colour-3c6252">
-  <img alt="Firmware: 6.x" src="https://img.shields.io/badge/firmware-6.x-3c6252">
+  <img alt="Firmware: 6.0.x" src="https://img.shields.io/badge/firmware-6.0.x-3c6252">
   <a href="https://storyteller-platform.gitlab.io"><img alt="Works great with Storyteller" src="https://img.shields.io/badge/works%20great%20with-Storyteller-7a5532"></a>
 </p>
 
@@ -23,7 +23,7 @@
 </p>
 
 > [!WARNING]
-> **Pre-release.** Fern V1 is going through its device checks now. Theme & colors, the battery indicator and the Fern Home button are new in this round and not yet confirmed on hardware. Release packages arrive with V1; until then, build from source or wait for the first release.
+> **First release.** Fern 1.0 is the first public release. Back up your Kobo before you install it.
 
 ---
 
@@ -49,7 +49,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 - Bluetooth turns on by itself for read-along books and after wake
 
 **📚 Menus made for e-ink**
-- One panel from the status bar, with a rail for Library, Settings, Book, Text and Audio
+- One panel from the status bar, with a rail for Library, Settings, Book, Text, Audio and More
 - Short sheets beside a selection, word, link, highlight, note or book
 - Common values like font size, margins and speed adjust in place
 
@@ -59,7 +59,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 - Status bar with clock, battery, Wi-Fi, Bluetooth and light, each one tap away
 
 **🎨 Theme & colors**
-- 28 palettes in four intensities, tuned for the Kaleido color screen
+- 28 palettes in three intensities, tuned for the Kaleido color screen
 - Tinted menus and bars, palette-matched shelves and highlights
 - E-ink contrast boost and a separate night palette
 
@@ -73,7 +73,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 
 ## 📱 Compatibility
 
-**Compatible with Kobo Libra Colour (firmware 6.0.x).**
+**Compatible with Kobo Libra Colour (firmware 6.0.x; fully on 6.0.279225, see [compatibility](docs/compatibility.md)).**
 
 Other Kobos, plus Kindle, PocketBook, Android and Linux through KOReader, should run much of the interface, with fewer features. Device by device: [docs/compatibility.md](docs/compatibility.md).
 
@@ -98,15 +98,15 @@ Before you start:
 - [ ] Kobo charged above 50%, connected by USB, and **Connect** tapped on its screen.
 - [ ] The Kobo shows up as a drive (macOS `/Volumes/KOBOeReader`, a drive letter on Windows, a mount on Linux).
 - [ ] The agent has file access to that drive and a folder for the backup.
-- [ ] Your Storyteller server address and login at hand. You approve the login on your phone; never paste a password or token into the chat.
+- [ ] Your Storyteller server address and login at hand. You approve the login on a phone or computer where you're signed in to Storyteller; never paste a password or token into the chat.
 - [ ] When it finishes: eject safely, unplug, and let the Kobo restart.
 
 ### 🔧 Install by hand
 
 1. Check that you have a Kobo Libra Colour on firmware 6.0.x.
-2. Install stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
-3. Back up `.adds/` from the Kobo.
-4. Download `Fern-<version>-libra-colour.zip` from [Releases](https://github.com/lucasperretta/fern/releases), copy its `.adds` and `.kobo` folders onto the Kobo, and check them against `SHA256SUMS`.
+2. Back up `.adds/` and `.kobo/Kobo/Kobo eReader.conf` from the Kobo.
+3. Install stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
+4. Download `Fern-<version>-libra-colour.zip` from [Releases](https://github.com/lucasperretta/fern/releases), merge its `.adds` and `.kobo` folders into the Kobo's (never replace them; see [install by hand](docs/install.md#-install-by-hand)), and check them against `SHA256SUMS`.
 5. Eject, let the Kobo restart, and tap **Fern**.
 6. Connect [Storyteller](docs/storyteller.md).
 
@@ -129,7 +129,7 @@ tests/run-host.sh --render   # render the menus with the real reader widgets (QE
 Build the install package from a checkout:
 
 ```sh
-python3 -B release/build-release.py --tree . --version 0.1.0 --out dist \
+python3 -B release/build-release.py --tree . --version <version> --out dist \
     --koreader-stock /path/to/koreader-v2026.07.1 --require-complete ...
 ```
 
@@ -144,11 +144,10 @@ patches/            user patches: panel, sheets, Home, status bar, fixes
 forks/
   audiobook.koplugin/   read-along player, headphone picker (AGPL-3.0)
   NickelMenu/           Fern Home tab: tap to open, hold for the menu (MIT)
-  crengine/             whole-sentence page breaks (GPL-2.0)
 nickelmenu/         Kobo Home entry, Fern tab config, Wi-Fi and Bluetooth helpers
 assets/ icons/      Home backgrounds, shelves, Lucide and Material icons
 styles/ settings/   style tweak and menu order
-renderer/           reproducible build of the EPUB renderer module
+renderer/           reproducible build of the EPUB renderer, plus the two CREngine patches (GPL-2.0)
 tests/              host tests and the menu render harness
 recovery/           reversible USB transfer tool with exact rollback
 release/            release package builder

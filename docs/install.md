@@ -3,7 +3,7 @@
 This guide installs Fern on a Kobo Libra Colour over USB, checks the result, and shows how to undo it. Allow about 20 minutes.
 
 > [!IMPORTANT]
-> **Compatible hardware.** Fern is compatible with the **Kobo Libra Colour** (model ID ending in `390`) with firmware **6.0.279225**, KOReader **v2026.07.1** and Audiobook Read-Along **v0.6.20**. Other Kobo models and other firmware versions are not confirmed; see [compatibility](compatibility.md). Several parts are pinned to this exact combination and switch themselves off elsewhere; others may simply not work. Read [SAFETY.md](../SAFETY.md) first.
+> **Compatible hardware.** Fern is compatible with the **Kobo Libra Colour** (model ID ending in `390`) with firmware **6.0.279225**, KOReader **v2026.07.1** and Audiobook Read-Along **v0.6.20**. On other 6.0 builds the launch fix, the clean return to Kobo Home, and the Wi-Fi and Bluetooth launch helpers switch themselves off, so Exit can hang as in stock KOReader. Other Kobo models and other firmware versions are not confirmed; see [compatibility](compatibility.md). Other parts may simply not work elsewhere. Read [SAFETY.md](../SAFETY.md) first.
 
 **Contents:** [With an AI agent](#-install-with-your-ai-agent) · [What you need](#-what-you-need) · [Steps](#-install-by-hand) · [First run](#-first-run) · [What gets installed](#-what-gets-installed) · [Verify](#-verify) · [Rollback](#-rollback) · [Optional extras](#-optional-extras) · [Troubleshooting](#-troubleshooting)
 
@@ -33,7 +33,7 @@ The agent follows [agent-install.md](agent-install.md), which is this guide writ
 
 | | |
 |---|---|
-| **Device** | Kobo Libra Colour, firmware 6.0.279225. Check under **Device information** in the Kobo's settings. |
+| **Device** | Kobo Libra Colour, firmware 6.0.279225 (for other 6.0 builds, see the note above). Check under **Device information** in the Kobo's settings. |
 | **Computer** | macOS, Linux or Windows with a USB cable that carries data. |
 | **Space** | About 300 MB free on the Kobo, and room on the computer for a backup of `.adds/`. |
 | **Wi-Fi** | The Kobo has already joined your Wi-Fi network once, from Kobo's own settings. Fern reconnects to saved networks; it does not ask for a password at launch. |
@@ -43,7 +43,7 @@ The agent follows [agent-install.md](agent-install.md), which is this guide writ
 Downloads:
 
 1. **Fern**: `Fern-<version>-libra-colour.zip` and its `.sha256` file from [Releases](https://github.com/lucasperretta/fern/releases).
-2. **KOReader v2026.07.1**: `koreader-kobov5-v2026.07.1.zip` from the [KOReader release](https://github.com/koreader/koreader/releases/tag/v2026.07.1). SHA-256 `b20ec657a4abe745994590b7b1233c692909b8f4b4160643a4bd453622aba1e6`. Use this exact version. Fern replaces ten of its files with copies patched from this release, so another version can break.
+2. **KOReader v2026.07.1**: `koreader-kobov5-v2026.07.1.zip` from the [KOReader release](https://github.com/koreader/koreader/releases/tag/v2026.07.1). SHA-256 `b20ec657a4abe745994590b7b1233c692909b8f4b4160643a4bd453622aba1e6`. Use this exact version. Fern replaces eleven of its files with copies patched from this release, so another version can break.
 3. **Audiobook Read-Along v0.6.20**: the release bundle from the [plugin's release page](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20). It carries the audio programs for the Kobo, which the Fern package does not include.
 
 Check the Fern download before you use it:
@@ -159,7 +159,7 @@ Do these once, inside Fern. The panel opens when you tap the status bar at the t
 3. **Storyteller.** Follow [storyteller.md](storyteller.md) to set the server address and log in.
 4. **Headphones.** Open a read-along book, then **Audio → Headphones** in the panel. Put your headphones in pairing mode and choose them.
 5. **Whole sentences.** In a read-along book, open **Text → Typography & styles → Style tweaks → User style tweaks** and hold **Keep narrated sentences on one page**, then choose **Use on all books**.
-6. **Theme.** **Settings → Theme & colors** has the palettes, the battery style and the night palette. The defaults are sage at medium intensity.
+6. **Theme.** **Settings → Theme & colors** has the palettes, the battery style and the night palette. The defaults are sage at Strong intensity.
 
 Fonts are yours to choose. Fern ships none. To add one, copy its files to a `fonts` folder at the top of the Kobo drive and pick it under **Text → Font**.
 
@@ -175,12 +175,14 @@ Everything Fern needs on the Kobo, and what each part is for. Paths are relative
 | `.adds/koreader/koreader.sh` | Start script, with the Libra Colour firmware 6 launch fix and launch timing | Fern (replaces stock) |
 | `.adds/koreader/nickel.sh` | Clean return to Kobo Home on exit | Fern (replaces stock) |
 | `.adds/koreader/enable-wifi.sh` | Wi-Fi bring-up for this model on firmware 6 | Fern (replaces stock) |
+| `.adds/koreader/disable-wifi.sh` | Turns Wi-Fi off through the checked radio power helper below | Fern (replaces stock) |
+| `.adds/koreader/wmt-wifi-power.sh` | Powers the Wi-Fi radio on and off, checking each step, and reports when the radio needs a restart | Fern (new) |
 | `.adds/koreader/frontend/device/kobo/device.lua` | Wi-Fi control, launch timing and quiet restore after sleep | Fern (replaces stock) |
 | `.adds/koreader/frontend/device/generic/device.lua`, `frontend/ui/network/manager.lua`, `networklistener.lua`, `wpa_supplicant.lua`, `frontend/ui/widget/networksetting.lua` | Wi-Fi comes back after sleep without dialogs | Fern (replace stock) |
 | `.adds/koreader/frontend/ui/network/koboquietwifi.lua` | New file used by the quiet Wi-Fi restore | Fern (new) |
 | `.adds/koreader/frontend/ui/uimanager.lua` | Screen refresh for the daytime narration trial (off unless enabled) | Fern (replaces stock) |
 
-That is ten stock files replaced and one added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
+That is eleven stock files replaced and two added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
 
 ### Fern's interface
 
@@ -191,6 +193,8 @@ That is ten stock files replaced and one added. The package holds the patched co
 | `.adds/koreader/patches/kobo-status-bar.lua`, `kobo-status-popups.lua`, `KoboStatusPopups.lua`, `KoboPopup.lua` | Status bar and its Wi-Fi, Bluetooth, battery and light popups |
 | `.adds/koreader/patches/KoboTheme.lua`, `KoboThemeLoad.lua`, `kobo-theme-menu.lua`, `KoboPressFeedback.lua` | Theme & colors: palettes, intensities, press tint |
 | `.adds/koreader/patches/KoboBatteryIcon.lua` | Battery indicator |
+| `.adds/koreader/patches/2-kobo-theme.lua` | Theme & colors in stock parts: the reader footer, the battery fill and highlight colors |
+| `.adds/koreader/patches/2-fern-name.lua` | The Fern name in the file browser title and the About dialog |
 | `.adds/koreader/patches/2-clean-library-grid.lua`, `2-material-library-icons.lua` | Home cover grid, shelves, backgrounds, Home title bar |
 | `.adds/koreader/patches/storyteller-home/` | Storyteller library on Home: catalog, covers, search, sort, downloads |
 | `.adds/koreader/patches/STHOME/SEARCH.LUA`, `BOOKACT.LUA` | Short-name copies of two Home modules, used if the drive loses a long file name |
@@ -258,6 +262,8 @@ cat .adds/koreader/git-rev          # v2026.07.1
 On Windows, in PowerShell, from the Kobo drive:
 
 ```powershell
+$env:FERN = "$HOME\Downloads\Fern-<version>-libra-colour"   # the unzipped package
+Set-Location E:\                                                # the Kobo drive
 Get-Content "$env:FERN\SHA256SUMS" | ForEach-Object {
   $hash, $path = $_ -split '  ', 2
   if ((Get-FileHash $path -Algorithm SHA256).Hash.ToLower() -ne $hash) { "FAILED  $path" }
@@ -289,8 +295,8 @@ Pick the smallest step that fixes your problem. All of them start the same way: 
 
 **Back to stock KOReader, keeping your books and settings.**
 
-1. Delete `.adds/koreader/patches/`, `.adds/koreader/icons/lucide-fine/`, `.adds/koreader/assets/home-backgrounds/`, `.adds/koreader/styletweaks/Keep_narrated_sentences_on_one_page.css` and `.adds/koreader/frontend/ui/network/koboquietwifi.lua`.
-2. Unzip `koreader-kobov5-v2026.07.1.zip` again and merge its `koreader` folder over `.adds/koreader`. This restores the ten replaced files.
+1. Delete `.adds/koreader/patches/`, `.adds/koreader/icons/lucide-fine/`, `.adds/koreader/assets/home-backgrounds/`, `.adds/koreader/styletweaks/Keep_narrated_sentences_on_one_page.css`, `.adds/koreader/frontend/ui/network/koboquietwifi.lua` and `.adds/koreader/wmt-wifi-power.sh`.
+2. Unzip `koreader-kobov5-v2026.07.1.zip` again and merge its `koreader` folder over `.adds/koreader`. This restores the eleven replaced files.
 3. For the stock plugin, delete `.adds/koreader/plugins/audiobook.koplugin` and install the v0.6.20 bundle again. Delete `.adds/koreader/plugins/storytellersync.koplugin` or replace it with the stock 1.2.0 plugin.
 
 **Back to stock NickelMenu.** Download `Kobo.tgz` from the [NickelMenu fork-v1.5 release](https://github.com/nicoverbruggen/NickelMenu/releases/tag/fork-v1.5), copy it to `.kobo/Kobo.tgz`, eject and let the Kobo restart. In `.adds/nm/`, delete `options-ui`, `.fern.png` and `.fern-active.png`. The tab is called **More** again and opens the list on tap. The `koreader` entry still starts Fern or KOReader from that list.

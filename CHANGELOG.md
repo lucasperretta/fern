@@ -1,10 +1,10 @@
 # 📝 Changelog
 
-What changed in Fern, grouped by area. Fern follows [semantic versioning](https://semver.org) for its install package: a new KOReader base or a change that needs a fresh install raises the minor version until 1.0.
+What changed in Fern, grouped by area. Fern follows [semantic versioning](https://semver.org) for its install package: a new KOReader base or a change that needs a fresh install raises the major version; new features raise the minor version; fixes raise the patch version.
 
 Base for every entry below: KOReader v2026.07.1 (kobov5), Audiobook Read-Along v0.6.20, NickelMenu fork-v1.5, Storyteller Sync 1.2.0. Compatible with the Kobo Libra Colour on firmware 6.0.x.
 
-Each release has a section headed with its version and date, for example `## 1.0.0 (2026-12-20): first public release`. The release workflow copies that section into the GitHub release notes, so give the next version its own section before tagging.
+Each release has a section headed with its version and date. How to release: [docs/development.md → Release package](docs/development.md#-release-package).
 
 ## 1.0.0 (2026-12-09): first public release
 
@@ -60,7 +60,7 @@ Everything Fern is today. The sections after this one tell how it got here.
 
 ### 🎨 Theme & colors
 
-- 28 palettes in four families, at four intensities chosen for the Kaleido screen.
+- 28 palettes in four families, at three intensities chosen for the Kaleido screen.
 - Choose where color applies, tint backgrounds and bars, let shelves and new highlights follow the palette, boost contrast, and set a separate night palette.
 - A battery indicator with the percentage inside, three number-contrast styles, red below 15% and green while charging, updated within seconds of plugging in or unplugging.
 
