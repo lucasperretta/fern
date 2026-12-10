@@ -1,8 +1,6 @@
-# 📚 Kobo menu redesign handoff
+# 📚 Kobo menu redesign
 
-Fern is Lucas's fork of KOReader (AGPL-3.0); it keeps KOReader's code, credits and license.
-
-Lucas accepted the final look and asked to hand the redesign to another session. The deliverable here is the design, its action inventory, and its implementation plan. The Lua UI on the Kobo still uses the previous release. The panel implementation is in progress and not yet installed. The separate catalog popup success-dismissal is already installed.
+The maintainer accepted the final look, and the panel shipped in Fern 1.0.0. This folder is its design reference: the design, its action inventory and its plan.
 
 ## 🗺️ Start here
 
@@ -12,38 +10,35 @@ Lucas accepted the final look and asked to hand the redesign to another session.
 
 ## 🎨 Decisions to preserve
 
-- Large top-panel titles such as **Library** sit 4 px lower than the approved baseline at the 568 px preview width. Apply the offset to the title text only, using the panel’s design-unit scaling. Preserve its original left alignment, the header height, divider, controls and first row.
-- The panel replaces KOReader's top menu at Home and in a book (Lucas, 2026-12-09). On Fern Home, either swipe edge opens the same opaque panel attached to the top status bar; in a book, either edge opens the book panel. A tap on those edges opens the panel too, as stock menus do, and so do the Menu key and the Show menu action. At Home an upward swipe from the bottom edge opens the panel rather than turning the library page; Lucas prefers the menu there. Folders other than Home keep the stock file manager menu. If the panel cannot open, or `kobo_menu_panel_off` is set, the stock menus open instead. Menu search still walks the stock menu tree. Subpages navigate within the panel. Book, passage, download and headphone actions opened outside it use floating sheets.
+- Large top-panel titles such as **Library** sit 4 px below the approved gallery baseline at the 568 px preview width (approved). The offset applies to the title text only, in the panel's design units; the left alignment and the approved header geometry (height, divider, controls and first row) stay. The maintainer declined a further title-spacing change on 2026-12-09.
+- The panel replaces KOReader's top menu at Home and in a book (maintainer decision, 2026-12-09). On Fern Home, either swipe edge opens the same opaque panel attached to the top status bar; in a book, either edge opens the book panel. A tap on those edges opens the panel too, as stock menus do, and so do the Menu key and the Show menu action. At Home an upward swipe from the bottom edge opens the panel rather than turning the library page; the maintainer prefers the menu there. Folders other than Home keep the stock file manager menu. If the panel cannot open, or `kobo_menu_panel_off` is set, the stock menus open instead. Menu search still walks the stock menu tree. Subpages navigate within the panel. Book, passage, download and headphone actions opened outside it use floating sheets.
 - Use the final gallery as the visual reference. Keep serif headings, familiar row icons, muted evergreen, warm paper, and visible cover art and wood shelves. Use an icon with a small caption underneath on the narrow category rail. The category has a full-width tap target and a selection mark. Keep a small, labeled native **Exit** at the foot of the rail on every panel page. **×** dismisses the panel. **Home** stays in the reader status bar and invokes a single native book close.
 - Preserve the established 42 px status/footer control spacing and intentional control order. Home's first panel prioritizes continuing a book, reading history, collections, annotations and statistics. Sort, Cloud and Sync remain direct Home footer actions. In-book Find searches the open book. Status-bar Search goes to library search.
 - Keep commonly adjusted values inline. Group advanced controls by subject. Forward native visibility, enablement, hold actions, defaults, confirmations and plugin-provided children. The same action may have entry points in distinct contexts, such as book chapters and audio track chapters. Reuse its handler.
 - The aligned-sentence picker carries the selected sentence and book through the exact headset choice. Ready stereo starts immediately. Scan, pairing, failure, Retry, another pair and Cancel have distinct states. Late completion after cancellation, suspend, Off or a book change must never start playback. General headphone management has no queued sentence. Preserve background radio behavior.
-- Keep the approved panel header geometry. Lucas declined an exploratory title-spacing change on 2026-12-09.
-- The text-selection menu opens next to the selected text, like stock KOReader, not at the mockups' fixed spot near the bottom (Lucas, 2026-12-09).
+- The text-selection menu opens next to the selected text, like stock KOReader, not at the mockups' fixed spot near the bottom (maintainer decision, 2026-12-09).
 - Respect the existing cover repaint, regional press feedback, rounded corners, and idle-reading refresh rules. Opening a review example is never grounds to change or write a real bookmark, download, network setting or headset state.
 
-The [compact-player addition](#-return-to-narration-acceptance) extends this handoff. Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
+The [compact-player addition](#-return-to-narration-acceptance) extends this design. Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
 
-## 🛠️ Implementation sequence
+## 🔧 Changing the panel
 
-1. Read the current state file (the maintainer's local `STATE.md`, not in Git) and compare installed hashes to the current project. The design audit used model 390, firmware 6.0.279225 and KOReader kobov5 v2026.07.1. The launch and audio fixes have separate revisions and deployment states.
-2. Start with the actual menu providers: [reader order](../../settings/reader_menu_order.lua), [file manager order](../../settings/filemanager_menu_order.lua), and the pinned frontend menu-order and CRE/KOPT option tables. Capture the registered actions per host and format, including dynamic plugins. Bind existing handlers to destinations before changing their presentation.
-3. Integrate the attached rail and page navigation with [material library controls](../../patches/2-material-library-icons.lua), [shared status bar](../../patches/kobo-status-bar.lua) and [Home bottom panel](../../patches/kobo-bottom-panel.lua). Both edges and the Menu key open the panel at Home and in a book; folders other than Home keep the stock menu. Back pops the current panel subpage. Test Exit and native close independently.
-4. Implement the contextual flows with [the shared popup](../../patches/KoboPopup.lua), [press feedback](../../patches/KoboPressFeedback.lua), [book actions](../../patches/storyteller-home/StorytellerBookActions.lua) and the installed audiobook picker. Preserve the Home module short-name fallback and update the short copy if its canonical source changes. Maintain the installed catalog popup's 700 ms success-only dismissal.
-5. Compare registered actions before and after on Home, EPUB and fixed layout. Check disabled states, held actions and generated choices, including an unfamiliar plugin. Test portrait, landscape, larger text, Light and Dark, physical keys, touch targets, reader close, idle refresh, and no late work after dismissal. Verify narration on both ready and missing routes and exact-job cancellation on downloads.
-6. Get fresh review of the combined runtime against the installed baseline. Capture the exact preimages, modes, sidecars and absent paths, rehearse rollback, transfer once, and verify device readback. **Leave USB mounted** while follow-up installations are pending. Coordinate release of the USB volume with Lucas before hardware tests.
+The design audit used model 390, firmware 6.0.279225 and KOReader kobov5 v2026.07.1. Installed hashes are install records, kept under `private/` (maintainer-only, not in Git).
 
-The browser checks covered Home and reader rail navigation, Settings and Back, EPUB/PDF settings, selection, transfers, cancel/retry and the full atlas. At 360 px the captioned rail fit in 43 px; targets were at least 44 px tall in the interactive panel. Browser measurements do not verify physical e-ink legibility or audio routing.
+Where things live:
+- **Menu providers:** [reader order](../../settings/reader_menu_order.lua), [file manager order](../../settings/filemanager_menu_order.lua), and the pinned frontend menu-order and CRE/KOPT option tables. Bind existing handlers to destinations before changing their presentation, including dynamic plugins.
+- **Rail and page navigation:** [material library controls](../../patches/2-material-library-icons.lua), [shared status bar](../../patches/kobo-status-bar.lua) and [Home bottom panel](../../patches/kobo-bottom-panel.lua). Back pops the current panel subpage; Exit and native close are tested separately.
+- **Contextual flows:** [the shared popup](../../patches/KoboPopup.lua), [press feedback](../../patches/KoboPressFeedback.lua), [book actions](../../patches/storyteller-home/StorytellerBookActions.lua) and the audiobook picker. Keep the Home module short-name fallback, and the catalog popup's 700 ms success-only dismissal.
 
-## 🤝 Implementation status and contracts
+Before installing a panel change:
+1. Compare registered actions before and after on Home, EPUB and fixed layout. Check disabled states, held actions and generated choices, including an unfamiliar plugin. Test portrait, landscape, larger text, Light and Dark, physical keys, touch targets, reader close, idle refresh, and no late work after dismissal. Verify narration on both ready and missing routes and exact-job cancellation on downloads.
+2. Install with the `fern-device` skill.
 
-[AGENTS.md](../../AGENTS.md) describes how the work is coordinated and reviewed. Delegates in a shared checkout don't commit. The coordinator commits each reviewed piece.
+Browser checks of the previews do not verify physical e-ink legibility or audio routing.
 
-Tooling:
-- LuaJIT: `/private/tmp/kobo-paused-exit.0Kh6OI/LuaJIT-2.1/src/luajit`.
-- Pinned stock tree: `/private/tmp/kobo-stock-baseline.AYxSSK/koreader`.
-- Host tests: `tests/run-host.sh` (add `--fork` for the audiobook plugin).
-- Real-widget renders: [the render harness](../../tests/menu-render/README.md).
+## 🤝 Implementation contracts
+
+How work is coordinated, committed and tested: [AGENTS.md](../../AGENTS.md). Real-widget renders: [the render harness](../../tests/menu-render/README.md).
 
 Shared contracts:
 - **Panel modules:**
@@ -53,15 +48,15 @@ Shared contracts:
 - **Panel exports:**
   - `package.loaded.kobo_menu_panel.show(host, ui, menu_module)` and `.close(ui)` open and close the panel.
   - `package.loaded.kobo_reader_chrome` exposes the reader status bar and its single native close (`goHome`).
-- **Generated plan:** `patches/kobo-menu-plan.lua` comes from `tools/menuplan.py`. Never edit it by hand.
+- **Generated plan:** `patches/kobo-menu-plan.lua` comes from `tools/menuplan.py`. Never edit it by hand: edit `inventory.json` (destinations, their menu ids and exclusions) or `format-choices.json` (the EPUB and fixed-layout controls that each need a destination), then run `python3 tools/menuplan.py` from this directory. It needs only Python 3, stops if a format control has no destination, and also rewrites the generated glyphs in `patches/kobo-menu-icons/`.
 - **Floating sheets:** `patches/KoboActionSheet.lua` provides them (`package.loaded.kobo_action_sheet`) and is used by the reader sheets. The Home sheets use their own helper in `2-kobo-home-sheets.lua`, built with the same visual language.
-- **Press feedback:** `patches/KoboPressFeedback.lua` paints the theme's tint on press (sage by default). Each consumer loads its own copy and sets `Press.zone` (`panel`, `sheet`, `popup`, `status` or `library`), which the theme's "where colors apply" scope reads. The color press is an approved trial, and Lucas may revert it after seeing it on e-ink.
+- **Press feedback:** `patches/KoboPressFeedback.lua` paints the theme's tint on press (sage by default). Each consumer loads its own copy and sets `Press.zone` (`panel`, `sheet`, `popup`, `status` or `library`), which the theme's "where colors apply" scope reads. The color press is an approved trial, and the maintainer may revert it after seeing it on e-ink.
 - **Theme:** `patches/KoboTheme.lua` is the one source of colors (`package.loaded.kobo_theme`); every consumer reads `Theme.resolved()` when it paints. `kobo-theme-menu.lua` builds the Theme & colors pages, `2-kobo-theme.lua` covers the stock reader footer and highlights, and `2-fern-name.lua` with `kobo-menu-icons/fern.svg` shows the Fern name. Ship them together with the panel, sheets and `kobo-menu-icons/`. Details: [theme notes](theme-notes.md#-implementation).
 - **Headphones:** `ui.audiobook:openHeadphonePicker()` opens the audiobook plugin's picker, which never queues narration. The Audio tab's Headphones row stays on the native Bluetooth settings menu.
 - **Batch contents:**
   - Ship the plugin's `main.lua`, `btui.lua`, `audiobookplayer.lua`, `mediasync.lua`, `btmediacontrol.lua`, `headphonepicker.lua`, `headphonedialog.lua` and `icons/kobo-menu/` together. Never deploy the plugin's `btmanager.lua`; the installed copy carries the pinned AirPods and route patches.
-  - Update `patches/STHOME/BOOKACT.LUA` and `SEARCH.LUA` alongside their long-named Storyteller files: Home falls back to them when FAT loses a long name, as it already did once.
-  - List files individually, not as trees: `patches/storyteller-home/` holds FSCK debris that fails tree preflight. Pin every live file at dry-run, including those with no USB record (`btmediacontrol.lua` and the December 8 patches).
+  - Update the device-side short-name copies `STHOME/BOOKACT.LUA` and `STHOME/SEARCH.LUA` in the Kobo's patches folder alongside their long-named Storyteller files: Home falls back to them when FAT loses a long name, as it already did once. They exist only on the device, not in this repository; the [USB manifest example](../usb.md#-manifest) shows how to pin one.
+  - List files individually, not as trees: the Kobo's `patches/storyteller-home/` folder holds FSCK debris that fails tree preflight. Pin every live file at dry-run, including those with no USB record.
 
 ## 🔄 Rebuild the previews
 

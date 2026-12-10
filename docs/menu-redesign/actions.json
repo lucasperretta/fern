@@ -797,7 +797,7 @@
         },
         {
           "id": "book_1",
-          "label": "Manage collections",
+          "label": "Add to collection",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:146"
         },
         {

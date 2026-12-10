@@ -1,6 +1,6 @@
 # 📶 Wi-Fi radio power and recovery
 
-The Libra Colour's Wi-Fi is a MediaTek connsys function (`wlan_drv_gen4m`) that shares the chip with Bluetooth. Its power is switched with writes to `/dev/wmtWifi`. Status: **host-tested with [tests/wifi-radio.py](../tests/wifi-radio.py), not yet installed or checked on the Kobo.**
+The Libra Colour's Wi-Fi is a MediaTek connsys function (`wlan_drv_gen4m`) that shares the chip with Bluetooth. Its power is switched with writes to `/dev/wmtWifi`. Status: **host-tested with [tests/wifi-radio.py](../tests/wifi-radio.py) and installed on the Kobo in a December 9 batch; the [device test plan](#-device-test-plan) below is pending.**
 
 ## 🔎 What failed (December 9, private logs)
 
@@ -98,7 +98,7 @@ From the crash log, report these lines: `wmt-wifi-power.sh` messages, `Input/out
 
 ## 📦 Install and rollback
 
-Build the core files with `release/build-release.py`. The new patch is last in `CORE_PATCHES`, and `disable-wifi.sh` is now a pinned core file. Install these device files:
+`release/build-release.py` builds these files: the radio patch is last in `CORE_PATCHES`, and `disable-wifi.sh` is a pinned core file. Install them with the [batch transfer tool](usb.md#-manifest-batch-transfer-tool):
 
 - `.adds/koreader/enable-wifi.sh`
 - `.adds/koreader/disable-wifi.sh`
@@ -110,4 +110,4 @@ Build the core files with `release/build-release.py`. The new patch is last in `
 - `.adds/kobo-launch/wifi.py`
 - `.adds/nm/koreader`
 
-To roll back, restore the previous bytes from the install backup, remove `wmt-wifi-power.sh` and restart the Kobo so that NickelMenu reloads its entry.
+The December 9 install (`private/fern-quick4-v1-20261209`) shipped these files inside a larger batch of 23 that also carried status bar, menu, audiobook and Storyteller changes. Its `rollback` restores all 23, not only the radio files. To roll back only the radio change, copy the files above back from that record's `preimage/files/` and delete `.adds/koreader/wmt-wifi-power.sh`, which had no earlier version. Then restart the Kobo so NickelMenu reloads its entry.

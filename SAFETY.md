@@ -5,7 +5,7 @@ Fern changes software on your Kobo. Read this page before you install.
 ## What an install touches
 
 - **User storage (`.adds/`).** Most of Fern lives here: KOReader patches, plugin files, icons and the launcher. These are ordinary files on the USB volume. You can copy them back.
-- **KOReader itself.** Ten files of the KOReader v2026.07.1 install are replaced by patched copies and one file is added. Reinstalling the stock KOReader ZIP restores them.
+- **KOReader itself.** Eleven files of the KOReader v2026.07.1 install are replaced by patched copies and two files are added. Reinstalling the stock KOReader ZIP restores them.
 - **The Kobo's system partition.** `.kobo/Kobo.tgz` is a firmware-style update package. On the next restart the Kobo unpacks it into its system partition. Fern uses it for one library, the NickelMenu build that adds the Fern tab. This is the same mechanism NickelMenu and other Kobo mods use, and it is the part of the install you cannot undo by deleting a file over USB.
 - **Nothing else.** Fern does not replace the Kobo firmware, the bootloader or the Kobo reading app. Your Kobo account, purchases and library stay as they are.
 
@@ -20,7 +20,7 @@ Fern changes software on your Kobo. Read this page before you install.
 - **Fern misbehaves.** Restore your `.adds/` backup, or follow [Rollback](docs/install.md#-rollback).
 - **The Fern tab does not open the menu.** Remove the `tap_item` line from `.adds/nm/options-ui`. The next tap opens the NickelMenu list.
 - **NickelMenu stops working, or the Kobo will not finish starting.** Power the Kobo off right as it starts to boot; NickelMenu's failsafe then removes itself. You can also create an empty file named `uninstall` in `.adds/nm/`.
-- **Nothing helps.** A Kobo factory reset removes every modification. Kobo's own instructions describe it. A reset also removes your books and settings from the device, so sign in and sync again afterwards.
+- **Nothing helps.** A Kobo factory reset, as Kobo's own instructions describe it, removes Fern's files from the Kobo's storage. The NickelMenu library on the system partition can survive it; if the Fern tab or the NickelMenu list still appears, create the empty `uninstall` file described above. A reset also removes your books and settings from the device, so sign in and sync again afterwards.
 
 ## No warranty
 

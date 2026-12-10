@@ -95,7 +95,7 @@ Tap an item for its popup, such as Wi-Fi networks, Bluetooth headphones, or brig
 | Setting | What it does |
 |---|---|
 | **Palette** | 28 palettes in four families: Greens & sage, Rainbow pastels, Woods & earth, Bold & deep. The default is Sage |
-| **Intensity** | Soft, Medium, Strong or Vivid. A color e-ink screen shows about a third of a pastel's color, so stronger levels are what make a tint visible on the Libra Colour |
+| **Intensity** | Medium, Strong (the default) or Vivid. A color e-ink screen shows about a third of a pastel's color, so stronger levels are what make a tint visible on the Libra Colour |
 | **Where colors apply** | Everywhere, menus and sheets, top panel only, or nowhere (classic gray) |
 | **Accent color** | Tints the selected tab and cards |
 | **Soft surfaces** | Tints menu and sheet backgrounds instead of white |
@@ -104,7 +104,7 @@ Tap an item for its popup, such as Wi-Fi networks, Bluetooth headphones, or brig
 | **Highlights follow the palette** | New highlights use the palette. Saved ones keep their color |
 | **Contrast boost** | Darkens tinted text and icons slightly, for e-ink |
 | **Night palette** | Same as day, or a separate palette used automatically in night mode. Colors are shifted beforehand so they survive the inversion |
-| **Restore the default look** | Sage, Medium, everywhere |
+| **Restore the default look** | Sage, Strong, everywhere |
 
 With color rendering off, palettes become shades of gray and the press tint darkens by the intensity amount.
 
@@ -135,4 +135,4 @@ If holding the tab does not open the list on your device, see [Rollback](install
 
 - A short press turns one page, as always.
 - **Hold** a page button for half a second and release to jump to the first or last page of the book.
-- While narration plays, the buttons still turn pages; use **Return to narration** to rejoin the narrator.
+- While narration plays or is paused and its player is in front, the buttons control the audio instead (on by default, **Page buttons control audio** in the Audio tab): top press raises the volume and top hold plays or pauses; bottom press lowers the volume and bottom hold steps to the next quick speed. With the player hidden, they turn pages; use **Return to narration** to rejoin the narrator.

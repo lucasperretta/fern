@@ -1,6 +1,6 @@
 # 🔌 Conditional USB connect button
 
-Prepared for the Libra Colour 390, firmware 6.0.279225 and Qt6 NickelMenu fork-v1.5. Install only if the missing Connect prompt recurs after KOReader Exit. This candidate has received no hardware test.
+Prepared for the Libra Colour 390, firmware 6.0.279225 and Qt6 NickelMenu fork-v1.5. Not installed: the device install records do not include `.adds/nm/usb-connect` (confirm on the device). Install it only if the Connect prompt goes missing again after leaving Fern for Kobo Home; see the [USB known issue](../../docs/usb.md#-known-issue-connect-prompt-missing-after-exit). It has passed simulated tests only, no hardware test.
 
 | File | Installation path if the failure recurs |
 | --- | --- |

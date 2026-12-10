@@ -1,8 +1,8 @@
-# Sentence pagination acceptance tests
+# 📏 Sentence pagination acceptance tests
 
 The probe compares the pinned stock CRengine with a trial checkout at the same upstream revision. It renders a generated EPUB and optionally a local Storyteller edition of an aligned book. Font files, EPUBs and page images stay outside this directory. The probe emits coordinates, counts and fingerprints, with no book prose.
 
-## Build
+## 🔨 Build
 
 Use CMake, a C++17 compiler, Python 3, FreeType, HarfBuzz, libjpeg, libpng, zlib, zstd, utf8proc and the xxHash header. Build both checkouts with the same dependencies. If xxHash is outside the normal include path, pass `-DXXHASH_INCLUDE=/path/to/header-directory` to CMake.
 
@@ -18,7 +18,7 @@ python3 audit.py /tmp/sentence-stock/probe /tmp/sentence-trial/probe \
 
 Omit `--book` to run just the generated fixture. The optional real-book test checks this edition's 13,656 SMIL entries, 13,648 distinct targets and 132 narratable spine documents. The synthetic fixture includes 171 cues, nested bold and italics, flush and indented openers, multiple sentences sharing lines, and one sentence intentionally taller than a page.
 
-## What it checks
+## ✅ What it checks
 
 - The probe loads the real EPUB as a book with embedded styles and fonts enabled, KOReader’s bundled EPUB stylesheet and its imports, 96 CSS DPI, 100% line spacing, web-mode rendering, and half-em paragraph spacing. It loads all four Bookerly faces. With no DPI override, size 22 on a Libra Colour translates to 47 pixels. The page margin cases use 22 px left/right, 32 px top, and 32 px bottom with an additional 93 px for the live compact player. Enabled cases use the custom `-cr-hint: keep-inline-sentence` on Storyteller sentence spans.
 - Each stock/trial pair uses the same geometry. It exercises portrait (1264 × 1680), larger text, landscape, the page without an overlay, the return to portrait, and disabling the feature on the same live document. The last two renders must return the exact earlier geometry. This checks in-memory layout invalidation.

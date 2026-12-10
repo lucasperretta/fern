@@ -1,15 +1,15 @@
-# Contributing to Fern
+# 🌱 Contributing to Fern
 
 Contributions are open. Fern is a small personal project built around one device, so the most useful ones are careful bug reports and small, focused changes.
 
-## Before you open an issue
+## 🐛 Before you open an issue
 
 - Fern is compatible with the **Kobo Libra Colour, firmware 6.0.x**. Reports from other models are welcome, but say so in the title. [docs/compatibility.md](docs/compatibility.md) lists what to expect elsewhere.
 - Check that the problem also happens after a restart of the Kobo.
 - If it also happens in stock KOReader with Fern's patches removed, report it to [KOReader](https://github.com/koreader/koreader/issues) instead.
 - **Never post private data.** Remove serial numbers, Wi-Fi names, Bluetooth addresses, server addresses, tokens and book titles you would rather keep to yourself from logs and screenshots.
 
-## Making a change
+## 🛠️ Making a change
 
 1. **One behavior per pull request.** Small changes get reviewed; large ones wait.
 2. **Say which part you touched:** a KOReader user patch (`patches/`), the audiobook plugin (`forks/audiobook.koplugin`), the NickelMenu fork, the launcher (`nickelmenu/`), or the docs.
@@ -26,7 +26,7 @@ Contributions are open. Fern is a small personal project built around one device
 
 The pull request template repeats this as a checklist.
 
-## How pull requests are reviewed
+## 🔎 How pull requests are reviewed
 
 Every pull request gets two reviews: first an AI agent, then the maintainer.
 
@@ -42,13 +42,13 @@ Every pull request gets two reviews: first an AI agent, then the maintainer.
 
 It posts one summary comment and inline comments, each finding with a file and line, a concrete scenario and a severity. It may request changes for serious problems. It never approves, merges or pushes.
 
-**The maintainer's review.** The maintainer reads the change and the agent's findings, and decides. Nothing merges without his approval.
+**The maintainer's review.** The maintainer reads the change and the agent's findings, and decides. Nothing merges without the maintainer's approval.
 
-**If your pull request comes from a fork**, the agent review does not start by itself: GitHub gives workflow runs from forks no access to the repository's secrets, and Fern does not work around that. The maintainer starts the review after a first look at your change. The syntax checks (`Lint`) run on every pull request.
+**If your pull request comes from a fork**, the agent review does not start by itself: GitHub gives workflow runs from forks no access to the repository's secrets, and Fern does not work around that. The maintainer starts the review after a first look at your change. The syntax checks (`Lint`) and the host tests (`Tests`) run on every pull request.
 
 The agent can be wrong. If a finding doesn't hold, say why in a reply; you don't have to change code to satisfy it.
 
-## Working with your own agent
+## 🤖 Working with your own agent
 
 AI-assisted contributions are welcome; Fern itself was built with a lot of help from AI coding assistants. The repository ships the same agent guidance, skills and project documentation the maintainer's agents use, so yours can work with full context:
 
@@ -60,7 +60,7 @@ A good routine: let your agent build the change with `fern-dev`, then have a fre
 
 You are responsible for what you submit: read it, test it, and say in the pull request how it was checked.
 
-## Ground rules for the code
+## 📏 Ground rules for the code
 
 - Fern follows KOReader's release, currently **v2026.07.1**. Patches that change KOReader's own files go in `patches/` as a diff against that release.
 - Keep upstream code recognizable. In `forks/`, change only what the feature needs, so the forks can follow their upstreams.
@@ -68,6 +68,6 @@ You are responsible for what you submit: read it, test it, and say in the pull r
 - The audiobook fork's `btmanager.lua` is never shipped as it is. The release carries a pinned build of that file; see [docs/development.md](docs/development.md#-release-package).
 - New icons need a license Fern can ship (ISC, MIT, Apache-2.0 or your own work) and a line in the folder's `SOURCE.txt`.
 
-## Licensing
+## ⚖️ Licensing
 
-By contributing you agree that your work is licensed under the license of the folder it goes into: AGPL-3.0 for Fern and the audiobook plugin, MIT for the NickelMenu fork, GPL-2.0 for CREngine. See [NOTICE](NOTICE).
+By contributing you agree that your work is licensed under the license of the folder it goes into: AGPL-3.0 for Fern and the audiobook plugin, MIT for the NickelMenu fork, GPL-2.0 for the CREngine patches in `renderer/patches/`. See [NOTICE](NOTICE).

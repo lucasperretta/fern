@@ -16,4 +16,4 @@ If you run Fern and can take clear photographs or screen captures of it, they ar
 
 ## 🎨 Design mock-ups
 
-[`docs/menu-redesign/`](menu-redesign/) holds the browser pages used while designing Theme & colors ([theme.html](menu-redesign/theme.html)), the battery indicator ([battery.html](menu-redesign/battery.html)) and the headphone picker. They are design mock-ups, not captures of the device, and the device is the reference where they differ.
+[`docs/menu-redesign/`](menu-redesign/) holds the browser pages used while designing Theme & colors ([theme.html](menu-redesign/theme.html)), the battery indicator ([battery.html](menu-redesign/battery.html)) and the headphone picker ([headphones.html](menu-redesign/headphones.html)). They are design mock-ups, not captures of the device, and the device is the reference where they differ.

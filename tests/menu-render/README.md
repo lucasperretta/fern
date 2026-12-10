@@ -2,7 +2,7 @@
 
 Renders Fern's panel, sheets and status bar with the real KOReader v2026.07.1 widgets, inside an ARM QEMU virtual machine, and writes PNGs. It is a development tool for reviewing layout changes before they reach a device.
 
-Renders are simulations. They use stand-in fonts, fixtures and status bar text, so they do not match the device and are never published as screenshots or counted as a device test.
+Renders use stand-in fonts, fixtures and status bar text, so they do not match the device and are never published as screenshots.
 
 ## 🚀 Run
 
@@ -24,15 +24,18 @@ The harness is not self-contained yet. You supply:
 | `llvm-readelf` | `KOBO_LLVM_READELF` |
 | `qemu-system-arm`, Python 3 | on `PATH` |
 
+Without them, `tests/run-host.sh --render` skips the render: report it as skipped, never as passed.
+
 ## 🔩 Options
 
 | Variable | Default | Use |
 |---|---|---|
 | `KOBO_PATCHES` | `../../patches` | Render another checkout's patches |
 | `KOBO_RENDER_ASSETS` | `assets/` | Folder with `shelf.jpg` and `cover.jpg` |
-| `KOBO_RENDER_SCRIPT` | `render.lua` | Scene script: `render.lua` (panel), `scene-home-sheets.lua`, `scene-reader-sheets.lua`, `scene-battery.lua` |
+| `KOBO_RENDER_SCRIPT` | `render.lua` | Scene script: `render.lua` (panel), `scene-home-sheets.lua`, `scene-reader-sheets.lua`, `scene-battery.lua`, `scene-speed-dial.lua`, `scene-speed-panel.lua`, `scene-theme.lua`, `scene-wifi.lua`. Each scene's header says what else it needs |
 | `KOBO_RENDER_OUT` | this folder | Where `render.gz`, `render.log` and `out/` go. Give each parallel run its own |
-| `KOBO_RENDER_ICONS` | unset | Set to the repository's `icons/` so the status bar's icons render (needed by `scene-battery.lua`) |
+| `KOBO_RENDER_ICONS` | unset | Absolute path to the repository's `icons/`, so the status bar's icons render (needed by `scene-battery.lua`, `scene-theme.lua` and `scene-speed-panel.lua`) |
+| `KOBO_RENDER_SHELVES` | unset | Absolute path to the repository's `assets/home-backgrounds/`, for the Home shelf art in `scene-theme.lua` |
 
 ## 🎭 Fixtures
 

@@ -8,7 +8,7 @@
 - [ ] Patch to a KOReader file (`patches/koreader-*.patch`)
 - [ ] Audiobook plugin (`forks/audiobook.koplugin`)
 - [ ] NickelMenu fork or launcher (`forks/NickelMenu`, `nickelmenu/`)
-- [ ] Renderer (`forks/crengine`, `renderer/`)
+- [ ] Renderer (`renderer/`, including `renderer/patches/`)
 - [ ] Docs or release tooling
 
 ## How it was checked

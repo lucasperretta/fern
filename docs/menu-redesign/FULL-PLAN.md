@@ -2,7 +2,7 @@
 
 ## Entry points and controls
 
-The narrow rail pairs each category icon with a small caption below it. The active category also has a visible selection mark, and the panel heading names the current screen. The icon and caption share one full-width tap target. **Exit KOReader** is a compact, labeled control at the foot of the attached rail on Home and in the reader, including subscreens. It invokes the existing native Exit action and preserves any configured confirmation. The × dismisses only the panel. The reader’s status-bar Home returns to the library through the normal book-close path.
+The narrow rail pairs each category icon with a small caption below it. The active category also has a visible selection mark, and the panel heading names the current screen. The icon and caption share one full-width tap target. **Exit** is a compact, labeled control at the foot of the attached rail on Home and in the reader, including subscreens. It invokes the existing native Exit action and preserves any configured confirmation. The × dismisses only the panel. The reader’s status-bar Home returns to the library through the normal book-close path.
 
 **Home panel.** Either swipe edge on Fern Home opens the top panel. Its left rail stays attached to the status bar. Continue reading opens the book directly. Sort, Cloud and Sync stay in the footer.
 
@@ -17,16 +17,16 @@ The narrow rail pairs each category icon with a small caption below it. The acti
 ## First screens
 
 - **Home panel → Library.** Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics
-- **Home panel → Settings.** Library layout · Screen · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device
+- **Home panel → Settings.** Library · Screen · Theme & colors (when present; see theme-notes.md) · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search
 - **Home panel → More.** Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options
 - **Reader panel → Book.** Play or pause original narration · Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details
 - **Reader panel → Text.** EPUB: font, size, line spacing and margins. PDF: zoom, cropping, contrast and reflow. Advanced controls follow the active format.
-- **Reader panel → Audio.** Speed · Sleep timer · Audio chapters · Headphones · Narration settings
+- **Reader panel → Audio.** Speed · Surrounding text · Sleep timer · Chapters · Page buttons control audio · Headphones · Narration settings
 - **Reader panel → More.** Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller
 
 ## Complete destination tree
 
-Each path below is a proposed screen or submenu. The bullets are its controls. Repeated destinations under Home and Reader show the two entry paths to the same setting. Values supplied by the device, book or account use live lists.
+Each path below is a screen or submenu. The bullets are its controls. Repeated destinations under Home and Reader show the two entry paths to the same setting. Values supplied by the device, book or account use live lists.
 
 ### Home panel → Library
 
@@ -439,7 +439,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 ### Home panel → Settings → Audio → Audiobook → Narration focus
 
 - Highlight style
-- Dim text outside narrated sentence
+- Surrounding text: N%
 - Daytime narration refresh trial
 - Auto-advance pages
 - Highlight sentences
@@ -932,7 +932,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Custom 3
 - Every chapter
 - Always flash on chapter boundaries
-- except on the second page of a new chapter
+- Except on the second page of a new chapter — refines Always flash on chapter boundaries
 - Always flash on pages with images
 
 ### Home panel → Settings → Screen → Frontlight
@@ -1006,7 +1006,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 
 ### Home panel → Settings → Screen → Sleep screen → Wallpaper → Border fill, rotation, and fit
 
-- Stretch to fit screen (with limit
+- Stretch to fit screen (with limit: N %)
 - Rotate cover for best fit
 
 ### Home panel → Settings → Screen → Sleep screen → Wallpaper → Custom images
@@ -1044,17 +1044,13 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 
 ### Reader panel → Audio
 
-- Speed
+- Speed — Inline − / + by 0.05×; usable while narration is stopped. The name opens the Playback speed page.
+- Surrounding text — Inline − / + by 10 %: how visible the text around the narrated sentence is.
 - Sleep timer
-- Audio chapters
+- Chapters
+- Page buttons control audio — On by default: while the player is in front, page buttons change the volume; hold for play/pause and the next quick speed.
 - Headphones
 - Audiobook
-
-### Reader panel → Audio → Audio chapters
-
-- Current track
-- Tracks or chapters from the active audiobook
-- Select a track to seek
 
 ### Reader panel → Audio → Audiobook
 
@@ -1090,7 +1086,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 ### Reader panel → Audio → Audiobook → Narration focus
 
 - Highlight style
-- Dim text outside narrated sentence
+- Surrounding text: N%
 - Daytime narration refresh trial
 - Auto-advance pages
 - Highlight sentences
@@ -1163,6 +1159,12 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Download voices
 - Engine-specific settings
 
+### Reader panel → Audio → Chapters
+
+- Current track
+- Tracks or chapters from the active audiobook
+- Select a track to seek
+
 ### Reader panel → Audio → Headphones
 
 - Turn Bluetooth on or off
@@ -1193,9 +1195,13 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 
 ### Reader panel → Audio → Speed
 
-- Decrease or increase by 0.05×
-- Decrease or increase by 0.1×
-- Speed presets
+- Current speed, − and + by 0.05× (hold: 0.1×)
+- Scale from 0.5× to 3× in 0.05× steps
+- Quick speeds (tap to set; the page stays open)
+- Save the current speed as a quick speed
+- Edit quick speeds (two to eight; reset to defaults)
+- Time left at this speed (when the book length is known)
+- Show on the corner player
 
 ### Reader panel → Book
 
@@ -2101,7 +2107,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Custom 3
 - Every chapter
 - Always flash on chapter boundaries
-- except on the second page of a new chapter
+- Except on the second page of a new chapter — refines Always flash on chapter boundaries
 - Always flash on pages with images
 
 ### Reader panel → More → Settings → Screen → Frontlight
@@ -2175,7 +2181,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 
 ### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper → Border fill, rotation, and fit
 
-- Stretch to fit screen (with limit
+- Stretch to fit screen (with limit: N %)
 - Rotate cover for best fit
 
 ### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper → Custom images
@@ -3076,44 +3082,37 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 
 ### Context menus → Library
 
-- 2 books selected · multi
-- Add to collection · collections
-- Reading status · status
-- Selected books · chosen
-- Selection & file options · bulk more
-- Highlights & bookmarks · annotations
-- Files & folders · bulk files
-- Tides of Verdance · book
-- Book details · details
-- Book actions · book more
-- File actions · file one
-- Cover & metadata · cover
-- Tides of Ember · downloads
-- Tides of Ember · downloading
-- Cancel this download? · cancel job
-- Book details · cloud details
-- More · more
-- Folder actions · folders
-- Storyteller sync · sync
-- Tides of Ember · transfer
-- Storyteller sync · signedout
-- Sign in to Storyteller · login help
-- Storyteller sync · offline
-- Sort books · sort
-- File actions · clipboard
-- Storyteller sync · syncfail
-- Storyteller sync · syncretry
-- Storyteller sync · syncing
-- Storyteller sync · synced
+- N books selected (several books)
+- Add to collection (several books)
+- Reading status (several books)
+- Selected books (several books)
+- Selection & file options (several books)
+- Highlights & bookmarks (several books)
+- Files & folders (several books)
+- Example book (local book)
+- Book details (local book)
+- Book actions (local book)
+- File actions (local book)
+- Cover & metadata (local book)
+- Example server book (server book)
+- Example server book (downloading)
+- Cancel this download? (downloading)
+- Book details (server book)
+- More (Home footer)
+- Folder actions (Home footer)
+- Storyteller sync (signed in)
+- Example server book (transfer list)
+- Storyteller sync (signed out)
+- Sign in to Storyteller (signed out)
+- Storyteller sync (offline)
+- Sort books (Home footer)
+- File actions (file on the clipboard)
+- Storyteller sync (server unreachable)
+- Storyteller sync (saved catalog available)
+- Storyteller sync (refreshing)
+- Storyteller sync (up to date)
 
-### Context menus → Library → 2 books selected · multi
-
-- Add to collection
-- Reading status
-- View selected books
-- Selection & file options
-
-### Context menus → Library → Add to collection · collections
+### Context menus → Library → Add to collection (several books)
 
 - Favorites
 - New collection…
@@ -3121,29 +3120,29 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Remove from collection (single)
 - Favorites membership
 
-### Context menus → Library → Book actions · book more
+### Context menus → Library → Book actions (local book)
 
 - Reading status
 - Highlights & bookmarks
 - Files & folders
 - Cover & metadata
 
-### Context menus → Library → Book details · cloud details
-
-- Book or account details — Information view. Back returns to the originating popup.
-
-### Context menus → Library → Book details · details
+### Context menus → Library → Book details (local book)
 
 - Book information
 - Cover
 - Description
 
-### Context menus → Library → Cancel this download? · cancel job
+### Context menus → Library → Book details (server book)
+
+- Book or account details — Information view. Back returns to the originating popup.
+
+### Context menus → Library → Cancel this download? (downloading)
 
 - Keep downloading
 - Cancel download
 
-### Context menus → Library → Cover & metadata · cover
+### Context menus → Library → Cover & metadata (local book)
 
 - Ignore cover
 - Ignore metadata
@@ -3151,7 +3150,30 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Unignore cover
 - Unignore metadata
 
-### Context menus → Library → File actions · clipboard
+### Context menus → Library → Example book (local book)
+
+- Open book
+- Add to collection
+- Book details
+- Select books
+- More actions
+
+### Context menus → Library → Example server book (downloading)
+
+- Cancel download…
+- Book details
+
+### Context menus → Library → Example server book (server book)
+
+- Download book
+- Book details
+
+### Context menus → Library → Example server book (transfer list)
+
+- Cancel download…
+- Book details
+
+### Context menus → Library → File actions (file on the clipboard)
 
 - Open with…
 - Rename…
@@ -3161,7 +3183,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Reset document settings…
 - Delete local book…
 
-### Context menus → Library → File actions · file one
+### Context menus → Library → File actions (local book)
 
 - Open with…
 - Rename…
@@ -3173,7 +3195,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Convert (supported file)
 - Execute script (eligible file)
 
-### Context menus → Library → Files & folders · bulk files
+### Context menus → Library → Files & folders (several books)
 
 - Move…
 - Copy…
@@ -3181,7 +3203,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - New folder
 - Delete selected files…
 
-### Context menus → Library → Folder actions · folders
+### Context menus → Library → Folder actions (Home footer)
 
 - New folder
 - Folder shortcuts
@@ -3195,12 +3217,12 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Import files (platform-dependent)
 - Switch to SD card or internal storage (supported devices)
 
-### Context menus → Library → Highlights & bookmarks · annotations
+### Context menus → Library → Highlights & bookmarks (several books)
 
 - Browse bookmarks
 - Export highlights
 
-### Context menus → Library → More · more
+### Context menus → Library → More (Home footer)
 
 - Select books
 - Folder actions
@@ -3208,18 +3230,25 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Network settings
 - Advanced screen settings
 
-### Context menus → Library → Reading status · status
+### Context menus → Library → N books selected (several books)
+
+- Add to collection
+- Reading status
+- View selected books
+- Selection & file options
+
+### Context menus → Library → Reading status (several books)
 
 - Reading
 - On hold
 - Finished
 
-### Context menus → Library → Selected books · chosen
+### Context menus → Library → Selected books (several books)
 
-- Tides of Verdance
-- Tides of Glass
+- Example book
+- Example book 2
 
-### Context menus → Library → Selection & file options · bulk more
+### Context menus → Library → Selection & file options (several books)
 
 - Select all files in folder
 - Deselect all
@@ -3229,11 +3258,11 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Reset document settings…
 - Exit selection
 
-### Context menus → Library → Sign in to Storyteller · login help
+### Context menus → Library → Sign in to Storyteller (signed out)
 
 - Book or account details — Information view. Back returns to the originating popup.
 
-### Context menus → Library → Sort books · sort
+### Context menus → Library → Sort books (Home footer)
 
 - Last read
 - Recently added
@@ -3242,15 +3271,25 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Author A–Z
 - Series order
 
-### Context menus → Library → Storyteller sync · offline
+### Context menus → Library → Storyteller sync (offline)
 
 - Sync now
 
-### Context menus → Library → Storyteller sync · signedout
+### Context menus → Library → Storyteller sync (refreshing)
 
-- How to sign in
+- Refreshing catalog…
 
-### Context menus → Library → Storyteller sync · sync
+### Context menus → Library → Storyteller sync (saved catalog available)
+
+- Catalog refresh failed. The saved catalog is available.
+- Retry catalog sync
+
+### Context menus → Library → Storyteller sync (server unreachable)
+
+- Catalog refresh failed. The server could not be reached.
+- Retry catalog sync
+
+### Context menus → Library → Storyteller sync (signed in)
 
 - Sync again
 - Current account sign-in required
@@ -3259,70 +3298,37 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Catalog refreshing
 - Offline cached catalog
 
-### Context menus → Library → Storyteller sync · synced
+### Context menus → Library → Storyteller sync (signed out)
+
+- How to sign in
+
+### Context menus → Library → Storyteller sync (up to date)
 
 - Catalog up to date.
 
-### Context menus → Library → Storyteller sync · syncfail
-
-- Catalog refresh failed. The server could not be reached.
-- Retry catalog sync
-
-### Context menus → Library → Storyteller sync · syncing
-
-- Refreshing catalog…
-
-### Context menus → Library → Storyteller sync · syncretry
-
-- Catalog refresh failed. The saved catalog is available.
-- Retry catalog sync
-
-### Context menus → Library → Tides of Ember · downloading
-
-- Cancel download…
-- Book details
-
-### Context menus → Library → Tides of Ember · downloads
-
-- Download book
-- Book details
-
-### Context menus → Library → Tides of Ember · transfer
-
-- Cancel download…
-- Book details
-
-### Context menus → Library → Tides of Verdance · book
-
-- Open book
-- Manage collections
-- Book details
-- Select books
-- More actions
-
 ### Context menus → Reader
 
-- Selected passage · text
-- Selection actions · text more
-- Text tools · text tools
-- Selected word · word
-- Word actions · word more
-- Selected link · link
-- Selection actions · handmade
-- Saved note · note
-- Saved highlight · highlight
-- Highlight actions · saved more
-- Selection actions · saved selection
-- Adjust selection · boundaries
-- shore · dictionary
-- Dictionary actions · dict more
-- Wikipedia · wiki
-- Translation · translation
-- Extended selection · extended
-- Text tools · plugin
-- Selected passage · ready
+- Selected passage (passage)
+- Selection actions (passage)
+- Text tools (passage)
+- Selected word (single word)
+- Word actions (single word)
+- Selected link (link)
+- Selection actions (Handmade TOC editing)
+- Saved note (saved note)
+- Saved highlight (saved highlight)
+- Highlight actions (saved highlight)
+- Selection actions (saved highlight)
+- Adjust selection (saved highlight)
+- Example word (dictionary lookup)
+- Dictionary actions (dictionary lookup)
+- Wikipedia (lookup)
+- Translation (lookup)
+- Extended selection (select mode)
+- Text tools (plugin actions)
+- Selected passage (narration ready)
 
-### Context menus → Reader → Adjust selection · boundaries
+### Context menus → Reader → Adjust selection (saved highlight)
 
 - Start earlier
 - Start later
@@ -3330,7 +3336,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - End later
 - Move by character (hold)
 
-### Context menus → Reader → Dictionary actions · dict more
+### Context menus → Reader → Dictionary actions (dictionary lookup)
 
 - Translate
 - Wikipedia
@@ -3345,20 +3351,27 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Search with preset
 - Vocabulary builder action when registered
 
-### Context menus → Reader → Extended selection · extended
+### Context menus → Reader → Example word (dictionary lookup)
+
+- Highlight
+- Find in book
+- Play narration from here
+- More actions
+
+### Context menus → Reader → Extended selection (select mode)
 
 - Highlight selected range
 - Add note
 - Exit select mode
 
-### Context menus → Reader → Highlight actions · saved more
+### Context menus → Reader → Highlight actions (saved highlight)
 
 - Details
 - Text selection actions
 - Extend
 - Delete highlight
 
-### Context menus → Reader → Saved highlight · highlight
+### Context menus → Reader → Saved highlight (saved highlight)
 
 - Edit note
 - Style
@@ -3366,14 +3379,14 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Adjust selection
 - More actions
 
-### Context menus → Reader → Saved note · note
+### Context menus → Reader → Saved note (saved note)
 
 - Edit note
 - Highlight actions
 - Delete note
 - Delete highlight
 
-### Context menus → Reader → Selected link · link
+### Context menus → Reader → Selected link (link)
 
 - Follow link
 - Play narration from here
@@ -3382,7 +3395,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Dictionary
 - More actions
 
-### Context menus → Reader → Selected passage · ready
+### Context menus → Reader → Selected passage (narration ready)
 
 - Play narration from here
 - Highlight
@@ -3390,7 +3403,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Dictionary
 - More actions
 
-### Context menus → Reader → Selected passage · text
+### Context menus → Reader → Selected passage (passage)
 
 - Play narration from here
 - Highlight
@@ -3398,7 +3411,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Dictionary
 - More actions
 
-### Context menus → Reader → Selected word · word
+### Context menus → Reader → Selected word (single word)
 
 - Dictionary
 - Highlight
@@ -3406,7 +3419,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Play narration from here
 - More actions
 
-### Context menus → Reader → Selection actions · handmade
+### Context menus → Reader → Selection actions (Handmade TOC editing)
 
 - Start or edit TOC chapter
 - Copy
@@ -3417,7 +3430,17 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Wikipedia
 - Text tools
 
-### Context menus → Reader → Selection actions · saved selection
+### Context menus → Reader → Selection actions (passage)
+
+- Copy
+- Translate
+- Find in book
+- Extend selection
+- Read aloud with text-to-speech
+- Wikipedia
+- Text tools
+
+### Context menus → Reader → Selection actions (saved highlight)
 
 - Play narration from here
 - Highlight
@@ -3426,24 +3449,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - More actions
 - Extend
 
-### Context menus → Reader → Selection actions · text more
-
-- Copy
-- Translate
-- Find in book
-- Extend selection
-- Read aloud with text-to-speech
-- Wikipedia
-- Text tools
-
-### Context menus → Reader → Text tools · plugin
-
-- Generate QR code
-- View HTML
-- Start TOC chapter
-- Hyphenate
-
-### Context menus → Reader → Text tools · text tools
+### Context menus → Reader → Text tools (passage)
 
 - Generate QR code
 - View HTML
@@ -3452,20 +3458,27 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Share Text (supported platforms)
 - Registered plugin actions
 
-### Context menus → Reader → Translation · translation
+### Context menus → Reader → Text tools (plugin actions)
+
+- Generate QR code
+- View HTML
+- Start TOC chapter
+- Hyphenate
+
+### Context menus → Reader → Translation (lookup)
 
 - Source language
 - Target language
 - Translate
 
-### Context menus → Reader → Wikipedia · wiki
+### Context menus → Reader → Wikipedia (lookup)
 
 - Full article
 - Language
 - Save as EPUB
 - Search dictionary
 
-### Context menus → Reader → Word actions · word more
+### Context menus → Reader → Word actions (single word)
 
 - Copy
 - Translate
@@ -3475,13 +3488,6 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 - Wikipedia
 - Hyphenate
 - Text tools
-
-### Context menus → Reader → shore · dictionary
-
-- Highlight
-- Find in book
-- Play narration from here
-- More actions
 
 ### Headphone picker → Choose headphones
 
@@ -3530,7 +3536,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 2. Render panel branches in place. Use the existing status bar. Replace the stock top menu at Home and in a book; keep the direct footer controls.
 3. Build the contextual sheets and preserve their originating selection, book, download job or headset. Confirm destructive actions. Test the actual reader-close, bookmark, cancellation and wake callbacks.
 4. Compare old and new reachable actions for Home, EPUB and PDF and with optional plugins enabled and disabled. Test portrait, landscape, large text, Light and Dark, focus order and physical page keys.
-5. After approval and review, make one reversible USB transfer. Back up live originals and verify readback. Leave USB mounted while another installation is pending and hand back explicitly before device testing. Check taps, dismissal, e-ink cleanup and idle reading on the Kobo.
+5. Install and test on the Kobo as in step 2 of *Before installing a panel change* in the [menu redesign README](README.md#-changing-the-panel).
 
 ## Availability
 

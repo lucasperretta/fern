@@ -3,7 +3,7 @@ name: fern-install
 description: Install a released Fern package on someone's Kobo Libra Colour, with backup, per-file verification and a report. Use when a person asks you to install, update or roll back Fern on their e-reader.
 ---
 
-# Fern install
+# 📦 Fern install
 
 The procedure is [docs/agent-install.md](../../../docs/agent-install.md). Follow it step by step, exactly as written. This skill only says how to hold it.
 
