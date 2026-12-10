@@ -75,7 +75,7 @@ local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "sheet"
 -- Paper and the glyph accent come from the shared theme (Settings › Theme & colors).
-local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboTheme.lua")
+local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 local icon_dir = directory .. "kobo-menu-icons/"
 
 local Sheet = InputContainer:extend{
@@ -244,8 +244,19 @@ function Sheet:layout()
     self.side = self.side or plan.keep or plan.side
     self._anchor, self._plan = state, plan
     self.frame_x, self.frame_y = self:place(plan, state, self.frame_h)
-    -- The frame as placed: what a sheet that loses its anchor holds on to.
-    self.placed = { x = self.frame_x, y = self.frame_y, h = self.frame_h }
+    -- The frame as placed: what a sheet that loses its anchor holds on to,
+    -- with the side of the text it actually sits on (a page may sit on the
+    -- other side from the one the sheet keeps).
+    local placed_side = self.side
+    if plan.mode == "beside" then
+        placed_side = plan.side
+    elseif plan.mode == "keep" then
+        placed_side = self.placed and self.placed.side or self.side
+    elseif state.band then
+        local band = state.band
+        placed_side = self.frame_y + self.frame_h / 2 < band.y + band.h / 2 and "above" or "below"
+    end
+    self.placed = { x = self.frame_x, y = self.frame_y, h = self.frame_h, side = placed_side }
     for _, target in ipairs(self.targets) do
         local r, t = target.rect, target.tint
         target.screen = rect(self.frame_x + r.x, self.frame_y + r.y, r.w, r.h)
@@ -459,7 +470,7 @@ end
 -- few pixels may use: the frame and its shadow stay on the screen.
 function Sheet:anchorState()
     local top, bottom = self:limits()
-    local tight_top, tight_bottom = self:limits(math.min(u(2), u(8)))
+    local tight_top, tight_bottom = self:limits(u(2))
     local band, pop_down = self.anchor, nil
     if type(band) == "function" then band, pop_down = band(self) end
     if band and not band.y then band = nil end
@@ -622,7 +633,7 @@ function Sheet:place(plan, state, h)
         -- away from that place, not over it.
         local was = self.placed
         left = was.x
-        top = self.side == "above" and was.y + was.h - h or was.y
+        top = (was.side or self.side) == "above" and was.y + was.h - h or was.y
     elseif plan.edge == "top" then
         top = state.top
     else

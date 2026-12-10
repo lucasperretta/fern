@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kobo · Playback speed</title>
+<style>
+:root{--ink:#252a24;--paper:#fffdf6;--muted:#525849;--desk:#f5f4ee;font:16px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--desk);padding:18px 12px 40px}
+button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;padding:0}
+button:focus-visible{outline:2px solid var(--accent,#3c6252);outline-offset:-2px}
+.shell{max-width:580px;margin:auto}
+.shell h1{font:500 32px/1.1 Georgia,serif;letter-spacing:-.03em;margin:0 0 6px}
+.shell>p{margin:0 0 12px;color:#4a4f45;font-size:15px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid #2b2e29;border-bottom:1px solid #2b2e29;padding:7px 0;margin:10px 0 12px}
+.tabs button{font-size:13.5px;padding:6px 9px;border-radius:5px;font-weight:500}
+.tabs button[aria-pressed=true]{background:#252a24;color:#fff}
+.screenpick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 10px;font-size:13px;font-weight:600}
+.screenpick>span{display:flex;align-items:center;gap:8px}
+.seg{display:flex;border:1px solid #9a9c92;border-radius:6px;overflow:hidden;background:#fff}
+.seg button{padding:5px 9px;font-size:12.5px;font-weight:500;border-left:1px solid #c9cac2}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:#252a24;color:#fff}
+.seg[hidden],.screenpick>span[hidden]{display:none}
+.caption{margin:12px 2px 0;font-size:14.5px;color:#3c4138}
+.caption h3{font:500 20px/1.2 Georgia,serif;margin:0 0 4px;color:var(--ink)}
+.caption p{margin:4px 0}
+.choice{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7a4a12;border:1px solid #c9a774;background:#fbf1df;border-radius:9px;padding:1px 7px;vertical-align:2px;margin-left:4px}
+
+/* ── Device (1264 × 1680; 1 cqw = 12.64 device px) ─────── */
+.device{container-type:inline-size;isolation:isolate;width:100%;max-width:568px;aspect-ratio:1264/1680;position:relative;border:1px solid #53544e;overflow:hidden;background:#fff;color:var(--ink);margin:auto;user-select:none;-webkit-user-select:none}
+.device.kaleido{filter:saturate(.42) contrast(.9) brightness(.965) sepia(.04)}
+.device.gray{filter:grayscale(1)}
+.status{position:relative;z-index:3;height:7.6%;display:flex;align-items:center;gap:4.2%;padding:0 3.6%;background:#fff;border-bottom:1px solid #54544e;font-size:clamp(12px,3cqw,17px)}
+.status .t{position:absolute;left:50%;transform:translateX(-50%)}
+.status .sp{margin-left:auto}
+.status .ic{display:grid;place-items:center;width:clamp(26px,6.4cqw,36px);height:clamp(26px,6.4cqw,36px)}
+.status svg{width:clamp(18px,4.4cqw,24px);height:clamp(18px,4.4cqw,24px)}
+.status .batt{display:flex;align-items:center;gap:2px;font-weight:500}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px;vertical-align:middle;flex:none}
+svg.m{fill:currentColor;stroke:none}
+
+/* Reading page */
+.paper{position:absolute;inset:7.6% 0 0;padding:9% 8.5% 0;font:clamp(11px,3.55cqw,21px)/1.55 Georgia,serif;text-align:justify;hyphens:auto}
+.paper h2{font-weight:400;margin:0 0 .8em;text-align:left;font-size:1.25em}
+.paper p{margin:0 0 .6em;text-indent:1.4em}
+.paper p:first-of-type{text-indent:0}
+.paper mark{background:#e9e3cd;color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.device.gray .paper mark{background:#dcdcd8}
+.folio{position:absolute;left:0;right:0;bottom:calc(7.36cqw + 1.6cqw);text-align:center;color:#666;font:clamp(9px,2.1cqw,12px) Georgia,serif}
+.device.cornermode .folio{bottom:1.8cqw}
+
+/* Mini player bar (classic): 44 dp = 93 px tall, buttons 73 px, spacing 22 px */
+.bar{position:absolute;left:0;right:0;bottom:0;height:7.36cqw;z-index:4;background:#fff;border-top:max(1px,.2cqw) solid #222;display:flex;align-items:center;padding:0 0 0 1.74cqw}
+.bar .b{flex:none;width:5.78cqw;height:5.78cqw;display:grid;place-items:center;margin-right:1.74cqw;border-radius:.6cqw;position:relative}
+.bar .b svg{width:78%;height:78%}
+.bar .center{flex:1;min-width:0;text-align:center;line-height:1.15;margin-right:1.74cqw}
+.bar .center b{display:block;font-weight:400;font-size:2.17cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .center small{display:block;font-size:1.83cqw;color:#333}
+.bar .half{margin-right:.87cqw}
+.spd{flex:none;position:relative;display:grid;place-items:center;font-weight:650;letter-spacing:-.02em;color:var(--ink);background:#fff;font-variant-numeric:tabular-nums}
+.bar .spd{width:8.7cqw;height:4.6cqw;margin-right:1.74cqw;border:max(1px,.2cqw) solid #252a24;border-radius:2.3cqw;font-size:2.25cqw}
+.spd.pending{border-style:dashed}
+.measure{position:absolute;z-index:6;pointer-events:none;font:600 9.5px/1.1 -apple-system,Helvetica,Arial,sans-serif;color:#7a4a12}
+.measure i{position:absolute;border:1px dashed #c08a3a}
+.measure span{position:absolute;white-space:nowrap;background:#fbf1dfee;border:1px solid #d9b98a;border-radius:4px;padding:1px 4px}
+
+/* Corner player: 30 dp = 64 px controls, 6 dp inset, 4 dp gaps, 40 % opacity */
+.corner{position:absolute;z-index:4;right:1.03cqw;bottom:1.03cqw;height:5.06cqw;display:flex;gap:.71cqw;align-items:stretch}
+.corner.faint{opacity:.4}
+.corner[hidden],.bar[hidden]{display:none}
+.corner>*{background:#fff;border:max(1px,.2cqw) solid #252a24;border-radius:1.03cqw;display:grid;place-items:center}
+.corner .play{width:5.06cqw}
+.corner .play svg{width:72%;height:72%}
+.corner .seek{width:10.12cqw;display:flex;padding:0}
+.corner .seek span{flex:1;display:grid;place-items:center;position:relative}
+.corner .seek svg{width:78%;height:78%}
+.corner .seek em{position:absolute;font:700 1.15cqw/1 -apple-system,Helvetica,Arial,sans-serif;font-style:normal;padding-top:.15cqw}
+.corner .spd{width:6.65cqw;font-size:1.95cqw}
+.corner .spd[hidden]{display:none}
+
+/* ── Panel (approved visual language, copied from theme.html) ── */
+.panel{position:absolute;top:7.6%;left:0;right:0;z-index:5;display:grid;overflow:hidden;grid-template-columns:clamp(46px,11%,61px) minmax(0,1fr);max-height:84%;min-height:min(67cqw,362px);background:var(--paper);border-bottom:2px solid var(--edge)}
+.panel[hidden]{display:none}
+.rail{background:var(--rail);border-right:1px solid var(--rail-line);padding:7px 0;display:flex;flex-direction:column;gap:3px}
+.rail button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:10px 0;font-size:clamp(10px,2.3cqw,13px);line-height:1.1;font-weight:500;border-left:3px solid transparent}
+.rail button svg{width:clamp(18px,4cqw,23px);height:clamp(18px,4cqw,23px);color:var(--icon)}
+.rail .active{background:var(--rail-active);border-left-color:var(--rail-mark)}
+.rail .active svg{color:var(--rail-glyph)}
+.rail .active span{font-weight:650}
+.rail .exit{margin-top:auto;border-top:1px solid var(--exit-line);padding:7px 0 4px;font-weight:550}
+.rail .exit svg{width:17px;height:17px;color:var(--ink)}
+.content{min-width:0;min-height:0;max-height:min(118cqw,640px);overflow:auto;padding:0 4.5% 12px 5%;scrollbar-width:thin}
+.head{position:sticky;top:0;z-index:2;background:var(--paper);display:flex;align-items:center;gap:8px;border-bottom:1.5px solid var(--head-line);min-height:clamp(45px,10cqw,61px)}
+.head h2{margin:0;flex:1;font:500 clamp(19px,4.9cqw,29px)/1.07 Georgia,serif;letter-spacing:-.035em;color:#252c24}
+.head button{display:grid;place-items:center;min-width:30px;min-height:34px;border-radius:4px}
+.head svg{width:18px;height:18px}
+.row{position:relative;width:100%;min-height:clamp(40px,8.6cqw,50px);padding:7px 0;border-bottom:1px solid var(--row-line);display:flex;align-items:center;gap:clamp(6px,2.3cqw,13px);text-align:left}
+.row:last-child{border-bottom:0}
+.row>svg:first-child{width:clamp(16px,3.8cqw,21px);color:var(--icon)}
+.row .name{flex:1;min-width:0;font-size:clamp(12.5px,2.9cqw,16px);font-weight:500}
+.row .name small{display:block;font-weight:400;font-size:clamp(10.5px,2.3cqw,13px);color:var(--muted);margin-top:1px}
+.row .right{display:flex;align-items:center;gap:5px;color:#4d4e48;font-size:clamp(11px,2.5cqw,14px)}
+.row .right>svg{width:14px;height:14px;color:#757b6f}
+.row.dim{opacity:.55}
+.row.new .name:after{content:'New';margin-left:7px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--label);border:1px solid var(--card-line);border-radius:9px;padding:1px 6px;vertical-align:2px}
+.label{display:block;font-size:clamp(10px,2.1cqw,12px);font-weight:650;color:var(--label);letter-spacing:.02em;margin:14px 0 2px}
+.note{margin:8px 0;color:var(--muted);font-size:clamp(11px,2.5cqw,13.5px)}
+.step{display:flex;gap:6px;align-items:center;font-size:clamp(12px,2.6cqw,15px)}
+.step button{border:1px solid var(--step-line);background:var(--step);border-radius:4px;min-width:27px;line-height:25px;text-align:center}
+.step output{min-width:46px;text-align:center}
+
+/* ── Floating sheet (same frame as the reader sheets) ───── */
+.sheet{position:absolute;z-index:6;left:3%;right:3%;bottom:calc(7.36cqw + 1.4cqw);background:var(--paper);border:1.5px solid #31382f;border-radius:11px;box-shadow:0 2px 0 #292f252c;padding:0 4% 3.2%}
+.sheet[hidden]{display:none}
+.sheet header{display:flex;align-items:center;gap:10px;border-bottom:1px solid #8e9486;padding:2.6cqw 0 2cqw}
+.sheet header>svg{color:var(--icon);width:clamp(17px,4cqw,22px);height:clamp(17px,4cqw,22px)}
+.sheet h1{font:550 clamp(16px,4.4cqw,25px)/1.15 Georgia,serif;flex:1;letter-spacing:-.025em;margin:0}
+.sheet .x{display:grid;place-items:center;min-width:32px;min-height:32px}
+.wash{position:absolute;inset:7.6% 0 7.36cqw;z-index:5;background:#efeee941}
+.wash[hidden]{display:none}
+
+/* ── The dial (shared by the sheet and the panel page) ──── */
+.readout{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:3cqw;padding:3cqw 0 1cqw}
+.readout .val{text-align:center}
+.readout strong{display:block;font:500 clamp(30px,10cqw,58px)/1 Georgia,serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.readout small{display:block;margin-top:1cqw;font-size:clamp(10.5px,2.35cqw,13px);color:var(--muted)}
+.big{width:clamp(40px,10.5cqw,60px);height:clamp(40px,10.5cqw,60px);border-radius:50%;border:1.5px solid var(--step-line);background:var(--step);display:grid;place-items:center;position:relative}
+.big svg{width:45%;height:45%;stroke-width:2}
+.big:disabled{opacity:.35}
+.big small{position:absolute;bottom:-1.9cqw;left:50%;transform:translateX(-50%);font-size:clamp(9px,1.9cqw,11px);color:var(--muted);white-space:nowrap}
+.scale{display:block;width:100%;height:auto;margin:2.2cqw 0 0;touch-action:none;cursor:pointer}
+.scale text{font:500 22px -apple-system,Helvetica,Arial,sans-serif;fill:var(--muted);stroke:none}
+.chips{display:flex;flex-wrap:wrap;gap:1.4cqw;padding:1cqw 0 0}
+.chip{position:relative;flex:1 1 0;min-width:0;height:clamp(32px,7.4cqw,44px);border-radius:99px;border:1px solid var(--step-line);background:var(--step);font-size:clamp(11.5px,2.75cqw,15.5px);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.chip.on{background:var(--tint);border:2px solid var(--accent);color:var(--rail-glyph)}
+.chip.added{outline:2px dashed var(--accent);outline-offset:2px}
+.chip.off{opacity:.4;text-decoration:line-through}
+.chip .del{position:absolute;top:-1.1cqw;right:-.8cqw;width:clamp(15px,3.4cqw,20px);height:clamp(15px,3.4cqw,20px);border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
+.chip .del svg{width:70%;height:70%;stroke-width:2.6}
+.chips .edit{flex:none;padding:0 1.5cqw;font-size:clamp(11px,2.5cqw,14px);color:var(--accent);font-weight:600;height:clamp(32px,7.4cqw,44px)}
+.qhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.qhead .label{margin-bottom:0}
+.qhead .count{font-size:clamp(10px,2.1cqw,12px);color:var(--muted)}
+.acts{display:flex;gap:1.6cqw;margin-top:2.6cqw}
+.acts button{flex:1;min-height:clamp(34px,8cqw,46px);border:1px solid #77766c;border-radius:6px;font-size:clamp(11.5px,2.7cqw,15px);background:#fff;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px}
+.acts button svg{width:16px;height:16px}
+.acts .primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.acts button:disabled{opacity:.45;cursor:default}
+.hint{margin:2.2cqw 0 0;font-size:clamp(10.5px,2.3cqw,13px);color:var(--muted);display:flex;gap:6px;align-items:flex-start}
+.hint svg{width:15px;height:15px;color:var(--icon);margin-top:1px}
+.toast{margin:2cqw 0 0;padding:1.4cqw 2cqw;border-radius:6px;background:var(--card);border:1px solid var(--card-line);font-size:clamp(11px,2.5cqw,13.5px)}
+.content .readout{padding-top:2cqw}
+
+/* Press feedback */
+[data-press]{position:relative}
+.pressed::after{content:'';position:absolute;inset:0;pointer-events:none;background:var(--tint);mix-blend-mode:multiply;border-radius:inherit;z-index:1}
+.device.gray .pressed::after{background:rgba(0,0,0,.1);mix-blend-mode:normal}
+
+/* ── Notes below the device ─────────────────────────────── */
+.doc{margin:28px 0 0}
+.doc h2{font:500 24px/1.2 Georgia,serif;margin:22px 0 6px}
+.doc p,.doc li{font-size:14.5px;color:#3c4138}
+.doc ol,.doc ul{padding-left:20px;margin:6px 0}
+.doc li{margin:0 0 8px}
+.doc li b{color:var(--ink)}
+.rec{display:block;margin-top:2px;color:#2f4f40}
+.rec:before{content:'Recommended: ';font-weight:650}
+.doc table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fffdf6;border:1px solid #c7cabd;margin:6px 0 4px}
+.doc th{font-weight:650;text-align:left;padding:6px;border-bottom:1.5px solid #747d6e;font-size:11.5px;color:#525849}
+.doc td{padding:5px 6px;border-bottom:1px solid #e2e3da;vertical-align:top}
+.doc code{font-size:11.5px;color:#525849}
+</style></head>
+<body>
+<div class="shell">
+<h1>Playback speed</h1>
+<p>A speed button joins the narration player bar and the corner player. Tap it to step through your quick speeds; hold it to open the speed dial. The dial also lives in the panel’s Audio tab. This is a proposal: nothing here is built or installed.</p>
+<div class="tabs" role="toolbar" aria-label="Preview state">
+ <button data-state="bar">Player bar</button><button data-state="corner">Corner player</button><button data-state="dial">Speed dial</button><button data-state="edit">Quick speeds</button><button data-state="audio">Audio tab</button><button data-state="page">Speed page</button><button data-state="settings">Narration settings</button>
+</div>
+<div class="screenpick">
+ <span>Screen <span class="seg" id="screenSeg" role="group" aria-label="Screen simulation"><button data-screen="color">Design colors</button><button data-screen="kaleido">Kaleido look</button><button data-screen="gray">Grayscale</button></span></span>
+ <span id="wrapPick">After the fastest <span class="seg" id="wrapSeg" role="group" aria-label="Wrap behavior"><button data-wrap="slowest">Slowest</button><button data-wrap="one">1×</button></span></span>
+ <span id="cornerPick" hidden>Speed button <span class="seg" id="cornerSeg" role="group" aria-label="Corner speed button"><button data-corner="1">Shown</button><button data-corner="0">Hidden</button></span></span>
+ <span id="opacityPick" hidden>Opacity <span class="seg" id="opacitySeg" role="group" aria-label="Corner opacity"><button data-op="40">40 % (default)</button><button data-op="100">100 %</button></span></span>
+ <span id="measurePick">Sizes <span class="seg" id="measureSeg" role="group" aria-label="Show device sizes"><button data-measure="0">Off</button><button data-measure="1">Show px</button></span></span>
+</div>
+
+<div class="device" id="device">
+ <div class="status">
+  <span class="ic" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9"/></svg></span>
+  <span class="batt"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/><rect x="4" y="9" width="10" height="6" rx="1" fill="currentColor" stroke="none"/></svg></span>
+  <span class="ic"><svg viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg></span>
+  <span class="t">9:41</span>
+  <span class="ic sp"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></span>
+  <span class="ic"><svg viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+  <span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+ </div>
+ <article class="paper">
+  <h2>Chapter eight</h2>
+  <p>From the ridge she could see the whole curve of the bay. The wind had dropped in the afternoon, and the water lay quiet and pale below the old harbor wall.</p>
+  <p><mark>The shore was closer than it had seemed from the hill.</mark> She folded the map into her coat and followed the path down through the long grass, past the ruined chapel and the line of stunted pines.</p>
+  <p>The first lights appeared along the inlet as she reached the old road. Somewhere below, a dog barked twice and was silent. She stopped at the gate to listen, but nothing else moved.</p>
+  <p>By the time she came to the boathouse the tide had turned. The boats knocked gently against the pilings, and the smell of salt and tar rose to meet her.</p>
+ </article>
+ <div class="folio">124</div>
+ <div class="bar" id="bar"></div>
+ <div class="corner" id="corner" hidden></div>
+ <div class="wash" id="wash" hidden></div>
+ <section class="sheet" id="sheet" role="dialog" aria-label="Playback speed" hidden></section>
+ <div class="panel" id="panel" hidden><nav class="rail" id="rail"></nav><div class="content" id="content"></div></div>
+ <div id="measures"></div>
+</div>
+<div class="caption" id="caption"></div>
+
+<section class="doc">
+<h2>Where it lives, and why</h2>
+<ul>
+ <li><b>On the player itself.</b> The speed button sits on the classic bar between the sync adjusters and the collapse arrow, in the slot the text-to-speech bar already uses for its own speed button, so both bars put speed in the same place. On the corner player it sits left of the skip pair, as a framed control in the same style as its neighbors.</li>
+ <li><b>Audio tab › Speed.</b> The panel already has a Speed row with an inline stepper. That row stays, because the panel keeps commonly adjusted values inline. Tapping its name now opens a <b>Playback speed</b> page inside the panel with the same dial. The handoff says controls opened inside the panel stay in the panel, so the dial is a panel page there and a floating sheet when opened from the bar.</li>
+ <li><b>Narration settings › General settings.</b> The corner player’s other options are already listed there (Corner player opacity, Back, Skip), so <b>Corner player: Speed button</b> goes next to them. The same toggle is also on the Playback speed page. Both entries use one handler, as the handoff asks when an action appears in two places.</li>
+</ul>
+
+<h2>Decisions</h2>
+<ol id="decisions">
+ <li><b>Tap at the end of the list.</b> When the fastest quick speed is reached, does the next tap wrap to the slowest, or jump back to 1×? Try both with the switch above the device.<span class="rec">wrap to the slowest. The cycle stays predictable, and 1× is always one or two taps away in the default list.</span></li>
+ <li><b>Tap from a speed that isn’t a quick speed</b> (for example 1.15× set on the dial).<span class="rec">go to the next faster quick speed (1.15× → 1.3×). Snapping back to the nearest one would feel like a slowdown.</span></li>
+ <li><b>When a tapped speed takes effect.</b> On the Kobo, each speed change restarts the audio decoder at the position you’re hearing.<span class="rec">change the label at once and apply the speed about 0.7 s after the last tap. Then three quick taps make one restart, not three. The label is dashed while it waits.</span></li>
+ <li><b>One speed for all books, or one per book.</b> Today there is one speed, which carries over to the next book.<span class="rec">keep one speed for all books. Per-book speed can be added later as its own option.</span></li>
+ <li><b>Text-to-speech.</b> Text-to-speech has its own rate, from 0.25× to 2×, and its own fixed list for the speed gesture.<span class="rec">use one quick-speed list for both. The dial’s range follows what is playing. Quick speeds outside that range are crossed out in the dial and skipped when you tap. The text-to-speech bar’s speed button gets the same tap and hold.</span></li>
+ <li><b>How many quick speeds.</b><span class="rec">2 to 8. Eight fit in one row of the sheet at the device width. The default list has 7, which leaves room to add one without removing another. Adding a speed already in the list does nothing; the Save button shows “Already a quick speed”.</span></li>
+ <li><b>The 0.1 step buttons.</b> The approved audio dialog spec keeps ±0.05 and ±0.1 buttons and five presets. This design replaces the presets with quick speeds, and the 0.1 buttons with the scale.<span class="rec">keep only − and + (0.05 each) and the scale. The spec needs your OK for this change. Otherwise, holding − or + steps by 0.1.</span></li>
+ <li><b>Corner player default.</b><span class="rec">show the speed button by default, since you asked for it. Hiding it brings the corner player back to today’s size.</span></li>
+ <li><b>Time left at this speed</b> under the large number in the dial.<span class="rec">show it when the book’s total length is known; otherwise leave the line out.</span></li>
+ <li><b>Speed row while narration is stopped.</b> Today the row is disabled and says “Start narration to use this control”.<span class="rec">keep it enabled. The speed is saved and used the next time narration starts.</span></li>
+ <li><b>Large player bar.</b><span class="rec">add Speed to “Arrange the bar’s buttons”. The large bar already has a slot for a speed button, used by text-to-speech.</span></li>
+</ol>
+
+<h2>What the current code fixes in place</h2>
+<table>
+ <tr><th>Item</th><th>Device size (1264 px wide)</th><th>Consequence</th></tr>
+ <tr><td>Classic bar</td><td>44 dp → 93 px tall; buttons 73 px; spacing 22 px (scale 2.107)</td><td>The read-along bar already holds 8 buttons. Adding the speed pill (110 px) shrinks the title from about 460 px to about 330 px; “Chapter eight” and the time still fit.</td></tr>
+ <tr><td>Large bar</td><td>64 dp → 135 px; title keeps at least 329 px</td><td>Its buttons shrink together. A <code>speed</code> slot already exists, used by text-to-speech.</td></tr>
+ <tr><td>Corner player</td><td>30 dp → 64 px controls; 6 dp inset; 4 dp gaps; skip pair 128 px</td><td>The speed pill (84 px) widens it from about 201 px to about 294 px. <code>_applyMinimizedGeometry</code> and the corner’s hand-written tap areas (measured from its left edge) must include it.</td></tr>
+ <tr><td>Corner opacity</td><td>40 % by default</td><td>The speed label is as faint as the other corner controls. Use the Opacity switch to compare.</td></tr>
+ <tr><td>Holds</td><td>A hold on play/pause in the corner already reopens the bar</td><td>A hold on the speed pill is separate, so there’s no conflict. Holds that start on the bar are already captured, so they can’t select a word underneath.</td></tr>
+ <tr><td>Speed range</td><td>Audio 0.5–3.0×; text-to-speech 0.25–2.0×</td><td>The engine clamps audio speed to 0.5–3.0×. The dial snaps to 0.05 and rounds the same way the current dialog does.</td></tr>
+ <tr><td>Applying a speed</td><td>On the Kobo, audio is decoded by ffmpeg in a pipeline</td><td>Each change restarts playback at the audible position, hence the delay after taps (decision 3).</td></tr>
+</table>
+<p>The bar and corner proportions come from the plugin’s own sizes and KOReader’s scaling. They were calculated, not rendered: the render harness has no player scene yet.</p>
+</section>
+</div>
+
+<script>
+/* Lucide-style panel glyphs (same strokes as theme.html); Material Round player glyphs (Apache-2.0, the plugin's icons/material-round). */
+const P={
+ book:'<path d="M12 5v15m0-15C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1z"/>',
+ type:'<path d="M2 19 8 4l6 15M4 14h8m4-4q6-3 6 2v6m0-5q-6-2-6 3 0 3 6 1"/>',
+ headphones:'<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+ ellipsis:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+ exit:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+ x:'<path d="m18 6-12 12M6 6l12 12"/>', back:'<path d="m12 19-7-7 7-7m-7 7h14"/>', arrow:'<path d="m9 18 6-6-6-6"/>',
+ box:'<rect x="4" y="4" width="16" height="16" rx="2"/>', boxcheck:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+ speed:'<path d="M4 18a9 9 0 1 1 16 0M12 14l5-6"/>', clock:'<path d="M3 11a9 9 0 1 1 2 8M2 5v6h6M12 7v6l4 2"/>',
+ pages:'<path d="M4 4h15v16H4z M8 8h7M8 12h6"/>', setting:'<path d="M3 6h7m4 0h7M10 3v6M3 12h12m4 0h2M15 9v6M3 18h3m4 0h11M6 15v6"/>',
+ minus:'<path d="M5 12h14"/>', plus:'<path d="M12 5v14M5 12h14"/>', save:'<path d="M12 5v14M5 12h14"/>',
+ refresh:'<path d="M3 10a9 9 0 0 1 16-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-2m0 5v-5h5"/>',
+ tap:'<path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V12m0-2.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.9-2.6L4.6 16a1.5 1.5 0 0 1 2.3-1.9L9 16"/>',
+ corner:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11" y="13" width="8" height="5" rx="1"/>',
+ sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'
+};
+const M={
+ play:'<path d="M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18c.62-.39.62-1.29 0-1.69L9.54 5.98C8.87 5.55 8 6.03 8 6.82z"/>',
+ pause:'<path d="M8 19c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2v10c0 1.1.9 2 2 2zm6-12v10c0 1.1.9 2 2 2s2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2z"/>',
+ list:'<path d="M5 10h10c.55 0 1 .45 1 1s-.45 1-1 1H5c-.55 0-1-.45-1-1s.45-1 1-1zm0-4h10c.55 0 1 .45 1 1s-.45 1-1 1H5c-.55 0-1-.45-1-1s.45-1 1-1zm0 8h6c.55 0 1 .45 1 1s-.45 1-1 1H5c-.55 0-1-.45-1-1s.45-1 1-1zm9 .88v4.23c0 .39.42 .63.76.43l3.53-2.12c.32-.19.32-.66 0-.86l-3.53-2.12c-.34-.19-.76.05-.76.44z"/>',
+ vdown:'<path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L9 9H6c-.55 0-1 .45-1 1z"/>',
+ vup:'<path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25 .71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z"/>',
+ remove:'<path d="M18 13H6c-.55 0-1-.45-1-1s.45-1 1-1h12c.55 0 1 .45 1 1s-.45 1-1 1z"/>',
+ add:'<path d="M18 13h-5v5c0 .55-.45 1-1 1s-1-.45-1-1v-5H6c-.55 0-1-.45-1-1s.45-1 1-1h5V6c0-.55.45-1 1-1s1 .45 1 1v5h5c.55 0 1 .45 1 1s-.45 1-1 1z"/>',
+ expand:'<path d="M15.88 9.29L12 13.17 8.12 9.29c-.39-.39-1.02-.39-1.41 0-.39.39-.39 1.02 0 1.41l4.59 4.59c.39.39 1.02.39 1.41 0l4.59-4.59c.39-.39.39-1.02 0-1.41-.39-.38-1.03-.39-1.42 0z"/>',
+ close:'<path d="M18.3 5.71c-.39-.39-1.02-.39-1.41 0L12 10.59 7.11 5.7c-.39-.39-1.02-.39-1.41 0-.39.39-.39 1.02 0 1.41L10.59 12 5.7 16.89c-.39.39-.39 1.02 0 1.41 .39.39 1.02.39 1.41 0L12 13.41l4.89 4.89c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41L13.41 12l4.89-4.89c.38-.38.38-1.02 0-1.4z"/>'
+};
+const I=(k,c='')=>'<svg viewBox="0 0 24 24"'+(c?' class="'+c+'"':'')+' aria-hidden="true">'+P[k]+'</svg>';
+const MI=k=>'<svg class="m" viewBox="0 0 24 24" aria-hidden="true">'+M[k]+'</svg>';
+const SEEK=dir=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+(dir<0?'<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M7.3 2.8v4.4h4.4"/>':'<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M16.7 2.8v4.4h-4.4"/>')+'</svg>';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ── State ─────────────────────────────────────────────────────── */
+const DEFAULT_QUICK=[0.8,0.9,1,1.1,1.3,1.5,2];
+const MAXQ=8,MINQ=2,LO=0.5,HI=3.0,TTS_HI=2.0;
+const S={speed:1.1,quick:DEFAULT_QUICK.slice(),corner:true,opacity:40,wrap:'slowest',edit:false,added:null,pending:false,playing:true,measure:false};
+let screen='color',stateName='bar',pendingTimer=0,toast='';
+const r2=v=>Math.round(v*100)/100;
+/* _speedText: 1×, 1.1×, 1.25×, 2× */
+const fmt=v=>String(r2(v))+'×';
+const isQuick=v=>S.quick.some(q=>Math.abs(q-v)<0.001);
+
+function nextQuick(){
+ const up=S.quick.find(q=>q>S.speed+0.001);
+ if(up!==undefined)return up;
+ return S.wrap==='one'?1:S.quick[0];
+}
+function setSpeed(v){S.speed=r2(Math.max(LO,Math.min(HI,Math.round(v*20)/20)));}
+
+/* ── Tokens (Sage · Medium; grayscale turns accents to ink, as the theme does) ── */
+function applyTokens(){
+ const d=document.getElementById('device'),gray=screen==='gray';
+ const v=gray?{'--accent':'#252a24','--icon':'#252a24','--label':'#525849','--rail-mark':'#252a24','--rail-glyph':'#252a24','--rail-active':'#e6e6e2','--rail':'#f1f1ed','--rail-line':'#b4b5ad','--card':'#f3f3ef','--card-line':'#b4b5ad','--step':'#f4f4f0','--step-line':'#a2a39b','--tint':'#e3e3df'}
+  :{'--accent':'#3c6252','--icon':'#3c6252','--label':'#3c6252','--rail-mark':'#3c6252','--rail-glyph':'#243f32','--rail-active':'#e1eadc','--rail':'#f0f1e8','--rail-line':'#afb8a7','--card':'#f2f3e9','--card-line':'#a8b19f','--step':'#f3f4eb','--step-line':'#9ca793','--tint':'#e1eadc'};
+ Object.assign(v,{'--row-line':'#c7cabd','--head-line':'#747d6e','--edge':'#353e32','--exit-line':'#a9b2a0','--muted':'#525849'});
+ for(const [k,x] of Object.entries(v))d.style.setProperty(k,x);
+ d.className='device'+(screen!=='color'?' '+screen:'')+(stateName==='corner'?' cornermode':'');
+}
+
+/* ── Player chrome ─────────────────────────────────────────────── */
+function speedPill(){return '<button class="spd'+(S.pending?' pending':'')+'" data-speed aria-label="Playback speed '+fmt(S.speed)+'. Tap for the next quick speed, hold for the speed dial">'+fmt(S.speed)+'</button>'}
+function renderBar(){
+ document.getElementById('bar').innerHTML=
+  '<span class="b" data-press data-act="play">'+MI(S.playing?'pause':'play')+'</span>'
+  +'<span class="b" data-press>'+MI('list')+'</span>'
+  +'<span class="b" data-press>'+MI('vdown')+'</span>'
+  +'<span class="b" data-press>'+MI('vup')+'</span>'
+  +'<span class="center"><b>Chapter eight</b><small>12:04 / 41:10</small></span>'
+  +'<span class="b" data-press>'+MI('remove')+'</span>'
+  +'<span class="b" data-press>'+MI('add')+'</span>'
+  +speedPill()
+  +'<span class="b half" data-press data-act="tocorner" aria-label="Collapse to the corner">'+MI('expand')+'</span>'
+  +'<span class="b" data-press>'+MI('close')+'</span>';
+}
+function renderCorner(){
+ const c=document.getElementById('corner');
+ c.className='corner'+(S.opacity<100?' faint':'');
+ c.innerHTML=(S.corner?speedPill():'')
+  +'<span class="seek"><span data-press>'+SEEK(-1)+'<em>15</em></span><span data-press>'+SEEK(1)+'<em>15</em></span></span>'
+  +'<span class="play" data-press data-act="play">'+MI(S.playing?'pause':'play')+'</span>';
+}
+
+/* ── The dial ──────────────────────────────────────────────────── */
+const X0=24,X1=976,sx=v=>X0+(v-LO)/(HI-LO)*(X1-X0);
+function scaleSvg(){
+ let s='<svg class="scale" id="scale" viewBox="0 0 1000 128" aria-label="Speed scale from 0.5× to 3×">';
+ const x=sx(S.speed);
+ s+='<rect x="'+X0+'" y="56" width="'+(X1-X0)+'" height="10" rx="5" fill="var(--step)" stroke="var(--step-line)" stroke-width="1.5"/>';
+ s+='<rect x="'+X0+'" y="56" width="'+(x-X0)+'" height="10" rx="5" fill="var(--tint)" stroke="var(--accent)" stroke-width="1.5"/>';
+ for(let i=0;i<=50;i++){const v=LO+i*0.05,tx=sx(v),major=i%10===0,half=i%10===5;
+  s+='<line x1="'+tx+'" x2="'+tx+'" y1="'+(major?74:half?74:76)+'" y2="'+(major?96:half?90:84)+'" stroke="'+(major?'#252a24':'#8d917f')+'" stroke-width="'+(major?2.4:1.4)+'"/>';
+  if(major||half)s+='<text x="'+tx+'" y="122" text-anchor="middle"'+(half?' style="font-size:18px"':'')+'>'+(r2(v))+'×</text>';}
+ S.quick.forEach(q=>{const qx=sx(q),off=quickOff(q);s+='<path d="M'+(qx-8)+' 30 L'+(qx+8)+' 30 L'+qx+' 44 Z" fill="'+(off?'none':'var(--accent)')+'" stroke="var(--accent)" stroke-width="1.5"'+(off?' stroke-dasharray="3 2"':'')+'/>'});
+ s+='<line x1="'+x+'" x2="'+x+'" y1="22" y2="100" stroke="var(--accent)" stroke-width="3"/>';
+ s+='<circle cx="'+x+'" cy="61" r="17" fill="#fff" stroke="var(--accent)" stroke-width="3"/><circle cx="'+x+'" cy="61" r="6" fill="var(--accent)"/>';
+ return s+'</svg>';
+}
+const quickOff=q=>false; /* audio source: every quick speed is in range (text-to-speech would cross out those above 2×) */
+function timeLeft(){const left=29*60+6;const m=Math.round(left/S.speed/60);return m+' min left in this chapter at '+fmt(S.speed)+' · '+Math.round(left/60)+' min at 1×'}
+function dial(where){
+ const atLo=S.speed<=LO+0.001,atHi=S.speed>=HI-0.001,full=S.quick.length>=MAXQ,dup=isQuick(S.speed);
+ let h='<div class="readout"><button class="big" data-press data-act="minus" aria-label="Slower by 0.05"'+(atLo?' disabled':'')+'>'+I('minus')+'<small>0.05</small></button>'
+  +'<div class="val"><strong>'+fmt(S.speed)+'</strong><small>'+timeLeft()+'</small></div>'
+  +'<button class="big" data-press data-act="plus" aria-label="Faster by 0.05"'+(atHi?' disabled':'')+'>'+I('plus')+'<small>0.05</small></button></div>';
+ h+=scaleSvg();
+ h+='<div class="qhead"><span class="label">Quick speeds</span><span class="count">'+S.quick.length+' of '+MAXQ+'</span></div>';
+ h+='<div class="chips">'+S.quick.map(q=>'<button class="chip'+(Math.abs(q-S.speed)<0.001?' on':'')+(S.added!==null&&Math.abs(q-S.added)<0.001?' added':'')+'" data-press data-act="'+(S.edit?'del':'chip')+'" data-val="'+q+'">'+fmt(q)+(S.edit&&S.quick.length>MINQ?'<span class="del">'+I('x')+'</span>':'')+'</button>').join('')
+  +'<button class="edit" data-press data-act="edit">'+(S.edit?'Done':'Edit')+'</button></div>';
+ if(S.edit){
+  h+='<div class="acts"><button data-press data-act="reset">'+I('refresh')+'Reset to defaults</button><button class="primary" data-press data-act="save"'+(full||dup?' disabled':'')+'>'+I('save')+(dup?'Already a quick speed':full?'List is full (8)':'Add '+fmt(S.speed))+'</button></div>';
+  h+='<p class="hint">'+I('tap')+'<span>Tap a speed to remove it (at least two stay). Set a speed with the scale or − +, then Add. The list stays sorted.</span></p>';
+ }else{
+  h+='<div class="acts"><button data-press data-act="save"'+(full||dup?' disabled':'')+'>'+I('save')+(dup?'Already a quick speed':full?'Quick speeds are full':'Save '+fmt(S.speed)+' as a quick speed')+'</button></div>';
+  if(where==='sheet')h+='<p class="hint">'+I('tap')+'<span>On the player, tap the speed button to step through quick speeds; hold it to open this dial.</span></p>';
+ }
+ if(toast)h+='<div class="toast">'+toast+'</div>';
+ return h;
+}
+function renderSheet(open){
+ const sh=document.getElementById('sheet');sh.hidden=!open;document.getElementById('wash').hidden=!open;
+ if(!open){sh.innerHTML='';return}
+ sh.innerHTML='<header>'+I('speed')+'<h1>Playback speed</h1><button class="x" data-press data-act="closesheet" aria-label="Close">'+I('x')+'</button></header>'+dial('sheet');
+}
+
+/* ── Panel ─────────────────────────────────────────────────────── */
+let stack=['audio'];
+const row=(icon,name,link,right='',extra='')=>'<button class="row'+extra+'" data-press data-link="'+link+'">'+(icon?I(icon):'')+'<span class="name">'+name+'</span><span class="right">'+right+I('arrow')+'</span></button>';
+const box=(name,on,act,desc='',extra='')=>'<button class="row'+extra+'" data-press data-act="'+act+'">'+I(on?'boxcheck':'box')+'<span class="name">'+esc(name)+(desc?'<small>'+esc(desc)+'</small>':'')+'</span></button>';
+const PAGES={
+ audio:{title:'Audiobook',root:true,body:()=>
+  '<div class="row" data-press data-link="page">'+I('speed')+'<span class="name">Speed<small>Tap for the speed dial and quick speeds</small></span><span class="step"><button data-press data-act="minus" aria-label="Slower">−</button><output>'+fmt(S.speed)+'</output><button data-press data-act="plus" aria-label="Faster">+</button></span>'+I('arrow').replace('<svg','<svg style="width:14px;height:14px;color:#757b6f"')+'</div>'
+  +row('clock','Sleep timer','x','Off')+row('pages','Chapters','x')+row('headphones','Headphones','x','AirPods Max')+row('setting','Narration settings','settings')},
+ page:{title:'Playback speed',body:()=>dial('page')
+  +'<span class="label">Speed button</span>'
+  +'<p class="note">On the player bar and the corner player: tap for the next quick speed, hold for this page’s dial.</p>'
+  +box('Show on the corner player',S.corner,'corner','Off keeps the corner to skip and play')
+  +'<p class="note">Applies to narration and text-to-speech. Text-to-speech plays from 0.25× to 2×; quick speeds above 2× are skipped there.</p>'},
+ settings:{title:'General settings',body:()=>
+  '<span class="label">Narration settings › General settings</span>'
+  +box('Auto-advance pages',true,'noop')
+  +row('','Corner player opacity: '+S.opacity+'%','x')
+  +row('','Corner player: Back (15 seconds)','x')
+  +row('','Corner player: Skip (15 seconds)','x')
+  +box('Corner player: Speed button',S.corner,'corner','',' new')
+  +box('Large player bar',false,'noop')
+  +row('','Arrange the bar’s buttons','x','Speed included')
+  +'<p class="note">Rows from the plugin’s existing menu, shown in panel style. Only the speed button row is new; the rest is today’s list, shortened.</p>'}
+};
+function renderPanel(open){
+ const p=document.getElementById('panel');p.hidden=!open;if(!open)return;
+ document.getElementById('rail').innerHTML=[['book','Book'],['type','Text'],['headphones','Audio'],['ellipsis','More']].map(([k,n])=>'<button data-press class="'+(k==='headphones'?'active':'')+'" data-act="'+(k==='headphones'?'root':'noop')+'">'+I(k)+'<span>'+n+'</span></button>').join('')+'<button class="exit" data-press>'+I('exit')+'<span>Exit</span></button>';
+ const id=stack.at(-1),pg=PAGES[id],c=document.getElementById('content'),top=c.scrollTop;
+ c.innerHTML='<div class="head">'+(pg.root?'':'<button data-press data-act="back" aria-label="Back">'+I('back')+'</button>')+'<h2>'+esc(pg.title)+'</h2><button data-press aria-label="Close">'+I('x')+'</button></div>'+pg.body();
+ c.scrollTop=keepScroll?top:0;
+}
+let keepScroll=false;
+
+/* ── Device sizes overlay ──────────────────────────────────────── */
+function renderMeasures(){
+ const m=document.getElementById('measures');m.innerHTML='';if(!S.measure)return;
+ const d=document.getElementById('device').getBoundingClientRect(),k=1264/d.width;
+ const tag=(el,label,pos)=>{if(!el)return;const r=el.getBoundingClientRect();const x=r.left-d.left,y=r.top-d.top;
+  m.insertAdjacentHTML('beforeend','<div class="measure" style="left:'+x+'px;top:'+y+'px;width:'+r.width+'px;height:'+r.height+'px"><i style="inset:0"></i><span style="'+(pos||'bottom:100%;left:0;margin-bottom:3px')+'">'+label+'</span></div>')};
+ const px=el=>{const r=el.getBoundingClientRect();return Math.round(r.width*k)+' × '+Math.round(r.height*k)+' px'};
+ if(stateName==='corner'){const c=document.getElementById('corner');tag(c,'Corner '+px(c),'bottom:100%;right:0;margin-bottom:3px');const sp=c.querySelector('.spd');if(sp)tag(sp,'Speed '+px(sp),'bottom:100%;left:0;margin-bottom:22px')}
+ else{const b=document.getElementById('bar');if(!b.hidden){tag(b.querySelector('.spd'),'Speed '+px(b.querySelector('.spd')),'bottom:100%;right:0;margin-bottom:3px');tag(b.querySelector('.center'),'Title '+px(b.querySelector('.center')));tag(b.querySelector('.b'),'Button '+px(b.querySelector('.b')),'bottom:100%;left:0;margin-bottom:22px')}}
+}
+
+/* ── Captions ──────────────────────────────────────────────────── */
+const CAP={
+ bar:['Player bar','The speed button sits in the slot text-to-speech already uses for its speed, between the sync adjusters and the collapse arrow. <b>Tap it</b> to step through the quick speeds; <b>hold it</b> for the dial. Only the label’s area refreshes: a fast partial update of about 110 × 60 px. A dashed outline means the speed is waiting to apply (decision 3).'],
+ corner:['Corner player','The collapsed player gains a framed speed control, the same height and frame as skip and play, at the corner’s 40 % opacity. Tap and hold work as on the bar; a hold on play/pause still reopens the bar. Switch <b>Speed button: Hidden</b> to see today’s corner.'],
+ dial:['Speed dial','Opens from a hold on either speed button, as a short sheet above the bar. The large number is the current speed. − and + step by 0.05, and the scale covers 0.5× to 3× in 0.05 steps: tap anywhere on it to jump there. Triangles mark the quick speeds; tapping a chip sets that speed and keeps the sheet open, so you can hear it.'],
+ edit:['Quick speeds','<b>Edit</b> turns the chips into removable ones. Here 1.25× was set on the dial and added: it slots in between 1.1× and 1.3× (outlined dashed), and the counter shows 8 of 8, so Add is off until one is removed. <b>Reset to defaults</b> restores 0.8, 0.9, 1, 1.1, 1.3, 1.5 and 2×.'],
+ audio:['Audio tab','The existing Speed row keeps its inline stepper (0.05 steps), like Size and Line spacing on the Text tab. Its name now opens <b>Playback speed</b> inside the panel instead of closing the panel for a dialog. Proposed: the row stays enabled with narration stopped, and the change applies next time.'],
+ page:['Playback speed page','The same dial as the sheet, inside the panel because it was opened there. Below it is the <b>Speed button</b> group, with the corner-player switch the request asked for.'],
+ settings:['Narration settings','The plugin’s General settings already list Corner player opacity, Back and Skip, so the new switch goes next to them. It is the same switch as on the Playback speed page. Speed also joins <i>Arrange the bar’s buttons</i> for the large player bar.']
+};
+function caption(){const c=CAP[stateName];document.getElementById('caption').innerHTML='<h3>'+c[0]+'</h3><p>'+c[1]+'</p>'}
+
+/* ── Render ────────────────────────────────────────────────────── */
+function render(){
+ applyTokens();
+ const panelOpen=['audio','page','settings'].includes(stateName);
+ const cornerMode=stateName==='corner';
+ const sheetOpen=stateName==='dial'||stateName==='edit'||sheetForced;
+ document.getElementById('bar').hidden=cornerMode;document.getElementById('corner').hidden=!cornerMode;
+ renderBar();renderCorner();renderSheet(sheetOpen&&!panelOpen);renderPanel(panelOpen);
+ document.getElementById('cornerPick').hidden=!cornerMode;document.getElementById('opacityPick').hidden=!cornerMode;
+ document.getElementById('wrapPick').hidden=!(stateName==='bar'||cornerMode);
+ document.getElementById('measurePick').hidden=!(stateName==='bar'||cornerMode);
+ const pressedSet=(sel,attr,val)=>document.querySelectorAll(sel+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===String(val))));
+ pressedSet('#screenSeg','screen',screen);pressedSet('#wrapSeg','wrap',S.wrap);pressedSet('#cornerSeg','corner',S.corner?1:0);pressedSet('#opacitySeg','op',S.opacity);pressedSet('#measureSeg','measure',S.measure?1:0);
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.state===stateName)));
+ caption();requestAnimationFrame(renderMeasures);keepScroll=false;
+}
+let sheetForced=false;
+function state(n){
+ stateName=n;sheetForced=false;toast='';S.edit=false;S.added=null;S.pending=false;clearTimeout(pendingTimer);
+ if(n==='bar'||n==='corner'){S.speed=1.1;S.quick=DEFAULT_QUICK.slice()}
+ if(n==='dial'){S.speed=1.15;S.quick=DEFAULT_QUICK.slice()}
+ if(n==='edit'){S.quick=[0.8,0.9,1,1.1,1.25,1.3,1.5,2];S.speed=1.25;S.edit=true;S.added=1.25;toast='Added 1.25× · the tap order is now 1.1× → 1.25× → 1.3×'}
+ if(n==='audio')stack=['audio'];
+ if(n==='page'){stack=['audio','page'];S.speed=1.1;S.quick=DEFAULT_QUICK.slice()}
+ if(n==='settings')stack=['audio','settings'];
+ render();
+}
+
+/* ── Input: tap and hold on the speed button; press feedback elsewhere ── */
+const dev=document.getElementById('device');let holdTimer=0,held=false,pressedEl=null;
+dev.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('[data-press],[data-speed]');if(!el)return;
+ pressedEl=el;el.classList.add('pressed');held=false;
+ if(el.hasAttribute('data-speed')){holdTimer=setTimeout(()=>{held=true;el.classList.remove('pressed');sheetForced=true;toast='';if(stateName==='bar')stateName='dial';render()},550)}
+});
+const clearPress=()=>{clearTimeout(holdTimer);if(pressedEl)pressedEl.classList.remove('pressed');pressedEl=null};
+dev.addEventListener('pointerleave',clearPress);
+dev.addEventListener('contextmenu',e=>{if(e.target.closest('[data-speed]'))e.preventDefault()});
+dev.addEventListener('click',e=>{
+ const sc=e.target.closest('#scale');
+ if(sc){const r=sc.getBoundingClientRect();const vx=(e.clientX-r.left)/r.width*1000;setSpeed(LO+(vx-X0)/(X1-X0)*(HI-LO));toast='';keepScroll=true;return render()}
+ const el=e.target.closest('[data-press],[data-speed]');clearTimeout(holdTimer);if(!el)return;
+ if(el.hasAttribute('data-speed')){if(held){held=false;return}
+  setTimeout(()=>{el.classList.remove('pressed');S.speed=nextQuick();S.pending=true;clearTimeout(pendingTimer);pendingTimer=setTimeout(()=>{S.pending=false;render()},700);render()},90);return}
+ setTimeout(()=>{el.classList.remove('pressed');act(el)},120);
+});
+function act(el){
+ const a=el.dataset.act,v=parseFloat(el.dataset.val),link=el.dataset.link;
+ if(link&&PAGES[link]&&!a){stack.push(link);if(link==='page')stateName='page';if(link==='settings')stateName='settings';return render()}
+ if(!a)return;keepScroll=true;
+ switch(a){
+  case 'minus':setSpeed(S.speed-0.05);toast='';break;
+  case 'plus':setSpeed(S.speed+0.05);toast='';break;
+  case 'chip':S.speed=v;toast='';break;
+  case 'edit':S.edit=!S.edit;S.added=null;toast='';break;
+  case 'del':if(S.quick.length<=MINQ){toast='At least two quick speeds stay.';break}S.quick=S.quick.filter(q=>Math.abs(q-v)>0.001);S.added=null;toast='Removed '+fmt(v)+'.';break;
+  case 'save':if(isQuick(S.speed)||S.quick.length>=MAXQ)return;S.quick=[...S.quick,S.speed].sort((x,y)=>x-y);S.added=S.speed;toast='Added '+fmt(S.speed)+' between its neighbors. Tap order follows the list.';break;
+  case 'reset':S.quick=DEFAULT_QUICK.slice();S.added=null;toast='Quick speeds reset to the defaults.';break;
+  case 'corner':S.corner=!S.corner;break;
+  case 'closesheet':sheetForced=false;S.edit=false;S.added=null;toast='';if(stateName==='dial'||stateName==='edit')stateName='bar';keepScroll=false;break;
+  case 'play':S.playing=!S.playing;break;
+  case 'tocorner':stateName='corner';break;
+  case 'back':stack.pop();stateName=stack.at(-1)==='audio'?'audio':stack.at(-1);keepScroll=false;break;
+  case 'root':stack=['audio'];stateName='audio';keepScroll=false;break;
+  default:return;
+ }
+ render();
+}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)state(b.dataset.state)});
+document.getElementById('screenSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){screen=b.dataset.screen;keepScroll=true;render()}});
+document.getElementById('wrapSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.wrap=b.dataset.wrap;render()}});
+document.getElementById('cornerSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.corner=b.dataset.corner==='1';render()}});
+document.getElementById('opacitySeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.opacity=+b.dataset.op;render()}});
+document.getElementById('measureSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.measure=b.dataset.measure==='1';render()}});
+addEventListener('resize',()=>requestAnimationFrame(renderMeasures));
+const q=new URLSearchParams(location.hash.slice(1));if(q.get('screen'))screen=q.get('screen');state(q.get('state')||'bar');
+</script>
+</body></html>

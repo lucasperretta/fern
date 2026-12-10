@@ -19,6 +19,14 @@ local patch_dir = require("datastorage"):getDataDir() .. "/patches/"
 local Press = dofile(patch_dir .. "KoboPressFeedback.lua")
 Press.zone = "library" -- the theme's "Where colors apply"
 local StatusBar = dofile(patch_dir .. "kobo-status-bar.lua")
+-- Stock icons are flattened on white; on a colored bar that is a white box.
+-- This button keeps the glyph's alpha (setIcon re-runs init, so it stays).
+local BarIconButton = IconButton:extend{}
+function BarIconButton:init()
+    IconButton.init(self)
+    self.image.alpha = true
+    self.image:free() -- the next render keeps the alpha
+end
 local popup_loader = loadfile(patch_dir .. "kobo-status-popups.lua")
 local bottom_loader = loadfile(patch_dir .. "kobo-bottom-panel.lua")
 local BottomPanel = bottom_loader and bottom_loader()
@@ -447,7 +455,7 @@ syncPageControls = function(self, bar)
         button = function(name, callback, width)
             local height, glyph = StatusBar.height(), StatusBar.pixels(21)
             local x, y = math.floor((width - glyph) / 2), math.floor((height - glyph) / 2)
-            return Press.icon(IconButton, {
+            return Press.icon(BarIconButton, {
                 icon = root .. name, width = glyph, height = glyph,
                 padding_left = x, padding_right = width - glyph - x,
                 padding_top = y, padding_bottom = height - glyph - y,
@@ -552,6 +560,9 @@ package.loaded.kobo_reader_chrome = {
     isHome = isHome, homePath = homePath,
 }
 
+-- The stock reader menu under the Status Bar. The Fern panel
+-- (2-kobo-menu-panel.lua) opens instead whenever it can; this menu remains its
+-- fallback, the menu-search tree, and the reader menu without the panel patch.
 -- Retain the native [1] TouchMenu for remembered tabs, lookup and close handling.
 -- The Status Bar gets first refusal of gestures before the outside-close listener.
 local ReaderMenu = require("apps/reader/modules/readermenu")

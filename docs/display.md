@@ -123,7 +123,7 @@ Opening notice follow-up `6bfe12a` sizes the dialog to its localized text and ho
 
 ## 📚 Home and page controls follow-up
 
-The [Sync alignment follow-up](#-sync-icon-alignment) restored the original circular arrows. **Grid layout** provides separate **Portrait** and **Landscape** controls for rows, columns, cover spacing and rounding, side margins, and crop tolerance. Landscape appearance values inherit portrait values until overridden. Hold a physical page button to go to the first or last page, including on Home. A short press advances one page as before.
+The [Sync alignment follow-up](#-sync-icon-alignment) restored the original circular arrows. **Grid layout** provides separate **Portrait** and **Landscape** controls for rows, columns, cover spacing and rounding, side margins, and crop tolerance. Landscape appearance values inherit portrait values until overridden. Hold a physical page button to go to the first or last page, including on Home. A short press advances one page as before. While narration plays or is paused with its player in front, the audiobook plugin takes the page buttons for audio first, unless that is switched off ([Page buttons while listening](menu-redesign/audio-dialogs.md)); this patch is unchanged and still handles every other press.
 
 All nine runtime files matched via SSH on KOReader v2026.07.1. LuaJIT checks covered both grid orientations, regional clock refreshes, physical page-key event handling, two downloads, and first-open rotation. The e-ink appearance and physical key holds still need a device check.
 

@@ -1,0 +1,436 @@
+--- a/.adds/koreader/enable-wifi.sh
++++ b/.adds/koreader/enable-wifi.sh
+@@ -109,13 +109,11 @@
+         # Enable the LPBK test (this'll block for ~1.3s)
+         echo "7 9 1" >/proc/driver/wmt_dbg
+         # Finally, power on the chip
+-        if ! echo 1 >/dev/wmtWifi && [ "${monza_manual}" = true ]; then
+-            # A failed write can still be followed by interface registration.
+-            sleep 1
+-            if [ ! -d "/sys/class/net/${INTERFACE}" ]; then
+-                echo "[enable-wifi.sh] MediaTek power-on failed, retrying once" >&2
+-                echo 1 >/dev/wmtWifi
+-            fi
++        if [ "${monza_manual}" = true ]; then
++            # Checked power-on: exits 3 and records the fault when the radio needs a restart.
++            ./wmt-wifi-power.sh on || exit $?
++        else
++            echo 1 >/dev/wmtWifi
+         fi
+         ;;
+     *)
+@@ -223,13 +221,16 @@
+ # Bring the network interface up & setup WiFi
+ if [ "${monza_manual}" = true ]; then
+     attempts=0
+-    while [ ! -d "/sys/class/net/${INTERFACE}" ] && [ "${attempts}" -lt 4 ]; do
++    # Registration can lag a successful power-on, e.g. after refused suspends; wait up to 5 s.
++    while [ ! -d "/sys/class/net/${INTERFACE}" ] && [ "${attempts}" -lt 20 ]; do
+         usleep 250000
+         attempts=$((attempts + 1))
+     done
+     if [ ! -d "/sys/class/net/${INTERFACE}" ] || ! ifconfig "${INTERFACE}" up; then
+         echo "[enable-wifi.sh] MediaTek interface ${INTERFACE} did not come up" >&2
+-        exit 1
++        # Exits 3 and records the fault when an earlier power-off had failed.
++        ./wmt-wifi-power.sh unregistered
++        exit $?
+     fi
+ else
+     ifconfig "${INTERFACE}" up
+--- a/.adds/koreader/disable-wifi.sh
++++ b/.adds/koreader/disable-wifi.sh
+@@ -81,7 +81,8 @@
+         ./luajit frontend/device/kobo/ntx_io.lua 208 0
+         ;;
+     "wmt")
+-        echo 0 >/dev/wmtWifi
++        # Waits for the supplicant and checks the write; never blocks for long.
++        ./wmt-wifi-power.sh off
+         ;;
+     *)
+         if grep -q "^sdio_wifi_pwr " "/proc/modules"; then
+--- a/.adds/koreader/nickel.sh
++++ b/.adds/koreader/nickel.sh
+@@ -48,7 +48,7 @@
+ 
+ # Make sure we kill the Wi-Fi first, because nickel apparently doesn't like it if it's up... (cf. #1520)
+ if grep -q "^${WIFI_MODULE} " "/proc/modules"; then
+-    killall -q -TERM restore-wifi-async.sh enable-wifi.sh obtain-ip.sh
++    killall -q -TERM restore-wifi-async.sh enable-wifi.sh obtain-ip.sh wmt-wifi-power.sh
+ 
+     cp -a "/etc/resolv.conf" "/tmp/resolv.ko"
+     old_hash="$(md5sum "/etc/resolv.conf" | cut -f1 -d' ')"
+@@ -114,7 +114,8 @@
+             "${KOREADER_DIR}"/luajit "${KOREADER_DIR}"/frontend/device/kobo/ntx_io.lua 208 0
+             ;;
+         "wmt")
+-            echo 0 >/dev/wmtWifi
++            # Waits for the supplicant and checks the write; never blocks for long.
++            "${KOREADER_DIR}"/wmt-wifi-power.sh off
+             ;;
+         *)
+             if grep -q "^sdio_wifi_pwr " "/proc/modules"; then
+--- a/.adds/koreader/frontend/ui/network/koboquietwifi.lua
++++ b/.adds/koreader/frontend/ui/network/koboquietwifi.lua
+@@ -2,11 +2,16 @@
+ local ffiutil = require("ffi/util")
+ local Event = require("ui/event")
+ local UIManager = require("ui/uimanager")
++local lfs = require("libs/libkoreader-lfs")
+ local logger = require("logger")
+ local time = require("ui/time")
++local _ = require("gettext")
+ require("ffi/posix_h")
+ local C = ffi.C
+ local SIGKILL = 9
++-- wmt-wifi-power.sh writes this when the MediaTek Wi-Fi function stops accepting
++-- power changes. It lives on tmpfs, so a restart, the only known recovery, clears it.
++local RADIO_FAULT = "/tmp/fern-wifi-radio-fault"
+ 
+ local QuietWifi = {}
+ QuietWifi.__index = QuietWifi
+@@ -40,6 +45,36 @@
+     end
+ end
+ 
++function QuietWifi:radioFault()
++    if lfs.attributes(RADIO_FAULT, "mode") == nil then
++        return false
++    end
++    if self.manager:isWifiOn() then
++        -- The interface only registers after a successful power-on.
++        os.remove(RADIO_FAULT)
++        return false
++    end
++    return true
++end
++
++-- Say once per session (or on every explicit request) that only a restart helps.
++function QuietWifi:noticeRadioFault(always)
++    if not self:radioFault() or (self.fault_noticed and not always) then
++        return false
++    end
++    self.fault_noticed = true
++    logger.warn("Kobo Wi-Fi: the radio is not responding; a restart is needed")
++    local InfoMessage = require("ui/widget/infomessage")
++    local notice = InfoMessage:new{ text = _("Wi-Fi isn’t responding. Restart the Kobo to fix it."), timeout = 6 }
++    if always then
++        UIManager:show(notice)
++    else
++        -- A startup restore runs before the first screen is up; show it on top of that screen.
++        UIManager:scheduleIn(3, function() UIManager:show(notice) end)
++    end
++    return true
++end
++
+ function QuietWifi:cancel()
+     self.generation = self.generation + 1
+     for _, kind in ipairs{ "connection", "dns", "cleanup" } do
+@@ -168,14 +203,35 @@
+     end
+ end
+ 
+-function QuietWifi:request(callback)
++local function joinJob(job, callback, opts)
++    addCallback(job, callback)
++    -- Any ordinary caller makes the result the user's Wi-Fi (saved as on) and visible.
++    job.persist = job.persist or not opts.keep_choice
++    job.loud = job.loud or not opts.silent
++    if opts.on_failure then
++        table.insert(job.failures, opts.on_failure)
++    end
++end
++
++-- opts (all optional): keep_choice = don't save Wi-Fi as on when it connects;
++-- silent = no restart notice; timeout = seconds for a new attempt (65);
++-- on_failure = called when this attempt ends without a connection.
++function QuietWifi:request(callback, opts)
++    opts = opts or {}
+     local network = self.manager
+     if self.suspended or self.disabling or self.cleanup then
+         return false
+     end
+     if self.connection then
+-        addCallback(self.connection, callback)
++        joinJob(self.connection, callback, opts)
+         return true
++    end
++    if not network.pending_connection and self:radioFault() then
++        -- Background attempts can't fix it; an explicit Wi-Fi toggle still retries.
++        if not opts.silent then
++            self:noticeRadioFault()
++        end
++        return false
+     end
+     if network.pending_connection then
+         self.manual_callbacks = self.manual_callbacks or { callbacks = {}, seen = {} }
+@@ -189,13 +245,20 @@
+     end
+ 
+     local generation = self.generation
++    local job
+     self.confirmed_online = nil
+-    if not self:start("connection", 65, function() return self:connect() end, function(callbacks, success)
++    if not self:start("connection", opts.timeout or 65, function() return self:connect() end, function(callbacks, success)
+         network:queryNetworkState()
+         local current = success and network.is_connected and network:getCurrentNetwork(true)
+         if not current then
+             network.lease_ssid = nil
+             logger.info("Kobo Wi-Fi: background connection did not complete")
++            if job.loud then
++                self:noticeRadioFault()
++            end
++            for _, failed in ipairs(job.failures) do
++                pcall(failed)
++            end
+             -- Keep this separate from the UI thread, including on timeout.
+             local function disconnected()
+                 network.pending_connection = false
+@@ -209,15 +272,19 @@
+         end
+         network.pending_connection = false
+         network.lease_ssid = current.ssid
+-        network.wifi_was_on = true
+-        G_reader_settings:makeTrue("wifi_was_on")
++        if job.persist then
++            network.wifi_was_on = true
++            G_reader_settings:makeTrue("wifi_was_on")
++        end
+         UIManager:broadcastEvent(Event:new("NetworkConnected"))
+         self:runCallbacks(callbacks, generation)
+     end) then
+         return false
+     end
+     network.pending_connection = true
+-    addCallback(self.connection, callback)
++    job = self.connection
++    job.failures = {}
++    joinJob(job, callback, opts)
+     UIManager:broadcastEvent(Event:new("NetworkConnecting"))
+     return self.connection ~= nil
+ end
+@@ -229,11 +296,52 @@
+     end
+ end
+ 
++-- For background work such as a sync when the device locks: connect quietly for at
++-- most `seconds`, without saving Wi-Fi as on, touching the user's Off choice or showing
++-- anything. Calls on_done(true) once connected, or on_done(false, reason) with reason
++-- "radio_fault", "failed", "timeout" or "unavailable" (suspended, Off in progress, or a
++-- picker open). Turn Wi-Fi off afterwards with NetworkMgr:disableWifi() (not interactive):
++-- it cancels and reaps this attempt first, then powers off through wmt-wifi-power.sh.
++function QuietWifi:connectFor(seconds, on_done)
++    local network = self.manager
++    if not self.connection and not network.pending_connection and network:isConnected() then
++        on_done(true)
++        return
++    end
++    if self:radioFault() then
++        on_done(false, "radio_fault")
++        return
++    end
++    local finished, timer = false, nil
++    local function finish(ok, reason)
++        if finished then return end
++        finished = true
++        UIManager:unschedule(timer)
++        on_done(ok, reason)
++    end
++    timer = function() finish(false, "timeout") end
++    local started = self:request(function() finish(true) end, {
++        keep_choice = true, silent = true, timeout = seconds,
++        on_failure = function() finish(false, self:radioFault() and "radio_fault" or "failed") end,
++    })
++    if not started then
++        finish(false, "unavailable")
++        return
++    end
++    UIManager:scheduleIn(seconds, timer)
++end
++
+ function QuietWifi:whenOnline(callback)
+     local network = self.manager
+     if self.suspended or self.disabling or self.cleanup then
+         return true
+     end
++    if not (self.connection or network.pending_connection or network:isConnected()) and self:radioFault() then
++        -- Let the action run now and fail with its own error, instead of waiting for a
++        -- connection that can't come until a restart.
++        self:noticeRadioFault()
++        return false
++    end
+     if self.confirmed_online and network:isConnected() then
+         return false
+     end
+--- a/.adds/koreader/frontend/ui/network/manager.lua
++++ b/.adds/koreader/frontend/ui/network/manager.lua
+@@ -48,8 +48,11 @@
+     -- Cancel any pending connectivity check, because it wouldn't achieve anything
+     self:unscheduleConnectivityCheck()
+ 
+-    self.wifi_was_on = false
+-    G_reader_settings:makeFalse("wifi_was_on")
++    -- A radio that needs a restart is not the user turning Wi-Fi off: keep their choice.
++    if not (self.quietWifi and self.quietWifi:radioFault()) then
++        self.wifi_was_on = false
++        G_reader_settings:makeFalse("wifi_was_on")
++    end
+     -- The connection never completed, so any DHCP lease we may have had is no longer valid.
+     self.lease_ssid = nil
+     -- Murder Wi-Fi and the async script (if any) first...
+@@ -393,10 +396,23 @@
+     -- more information. They also check whether <http://www.msftncsi.com/ncsi.txt>
+     -- returns `Microsoft NCSI`.
+     return socket.dns.toip("dns.msftncsi.com") ~= nil
++end
++
++-- Fern's launcher (nickelmenu/wifi.py --keep-off) leaves Nickel's Wi-Fi off only when
++-- this is set. Only explicit user toggles change it: never failures or background work.
++function NetworkMgr:setWifiTurnedOffByUser(off)
++    if off then
++        G_reader_settings:makeTrue("fern_wifi_user_off")
++    else
++        G_reader_settings:delSetting("fern_wifi_user_off")
++    end
+ end
+ 
+ -- Wrappers around turnOnWifi & turnOffWifi with proper Event signaling
+ function NetworkMgr:enableWifi(wifi_cb, interactive)
++    if interactive then
++        self:setWifiTurnedOffByUser(false)
++    end
+     if self.quietWifi and (self.quietWifi.connection or self.quietWifi.cleanup) then
+         local long_press = self.wifi_toggle_long_press
+         self:disableWifi()
+@@ -420,6 +436,9 @@
+     -- If turnOnWifi failed, abort early
+     if status == false then
+         logger.warn("NetworkMgr:enableWifi: Connection failed!")
++        if interactive and self.quietWifi then
++            self.quietWifi:noticeRadioFault(true)
++        end
+         self:_abortWifiConnection()
+         return false
+     elseif status == EBUSY then
+@@ -481,6 +500,7 @@
+     if interactive then
+         self.wifi_was_on = false
+         G_reader_settings:makeFalse("wifi_was_on")
++        self:setWifiTurnedOffByUser(true)
+     end
+ end
+ 
+--- /dev/null
++++ b/.adds/koreader/wmt-wifi-power.sh
+@@ -0,0 +1,110 @@
++#!/bin/sh
++# Switch the MediaTek (wlan_drv_gen4m) Wi-Fi function on or off through /dev/wmtWifi,
++# checking each write. Used by enable-wifi.sh --monza-manual, disable-wifi.sh and nickel.sh.
++#
++# Usage: wmt-wifi-power.sh on|off|unregistered
++#   on            power on; exit 0, or 3 when the radio needs a restart
++#   off           power off; exit 0, or 2 when it failed twice (recorded in OFF_FAILED)
++#   unregistered  power-on reported success but the interface never appeared:
++#                 exit 3 (fault recorded) after a failed power-off, else 1
++#
++# In the WMT driver (wmt_cdev_wifi.c, WIFI_write), a failed function-off leaves
++# Wi-Fi counted as on, and a later "1" then returns success without powering
++# anything. Once a real power-on fails with EIO, every later one fails until the
++# Kobo restarts; no userspace reset is safe while Bluetooth shares the chip
++# (docs/wifi-radio.md). Every wait and retry here is bounded, so exit and suspend
++# can't hang on it. Both markers live on tmpfs, so a restart clears them.
++
++INTERFACE="${INTERFACE:-wlan0}"
++RADIO_FAULT="/tmp/fern-wifi-radio-fault"
++OFF_FAILED="/tmp/fern-wifi-off-failed"
++
++wmt_write() {
++    echo "${1}" >/dev/wmtWifi
++}
++
++interface_present() {
++    [ -d "/sys/class/net/${INTERFACE}" ]
++}
++
++radio_fault() {
++    echo "[wmt-wifi-power.sh] ${1}; Wi-Fi needs a restart of the Kobo" >&2
++    : >"${RADIO_FAULT}"
++    exit 3
++}
++
++powered_on() {
++    rm -f "${RADIO_FAULT}"
++    exit 0
++}
++
++power_on() {
++    if [ -e "${OFF_FAILED}" ]; then
++        # The driver still counts Wi-Fi as on, so "1" alone would be a no-op.
++        # "0" repeats the function-off; only then is "1" a real power-on.
++        if ! wmt_write 0; then
++            radio_fault "MediaTek power-off still fails"
++        fi
++        rm -f "${OFF_FAILED}"
++    fi
++    if wmt_write 1; then
++        powered_on
++    fi
++    # A failed write can still be followed by interface registration.
++    sleep 1
++    if interface_present; then
++        powered_on
++    fi
++    echo "[wmt-wifi-power.sh] MediaTek power-on failed, retrying once" >&2
++    if wmt_write 1; then
++        powered_on
++    fi
++    sleep 1
++    if interface_present; then
++        powered_on
++    fi
++    radio_fault "MediaTek power-on failed twice"
++}
++
++power_off() {
++    # wpa_cli terminate returns before the supplicant has torn down its nl80211
++    # state. Let it finish (at most 3 s) so the function isn't pulled from under it.
++    waited=0
++    while pkill -0 wpa_supplicant && [ "${waited}" -lt 12 ]; do
++        usleep 250000
++        waited=$((waited + 1))
++    done
++    if wmt_write 0; then
++        rm -f "${OFF_FAILED}"
++        exit 0
++    fi
++    # EIO here means WMT's function-off failed and the driver still counts Wi-Fi as
++    # on, so a second write is a real second attempt. One delayed retry, no more.
++    echo "[wmt-wifi-power.sh] MediaTek power-off failed, retrying once" >&2
++    sleep 1
++    if wmt_write 0; then
++        rm -f "${OFF_FAILED}"
++        exit 0
++    fi
++    # The next power-on repeats the off first (see power_on).
++    echo "[wmt-wifi-power.sh] MediaTek power-off failed twice" >&2
++    : >"${OFF_FAILED}"
++    exit 2
++}
++
++unregistered() {
++    if [ -e "${OFF_FAILED}" ]; then
++        radio_fault "MediaTek power-off had failed and ${INTERFACE} never registered"
++    fi
++    exit 1
++}
++
++case "${1}" in
++    on) power_on ;;
++    off) power_off ;;
++    unregistered) unregistered ;;
++    *)
++        echo "usage: ${0} on|off|unregistered" >&2
++        exit 1
++        ;;
++esac

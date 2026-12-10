@@ -30,7 +30,6 @@ import os
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
-import secrets
 import shlex
 import shutil
 import stat
@@ -48,6 +47,7 @@ CLUSTER = 128 * 1024          # conservative FAT32/exFAT allocation unit
 FREE_MARGIN = 4 * 1024 * 1024
 BATCH_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
+FSCK_NAME = re.compile(r"^FSCK\d{4}\.(?:\d{3}|REN)$", re.IGNORECASE)  # names dosfsck gives renamed entries
 GIT_REV = PurePosixPath(".adds/koreader/git-rev")
 KOBO_VERSION = PurePosixPath(".kobo/version")
 
@@ -966,23 +966,29 @@ def verify_saved(batch_dir):
 # --------------------------------------------------------------------------- writing
 
 def put_file(path, data, mode, times=None):
-    """Write via a same-directory temporary file and an atomic rename."""
-    temp = path.with_name(TEMP_PREFIX + secrets.token_hex(6))
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    """Write data to path, keeping an existing directory entry.
+
+    An existing regular file is overwritten in place. A missing one is created under its final
+    name. Neither case uses a temporary file or a rename, because every new FAT directory entry
+    needs an 8.3 alias. macOS's msdos driver can give a new entry an alias that another entry in
+    the same directory already has, and macOS does not notice the duplicate. The Kobo's fsck does:
+    it renames one of the two to FSCK0000.NNN and drops its long name, so the file disappears
+    under its real name. Keeping the existing entry means a replaced file gets no new alias.
+    A write that stops partway leaves a torn file; preimages, readback and rollback cover that."""
     try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            full_fsync(stream.fileno())
-        if stat.S_IMODE(os.lstat(temp).st_mode) != mode:
-            os.chmod(temp, mode)  # on FAT a chmod can leave a ._ entry, so only when needed
-        os.replace(temp, path)
-    except BaseException:
-        try:
-            os.unlink(temp)
-        except FileNotFoundError:
-            pass
-        raise
+        info = os.lstat(path)
+    except FileNotFoundError:
+        info = None
+    if info is None:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    else:
+        require(stat.S_ISREG(info.st_mode), f"Refusing to overwrite non-file {path}")
+        fd = os.open(path, os.O_WRONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(data)
+        stream.truncate(len(data))
+        stream.flush()
+        full_fsync(stream.fileno())
     if stat.S_IMODE(os.lstat(path).st_mode) != mode:
         os.chmod(path, mode)
     if times is not None:
@@ -1251,7 +1257,12 @@ def compare_installed(volume, batch_dir, accept_identity_change=False):
         state = file_state(volume, PurePosixPath(rel))
         label = "verify-only " if only_check else ""
         if state["state"] != "file":
-            payload.append(f"{label}{rel}: missing, expected sha256 {want['sha256']}")
+            line = f"{label}{rel}: missing, expected sha256 {want['sha256']}"
+            renamed = fsck_copies(volume, PurePosixPath(rel).parent, want["sha256"])
+            if renamed:
+                line += (f"; the same bytes are in {', '.join(renamed)}, so the Kobo's fsck probably renamed it "
+                         "(duplicate 8.3 short name on the FAT volume)")
+            payload.append(line)
             continue
         if state["sha256"] != want["sha256"]:
             payload.append(f"{label}{rel}: sha256 {state['sha256']}, expected {want['sha256']}")
@@ -1273,6 +1284,24 @@ def compare_installed(volume, batch_dir, accept_identity_change=False):
     return dict(files=rows, verify_only=verified, payload_problems=payload, sidecar_drift=drift,
                 appledouble=sorted(preimage["appledouble"]), created_dirs=preimage["absent_dirs"],
                 identity_change=change)
+
+
+def fsck_copies(volume, rel_dir, sha256):
+    """Entries in rel_dir named like dosfsck's renames (FSCK0000.000) that hold the given bytes.
+
+    When two entries in a FAT directory share an 8.3 alias, the Kobo's fsck renames one of them
+    this way and drops its long name."""
+    folder = volume / rel_dir
+    try:
+        names = sorted(os.listdir(folder))
+    except FileNotFoundError:
+        return []
+    out = []
+    for name in names:
+        path = folder / name
+        if FSCK_NAME.match(name) and stat.S_ISREG(os.lstat(path).st_mode) and digest(path.read_bytes()) == sha256:
+            out.append(str(rel_dir / name))
+    return out
 
 
 def verify_installed(volume, batch_dir, accept_identity_change=False, strict_sidecars=True):

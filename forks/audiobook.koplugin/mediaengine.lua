@@ -3196,6 +3196,26 @@ end
 -- ---------------------------------------------------------------------------
 
 function MediaEngine:pause()
+    -- Pause inside a seek-by-restart gap (skip, volume or speed change): no
+    -- stream runs yet, but the scheduled restart would start audio under a
+    -- paused UI. Cancel it and hold its target the way a paused seek does,
+    -- so Play starts there (resume() restarts a killed stream).
+    local pending = self._pending_restart
+    if not self.is_playing and pending and pending.gen == self.play_generation then
+        self._pending_restart = nil
+        self:_nextGeneration() -- the scheduled restart sees a new generation
+        self.is_playing, self.is_paused = true, true
+        self._seek_offset, self._paused_position = pending.target, pending.target
+        self._on_complete, self._on_fail = pending.on_complete, pending.on_fail
+        self._play_start_time = UIManager:getTime()
+        self._pause_start_time = self._play_start_time
+        self._total_pause_ms = 0
+        -- (Kindle A2DP: the seek's "seek-bridge" keepalive keeps running, as
+        -- its pause keepalive would; its resume branch restarts at the mark.)
+        if pending.released then self._pulse_seek_paused = true end
+        logger.warn("MediaEngine: paused during a seek restart, holding", pending.target)
+        return
+    end
     if not self.is_playing or self.is_paused then return end
     -- Snapshot while the pipeline is still live.  Reading the position after
     -- is_paused is set hits the "hold the saved pause mark" path in
@@ -3644,7 +3664,9 @@ end
 -- Seeking
 -- ---------------------------------------------------------------------------
 
-function MediaEngine:seek(seconds, mode)
+-- force: restart even at the current position (a speed change must reach the
+-- decoder; see setSpeed).
+function MediaEngine:seek(seconds, mode, force)
     mode = mode or "absolute"
 
     -- Non-seekable backends
@@ -3657,6 +3679,16 @@ function MediaEngine:seek(seconds, mode)
     -- paused after a seek.  is_playing stays true when paused; is_paused is
     -- the real indicator.
     local was_playing = self.is_playing and not self.is_paused
+    -- Inside a seek-by-restart gap (skip, volume or speed change) nothing
+    -- runs, but the listener is playing: a pause there cancels the restart
+    -- (see pause()), so a live pending restart means "playing". Replace it
+    -- with one at the new target; staying paused here left narration silent
+    -- under a playing UI.
+    local gap = self._pending_restart
+    if not (gap and not self.is_playing and gap.gen == self.play_generation) then
+        gap = nil
+    end
+    if gap then was_playing = true end
 
     if self.backend == self.BACKENDS.ANDROID then
         local target = seconds
@@ -3776,7 +3808,8 @@ function MediaEngine:seek(seconds, mode)
                     just_started = true
                 end
             end
-            if was_playing and (near_current or (near_start and just_started)) then
+            -- In a restart gap nothing runs to keep: always take the new target.
+            if was_playing and not force and not gap and (near_current or (near_start and just_started)) then
                 logger.warn("MediaEngine: skip no-op seek-by-restart",
                     "req=", seconds, "target=", target,
                     "current=", current, "seek_offset=", started_at)
@@ -3834,9 +3867,18 @@ function MediaEngine:seek(seconds, mode)
             "current=", self:getPosition(), "target=", target,
             "was_playing=", was_playing, "backend=", self.backend)
         -- Preserve callbacks before stop() nils them.
-        local saved_on_complete = self._on_complete
-        local saved_on_fail = self._on_fail
-        local paused_pulse = not was_playing and (self._pulse_clock or self._pulse_seek_paused)
+        -- (In a restart gap the earlier stop() already did: take the pending
+        -- restart's.)
+        local saved_on_complete = gap and gap.on_complete or self._on_complete
+        local saved_on_fail = gap and gap.on_fail or self._on_fail
+        -- A paused seek kills the stream, so Play must start a new one at the
+        -- mark: resume() does that for a released stream (_pulse_seek_paused,
+        -- also used by MediaSync's start_paused on every output). The
+        -- ffmpeg-pipe outputs without PulseAudio need it too: resume() had no
+        -- other way to restart them, so Play after a paused skip or speed
+        -- change was silent there.
+        local paused_pulse = not was_playing and (self._pulse_clock or self._pulse_seek_paused
+            or self.backend == self.BACKENDS.FFMPEG_PIPE)
         self._seek_offset = target
         self._play_start_time = UIManager:getTime()
         self._total_pause_ms = 0
@@ -3860,6 +3902,11 @@ function MediaEngine:seek(seconds, mode)
         -- Only restart playback if we were actually playing before the seek.
         -- When paused, restore the paused state so resume() can restart us.
         if was_playing then
+            -- pause() during the gap holds this target instead (see pause()).
+            self._pending_restart = {gen = restart_gen, target = target,
+                on_complete = saved_on_complete, on_fail = saved_on_fail,
+                -- Released the way a paused seek does (see paused_pulse above).
+                released = self.backend == self.BACKENDS.FFMPEG_PIPE}
             UIManager:scheduleIn(0.5, function()
                 if self.play_generation ~= restart_gen then
                     logger.dbg("MediaEngine: seek restart cancelled (generation changed)")
@@ -3975,6 +4022,13 @@ function MediaEngine:getPosition()
     if not self.is_playing then
         -- Hold the paused/seek target so the UI doesn't flicker back to zero.
         local held = tonumber(self._paused_position) or tonumber(self._seek_offset) or 0
+        -- Inside a seek-restart gap the target is where the listener will
+        -- continue; report it the way the restarted stream will (see the
+        -- lead-in floor below), since callers subtract position_latency_s.
+        local pending = self._pending_restart
+        if pending and pending.gen == self.play_generation then
+            held = pending.target + (self.position_latency_s or 0)
+        end
         return math.max(0, held)
     end
 
@@ -4093,6 +4147,13 @@ function MediaEngine:getPosition()
         if ok and elapsed_ms then
             local speed = self._playback_speed or 1.0
             local pos = math.max(0, elapsed_ms / 1000) * speed + (self._seek_offset or 0)
+            -- Callers subtract position_latency_s for what is heard, but a
+            -- fresh stream is heard from _seek_offset after its lead-in: the
+            -- first position_latency_s of content is still in flight. Without
+            -- this floor, every restart (seek, volume, speed) showed the
+            -- sentence that long before the restart point, and a second
+            -- restart in that window replayed it. No-op when the latency is 0.
+            pos = math.max(pos, (self._seek_offset or 0) + (self.position_latency_s or 0))
             pos = math.min(pos, self.current_duration or pos)
             logger.dbg("MediaEngine: getPosition elapsed=", elapsed_ms, "offset=", self._seek_offset,
                 "speed=", speed, "pos=", pos)
@@ -4144,11 +4205,20 @@ end
 -- Playback speed (mpv / mplayer / Android; pipeline backends restart)
 -- ---------------------------------------------------------------------------
 
-function MediaEngine:setSpeed(speed)
+--- @param no_flush boolean|nil  save the speed without writing the settings
+---   file now (the caller flushes once the changes settle)
+function MediaEngine:setSpeed(speed, no_flush)
     speed = tonumber(speed) or 1.0
     if speed < 0.5 then speed = 0.5 end
     if speed > 3.0 then speed = 3.0 end
     local old_speed = self._playback_speed or 1.0
+    -- Read the restart position at the OLD speed: the elapsed-time clock
+    -- scales all of its elapsed time by _playback_speed, so reading it after
+    -- the change jumped the restart by elapsed x (new - old).
+    local old_pos = 0
+    if self.is_playing then
+        pcall(function() old_pos = self:getPosition() or 0 end)
+    end
     self._playback_speed = speed
 
     -- Persist so it survives restarts and applies to the next book.  The
@@ -4156,7 +4226,7 @@ function MediaEngine:setSpeed(speed)
     -- so they never hit disk.
     if self.plugin and self.plugin.setSetting
             and math.abs(speed - old_speed) >= 0.01 then
-        self.plugin:setSetting("playback_speed", speed)
+        self.plugin:setSetting("playback_speed", speed, no_flush)
     end
 
     if self.backend == self.BACKENDS.ANDROID then
@@ -4192,15 +4262,22 @@ function MediaEngine:setSpeed(speed)
         -- pipelines support speed only via the atempo filter baked into the
         -- decode command, so restart to apply a change.  Mirror setVolume:
         -- restart at the AUDIBLE position (the decode position leads the
-        -- listener by position_latency_s) and skip while paused (the resume
-        -- spawn already carries the new speed).  Raw-WAV Kindle playback has
-        -- no filter stage, so there is nothing to restart for.
+        -- listener by position_latency_s).  Raw-WAV Kindle playback has no
+        -- filter stage, so there is nothing to restart for.
+        -- While paused, the paused stream still carries the old speed (Play
+        -- only continues it), so release it the way a paused skip does: the
+        -- seek below stays paused and Play restarts at the mark, new speed.
+        -- While playing, force the restart: the position barely moves, so
+        -- the no-op guard in seek() would otherwise drop it (PulseAudio,
+        -- where position_latency_s is 0, never heard the change).
         if math.abs(speed - old_speed) >= 0.01 and self._speed_via_atempo ~= false then
-            if self.is_paused then return end
-            local pos = (self:getPosition() or 0) - (self.position_latency_s or 0)
+            -- A held pause mark is already where to continue; only a live
+            -- (playing or SIGSTOPped) stream's clock leads the listener.
+            local held = self.is_paused and self._paused_position ~= nil
+            local pos = old_pos - (held and 0 or (self.position_latency_s or 0))
             logger.warn("MediaEngine: restarting pipeline for speed change",
-                old_speed, "->", speed, "at pos", pos)
-            self:seek(math.max(0, pos), "absolute")
+                old_speed, "->", speed, "at pos", pos, "paused=", self.is_paused)
+            self:seek(math.max(0, pos), "absolute", true)
         end
     end
     -- aplay / wav-play / Kindle LIPC do not support speed control
@@ -4263,10 +4340,12 @@ function MediaEngine:setVolume(pct)
         -- getPosition() is the producer/decode position, which leads the
         -- listener by position_latency_s, so seeking to the raw value would
         -- skip the audio still in flight (~2.7 s jump forward every change).
-        if not self.is_paused then
-            local pos = (self:getPosition() or 0) - (self.position_latency_s or 0)
-            self:seek(math.max(0, pos), "absolute")
-        end
+        -- As in setSpeed: force the restart (on PulseAudio the position barely
+        -- moves, so seek()'s no-op guard dropped it), and while paused release
+        -- the paused stream so Play continues at the new volume.
+        local held = self.is_paused and self._paused_position ~= nil
+        local pos = (self:getPosition() or 0) - (held and 0 or (self.position_latency_s or 0))
+        self:seek(math.max(0, pos), "absolute", true)
     end
 end
 

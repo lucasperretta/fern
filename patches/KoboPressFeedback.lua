@@ -4,7 +4,7 @@ local UIManager = require("ui/uimanager")
 local Device = require("device")
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
-local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboTheme.lua")
+local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 
 -- Each consumer loads its own copy and names its zone (panel, sheet, popup,
 -- status or library). The theme decides per zone between the palette tint and

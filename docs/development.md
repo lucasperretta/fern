@@ -60,7 +60,7 @@ Conventions that keep them safe:
 - **Fail closed.** A patch checks that the KOReader code it hooks still looks as expected. If not, it leaves stock behavior in place and logs why. It must never leave the user without a working menu.
 - **Call the native action.** A panel row or a sheet row runs KOReader's own callback for that item. Fern rearranges the interface; it does not reimplement settings.
 - **No setting left behind.** `patches/kobo-menu-plan.lua` maps every KOReader menu id to a place in the panel. It is generated; the coverage tests fail when an id has no place.
-- **Shared modules.** `KoboMenuPanel.lua`, `KoboActionSheet.lua`, `KoboPopup.lua`, `KoboTheme.lua`, `KoboPressFeedback.lua` and `KoboBatteryIcon.lua` are loaded by the numbered patches. They are not patches themselves.
+- **Shared modules.** `KoboMenuPanel.lua`, `KoboActionSheet.lua`, `KoboPopup.lua`, `KoboTheme.lua` (loaded through `KoboThemeLoad.lua`, which falls back to the default look), `KoboPressFeedback.lua` and `KoboBatteryIcon.lua` are loaded by the numbered patches. They are not patches themselves.
 - **Colors come from the theme.** Nothing draws a literal color; ask `KoboTheme`.
 - **Pinned to a release.** Source patches (`*.patch`) apply to KOReader v2026.07.1 and to the audiobook plugin v0.6.20, exactly. Moving to a new release means re-checking each one.
 

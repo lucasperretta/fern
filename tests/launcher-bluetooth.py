@@ -98,9 +98,13 @@ class PowerTest(unittest.TestCase):
     def test_native_action_and_launch_anyway(self):
         native, *wifi, launch = (ROOT/"koreader").read_text().splitlines()
         self.assertEqual(native.split(":")[-2:],["nickel_bluetooth","enable"])
-        # Native Wi-Fi is requested after Bluetooth and before the helper chain.
+        # Native Wi-Fi is requested after Bluetooth and before the helper chain, unless
+        # Fern's Wi-Fi switch is off or the radio needs a restart (tests/wifi-radio.py).
         self.assertEqual([line.strip() for line in wifi],
-                         ["chain_always:nickel_wifi:enable", "chain_always:nickel_wifi:autoconnect_silent"])
+                         ["chain_always:cmd_output:3000:quiet:/usr/bin/python3 -I "
+                          "/mnt/onboard/.adds/kobo-launch/wifi.py --keep-off",
+                          "chain_success:skip:2",
+                          "chain_always:nickel_wifi:enable", "chain_always:nickel_wifi:autoconnect_silent"])
         prefix, cmd = launch.strip().split("quiet:",1)
         self.assertEqual(prefix, "chain_always:cmd_spawn:")
         with tempfile.TemporaryDirectory() as tmp:

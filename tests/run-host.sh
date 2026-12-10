@@ -212,6 +212,44 @@ else
         "$LOGS/storyteller-book-sync.patch.log"
 fi
 
+known storyteller-suspend-sync.lua
+# Print only the named files' sections of a unified diff (hunk-aware: a removed Lua
+# comment line also starts with "--- ").
+patch_files() { # patch file...
+    awk -v want=" ${*:2} " '
+        left > 0 || right > 0 {
+            c = substr($0, 1, 1)
+            if (c != "+" && c != "\\") left--
+            if (c != "-" && c != "\\") right--
+            if (keep) print
+            next
+        }
+        /^--- / { from = $0; next }
+        /^\+\+\+ / {
+            name = $2; sub(/^b\//, "", name)
+            keep = index(want, " " name " ") > 0
+            if (keep) { print from; print }
+            next
+        }
+        /^@@ / {
+            split($2, a, ","); split($3, b, ",")
+            left = (2 in a) ? a[2] : 1; right = (2 in b) ? b[2] : 1
+            if (keep) print
+        }' "$1"
+}
+# The three Storyteller Sync patches build these plugin files; main.lua needs the pinned archive.
+sleep_sync=$(newdir)
+if (for patch in storyteller-book-sync storyteller-keep-kobo-responsive-v2 storyteller-suspend-sync; do
+        patch_files "patches/$patch.patch" StorytellerBookSync.lua StorytellerBookmarkJob.lua \
+            StorytellerSuspendSync.lua | (cd "$sleep_sync" && patch -s -F0 -p1) || exit 1
+    done) >"$LOGS/storyteller-suspend-sync.patch.log" 2>&1; then
+    need_stock storyteller-suspend-sync &&
+        lua storyteller-suspend-sync tests/storyteller-suspend-sync.lua "$sleep_sync" "$STOCK" "$(newdir)"
+else
+    run storyteller-suspend-sync sh -c 'echo "could not build the Storyteller Sync files:"; cat "$1"; exit 1' sh \
+        "$LOGS/storyteller-suspend-sync.patch.log"
+fi
+
 known storyteller-first-rotation.lua
 lua storyteller-first-rotation tests/storyteller-first-rotation.lua patches/2-storyteller-first-rotation.lua
 

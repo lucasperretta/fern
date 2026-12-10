@@ -84,7 +84,7 @@ local radios = { start_with = { "File browser", "History", "Favorites" },
     change_font = { "Bookerly", "Noto Serif", "Noto Sans" },
     units = { "Metric", "Imperial" } }
 local disabled = { network_info = true, file_search_results = true }
-local function fakeTree(exit_cb)
+local function fakeTree(host, exit_cb)
     local ids = {}
     for id in pairs(labels) do ids[#ids + 1] = id end
     table.sort(ids)
@@ -107,6 +107,35 @@ local function fakeTree(exit_cb)
         if disabled[id] then item.enabled_func = function() return false end end
         tab[#tab + 1] = item
     end
+    -- Stock containers (document, device, screen, ...) hold their children as
+    -- in the host's stock order on the device: the panel hides a container
+    -- whose children all have a place elsewhere, so flat leaves showed rows
+    -- the device never shows. Ids the plan excludes stay out of them.
+    local by_id, nested, excluded = {}, {}, {}
+    for _, item in ipairs(tab) do by_id[item.id] = item end
+    for _, id in ipairs(Kobo.plan[host].excluded) do excluded[id] = true end
+    do
+        local order = require("ui/elements/" .. (host == "home" and "filemanager" or "reader") .. "_menu_order")
+        local tabs = {}
+        for _, id in ipairs(order["KOMenu:menu_buttons"] or {}) do tabs[id] = true end
+        for parent_id, children in pairs(order) do
+            local parent = by_id[parent_id]
+            if parent and not tabs[parent_id] and not radios[parent_id] then
+                for _, id in ipairs(children) do
+                    local child = by_id[id]
+                    if child and child ~= parent and not nested[id] and not excluded[id] then
+                        parent.sub_item_table = parent.sub_item_table or {}
+                        table.insert(parent.sub_item_table, child)
+                        parent.callback, parent.checked_func = nil, nil
+                        nested[id] = true
+                    end
+                end
+            end
+        end
+    end
+    local top = {}
+    for _, item in ipairs(tab) do if not nested[item.id] then top[#top + 1] = item end end
+    tab = top
     tab[#tab + 1] = { id = "exit", text = "Exit", callback = exit_cb or function() end }
     tab[#tab + 1] = { id = "hello_plugin", text = "Unfamiliar plugin action", callback = function() end }
     return { tab }
@@ -155,7 +184,7 @@ local function renderScene(name, host, ui, tabs_fn, tab_index, path, opts)
     else screen.dpi, screen.dpi_override = 300, nil end
     screen.bb:setInverse(0)
     local holder = {}
-    local tabs, exit_item = Kobo.build(host, ui, fakeTree(), { tabs = tabs_fn,
+    local tabs, exit_item = Kobo.build(host, ui, fakeTree(host), { tabs = tabs_fn,
         panel_ref = function() return holder.panel end })
     local panel = Kobo.Panel:new{ host = host, ui = ui, top = 129, tab_item_table = tabs, exit_item = exit_item,
         last_index = tab_index, not_shown = true }
@@ -226,7 +255,7 @@ local function pressScene(name, host, ui, tab_index, opts)
     screen.bb:setInverse(0)
     assert(api, "kobo_menu_panel.show is not published")
     ui._kobo_panel = nil
-    api.show(host, ui, { tab_item_table = fakeTree() })
+    api.show(host, ui, { tab_item_table = fakeTree(host) })
     local panel = ui._kobo_panel
     assert(panel and UIManager:isWidgetShown(panel.show_parent), "panel container not shown")
     current.panel = panel
@@ -319,8 +348,9 @@ local CreOptions = require("ui/data/creoptions")
 local function narration(state)
     return {
         _init_ok = true, _hasMediaOverlays = function() return true end,
-        media_sync = { state = state, playback_bar = { chapter_title = "Chapter 8", playback_speed = 1.0,
-            _speedText = function() return "1×" end } },
+        media_sync = { state = state, setSpeed = function() end,
+            playback_bar = { chapter_title = "Chapter 8", playback_speed = 1.0,
+                _speedText = function() return "1×" end, requestSpeed = function() end } },
         getSleepTimerRemaining = function() return 0 end,
     }
 end

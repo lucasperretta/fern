@@ -170,6 +170,9 @@ function Audiobook:init()
         MenuBuilder = try_dofile(_utils_dir .. "menubuilder.lua")
         Utils = try_dofile(_utils_dir .. "utils.lua")
         SessionRecorder = try_dofile(_utils_dir .. "sessionrecorder.lua")
+        -- Page buttons control narration audio while the player is in front.
+        local PageButtons = try_dofile(_utils_dir .. "pagebuttons.lua")
+        if PageButtons then pcall(PageButtons.install) end
         -- Persistent debug ring for Android/Boox (included in bug reports).
         local DebugLog = try_dofile(_utils_dir .. "debuglog.lua")
         if DebugLog and DebugLog.init then
@@ -615,6 +618,34 @@ function Audiobook:_showInitError()
     })
 end
 
+--- Corner player: Speed button. The one handler for this switch, here in
+--- General settings and on the panel's Playback speed page: saves the
+--- setting and lays an open corner player out again at once.
+-- speedprefs.lua, loaded once: the menu asks on every repaint.
+local speed_prefs
+local function speedPrefs()
+    if speed_prefs == nil then
+        local ok, module = pcall(dofile, PLUGIN_PATH .. "speedprefs.lua")
+        if not (ok and type(module) == "table") then logger.warn("Audiobook: speedprefs failed:", module) end
+        speed_prefs = ok and type(module) == "table" and module or false
+    end
+    return speed_prefs or nil
+end
+
+function Audiobook:isCornerSpeedShown()
+    local SpeedPrefs = speedPrefs()
+    if not SpeedPrefs then return true end
+    return SpeedPrefs.cornerShown(self)
+end
+
+function Audiobook:setCornerSpeedShown(shown)
+    local SpeedPrefs = speedPrefs()
+    if not SpeedPrefs then return end
+    SpeedPrefs.setCornerShown(self, shown)
+    local bar = self.media_sync and self.media_sync.playback_bar
+    if bar and bar.refreshCornerSpeed then pcall(bar.refreshCornerSpeed, bar) end
+end
+
 local function cornerSkipMenu(plugin, title, direction)
     local key = "corner_skip_" .. direction
     return {
@@ -1027,24 +1058,23 @@ function Audiobook:addToMainMenu(menu_items)
                         end,
                     },
                     {
+                        -- Same setting as the Fern panel's Audio › Surrounding text
+                        -- (focusdim.lua: shown as visibility, stored as dim).
                         text_func = function()
-                            return T(_("Dim text outside narrated sentence: %1%"), self:getSetting("aligned_focus_dim", 0))
+                            local FocusDim = dofile(PLUGIN_PATH .. "focusdim.lua")
+                            return T(_("Surrounding text: %1"), FocusDim.label(self))
                         end,
                         callback = function()
+                            local FocusDim = dofile(PLUGIN_PATH .. "focusdim.lua")
                             local SpinWidget = require("ui/widget/spinwidget")
                             UIManager:show(SpinWidget:new{
-                                title_text = _("Dim text outside narrated sentence"),
-                                info_text = _("For aligned EPUB narration. Zero uses the usual highlight style."),
-                                value = self:getSetting("aligned_focus_dim", 0),
+                                title_text = _("Surrounding text"),
+                                info_text = _("How visible the text around the narrated sentence is while listening. 100% keeps normal text."),
+                                value = FocusDim.visible(self),
                                 value_min = 0, value_max = 100, value_step = 5, value_hold_step = 10,
                                 unit = "%", ok_text = _("Set"),
                                 callback = function(spin)
-                                    self:setSetting("aligned_focus_dim", spin.value)
-                                    local hm = self.highlight_manager
-                                    if hm and hm._aligned_sentence then
-                                        local cue = hm._aligned_sentence
-                                        hm:highlightSentence(cue, {sentences = {cue}})
-                                    end
+                                    FocusDim.setVisible(self, spin.value)
                                 end,
                             })
                         end,
@@ -1087,6 +1117,21 @@ function Audiobook:addToMainMenu(menu_items)
                     },
                     cornerSkipMenu(self, _("Corner player: Back"), "back"),
                     cornerSkipMenu(self, _("Corner player: Skip"), "forward"),
+                    {
+                        text = _("Corner player: Speed button"),
+                        checked_func = function() return self:isCornerSpeedShown() end,
+                        callback = function()
+                            self:setCornerSpeedShown(not self:isCornerSpeedShown())
+                        end,
+                        help_text = _("Shows the narration speed button on the corner player, left of the skip buttons. Tap it for the next quick speed; hold it for the speed dial. Off brings the corner player back to skip and play only."),
+                    },
+                    {
+                        -- Same setting as the Fern panel's Audio › Page buttons control audio.
+                        text = _("Page buttons control audio"),
+                        checked_func = function() return self:getSetting("page_buttons_audio", true) ~= false end,
+                        callback = function() self:toggleSetting("page_buttons_audio", true) end,
+                        help_text = _("While narration plays or is paused and its player is in front, the top page button turns the volume up and the bottom one down. Hold the top button to play or pause, the bottom one for the next quick speed. Off, or without narration, the buttons turn pages as usual."),
+                    },
                     {
                         text = _("Auto-advance pages"),
                         enabled_func = function() return (self.ui and self.ui.document) or false end,
@@ -5361,6 +5406,10 @@ function Audiobook:onCloseWidget()
     self:_closeHeadphonePicker("closed")
     self:_cancelBluetoothWork()
     logger.warn("Audiobook: onCloseWidget event received")
+    -- A speed set on the panel while stopped waits for its settings write.
+    if self.media_sync and self.media_sync.flushPendingSettings then
+        pcall(self.media_sync.flushPendingSettings, self.media_sync)
+    end
     -- Do NOT stop the session recorder here for the same reason as above:
     -- widget teardown can happen when switching documents, and we want the
     -- recording to continue.

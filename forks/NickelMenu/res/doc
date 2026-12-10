@@ -230,6 +230,12 @@
 #                                     afterwards does not run the item; more taps in the 10 seconds after
 #                                     the item runs are ignored; if no main menu item has this label, a
 #                                     tap opens the menu as usual
+#                  position         - (NickelMenu button only) where the NickelMenu button goes in the bar:
+#                                     first, second or a 1-based number <p> puts it before the <p>th stock
+#                                     button (hidden ones count), so second puts it after the first stock
+#                                     button; if there are fewer stock buttons, or for last or any other
+#                                     value, it stays last; the <n> in menu_main_15505_<n>_* still counts
+#                                     the stock buttons only, as listed above, whatever the position
 #
 #     <val>  the option value:
 #              (..)_enabled     -> 0 or 1
@@ -237,6 +243,7 @@
 #              (..)_icon        -> the path passed to QPixmap
 #              (..)_icon_active -> the path passed to QPixmap
 #              (..)_tap_item    -> the label of a main menu item, as written in its menu_item line
+#              (..)_position    -> first, second, a number from 1, or last (default last)
 #
 # For example, you might have a configuration file named "mystuff" like:
 #

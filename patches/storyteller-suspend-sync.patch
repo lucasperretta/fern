@@ -1,0 +1,501 @@
+diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
+--- a/StorytellerBookSync.lua
++++ b/StorytellerBookSync.lua
+@@ -266,6 +266,89 @@ function BookSync:cancelKeepKobo()
+     end
+ end
+ 
++-- Sleep (lock): a silent version of the close-time write. Nothing here shows UI.
++
++-- The position to write now, if the reading position moved since the position
++-- accepted or written in this session, and that session still applies.
++function BookSync:suspendCandidate()
++    local plugin, session = self.plugin, self.session
++    local settings = plugin.settings
++    if not self.active or self.closed or self.dialog or self.keep_kobo_job or not session
++            or not session.remote or settings.server_url ~= session.server_url
++            or settings.auth_token ~= session.token or not plugin:isLoggedIn()
++            or not plugin.ui.document or not plugin.ui.doc_settings
++            or plugin.ui.doc_settings:readSetting("storyteller_book_uuid") ~= session.uuid then
++        return
++    end
++    local position = self:localPosition()
++    if not position or Locator.locatorsEqual(position, session.position)
++            or Locator.locatorsEqual(position, self.suspend_attempt) then
++        return
++    end
++    return session, position
++end
++
++-- Worth turning Wi-Fi on for: another chapter, or at least 3 rendered pages
++-- of whole-book progress (1% when the page count is unknown).
++function BookSync:significantChange(position)
++    local previous = self.session and self.session.position
++    if not previous or not position then return false end
++    if previous.href ~= "" and position.href ~= "" and previous.href ~= position.href then return true end
++    local a = previous.locations and previous.locations.totalProgression
++    local b = position.locations and position.locations.totalProgression
++    if type(a) ~= "number" or type(b) ~= "number" then return false end
++    local document = self.plugin.ui.document
++    local pages = document and document.getPageCount and document:getPageCount()
++    local threshold = (type(pages) == "number" and pages > 0) and 3 / pages or 0.01
++    return math.abs(b - a) >= threshold - 1e-9
++end
++
++-- Runs in a child process: read, compare with the accepted bookmark, write,
++-- then read back. The result holds no credentials.
++function BookSync:suspendWork(session, position)
++    local uuid, accepted = session.uuid, session.remote
++    return function()
++        local latest, code = self:readRemote(uuid)
++        if not latest then return { code = code } end
++        if not unchanged(accepted, latest) then return { changed = true } end
++        local ok, write_code = self:writeLocal(uuid, position, latest)
++        local saved = ok and self:readRemote(uuid) or nil
++        return { ok = ok, code = write_code, checked_at = latest.checked_at, saved = saved }
++    end
++end
++
++-- A changed server bookmark or a failure leaves the session alone: close won't
++-- write and the next open offers both positions.
++function BookSync:applySuspendResult(session, position, result)
++    if type(result) ~= "table" or not result.ok or self.session ~= session then return false end
++    local saved = result.saved
++    session.position = position
++    if type(saved) == "table" and saved.timestamp == result.checked_at
++            and Locator.locatorsEqual(saved.locator, position) then
++        session.remote = saved
++    else
++        session.remote = { locator = position, timestamp = result.checked_at }
++    end
++    return true
++end
++
++-- Wi-Fi is still connected and about to power off for sleep. Write within a
++-- hard bound, before the radio goes down.
++BookSync.WIFI_OFF_TIMEOUT = 3
++
++function BookSync:writeBeforeWifiOff()
++    if not NetworkMgr:isConnected() then return end
++    local session, position = self:suspendCandidate()
++    if not session then return end
++    self.suspend_attempt = position
++    local result = BookmarkJob.run(self:suspendWork(session, position), self.WIFI_OFF_TIMEOUT)
++    if self:applySuspendResult(session, position, result) then
++        logger.info("Storyteller book sync: position saved before sleep")
++    else
++        logger.info("Storyteller book sync: no position saved before sleep")
++    end
++end
++
+ function BookSync:dismiss()
+     if self.dialog then UIManager:close(self.dialog) end
+     self.dialog = nil
+diff --git a/StorytellerBookmarkJob.lua b/StorytellerBookmarkJob.lua
+--- a/StorytellerBookmarkJob.lua
++++ b/StorytellerBookmarkJob.lua
+@@ -28,7 +28,7 @@ local function stop(job)
+     end
+ end
+ 
+-function Job.start(work, done, timeout)
++local function spawn(work)
+     local allocated, output = pcall(os.tmpname)
+     if not allocated or not output then return end
+     local parent_pid = ffi.C.getpid()
+@@ -48,17 +48,28 @@ function Job.start(work, done, timeout)
+         file:close()
+     end)
+     if not pid then os.remove(output); return end
+-    local job = { pid = pid, output = output }
++    return { pid = pid, output = output }
++end
++
++local function collect(job)
++    local file = io.open(job.output, "rb")
++    local result = file and file:read("*a")
++    if file then file:close() end
++    stop(job)
++    local ok, decoded = pcall(json.decode, result or "")
++    if ok and type(decoded) == "table" then return decoded end
++end
++
++function Job.start(work, done, timeout)
++    local job = spawn(work)
++    if not job then return end
++    local pid = job.pid
+     local deadline = time.now() + time.s(timeout)
+     job.poll = function()
+         if job.stopped then return end
+         if FFIUtil.isSubProcessDone(pid) then
+-            local file = io.open(output, "rb")
+-            local result = file and file:read("*a")
+-            if file then file:close() end
+-            stop(job)
+-            local ok, decoded = pcall(json.decode, result or "")
+-            if ok and type(decoded) == "table" then done(decoded) else done(nil, "backend") end
++            local decoded = collect(job)
++            if decoded then done(decoded) else done(nil, "backend") end
+         elseif time.now() >= deadline then
+             stop(job)
+             done(nil, "network")
+@@ -70,4 +81,34 @@ function Job.start(work, done, timeout)
+     return function() stop(job) end
+ end
+ 
++-- Wait for the work on the UI thread, at most timeout seconds. Only for the
++-- sleep screen, where nothing else needs the UI. A child still running at the
++-- deadline is killed and given a short grace to exit, so its socket is closed
++-- before the caller continues (for example, before Wi-Fi powers off).
++function Job.run(work, timeout)
++    local job = spawn(work)
++    if not job then return nil, "backend" end
++    local deadline = time.now() + time.s(timeout)
++    while not FFIUtil.isSubProcessDone(job.pid) do
++        if time.now() >= deadline then
++            job.stopped = true
++            ffi.C.kill(job.pid, 9)
++            local grace = time.now() + time.s(0.5)
++            while not FFIUtil.isSubProcessDone(job.pid) do
++                if time.now() >= grace then
++                    reap(job)
++                    return nil, "network"
++                end
++                FFIUtil.usleep(10000)
++            end
++            os.remove(job.output)
++            return nil, "network"
++        end
++        FFIUtil.usleep(20000)
++    end
++    local decoded = collect(job)
++    if decoded then return decoded end
++    return nil, "backend"
++end
++
+ return Job
+diff --git a/StorytellerSuspendSync.lua b/StorytellerSuspendSync.lua
+new file mode 100644
+--- /dev/null
++++ b/StorytellerSuspendSync.lua
+@@ -0,0 +1,243 @@
++-- Sleep with Wi-Fi off and a significant position change: behind the sleep
++-- screen, turn Wi-Fi on quietly, make the close-time write, turn Wi-Fi off and
++-- let the kernel suspend. Nothing here shows UI.
++local BookmarkJob = require("StorytellerBookmarkJob")
++local Device = require("device")
++local NetworkMgr = require("ui/network/manager")
++local UIManager = require("ui/uimanager")
++local logger = require("logger")
++local time = require("ui/time")
++
++-- Every Wi-Fi call this module makes, on the Kobo quiet Wi-Fi API (quiet-wake and
++-- radio-fault patches). None of them changes the user's saved Wi-Fi choice.
++local Radio = {}
++
++function Radio.available()
++    local quiet = NetworkMgr.quietWifi
++    return quiet ~= nil and quiet.connectFor ~= nil
++end
++
++function Radio.faulted()
++    return NetworkMgr.quietWifi:radioFault()
++end
++
++function Radio.on()
++    return NetworkMgr:isWifiOn() and true or false
++end
++
++-- Read only: a quiet connection, or the quiet path's own power-off after a
++-- failed one, is still running.
++function Radio.connecting()
++    return NetworkMgr.quietWifi.connection ~= nil
++end
++
++function Radio.poweringOff()
++    return NetworkMgr.quietWifi.cleanup ~= nil
++end
++
++-- Read only: changes when any caller cancels the quiet Wi-Fi work.
++function Radio.generation()
++    return NetworkMgr.quietWifi.generation
++end
++
++-- Bring Wi-Fi up quietly within `seconds`; on_done(ok, reason) runs exactly once.
++-- The suspend sequence marks the quiet path suspended (quiet-wake patch, in
++-- Device:onPowerEvent) before any plugin hears of the sleep, and connectFor
++-- refuses while it is set. This is the one sleep-time connection: the flag is
++-- lifted only for the call that starts it (the check happens at the start) and
++-- restored in the same call, even on error. The kernel suspend is held meanwhile.
++function Radio.connect(seconds, on_done)
++    local quiet = NetworkMgr.quietWifi
++    local suspended = quiet.suspended
++    quiet.suspended = false
++    local ok, err = pcall(quiet.connectFor, quiet, seconds, on_done)
++    quiet.suspended = suspended
++    if not ok then error(err, 0) end
++end
++
++-- The stock non-interactive Off: cancels and reaps the quiet worker, then the
++-- checked power-off. Only after this module brought Wi-Fi up.
++function Radio.powerOff()
++    NetworkMgr:disableWifi()
++end
++
++local SuspendSync = {
++    Radio = Radio,
++    BOUND = 15,        -- seconds for bring-up plus write
++    HOLD_CAP = 30,     -- the kernel suspend never waits longer than this
++    MIN_BATTERY = 5,   -- percent; at or below, no bring-up
++    BACKOFF = 1800,    -- seconds (wall clock) without bring-ups after one fails
++    POLL = 0.25,
++}
++SuspendSync.__index = SuspendSync
++
++function SuspendSync:new(book_sync)
++    return setmetatable({ book_sync = book_sync }, self)
++end
++
++local function seconds(until_time)
++    return time.to_s(until_time - time.now())
++end
++
++local function lowBattery()
++    local powerd = Device:getPowerDevice()
++    local ok, capacity = pcall(powerd.getCapacity, powerd)
++    return not ok or type(capacity) ~= "number" or capacity <= SuspendSync.MIN_BATTERY
++end
++
++function SuspendSync:active()
++    return self.job ~= nil
++end
++
++-- Suspend event: the sleep screen is up and the suspend already turned Wi-Fi off.
++function SuspendSync:onSuspend()
++    self:abandon()
++    local book_sync = self.book_sync
++    local session, position = book_sync:suspendCandidate()
++    if not session or not book_sync:significantChange(position) then return end
++    if not Radio.available() or Radio.faulted() or lowBattery() then return end
++    -- After a failed bring-up (out of range), don't power the radio up and down at every lock.
++    if SuspendSync.backoff_until and os.time() < SuspendSync.backoff_until then return end
++    local now = time.now()
++    local wait = Device.screensaver_suspend_wait_timeout or Device.suspend_wait_timeout or 15
++    local job = {
++        session = session,
++        position = position,
++        due = now + time.s(wait),
++        deadline = now + time.s(self.BOUND),
++        cap = now + time.s(self.HOLD_CAP),
++    }
++    self.job = job
++    -- After the Suspend broadcast: its Wi-Fi handlers stop any connection they find.
++    UIManager:nextTick(function() self:step(job, self.begin) end)
++end
++
++-- Resume event: the user woke the device while this was running.
++function SuspendSync:onResume()
++    local job = self.job
++    if not job then return end
++    job.aborted = true
++    if job.cancel_write then
++        job.cancel_write()
++        job.cancel_write = nil
++        job.phase = "off"
++        self:later(job)
++    elseif not job.phase then
++        self:finish(job)
++    end
++end
++
++-- Book closed or plugin torn down: stop without touching Wi-Fi.
++function SuspendSync:abandon()
++    local job = self.job
++    if not job then return end
++    job.aborted = true
++    if job.cancel_write then job.cancel_write() end
++    job.cancel_write = nil
++    self:finish(job, true)
++end
++
++-- Run one step; an error ends the job and releases the suspend.
++function SuspendSync:step(job, fn)
++    if self.job ~= job then return end
++    local ok, err = pcall(fn, self, job)
++    if not ok then
++        logger.warn("Storyteller book sync: sleep sync failed", err)
++        if job.cancel_write then job.cancel_write() end
++        job.cancel_write = nil
++        self:finish(job)
++    end
++end
++
++function SuspendSync:later(job)
++    UIManager:scheduleIn(self.POLL, function() self:step(job, self.poll) end)
++end
++
++function SuspendSync:begin(job)
++    local session = self.book_sync:suspendCandidate()
++    if job.aborted or not Device.screen_saver_mode or session ~= job.session
++            or Radio.on() or Radio.connecting() or Radio.poweringOff() or Radio.faulted() then
++        return self:finish(job)
++    end
++    -- Hold the kernel suspend until finish(), at most until the cap.
++    Device:rescheduleSuspend(seconds(job.cap))
++    job.held = true
++    job.generation = Radio.generation()
++    job.phase = "connecting"
++    self.book_sync.suspend_attempt = job.position
++    logger.info("Storyteller book sync: turning Wi-Fi on to save the position before sleep")
++    local starting = true
++    Radio.connect(math.max(1, seconds(job.deadline)), function(ok, reason)
++        -- An answer during the call itself means no attempt was started.
++        job.brought_up = not starting
++        self:step(job, function() self:connected(job, ok, reason) end)
++    end)
++    starting = false
++end
++
++function SuspendSync:connected(job, ok, reason)
++    if ok and not job.aborted and time.now() < job.deadline then
++        return self:write(job)
++    end
++    if not ok then
++        logger.info("Storyteller book sync: no Wi-Fi for the sleep write:", reason)
++        if reason == "timeout" or reason == "failed" then
++            SuspendSync.backoff_until = os.time() + SuspendSync.BACKOFF
++        end
++    else
++        SuspendSync.backoff_until = nil
++    end
++    if reason == "timeout" and not job.aborted and job.brought_up
++            and Radio.generation() == job.generation then
++        -- Out of time: the stock Off stops and reaps the attempt, then the checked power-off.
++        Radio.powerOff()
++        return self:finish(job)
++    end
++    job.phase = "off"
++    self:poll(job)
++end
++
++function SuspendSync:poll(job)
++    if Radio.poweringOff() or (job.aborted and Radio.connecting()) then
++        -- Never cut short the quiet path's own power-off, or (once awake) a
++        -- connection; its own timeout ends it.
++        if job.aborted or time.now() < job.cap then return self:later(job) end
++        return self:finish(job)
++    end
++    local keep_on = job.aborted and NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi")
++    if job.brought_up and Radio.on() and not keep_on and Radio.generation() == job.generation
++            and not NetworkMgr.pending_connection then
++        Radio.powerOff()
++    end
++    self:finish(job)
++end
++
++function SuspendSync:write(job)
++    local book_sync = self.book_sync
++    job.phase = "writing"
++    job.cancel_write = BookmarkJob.start(book_sync:suspendWork(job.session, job.position), function(result)
++        job.cancel_write = nil
++        self:step(job, function()
++            if book_sync:applySuspendResult(job.session, job.position, result) then
++                logger.info("Storyteller book sync: position saved before sleep")
++            end
++            job.phase = "off"
++            self:poll(job)
++        end)
++    end, math.max(1, seconds(job.deadline)))
++    if not job.cancel_write then
++        job.phase = "off"
++        self:poll(job)
++    end
++end
++
++function SuspendSync:finish(job, abandoned)
++    if self.job ~= job then return end
++    self.job = nil
++    if job.held and not job.aborted and not abandoned and Device.screen_saver_mode then
++        -- Back to the stock schedule: the end of the original wait, or now.
++        Device:rescheduleSuspend(math.max(1, seconds(job.due)))
++    end
++end
++
++return SuspendSync
+diff --git a/main.lua b/main.lua
+--- a/main.lua
++++ b/main.lua
+@@ -21,6 +21,7 @@ local LocatorHelper = require("LocatorHelper")
+ local StorytellerAuth = require("StorytellerAuth")
+ local StorytellerBookLink = require("StorytellerBookLink")
+ local StorytellerBookSync = require("StorytellerBookSync")
++local StorytellerSuspendSync = require("StorytellerSuspendSync")
+ local StorytellerSyncEngine = require("StorytellerSyncEngine")
+ 
+ local StorytellerSync = WidgetContainer:extend{
+@@ -60,6 +61,7 @@ StorytellerSync.default_settings = {
+ function StorytellerSync:init()
+     self.settings = G_reader_settings:readSetting("storyteller_sync", self.default_settings)
+     self.book_sync = StorytellerBookSync:new(self)
++    self.suspend_sync = StorytellerSuspendSync:new(self.book_sync)
+     self.engine = StorytellerSyncEngine:new(self)
+     self.engine:init()
+     self.ui.menu:registerToMainMenu(self)
+@@ -326,6 +328,8 @@ function StorytellerSync:_onCloseDocument()
+     logger.dbg("StorytellerSync: onCloseDocument")
+     self.onResume = nil
+     self.onSuspend = nil
++    self.onNetworkDisconnecting = nil
++    self.suspend_sync:abandon()
+ 
+     if self.book_sync.active then
+         local ok = pcall(self.book_sync.close, self.book_sync)
+@@ -349,10 +353,29 @@ function StorytellerSync:_onSuspend()
+     end
+ end
+ 
++-- Sleep in "Sync on open and close": silent, see StorytellerSuspendSync.lua.
++function StorytellerSync:_onBookSuspend()
++    local ok, err = pcall(self.suspend_sync.onSuspend, self.suspend_sync)
++    if not ok then logger.warn("Storyteller book sync: sleep check failed", err) end
++end
++
++function StorytellerSync:_onBookResume()
++    local ok, err = pcall(self.suspend_sync.onResume, self.suspend_sync)
++    if not ok then logger.warn("Storyteller book sync: wake check failed", err) end
++end
++
++-- Wi-Fi is about to power off. During sleep, write while it is still connected.
++function StorytellerSync:_onNetworkDisconnecting()
++    if not Device.screen_saver_mode or self.suspend_sync:active() then return end
++    local ok, err = pcall(self.book_sync.writeBeforeWifiOff, self.book_sync)
++    if not ok then logger.warn("Storyteller book sync: sleep write failed", err) end
++end
++
+ function StorytellerSync:_onNetworkConnected()
+     logger.dbg("StorytellerSync: onNetworkConnected")
+     if self.book_sync.active then
+-        if self.book_sync.waiting_for_wifi then self.book_sync:open() end
++        -- A connection made for the sleep write must not open the choice on the sleep screen.
++        if self.book_sync.waiting_for_wifi and not Device.screen_saver_mode then self.book_sync:open() end
+     elseif self.engine then
+         self.engine:handleNetworkConnected()
+     end
+@@ -368,13 +391,15 @@ function StorytellerSync:registerEvents()
+         self.onSuspend = self._onSuspend
+     else
+         self.onPageUpdate = nil
+-        self.onResume = nil
+-        self.onSuspend = nil
++        self.onResume = boundary_sync and self._onBookResume or nil
++        self.onSuspend = boundary_sync and self._onBookSuspend or nil
+     end
++    self.onNetworkDisconnecting = boundary_sync and self._onNetworkDisconnecting or nil
+ end
+ 
+ function StorytellerSync:onCloseWidget()
+     self.book_sync.closed = true
++    self.suspend_sync:abandon()
+     self.book_sync:dismiss()
+     if self.engine then
+         self.engine:cleanup()

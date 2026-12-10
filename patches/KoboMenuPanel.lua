@@ -73,7 +73,7 @@ local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "panel"
 -- Color tokens come from the shared theme (Settings › Theme & colors).
-local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboTheme.lua")
+local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 local insetTint
 local Plan = dofile(directory .. "kobo-menu-plan.lua")
 local icon_dir = directory .. "kobo-menu-icons/"
@@ -938,6 +938,28 @@ function Sample:free()
     self.text:free()
 end
 
+-- The first and last rows of a widget that hold ink (its visible top and
+-- bottom), measured once on a white canvas; nil when nothing is drawn.
+local function inkRows(widget)
+    local size = widget:getSize()
+    if size.w <= 0 or size.h <= 0 then return nil end
+    local canvas = BB.new(size.w, size.h, BB.TYPE_BB8)
+    canvas:fill(BB.COLOR_WHITE)
+    widget:paintTo(canvas, 0, 0)
+    local top, bottom
+    for row = 0, size.h - 1 do
+        for col = 0, size.w - 1 do
+            if canvas:getPixel(col, row).a < 200 then
+                top = top or row
+                bottom = row
+                break
+            end
+        end
+    end
+    canvas:free()
+    if top then return { top = top, bottom = bottom } end
+end
+
 -- Rail button (category) and the Exit control.
 local RailButton = InputContainer:extend{}
 
@@ -961,6 +983,13 @@ function RailButton:init()
             fgcolor = palette.ink, max_width = fit }
     end
     self.caption = caption
+    -- Exit centers its visible ink: the caption's text box has empty space
+    -- under the letters, which left the pair sitting high in its space.
+    if self.center_ink then
+        -- Measuring is best effort: without it the pair keeps the box layout.
+        local ok, glyph_ink, caption_ink = pcall(function() return inkRows(self.glyph), inkRows(caption) end)
+        if ok and glyph_ink and caption_ink then self.ink = { top = glyph_ink.top, bottom = caption_ink.bottom } end
+    end
 end
 
 function RailButton:paintTo(bb, x, y)
@@ -975,6 +1004,10 @@ function RailButton:paintTo(bb, x, y)
     end
     local gs, cs = self.glyph:getSize(), self.caption:getSize()
     local top = y + math.floor((self.height - gs.h - u(3) - cs.h) / 2)
+    if self.ink then
+        local ink_bottom = gs.h + u(3) + self.ink.bottom
+        top = y + math.floor((self.height - self.ink.top - ink_bottom) / 2 + 0.5)
+    end
     self.glyph:paintTo(bb, x + math.floor((self.width - gs.w) / 2), top)
     self.caption:paintTo(bb, x + math.floor((self.width - cs.w) / 2), top + gs.h + u(3))
     self._painted = true
@@ -1141,6 +1174,10 @@ function Panel:configChanged()
     for _, list in ipairs(self.item_table_stack) do
         if list.refresh_func then list.needs_refresh = true end
     end
+    -- Every tab's first screen too: the rail returns to it without Back.
+    for _, list in ipairs(self.tab_item_table or {}) do
+        if list.refresh_func then list.needs_refresh = true end
+    end
     self.rebuild_pending = true
     self:refreshSoon()
 end
@@ -1152,6 +1189,21 @@ local function rebuilt(list, force)
     if ok and type(fresh) == "table" then return fresh end
     if not ok then require("logger").warn("Kobo menu panel: page rebuild failed:", fresh) end
     return list
+end
+
+-- Stock switchMenuTab reinstalls the tab's first screen as it was; build a
+-- marked one again first (rail taps and openMenu both come through here).
+function Panel:switchMenuTab(tab_num)
+    local tab = self.tab_item_table[tab_num]
+    if tab and tab.needs_refresh then
+        local fresh = rebuilt(tab)
+        tab.needs_refresh = nil
+        if fresh ~= tab then
+            fresh.needs_refresh = nil
+            self.tab_item_table[tab_num] = fresh
+        end
+    end
+    return TouchMenu.switchMenuTab(self, tab_num)
 end
 
 function Panel:rebuildCurrent()
@@ -1367,8 +1419,9 @@ function Panel:updateItems(target_page, target_item_id)
     local panel_h = math.max(self.min_h, math.min(max_h, y + u(12)))
     local exit_item = self.exit_item
     if exit_item then
-        local exit = RailButton:new{ panel = self, width = self.rail_w, height = u(44), icon_name = "exit",
-            caption_text = _("Exit"), small = true, separated = true,
+        -- Its space runs from the separator down to the panel's bottom edge.
+        local exit = RailButton:new{ panel = self, width = self.rail_w, height = u(44) + u(7), icon_name = "exit",
+            caption_text = _("Exit"), small = true, separated = true, center_ink = true,
             callback = function() self:onMenuSelect(exit_item) end }
         -- The gallery rail's 7 px bottom padding above the panel's 2 px edge.
         rail[#rail + 1] = { widget = exit, y = panel_h - u(44) - u(9) }
@@ -1677,12 +1730,17 @@ function M.build(host, ui, tab_item_table, extras)
         local tabs = extras.tabs(nativeRow, group, kind, groupItems)
         if not others then findOthers() end
         if #others > 0 then
+            -- Gallery order: Plugins comes before Help & about.
             local more = tabs[#tabs]
-            more[#more + 1] = M.groupRow(_("Plugins"), "system", function()
+            local at = #more + 1
+            for i, row in ipairs(more) do
+                if row.text == _("Help & about") then at = i break end
+            end
+            table.insert(more, at, M.groupRow(_("Plugins"), "system", function()
                 local list = {}
                 for i, item in ipairs(others) do list[i] = item end
                 return list
-            end)
+            end))
         end
         for i, tab in ipairs(tabs) do
             local key = tab.kobo_key or i

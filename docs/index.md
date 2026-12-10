@@ -7,6 +7,7 @@
 | Reader and launcher options for existing Storyteller books | [Reader comparison and first trial](reader-options.md) |
 | Home controls, rounded presses and one-launch Wi-Fi trace | [USB follow-up and rollback](home-launch-follow-up.md) |
 | Popup, launch Wi-Fi and daytime narration trial | [Batch and recovery](popup-wifi-focus.md) |
+| Wi-Fi radio power, EIO wedge and restart notice | [Wi-Fi radio](wifi-radio.md) |
 | USB mount, device files and safe eject | [USB access](usb.md) |
 | Last verified pre-reset installation and component versions | [Customization record](../KOBO-CUSTOMIZATIONS.md) |
 | Original narration, PulseAudio and playback timing | [Audio and Bluetooth](audio-bluetooth.md) |

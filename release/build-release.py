@@ -68,13 +68,14 @@ RENDERER_STYLE = "Keep_narrated_sentences_on_one_page.css"
 RENDERER_SHA256 = "be7f0889cf2e8e7a62a0df6b8b3d8cffa93a38132d71b0c981f2abc588409dcb"
 # Kobo.tgz records its build time, so only the library inside it is pinned.
 NICKELMENU_MEMBER = "imageformats/libnm.so"
-NICKELMENU_LIB_SHA256 = "6448ffbaa3771fd085ce29358c34ad5b28629e1e4803e109c1474c47e38f4ac1"
+NICKELMENU_LIB_SHA256 = "4c6bedc7076ff11c29ed451fa88423dfeb099371694d2c88f2160a07d77e1861"
 
 # Stock KOReader v2026.07.1 (kobov5) files the core patches modify, with their hashes.
 CORE_STOCK = {
     "koreader.sh": "bb33c29c88ed982f2b7a8620ad0d3dbb42973693319be2b1961c70decde7c3b8",
     "nickel.sh": "08afdc4674714739a56a4ef9f36d92dd56ba7abdd32cf136f8b5bb791edd91df",
     "enable-wifi.sh": "ab70f30a7336da9190f08b3a35bb64b20b446c8703236539771a708db64afade",
+    "disable-wifi.sh": "abea74247310e07551fa658134664ecb13b3e85cdeea969972867983c88e1761",
     "frontend/device/kobo/device.lua": "f01982632fd34a8c1152808b99510ec70709075c8477f7b29d861690cf02330b",
     "frontend/device/generic/device.lua": "39e2b2c01242b8f6decc58cf6ad564f56e6ea30a9489e0f09555f29303b4bccf",
     "frontend/ui/network/manager.lua": "ed117774ba8f32cc044273ab4a20c84257bc92e9137d723c53facc70080b80ef",
@@ -83,7 +84,7 @@ CORE_STOCK = {
     "frontend/ui/widget/networksetting.lua": "25e5bc1d54649d416ee3a20568d6c7fae602f375c6b56c49e431caf7f0a7610c",
     "frontend/ui/uimanager.lua": "acf8d2e18dad832e17c6f5f677b2a89b3215b11150a79d8f86741f589855c286",
 }
-CORE_NEW = ["frontend/ui/network/koboquietwifi.lua"]
+CORE_NEW = ["frontend/ui/network/koboquietwifi.lua", "wmt-wifi-power.sh"]
 # (patch, directory it applies in, limit to these files or None), in install order.
 CORE_PATCHES = [
     ("patches/koreader-v2026.07.1-monza-entry.patch", KOREADER, None),
@@ -92,6 +93,7 @@ CORE_PATCHES = [
     ("patches/koreader-v2026.07.1-daytime-narration.patch", "", ["frontend/ui/uimanager.lua"]),
     ("patches/koreader-v2026.07.1-wifi-launch-trace.patch", "", None),
     ("patches/koreader-v2026.07.1-quiet-wake.patch", "", None),
+    ("patches/koreader-v2026.07.1-wifi-radio-fault.patch", "", None),
 ]
 
 # Storyteller Sync 1.2.0 at the pinned commit.
@@ -108,7 +110,8 @@ SYNC_STOCK = {
     "LICENSE": "ffde95266cf41f31e368e758ec7c3b0b2f7172a4182e45f73ba7915921c1cdb6",
     "README.md": "2a5dcc983b6fc40701f96b5a094e8f17b71cd9dcf83bbe1e8ae44a7c924f9bee",
 }
-SYNC_PATCHES = ["patches/storyteller-book-sync.patch", "patches/storyteller-keep-kobo-responsive-v2.patch"]
+SYNC_PATCHES = ["patches/storyteller-book-sync.patch", "patches/storyteller-keep-kobo-responsive-v2.patch",
+                "patches/storyteller-suspend-sync.patch"]
 
 # Nothing matching these may be in the package, wherever it came from.
 NEVER_SHIP = [
@@ -310,7 +313,7 @@ def add_storytellersync(package, tree, source, work):
     for path in sorted(stage.iterdir()):
         package.add_file(f"{SYNC_PLUGIN}/{path.name}", path, "storytellersync")
     package.components["storytellersync"] = (f"Storyteller Sync 1.2.0 ({STORYTELLERSYNC_COMMIT[:7]}, MIT) with the "
-                                             "sync-on-open/close and Keep Kobo patches")
+                                             "sync-on-open/close, Keep Kobo and sync-on-sleep patches")
 
 
 def add_nickelmenu(package, archive, expected):
@@ -380,7 +383,7 @@ ALL_COMPONENTS = ["fern", "launcher", "audiobook", "core", "storytellersync", "n
 MISSING_EFFECT = {
     "core": "Wi-Fi on launch, quiet Wi-Fi restore, the clean return to Kobo Home and the launch trace need them. "
             "Without them Fern still opens, but those fixes are absent.",
-    "storytellersync": "Install Storyteller Sync 1.2.0 yourself; sync on open/close and Keep Kobo are absent.",
+    "storytellersync": "Install Storyteller Sync 1.2.0 yourself; sync on open/close, Keep Kobo and sync on sleep are absent.",
     "nickelmenu": "The Fern tab opens the NickelMenu list on tap, as stock NickelMenu does. Install NickelMenu yourself.",
     "renderer": "Narrated sentences can split across pages, as in stock KOReader.",
 }

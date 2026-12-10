@@ -189,7 +189,7 @@ That is ten stock files replaced and one added. The package holds the patched co
 | `.adds/koreader/patches/2-kobo-menu-panel.lua`, `KoboMenuPanel.lua`, `kobo-menu-screens.lua`, `kobo-menu-plan.lua`, `kobo-bottom-panel.lua` | The panel: rail, pages, steppers, and where each KOReader setting lives |
 | `.adds/koreader/patches/2-kobo-reader-sheets.lua`, `2-kobo-home-sheets.lua`, `KoboActionSheet.lua` | Sheets for selections, highlights, notes, links and books |
 | `.adds/koreader/patches/kobo-status-bar.lua`, `kobo-status-popups.lua`, `KoboStatusPopups.lua`, `KoboPopup.lua` | Status bar and its Wi-Fi, Bluetooth, battery and light popups |
-| `.adds/koreader/patches/KoboTheme.lua`, `kobo-theme-menu.lua`, `KoboPressFeedback.lua` | Theme & colors: palettes, intensities, press tint |
+| `.adds/koreader/patches/KoboTheme.lua`, `KoboThemeLoad.lua`, `kobo-theme-menu.lua`, `KoboPressFeedback.lua` | Theme & colors: palettes, intensities, press tint |
 | `.adds/koreader/patches/KoboBatteryIcon.lua` | Battery indicator |
 | `.adds/koreader/patches/2-clean-library-grid.lua`, `2-material-library-icons.lua` | Home cover grid, shelves, backgrounds, Home title bar |
 | `.adds/koreader/patches/storyteller-home/` | Storyteller library on Home: catalog, covers, search, sort, downloads |

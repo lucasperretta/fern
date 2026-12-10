@@ -59,8 +59,24 @@ local function showsOutside()
         or (Theme.batteryGet("style") == "inside" and Theme.batteryGet("contrast") == "soft")
 end
 
--- After a setting changed: rebuild the open pages and repaint. `updating` is
--- true when the caller (a checkbox or radio row) updates the panel itself.
+-- Whether a change of setting `name` (nil: Restore the default look) alters
+-- something outside the panel. `before` is showsOutside() before the change.
+-- The bars, shelves and Soft fill paint with the palette and intensity (the
+-- night palette and night hues only in night mode); the other settings show
+-- only in the panel, or in sheets and presses that are not on screen now.
+local function altersOutside(name, before)
+    if name == "bars" or name == "shelves" then return true end
+    if name == nil or name == "palette" or name == "intensity" then return before or showsOutside() end
+    if name == "night_palette" or name == "night_hues" then
+        return Theme.night() and (before or showsOutside())
+    end
+    return false
+end
+
+-- After a setting changed: rebuild the open pages and repaint. `outside` is
+-- true when the change alters something outside the panel (altersOutside);
+-- `updating` is true when the caller (a checkbox or radio row) updates the
+-- panel itself.
 local function sync(panel, outside, updating)
     if not panel then return end
     for _, list in ipairs(panel.item_table_stack or {}) do
@@ -69,7 +85,7 @@ local function sync(panel, outside, updating)
     if panel.item_table and panel.item_table.kobo_refill then panel.item_table.kobo_refill() end
     -- Every row changes color: never the single-row refresh of a stepper tap.
     panel.refresh_row = nil
-    if outside or showsOutside() then
+    if outside then
         -- Bars and shelves sit outside the panel's own region.
         local dither = panel.host == "home" or nil
         UIManager:setDirty("all", function() return "ui", nil, dither end)
@@ -78,8 +94,8 @@ local function sync(panel, outside, updating)
 end
 
 local function set(panel, name, value, updating)
-    local outside = showsOutside()
-    if Theme.set(name, value) then sync(panel, outside, updating) end
+    local before = showsOutside()
+    if Theme.set(name, value) then sync(panel, altersOutside(name, before), updating) end
 end
 
 -- ── Drawing ─────────────────────────────────────────────────────────────
@@ -646,8 +662,7 @@ local function applyPage()
         for _, accent in ipairs(Theme.accents) do
             rows[#rows + 1] = checkbox(accent[2], nil, function() return Theme.get("accent")[accent[1]] end,
                 function(panel)
-                    local outside = showsOutside()
-                    if Theme.setAccent(accent[1], not Theme.get("accent")[accent[1]]) then sync(panel, outside, true) end
+                    if Theme.setAccent(accent[1], not Theme.get("accent")[accent[1]]) then sync(panel, false, true) end
                 end)
         end
         rows[#rows + 1] = label(_("Soft surfaces"))
@@ -661,7 +676,7 @@ local function extrasPage()
         return {
             label(_("Backgrounds and bars")),
             switch(_("Tint menu and sheet backgrounds"), _("A soft wash of the palette instead of white"), "background"),
-            switch(_("Color the top and bottom bars"), _("The status bar and the reading footer"), "bars"),
+            switch(_("Color the top and bottom bars"), _("The status bar, Home's bottom bar and the reading footer"), "bars"),
             label(_("Library and reading")),
             switch(_("Shelves follow the palette"), _("Wood palettes keep the real wood"), "shelves"),
             switch(_("Highlights follow the palette"), _("New highlights only; saved ones keep their color"),
@@ -833,8 +848,8 @@ local function mainPage(native)
             rows[#rows + 1] = captioned({
                 text = _("Restore the default look"), kobo_icon = "refresh", keep_menu_open = true,
                 callback = function(panel)
-                    local outside = showsOutside()
-                    if Theme.reset() then sync(panel, outside) end
+                    local before = showsOutside()
+                    if Theme.reset() then sync(panel, altersOutside(nil, before)) end
                 end,
             }, _("Sage, Medium, everywhere"), true)
         end
@@ -842,14 +857,15 @@ local function mainPage(native)
     end)
 end
 
--- The Theme & colors row: its value is a swatch and the palette's name.
+-- The Theme & colors row: its value is a swatch and the name of the palette
+-- in use (the night palette in night mode, when one is chosen).
 -- `native(id, label, glyph)` binds a live menu item (the Color rendering link).
 function M.row(native)
     return {
         text = _("Theme & colors"), kobo_icon = "palette",
-        mandatory_func = function() return Theme.palettes[Theme.get("palette")].name end,
+        mandatory_func = function() return Theme.palettes[Theme.activePalette()].name end,
         kobo_swatch = function(bb, x, y, size)
-            local t = currentTokens()
+            local t = Theme.tokens(Theme.activePalette(), Theme.get("intensity"))
             chip(bb, x, y, size, t.tint, t.accent)
         end,
         sub_item_table_func = function() return mainPage(native) end,

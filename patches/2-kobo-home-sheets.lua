@@ -46,7 +46,7 @@ local Popup = dofile(directory .. "KoboPopup.lua")
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "sheet"
 -- Color tokens come from the shared theme (Settings › Theme & colors).
-local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboTheme.lua")
+local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 local icon_dir = directory .. "kobo-menu-icons/"
 
 local M = {}

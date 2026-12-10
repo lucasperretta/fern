@@ -153,13 +153,18 @@ local function clearWifiAttempt()
 end
 
 local function failedWifi()
-    wifi_failure = { text = _("Couldn’t connect to Wi-Fi.") }
+    -- A MediaTek radio that stopped taking power changes only recovers after a restart.
+    local fault = Network.quietWifi and Network.quietWifi.radioFault and Network.quietWifi:radioFault()
+    wifi_failure = { text = fault and _("Wi-Fi isn’t responding. Restart the Kobo to fix it.")
+        or _("Couldn’t connect to Wi-Fi.") }
     update("wifi")
 end
 
 local function wifiConnect()
     if Network.pending_connection or wifi_attempt then return end
     wifi_failure = nil
+    -- An explicit On: the launcher may bring Wi-Fi up again (nickelmenu/wifi.py --keep-off).
+    if Network.setWifiTurnedOffByUser then Network:setWifiTurnedOffByUser(false) end
     wifi_attempt = function()
         wifi_attempt = nil
         if not (Network:isWifiOn() and Network:getCurrentNetwork() and Network:isConnected()) then

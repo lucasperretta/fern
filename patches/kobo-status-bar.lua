@@ -14,7 +14,7 @@ local datetime = require("datetime")
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "status"
-local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboTheme.lua")
+local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 -- The painted battery is optional. If its file fails to load, or a mark
 -- cannot be made, the bar shows the plain percentage instead.
 local battery_loaded, Battery = pcall(dofile, directory .. "KoboBatteryIcon.lua")
@@ -71,7 +71,7 @@ function StatusBar.pixels(units)
 end
 
 function StatusBar.height()
-    return StatusBar.pixels(43)
+    return StatusBar.pixels(39)
 end
 
 local function rotationLocked()
@@ -124,10 +124,34 @@ local function setIcon(slot, name)
     return true
 end
 
-local function setLabel(slot, text, max_width)
+-- Every Wi-Fi mark takes the width of the widest one, centered in it, so a
+-- state change redraws only the Wi-Fi slot and never moves the Bluetooth mark.
+local function wifiWidth(size)
+    local key = "wifi-slot:" .. size
+    if not icon_bounds[key] then
+        local probe, widest = { icon_size = size }, 0
+        for _, name in pairs(wifi_icons) do
+            setIcon(probe, name)
+            widest = math.max(widest, probe.icon_ink.right - probe.icon_ink.left)
+        end
+        probe.icon:free()
+        icon_bounds[key] = widest
+    end
+    return icon_bounds[key]
+end
+
+local function setWifiIcon(slot, name)
+    if not setIcon(slot, name) then return false end
+    local ink, width = slot.icon_ink, wifiWidth(slot.icon_size)
+    local left = ink.left - math.floor((width - (ink.right - ink.left)) / 2)
+    slot.icon_ink = { left = left, right = left + width }
+    return true
+end
+
+local function setLabel(slot, text, max_width, size)
     if slot.label and slot.label.text == text then return false end
     if slot.label then slot.label:free() end
-    local font_size = 17
+    local font_size = size or 17
     repeat
         local label = TextWidget:new{
             text = text, face = Font:getFace("cfont", font_size), padding = 0,
@@ -195,9 +219,6 @@ function StatusBar:layout(changed)
     for i = self.first_slot, BLUETOOTH do
         local ending = math.max(right[i] + touch_padding, edge + min_touch)
         if i < BLUETOOTH then ending = math.min(ending, left[i + 1] - 2) end
-        -- The idle Wi-Fi mark is narrow. Leave it room to reach the minimum
-        -- touch width without covering the Bluetooth mark.
-        if i == BATTERY then ending = math.min(ending, left[BLUETOOTH] - 2 - min_touch) end
         region(i, edge, ending)
         edge = ending
     end
@@ -220,7 +241,7 @@ function StatusBar:init()
     for i = BACK, SEARCH do
         self.slots[i] = {
             region = Geom:new{x = 0, y = 0, w = 0, h = self.dimen.h - 1},
-            icon_size = i ~= CLOCK and self.pixels(i == BATTERY and 20 or 21) or nil,
+            icon_size = i ~= CLOCK and self.pixels(i == BATTERY and 18 or 21) or nil,
         }
     end
     -- The battery is painted at its slot size with the percentage inside
@@ -281,6 +302,16 @@ function StatusBar:init()
             return slot, region
         end
     end)
+    -- The Kobo can report the old charging state for a few seconds after a
+    -- plug or unplug event: read the battery again shortly after.
+    self.charge_recheck = function()
+        self.charge_rechecks = (self.charge_rechecks or 1) - 1
+        if self:isShown() and not self.suspended then
+            if self.power.invalidateCapacityCache then self.power:invalidateCapacityCache() end
+            self:refresh(true)
+            if self.charge_rechecks > 0 then UIManager:scheduleIn(4, self.charge_recheck) end
+        end
+    end
     self.radio_update = function()
         if self:isShown() then
             if self.resuming then
@@ -338,6 +369,7 @@ function StatusBar:cancelUpdates()
     Press.cancel(self)
     UIManager:unschedule(self.poll)
     UIManager:unschedule(self.radio_update)
+    UIManager:unschedule(self.charge_recheck)
     self.scheduled = false
     self.radio_pending, self.resuming = false, false
 end
@@ -355,7 +387,7 @@ function StatusBar:updateRadios(changed)
     self.bluetooth_request = self.bluetooth and self.bluetooth._restore_request
     local states = self.popups.status(self.host) or {}
     local wifi = Network.pending_connectivity_check and "joining" or states.wifi
-    changed[WIFI] = setIcon(self.slots[WIFI], wifi_icons[wifi] or "wifi-off")
+    changed[WIFI] = setWifiIcon(self.slots[WIFI], wifi_icons[wifi] or "wifi-off")
     changed[BLUETOOTH] = setIcon(self.slots[BLUETOOTH], bluetooth_icons[states.bluetooth] or "bluetooth-off")
 end
 
@@ -375,8 +407,9 @@ function StatusBar:refresh(dirty)
     else
         changed[BATTERY] = setLabel(slots[BATTERY], self.power:getCapacity() .. "%", self.pixels(62))
     end
+    -- The clock reads one step larger than the battery percentage.
     changed[CLOCK] = setLabel(slots[CLOCK],
-        datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock")), self.clock_width)
+        datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock")), self.clock_width, 18)
     changed[SCREEN] = setIcon(slots[SCREEN], Screen.night_mode and "moon" or "light_mode")
     changed[ROTATION] = setIcon(slots[ROTATION], rotationLocked() and "lock" or "lock-open")
     if changed[BATTERY] or changed[WIFI] or changed[BLUETOOTH] or changed[CLOCK]
@@ -400,11 +433,15 @@ function StatusBar:paintTo(bb, x, y)
         self:syncBluetooth()
         self:refresh(false)
     elseif not self.suspended and self:syncBluetooth() then
-        self:refreshRadios(false)
+        -- This paint may serve only part of the bar (a press, the battery):
+        -- queue the refresh of every mark that changed or moved.
+        self:refreshRadios(true)
     end
     local screen_changed = setIcon(self.slots[SCREEN], Screen.night_mode and "moon" or "light_mode")
     local rotation_changed = setIcon(self.slots[ROTATION], rotationLocked() and "lock" or "lock-open")
-    if screen_changed or rotation_changed then self:layout() end
+    if screen_changed or rotation_changed then
+        self:layout({ [SCREEN] = screen_changed, [ROTATION] = rotation_changed })
+    end
     -- A changed battery setting shows on this paint, without a power read. The
     -- paint may serve a smaller region, so queue the battery's own refresh.
     local mark = self.slots[BATTERY].icon
@@ -413,9 +450,9 @@ function StatusBar:paintTo(bb, x, y)
         UIManager:setDirty(self.show_parent, "ui", Geom:new{x = x + region.x, y = y, w = region.w, h = region.h})
     end
     self:schedule()
-    -- The reader's bar takes the palette tint when Theme & colors asks for
-    -- colored bars. Otherwise, and at Home, it stays white.
-    if self.reader and Theme.paintBar(bb, x, y, self.width, self.dimen.h) then
+    -- The bar takes the palette tint, in the reader and at Home, when Theme &
+    -- colors asks for colored bars. Otherwise it stays white.
+    if Theme.paintBar(bb, x, y, self.width, self.dimen.h) then
         Theme.paintBarLine(bb, x, y + self.dimen.h - 1, self.width, 1)
     else
         bb:paintRect(x, y, self.width, self.dimen.h, Blitbuffer.COLOR_WHITE)
@@ -457,7 +494,11 @@ function StatusBar:onStatusHold(_, gesture)
 end
 
 function StatusBar:onCharging()
-    if self:isShown() then self:refresh(true) end
+    if not self:isShown() then return end
+    self:refresh(true)
+    UIManager:unschedule(self.charge_recheck)
+    self.charge_rechecks = 2 -- after 2 s and again after 6 s
+    UIManager:scheduleIn(2, self.charge_recheck)
 end
 
 StatusBar.onNotCharging = StatusBar.onCharging

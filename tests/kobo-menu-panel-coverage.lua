@@ -267,7 +267,7 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         -- The gallery's ten Settings rows; native Document and Device menus sit inside their rows.
         check(screens.Settings == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search",
             "home Settings: " .. screens.Settings)
-        check(screens.More:match("^Reading tools · Libraries & services · Maintenance · Help & about · Power options · Plugins$"),
+        check(screens.More:match("^Reading tools · Libraries & services · Maintenance · Plugins · Help & about · Power options$"),
             "home More: " .. screens.More)
     else
         check(screens.Book == "Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details",
@@ -277,9 +277,16 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         check(screens.Audio == (kind == "kopt" and "(note) · Headphones · Narration settings"
             or "Speed · Sleep timer · Chapters · Headphones · Narration settings"),
             label .. " Audio: " .. screens.Audio)
-        -- Gallery order: Storyteller after the listed groups (Plugins is appended last).
-        check(screens.More == "Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Help & about · Power options · Storyteller · Plugins",
+        -- Gallery order: Plugins before Help & about, Storyteller after the listed groups.
+        check(screens.More == "Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins · Help & about · Power options · Storyteller",
             label .. " More: " .. screens.More)
+        -- More › Settings: the plan's destinations with Theme & colors after Screen.
+        -- The native Document and Device menus have every child placed, so they
+        -- add no rows of their own (no "Document preferences", one "Device").
+        local settings = case.tabs[4][1]
+        local settings_rows = settings and settings.sub_item_table_func and firstRows(settings.sub_item_table_func()) or ""
+        check(settings_rows == "Connections · Controls · Device · Documents · Language, time & units · Library · Lookup & search · Reading navigation · Screen · Theme & colors · Selection & highlights · Sleep & power · Status bar",
+            label .. " More › Settings: " .. settings_rows)
         if kind == "cre" then
             check(screens.Text == "Font · Size · Line spacing · Margins · More text options", "cre Text: " .. screens.Text)
         else

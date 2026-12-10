@@ -6,7 +6,7 @@ The narrow rail pairs each category icon with a small caption below it. The acti
 
 **Home panel.** Either swipe edge on Fern Home opens the top panel. Its left rail stays attached to the status bar. Continue reading opens the book directly. Sort, Cloud and Sync stay in the footer.
 
-**Reader panel.** The bottom swipe opens this top-attached panel. Outside Home the existing upper-edge menus retain their gestures. The status-bar Home control closes the reader once and returns to Home. A panel Back changes one level.
+**Reader panel.** Either edge (tap or swipe) and the Menu key open this top-attached panel; it replaces the stock top menu and bottom dialog gestures. The status-bar Home control closes the reader once and returns to Home. A panel Back changes one level.
 
 **Home shortcuts.** Home footer and status actions retain their existing positions. Sort applies the chosen order and closes. Cloud toggles server books. Folder commands retain the current folder as their target.
 
@@ -18,11 +18,11 @@ The narrow rail pairs each category icon with a small caption below it. The acti
 
 - **Home panel → Library.** Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics
 - **Home panel → Settings.** Library layout · Screen · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device
-- **Home panel → More.** Libraries & services · Reading tools · Maintenance · Help & about · Power options
+- **Home panel → More.** Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options
 - **Reader panel → Book.** Play or pause original narration · Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details
 - **Reader panel → Text.** EPUB: font, size, line spacing and margins. PDF: zoom, cropping, contrast and reflow. Advanced controls follow the active format.
 - **Reader panel → Audio.** Speed · Sleep timer · Audio chapters · Headphones · Narration settings
-- **Reader panel → More.** Settings · Library · Storyteller · Dictionaries & translation · Reading tools · Maintenance · Help & about · Power options
+- **Reader panel → More.** Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller
 
 ## Complete destination tree
 
@@ -3527,7 +3527,7 @@ Each path below is a proposed screen or submenu. The bullets are its controls. R
 ## Interaction and delivery plan
 
 1. Bind the proposed hierarchy to the registered KOReader actions. Keep their enabled, visible, hold and per-book default behavior. Route newly registered actions to More → Plugins with their native children.
-2. Render panel branches in place. Use the existing status bar. Preserve the original upper menus outside Home and direct footer controls.
+2. Render panel branches in place. Use the existing status bar. Replace the stock top menu at Home and in a book; keep the direct footer controls.
 3. Build the contextual sheets and preserve their originating selection, book, download job or headset. Confirm destructive actions. Test the actual reader-close, bookmark, cancellation and wake callbacks.
 4. Compare old and new reachable actions for Home, EPUB and PDF and with optional plugins enabled and disabled. Test portrait, landscape, large text, Light and Dark, focus order and physical page keys.
 5. After approval and review, make one reversible USB transfer. Back up live originals and verify readback. Leave USB mounted while another installation is pending and hand back explicitly before device testing. Check taps, dismissal, e-ink cleanup and idle reading on the Kobo.

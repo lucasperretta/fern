@@ -9,28 +9,28 @@ Status: approved and built in `patches/` (tested on the Mac only, not installed)
   - A palette card in the panel's card style: three swatch circles (tint, card, accent), the **Palette** label, the name in serif, the family and intensity, and a chevron.
   - Eight quick-pick chips (Sage, Rose, Sky, Lavender, Butter, Oak, Terracotta, Teal) and **All 28 ›**.
   - A live preview: a mini rail with the selected tab, a normal row, a pressed row and a ✓ row.
-  - An **Intensity** stepper (− Medium +, with four dots). The **Compare levels** caption opens the Intensity subpage.
+  - An **Intensity** stepper (− Strong +, with three dots). The **Compare levels** caption opens the Intensity subpage.
   - Rows for **Where colors apply**, **Accent color** (same subpage), **Grayscale & night**, and **Restore the default look**. That last row appears only when a setting differs from the defaults.
 - Subpages:
   - **Palette**: four labeled families shown as tile grids. Each tile is painted with its own tint, line and accent; the selected tile has an accent border and a ✓ badge. A choice applies immediately.
-  - **Intensity**: four radio rows. Each shows the tint, card and accent at that level, next to a Kaleido approximation.
+  - **Intensity**: three radio rows (Medium, Strong, Vivid). Each shows the tint, card and accent at that level, next to a Kaleido approximation.
   - **Where colors apply**: press highlight radios, accent checkboxes and the soft surfaces checkbox.
   - **Grayscale & night**: night behavior radios, plus a native **Color rendering** link.
 
 ## ⚙️ Settings and defaults
 
-Settings are stored in `G_reader_settings`. An unset key means its default, and the defaults reproduce today's look exactly.
+Settings are stored in `G_reader_settings`. An unset key means its default. The default intensity is Strong, because Medium barely shows the palette on the Kaleido screen; Sage at Medium is still the look from before the theme. The Soft level was removed, and a stored `soft` reads as the default.
 
 | Key | Values | Default |
 |---|---|---|
 | `kobo_theme_palette` | a palette id below | `sage` |
-| `kobo_theme_intensity` | `soft`, `medium`, `strong`, `vivid` | `medium` |
+| `kobo_theme_intensity` | `medium`, `strong`, `vivid` | `strong` |
 | `kobo_theme_press` | `everywhere`, `menus` (panel, floating sheets, popups), `panel` (top panel only), `off` (gray press) | `everywhere` (today's trial) |
 | `kobo_theme_accent` | table `{icons, rail, checks, labels}` of booleans | all `true` |
 | `kobo_theme_surfaces` | boolean: tint the selected tab, cards and steppers | `true` |
 | `kobo_theme_night_hues` | boolean: pre-shift colors so they survive night inversion | `false` (today's inversion) |
 | `kobo_theme_background` | boolean: menus and sheets use a wash of the palette, `mix(paper, tint, 0.3)` | `false` |
-| `kobo_theme_bars` | boolean: the reader's top and bottom bars use the tint | `false` |
+| `kobo_theme_bars` | boolean: the top and bottom bars (reader and Home) use the tint | `false` |
 | `kobo_theme_shelves` | boolean: Home shelves follow the palette | `false` |
 | `kobo_theme_highlight` | boolean: new highlights default to the palette's pastel | `false` |
 | `kobo_theme_contrast` | boolean: accent text and icons are mixed 35% toward ink | `false` |
@@ -128,7 +128,7 @@ Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a s
 ## Additions approved by Lucas (December 9)
 
 - **Background tint:** menus and sheets use a soft wash of the palette color instead of white.
-- **Colored bars:** the reader's top and bottom bars use the palette color.
+- **Colored bars:** the top and bottom bars, in the reader and at Home, use the palette color.
 - **Shelves follow palette:** Home shelves take a matching tone; wood palettes keep real wood colors.
 - **Highlights follow palette:** the default highlight color becomes a matching pastel; existing highlights keep their colors.
 - **E-ink contrast boost:** a switch that darkens tinted text and icons slightly.
@@ -138,7 +138,8 @@ Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a s
 
 Built in `patches/`, tested on the Mac only (host tests and QEMU renders), not installed.
 
-- **One module.** [KoboTheme.lua](../../patches/KoboTheme.lua) holds the palettes, the token math and the settings, and is shared as `package.loaded.kobo_theme`. Consumers call `Theme.resolved()` when they paint, so a change shows on the next paint without a restart. The menu repaints its own panel, and the whole screen when bars, shelves or the battery's Soft fill are in use.
+- **One module.** [KoboTheme.lua](../../patches/KoboTheme.lua) holds the palettes, the token math and the settings, and is shared as `package.loaded.kobo_theme`. Consumers call `Theme.resolved()` when they paint, so a change shows on the next paint without a restart. The menu repaints its own panel, and the whole screen only when a change alters something outside it: the bars or shelves switch, the battery rows, or the palette, intensity or a reset while bars, shelves or the Soft fill are in use (the night palette and night hues only in night mode).
+- **Fail-safe load.** The panel, sheets, press feedback and Status Bar load the theme through [KoboThemeLoad.lua](../../patches/KoboThemeLoad.lua). If `KoboTheme.lua` is missing, raises or returns no module, they get a stand-in that paints the default look (the colors of a fresh install), logs once and never raises; the Theme & colors menu and `2-kobo-theme.lua` stay off. Ship both files together.
 - **Consumers:**
   - Panel: [KoboMenuPanel.lua](../../patches/KoboMenuPanel.lua).
   - Sheets and popups: [KoboActionSheet.lua](../../patches/KoboActionSheet.lua), [2-kobo-home-sheets.lua](../../patches/2-kobo-home-sheets.lua) and [KoboPopup.lua](../../patches/KoboPopup.lua). An open sheet keeps its colors until it is opened again.
@@ -146,14 +147,15 @@ Built in `patches/`, tested on the Mac only (host tests and QEMU renders), not i
   - Shelves: [2-clean-library-grid.lua](../../patches/2-clean-library-grid.lua).
   - Reader footer, highlights and the battery's Soft fill hook: [2-kobo-theme.lua](../../patches/2-kobo-theme.lua).
 - **Menu.** [kobo-theme-menu.lua](../../patches/kobo-theme-menu.lua) builds the pages from [kobo-menu-screens.lua](../../patches/kobo-menu-screens.lua). The approved additions sit on a **More color** subpage, and the two battery rows follow **Grayscale & night**. The main page spans two panel pages. Home Settings grows by 7 design units so its eleven rows stay on one page.
-- **Icons.** Sage at Medium uses the generated `green`, `rail` and `rail-active` sets, which keeps the default look pixel-identical. Every other look paints the `ink` glyph through a cached alpha mask (`Theme.tintedIcon`).
-- **Night.** At night the bars and Home sheets use the tint's gray unless **Keep palette hues** is on. The night palette switches with night mode and needs no setting change.
-- **Colored bars.** In the reader, the Status Bar ([kobo-status-bar.lua](../../patches/kobo-status-bar.lua)) and the reading footer paint on the tint, with the divider in the palette's line color. Home's bars stay white, as the addition names the reader's bars. If the battery mark's file cannot load, the Status Bar shows the plain percentage instead.
+- **Icons.** Sage at Medium uses the generated `green`, `rail` and `rail-active` sets, which keep that look pixel-identical to the look from before the theme. Every other look, the default Sage at Strong included, paints the `ink` glyph through a cached alpha mask (`Theme.tintedIcon`).
+- **Night.** At night the bars and Home sheets use the tint's gray unless **Keep palette hues** is on. The night palette switches with night mode and needs no setting change; the Theme & colors row then shows its swatch and name.
+- **Colored bars.** The Status Bar ([kobo-status-bar.lua](../../patches/kobo-status-bar.lua)) and the reading footer paint on the tint, with the divider in the palette's line color. The footer's progress bar shows the tint through its white track (the thick style); its fill, border and ticks, and the thin style's gray track, keep their colors. Home's Status Bar and bottom panel ([kobo-bottom-panel.lua](../../patches/kobo-bottom-panel.lua)) follow the same switch; the panel's text buttons take the bar color and its icons keep their alpha, so no white boxes show. If the battery mark's file cannot load, the Status Bar shows the plain percentage instead.
 - **Shelves.** With a shelf background chosen at Home, wood palettes (Oak, Walnut, Cherry wood, Birch) draw the wood shelf untouched, and every other palette multiplies the grayscale shelf and its ledges by `mix(white, tint, f + 1)`. Other Home backgrounds are not changed.
-- **Highlights.** Each palette has a fixed pastel, `mix(white, tint, 2)`, registered as the highlight color name `fern-<palette>`. With the option on, a book whose color for new highlights is still the stock default uses the current palette's pastel, and the color picker lists it first. A highlight stores its color name when it is made, so it never changes later, and a color picked for a book is kept. The followed color is not written to the book's settings. Stock KOReader without these patches draws a `fern-` highlight in gray.
+- **Highlights.** Each palette has a fixed pastel, `mix(white, tint, 2)`, registered as the highlight color name `fern-<palette>`. With the option on, a book whose color for new highlights is still the stock default uses the current palette's pastel, and the color picker lists it first. A highlight stores its color name when it is made, so it never changes later, and a color picked for a book is kept. The followed color is not written to the book's settings, and stock's long press "set as default for new books" never saves a `fern-` color globally (the previous default stays; one saved earlier is cleared at startup). Stock KOReader without these patches draws a `fern-` highlight in gray.
+  - Stock writes the color for new highlights into every book's settings, so a stored stock default cannot tell a pick from a default. A pick made with these patches is marked in the book's settings (`kobo_theme_highlight_picked`), so a book where the reader picked the stock default itself keeps it. A stock-default pick made before these patches, or with them removed, is not marked and follows the palette.
 - **Battery Soft fill.** The mark asks `Theme.batterySoft()`: the palette tint at the level's strength plus 0.8 (2 at most), and a dark tone of the accent at night. Sage at Medium keeps the mark's approved `#c9d8c2`.
 - **Fern name.** [2-fern-name.lua](../../patches/2-fern-name.lua) sets the file browser title to Fern and replaces the About text: Fern, "Based on KOReader" with its version, the AGPL notice and KOReader's address, with the frond ([fern.svg](../../patches/kobo-menu-icons/fern.svg), a copy of `docs/brand/fern-inactive.svg`, kept in the icon folder so it ships with it). Home shows the Status Bar where stock shows the title, so the name appears in About and wherever the stock title bar is used.
-- **Tests:** `tests/kobo-theme.lua`, `tests/kobo-status-bar-theme.lua`, the shelf checks in `tests/clean-library-grid.lua`, the panel tests, and the `scene-theme.lua` scene of [the render harness](../../tests/menu-render/README.md).
+- **Tests:** `tests/kobo-theme.lua`, `tests/kobo-theme-fallback.lua`, `tests/kobo-status-bar-theme.lua`, the shelf checks in `tests/clean-library-grid.lua`, the panel tests, and the `scene-theme.lua` scene of [the render harness](../../tests/menu-render/README.md).
 
 ## Battery indicator (approved December 9)
 
