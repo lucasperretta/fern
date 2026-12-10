@@ -5037,6 +5037,8 @@ function Audiobook:_powerOffBluetoothForSleep()
         return false
     end
     if bluetooth_manually_off or self._bt_closed then return false end
+    -- With no saved headset the wake has nothing to reconnect.
+    if type(self:getSetting("bt_device_addr")) ~= "string" then return false end
     local powerd = Device.powerd
     if Device.isMTK and Device:isMTK() and powerd and powerd.isCharging and powerd:isCharging() then
         return false
@@ -5109,8 +5111,16 @@ function Audiobook:onResume()
             local resume = self._paused_by_suspend and (self._media_was_playing or self._suspend_was_playing)
             self._paused_by_suspend = false
             local request = resume and {} or nil
-            local wake = {}
             self._bt_wake_request = request
+            -- With no saved headset, no audio to resume and no read-along,
+            -- there is no route to wait for: a request without a callback
+            -- finishes at once.
+            if not (request or readalong or type(self:getSetting("bt_device_addr")) == "string") then
+                logger.warn("Audiobook: wake Bluetooth route not checked: no saved headset")
+                self.bt_manager:restoreReadAlongBluetooth(self, nil, nil, true)
+                return
+            end
+            local wake = {}
             self._wake_route, self._wake_readalong = wake, readalong
             self.bt_manager:restoreReadAlongBluetooth(self, function(ok, reason)
                 if self._wake_route ~= wake then return end
