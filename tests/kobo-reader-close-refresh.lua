@@ -1,8 +1,8 @@
 -- run-host: {patches}/2-reader-close-refresh.lua {stock}
 -- Drives the stock UIManager window stack with the reader close-refresh patch:
 -- one full refresh after the last menu, dialog or panel over an open book closes,
--- and none for toasts, timed notices, the keyboard, the narration player, the
--- sleep screen, marked overlays, a book being closed or Home.
+-- and none for toasts, notices (timed or not), the keyboard, the narration player,
+-- the sleep screen, marked overlays, a book being closed or Home.
 local patch, stock = assert(arg[1], "pass the patch"), assert(arg[2], "pass the stock KOReader tree")
 package.path = stock .. "/frontend/?.lua;" .. package.path
 local noop = function() end
@@ -115,6 +115,26 @@ check(fulls() == 0, "no flash under a timed notice")
 ui:close(notice)
 check(fulls() == 1, "flash once the notice over the closed menu goes")
 
+-- 💬 Notices that only tell (stock InfoMessage, with no timeout) start no flash either,
+-- but let a pending one run; a dialog that asks, built on the same Widget base, still flashes.
+local Widget = require("ui/widget/widget")
+local InfoMessage = Widget:extend{ modal = true, dismissable = true }
+package.loaded["ui/widget/infomessage"] = InfoMessage
+local progress = InfoMessage:extend(window{ text = "Connecting" })
+ui:show(progress); frame()
+ui:close(progress)
+check(fulls() == 0, "an untimed notice flashed when it closed")
+progress = InfoMessage:extend(window{ text = "Connecting" })
+ui:show(panel); frame()
+ui:close(panel); ui:show(progress)
+check(fulls() == 0, "no flash under an untimed notice")
+ui:close(progress)
+check(fulls() == 1, "flash once the untimed notice over the closed menu goes")
+local confirm = Widget:extend(window{ name = "ConfirmBox" })
+ui:show(confirm); frame()
+ui:close(confirm)
+check(fulls() == 1, "a dialog that asks should still flash")
+
 -- 🎧 The narration player hiding, showing or rebuilding never flashes.
 ui:close(player)
 check(fulls() == 0, "corner player hide flashed")
@@ -174,4 +194,4 @@ package.loaded["ui/uimanager"] = { close = fake_close, setDirty = noop, topdown_
 dofile(patch)
 check(package.loaded["ui/uimanager"].close == fake_close, "patch wrapped an unknown UIManager")
 
-print("Reader close refresh: menus, nesting, overlays, notices, player, sleep, teardown and Home passed.")
+print("Reader close refresh: menus, nesting, overlays, notices, dialogs, player, sleep, teardown and Home passed.")
