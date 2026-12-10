@@ -32,6 +32,9 @@ local KEY_STOPCD       = 166
 local KEY_PLAYCD       = 200
 local KEY_PAUSECD      = 201
 local KEY_FASTFORWARD  = 208
+-- Some speakers (e.g. Wonderboom) send the plain play and pause keys.
+local KEY_PAUSE        = 119
+local KEY_PLAY         = 207
 local KEY_REWIND       = 168
 
 -- Event map: media key codes → our internal event names
@@ -39,6 +42,8 @@ BtMediaControl.MEDIA_KEY_MAP = {
     [KEY_PLAYPAUSE]    = "MediaPlayPause",
     [KEY_PLAYCD]       = "MediaPlay",
     [KEY_PAUSECD]      = "MediaPause",
+    [KEY_PLAY]         = "MediaPlay",
+    [KEY_PAUSE]        = "MediaPause",
     [KEY_STOPCD]       = "MediaStop",
     [KEY_NEXTSONG]     = "MediaNext",
     [KEY_PREVIOUSSONG] = "MediaPrev",
@@ -257,7 +262,9 @@ function BtMediaControl._findAvrcpEvdevDevice()
             local key_hit = current_key_bitmap
                 and (BtMediaControl._keyBitmapHasCode(current_key_bitmap, KEY_PLAYPAUSE)
                     or BtMediaControl._keyBitmapHasCode(current_key_bitmap, KEY_PLAYCD)
-                    or BtMediaControl._keyBitmapHasCode(current_key_bitmap, KEY_PAUSECD))
+                    or BtMediaControl._keyBitmapHasCode(current_key_bitmap, KEY_PAUSECD)
+                    or BtMediaControl._keyBitmapHasCode(current_key_bitmap, KEY_PLAY)
+                    or BtMediaControl._keyBitmapHasCode(current_key_bitmap, KEY_PAUSE))
             if not (name_hit or key_hit) then return nil end
             local event_dev = current_handlers:match("(event%d+)")
             if not event_dev then return nil end
@@ -570,8 +577,10 @@ function BtMediaControl._dispatchMediaEvent(event_name, opts)
     -- Treat play / pause as one toggle so the same press can also pause.
     -- Status-change events are excluded: those mirror a state, so pausing
     -- an already-paused player must stay a no-op.
+    -- Speakers may send Stop from their play/pause button: on Kobo it toggles
+    -- too, so it can pause (and resume) instead of ending the session.
     if Device:isKobo() and not (opts and opts.from_status)
-            and (event_name == "MediaPlay" or event_name == "MediaPause") then
+            and (event_name == "MediaPlay" or event_name == "MediaPause" or event_name == "MediaStop") then
         logger.warn("BtMediaControl: Kobo play/pause key treated as a toggle:", event_name)
         event_name = "MediaPlayPause"
     end

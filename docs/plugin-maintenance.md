@@ -134,3 +134,19 @@ For rollback, close Fern, export USB storage from Kobo Home and restore `audiobo
 ✅ Installed three reviewed runtime files from `88cdd0d9dbfa0da3f6b73f256c9bae103aa5da9f` over the `69181a7` baseline in the [December 9 USB follow-up](usb.md#-december-9-idle-reading-follow-up). The sleep timer updates its remaining time while repainting the visible full player only when the timer glyph changes. Rearming invalidates stale callbacks. The native PulseAudio worker keeps its completion watcher and drops the redundant position poll. The existing pause and wake paths were exercised in the review.
 
 The recovery bundle has SHA-256 `99b8d6dd4c7f787f48074b68bc31bdef1dc5495a0caf4ec26298e54bf80a26fa`. It restored the exact branch tip and tree into an independent checkout containing only the pinned `v0.6.20` upstream tag before the fetch. All three changed runtime files matched the USB payload. Physical acceptance is pending.
+
+## ⏩ Playback speed
+
+🔄 Built December 9 from the [approved design](menu-redesign/speed.html), described in the [audio dialogs spec](menu-redesign/audio-dialogs.md). Not committed or installed. `speedprefs.lua` keeps the quick speeds and the corner switch, `speeddial.lua` draws the dial, and `audiobookplayer.lua` adds the bar and corner buttons and the delayed apply. Every control applies a speed through the existing path, `MediaSync:setSpeed` then `MediaEngine:setSpeed`, which restarts the decode pipeline at the audible position.
+
+Three host tests check read-along sync through speed changes. Each takes the plugin directory and an empty temporary directory; `tests/run-host.sh --fork` runs them. They drive the real engine and sync loop on a virtual clock with a simulated audio output (`tests/support/speed-world.lua`). Every 10 ms they compare what the listener hears with the engine clock, the highlighted sentence and the page. They also log each stretch of audio, so a replayed or skipped passage fails the case.
+
+| Test | Covers |
+|---|---|
+| `tests/kobo-speed-sync.lua` | The PulseAudio clock of the reference Kobo: a change while playing mid-sentence, while paused then Play, at a sentence boundary, at and just before a chapter boundary, just before the next audio part, several quick changes, and a change followed at once by pause, exit or a book change. |
+| `tests/kobo-speed-request.lua` | The bar's delayed apply (`requestSpeed`, `flushSpeed`): quick taps make one restart, tapping back to the playing speed makes none, and a waiting speed survives pause from the bar or the headphones, Play, ✕, closing the book, a book change and the next audio part. |
+| `tests/kobo-speed-elapsed.lua` | The BlueALSA fallback, whose clock is estimated from elapsed time and speed. |
+
+⚠️ On the current engine these tests fail. A speed change while playing does not restart the PulseAudio pipeline, and a change while paused is not used on Play, so the label changes but the narrator keeps the old speed. A pause during a restart lets the restart play while the player shows paused. The fallback clock also drifts after a speed change. With the engine restarting at the audible position, the PulseAudio and delayed-apply cases pass.
+
+Physical check, once installed: with the AirPods Max, tap the speed button several times while a sentence plays, then hold it and pick a speed on the dial. Each change should be heard within about a second, with the highlight on the sentence being read and no repeated or missing words. Repeat while paused, then press Play. Change the speed just before a chapter ends and confirm the next chapter's page follows at the new speed.

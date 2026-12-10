@@ -637,7 +637,7 @@ for _, reader in ipairs({ false, true }) do
     shown_window = window
     local slot = status.slots[BATTERY]
     assert(not slot.label and not slot.label_ink and not slot.icon_name, "no percentage label beside the battery")
-    assert(slot.icon.height == StatusBar.pixels(20) and slot.icon_size == slot.icon.height)
+    assert(slot.icon.height == StatusBar.pixels(18) and slot.icon_size == slot.icon.height)
     assert(slot.icon.width <= StatusBar.pixels(62), "the battery stays within the old icon-and-label budget")
     status:paintTo(canvas, 0, 0)
     assert(status.active and slot.icon.look.label == "72" and slot.icon.look.tone == "ink")
@@ -702,6 +702,16 @@ for _, reader in ipairs({ false, true }) do
     local n = #dirty; status:onCharging(); assert(#dirty == n + 1 and slot.icon.look.bolt == "lead")
     charging = false
     n = #dirty; status:onNotCharging(); assert(#dirty == n + 1 and not slot.icon.look.bolt)
+    -- The Kobo can still report charging right after an unplug: a recheck
+    -- a few seconds later shows the new state without waiting for the minute.
+    charging = true; status:onCharging()
+    n = #dirty; status:onNotCharging(); assert(#dirty == n and slot.icon.look.bolt, "the state is still stale")
+    assert(scheduled[status.charge_recheck], "a charge event schedules a recheck")
+    charging = false; scheduled[status.charge_recheck] = nil; status.charge_recheck()
+    assert(#dirty == n + 1 and not slot.icon.look.bolt, "the recheck shows the unplugged battery")
+    assert(scheduled[status.charge_recheck], "a second recheck follows")
+    scheduled[status.charge_recheck] = nil; status.charge_recheck()
+    assert(#dirty == n + 1 and not scheduled[status.charge_recheck], "two rechecks, then the minute tick")
     -- A setting changed elsewhere shows on the next paint and refreshes its region once.
     settings.kobo_battery_style = "icon"
     n, power_reads = #dirty, 0
@@ -715,7 +725,7 @@ for _, reader in ipairs({ false, true }) do
     status:refresh(true)
     -- A number that cannot be rendered leaves the bar working, with a plain battery.
     Text.paintTo = function(widget, ...)
-        if widget.bold then error("glyph render failed") end
+        if #widget.text == 1 then error("glyph render failed") end
         return real_paint(widget, ...)
     end
     level = 30
@@ -738,18 +748,18 @@ for _, reader in ipairs({ false, true }) do
     for fn in pairs(scheduled) do scheduled[fn] = nil end
     level = 72
 end
--- Digits are bold in the Status Bar's own family; the clock stays regular.
-local bold_digits = 0
+-- Digits are regular weight in the Status Bar's own family, like the clock.
+local digits = 0
 for _, widget in ipairs(text_widgets) do
     assert(widget.face.name == "cfont", "one font family in the bar")
     if #widget.text == 1 then
-        assert(widget.bold == true and widget.padding == 0)
-        bold_digits = bold_digits + 1
+        assert(not widget.bold and widget.padding == 0)
+        digits = digits + 1
     else
         assert(widget.text == "19:42" and not widget.bold)
     end
 end
-assert(bold_digits > 0)
+assert(digits > 0)
 
 print("Verified the Status Bar battery: settings defaults and fallbacks, state mapping, the 15% threshold, "
     .. "charging, charged and unknown, continuous fill, split/soft/outline digits, the outline's separation, "

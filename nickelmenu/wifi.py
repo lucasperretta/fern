@@ -1,13 +1,19 @@
-"""Give Nickel's silent Wi-Fi connection time to finish before launching KOReader."""
+"""Give Nickel's silent Wi-Fi connection time to finish before launching KOReader.
+
+With --keep-off, exit 0 when the launcher should leave Nickel's Wi-Fi alone instead:
+the user turned Wi-Fi off in Fern, or the radio needs a restart.
+"""
 import errno
 import fcntl
 import ipaddress
 import os
 from pathlib import Path
+import re
 import socket
 import stat
 import struct
 import subprocess
+import sys
 import time
 
 
@@ -17,6 +23,15 @@ ADDRESS_GRACE = 4
 TRACE = Path("/mnt/onboard/.adds/kobo-launch/wifi-launch.trace")
 UPTIME = Path("/proc/uptime")
 CONTROL_DIR = Path("/var/run/wpa_supplicant")
+# Fern saves fern_wifi_user_off = true only when the user turns Wi-Fi off, and removes
+# it when they turn it on. Failures and background work never change it (unlike
+# wifi_was_on, which KOReader also clears after a failed connection).
+SETTINGS = Path("/mnt/onboard/.adds/koreader/settings.reader.lua")
+WIFI_KEPT_OFF = re.compile(rb'^[ \t]*\["fern_wifi_user_off"\] = true,[ \t]*$', re.M)
+# Written by Fern's wmt-wifi-power.sh when the MediaTek radio stops taking power changes.
+# It is on tmpfs, so a restart, the only known recovery, clears it.
+RADIO_FAULT = Path("/tmp/fern-wifi-radio-fault")
+OFF_FAILED = Path("/tmp/fern-wifi-off-failed")
 WPA_STATES = frozenset({
     b"DISCONNECTED", b"INACTIVE", b"INTERFACE_DISABLED", b"SCANNING",
     b"AUTHENTICATING", b"ASSOCIATING", b"ASSOCIATED", b"4WAY_HANDSHAKE",
@@ -153,7 +168,28 @@ def wait_for_native_address(interface, previous, deadline):
     return False
 
 
+def kept_off():
+    try:
+        return WIFI_KEPT_OFF.search(SETTINGS.read_bytes()) is not None
+    except OSError:
+        return False
+
+
+def radio_fault(interface):
+    try:
+        return RADIO_FAULT.exists() and not Path("/sys/class/net", interface).is_dir()
+    except OSError:
+        return False
+
+
 def wait_for_wifi(interface, timeout=8):
+    if kept_off():
+        trace_probe(interface, "native_kept_off")
+        return True
+    if radio_fault(interface):
+        # Nickel can't bring it up either; don't hold the launch for it.
+        trace_probe(interface, "native_radio_fault")
+        return False
     trace_probe(interface, "native_probe_start")
     deadline = time.monotonic() + timeout
     status = {}
@@ -168,6 +204,11 @@ def wait_for_wifi(interface, timeout=8):
                       if socket_present else {})
             if status.get(b"wpa_state") == b"COMPLETED" and status.get(b"ip_address"):
                 trace_probe(interface, "native_ready", status)
+                for marker in (RADIO_FAULT, OFF_FAILED):  # the radio works after all
+                    try:
+                        marker.unlink()
+                    except OSError:
+                        pass
                 return True
             remaining = max(0, deadline - time.monotonic())
             delay = min(POLL_INTERVAL, remaining)
@@ -190,4 +231,10 @@ def wait_for_wifi(interface, timeout=8):
 
 
 if __name__ == "__main__":
-    raise SystemExit(0 if wait_for_wifi(os.environ.get("INTERFACE") or "wlan0") else 1)
+    INTERFACE = os.environ.get("INTERFACE") or "wlan0"
+    if sys.argv[1:] == ["--keep-off"]:
+        # Only the user's explicit Off skips Nickel's enable. A recorded radio
+        # fault still lets Nickel try (its success clears the marker); the
+        # wait below is what a fault skips.
+        raise SystemExit(0 if kept_off() else 1)
+    raise SystemExit(0 if wait_for_wifi(INTERFACE) else 1)

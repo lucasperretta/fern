@@ -4,9 +4,9 @@ What changed in Fern, grouped by area. Fern follows [semantic versioning](https:
 
 Base for every entry below: KOReader v2026.07.1 (kobov5), Audiobook Read-Along v0.6.20, NickelMenu fork-v1.5, Storyteller Sync 1.2.0. Compatible with the Kobo Libra Colour on firmware 6.0.x.
 
-Each release has a section headed with its version and date, for example `## 1.0.0 (2026-12-20): first public release`. The release workflow copies that section into the GitHub release notes, so rename the `Unreleased` heading before tagging.
+Each release has a section headed with its version and date, for example `## 1.0.0 (2026-12-20): first public release`. The release workflow copies that section into the GitHub release notes, so give the next version its own section before tagging.
 
-## Unreleased: first public release
+## 1.0.0 (2026-12-09): first public release
 
 Everything Fern is today. The sections after this one tell how it got here.
 
@@ -14,11 +14,12 @@ Everything Fern is today. The sections after this one tell how it got here.
 
 - Bluetooth audio on the Libra Colour through the system's PulseAudio, with a stereo route check before playback starts.
 - The page follows the narrator by the audio stream's own clock, so highlight and sound stay together at any speed.
-- Sentence focus: the sentence being read stays in full ink and the rest of the page dims.
+- Sentence focus: the sentence being read stays in full ink and the rest of the page dims. **Surrounding text** in the panel's Audio tab sets how visible the rest of the page stays: 40% by default, 100% for normal text. A level you set before keeps its look.
 - Double-tap a sentence to play from it.
 - A corner player that collapses out of the way, with Play/Pause, Back and Skip (15 or 30 seconds).
+- A speed button on the narration player and the corner player. Tap it for your next quick speed; hold it for a speed dial from 0.5× to 3×, with your own list of two to eight quick speeds and, when the book's length is known, the time left at that speed. The speed applies a moment after your last tap, the highlight and page turns stay with the narrator, and one speed carries across books. The same dial is in the panel's Audio tab, where the corner button can also be hidden. Text-to-speech keeps its own speed control.
 - **Return to narration** after browsing away from the narrator's page.
-- Page buttons keep working while narration plays.
+- While narration plays or is paused, the page buttons control the audio: top for volume up, bottom for volume down; hold the top one to play or pause and the bottom one for your next quick speed. **Page buttons control audio** in the panel's Audio tab turns this off, and the buttons then turn pages as before. Without narration they always turn pages.
 - Headphone next, previous, fast-forward and rewind skip by the player's Back and Skip seconds.
 - Bluetooth powers on by itself when a read-along book opens and after the Kobo wakes; headphones reconnect once, not repeatedly.
 - An hourglass instead of a dialog while audio starts, and no "Loading audiobook" notice on a simple re-position.
@@ -37,6 +38,7 @@ Everything Fern is today. The sections after this one tell how it got here.
 - Tap to download: two at a time, resumable, verified before the book appears; cancel from the cover.
 - Downloaded books keep their Storyteller cover and their link to the server copy.
 - Position sync on open and close, with **Keep Kobo**, **Use Storyteller** and **Decide later** when the two differ.
+- Locking the Kobo in a linked book also saves the position, silently, behind the sleep screen. With Wi-Fi on, any change is saved before Wi-Fi turns off. With Wi-Fi off, a new chapter or a move of three pages or more turns Wi-Fi on quietly for up to about 15 seconds, then off again; your Wi-Fi setting doesn't change. If Storyteller changed meanwhile, nothing is written and the next open offers both positions.
 - New Storyteller books open in the current screen orientation.
 
 ### 📋 Menus
@@ -60,13 +62,14 @@ Everything Fern is today. The sections after this one tell how it got here.
 
 - 28 palettes in four families, at four intensities chosen for the Kaleido screen.
 - Choose where color applies, tint backgrounds and bars, let shelves and new highlights follow the palette, boost contrast, and set a separate night palette.
-- A battery indicator with the percentage inside, three number-contrast styles, red below 15% and green while charging.
+- A battery indicator with the percentage inside, three number-contrast styles, red below 15% and green while charging, updated within seconds of plugging in or unplugging.
 
 ### 🌿 Kobo Home and launch
 
 - A **Fern** tab in the Kobo Home bar: tap to open, hold for the NickelMenu list (NickelMenu fork, one opt-in option).
-- Launch turns on Bluetooth and Wi-Fi, joins the saved network silently and waits briefly for an address.
+- Launch turns on Bluetooth and Wi-Fi, joins the saved network silently and waits briefly for an address. If you turned Wi-Fi off in Fern, it stays off.
 - Wi-Fi returns quietly after sleep.
+- Wi-Fi is never powered off mid-connection, which could leave the radio stuck until a restart; if it gets stuck anyway, Fern says so and asks for a restart instead of retrying silently.
 - A short launch trace for diagnosing slow starts, with no network names or addresses in it.
 
 ### 🔧 Firmware 6 fixes

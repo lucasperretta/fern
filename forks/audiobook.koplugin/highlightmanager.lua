@@ -196,6 +196,11 @@ function HighlightManager:_offerDaytimeRefresh(region, boxes, page, dialog)
     end)
 end
 
+-- Keep a sentence refresh out of KOReader's periodic full-flash count.
+local function avoidFlash()
+    if UIManager.avoidFlashOnNextRepaint then UIManager:avoidFlashOnNextRepaint() end
+end
+
 --[[--
 Refresh the screen region covering the previous and new highlight boxes.
 Pages containing images are refreshed dithered by KOReader (slow waveform),
@@ -217,6 +222,9 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
     local region = boxesUnionRegion(arrays)
     if focus ~= (self._last_focus_dim or 0) or (focus > 0 and page ~= self._last_boxes_page) then
         -- Entering, leaving, or changing the mask affects the entire reading area.
+        -- Only a page turn may count toward the reader's periodic full flash:
+        -- a sentence change on the same page never flashes.
+        if page == self._last_boxes_page then avoidFlash() end
         UIManager:setDirty(self.ui.dialog or "all", "partial")
     elseif region then
         -- Keep the e-ink refresh off the mini player / KOReader footer so
@@ -231,6 +239,9 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
             if focus > 0 and not color_refresh then
                 self:_offerDaytimeRefresh(region, new_boxes, page, dialog)
             end
+            -- A sentence change on the same page never counts toward the
+            -- periodic full flash; a page turn painted in this tick still does.
+            if page == self._last_boxes_page then avoidFlash() end
             UIManager:setDirty(dialog or "all", (color_refresh or focus > 0) and "partial" or "ui", region, color_refresh)
             self._last_style_yellow = self.current_style == "yellow"
         end
@@ -293,7 +304,8 @@ function HighlightManager:highlightSentence(sentence, parsed_data, fragment_only
     self._focus_dim = 0
     self._aligned_sentence = self.ui.rolling and sentence.fragment_id and sentence or nil
     if self._aligned_sentence and self.plugin then
-        self._focus_dim = math.max(0, math.min(100, self.plugin:getSetting("aligned_focus_dim", 0)))
+        -- Unset: focusdim.lua's DEFAULT_DIM (Surrounding text 40 %).
+        self._focus_dim = math.max(0, math.min(100, self.plugin:getSetting("aligned_focus_dim", 60)))
     end
 
     -- EPUB / rolling mode: use screen-coordinate selection.

@@ -5,3 +5,6 @@ experimental:menu_main_15505_label:Fern
 experimental:menu_main_15505_icon:/mnt/onboard/.adds/nm/.fern.png
 experimental:menu_main_15505_icon_active:/mnt/onboard/.adds/nm/.fern-active.png
 experimental:menu_main_15505_tap_item:▤ Fern
+# Put the Fern tab second in the bar, after Home (needs a restart and the fern.7 build or later;
+# fern.5 and fern.6 accept only first). Stock fork-v1.5 ignores it and keeps the tab last.
+experimental:menu_main_15505_position:second

@@ -14,6 +14,10 @@ and the Reflow & columns glyph.
 ]]
 local root, stock = assert(arg[1], "repo root"), assert(arg[2], "stock koreader root")
 local env = dofile(root .. "/tests/kobo-menu-panel-env.lua")(root, stock)
+-- The theme at Medium: the Sage look whose glyphs come from the generated icon
+-- sets, as these checks expect; the default (Strong) tints glyphs at run time.
+env.settings.kobo_theme_intensity = "medium"
+if package.loaded.kobo_theme then package.loaded.kobo_theme.invalidate() end
 local UI, Event, Geom = env.UI, env.Event, env.Geom
 
 local failures = 0
@@ -98,13 +102,13 @@ for _, mode in ipairs{ "Manual", "Semi-auto" } do
     local reader = newReader("kopt")
     local crop
     -- ReaderCropping:onPageCrop for the two framed modes: close the bottom
-    -- menu, show the frame, then change the view's dimensions.
+    -- menu, change the view's dimensions, then show the frame (stock order).
     function reader:onPageCrop(arg)
         if arg ~= "manual" and arg ~= "semi-auto" then return end
         self:handleEvent(Event:new("CloseConfigMenu"))
+        self:handleEvent(Event:new("SetDimensions", Geom:new{ w = W, h = H }))
         crop = env.WidgetContainer:new{ name = "bbox" }
         UI:show(crop)
-        self:handleEvent(Event:new("SetDimensions", Geom:new{ w = W, h = H }))
         return true
     end
     check(api.show("reader", reader, reader.menu), mode .. ": panel opens")
@@ -142,7 +146,15 @@ do
     reader:handleEvent(Event:new("SetDimensions", Geom:new{ w = W, h = H }))
     UI:runTicks()
     check(reader._kobo_panel and reader._kobo_panel ~= open, "rotation on top reopens the panel")
-    reader._kobo_panel:closeMenu()
+    -- A profile that rotates and then closes the menu: the queued reopen is cancelled.
+    local again = reader._kobo_panel
+    reader:handleEvent(Event:new("SetDimensions", Geom:new{ w = H, h = W }))
+    reader:handleEvent(Event:new("CloseConfigMenu"))
+    UI:runTicks()
+    check(reader._kobo_panel == nil or not UI:isWidgetShown(reader._kobo_panel.show_parent),
+        "a close request after a rotation keeps the panel closed")
+    check(again ~= nil, "the panel was open before the rotation")
+    if reader._kobo_panel then reader._kobo_panel:closeMenu() end
 end
 
 do
@@ -225,6 +237,18 @@ do
     UI:runTicks()
     check(byId(panel.item_table, "kobo_option:zoom_mode_type") ~= nil,
         "the page on screen is rebuilt after a change: " .. texts(panel.item_table))
+    -- A change made deeper down, then leaving by the rail instead of Back:
+    -- the tab comes back rebuilt.
+    check(find(0), "a page holds Zoom to again")
+    reader.document.configurable.zoom_mode_genus = 2
+    panel:configChanged()
+    UI:runTicks()
+    panel:switchMenuTab(1)
+    panel:switchMenuTab(2)
+    check(#panel.item_table_stack == 0, "the rail opens the first screen")
+    check(byId(panel.item_table, "kobo_option:zoom_mode_type") == nil,
+        "after the rail the first screen hides Zoom (Fit): " .. texts(panel.item_table))
+    check(panel.tab_item_table[2] == panel.item_table, "the rebuilt first screen is the tab")
     panel:closeMenu()
     UI:runTicks()
 end

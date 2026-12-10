@@ -152,7 +152,8 @@ local function statusBar(reader)
 end
 
 -- A footer built like ReaderFooter:updateFooterContainer builds its own
--- (progress bar above the text, white frame), given to the real footer hook.
+-- (progress bar above the text, white frame), given with its progress bar to
+-- the real footer hook.
 local function footerFrame()
     local FrameContainer = require("ui/widget/container/framecontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
@@ -162,10 +163,11 @@ local function footerFrame()
     local Size = require("ui/size")
     local margin = screen:scaleBySize(10)
     local height = screen:scaleBySize(15)
+    local progress = ProgressWidget:new{ width = W - 2 * margin, height = screen:scaleBySize(7), percentage = 0.37,
+        ticks = { 12, 40, 77, 118, 160, 204, 251, 290 }, last = 318, tick_width = screen:scaleBySize(2) }
     local frame = FrameContainer:new{
         VerticalGroup:new{
-            ProgressWidget:new{ width = W - 2 * margin, height = screen:scaleBySize(7), percentage = 0.37,
-                ticks = { 12, 40, 77, 118, 160, 204, 251, 290 }, last = 318, tick_width = screen:scaleBySize(2) },
+            progress,
             VerticalSpan:new{ width = Size.span.vertical_default },
             CenterContainer:new{ dimen = Geom:new{ w = W, h = height },
                 TextWidget:new{ text = "118 / 318  ·  37%  ·  Chapter 8  ·  2h 40m left",
@@ -173,7 +175,7 @@ local function footerFrame()
         },
         background = BB.COLOR_WHITE, bordersize = 0, padding = 0, padding_bottom = screen:scaleBySize(1),
     }
-    Stock.colorFooter(frame)
+    Stock.colorFooter(frame, progress)
     return frame
 end
 
@@ -434,7 +436,7 @@ if part("panels") then
         { look = { palette = "sky", background = true } })
     scene("theme-panel-reader-butter-wash", panelScene, "reader", 2, nil,
         { look = { palette = "butter", intensity = "strong", background = true } })
-    -- Colored bars: the reader's Status Bar above the panel; Home's stays white.
+    -- Colored bars: the Status Bar above the panel, in the reader and at Home.
     scene("theme-panel-reader-rose-bars", panelScene, "reader", 2, nil,
         { look = { palette = "rose", intensity = "strong", bars = true } })
     scene("theme-panel-reader-sky-bars-wash", panelScene, "reader", 2, nil,

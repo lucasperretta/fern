@@ -1,10 +1,10 @@
 # 🧭 Working on Fern
 
-Fern is the maintainer's (Lucas's) fork of KOReader (AGPL-3.0); it keeps KOReader's code, credits and license.
+Fern is the maintainer's fork of KOReader (AGPL-3.0); it keeps KOReader's code, credits and license.
 
 This is the guidance every agent follows on Fern: the maintainer's agents and contributors' agents read the same file. Two terms are used throughout:
 
-- **The maintainer** is Lucas, who owns the project, the reference device and every release.
+- **The maintainer** owns the project, the reference device and every release.
 - **The human you're working for** is whoever asked you for the work: the maintainer in their sessions, a contributor in theirs. Rules about approvals, questions and device tests apply to that person. A contributor's approval covers their own checkout and their own device, never the Fern repo or the maintainer's device.
 
 ## 🎯 Goals and scope

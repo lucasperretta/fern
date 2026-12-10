@@ -7,6 +7,10 @@ Usage: luajit tests/kobo-menu-panel-safety.lua <repo root> <stock koreader root>
 ]]
 local root, stock = assert(arg[1], "repo root"), assert(arg[2], "stock koreader root")
 local env = dofile(root .. "/tests/kobo-menu-panel-env.lua")(root, stock)
+-- The theme at Medium: the Sage look whose glyphs come from the generated icon
+-- sets, as these checks expect; the default (Strong) tints glyphs at run time.
+env.settings.kobo_theme_intensity = "medium"
+if package.loaded.kobo_theme then package.loaded.kobo_theme.invalidate() end
 local UI, Event, Geom = env.UI, env.Event, env.Geom
 
 local failures = 0

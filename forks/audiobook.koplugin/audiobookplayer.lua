@@ -45,6 +45,73 @@ local T = require("ffi/util").template
 local plugin_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local miniIcon = dofile(plugin_dir .. "miniicon.lua")
 
+-- A speed picked on the narration speed button applies this long after the
+-- last change: each change restarts the audio pipeline on the Kobo, so
+-- several quick taps make one restart.
+local SPEED_APPLY_DELAY = 0.7
+
+--- Narration speed button: the speed label in a frame. While a new speed
+--- waits to apply, the frame's straight edges are drawn dashed.
+local SpeedPill = FrameContainer:extend{
+    padding = 0,
+    pending = false,
+}
+
+function SpeedPill:init()
+    local border = self.bordersize * 2
+    self._label = TextWidget:new{
+        text = self.text or "",
+        face = Font:getFace("cfont", self.font_size or 13),
+        bold = true,
+        max_width = math.max(1, self.width - border - Screen:scaleBySize(4)),
+    }
+    self[1] = CenterContainer:new{
+        dimen = Geom:new{ w = self.width - border, h = self.height - border },
+        self._label,
+    }
+end
+
+--- Same call shape as Button:setText(text, width); the width is fixed.
+function SpeedPill:setText(text)
+    if text == self.text then return false end
+    self.text = text
+    self._label:setText(text)
+    return true
+end
+
+function SpeedPill:setPending(pending)
+    pending = pending and true or false
+    if pending == self.pending then return false end
+    self.pending = pending
+    return true
+end
+
+function SpeedPill:paintTo(bb, x, y)
+    FrameContainer.paintTo(self, bb, x, y)
+    local bw = self.bordersize or 0
+    if not self.pending or bw <= 0 or not bb.paintRect then return end
+    -- Cut gaps into the straight parts of the border; the rounded corners
+    -- stay whole.
+    local bg = self.background or Blitbuffer.COLOR_WHITE
+    local w, h = self.width, self.height
+    local r = math.min(self.radius or 0, math.floor(h / 2), math.floor(w / 2))
+    local dash, gap = Screen:scaleBySize(4), Screen:scaleBySize(3)
+    local pos = x + r + dash
+    while pos < x + w - r - dash do
+        local gw = math.min(gap, x + w - r - pos)
+        bb:paintRect(pos, y, gw, bw, bg)
+        bb:paintRect(pos, y + h - bw, gw, bw, bg)
+        pos = pos + gap + dash
+    end
+    pos = y + r + dash
+    while pos < y + h - r - dash do
+        local gh = math.min(gap, y + h - r - pos)
+        bb:paintRect(x, pos, bw, gh, bg)
+        bb:paintRect(x + w - bw, pos, bw, gh, bg)
+        pos = pos + gap + dash
+    end
+end
+
 local AudiobookPlayer = InputContainer:extend{
     plugin = nil,
     is_playing = true,
@@ -110,6 +177,26 @@ local AudiobookPlayer = InputContainer:extend{
     -- widget, we must manually forward events to the UI below).
     ui_widget = nil,
 }
+
+--- The corner player's speed button: width (dp, before scaleBySize) and
+--- label size. Wide enough for "1.25×" with room each side.
+AudiobookPlayer.CORNER_SPEED_WIDTH = 46
+AudiobookPlayer.CORNER_SPEED_FONT = 13
+
+--- speedprefs.lua (quick speeds) and speeddial.lua (the speed sheet),
+--- loaded on first use: a missing file only leaves the narration speed
+--- button out. Tests put stand-ins in AudiobookPlayer.speed_modules.
+AudiobookPlayer.speed_modules = {}
+
+function AudiobookPlayer.speedModule(name)
+    local mods = AudiobookPlayer.speed_modules
+    if mods[name] == nil then
+        local ok, mod = pcall(dofile, plugin_dir .. name .. ".lua")
+        if not ok then logger.warn("AudiobookPlayer: cannot load", name, mod) end
+        mods[name] = ok and mod or false
+    end
+    return mods[name] or nil
+end
 
 -- Read JPEG width/height from file headers without loading the image.
 local function _jpegDimensions(path)
@@ -748,6 +835,19 @@ function AudiobookPlayer:setupUI()
         }
     end
 
+    -- Narration: the speed button, after the sync buttons in the slot TTS
+    -- uses for its own speed button. Tap: next quick speed; hold: the dial.
+    local speed_group = {}
+    if self:_hasNarrationSpeed() then
+        self._mini_speed = self:_newSpeedPill(Screen:scaleBySize(52),
+            math.min(mini_btn_size, Screen:scaleBySize(28)), 13, true)
+        center_max_width = center_max_width - self._mini_speed.width - spacing
+        speed_group = {
+            self._mini_speed,
+            HorizontalSpan:new{ width = spacing },
+        }
+    end
+
     -- Volume controls.  These belong to audiobook and music
     -- playback; TTS reaches volume from its settings gear instead, so its
     -- mini bar stays uncluttered.
@@ -828,6 +928,8 @@ function AudiobookPlayer:setupUI()
         nudge_group[2] or HorizontalSpan:new{ width = 0 },
         nudge_group[3] or HorizontalSpan:new{ width = 0 },
         nudge_group[4] or HorizontalSpan:new{ width = 0 },
+        speed_group[1] or HorizontalSpan:new{ width = 0 },
+        speed_group[2] or HorizontalSpan:new{ width = 0 },
         HorizontalSpan:new{ width = spacing },
         refocus_group[1] or HorizontalSpan:new{ width = 0 },
         refocus_group[2] or HorizontalSpan:new{ width = 0 },
@@ -877,6 +979,16 @@ function AudiobookPlayer:setupUI()
                 self:_getThemeBackground(), 21)
             self._corner_return_gap = Screen:scaleBySize(4)
         end
+        -- Speed button left of the skip pair, framed like its neighbors.
+        -- Laid out only while General settings > Corner player: Speed
+        -- button is on (_cornerSpeedWidth).
+        if self:_hasNarrationSpeed() then
+            if self._corner_speed then self._corner_speed:free() end
+            self._corner_speed = self:_newSpeedPill(Screen:scaleBySize(AudiobookPlayer.CORNER_SPEED_WIDTH), size,
+                AudiobookPlayer.CORNER_SPEED_FONT, false)
+            self._corner_speed_gap = Screen:scaleBySize(4)
+        end
+        self:_readCornerSpeedShown()
     end
 
     -- EPUB read-along mode: stay on the book page (highlights + page
@@ -990,6 +1102,42 @@ function AudiobookPlayer:_cornerReturnWidth()
     return self._corner_return.width + self._corner_return_gap
 end
 
+--- Width taken by the corner player's speed button, including its gap; 0
+--- while the setting hides it.
+function AudiobookPlayer:_cornerSpeedWidth()
+    if not (self._tiny and self._corner_speed and self._corner_speed_shown) then return 0 end
+    return self._corner_speed.width + self._corner_speed_gap
+end
+
+function AudiobookPlayer:_readCornerSpeedShown()
+    local SpeedPrefs = self._corner_speed and AudiobookPlayer.speedModule("speedprefs")
+    self._corner_speed_shown = SpeedPrefs and SpeedPrefs.cornerShown(self.plugin) and true or false
+end
+
+--- Screen rectangle of the corner speed button; nil while it is hidden.
+function AudiobookPlayer:_cornerSpeedRect()
+    if self:_cornerSpeedWidth() == 0 then return nil end
+    return Geom:new{
+        x = self.dimen.x + self:_cornerReturnWidth(), y = self.dimen.y,
+        w = self._corner_speed.width, h = self._corner_speed.height,
+    }
+end
+
+--- General settings > Corner player: Speed button changed: lay the corner
+--- out again at once. The group grows or shrinks leftward; play/pause and
+--- the skip pair keep their coordinates.
+function AudiobookPlayer:refreshCornerSpeed()
+    local was = self._corner_speed_shown
+    self:_readCornerSpeedShown()
+    if was == self._corner_speed_shown or not (self._tiny and self._minimized) then return end
+    local old = self.dimen:copy()
+    self:_applyMinimizedGeometry()
+    if self.visible and not self.suppressed then
+        local region = old:combine(self.dimen)
+        UIManager:setDirty("all", function() return "ui", region end)
+    end
+end
+
 function AudiobookPlayer:_applyMinimizedGeometry()
     self._minimized = true
     self.covers_fullscreen = false
@@ -998,6 +1146,7 @@ function AudiobookPlayer:_applyMinimizedGeometry()
     if self._tiny and self._corner_seek then
         w = w + self._corner_seek_width + self._corner_seek_gap
     end
+    w = w + self:_cornerSpeedWidth()
     w = w + self:_cornerReturnWidth()
     local h = self._tiny and self._corner_button.height or self._mini_height
     self.dimen.w, self.dimen.h = w, h
@@ -1008,7 +1157,12 @@ end
 
 -- Callback handlers
 function AudiobookPlayer:onPlayPause()
+    -- A speed still waiting applies without an extra pipeline restart:
+    -- before a resume, so playback restarts at it; after a pause, when the
+    -- engine only stores it for the resume.
+    if self._pending_speed and not self.is_playing then self:flushSpeed() end
     if self.on_play_pause then self.on_play_pause() end
+    if self._pending_speed then self:flushSpeed() end
 end
 
 function AudiobookPlayer:onSkipBack(seconds)
@@ -1029,6 +1183,9 @@ end
 
 function AudiobookPlayer:onClose()
     if self.on_close then self.on_close() end
+    -- Playback has stopped: a speed still waiting is only saved for the
+    -- next start (usually already done when the close hid this bar).
+    if self._pending_speed then self:flushSpeed() end
 end
 
 function AudiobookPlayer:onMinimize()
@@ -1113,6 +1270,12 @@ function AudiobookPlayer:onSeek(pct)
 end
 
 function AudiobookPlayer:onSpeed()
+    -- Narration: the Playback speed dial. Text-to-speech keeps the dialog
+    -- below, which narration also falls back to if the dial cannot load.
+    if not self.tts_mode then
+        if self:_openSpeedDial() then return end
+        self:flushSpeed()
+    end
     local ButtonDialog = require("ui/widget/buttondialog")
     local min_speed = self.tts_mode and 0.25 or 0.5
     local max_speed = self.tts_mode and 2.0 or 3.0
@@ -1239,6 +1402,209 @@ function AudiobookPlayer:onTtsSettings()
     if self.on_tts_settings then self.on_tts_settings() end
 end
 
+-- ── Narration speed: button, dial and delayed apply ─────────────────
+-- requestSpeed shows a speed at once and applies it SPEED_APPLY_DELAY
+-- after the last change, through on_speed (MediaSync:setSpeed, the same
+-- path as every other speed change). A speed still waiting is applied,
+-- never dropped, when playback pauses or resumes from this bar (around the
+-- play/pause call, so the engine restarts at most once), when ✕ stops
+-- playback, and when this bar closes (stop, end of book, book change,
+-- exit, rotation); with playback stopped the engine only saves it for the
+-- next start. A speed set elsewhere in the meantime (updateSpeed) replaces
+-- it. No timer outlives the bar.
+
+--- Narration bars carry the speed button: they apply a speed through
+--- on_speed and the quick speeds are available.
+function AudiobookPlayer:_hasNarrationSpeed()
+    return not self.tts_mode and self.on_speed ~= nil
+        and AudiobookPlayer.speedModule("speedprefs") ~= nil
+end
+
+function AudiobookPlayer:_newSpeedPill(width, height, font_size, round)
+    return SpeedPill:new{
+        width = width, height = height, font_size = font_size,
+        text = self:_speedText(),
+        bordersize = Size.border.thin,
+        radius = round and math.floor(height / 2) or Screen:scaleBySize(6),
+        background = self:_getThemeBackground(),
+        pending = self._pending_speed ~= nil,
+    }
+end
+
+--- A speed on this bar's scale: 0.05 steps within 0.5–3× for narration,
+--- 0.01 within 0.25–2× for text-to-speech.
+function AudiobookPlayer:_snapSpeed(v)
+    v = tonumber(v)
+    if not v or v ~= v then return nil end
+    if self.tts_mode then
+        return math.floor(math.max(0.25, math.min(2.0, v)) * 100 + 0.5) / 100
+    end
+    local SpeedPrefs = AudiobookPlayer.speedModule("speedprefs")
+    if SpeedPrefs then return SpeedPrefs.snap(v) end
+    return math.floor(math.max(0.5, math.min(3.0, v)) * 100 + 0.5) / 100
+end
+
+function AudiobookPlayer:requestSpeed(v)
+    v = self:_snapSpeed(v)
+    if not v then return end
+    local current = self.playback_speed or 1.0
+    if not self._pending_speed then
+        if math.abs(v - current) < 0.001 then return end
+        self._applied_speed = current
+    elseif math.abs(v - (self._applied_speed or current)) < 0.001 then
+        -- Stepped back to the speed playing now: nothing to restart.
+        self:cancelPendingSpeed()
+        return
+    end
+    self._pending_speed = v
+    self.playback_speed = v
+    self:_showSpeed()
+    if self._speed_timer then UIManager:unschedule(self._speed_timer) end
+    self._speed_timer = function()
+        self._speed_timer = nil
+        self:flushSpeed()
+    end
+    UIManager:scheduleIn(SPEED_APPLY_DELAY, self._speed_timer)
+end
+
+--- Apply a speed still waiting now. Returns true when there was one.
+function AudiobookPlayer:flushSpeed()
+    if self._speed_timer then
+        UIManager:unschedule(self._speed_timer)
+        self._speed_timer = nil
+    end
+    local v = self._pending_speed
+    if not v then return false end
+    self._pending_speed = nil
+    self._speed_updated = false
+    if self.on_speed then
+        local ok, err = pcall(self.on_speed, v)
+        if not ok then logger.warn("AudiobookPlayer: speed change failed:", err) end
+    end
+    -- on_speed normally comes back through updateSpeed, which redraws.
+    if not self._speed_updated then
+        self._applied_speed = v
+        self:_showSpeed()
+    end
+    return true
+end
+
+--- Drop a speed still waiting; the label goes back to the speed in effect.
+function AudiobookPlayer:cancelPendingSpeed()
+    if self._speed_timer then
+        UIManager:unschedule(self._speed_timer)
+        self._speed_timer = nil
+    end
+    if not self._pending_speed then return false end
+    self._pending_speed = nil
+    self.playback_speed = self._applied_speed or self.playback_speed
+    self:_showSpeed()
+    return true
+end
+
+--- Tap on a narration speed button: the next faster quick speed, wrapping
+--- to the slowest. A double tap steps twice.
+function AudiobookPlayer:_onSpeedTap(steps)
+    local SpeedPrefs = AudiobookPlayer.speedModule("speedprefs")
+    if not SpeedPrefs then return end
+    local v = self.playback_speed or 1.0
+    for _i = 1, steps or 1 do
+        v = SpeedPrefs.nextQuick(self.plugin, v)
+    end
+    self:requestSpeed(v)
+end
+
+--- Hold on a narration speed button (or onSpeed): the Playback speed sheet.
+-- @return true when the sheet is open
+function AudiobookPlayer:_openSpeedDial()
+    if self._speed_dial then return true end
+    local SpeedDial = AudiobookPlayer.speedModule("speeddial")
+    if not (SpeedDial and SpeedDial.new) then return false end
+    local player = self
+    local dial
+    local ok, err = pcall(function()
+        dial = SpeedDial:new{
+            store = player.plugin,
+            speed = player.playback_speed or 1.0,
+            on_change = function(v) player:requestSpeed(v) end,
+            on_close = function()
+                if player._speed_dial == dial then player._speed_dial = nil end
+            end,
+            time_left_func = function(speed) return player:_timeLeftAt(speed) end,
+            -- Above the bar or the corner player; the full-screen player
+            -- leaves the sheet its own place.
+            bottom = function()
+                if player._minimized then return player.dimen.y end
+            end,
+        }
+    end)
+    if not ok or not dial then
+        logger.warn("AudiobookPlayer: speed dial failed:", err)
+        return false
+    end
+    self._speed_dial = dial
+    return true
+end
+
+--- Seconds left at `speed` of what the bar's clock covers, and what that is:
+--- "chapter" (read-along) or "book" (a single audio file). nil while the
+--- length is unknown, and for one part of a book split into several files.
+function AudiobookPlayer:_timeLeftAt(speed)
+    local pos, dur = tonumber(self._clock_pos), tonumber(self._clock_dur)
+    local scope = self._clock_scope
+    speed = tonumber(speed) or self.playback_speed or 1.0
+    if not (scope == "chapter" or scope == "book") then return nil end
+    if not (pos and dur and dur > 0 and pos <= dur and speed > 0) then return nil end
+    return (dur - pos) / speed, scope
+end
+
+--- The time-left line for the panel's Playback speed page, worded as the
+--- dial's; nil when the length is unknown.
+function AudiobookPlayer:speedTimeLeftText(speed)
+    local SpeedDial = AudiobookPlayer.speedModule("speeddial")
+    if not (SpeedDial and SpeedDial.timeLeftLine) then return nil end
+    local player = self
+    return SpeedDial.timeLeftLine(tonumber(speed) or self.playback_speed or 1.0,
+        function(v) return player:_timeLeftAt(v) end)
+end
+
+--- Put the current speed and its waiting state on every speed control, and
+--- redraw only the visible button.
+function AudiobookPlayer:_showSpeed()
+    local text = self:_speedText()
+    local pending = self._pending_speed ~= nil
+    if self.speed_button then self.speed_button:setText(text, self.speed_button.width) end
+    for _i, b in pairs{ self._mini_speed, self._corner_speed } do
+        b:setText(text, b.width)
+        if b.setPending then b:setPending(pending) end
+    end
+    -- An open dial follows a speed set elsewhere (no-op for its own).
+    if self._speed_dial and self._speed_dial.setSpeed then
+        pcall(self._speed_dial.setSpeed, self._speed_dial, self.playback_speed)
+    end
+    self:_refreshSpeedButton()
+end
+
+function AudiobookPlayer:_refreshSpeedButton()
+    if self._quiet_speed or not self.visible or self.suppressed then return end
+    if self._minimized and self.tts_mode then
+        -- Text-to-speech bar: as before, its whole bar.
+        UIManager:setDirty(self, function() return "ui", self.dimen end)
+        return
+    end
+    local region
+    if self._minimized and self._tiny then
+        region = self:_cornerSpeedRect()
+    elseif self._minimized then
+        region = self._mini_speed and self._mini_speed.dimen
+    else
+        region = self.speed_button and self.speed_button.dimen
+    end
+    if region and region.w and region.w > 0 then
+        self:_dirtyChrome(Geom:new{ x = region.x, y = region.y, w = region.w, h = region.h })
+    end
+end
+
 -- UI update helpers
 function AudiobookPlayer:_updateMiniPlayIcon()
     local symbol = self.is_playing and "pause" or "play_arrow"
@@ -1362,9 +1728,14 @@ function AudiobookPlayer:setLoadingText(text)
     UIManager:setDirty(self, self:_isEink() and "fast" or "ui")
 end
 
-function AudiobookPlayer:updateTimeDisplay(current_sec, total_sec, force)
+--- @param scope string|nil  what current/total cover, for the speed dial's
+---   time left: "chapter" (read-along), "book" (one audio file), nil (one
+---   part of several: no time left is shown)
+function AudiobookPlayer:updateTimeDisplay(current_sec, total_sec, force, scope)
     -- Pollers must not overwrite the loading line with 0:00 / 0:00.
     if self._loading_text then return end
+    -- Kept for the speed dial's time left (_timeLeftAt).
+    self._clock_pos, self._clock_dur, self._clock_scope = current_sec, total_sec, scope
     local text
     if self._time_display_mode == "chapter" and self._current_chapter_end > self._current_chapter_start then
         local chapter_pos = math.max(0, current_sec - self._current_chapter_start)
@@ -1713,8 +2084,8 @@ end
 -- Default order, left to right. "title" stands for the title and clock:
 -- buttons before it sit on its left, buttons after it on its right. ✕
 -- always stays last. Each bar shows only the buttons that apply to it
--- (sync for read-along, speed and settings for TTS). Labels are for the
--- arrange list.
+-- (sync for read-along, settings for TTS, speed for both). Labels are for
+-- the arrange list.
 AudiobookPlayer.BAR_ITEMS = {
     { id = "play",       label = function() return _("Play / pause") end },
     { id = "chapters",   label = function() return _("Chapters") end },
@@ -1723,7 +2094,7 @@ AudiobookPlayer.BAR_ITEMS = {
     { id = "title",      label = function() return _("— Title and time —") end },
     { id = "sync_minus", label = function() return _("Sync earlier") end },
     { id = "sync_plus",  label = function() return _("Sync later") end },
-    { id = "speed",      label = function() return _("Speed (text-to-speech)") end },
+    { id = "speed",      label = function() return _("Speed") end },
     { id = "settings",   label = function() return _("Settings (text-to-speech)") end },
     { id = "refocus",    label = function() return _("Collapse player or return to narration") end },
 }
@@ -1922,6 +2293,8 @@ function AudiobookPlayer:_buildLargeMiniBar()
     if self.on_chapter_list then n_buttons = n_buttons + 1 end
     if self.tts_mode or self.on_sync_nudge then n_buttons = n_buttons + 2 end
     if not self.tts_mode and self.on_volume then n_buttons = n_buttons + 2 end
+    local narration_speed = self:_hasNarrationSpeed()
+    if narration_speed then n_buttons = n_buttons + 1 end
     local play_ratio = 1.5
     local n_gaps = n_buttons + 4 -- between items, around the title and separator
     -- Keep the title readable: sizing the buttons from 84% of the width left
@@ -1974,6 +2347,13 @@ function AudiobookPlayer:_buildLargeMiniBar()
         self._mini_sync_minus = iconButton("remove", function() self:_nudgeSync(-100) end)
         self._mini_sync_plus = iconButton("add", function() self:_nudgeSync(100) end)
         right_buttons = { self._mini_sync_minus, self._mini_sync_plus }
+    end
+    -- Narration: the speed button (tap: next quick speed; hold: the dial),
+    -- wide enough for "1.25×".
+    if narration_speed then
+        self._mini_speed = self:_newSpeedPill(math.max(mini_btn_size, Screen:scaleBySize(48)),
+            math.min(mini_btn_size, Screen:scaleBySize(32)), 15, true)
+        table.insert(right_buttons, self._mini_speed)
     end
     if self._mini_refocus then
         table.insert(right_buttons, self._mini_refocus)
@@ -2119,6 +2499,16 @@ function AudiobookPlayer:_isTapOnMiniButton(pos, widget)
     return pos.x >= d.x - slop and pos.x <= d.x + d.w + slop
 end
 
+--- Narration speed button on the classic or large bar: its whole column
+--- counts (the caller has checked the tap is on the bar), since the framed
+--- label is shorter than the bar's other buttons.
+function AudiobookPlayer:_isTapOnMiniSpeed(pos)
+    local d = self._mini_speed and self._mini_speed.dimen
+    if not d then return false end
+    local slop = self.large_mini_bar and (self._mini_hit_slop or 0) or 0
+    return pos.x >= d.x - slop and pos.x <= d.x + d.w + slop
+end
+
 function AudiobookPlayer:_syncText(offset_ms)
     if not offset_ms then
         local p = self.plugin
@@ -2250,24 +2640,19 @@ function AudiobookPlayer:setCoverImage(path)
     end
 end
 
+--- The speed in effect changed (MediaSync:setSpeed). It replaces a speed
+--- still waiting on this bar.
 function AudiobookPlayer:updateSpeed(speed)
     speed = tonumber(speed) or 1.0
+    if self._speed_timer then
+        UIManager:unschedule(self._speed_timer)
+        self._speed_timer = nil
+    end
+    self._pending_speed = nil
+    self._applied_speed = speed
+    self._speed_updated = true
     self.playback_speed = speed
-    if self.speed_button then
-        self.speed_button:setText(self:_speedText(), self.speed_button.width)
-    end
-    if self._mini_speed then
-        self._mini_speed:setText(self:_speedText(), self._mini_speed.width)
-    end
-    UIManager:setDirty(self, function()
-        if self._minimized then
-            return "ui", self.dimen
-        end
-        if self.speed_button and self.speed_button.dimen then
-            return "ui", self.speed_button.dimen
-        end
-        return "ui"
-    end)
+    self:_showSpeed()
 end
 
 function AudiobookPlayer:_volumeText()
@@ -2609,6 +2994,10 @@ function AudiobookPlayer:hide()
     -- touch a widget that is being torn down).
     self._tts_info_active = false
     self:_closeSyncOverlay()
+    -- Usually after the engine stopped: a speed still waiting is saved for
+    -- the next start (see requestSpeed).
+    self:flushSpeed()
+    self:_closeSpeedDial()
     UIManager:close(self)
     UIManager:setDirty("all", "full")
 end
@@ -2747,6 +3136,21 @@ function AudiobookPlayer:handleEvent(event)
                     end
                     if ges.pos.x < self:_cornerButtonX() then
                         local offset = ges.pos.x - self.dimen.x - lead
+                        -- Speed button, when shown, left of the skip pair.
+                        local speed_w = self:_cornerSpeedWidth()
+                        if offset < speed_w then
+                            if offset >= self._corner_speed.width then
+                                return self:_dispatchGestureBelow(event)
+                            end
+                            if ges.ges == "hold" then
+                                self._hold_on_bar = true
+                                self:_openSpeedDial()
+                            elseif ges.ges == "tap" or ges.ges == "double_tap" then
+                                self:_onSpeedTap(ges.ges == "double_tap" and 2 or 1)
+                            end
+                            return true
+                        end
+                        offset = offset - speed_w
                         if not self._corner_seek or offset >= self._corner_seek_width then
                             return self:_dispatchGestureBelow(event)
                         end
@@ -2842,9 +3246,15 @@ function AudiobookPlayer:handleEvent(event)
                     end
                     -- TTS mini bar: speed and settings occupy the sync-nudge
                     -- slot (TTS has no sync offset).
-                    if self._mini_speed
+                    if self.tts_mode and self._mini_speed
                         and self:_isTapOnMiniButton(ges.pos, self._mini_speed) then
                         self:onSpeed()
+                        return true
+                    end
+                    -- Narration speed button: next quick speed (a double
+                    -- tap steps twice).
+                    if not self.tts_mode and self:_isTapOnMiniSpeed(ges.pos) then
+                        self:_onSpeedTap(is_double and 2 or 1)
                         return true
                     end
                     if self._mini_settings
@@ -2877,6 +3287,12 @@ function AudiobookPlayer:handleEvent(event)
                     if not self.tts_mode then
                         self:_restore()
                     end
+                    return true
+                end
+                -- A hold on the narration speed button opens the dial.
+                if on_bar and ges.ges == "hold" and not self.tts_mode
+                        and self:_isTapOnMiniSpeed(ges.pos) then
+                    self:_openSpeedDial()
                     return true
                 end
                 -- Any other hold on the bar stops here: below the bar it
@@ -3055,6 +3471,11 @@ end
 -- start, say), then to the reader.  KOReader's own dispatcher only hands
 -- unconsumed gestures to *active* sub-widgets of lower widgets, so without
 -- this pass a plain dialog between us and ReaderUI would never see a tap.
+-- The first such window (toasts aside) is the one KOReader would treat as
+-- the top window without the bar: it gets the gesture and it stops there,
+-- used or not, as on a stock screen. Only with nothing in between does the
+-- reader get it. (The bar re-shows itself on rotation, above a sheet that
+-- was open: a swipe or double tap on that sheet turned the page.)
 function AudiobookPlayer:_dispatchGestureBelow(event)
     local UIManager = require("ui/uimanager")
     local stack = UIManager._window_stack
@@ -3073,6 +3494,7 @@ function AudiobookPlayer:_dispatchGestureBelow(event)
         if w.handleEvent and w:handleEvent(event) then
             return true
         end
+        if not w.toast then return true end
     end
     if self.ui_widget then
         return self.ui_widget:handleEvent(event)
@@ -3190,7 +3612,20 @@ function AudiobookPlayer:onCloseWidget()
         UIManager:close(self._speed_dialog)
         self._speed_dialog = nil
     end
+    self:_closeSpeedDial()
+    -- Apply a speed still waiting (this bar may only be rebuilding for a
+    -- rotation); the bar is off screen, so draw nothing.
+    self._quiet_speed = true
+    self:flushSpeed()
+    self._quiet_speed = nil
     self:_closeSyncOverlay()
+end
+
+function AudiobookPlayer:_closeSpeedDial()
+    local dial = self._speed_dial
+    if not dial then return end
+    self._speed_dial = nil
+    if dial.close then dial:close() else UIManager:close(dial) end
 end
 
 --- Read-along sync nudges: show the new offset in a box just above the mini
@@ -3308,6 +3743,7 @@ function AudiobookPlayer:paintTo(bb, x, y)
         end
         local corner_offset = self.dimen.w - self._corner_button.width
         local lead = self:_cornerReturnWidth()
+        local speed_w = self:_cornerSpeedWidth()
         if self.alpha and self.alpha < 1 then
             -- Copy just the hit box so the rounded corners retain the actual page pixels.
             local w, h = self.dimen.w, self.dimen.h
@@ -3315,13 +3751,15 @@ function AudiobookPlayer:paintTo(bb, x, y)
             layer:setInverse(bb:getInverse())
             layer:blitFrom(bb, 0, 0, x, y, w, h)
             if lead > 0 then self._corner_return:paintTo(layer, 0, 0) end
-            if self._corner_seek then self._corner_seek:paintTo(layer, lead, 0) end
+            if speed_w > 0 then self._corner_speed:paintTo(layer, lead, 0) end
+            if self._corner_seek then self._corner_seek:paintTo(layer, lead + speed_w, 0) end
             self._corner_button:paintTo(layer, corner_offset, 0)
             bb:addblitFrom(layer, x, y, 0, 0, w, h, self.alpha)
             layer:free()
         else
             if lead > 0 then self._corner_return:paintTo(bb, x, y) end
-            if self._corner_seek then self._corner_seek:paintTo(bb, x + lead, y) end
+            if speed_w > 0 then self._corner_speed:paintTo(bb, x + lead, y) end
+            if self._corner_seek then self._corner_seek:paintTo(bb, x + lead + speed_w, y) end
             self._corner_button:paintTo(bb, x + corner_offset, y)
         end
         return

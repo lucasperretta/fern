@@ -13,9 +13,30 @@ local Text = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 
 local Panel = {}
 local Popup
+
+-- The bar color while a colored panel paints, as given to the buffer.
+local under
+
+-- A Button frame paints white: on a colored bar it takes the bar color for
+-- the paint, then goes back to white for the stock press feedback.
+local function onBar(control)
+    local paint = control.paintTo
+    function control:paintTo(bb, x, y)
+        local c, frame = under, self.frame
+        if not c or not frame then return paint(self, bb, x, y) end
+        local background = frame.background
+        frame.background = (bb:getType() == BB.TYPE_BBRGB32 and not (c[1] == c[2] and c[2] == c[3]))
+            and BB.ColorRGB32(c[1], c[2], c[3], 0xFF) or BB.Color8(c[1])
+        local ok, err = pcall(paint, self, bb, x, y)
+        frame.background = background
+        if not ok then error(err, 0) end
+    end
+    return control
+end
 
 -- The approved Home sheets (2-kobo-home-sheets.lua), when that patch is installed.
 local function sheets()
@@ -248,6 +269,7 @@ function Panel.attach(chooser, options)
             width = u(97), height = height, padding = 0, margin = 0, bordersize = 0,
             show_parent = manager, callback = action,
         }
+        onBar(control)
         if primary then
             local paint = control.paintTo
             function control:paintTo(bb, x, y)
@@ -305,9 +327,16 @@ function Panel.attach(chooser, options)
 
     local panel = Overlap:new{dimen = Geom:new{w = width, h = height}, left, middle, right}
     function panel:paintTo(bb, x, y)
-        bb:paintRect(x, y, width, height, BB.COLOR_WHITE)
-        Overlap.paintTo(self, bb, x, y)
-        bb:paintRect(x, y, width, math.max(1, u(1)), BB.COLOR_GRAY)
+        -- The palette color when Theme & colors asks for colored bars.
+        local c = Theme.paintBar(bb, x, y, width, height)
+        if not c then bb:paintRect(x, y, width, height, BB.COLOR_WHITE) end
+        under = c or nil -- false when the bars are plain
+        local ok, err = pcall(Overlap.paintTo, self, bb, x, y)
+        under = nil
+        if not ok then error(err, 0) end
+        if not (c and Theme.paintBarLine(bb, x, y, width, math.max(1, u(1)))) then
+            bb:paintRect(x, y, width, math.max(1, u(1)), BB.COLOR_GRAY)
+        end
     end
     current = Bottom:new{dimen = chooser.inner_dimen:copy(), panel}
     current.content, current.width, current.height, current.label = content, width, height, text

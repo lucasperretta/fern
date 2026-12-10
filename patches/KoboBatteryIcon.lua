@@ -172,7 +172,7 @@ end
 local function geometry(height)
     local k = height / GRID_H
     local g = { h = height, k = k }
-    g.stroke = max(2, round(1.6 * k))
+    g.stroke = max(2, round(1.3 * k)) -- the line weight of the other Status Bar icons
     g.body_w = round(35.6 * k)
     g.radius = 5 * k
     g.inset = g.stroke + max(1, round(1.5 * k))
@@ -227,7 +227,7 @@ local function polygonDistance(points, px, py)
 end
 
 -- ── Text ────────────────────────────────────────────────────────────────
--- Bold sans in the Status Bar's family (cfont), at an exact pixel size.
+-- Regular sans in the Status Bar's family (cfont), at an exact pixel size.
 local function face(pixel_size)
     local unit = Screen:scaleBySize(1000) / 1000
     return Font:getFace("cfont", max(1, (pixel_size - 0.5) / unit))
@@ -240,7 +240,7 @@ local function textMask(text, pixel_size, tracking)
     local pad = 4
     local widgets, pen, height = {}, 0, 0
     for char in text:gmatch(".") do
-        local widget = TextWidget:new{ text = char, face = font, bold = true, padding = 0 }
+        local widget = TextWidget:new{ text = char, face = font, padding = 0 }
         local size = widget:getSize()
         widgets[#widgets + 1] = { widget = widget, x = pen }
         pen = pen + size.w + tracking

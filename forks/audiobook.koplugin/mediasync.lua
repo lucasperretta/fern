@@ -682,9 +682,17 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
         -- which left AirPods silent and the play button dead (STOPPED).
         self:stop(true, { track_transition = true })
     end
+    -- The soft stop above leaves the old sentence painted for the next one
+    -- to replace; a start that ends without a new one must not keep it.
+    local function dropOldCue()
+        if self.highlight_manager then
+            pcall(function() self.highlight_manager:clearHighlights() end)
+        end
+    end
 
     if not audio_path or not timing_data or #timing_data == 0 then
         logger.err("MediaSync: start() called without valid audio or timing data")
+        dropOldCue()
         return false
     end
 
@@ -779,6 +787,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     if not self.media_engine:load(audio_path) then
         logger.err("MediaSync: failed to load audio", audio_path)
         self.state = self.STATE.STOPPED
+        dropOldCue()
         local err = self.media_engine and self.media_engine.backend_error
         if err then
             UIManager:show(InfoMessage:new{ text = err, timeout = 8 })
@@ -837,6 +846,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
         self.state = self.STATE.STOPPED
         self:_publishPlayState(false)
         logger.warn("MediaSync: prepared overlay session at", resume_pos)
+        dropOldCue() -- nothing is painted until Play
         return true
     end
 
@@ -855,6 +865,8 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
         -- part's highlight is gone: show the new mark without starting audio.
         self._paused_seek_away = seek_away
         self:_reconcilePausedMark(resume_pos)
+        -- No cue at the mark painted: the previous part's sentence goes.
+        if self._highlighted_sentence_idx == nil then dropOldCue() end
         logger.warn("MediaSync: holding paused part at", resume_pos)
         return true
     end
@@ -871,8 +883,14 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     if not ok then
         logger.err("MediaSync: media_engine:play() failed")
         self.state = self.STATE.STOPPED
+        dropOldCue()
         return false
     end
+    -- The start mark above only holds the clock until audio starts. Outputs
+    -- whose pause does not set its own mark (the elapsed-time clock) kept
+    -- returning it during a seek-restart gap or a pause, so the highlight
+    -- jumped back to where the session began.
+    self.media_engine._paused_position = nil
 
     self.state = self.STATE.PLAYING
     self:_startSyncLoop(gen)
@@ -973,7 +991,16 @@ function MediaSync:stop(keep_chapter_menu, opts)
         end)
     end
     if self.highlight_manager then
-        pcall(function() self.highlight_manager:clearHighlights() end)
+        if track_transition then
+            -- A restart inside the session (double tap, part change, seek onto
+            -- another part): keep the sentence and its focus mask on screen
+            -- until start() paints the next one, as a sentence advance does.
+            -- Clearing here repainted the page at full ink for the restart
+            -- gap. start() drops it itself when the restart fails.
+            pcall(function() self.highlight_manager:clearWordHighlight() end)
+        else
+            pcall(function() self.highlight_manager:clearHighlights() end)
+        end
     end
     -- Playback is over; persist the xpointer cache now rather than waiting
     -- for suspend/exit, so a later crash cannot lose this book's entries.
@@ -1074,6 +1101,13 @@ function MediaSync:pinOverlayChrome()
     self:_refreshPlaybackTimeUi()
 end
 
+--- What the raw engine clock (position / duration of the current audio file)
+--- covers: "book" for a single file, nil for one part of several.
+function MediaSync:_clockScope()
+    if self.playlist_files and #self.playlist_files > 1 then return nil end
+    return "book"
+end
+
 --- Push current / total time (and scrubber) to the mini bar without playing.
 --- Overlay mode shows SMIL chapter time, not the raw audio-file clock.
 function MediaSync:_refreshPlaybackTimeUi()
@@ -1095,15 +1129,16 @@ function MediaSync:_refreshPlaybackTimeUi()
         if ok and d then dur = d end
     end
     local bar_pos, bar_dur = pos, dur
+    local scope = self:_clockScope()
     if self.overlay_mode then
         local ch_pos, ch_dur = self:_overlayChapterProgress(pos)
         if ch_pos and ch_dur and ch_dur > 0 then
-            bar_pos, bar_dur = ch_pos, ch_dur
+            bar_pos, bar_dur, scope = ch_pos, ch_dur, "chapter"
         end
     end
     pcall(function()
         -- force=true so e-ink paints immediately on pin / seek / pause.
-        self.playback_bar:updateTimeDisplay(bar_pos or 0, bar_dur or 0, true)
+        self.playback_bar:updateTimeDisplay(bar_pos or 0, bar_dur or 0, true, scope)
         if bar_dur and bar_dur > 0 then
             local pct = math.floor(((bar_pos or 0) / bar_dur) * 100)
             if pct < 0 then pct = 0 end
@@ -1497,13 +1532,41 @@ function MediaSync:isPaused()
     return self.state == self.STATE.PAUSED
 end
 
-function MediaSync:setSpeed(speed)
+--- @param defer_save boolean|nil  for steppers tapped repeatedly while
+---   narration is stopped: keep the speed in memory and write the settings
+---   file once, SETTINGS_FLUSH_DELAY after the last change (as setVolume, a
+---   write per tap froze e-ink screens). Closing the book, suspend and exit
+---   write the settings anyway; flushPendingSettings() writes them now.
+function MediaSync:setSpeed(speed, defer_save)
     if self.media_engine then
-        pcall(function() self.media_engine:setSpeed(speed) end)
+        pcall(function() self.media_engine:setSpeed(speed, defer_save) end)
     end
     if self.playback_bar then
         pcall(function() self.playback_bar:updateSpeed(speed) end)
     end
+    if defer_save then self:_flushSettingsSoon() end
+end
+
+MediaSync.SETTINGS_FLUSH_DELAY = 2
+
+function MediaSync:_flushSettingsSoon()
+    if self._settings_flush then UIManager:unschedule(self._settings_flush) end
+    local flush
+    flush = function()
+        if self._settings_flush ~= flush then return end
+        self._settings_flush = nil
+        if G_reader_settings and G_reader_settings.flush then G_reader_settings:flush() end
+    end
+    self._settings_flush = flush
+    UIManager:scheduleIn(self.SETTINGS_FLUSH_DELAY, flush)
+end
+
+--- Write a deferred speed now (no-op when none waits); leaves no timer.
+function MediaSync:flushPendingSettings()
+    local flush = self._settings_flush
+    if not flush then return end
+    UIManager:unschedule(flush)
+    flush()
 end
 
 function MediaSync:setVolume(pct)
@@ -1544,7 +1607,7 @@ function MediaSync:seekToTime(seconds)
             self._last_progress_pct = pct
             pcall(function()
                 self.playback_bar:updateProgress(pct)
-                self.playback_bar:updateTimeDisplay(seconds, dur)
+                self.playback_bar:updateTimeDisplay(seconds, dur, nil, self:_clockScope())
             end)
         end
     end
@@ -2724,10 +2787,11 @@ function MediaSync:_startPositionPoller(gen)
 
         -- Update progress bar
         local bar_pos, bar_dur = pos, dur
+        local scope = self:_clockScope()
         if self.overlay_mode then
             local ch_pos, ch_dur = self:_overlayChapterProgress(pos)
             if ch_pos and ch_dur and ch_dur > 0 then
-                bar_pos, bar_dur = ch_pos, ch_dur
+                bar_pos, bar_dur, scope = ch_pos, ch_dur, "chapter"
             end
         end
         if bar_dur and bar_dur > 0 and bar_pos then
@@ -2746,7 +2810,7 @@ function MediaSync:_startPositionPoller(gen)
         if self.playback_bar then
             local display_pos, display_dur = bar_pos or 0, bar_dur or 0
             pcall(function()
-                self.playback_bar:updateTimeDisplay(display_pos, display_dur)
+                self.playback_bar:updateTimeDisplay(display_pos, display_dur, nil, scope)
             end)
             -- Update chapter title (overlay: SMIL chapter across audio parts).
             -- Only rewrite the label when the chapter actually changes: a 1 Hz
@@ -3067,6 +3131,30 @@ function MediaSync:showPlaybackBar()
     self:_reserveMiniBarSpace()
 end
 
+--- The cue's resolved xpointer when the single page on screen is the one it
+--- starts on, nil otherwise (scroll view and two-page view included: those
+--- keep the reader's own navigation).
+function MediaSync:_cueXPointerOnVisiblePage(sentence)
+    local ui = self.plugin and self.plugin.ui
+    local doc = ui and ui.document
+    if not (doc and ui.rolling and ui.view and ui.view.view_mode == "page" and sentence.fragment_id) then
+        return nil
+    end
+    local ok, here = pcall(function()
+        if doc:getVisiblePageCount() > 1 then return nil end
+        local text_doc = sentence.text_doc
+        local key = (text_doc and text_doc ~= "" and text_doc .. "#" or "#") .. sentence.fragment_id
+        local hm = self.highlight_manager
+        local xp = self._xpointer_cache and self._xpointer_cache[key]
+            or "#" .. ((hm and hm:_toCrengineId(sentence.fragment_id, text_doc)) or sentence.fragment_id)
+        -- CRe answers page 1 for an xpointer it cannot resolve.
+        if doc:isXPointerInDocument(xp) and doc:getPageFromXPointer(xp) == doc:getCurrentPage() then
+            return xp
+        end
+    end)
+    return ok and here or nil
+end
+
 function MediaSync:navigateToSentenceEntry(entry)
     -- Jump to a specific SMIL timing entry by fragment id (preferred for
     -- "Play aligned from here", where looking up by start_time can hit the
@@ -3106,10 +3194,18 @@ function MediaSync:navigateToSentenceEntry(entry)
     end
 
     local ms = self
-    local nav_ok = self:_withAutoPageTurn(self._gotoSmilFragment, self, sentence.text_doc, sentence.fragment_id, true, sentence.text)
-    if not nav_ok then
-        logger.warn("MediaSync: navigateToSentenceEntry failed for", sentence.fragment_id)
-        return false
+    -- A sentence on the page already shown (a double tap) needs no navigation.
+    -- Going there again re-sends PageUpdate, and the reader repaints the whole
+    -- screen as a page turn, counted toward its periodic full flash.
+    local here = self:_cueXPointerOnVisiblePage(sentence)
+    if here then
+        ui.rolling.xpointer = here
+    else
+        local nav_ok = self:_withAutoPageTurn(self._gotoSmilFragment, self, sentence.text_doc, sentence.fragment_id, true, sentence.text)
+        if not nav_ok then
+            logger.warn("MediaSync: navigateToSentenceEntry failed for", sentence.fragment_id)
+            return false
+        end
     end
 
     if self.highlight_manager and (sentence.text or sentence.fragment_id) then
@@ -3117,15 +3213,29 @@ function MediaSync:navigateToSentenceEntry(entry)
         local sent_obj = self:_cueSentObj(sent_idx)
         self.highlight_manager._line_cache = nil
         local can_repaint = self:_followRepaintGuard(ui.document, sent_idx)
-        UIManager:scheduleIn(0.3, function()
+        local group = self:_visualGroupOf(sent_idx)
+        local function paint(settled)
             if not can_repaint() then return end
+            local hm = ms.highlight_manager
+            -- Still painted on this view: nothing to refresh again.
+            if settled and ms._highlighted_sentence_idx == group
+                    and hm._boxesMatchCurrentView and hm:_boxesMatchCurrentView() then
+                return
+            end
             pcall(function()
-                local ok = ms.highlight_manager:highlightSentence(sent_obj, {sentences = {sent_obj}})
-                if ok then
+                if hm:highlightSentence(sent_obj, {sentences = {sent_obj}}) then
+                    -- Painted: the sync loop has nothing left to retry.
+                    ms._highlighted_sentence_idx = group
+                    ms._hl_fail_count = 0
                     ms:_cacheResolvedXPointer(sentence.text_doc, sentence.fragment_id)
                 end
             end)
-        end)
+        end
+        -- Paint now, as a sentence advance does: one refresh from the old
+        -- sentence to this one, or one with the page when it turned. The
+        -- delayed paint remains for a view that had not settled yet.
+        paint()
+        UIManager:scheduleIn(0.3, function() paint(true) end)
     end
     -- Also refresh a paused full-screen line view, where no sync tick runs.
     self:_refreshLineView(sent_idx)

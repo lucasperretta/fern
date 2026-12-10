@@ -220,7 +220,7 @@ end
 local StatusBar = chrome.StatusBar
 local BACK, BATTERY, WIFI, BLUETOOTH, CLOCK, SCREEN, ROTATION, SEARCH = 1, 2, 3, 4, 5, 6, 7, 8
 local status_h, folder_h = StatusBar.height(), px(46)
-assert(status_h == 129, "Home header is the 43-unit Status Bar height")
+assert(status_h == 117, "Home header is the 39-unit Status Bar height")
 local function buffer(w, h) return mods["ffi/blitbuffer"].new(w, h) end
 local function slotCenter(status, i)
     local r = status.slots[i].region
@@ -265,8 +265,8 @@ for _,rtl in ipairs({false,true}) do
     assert(s[WIFI].icon_name=="wifi-off" and s[BLUETOOTH].icon_name=="bluetooth-off")
     assert(s[CLOCK].label.text==clock and not s[CLOCK].icon)
     assert(s[SCREEN].icon_name=="light_mode" and s[ROTATION].icon_name=="lock-open" and s[SEARCH].icon_name=="search")
-    assert(s[CLOCK].label.face.name=="cfont" and s[CLOCK].label.face.size==17, "status text uses regular cfont 17")
-    assert(s[BATTERY].icon_size==StatusBar.pixels(20) and s[SEARCH].icon_size==StatusBar.pixels(21))
+    assert(s[CLOCK].label.face.name=="cfont" and s[CLOCK].label.face.size==18, "the clock uses regular cfont 18")
+    assert(s[BATTERY].icon_size==StatusBar.pixels(18) and s[SEARCH].icon_size==StatusBar.pixels(21))
     assert(mark.height==s[BATTERY].icon_size and mark.width > mark.height and mark.width <= StatusBar.pixels(62),
         "the battery keeps the old icon-and-label width budget")
     local marks={s[BATTERY].icon_x, s[BATTERY].icon_x+mark.width, s[WIFI].icon_x, s[BLUETOOTH].icon_x, s[CLOCK].label_x,
@@ -431,6 +431,7 @@ assert(battery("normal", "98") and last[3].x==0 and last[3].w==slots[BATTERY].re
     "a level change repaints only the battery region")
 local wifi_x=slots[WIFI].icon_x
 charging=true; status:onCharging(); assert(battery("charging", "98", "lead"))
+assert(queue[status.charge_recheck], "a charge event rechecks the battery shortly after"); queue[status.charge_recheck]=nil
 charging=false
 for _,sample in ipairs({{0,"low"}, {1,"low"}, {14,"low"}, {15,"normal"}, {43,"normal"}, {99,"normal"}, {100,"normal"}}) do
     level=sample[1]; tick(); assert(battery(sample[2], tostring(level)))
@@ -438,6 +439,7 @@ for _,sample in ipairs({{0,"low"}, {1,"low"}, {14,"low"}, {15,"normal"}, {43,"no
 end
 assert(slots[WIFI].icon_x==wifi_x, "the battery width is fixed, so the radio marks do not move")
 charging=true;charged=true;status:onCharging();assert(battery("charged", "100", "lead"))
+queue[status.charge_recheck]=nil
 charging=false;charged=false
 level=nil; tick(); assert(battery("unknown", "?"))
 visible={}; n=#dirty; tick(); assert(not next(queue) and #dirty==n and not status.active, "a hidden Home stops polling")
@@ -507,7 +509,7 @@ local flushes_before = flushes
 for _, width in ipairs({1264, 1680}) do
     screen.getWidth = function() return width end
     local bar_h = StatusBar.height()
-    assert(bar_h == (width == 1264 and 129 or 172), "the Status Bar scales with the shorter screen side")
+    assert(bar_h == (width == 1264 and 117 or 156), "the Status Bar scales with the shorter screen side")
     for _, rtl in ipairs({false, true}) do
         mirror = rtl
         server_visible, search, controller.search_open = true, nil, nil

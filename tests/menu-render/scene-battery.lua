@@ -178,8 +178,8 @@ local function check(ok, message)
 end
 KOBO_COLOR = true
 screen.night_mode = false
-local MARK_H = StatusBar.pixels(20)
-assert(MARK_H == 60, "the Libra Colour's battery is 60 px tall")
+local MARK_H = StatusBar.pixels(18)
+assert(MARK_H == 54, "the Libra Colour's battery is 54 px tall")
 local probe = Battery:new{ height = MARK_H }
 local g, MARK_W = probe.geometry, probe.width
 local fill_left, fill_right, fill_top, fill_bottom = g.inset, g.inset + g.fill_w, g.inset, g.inset + g.fill_h
@@ -409,7 +409,7 @@ for percent = 0, 100 do
                         box.left, box.right, box.top, box.bottom))
                 check(powered == 0 or box.left >= lead_bolt_right + 2, where .. ": the number touches the bolt")
                 -- Size: 35 px for one or two digits, 32 px for 100.
-                check(mark.font_size == (#label == 3 and 32 or 35), where .. ": font size " .. tostring(mark.font_size))
+                check(mark.font_size == (#label == 3 and 29 or 32), where .. ": font size " .. tostring(mark.font_size))
                 sizes[mark.font_size] = (sizes[mark.font_size] or 0) + 1
                 local line = box.top .. ".." .. box.bottom
                 tops[mark.font_size .. " px"] = tops[mark.font_size .. " px"] or {}
@@ -434,7 +434,7 @@ for size, lines in pairs(tops) do
 end
 print(string.format("KOBO_GEOM battery sweep 35px=%d 32px=%d split=%d paper-digit-pixels=%d bad=%d",
     sizes[35] or 0, sizes[32] or 0, split_cases, paper_digits, #bad))
-check(sizes[35] == 600 and sizes[32] == 6, "every level was measured at its size")
+check(sizes[32] == 600 and sizes[29] == 6, "every level was measured at its size")
 check(split_cases == 200 and paper_digits > 0, "every level's split was compared")
 emit("battery-sweep", sweep)
 sweep:free()

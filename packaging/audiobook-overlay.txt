@@ -8,6 +8,7 @@ btmanager.lua
 btmediacontrol.lua
 btui.lua
 epubmediaoverlay.lua
+focusdim.lua
 headphonedialog.lua
 headphonepicker.lua
 highlightmanager.lua
@@ -62,5 +63,8 @@ mediaengine.lua
 mediasync.lua
 menubuilder.lua
 miniicon.lua
+pagebuttons.lua
+speeddial.lua
+speedprefs.lua
 ttsengine.lua
 updater.lua

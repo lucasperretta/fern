@@ -49,14 +49,17 @@ function M.showAbout()
     })
 end
 
--- Both menus build their About item afresh (common_info_menu_table is loaded
--- with dofile per menu), so the item is renamed where each menu is set up.
+-- Both menus build their About and Restart items afresh (the common tables are
+-- loaded with dofile per menu), so the items are renamed where each menu is
+-- set up. Stock prompts keep their wording.
 function M.patchMenu(Menu)
     local setUpdateItemTable = Menu.setUpdateItemTable
     function Menu:setUpdateItemTable(...)
         local result = setUpdateItemTable(self, ...)
         local about = self.menu_items and self.menu_items.about
         if about then about.callback = M.showAbout end
+        local restart = self.menu_items and self.menu_items.restart_koreader
+        if restart then restart.text = T(_("Restart %1"), M.name) end
         return result
     end
 end

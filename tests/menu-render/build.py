@@ -22,6 +22,8 @@ d('fonts'); tree(K/'fonts/noto','fonts/noto')
 for n in ['defaults.lua','datastorage.lua','setupkoenv.lua','git-rev']: f(n,K/n)
 tree(K/'data','data',skip=('dict','tessdata','hyph'))
 tree(P,'patches')
+for v in ('KOBO_RENDER_ICONS','KOBO_RENDER_SHELVES'):  # run.sh changes directory: a relative or wrong path would render without the art
+    if os.environ.get(v) and not (Path(os.environ[v]).is_absolute() and Path(os.environ[v]).is_dir()): sys.exit(f"build.py: {v}={os.environ[v]} is not an absolute path to a directory")
 if os.environ.get('KOBO_RENDER_ICONS'): tree(os.environ['KOBO_RENDER_ICONS'],'icons')  # user icons, e.g. the repo's icons/
 if os.environ.get('KOBO_RENDER_SHELVES'): d('assets'); tree(os.environ['KOBO_RENDER_SHELVES'],'assets/home-backgrounds')  # Home shelf art, e.g. the repo's assets/home-backgrounds/
 f('check.lua',Path(os.environ.get('KOBO_RENDER_SCRIPT', here/'render.lua'))); f('labels.lua',here/'labels.lua'); f('shelf.jpg',A/'shelf.jpg'); f('cover.jpg',A/'cover.jpg')

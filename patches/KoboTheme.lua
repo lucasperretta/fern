@@ -10,7 +10,7 @@ is seen by the next paint of each of them without a restart.
 Settings (G_reader_settings; an unset key means its default, and the defaults
 reproduce the look from before this module exactly):
   kobo_theme_palette        palette id                            "sage"
-  kobo_theme_intensity      soft | medium | strong | vivid         "medium"
+  kobo_theme_intensity      medium | strong | vivid                "strong"
   kobo_theme_press          everywhere | menus | panel | off       "everywhere"
   kobo_theme_accent         { icons, rail, checks, labels }        all true
   kobo_theme_surfaces       tint the selected tab, cards, steppers true
@@ -97,8 +97,6 @@ Theme.quick = { "sage", "rose", "sky", "lavender", "butter", "oak", "terracotta"
 -- f scales the tint away from white, sat the accent's saturation, gray is the
 -- press darkening in percent when the press is not tinted.
 Theme.levels = {
-    { id = "soft", name = _("Soft"), f = 0.55, sat = 1, gray = 6,
-        desc = _("Faint. Looks nearly white on the Kaleido screen.") },
     { id = "medium", name = _("Medium"), f = 1, sat = 1, gray = 10,
         desc = _("Today’s sage strength. Gentle but visible.") },
     { id = "strong", name = _("Strong"), f = 1.5, sat = 1.12, gray = 15,
@@ -236,7 +234,7 @@ local PREFIX = "kobo_theme_"
 local ACCENT_ALL = { icons = true, rail = true, checks = true, labels = true }
 
 Theme.defaults = {
-    palette = "sage", intensity = "medium", press = "everywhere", accent = ACCENT_ALL, surfaces = true,
+    palette = "sage", intensity = "strong", press = "everywhere", accent = ACCENT_ALL, surfaces = true,
     night_hues = false, background = false, bars = false, shelves = false, highlight = false,
     contrast = false, night_palette = false,
 }
@@ -286,10 +284,8 @@ function Theme.get(name)
         if value == nil or (value == false and name ~= "night_palette") then return default end
         return value
     end
-    if type(default) == "boolean" then
-        if value == nil then return default end
-        return value == true
-    end
+    -- A switch reads only a stored true or false; anything else is the default.
+    if type(default) == "boolean" and type(value) == "boolean" then return value end
     return default
 end
 
@@ -605,14 +601,15 @@ end
 
 -- The color a new highlight takes: `current` is the book's color and
 -- `fallback` the stock default (the global setting, else yellow or gray).
--- A color the reader picked for the book is kept.
-function Theme.highlightDefault(current, fallback)
+-- A color the reader picked for the book is kept; `picked` marks a pick that
+-- is the stock default itself.
+function Theme.highlightDefault(current, fallback, picked)
     local ours = type(current) == "string" and current:sub(1, #Theme.HIGHLIGHT_PREFIX) == Theme.HIGHLIGHT_PREFIX
     if not Theme.get("highlight") then
         if ours then return fallback end
         return current
     end
-    if current == nil or current == fallback or ours then return Theme.highlightName() end
+    if ours or current == nil or (current == fallback and not picked) then return Theme.highlightName() end
     return current
 end
 

@@ -146,6 +146,17 @@ mods["apps/filemanager/filemanagerutil"] = {
     genExecuteScriptButton = function() return { text = "Execute", callback = function() end } end,
 }
 
+-- Settings: the theme at Medium, the Sage look whose glyphs come from the
+-- generated icon sets. The default (Strong) tints glyphs at run time, which
+-- needs widgets these stubs do not provide; these checks are not about color.
+G_reader_settings = {
+    readSetting = function(_, key)
+        if key == "kobo_theme_intensity" then return "medium" end
+    end,
+    isTrue = function() return false end,
+    nilOrTrue = function() return true end,
+}
+
 -- Record every sheet row so order, labels, glyphs and states can be checked.
 local Sheets = dofile(patches .. "/2-kobo-home-sheets.lua")
 assert(mods.kobo_home_sheets == Sheets and Sheets.Sheet.kobo_sheet, "module registers itself")

@@ -1,0 +1,322 @@
+-- Render scene: playback speed in the panel (patches/kobo-menu-screens.lua),
+-- states "Audio tab" and "Speed page" of docs/menu-redesign/speed.html: the
+-- Audio tab's Speed row and the Playback speed page it opens, in color,
+-- grayscale and night, with narration playing and stopped, a speed that is
+-- not a quick speed, a full list being edited, a pressed chip and the corner
+-- switch off. The Audio tab scenes also show Surrounding text and Page
+-- buttons control audio (the latter at its default, on; "audio-rows-*" show
+-- Surrounding text at 100 % and the page-button switch off).
+-- Run with KOBO_RENDER_SCRIPT=scene-speed-panel.lua, KOBO_RENDER_ICONS=<repo>/icons
+-- (the Status Bar's marks) and a private KOBO_RENDER_OUT.
+-- The image packs only patches/. To render with the plugin's own
+-- speedprefs.lua, stage it in <patches>/audiobook/ and pass that copy as
+-- KOBO_PATCHES (as scene-speed-dial.lua does); without it a stand-in with the
+-- same interface and defaults is used. Stage the plugin's focusdim.lua there
+-- too for the Surrounding text row (it has no stand-in). The narration bar is a stand-in too.
+-- Each scene prints KOBO_GEOM with the panel's size and page count.
+io.stdout:setvbuf("line")
+local function step(msg) print("KOBO_STEP " .. msg) end
+local ok, err = pcall(function()
+require("setupkoenv")
+step("env")
+G_defaults = require("luadefaults"):open()
+G_reader_settings = require("luasettings"):open("/tmp/settings.reader.lua")
+KOBO_COLOR = true
+local BB = require("ffi/blitbuffer")
+local W, H = 1264, 1680
+local fakeDevice = { display_dpi = 300, model = "Kobo_monza" }
+local screen = require("ffi/framebuffer_dummy"):new{ device = fakeDevice, debug = function() end }
+screen.bb:free()
+screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
+screen.bb:fill(BB.COLOR_WHITE)
+screen.isColorEnabled = function() return KOBO_COLOR end
+fakeDevice.screen = screen
+local power = { getCapacity = function() return 72 end, isCharging = function() return false end,
+    isCharged = function() return false end, getBatterySymbol = function() return "" end }
+local yes = { isTouchDevice = true, hasColorScreen = true, hasEinkScreen = true, hasFrontlight = true,
+    canUseWAL = true, isKobo = true, hasGSensor = true }
+setmetatable(fakeDevice, { __index = function(_, k)
+    if k == "input" then return { group = { Back = { "Back" }, PgFwd = { "RPgFwd" }, PgBack = { "RPgBack" },
+        Cursor = {}, Any = {}, }, fake_event_args = {} } end
+    if k == "getPowerDevice" then return function() return power end end
+    if yes[k] then return function() return true end end
+    return function() return false end
+end })
+package.loaded.device = fakeDevice
+step("device"); require("document/canvascontext"):init(fakeDevice)
+local Geom = require("ui/geometry")
+screen.getSize = function() return Geom:new{ w = W, h = H } end
+local Font = require("ui/font")
+local TextWidget = require("ui/widget/textwidget")
+step("uimanager")
+
+local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function b64(data)
+    local out = {}
+    for i = 1, #data, 3 do
+        local a, b, c = data:byte(i, i + 2)
+        local n = a * 65536 + (b or 0) * 256 + (c or 0)
+        local s = ""
+        for j = 3, 0, -1 do
+            local idx = math.floor(n / 64 ^ j) % 64
+            s = s .. b64chars:sub(idx + 1, idx + 1)
+        end
+        if not b then s = s:sub(1, 2) .. "==" elseif not c then s = s:sub(1, 3) .. "=" end
+        out[#out + 1] = s
+    end
+    return table.concat(out)
+end
+local function emit(name)
+    local path = "/tmp/" .. name .. ".png"
+    screen.bb:writePNG(path)
+    local f = io.open(path, "rb"); local data = f:read("*a"); f:close()
+    os.remove(path)
+    print("KOBO_PNG_BEGIN " .. name)
+    local enc = b64(data)
+    for i = 1, #enc, 4000 do print(enc:sub(i, i + 3999)) end
+    print("KOBO_PNG_END " .. name)
+    step("rendered " .. name)
+end
+
+-- ── Modules under test ──────────────────────────────────────────────────
+local Kobo = dofile("/patches/KoboMenuPanel.lua")
+Kobo.plan = dofile("/patches/kobo-menu-plan.lua")
+local Theme = assert(package.loaded.kobo_theme, "the panel loads the theme")
+local labels = dofile("/labels.lua")
+package.loaded["ui/network/manager"] = package.loaded["ui/network/manager"] or {}
+package.loaded["ui/widget/networksetting"] = package.loaded["ui/widget/networksetting"] or {}
+local StatusBar = dofile("/patches/kobo-status-bar.lua")
+local BAR_H = StatusBar.height()
+local Screens = dofile("/patches/kobo-menu-screens.lua")(Kobo)
+-- The plugin's modules translate through its own gettext.
+package.loaded.audiobook_gettext = package.loaded.audiobook_gettext or require("gettext")
+step("panel modules")
+
+-- The plugin folder the panel loads speedprefs.lua from: the staged copy of
+-- the plugin's file, else a stand-in with the same interface.
+local plugin_path = "/patches/audiobook"
+local staged = io.open(plugin_path .. "/speedprefs.lua")
+if staged then
+    staged:close()
+else
+    plugin_path = "/tmp/audiobook.koplugin"
+    os.execute("mkdir -p " .. plugin_path)
+    local file = assert(io.open(plugin_path .. "/speedprefs.lua", "w"))
+    file:write([[
+local P = { DEFAULT = { 0.8, 0.9, 1, 1.1, 1.3, 1.5, 2 }, MIN_COUNT = 2, MAX_COUNT = 8, LOW = 0.5, HIGH = 3.0, STEP = 0.05 }
+function P.snap(v)
+    v = math.max(P.LOW, math.min(P.HIGH, math.floor(v / P.STEP + 0.5) * P.STEP))
+    return math.floor(v * 100 + 0.5) / 100
+end
+function P.list(store)
+    local out = {}
+    for i, v in ipairs(store:getSetting("quick_speeds", nil) or P.DEFAULT) do out[i] = v end
+    return out
+end
+function P.add(store, v)
+    local list = P.list(store)
+    for _, q in ipairs(list) do if math.abs(q - v) < 0.001 then return false, "duplicate" end end
+    if #list >= P.MAX_COUNT then return false, "full" end
+    list[#list + 1] = P.snap(v)
+    table.sort(list)
+    store:setSetting("quick_speeds", list)
+    return true
+end
+function P.remove(store, v)
+    local list = P.list(store)
+    if #list <= P.MIN_COUNT then return false, "minimum" end
+    for i, q in ipairs(list) do
+        if math.abs(q - v) < 0.001 then
+            table.remove(list, i)
+            store:setSetting("quick_speeds", list)
+            return true
+        end
+    end
+    return false, "missing"
+end
+function P.reset(store) store:setSetting("quick_speeds", nil) return true end
+function P.cornerShown(store) return store:getSetting("corner_speed_button", true) ~= false end
+function P.setCornerShown(store, shown) store:setSetting("corner_speed_button", shown and true or false) end
+return P
+]])
+    file:close()
+end
+step("speedprefs " .. (staged and "staged from the plugin" or "stand-in"))
+
+-- ── Display mode and underlay ───────────────────────────────────────────
+local function mode(opts)
+    KOBO_COLOR = opts.color ~= false
+    screen.night_mode = opts.night and true or false
+    Theme.invalidate()
+    screen.bb:setInverse(opts.night and 1 or 0)
+end
+
+local radios = { status = function() return { wifi = "connected", bluetooth = "ready" } end, open = function() end }
+local body_face = Font:getFace("NotoSerif-Regular.ttf", 22)
+local lines = {
+    "The shore was closer than it had seemed from the hill.",
+    "She folded the map into her coat and followed the path",
+    "down through the long grass, past the ruined chapel",
+    "and the line of stunted pines.",
+    "",
+    "The first lights appeared along the inlet as she reached",
+    "the old road. Somewhere below, a dog barked twice and",
+    "was silent.",
+}
+local function underlay()
+    screen.bb:fill(BB.COLOR_WHITE)
+    for row = 0, 17 do
+        local text = TextWidget:new{ text = lines[row % #lines + 1], face = body_face }
+        text:paintTo(screen.bb, 110, 330 + row * 74)
+        text:free()
+    end
+    local window = { handleEvent = function() end }
+    local bar = StatusBar:new{ width = W, host = window, show_parent = window, popups = radios, reader = true,
+        back = function() end, search = function() end }
+    bar:paintTo(screen.bb, 0, 0)
+    bar:free()
+end
+
+-- ── The reader with a stand-in plugin ───────────────────────────────────
+local function fakeTree()
+    local ids = {}
+    for id in pairs(labels) do ids[#ids + 1] = id end
+    table.sort(ids)
+    local tab = {}
+    for _, id in ipairs(ids) do
+        tab[#tab + 1] = { id = id, text = labels[id], callback = function() end }
+    end
+    tab[#tab + 1] = { id = "exit", text = "Exit", callback = function() end }
+    return { tab }
+end
+
+local Configurable = require("frontend/configurable")
+local CreOptions = require("ui/data/creoptions")
+local configurable = Configurable:new()
+configurable:loadDefaults(CreOptions)
+function configurable:getValue(name) return self[name] end
+
+-- opts: state ("playing", "stopped"), speed, quick, corner, dim (the stored
+-- Surrounding text dim), buttons (false: page buttons control audio off).
+local function reader(opts)
+    local store = { playback_speed = opts.speed or 1.1, quick_speeds = opts.quick,
+        corner_speed_button = opts.corner, aligned_focus_dim = opts.dim, page_buttons_audio = opts.buttons }
+    local plugin = { _init_ok = true, path = plugin_path, _hasMediaOverlays = function() return false end,
+        getSleepTimerRemaining = function() return 0 end }
+    function plugin:getSetting(key, default)
+        if store[key] ~= nil then return store[key] end
+        return default
+    end
+    function plugin:setSetting(key, value) store[key] = value end
+    local bar = { chapter_title = "Chapter eight", playback_speed = store.playback_speed }
+    function bar:_speedText()
+        return (string.format("%.2f", self.playback_speed):gsub("0+$", ""):gsub("%.$", "")) .. "×"
+    end
+    function bar:requestSpeed(value) self.playback_speed = value end
+    -- As the player's: the chapter's remainder (29 min 6 s at 1×).
+    function bar:speedTimeLeftText(speed)
+        local function label(v) return (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")) .. "×" end
+        local text = string.format("%d min left in this chapter at %s", math.floor(1746 / speed / 60 + 0.5), label(speed))
+        if math.abs(speed - 1) > 0.001 then text = text .. " · 29 min at 1×" end
+        return text
+    end
+    plugin.media_sync = { state = opts.state or "playing", playback_bar = bar,
+        getSpeed = function() return store.playback_speed end,
+        setSpeed = function(_, value) store.playback_speed = value end }
+    return {
+        document = { configurable = configurable, file = "/cover.jpg" },
+        config = { options = CreOptions },
+        font = { font_face = "Bookerly" },
+        doc_props = { display_title = "Tides of Verdance" },
+        audiobook = plugin,
+    }
+end
+
+local AUDIO_TAB = 3
+local function widgetWith(panel, field)
+    for _, widget in ipairs(panel.widgets) do
+        if widget[field] ~= nil then return widget end
+    end
+    error("no widget with " .. field)
+end
+
+-- opts: the reader's, plus page (open Playback speed), edit, press (a chip
+-- index), color, night.
+local function panelScene(name, opts)
+    opts = opts or {}
+    Theme.reset()
+    mode(opts)
+    local ui = reader(opts)
+    local holder = {}
+    local tabs, exit_item = Kobo.build("reader", ui, fakeTree(), {
+        tabs = Screens.reader(ui, function() return holder.panel end),
+        panel_ref = function() return holder.panel end })
+    local panel = Kobo.Panel:new{ host = "reader", ui = ui, top = BAR_H, tab_item_table = tabs,
+        exit_item = exit_item, last_index = AUDIO_TAB, not_shown = true }
+    holder.panel = panel
+    panel.not_shown = nil
+    panel.visible = true
+    panel:switchMenuTab(AUDIO_TAB)
+    if opts.page then
+        local speed
+        for _, item in ipairs(panel.item_table) do
+            if item.text == "Speed" then speed = item end
+        end
+        panel:onMenuSelect(assert(speed, "no Speed row"))
+        assert(#panel.item_table_stack == 1, "the Speed row did not open its page")
+    end
+    if opts.edit then
+        widgetWith(panel, "zones").model.toggleEdit(nil)
+        panel:updateItems()
+    end
+    underlay()
+    panel:paintTo(screen.bb, 0, 0)
+    if opts.press then
+        -- A chip while it is held: the press tint the panel paints on touch.
+        local chips
+        for _, widget in ipairs(panel.widgets) do
+            if widget.zones and widget.chip_h then chips = widget end
+        end
+        panel._button_press = { target = assert(chips, "no chips").zones[opts.press], down = true }
+        underlay()
+        panel:paintTo(screen.bb, 0, 0)
+        panel._button_press = nil
+    end
+    screen.bb:setInverse(0)
+    local d = panel.dimen
+    print(string.format("KOBO_GEOM %s panel=%d,%d,%d,%d pages=%s/%s rows=%d", name, d.x, d.y, d.w, d.h,
+        tostring(panel.page), tostring(panel.page_num), #panel.parts.rows))
+    if d.y + d.h > H then error(name .. ": panel taller than the screen") end
+    emit(name)
+    panel:freeWidgets()
+end
+local function scene(name, opts)
+    local done, failure = pcall(panelScene, name, opts)
+    screen.bb:setInverse(0)
+    screen.night_mode = false
+    KOBO_COLOR = true
+    if not done then print("KOBO_SCENE_ERROR " .. name .. " " .. tostring(failure)) end
+end
+
+local FULL = { 0.8, 0.9, 1, 1.1, 1.25, 1.3, 1.5, 2 }
+
+scene("speed-audio-tab", {})
+scene("speed-audio-tab-stopped", { state = "stopped" })
+scene("speed-audio-tab-gray", { color = false })
+scene("speed-audio-tab-night", { night = true })
+scene("audio-rows-normal-text", { dim = 0, buttons = false })
+scene("audio-rows-gray", { dim = 0, buttons = false, color = false })
+scene("speed-page", { page = true })
+scene("speed-page-gray", { page = true, color = false })
+scene("speed-page-night", { page = true, night = true })
+scene("speed-page-not-quick", { page = true, speed = 1.15 })
+scene("speed-page-stopped", { page = true, state = "stopped", speed = 1.3 })
+scene("speed-page-slowest", { page = true, speed = 0.5, corner = false })
+scene("speed-page-pressed", { page = true, press = 5 })
+scene("speed-page-edit", { page = true, edit = true, speed = 1.25, quick = FULL })
+scene("speed-page-edit-gray", { page = true, edit = true, speed = 1.25, quick = FULL, color = false })
+scene("speed-page-edit-night", { page = true, edit = true, speed = 1.25, quick = FULL, night = true })
+scene("speed-page-edit-two", { page = true, edit = true, speed = 1.4, quick = { 1, 1.5 } })
+Theme.reset()
+end)
+print(ok and "KOBO_TEST_EXIT=0" or ("KOBO_ERROR " .. tostring(err)))

@@ -134,13 +134,13 @@ Theme.set("palette", "rose")
 Theme.set("intensity", "strong")
 expect(true, WHITE, DIVIDER, "palette without colored bars")
 
--- Colored bars: the reader's bar takes the palette's bar and line colors.
+-- Colored bars: the bar takes the palette's bar and line colors, at Home too.
 Theme.set("bars", true)
 local look = Theme.resolved()
 local bar, line = Theme.display(look.bar), Theme.display(look.bar_line)
 assert(not (bar[1] == 255 and bar[2] == 255 and bar[3] == 255), "the rose bar is not white")
 expect(true, bar, line, "colored bars, reader")
-expect(false, WHITE, DIVIDER, "colored bars, Home stays white")
+expect(false, bar, line, "colored bars, Home")
 
 -- A new palette shows on the next paint, with no restart.
 Theme.set("palette", "teal")
@@ -197,6 +197,7 @@ end
 copy("kobo-status-bar.lua")
 copy("KoboPressFeedback.lua")
 copy("KoboTheme.lua")
+copy("KoboThemeLoad.lua")
 local BATTERY, WIFI = 2, 3
 local function fallback(message, loads)
     package.loaded.kobo_battery_icon = nil
@@ -239,6 +240,57 @@ fallback("battery mark that cannot be made", true)
 copy("KoboBatteryIcon.lua", "return { new = function() return 7 end }\n")
 fallback("battery mark that is no widget", true)
 
+-- ── Without the theme ───────────────────────────────────────────────────
+-- A copy of the bar beside a theme file that is missing or fails: the bar
+-- loads anyway and paints the default look (white, gray divider) with its
+-- marks, in the reader and at Home.
+copy("KoboBatteryIcon.lua")
+local real_theme = package.loaded.kobo_theme
+local warnings = {}
+package.loaded.logger = { warn = function(...) warnings[#warnings + 1] = table.concat({ ... }, " ") end }
+for _, case in ipairs({
+    { "missing theme file" },
+    { "theme file that raises", "error('broken theme')\n" },
+    { "theme file that does not parse", "local x = = 1\n" },
+    { "theme file that returns no module", "return 42\n" },
+    { "theme file without the painting API", "return { resolved = function() return {} end }\n" },
+}) do
+    local message = case[1]
+    os.remove(tmp .. "/KoboTheme.lua")
+    if case[2] then copy("KoboTheme.lua", case[2]) end
+    package.loaded.kobo_theme, package.loaded.kobo_theme_fallback, package.loaded.kobo_battery_icon = nil, nil, nil
+    warnings = {}
+    local loaded, Bar = pcall(dofile, tmp .. "/kobo-status-bar.lua")
+    assert(loaded, message .. ": the Status Bar loads: " .. tostring(Bar))
+    local fallback = package.loaded.kobo_theme_fallback
+    assert(fallback and fallback.fallback, message .. ": the bar paints with the stand-in theme")
+    assert(package.loaded.kobo_theme == nil, message .. ": the stand-in is not registered as the theme")
+    assert(#warnings == 1 and warnings[1]:find("KoboTheme.lua", 1, true), message .. ": logged once")
+    for _, reader in ipairs({ true, false }) do
+        local where = message .. (reader and ", reader" or ", Home")
+        canvas:fill(BB.Color8(0x40))
+        local status = newBar(Bar, reader)
+        status:paintTo(canvas, 0, 0)
+        assert(is(canvas, probe_x, 4, WHITE) and is(canvas, 1260, 2, WHITE), where .. ": white background")
+        assert(is(canvas, probe_x, last, DIVIDER), where .. ": gray divider")
+        local dark = 0
+        for x = 0, 1263 do
+            local r, g, b = rgb(canvas, x, math.floor(height / 2))
+            if r + g + b < 120 then dark = dark + 1 end
+        end
+        assert(dark > 60, where .. ": icons, battery and clock are painted")
+        status:free()
+    end
+    screen.night_mode = true
+    canvas:fill(BB.Color8(0x40))
+    local status = newBar(Bar, true)
+    status:paintTo(canvas, 0, 0)
+    status:free()
+    screen.night_mode = false
+    assert(#warnings == 1, message .. ": still logged once")
+end
+package.loaded.kobo_theme, package.loaded.kobo_theme_fallback = real_theme, nil
+
 canvas:free()
-print("PASS kobo-status-bar-theme: colored reader bar (palette, live change, grayscale, night, Home stays white), "
-    .. "battery fallback to the plain percentage")
+print("PASS kobo-status-bar-theme: colored reader bar (palette, live change, grayscale, night, reader and Home), "
+    .. "battery fallback to the plain percentage, default look without the theme file")

@@ -50,6 +50,7 @@ function ConfigDialog:new(o)
     local dialog = env.WidgetContainer:new(o)
     dialog.kobo_stock_config = true
     function dialog.onShowConfigPanel() end
+    function dialog.init() end -- ReaderConfig:onSetDimensions relayouts an open dialog
     dialogs[#dialogs + 1] = dialog
     return dialog
 end
@@ -246,8 +247,8 @@ local function newReader(kind)
 end
 
 check(ReaderConfig.onShowConfigMenu == stock_show_config, "ShowConfigMenu keeps the stock dialog")
-check(ReaderMenu.onSwipeShowMenu == stock_reader_swipe_menu and ReaderMenu.onTapShowMenu == stock_reader_tap_menu,
-    "reader upper menu gestures are stock")
+check(ReaderMenu.onSwipeShowMenu ~= stock_reader_swipe_menu and ReaderMenu.onTapShowMenu ~= stock_reader_tap_menu,
+    "reader top menu gestures are routed to the panel")
 
 do
     local reader = newReader()
@@ -262,13 +263,178 @@ do
     reader:handleEvent(Event:new("ShowConfigMenu"))
     check(top() and top().kobo_stock_config and reader._kobo_panel == nil, "ShowConfigMenu opens the stock dialog")
     UI:close(top())
-    -- The upper edge keeps the stock reader menu.
-    local opened = false
-    local show_menu = reader.menu.onShowMenu
-    reader.menu.onShowMenu = function() opened = true; return true end
+end
+
+-- ── The top menu is the panel (Home and book) ─────────────────────────────
+-- The stock TouchMenu container is a CenterContainer holding a TouchMenu,
+-- which is inert in this environment (it needs a real screen).
+local real_touchmenu = package.loaded["ui/widget/touchmenu"]
+local InertTouchMenu = env.WidgetContainer:extend{}
+local function stockMenuShown(menu)
+    local container = menu.menu_container
+    return container ~= nil and UI:isWidgetShown(container) and top() == container
+end
+local function closeAll(host)
+    if host._kobo_panel then host._kobo_panel:closeMenu() end
+    while #UI.stack > 1 do UI:close(top()) end
+    host.menu.menu_container = nil
+end
+
+do
+    -- Book: top tap and top south swipe open the book panel, not TouchMenu and the bottom dialog.
+    local reader = newReader()
+    dialogs = {}
+    check(reader:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20))), "reader top tap handled")
+    local panel = reader._kobo_panel
+    check(panel and panel.host == "reader" and top() == panel.show_parent, "reader top tap opens the book panel")
+    check(reader.menu.menu_container == nil and #dialogs == 0, "reader top tap opens neither TouchMenu nor the bottom dialog")
+    -- A second tap reaches the open panel's status bar first, never a second panel.
+    local bar
+    for i = 1, 8 do
+        local name, value = debug.getupvalue(panel.show_parent.paintTo, i)
+        if name == "status" then bar = value end
+    end
+    local taps = 0
+    function bar:onGesture(g) if g.pos.y < 129 then taps = taps + 1 return true end end
+    top():handleEvent(Event:new("Gesture", ges("tap", W - 40, 20)))
+    check(taps == 1 and reader._kobo_panel == panel, "a status bar tap on the open panel reaches the status bar")
+    closeAll(reader)
+    check(reader:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south"))), "reader top swipe handled")
+    check(reader._kobo_panel and reader.menu.menu_container == nil and #dialogs == 0,
+        "reader top swipe opens the book panel")
+    check(reader.handled_as_swipe >= 1, "the top swipe cancels the pan scroll")
+    closeAll(reader)
+    -- Activation setting: tap only ignores the top swipe; swipe only ignores the top tap.
+    reader.menu.activation_menu = "tap"
+    check(not reader.menu:onSwipeShowMenu(ges("swipe", W / 2, 20, "south")) and reader._kobo_panel == nil,
+        "tap-only activation ignores the top swipe")
+    check(reader.menu:onTapShowMenu(ges("tap", W / 2, 20)) and reader._kobo_panel ~= nil, "tap-only activation keeps the top tap")
+    closeAll(reader)
+    reader.menu.activation_menu = "swipe"
+    check(not reader.menu:onTapShowMenu(ges("tap", W / 2, 20)) and reader._kobo_panel == nil,
+        "swipe-only activation ignores the top tap")
+    check(reader.menu:onSwipeShowMenu(ges("swipe", W / 2, 20, "south")) and reader._kobo_panel ~= nil,
+        "swipe-only activation keeps the top swipe")
+    closeAll(reader)
+    reader.menu.activation_menu = "swipe_tap"
+    -- A north swipe on the top edge is not a menu request.
+    reader.menu:onSwipeShowMenu(ges("swipe", W / 2, 20, "north"))
+    check(reader._kobo_panel == nil and reader.menu.menu_container == nil, "a north swipe on the top edge opens nothing")
+    -- ShowMenu (Menu key without touch, gesture and dispatcher actions), a quick menu and the Menu key.
+    check(reader:handleEvent(Event:new("ShowMenu")) and reader._kobo_panel ~= nil and reader.menu.menu_container == nil,
+        "ShowMenu opens the book panel")
+    closeAll(reader)
+    reader:handleEvent(Event:new("ShowMenu", nil, { qm_show = true }))
+    check(reader._kobo_panel ~= nil and reader.menu.menu_container == nil, "ShowMenu from a quick menu opens the book panel")
+    closeAll(reader)
+    reader.menu:onPressMenu()
+    check(reader._kobo_panel ~= nil and reader.menu.menu_container == nil and #dialogs == 0,
+        "the Menu key opens the book panel")
+    closeAll(reader)
+    reader.menu:onKeyPressShowMenu()
+    check(reader._kobo_panel ~= nil and reader.menu.menu_container == nil, "KeyPressShowMenu opens the book panel")
+    closeAll(reader)
+    -- Menu search builds the stock tree without showing it.
+    package.loaded["ui/widget/touchmenu"] = InertTouchMenu
+    reader.menu:onShowMenu(nil, true)
+    check(reader._kobo_panel == nil and reader.menu.menu_container ~= nil
+        and not UI:isWidgetShown(reader.menu.menu_container), "menu search keeps the hidden stock menu")
+    reader.menu.menu_container = nil
+    package.loaded["ui/widget/touchmenu"] = real_touchmenu
+end
+
+do
+    -- Book fallback: a panel that cannot open leaves the stock top menu (and its
+    -- bottom dialog), tried once per request.
+    package.loaded["ui/widget/touchmenu"] = InertTouchMenu
+    local reader = newReader()
+    reader.doc_settings = { saveSetting = function() end } -- the stock menu saves its tab on close
+    local bar_new, attempts = StatusBar.new, 0
+    StatusBar.new = function() attempts = attempts + 1 error("status bar broke") end
+    reader:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20)))
+    check(attempts == 1 and reader._kobo_panel == nil and stockMenuShown(reader.menu),
+        "a failing panel falls back to the stock top menu on a top tap (" .. attempts .. " attempts)")
+    check(#dialogs == 1, "the stock fallback keeps the stock bottom dialog")
+    closeAll(reader)
+    attempts = 0
     reader:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
-    check(opened and reader._kobo_panel == nil, "reader top swipe opens the stock menu")
-    reader.menu.onShowMenu = show_menu
+    check(attempts == 1 and stockMenuShown(reader.menu), "a failing panel falls back on a top swipe")
+    closeAll(reader)
+    attempts = 0
+    reader:handleEvent(Event:new("ShowMenu"))
+    check(attempts == 1 and stockMenuShown(reader.menu), "a failing panel falls back on ShowMenu")
+    closeAll(reader)
+    StatusBar.new = bar_new
+    dialogs = {}
+    -- Switched off: stock top menu; rotation reopens the stock menu that is open, not the panel.
+    G_reader_settings:saveSetting("kobo_menu_panel_off", true)
+    reader:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20)))
+    check(reader._kobo_panel == nil and stockMenuShown(reader.menu), "kobo_menu_panel_off keeps the stock top menu")
+    G_reader_settings:saveSetting("kobo_menu_panel_off", nil)
+    reader:handleEvent(Event:new("SetDimensions", Geom:new{ w = W, h = H }))
+    UI:runTicks()
+    check(reader._kobo_panel == nil and stockMenuShown(reader.menu), "rotation reopens an open stock menu as stock")
+    closeAll(reader)
+    dialogs = {}
+    package.loaded["ui/widget/touchmenu"] = real_touchmenu
+end
+
+do
+    -- Home: top tap, ShowMenu and the Menu key open the Home panel; elsewhere stock.
+    package.loaded["ui/widget/touchmenu"] = InertTouchMenu
+    local fm = newHome()
+    check(fm.menu:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20))), "home top tap handled")
+    check(fm._kobo_panel and fm._kobo_panel.host == "home" and fm.menu.menu_container == nil,
+        "home top tap opens the Home panel")
+    closeAll(fm)
+    check(fm:handleEvent(Event:new("ShowMenu")) and fm._kobo_panel ~= nil and fm.menu.menu_container == nil,
+        "ShowMenu at Home opens the Home panel")
+    closeAll(fm)
+    fm.menu:onKeyPressShowMenu()
+    check(fm._kobo_panel ~= nil and fm.menu.menu_container == nil, "the Menu key at Home opens the Home panel")
+    closeAll(fm)
+    fm.menu:onShowMenu(nil, true)
+    check(fm._kobo_panel == nil and fm.menu.menu_container ~= nil and not UI:isWidgetShown(fm.menu.menu_container),
+        "menu search at Home keeps the hidden stock menu")
+    fm.menu.menu_container = nil
+    -- Fallback at Home.
+    G_reader_settings:saveSetting("kobo_menu_panel_off", true)
+    fm:handleEvent(Event:new("ShowMenu"))
+    check(fm._kobo_panel == nil and stockMenuShown(fm.menu), "panel off: ShowMenu at Home opens the stock menu")
+    closeAll(fm)
+    fm.menu:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20)))
+    check(fm._kobo_panel == nil and stockMenuShown(fm.menu), "panel off: the Home top tap opens the stock menu")
+    closeAll(fm)
+    G_reader_settings:saveSetting("kobo_menu_panel_off", nil)
+    -- Outside Home every path keeps the stock file manager menu.
+    local other = newHome("/books")
+    other:handleEvent(Event:new("ShowMenu"))
+    check(other._kobo_panel == nil and stockMenuShown(other.menu), "outside Home ShowMenu opens the stock menu")
+    closeAll(other)
+    other.menu:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20)))
+    check(other._kobo_panel == nil and stockMenuShown(other.menu), "outside Home the top tap opens the stock menu")
+    closeAll(other)
+    package.loaded["ui/widget/touchmenu"] = real_touchmenu
+end
+
+do
+    -- A patch loaded after this one (2-material-library-icons.lua) replaces
+    -- ReaderMenu.onShowMenu with its stock menu under the status bar: the
+    -- routing still applies, and the fallback reaches that replacement.
+    local routed, later = ReaderMenu.onShowMenu, 0
+    function ReaderMenu:onShowMenu() later = later + 1 return true end
+    local reader = newReader()
+    reader:handleEvent(Event:new("ShowMenu"))
+    check(reader._kobo_panel ~= nil and later == 0, "ShowMenu opens the panel over a later onShowMenu patch")
+    closeAll(reader)
+    G_reader_settings:saveSetting("kobo_menu_panel_off", true)
+    reader:handleEvent(Event:new("ShowMenu"))
+    reader:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20)))
+    check(reader._kobo_panel == nil and later == 2, "the fallback reaches the later onShowMenu patch, once per request")
+    G_reader_settings:saveSetting("kobo_menu_panel_off", nil)
+    closeAll(reader)
+    dialogs = {}
+    ReaderMenu.onShowMenu = routed
 end
 
 do
@@ -381,12 +547,21 @@ do
     speed.kobo_stepper.step("+")
     check(speeds[2] == 0.55, "speed steps by 0.05")
     check(#UI.ticks == 1, "stepper refreshes the panel once")
-    bar.tts_mode = true
-    bar.playback_speed = 0.25
-    speed.kobo_stepper.step("-")
-    check(speeds[3] == 0.25, "speech speed minimum is 0.25")
     UI:runTicks()
     panel:closeMenu()
+    -- Text-to-speech: its bar is the sync controller's; the row is disabled
+    -- and a step does not reach either bar.
+    reader.audiobook.media_sync.state = "stopped"
+    local tts = { tts_mode = true, playback_speed = 0.25 }
+    tts.on_speed = function(speed) speeds[#speeds + 1] = speed end
+    reader.audiobook.sync_controller = { playback_bar = tts }
+    api.show("reader", reader, reader.menu)
+    speed = reader._kobo_panel.tab_item_table[3][1]
+    check(speed.enabled_func() == false, "speed disabled during text-to-speech")
+    speed.kobo_stepper.step("-")
+    check(#speeds == 2, "a step during text-to-speech sets no speed")
+    reader._kobo_panel:closeMenu()
+    reader.audiobook.sync_controller = nil
     reader.audiobook.media_sync.state = "stopped"
     api.show("reader", reader, reader.menu)
     check(reader._kobo_panel.tab_item_table[3][1].enabled_func() == false, "speed disabled without narration")
@@ -606,4 +781,4 @@ if failures > 0 then
     io.stderr:write(failures .. " lifecycle failure(s)\n")
     os.exit(1)
 end
-print("Panel lifecycle passed: Home edges, reader bottom swipe, stock upper menus and config dialog, ×, Back, Exit, status-bar Home, rotation, host close, suspend/resume, narration and speed")
+print("Panel lifecycle passed: Home edges, top and bottom edges, ShowMenu and Menu key to the panel, stock fallback and config dialog, ×, Back, Exit, status-bar Home, rotation, host close, suspend/resume, narration and speed")

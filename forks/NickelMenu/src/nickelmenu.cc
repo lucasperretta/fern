@@ -83,6 +83,12 @@ void (*MainNavButton_setPixmap)(MainNavButton*, QString const& pixmapName);
 void (*MainNavButton_setActivePixmap)(MainNavButton*, QString const& pixmapName);
 void (*MainNavButton_setText)(MainNavButton*, QString const& text);
 void (*MainNavButton_tapped)(MainNavButton*); // signal
+// Fern: MainNavButton::tapGesture reverses the button's colors (dark
+// background, light icon and label) when its TapGesture starts, and calls
+// defaultColors when the gesture finishes or is canceled. defaultColors puts
+// the normal colors back and schedules a repaint if they are reversed, and
+// does nothing otherwise.
+void (*MainNavButton_defaultColors)(MainNavButton*);
 
 // Creating menus from scratch (for the menu above on 15505+).
 typedef QMenu TouchMenu;
@@ -159,6 +165,7 @@ static struct nh_dlsym NickelMenuDlsym[] = {
     {.name = "_ZN13MainNavButton15setActivePixmapERK7QString",       .out = nh_symoutptr(MainNavButton_setActivePixmap),       .desc = "bottom nav main menu button injection (15505+)", .optional = true}, //libnickel 4.23.15505 * _ZN13MainNavButton15setActivePixmapERK7QString
     {.name = "_ZN13MainNavButton7setTextERK7QString",                .out = nh_symoutptr(MainNavButton_setText),               .desc = "bottom nav main menu button injection (15505+)", .optional = true}, //libnickel 4.23.15505 * _ZN13MainNavButton7setTextERK7QString
     {.name = "_ZN13MainNavButton6tappedEv",                          .out = nh_symoutptr(MainNavButton_tapped),                .desc = "bottom nav main menu button injection (15505+)", .optional = true}, //libnickel 4.23.15505 * _ZN13MainNavButton6tappedEv
+    {.name = "_ZN13MainNavButton13defaultColorsEv",                  .out = nh_symoutptr(MainNavButton_defaultColors),         .desc = "NickelMenu tab colors after a long press",       .optional = true}, //libnickel 6.0 * _ZN13MainNavButton13defaultColorsEv
     {.name = "_ZN15NickelTouchMenuC2EP7QWidget18DecorationPosition", .out = nh_symoutptr(NickelTouchMenu_NickelTouchMenu),     .desc = "bottom nav main menu button injection (15505+)", .optional = true}, //libnickel 4.23.15505 * _ZN15NickelTouchMenuC2EP7QWidget18DecorationPosition
     {.name = "_ZN12MenuTextItemC1EP7QWidgetbb",                      .out = nh_symoutptr(MenuTextItem_MenuTextItem),           .desc = "bottom nav main menu button injection (15505+)", .optional = true}, //libnickel 4.23.15505 * _ZN12MenuTextItemC1EP7QWidgetbb
     {.name = "_ZN12MenuTextItem7setTextERK7QString",                 .out = nh_symoutptr(MenuTextItem_setText),                .desc = "bottom nav main menu button injection (15505+)", .optional = true}, //libnickel 4.23.15505 * _ZN12MenuTextItem7setTextERK7QString
@@ -386,6 +393,14 @@ static QElapsedTimer nm_tab_tap_item_last_run;
 // When the popup closes because of a press outside it, Qt replays that press
 // to the widget under the finger, which may be the tab. That press neither
 // starts the timer nor runs the tap item (see menu_hiding).
+//
+// Nickel draws the tab reversed (dark background, light icon and label) from
+// the moment its TapGesture starts, and only restores it when that gesture
+// finishes or is canceled. The popup opened by a long press takes the rest of
+// the touch, so the tab's gesture never ends and the tab would stay dark until
+// it is pressed again, even after another tab is selected. The tab's colors are
+// therefore restored when the popup opens, again when the finger that held the
+// tab lifts, and when the popup closes (see restore_colors).
 class NMTabGesture : public QObject {
 public:
     bool fired = false;
@@ -400,6 +415,8 @@ public:
             }
             NM_LOG("NickelMenu tab held for %d ms, opening menu", NM_TAB_LONG_PRESS_MS);
             this->fired = true;
+            this->restore_on_release = true;
+            this->restore_colors("long press");
             if (this->on_long)
                 this->on_long();
         });
@@ -425,11 +442,34 @@ public:
     // press on the tab, and the tapped() it may cause (on press or on release)
     // is ignored once. A later press clears the latter, so the next normal tap
     // works. Without tap_item, nothing changes.
+    //
+    // It also restores the tab's colors, which a long press may have left
+    // reversed (a no-op when they are not).
     void menu_hiding() {
+        restore_colors("menu closed");
         if (pointer_down && nm_global_config_experimental("menu_main_15505_tap_item")) {
             closing_press = true;
             ignore_tap = true;
         }
+    }
+
+    // restore_colors puts the tab's normal colors back through Nickel's own
+    // MainNavButton::defaultColors, which is what the tab's gesture calls when
+    // it ends. It does nothing if the colors are not reversed, so calling it
+    // more than once is harmless. Without the symbol, the tab may stay dark
+    // until it is pressed again; that is logged once.
+    void restore_colors(const char *why) {
+        if (!btn)
+            return;
+        if (!MainNavButton_defaultColors) {
+            if (!warned_no_default_colors) {
+                NM_LOG("MainNavButton::defaultColors not found, cannot restore the NickelMenu tab colors (%s)", why);
+                warned_no_default_colors = true;
+            }
+            return;
+        }
+        NM_LOG("restoring the NickelMenu tab colors (%s)", why);
+        MainNavButton_defaultColors(btn);
     }
 
     // take_ignored_tap returns true, once, if tapped() came from the press
@@ -504,6 +544,14 @@ protected:
             down = false;
             pointer_down = false;
             closing_press = false;
+            // The release of a long press goes to the popup, never to the
+            // tab's gesture, so restore the tab here too, in case Nickel
+            // reversed it after the popup opened. Once per release: Qt
+            // delivers it several times.
+            if (restore_on_release) {
+                restore_on_release = false;
+                restore_colors("long press released");
+            }
             break;
         default:
             break;
@@ -636,6 +684,8 @@ private:
     bool pointer_down = false;  // any press seen, anywhere, and no release since
     bool closing_press = false; // the current press closed the popup; ignore it until its release
     bool ignore_tap = false;    // ignore one tapped() from the press that closed the popup
+    bool restore_on_release = false;       // a long press opened the popup; restore the tab's colors on release
+    bool warned_no_default_colors = false; // the missing defaultColors symbol was logged
 };
 
 extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavView *_this, QWidget *parent) {
@@ -697,6 +747,48 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
         return;
     }
 
+    // Fern: experimental:menu_main_15505_position:<p> places the tab at 1-based
+    // position <p> among the stock MainNavButtons: it goes in front of the
+    // <p>th stock MainNavButton (visible or hidden) instead of after the last
+    // item. <p> is first, second or a number (1 is the same as first). The
+    // index is looked up rather than assumed, because the layout may contain
+    // spacers or stretch items. If the layout has fewer than <p> stock
+    // MainNavButtons, the tab goes last. The per-index options above were
+    // applied before this point, so <n> in menu_main_15505_<n>_* still counts
+    // the stock layout items, without the NickelMenu tab. last, no option or
+    // an unknown value keep the stock placement. The option is read once,
+    // when Nickel builds the bar.
+    int insert_at = -1; // -1: append, as stock does
+    int want = 0;       // requested 1-based position, 0: last
+    const char *position = nm_global_config_experimental("menu_main_15505_position");
+    if (position) {
+        char *end = nullptr;
+        long n = 0;
+        if (strcmp(position, "first") == 0)
+            want = 1;
+        else if (strcmp(position, "second") == 0)
+            want = 2;
+        else if (strcmp(position, "last") == 0)
+            want = 0;
+        else if ((n = strtol(position, &end, 10)) >= 1 && n <= 99 && end != position && *end == '\0')
+            want = static_cast<int>(n);
+        else
+            NM_LOG("unknown menu_main_15505_position '%s', adding the NickelMenu button last", position);
+    }
+    if (want > 0) {
+        int seen = 0;
+        for (int i = 0; i < bl->count(); ++i) {
+            QWidget *widget = bl->itemAt(i)->widget();
+            if (widget && widget->inherits("MainNavButton") && ++seen == want) {
+                insert_at = i;
+                break;
+            }
+        }
+        if (insert_at < 0)
+            NM_LOG("menu_main_15505_position is %s but the layout has only %d MainNavButton(s), adding the NickelMenu button last", position, seen);
+    }
+    const bool not_last = insert_at >= 0;
+
     NM_LOG("Adding main menu button in tab bar for firmware 4.23.15505+.");
     MainNavButton *btn = reinterpret_cast<MainNavButton*>(nm_native_storage("MainNavButton", 256));
     if (!btn) {
@@ -731,7 +823,7 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
 
     // Fern: the popup is now a named function so both a normal tap (default) and
     // a long press (when menu_main_15505_tap_item is set) can open it.
-    std::function<void()> show_menu = [btn, gesture] {
+    std::function<void()> show_menu = [btn, gesture, not_last] {
         if (!NickelTouchMenu_NickelTouchMenu || !MenuTextItem_MenuTextItem || !MenuTextItem_setText || !MenuTextItem_registerForTapGestures) {
             NM_LOG("could not find required NickelTouchMenu and MenuTextItem symbols for generating menu");
             nm_show_dialog(QLatin1String("NickelMenu"), QLatin1String("Could not find required NickelTouchMenu and MenuTextItem symbols for generating menu (this is a bug)."));
@@ -822,7 +914,17 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
         QObject::connect(menu, &QMenu::aboutToHide, gesture, [gesture] { gesture->menu_hiding(); });
 
         menu->ensurePolished();
-        menu->popup(btn->mapToGlobal(btn->geometry().topRight() - QPoint(0, menu->sizeHint().height())));
+        // Stock anchors the popup at the tab's right edge, which only works for
+        // the last tab: Qt pushes the popup back on screen, so it ends at the
+        // right edge above the tab. Any other tab would get a popup that
+        // starts where the tab ends, so it anchors at the tab's own left edge
+        // instead (x 0 in the tab's coordinates, which mapToGlobal uses,
+        // wherever the tab sits in the bar), at the same height. Qt still
+        // pushes a popup that would overflow the right edge back on screen.
+        QPoint anchor = btn->geometry().topRight() - QPoint(0, menu->sizeHint().height());
+        if (not_last)
+            anchor.setX(0);
+        menu->popup(btn->mapToGlobal(anchor));
     };
     gesture->set_on_long(show_menu);
 
@@ -873,10 +975,17 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
         show_menu();
     });
 
-    bl->addWidget(btn, 1);
+    if (not_last) {
+        bl->insertWidget(insert_at, btn, 1);
+        if (want == 1)
+            NM_LOG("Added button first, at layout index %d.", insert_at);
+        else
+            NM_LOG("Added button at position %d, at layout index %d.", want, insert_at);
+    } else {
+        bl->addWidget(btn, 1);
+        NM_LOG("Added button last, at layout index %d.", bl->count() - 1);
+    }
     _this->ensurePolished();
-
-    NM_LOG("Added button.");
 }
 
 // _nm_menu_hook4_item gets/sets the current menu item. It must only be called

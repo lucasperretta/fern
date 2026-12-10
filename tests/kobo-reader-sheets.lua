@@ -53,6 +53,10 @@ G_reader_settings = {
     end,
 }
 settings.highlight_dialog_position = "center"
+-- The theme at Medium: the Sage look whose glyphs come from the generated icon
+-- sets. The default (Strong) tints glyphs at run time, which needs widgets
+-- these stubs do not provide; these checks are not about color.
+settings.kobo_theme_intensity = "medium"
 local clipboard = true
 local SW, SH = 1264, 1680
 package.loaded.device = { isTouchDevice = function() return true end, hasKeys = function() return false end,
@@ -1105,6 +1109,22 @@ sheet:reanchor()
 sheet:push({ title = "Sub", rows = rowsOf(5) })
 eq(sheet.frame_y, 760, "anchor lost below: a taller page keeps its top edge")
 inside(sheet, "anchor lost below")
+UIManager:close(sheet)
+-- A subpage shown on the other side of the text: the edge kept when the
+-- anchor goes is the one that page had against the text.
+lost = { y = 1100, h = 60, pad = 5 }
+sheet = Real:new{ title = "Saved", rows = rowsOf(3), anchor = function() return lost, true end }
+UIManager:show(sheet)
+eq(sheet.frame_y, 1160, "other side: the root sits below the text")
+sheet:push({ title = "Sub", rows = rowsOf(7) })
+eq(sheet.frame_y + sheet.frame_h, 1100, "other side: the taller page sits above it")
+lost = nil
+sheet:reanchor()
+sheet:back()
+eq(sheet.frame_y + sheet.frame_h, 1100, "other side, anchor lost: Back keeps the edge that was on the text")
+sheet:push({ title = "Sub2", rows = rowsOf(8) })
+eq(sheet.frame_y + sheet.frame_h, 1100, "other side, anchor lost: a taller page grows up, not over the text")
+inside(sheet, "other side, anchor lost")
 UIManager:close(sheet)
 
 -- 10. A checked plugin button shows the stock checkmark.

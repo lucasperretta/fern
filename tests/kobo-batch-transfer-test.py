@@ -345,6 +345,59 @@ class BatchTransferTest(unittest.TestCase):
         kbt.rollback(self.fx.vol, self.fx.batch_dir)
         self.assertPristine()
 
+    def test_install_overwrites_existing_files_in_place(self):
+        """A replaced file keeps its directory entry: no temporary file, no rename.
+
+        On FAT every new entry needs an 8.3 alias, and macOS can hand out one that is already taken;
+        the Kobo's fsck then renames the file to FSCK0000.NNN without its long name."""
+        replaced = [PurePosixPath(PATCHES) / "2-kobo-menu-panel.lua", PurePosixPath(PATCHES) / "kobo-menu-screens.lua",
+                    PurePosixPath(PLUGIN) / "main.lua"]
+        before = {rel: os.lstat(self.fx.vol / rel).st_ino for rel in replaced}
+        renames, real_replace, real_rename = [], os.replace, os.rename
+        def guarded(real):
+            def call(src, dst, *args, **kwargs):
+                if any(Path(p).resolve().is_relative_to(self.fx.vol) for p in (src, dst)):
+                    renames.append((src, dst))
+                return real(src, dst, *args, **kwargs)
+            return call
+        with mock.patch.object(kbt.os, "replace", guarded(real_replace)), \
+                mock.patch.object(kbt.os, "rename", guarded(real_rename)):
+            kbt.install(self.fx.vol, self.fx.plan(), self.fx.batch_dir)
+        self.assertEqual(renames, [])
+        self.assertEqual({rel: os.lstat(self.fx.vol / rel).st_ino for rel in replaced}, before)
+        self.assertEqual((self.fx.vol / PATCHES / "2-kobo-menu-panel.lua").read_bytes(), b"-- new panel\n")
+        self.assertEqual(kbt.stray_temps(self.fx.vol, [PurePosixPath(PATCHES), PurePosixPath(PLUGIN)]), [])
+        kbt.rollback(self.fx.vol, self.fx.batch_dir)
+        self.assertEqual({rel: os.lstat(self.fx.vol / rel).st_ino for rel in replaced}, before)
+        self.assertPristine()
+
+    def test_put_file_truncates_longer_content_and_creates_missing_file(self):
+        target = self.fx.vol / PATCHES / "unrelated.lua"
+        inode = os.lstat(target).st_ino
+        kbt.put_file(target, b"x", 0o700)
+        self.assertEqual(target.read_bytes(), b"x")
+        self.assertEqual(os.lstat(target).st_ino, inode)
+        fresh = self.fx.vol / PATCHES / "fresh.lua"
+        kbt.put_file(fresh, b"-- fresh\n", 0o700)
+        self.assertEqual(fresh.read_bytes(), b"-- fresh\n")
+        self.assertEqual(stat.S_IMODE(os.lstat(fresh).st_mode), 0o700)
+        os.symlink("unrelated.lua", self.fx.vol / PATCHES / "link.lua")
+        with self.assertRaises(kbt.TransferError):
+            kbt.put_file(self.fx.vol / PATCHES / "link.lua", b"no", 0o700)
+        self.assertEqual(target.read_bytes(), b"x")
+
+    def test_verify_names_a_file_the_kobo_fsck_renamed(self):
+        common = self.cli_ready()
+        code, out, err = self.main("install", self.fx.manifest_path, *common, "--private-root", self.fx.private)
+        self.assertEqual(code, 0, out + err)
+        # What dosfsck does to the second of two entries with the same 8.3 alias.
+        os.rename(self.fx.vol / PATCHES / "kobo-menu-screens.lua", self.fx.vol / PATCHES / "FSCK0000.001")
+        code, out, err = self.main("verify", self.fx.batch_dir, *common)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn(f"{PATCHES}/kobo-menu-screens.lua: missing", err)
+        self.assertIn(f"{PATCHES}/FSCK0000.001", err)
+        self.assertIn("fsck", err)
+
     def test_rollback_refuses_unknown_live_state(self):
         kbt.install(self.fx.vol, self.fx.plan(), self.fx.batch_dir)
         write(self.fx.vol / PLUGIN / "main.lua", b"-- edited on device later\n")
@@ -1688,6 +1741,23 @@ class FatImageTest(unittest.TestCase):
             self.assertNotIn(wrong, err, action)
         self.assertEqual(out, "", action)
         self.attach()
+
+    def test_fat_replaced_files_keep_their_directory_entry(self):
+        """On msdos the inode number follows the directory entry, so an unchanged one across install
+        and remount means no new entry, and so no new 8.3 alias, was made for a replaced file."""
+        replaced = [Path(PATCHES) / "2-kobo-menu-panel.lua", Path(PATCHES) / "kobo-menu-screens.lua",
+                    Path(PLUGIN) / "main.lua"]
+        before = {rel: os.lstat(self.fx.vol / rel).st_ino for rel in replaced}
+        code, out, err = self.main("install", self.fx.manifest_path, *self.common, "--private-root", self.fx.private)
+        self.assertEqual(code, 0, out + err)
+        self.remount()
+        self.assertEqual({rel: os.lstat(self.fx.vol / rel).st_ino for rel in replaced}, before)
+        code, out, err = self.main("verify", self.fx.batch_dir, *self.common)
+        self.assertIn(code, (0, 3), out + err)
+        code, out, err = self.main("rollback", self.fx.batch_dir, *self.common)
+        self.assertEqual(code, 0, out + err)
+        self.remount()
+        self.assertEqual({rel: os.lstat(self.fx.vol / rel).st_ino for rel in replaced}, before)
 
     def test_fat_detach_mid_verify_and_mid_verify_restored(self):
         code, out, err = self.main("install", self.fx.manifest_path, *self.common, "--private-root", self.fx.private)
