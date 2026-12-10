@@ -1,21 +1,24 @@
 -- run-host: {repo} {stock}
 --[[
-Kobo menu panel: the Audio tab's Surrounding text and Page buttons control
-audio rows (patches/kobo-menu-screens.lua), against the audiobook plugin's own
-focusdim.lua.
+Kobo menu panel: the Audio tab's Surrounding text, Page buttons control
+audio and Sentence steps rows (patches/kobo-menu-screens.lua), against the
+audiobook plugin's own focusdim.lua.
 
 Usage: luajit tests/kobo-menu-audio-rows.lua <repo root> <stock koreader root>
 
 Checks, with a stand-in for the audiobook plugin:
   - the rows' order and icons: Speed, Surrounding text, Sleep timer, Chapters,
-    Page buttons control audio
+    Page buttons control audio, Sentence steps
   - Surrounding text shows visibility (100 − the stored dim): unset reads 40 %;
     a stored dim keeps its meaning (55 → 45 %); − / + step to the next 10 %,
     store the dim, repaint only the row and repaint the narrated sentence at
     once; 100 % is labelled normal text and is the limit
   - Page buttons control audio is on by default and toggles the plugin's
     page_buttons_audio setting
-  - without the plugin neither row is shown
+  - Sentence steps is off by default, toggles page_buttons_sentences, is
+    disabled while Page buttons control audio is off, and switches the first
+    row's caption to what the buttons do
+  - without the plugin none of these rows is shown
 ]]
 local root, stock = assert(arg[1], "repo root"), assert(arg[2], "stock koreader root")
 local env = dofile(root .. "/tests/kobo-menu-panel-env.lua")(root, stock)
@@ -121,11 +124,13 @@ do
     local plugin = newPlugin{}
     local panel = openAudio(plugin)
     local texts = table.concat(rowTexts(panel), " | ")
-    check(texts:find("^Speed | Surrounding text | Sleep timer | Chapters | Page buttons control audio"),
+    check(texts:find("Speed | Surrounding text | Sleep timer | Chapters | Page buttons control audio | Sentence steps", 1, true) == 1,
         "Audio tab order, got " .. texts)
     local surround, buttons = rowNamed(panel, "Surrounding text"), rowNamed(panel, "Page buttons control audio")
     check(surround and surround.item.kobo_icon == "contrast", "Surrounding text has the contrast icon")
     check(buttons and buttons.item.kobo_icon == "volume", "Page buttons has the volume icon")
+    local steps = rowNamed(panel, "Sentence steps")
+    check(steps and steps.item.kobo_icon == "skip", "Sentence steps has the skip icon")
     panel:closeMenu()
 end
 
@@ -200,6 +205,39 @@ do
     panel:closeMenu()
 end
 
+-- ── Sentence steps ───────────────────────────────────────────────────────
+do
+    local plugin = newPlugin{}
+    local panel = openAudio(plugin)
+    local function tap(row) press(panel, row.dimen.x + math.floor(row.width / 2), row.dimen.y + math.floor(row.height / 2)) end
+    local row = rowNamed(panel, "Sentence steps")
+    check(row and row.enabled and row.item.checked_func() == false, "Sentence steps: enabled, off by default")
+    check(captionOf(row) == "Press for a sentence, hold for volume", "Sentence steps caption, got " .. tostring(captionOf(row)))
+    check(plugin.store.page_buttons_sentences == nil, "opening the panel writes nothing")
+    tap(row)
+    check(plugin.store.page_buttons_sentences == true and not panel.closed, "a tap turns it on, the panel stays open")
+    row = rowNamed(panel, "Sentence steps")
+    check(row.item.checked_func() == true, "the row shows on")
+    local buttons = rowNamed(panel, "Page buttons control audio")
+    check(captionOf(buttons) == "Sentences; hold for volume",
+        "the first row says what the buttons do now, got " .. tostring(captionOf(buttons)))
+    -- The first switch off: Sentence steps is disabled and keeps its value.
+    tap(buttons)
+    check(plugin.store.page_buttons_audio == false, "page buttons off")
+    row = rowNamed(panel, "Sentence steps")
+    check(row and not row.enabled, "Sentence steps is disabled without the first switch")
+    tap(row)
+    check(plugin.store.page_buttons_sentences == true, "a disabled row ignores taps")
+    tap(rowNamed(panel, "Page buttons control audio"))
+    row = rowNamed(panel, "Sentence steps")
+    check(row.enabled and row.item.checked_func() == true, "enabled again, still on")
+    tap(row)
+    check(plugin.store.page_buttons_sentences == false, "a second tap turns it off")
+    check(captionOf(rowNamed(panel, "Page buttons control audio")) == "Volume; hold for play/pause and speed",
+        "the first row's caption is the volume one again")
+    panel:closeMenu()
+end
+
 -- ── Without the plugin ──────────────────────────────────────────────────
 do
     UI:reset()
@@ -215,8 +253,8 @@ do
     UI:show(panel)
     UI:runTicks()
     panel:paintTo(bb, 0, 0)
-    check(not rowNamed(panel, "Surrounding text") and not rowNamed(panel, "Page buttons control audio"),
-        "no plugin: neither row")
+    check(not rowNamed(panel, "Surrounding text") and not rowNamed(panel, "Page buttons control audio")
+        and not rowNamed(panel, "Sentence steps"), "no plugin: none of the rows")
     panel:closeMenu()
 end
 
@@ -224,4 +262,4 @@ if failures > 0 then
     io.stderr:write(failures .. " check(s) failed\n")
     os.exit(1)
 end
-print("OK: Audio tab Surrounding text (visibility, default 40 %, migration, live repaint, 100 % normal text) and Page buttons control audio")
+print("OK: Audio tab Surrounding text (visibility, default 40 %, migration, live repaint, 100 % normal text), Page buttons control audio and Sentence steps")
