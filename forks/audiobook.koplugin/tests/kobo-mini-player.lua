@@ -62,11 +62,56 @@ local icon=dofile(root.."/miniicon.lua")
 local btn=icon("play_arrow",30,30,nil,true,BB.COLOR_WHITE,21,15)
 assert(btn[1].dimen.w==28 and btn[1][1].width==21)
 assert(btn.radius==15 and btn.circle, "play/pause sits in a circle")
+assert(icon("pause",57,57,nil,true,nil,21,28).circle, "an odd size (half rounded down) is still a circle")
 assert(icon("add",30,30,nil,true).radius==6 and not icon("add",30,30).radius, "default frame radius, none unframed")
 local initial=btn[1][1];btn:setSymbol("play_arrow");assert(btn[1][1]==initial)
 btn:setSymbol("pause");assert(btn[1][1]~=initial and initial.freed)
 assert(btn[1][1].file:match("/icons/lucide%-fine/pause%.svg$"))
 local f=assert(io.open(btn[1][1].file));assert(f:read("*a"):find("<svg"));f:close()
+if arg[2] then
+    -- The circle's outline is closed at every size and border, in night
+    -- mode and with a theme color inside: nothing outside it reaches the
+    -- center without crossing black (a 4-connected flood), and from 2 px
+    -- up there is black a degree at a time halfway through its thickness.
+    local theme=BB.ColorRGB32(250,240,220,255)
+    for _,d in ipairs{24,30,31,56,57,84} do
+        for _,bw in ipairs{1,2,3} do
+            for _,night in ipairs{false,true} do
+                local ring=icon("pause",d,d,nil,true,night and BB.COLOR_WHITE or theme,21,math.floor(d/2))
+                ring.bordersize=bw
+                local bb=BB.new(d+4,d+4,BB.TYPE_BBRGB32)
+                bb:paintRect(0,0,d+4,d+4,BB.Color8(0x88))
+                if night then bb:setInverse(1) end
+                ring:paintTo(bb,2,2)
+                local where=("ring %d/%d%s"):format(d,bw,night and " night" or "")
+                local seen,todo,n={},{{0,0}},d+4
+                while #todo>0 do
+                    local q=table.remove(todo)
+                    local x,y=q[1],q[2]
+                    if x>=0 and y>=0 and x<n and y<n and not seen[y*n+x] and bb:getPixel(x,y):getColor8().a~=0 then
+                        seen[y*n+x]=true
+                        todo[#todo+1]={x+1,y};todo[#todo+1]={x-1,y};todo[#todo+1]={x,y+1};todo[#todo+1]={x,y-1}
+                    end
+                end
+                local c=math.floor(2+d/2)
+                assert(not seen[c*n+c], where..": the outline has a gap")
+                for deg=0,bw>1 and 359 or -1 do
+                    local a=math.rad(deg)
+                    local px=math.floor(2+d/2+(d/2-bw/2)*math.cos(a))
+                    local py=math.floor(2+d/2+(d/2-bw/2)*math.sin(a))
+                    assert(bb:getPixel(px,py):getColor8().a==0, where..": gap at "..deg.." degrees")
+                end
+                if night then
+                    assert(bb:getPixel(c,c):getColor8().a==0xFF, where..": filled inside")
+                else
+                    assert(bb:getPixel(c,c):getColorRGB32().r==250, where..": theme color inside")
+                end
+                assert(bb:getPixel(2,2):getColor8().a==(night and 0x77 or 0x88), where..": corners outside untouched")
+                ring:free();bb:free()
+            end
+        end
+    end
+end
 local Player=dofile(root.."/audiobookplayer.lua")
 local opts,pauses,behind,focus={},0,{},0
 local p=setmetatable({width=600,height=800,dimen=Geom:new{x=0,y=756,w=600,h=44},visible=true,_minimized=true,

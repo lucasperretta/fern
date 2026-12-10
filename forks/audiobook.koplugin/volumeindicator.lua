@@ -20,13 +20,12 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
-local LeftContainer = require("ui/widget/container/leftcontainer")
 local ImageWidget = require("ui/widget/imagewidget")
+local RightContainer = require("ui/widget/container/rightcontainer")
 local Size = require("ui/size")
 local TextWidget = require("ui/widget/textwidget")
 local Widget = require("ui/widget/widget")
 local Screen = require("device").screen
-local _ = require("audiobook_gettext")
 
 local icon_dir = (debug.getinfo(1, "S").source:match("^@(.*/)") or "./") .. "icons/lucide-fine/"
 
@@ -34,7 +33,7 @@ local VolumeIndicator = {
     -- Sizes in dp, before scaleBySize.
     HEIGHT = 48,
     SIDE_PADDING = 16,
-    ICON = 30,
+    ICON = 34,
     GAP = 12,
     TRACK_WIDTH = 132,
     TRACK_HEIGHT = 10,
@@ -50,11 +49,10 @@ function VolumeIndicator.symbol(pct)
     return "volume_up"
 end
 
---- The level as text: "Max" at the top so the limit reads at a glance.
+--- The level as text, "0%" to "100%".
 function VolumeIndicator.label(pct)
     pct = math.floor((tonumber(pct) or 0) + 0.5)
-    if pct >= 100 then return _("Max") end
-    return string.format("%d%%", math.max(0, pct))
+    return string.format("%d%%", math.max(0, math.min(100, pct)))
 end
 
 --- Width of the fill for `pct` on a track `w` wide and `h` high. A level
@@ -101,11 +99,14 @@ function Indicator:_build(pct)
     local s = function(v) return Screen:scaleBySize(v) end
     local V = VolumeIndicator
     local h = s(V.HEIGHT)
-    local border = Size.border.thick
+    -- The corner pill's thin outline: the capsule, its track and the
+    -- player read as one family.
+    local border = Size.border.thin
     local face = Font:getFace("cfont", V.FONT_SIZE)
-    -- The label box fits the widest label, so the capsule never changes size.
+    -- The label box fits the widest label shown, so the capsule never
+    -- changes size.
     local label_w = 0
-    for _i, t in ipairs{ "100%", V.label(100), "88%" } do
+    for _i, t in ipairs{ V.label(100), V.label(88) } do
         local probe = TextWidget:new{ text = t, face = face, bold = true }
         label_w = math.max(label_w, probe:getSize().w)
         probe:free()
@@ -122,8 +123,9 @@ function Indicator:_build(pct)
     }
     self.track = Track:new{ width = s(V.TRACK_WIDTH), height = s(V.TRACK_HEIGHT), pct = pct }
     self.text = TextWidget:new{ text = V.label(pct), face = face, bold = true }
-    -- Left-aligned: the gap to the bar stays the same for every label.
-    self.text_box = LeftContainer:new{
+    -- Right-aligned: the padding after the label matches the one before
+    -- the icon, so the capsule stays balanced for every label.
+    self.text_box = RightContainer:new{
         dimen = Geom:new{ w = label_w, h = self.icon_size },
         self.text,
     }
