@@ -95,6 +95,8 @@ CORE_PATCHES = [
     ("patches/koreader-v2026.07.1-quiet-wake.patch", "", None),
     ("patches/koreader-v2026.07.1-wifi-radio-fault.patch", "", None),
     ("patches/koreader-v2026.07.1-wifi-auto-restart.patch", "", None),
+    ("patches/koreader-v2026.07.1-radio-log-autosave.patch", "", None),
+    ("patches/koreader-v2026.07.1-monza-bt-handoff.patch", "", None),
 ]
 
 # Storyteller Sync 1.2.0 at the pinned commit.

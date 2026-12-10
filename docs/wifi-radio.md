@@ -1,12 +1,23 @@
 # 📶 Wi-Fi radio power and recovery
 
-The Libra Colour's Wi-Fi is a MediaTek connsys function (`wlan_drv_gen4m`) that shares the chip with Bluetooth. Its power is switched with writes to `/dev/wmtWifi`. Status: **host-tested with [tests/wifi-radio.py](../tests/wifi-radio.py) and installed on the Kobo in a December 9 batch; the [device test plan](#-device-test-plan) below is pending. The [automatic restart](#-automatic-restart-at-opening) is host-tested only; its device checks are pending.**
+The Libra Colour's Wi-Fi is a MediaTek connsys function (`wlan_drv_gen4m`) that shares the chip with Bluetooth. Its power is switched with writes to `/dev/wmtWifi`. Status: **host-tested with [tests/wifi-radio.py](../tests/wifi-radio.py) and installed on the Kobo in a December 9 batch; the [device test plan](#-device-test-plan) below is pending. The [automatic restart](#-automatic-restart-at-opening), the [Bluetooth hand-off at sleep and exit](#-bluetooth-off-before-sleep-and-at-exit) and the [radio log saved by itself](#-radio-log-saved-by-itself) are host-tested only; their device checks are pending.**
 
 ## 🔎 What failed (December 9, private logs)
 
 - **Wedged radio.** The user exited Fern 8 s after a wake, while DHCP was still running. The exit's `echo 0 >/dev/wmtWifi` failed with EIO. From then on, every `echo 1` failed with EIO, in Nickel and in Fern, across app sessions and for about 10 minutes without a restart. A morning episode with the same signature cleared only after a restart.
 - **Slow interface.** After about 20 refused suspends, `echo 1` succeeded but `wlan0` was still missing after the 1 s wait. The radio worked normally on the next wake.
-- **What starts a wedge is still open.** The three onsets seen on December 9 and 10 each followed a Wi-Fi power-off a few seconds after a power-on, while a connection was still starting: an exit 8 s after a wake during DHCP, a power-off about 5 s after a power-on, and an exit 4 s after a power-on (that wedge showed at the next power-on, two hours later). This is a pattern, not a proven cause, so Fern changes nothing to prevent it yet: the radio log of the next onset decides.
+- **What starts a wedge.** The December 9 and 10 onsets each followed a Wi-Fi power-off a few seconds after a power-on. The first radio log (December 10, private) showed that this was a symptom: the off ran during a radio firmware crash. [Below](#-what-the-december-10-radio-log-showed).
+
+## 🧾 What the December 10 radio log showed
+
+The kernel log of a whole day, saved before a restart (private). Proven from kernel lines unless marked *likely*.
+
+- **Bluetooth fell out of step at sleep.** Fern slept with a headset linked. The driver's own suspend hook switched the Bluetooth function off (`wmt_core_suspend: Turning off BT`), even though that first suspend attempt then aborted, while `hci0` and BlueZ stayed up. Nothing turned it back on at wake.
+- **Bluetooth traffic into it crashed the firmware** (*likely*: the crash is inside closed firmware). Three firmware exceptions followed, each 0.15 to 0.3 s after the first Bluetooth traffic: narration resuming over A2DP, an HCI Disconnect, and Kobo Home's start-up Bluetooth commands after Fern exited and handed over the stale `hci0`.
+- **The wedge needs Wi-Fi on during a crash.** The first two crashes hit with Wi-Fi off and Wi-Fi worked afterwards. The third hit 2 s after Kobo Home turned Wi-Fi on: the Wi-Fi driver could not take the chip back, asked for a chip reset, and never recovered. Every Wi-Fi power-on failed from then on, at once and at the same step, across eight full chip power cycles, until a restart (*likely*: a flag in the Wi-Fi driver module that only a module reload or a restart clears).
+- **Not involved:** Fern's Wi-Fi scripts (the exit power-off was clean), USB (the cable came 11 s after the crash) and charging.
+
+So Fern now [keeps Bluetooth off across sleep and hands it to Kobo Home switched off](#-bluetooth-off-before-sleep-and-at-exit), and [saves the radio log by itself](#-radio-log-saved-by-itself) so the next onset is captured.
 
 ## 📚 What the driver source says
 
@@ -76,12 +87,32 @@ The [restart patch](../patches/koreader-v2026.07.1-wifi-auto-restart.patch), app
 - **Open once after the restart.** The one-shot flag `.adds/kobo-launch/open-fern-once` asks Fern's NickelMenu build to open Fern once after that boot ([NickelMenu fork](nickelmenu-fork.md)). Fern deletes the flag at every start, so a leftover can never fire later. Without that build, the Kobo restarts to Kobo Home and you tap **Fern**.
 - **Removable.** Drop the patch and its line in `CORE_PATCHES` (`release/build-release.py`); the build then gives today's files back.
 
+## 🎧 Bluetooth off before sleep and at exit
+
+The radio firmware crashed when Bluetooth traffic reached a Bluetooth function the driver had switched off while `hci0` stayed registered ([above](#-what-the-december-10-radio-log-showed)). Fern now makes sure that state can't arise at the two moments it did.
+
+- **Sleep.** When Fern goes to sleep with the radio up (`hci0` present), the [audiobook plugin](plugin-maintenance.md#-automatic-bluetooth-on-entry-and-wake) releases the audio and the headset's button node, then powers Bluetooth off through `/dev/wmtBluetooth`: one driver write that switches the function off and unregisters `hci0` together, before the kernel's suspend hook runs. This holds whatever the read-along settings, with or without a saved headset. It's skipped while charging (stock KOReader doesn't sleep the kernel then), and an unplug while asleep turns the radio off then. If the system PulseAudio has stopped, `btmanager.lua` would stop `bluetoothd` to power off, so the plugin does that driver write itself: the same steps as the installed `btmanager.lua`'s Libra Colour path (one write of `0`, then at most 1.5 s for `hci0` to go), with `bluetoothd` kept. The wake then writes `1`, which registers the adapter again; without PulseAudio, read-along can't use the headphones anyway.
+- **Don't enable auto-standby.** KOReader's **Autostandby timeout** (`auto_standby_timeout_seconds`, off on this Kobo) sleeps the kernel between page turns without a sleep event, so Fern can't turn Bluetooth off first and the kernel's suspend hook can leave `hci0` behind a switched-off function again.
+- **Wake.** With **Automatically enable Bluetooth for read-along** on, the wake reconnect powers the radio on and reconnects the saved headset, as before. With it off, the radio is powered back on without connecting anything, and read-along ends if no headset route is there. After a headset **Disconnect** in Fern, the radio comes back on, still without connecting. Bluetooth turned off by hand stays off. If sleep couldn't turn the radio off, the wake turns it off once more before any Bluetooth traffic, then goes on as after a clean sleep. If that fails too, the wake skips the reconnect and the resume, and logs `Bluetooth could not be turned off after a failed sleep power-off`.
+- **Exit to Kobo Home.** The [hand-off patch](../patches/koreader-v2026.07.1-monza-bt-handoff.patch) makes `nickel.sh` power Bluetooth off when `hci0` exists, after the Wi-Fi power-off and before Kobo Home starts: a firmware crash with Wi-Fi off was harmless to Wi-Fi. The write runs in the background and the wait is at most 3 s, so exit never hangs on it. Kobo Home then finds no adapter, and its start-up Bluetooth enable does a real power-on, as after a restart. If Kobo Home's own Bluetooth switch is off, Bluetooth stays off there.
+- **Bounded.** The sleep power-off waits at most 1.5 s, and so does its retry at wake. At wake, the screen pauses about 2 s while the driver powers Bluetooth on, because the driver registers `hci0` inside that write. The plain power-on starts half a second after the wake, so the wake screen draws first, and a sleep within that half second leaves it to the next wake; with automatic reconnect on, the pause comes as the wake begins, as before. The rest of the power-on runs in the background (about 6 s at most). A failure is logged and changes nothing else.
+- **Removable.** Drop the hand-off patch and its line in `CORE_PATCHES`; the sleep and wake changes are in the plugin's `main.lua` and `btui.lua`. `btmanager.lua` is unchanged.
+
+## 📝 Radio log saved by itself
+
+When `wmt-wifi-power.sh` records the radio fault for the first time (`/tmp/fern-wifi-radio-fault` didn't exist yet), it saves a radio log with the [Fern tools](../nickelmenu/fern-tools/README.md#-save-radio-log-before-a-restart) at once ([auto-save patch](../patches/koreader-v2026.07.1-radio-log-autosave.patch)). That covers every path that can record it: the launch, a wake, a Wi-Fi tap and background work.
+
+- **Once per fault.** Later failures of the same fault save nothing more. A new fault, after the radio worked again, saves a new log.
+- **Never in the way.** It runs `tools.sh radio-log` in the background with no output kept: the Wi-Fi attempt, the screen and the automatic restart don't wait for it. When the firmware has `setsid`, it runs in its own session, so a sleep or exit doesn't stop it either. Without `setsid`, a sleep or exit that cancels the Wi-Fi attempt within its run can stop it, and its state stays `running`: after 25 s the restart treats that as a failed save and saves its own. It's stopped after 20 s; a normal run takes about 6 s.
+- **No second copy at a restart.** Its state is in `/tmp/fern-wifi-radio-log` (`running`, then `saved` or `failed`). The automatic restart reuses a saved log, waits for a running one within its usual 9 s, and saves its own only when there is none or it failed.
+- **Needs the Fern tools** (`.adds/fern-tools/tools.sh`). Without them, one line in the crash log says so.
+
 ## 📡 When the restart notice appears
 
 The cause of a wedge is still unknown, and the records that could date it (the kernel log, the system log and the fault markers) live in RAM, so a restart erases them.
 
-- **First fault when Fern opens:** Fern [restarts the Kobo by itself](#-automatic-restart-at-opening) and saves the radio log first, when the Fern tools are installed. Copy it over USB later, as in step 3 below.
-- **The restart message** ("Restart the Kobo to fix it") means the fault came back after the automatic restart, or showed up where Fern doesn't restart (a wake, a Wi-Fi tap, more than 30 s after opening, narration playing). Save the log by hand before restarting:
+- **First fault when Fern opens:** Fern [restarts the Kobo by itself](#-automatic-restart-at-opening). The radio log was saved when the fault was recorded, when the Fern tools are installed. Copy it over USB later, as in step 3 below.
+- **The restart message** ("Restart the Kobo to fix it") means the fault came back after the automatic restart, or showed up where Fern doesn't restart (a wake, a Wi-Fi tap, more than 30 s after opening, narration playing). Fern saved a radio log [by itself](#-radio-log-saved-by-itself) when it first recorded the fault. Saving one by hand too, before restarting, adds what happened since:
 
 1. Exit Fern to Kobo Home, hold **Fern** and tap **≈ Save radio log**. It saves them to `.adds/fern-tools/radio-log-<date>-<time>.txt` and doesn't touch the radio ([Fern tools](../nickelmenu/fern-tools/README.md#-save-radio-log-before-a-restart)).
 2. Restart the Kobo. Wi-Fi comes back on its own.
@@ -136,18 +167,27 @@ Run with the headphones connected, so that Bluetooth stays protected.
 10. **No second restart.** With the guard present, repeat the `touch` and the launch as in step 9: the restart message only, the guard gone, and a second launch in the same boot shows the message again.
 11. **Wake.** Create the marker in Fern, sleep and wake: the message only.
 
+12. **Bluetooth off for sleep.** Connect the headphones in Fern and start narration. Sleep for at least a minute, then wake. Expect narration to resume on the headphones within about 15 s. In the crash log: `Audiobook: Suspend — Bluetooth off for sleep: ok` and `Audiobook: wake Bluetooth route ok`. Repeat once while paused (it stays paused) and once with the headphones in their case (read-along ends with "Headphones are not connected").
+13. **Exit to Home.** With the headphones connected in Fern, exit to Kobo Home. Expect Kobo Home to come up normally. In the crash log: `Libra Colour: Bluetooth off for Home`. Report it if the line says `Bluetooth still registered after 3 s` instead: the driver didn't unregister `hci0` in time, and Kobo Home started with it. In Kobo Home, check that Bluetooth follows its own switch (on: it comes on and the headphones can connect there).
+14. **Back and forth.** Exit to Home, wait 10 s, open Fern again. Expect Wi-Fi to connect and narration to play on the headphones.
+15. **Radio log by itself** (SSH, doesn't touch the radio). In Fern, first run `command -v setsid` and note whether it prints a path (without one, a sleep or exit can cut the save short). Then paste this as one line, so the two runs follow each other and the test markers go at once: `touch /tmp/fern-wifi-off-failed; cd /mnt/onboard/.adds/koreader && ./wmt-wifi-power.sh unregistered; echo $?; ./wmt-wifi-power.sh unregistered; echo $?; rm -f /tmp/fern-wifi-off-failed /tmp/fern-wifi-radio-fault`. Expect `3` twice, at once. Within about 10 s, expect exactly one new `.adds/fern-tools/radio-log-*.txt` and `cat /tmp/fern-wifi-radio-log` showing `saved`; then `rm /tmp/fern-wifi-radio-log`. Keep the markers short-lived: while `/tmp/fern-wifi-off-failed` exists, any Fern Wi-Fi power-on writes `0` to the radio first, and a Wi-Fi that works in between clears the fault marker, so a second run would save a second log.
+
+After a sleep and wake with the headphones (step 12), save a radio log and check the kernel lines: `wmt_core_suspend:Turning off BT` should be absent at that sleep, and `EXCEPTION`, `trg_assert` and `Trigger chip reset` absent throughout. Note also any `btif failed to suspend`.
+
 From the crash log, report these lines: `wmt-wifi-power.sh` messages, `Input/output error`, `did not come up`, and `radio is not responding`. Also report whether `/tmp/fern-wifi-off-failed` or `/tmp/fern-wifi-radio-fault` exists, and the `automatic restart` lines. If a wedge happens, confirm the notice, save the radio log ([above](#-when-the-restart-notice-appears)), restart, and check that Wi-Fi returns on its own. Also check that `/tmp` is tmpfs (`mount | grep ' /tmp '`).
 
 ## 📦 Install and rollback
 
-`release/build-release.py` builds these files: the radio patch and then the restart patch are last in `CORE_PATCHES`, and `disable-wifi.sh` is a pinned core file. Install them with the [batch transfer tool](usb.md#-manifest-batch-transfer-tool):
+`release/build-release.py` builds these files: the radio, restart, radio log and Bluetooth hand-off patches are last in `CORE_PATCHES`, in that order, and `disable-wifi.sh` is a pinned core file. Install them with the [batch transfer tool](usb.md#-manifest-batch-transfer-tool):
 
 - `.adds/koreader/koreader.sh` (the restart patch marks a launch from Home)
 - `.adds/koreader/enable-wifi.sh`
 - `.adds/koreader/disable-wifi.sh`
-- `.adds/koreader/nickel.sh`
-- `.adds/koreader/wmt-wifi-power.sh` (new)
+- `.adds/koreader/nickel.sh` (the hand-off patch adds Bluetooth off at exit)
+- `.adds/koreader/wmt-wifi-power.sh` (new; the auto-save patch adds the radio log)
 - `.adds/koreader/frontend/ui/network/koboquietwifi.lua`
+- `.adds/koreader/plugins/audiobook.koplugin/main.lua` (from the fork; Bluetooth off before sleep and back on at wake)
+- `.adds/koreader/plugins/audiobook.koplugin/btui.lua` (from the fork; tells a headset Disconnect from Bluetooth turned off by hand). Never the fork's `btmanager.lua`.
 - `.adds/koreader/frontend/ui/network/manager.lua`
 - `.adds/koreader/patches/KoboStatusPopups.lua`
 - `.adds/kobo-launch/wifi.py`
