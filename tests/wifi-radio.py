@@ -100,6 +100,8 @@ class Device:
         text = (text.replace("/sys/class/net/", f"{self.net}/").replace(FAULT, str(self.fault))
                 .replace(OFF_FAILED, str(self.off_failed)))
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        # The fake device itself may live under /tmp (Linux runners): mask it first.
+        code = code.replace(str(self.tmp), "<fake>")
         for device_path in ("/dev/", "/sys/", "/tmp/"):
             assert device_path not in code, f"unredirected {device_path} in the helper"
         return text
