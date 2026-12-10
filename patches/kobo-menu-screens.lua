@@ -1114,7 +1114,7 @@ local function pageButtonsRows(ui)
     }, on)
     local hold = selectRow(PB, plugin, "hold", {
         text = _("Button hold"), kobo_icon = "timer", menu_item_id = "kobo_page_buttons_hold",
-        help_text = _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes at once and keeps changing while you hold."),
+        help_text = _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes after a short hold and keeps changing while you hold."),
     }, on)
     return item, press, hold
 end

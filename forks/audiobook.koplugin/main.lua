@@ -1166,7 +1166,7 @@ function Audiobook:addToMainMenu(menu_items)
                     pageButtonsMenu(self, _("Page buttons: press"), "press",
                         _("What a short press of a page button does while the narration player is in front. Volume: the volume-up button turns it up, the other down. Sentence: narration moves to the next or previous sentence, in the direction the button turns pages.")),
                     pageButtonsMenu(self, _("Page buttons: hold"), "hold",
-                        _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes at once and keeps changing while you hold.")),
+                        _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes after a short hold and keeps changing while you hold.")),
                     {
                         text = _("Auto-advance pages"),
                         enabled_func = function() return (self.ui and self.ui.document) or false end,
