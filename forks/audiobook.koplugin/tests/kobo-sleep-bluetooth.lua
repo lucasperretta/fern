@@ -6,10 +6,16 @@
 -- sink, but the link carries no audio ("stale"). Audio resumed into that
 -- route is lost. Powering the radio off clears the link and the sink, as the
 -- real driver does. Covers:
---   * the radio goes off for sleep only when the wake reconnect turns it back
---     on (not while charging, with automatic reconnect off, with no saved
---     headset or with Bluetooth off by hand), and the wake reconnects from a
---     clean state;
+--   * the radio goes off for sleep whenever it is up (hci0 decides, not
+--     BlueZ's Powered), except while charging, whatever the read-along
+--     settings: the kernel's suspend hook would otherwise switch the
+--     Bluetooth function off behind BlueZ. Without PulseAudio, the plugin
+--     does btmanager's driver write itself, keeping bluetoothd;
+--   * the wake turns it back on: the wake reconnect when it is on, otherwise
+--     a plain power-on with no Connect, after the wake screen draws; after a
+--     Disconnect too, but never after Bluetooth turned off by hand;
+--   * a failed power-off at sleep is retried at wake before any Bluetooth
+--     traffic; if it fails again, no reconnect and no resume;
 --   * unplugged while asleep on the charger: the radio goes off before the
 --     kernel sleep that follows;
 --   * the wake logs its route result;
@@ -86,7 +92,23 @@ package.loaded["ui/uimanager"] = UI
 package.loaded["ui/time"] = { now = function() return clock end, s = function(seconds) return seconds end }
 package.loaded["ui/widget/infomessage"] = widget
 package.loaded["ui/widget/menu"] = widget
-package.loaded["ffi/util"] = { template = function(s, v) return (s:gsub("%%1", v)) end }
+-- The driver node, for the path without PulseAudio: 0 unregisters hci0 (unless
+-- a case makes it linger), 1 registers it.
+package.loaded["ffi/util"] = { template = function(s, v) return (s:gsub("%%1", v)) end,
+    writeToSysfs = function(value, path)
+        assert(path == "/dev/wmtBluetooth", path)
+        state.writes[#state.writes + 1] = value
+        if value == "0" then
+            if state.hci0_lingers then return true end
+            state.powered, state.hci0 = false, nil
+            state.dev.connected, state.dev.sink, state.dev.stale = false, false, false
+        else
+            state.powered, state.hci0 = true, true
+        end
+        return true
+    end,
+    usleep = function() state.usleeps = state.usleeps + 1 end,
+}
 
 local App = dofile(root .. "main.lua")
 local Media = dofile(root .. "btmediacontrol.lua")
@@ -101,7 +123,7 @@ end
 bind(App.onSuspend, "Device", Device)
 bind(App._resumeAfterSuspend, "UIManager", UI)
 bind(App._endReadAlongAfterWake, "InfoMessage", widget)
-bind(App._powerOffBluetoothForSleep, "BtMediaControl", Media)
+bind(App._powerOffRadio, "BtMediaControl", Media)
 if App._cancelBluetoothWork then bind(App._cancelBluetoothWork, "UIManager", UI) end
 bind(App._startReaderAudiobook, "BtUI", {
     showPlaybackDevicePicker = function() state.pickers = state.pickers + 1; return {} end,
@@ -160,6 +182,16 @@ io.popen = function(cmd)
     return { close = noop, read = function() return reply end, lines = function() return noop end }
 end
 
+-- The adapter node in sysfs. By default it follows nothing, so BlueZ's
+-- Powered decides; a case sets state.hci0 to model hci0 with a slow bluetoothd.
+local real_open = io.open
+io.open = function(path, mode)
+    if path == "/sys/class/bluetooth/hci0/uevent" then
+        return state.hci0 and { close = noop } or nil
+    end
+    return real_open(path, mode)
+end
+
 local function advance(seconds)
     local until_time = clock + seconds
     local steps = 0
@@ -187,6 +219,8 @@ local function setup(opts)
     settings = { bt_auto_enable_readalong = opts.auto ~= false, bt_device_addr = saved }
     state = {
         powered = true, charging = opts.charging, power_offs = 0, power_ons = 0, commands = {},
+        hci0 = opts.hci0, native = opts.native ~= false, off_fails = opts.off_fails,
+        hci0_lingers = opts.hci0_lingers, writes = {}, usleeps = 0,
         resumes = 0, stale_resumes = 0, stops = 0, saved_positions = 0,
         opens = 0, closes = 0, ui_suspends = 0, device_suspends = 0, pickers = 0,
         dev = { address = saved, connected = true, sink = true, available = true },
@@ -195,9 +229,11 @@ local function setup(opts)
     bt = dofile(root .. "btmanager.lua")
     bind(bt.powerOn, "bt_stack", "bluez")
     bt.isPowered = function() return state.powered end
+    bt.hasNativePulse = function() return state.native end
     bt.powerOff = function()
         state.power_offs = state.power_offs + 1
-        state.powered = false
+        if state.off_fails then return false end
+        state.powered, state.hci0 = false, nil
         state.dev.connected, state.dev.sink, state.dev.stale = false, false, false
         return true
     end
@@ -235,7 +271,8 @@ local function setup(opts)
     setmetatable(plugin.media_sync, { __index = function(t, k)
         if k == "state" then return playback.state end
     end })
-    plugin:holdReadAlongBluetooth(opts.manual_off or false)
+    -- manual_off: Bluetooth turned off by hand; hold: the origin of the hold.
+    plugin:holdReadAlongBluetooth((opts.manual_off or opts.hold) and true or false, opts.hold)
     if opts.paused then playback.state = "paused" end
     -- The headset's buttons are listened to while the session runs.
     Media._avrcp_evdev_path, Media._evdev_active, Media._evdev_opened_by_us = nil, false, false
@@ -323,15 +360,21 @@ assert(state.resumes == 1 and state.stale_resumes == 0 and state.stops == 0, "re
 assert(Media._evdev_active and state.opens == 2, "buttons work after the wake")
 resultLine("unplugged while asleep: radio off before the kernel sleep, fresh route on wake")
 
--- 4a. Automatic reconnect off: nothing turns the radio back on, so leave it.
+-- 4a. Automatic reconnect off: the radio still goes off for sleep, and the
+-- wake turns it back on without connecting the headset. The link is gone, so
+-- the one route check ends read-along instead of resuming into a dead link.
 setup({ auto = false })
 plugin:onSuspend()
-assert(state.power_offs == 0 and state.powered)
-advance(300)
+assert(state.power_offs == 1 and not state.powered, "radio off for sleep with automatic reconnect off")
+kernelSleep()
 plugin:onResume()
+assert(state.power_ons == 0, "the power-on waits for the wake screen to draw")
 advance(20)
-assert(state.power_ons == 0 and #state.commands == 0 and state.stops == 0 and state.resumes == 1)
-resultLine("automatic reconnect off: radio untouched")
+assert(state.power_ons == 1 and state.powered, "radio back on after the wake")
+assert(#state.commands == 0, "no Connect: automatic reconnect stays off")
+assert(state.resumes == 0 and state.stale_resumes == 0 and state.stops == 1, "read-along off, nothing resumed")
+assert(hasLog("Bluetooth back on after sleep: ok"))
+resultLine("automatic reconnect off: radio cycled, no Connect, read-along off")
 
 -- 4b. Bluetooth turned off by hand: no change at sleep or wake.
 setup({ manual_off = true, paused = true })
@@ -343,6 +386,162 @@ advance(20)
 assert(state.power_offs == 0 and state.power_ons == 0 and #state.commands == 0)
 assert(state.stops == 0 and state.resumes == 0)
 resultLine("Bluetooth off by hand: no power-on at wake, session untouched")
+
+-- 4a2. A sleep right after the wake withdraws the pending power-on.
+setup({ auto = false, paused = true })
+plugin:onSuspend()
+kernelSleep()
+plugin:onResume()
+advance(0.2)
+plugin:onSuspend()
+advance(20)
+assert(state.power_ons == 0 and not state.powered, "no power-on behind the new sleep")
+plugin:onResume()
+advance(20)
+assert(state.power_ons == 1 and state.powered, "the next wake turns the radio back on")
+assert(#state.commands == 0)
+resultLine("automatic reconnect off, sleep again at once: no power-on, back on at the next wake")
+
+-- 4a3. The same without PulseAudio: the next wake writes the 1.
+setup({ native = false, hci0 = true, auto = false, paused = true })
+plugin:onSuspend()
+kernelSleep()
+plugin:onResume()
+advance(0.2)
+plugin:onSuspend()
+advance(20)
+assert(#state.writes == 1 and not state.hci0, "no power-on behind the new sleep")
+plugin:onResume()
+advance(20)
+assert(#state.writes == 2 and state.writes[2] == "1" and state.hci0, "the next wake writes the 1")
+resultLine("no native PulseAudio, sleep again at once: back on at the next wake")
+
+-- 4a4. Bluetooth turned off by hand in that window still wins: the carried
+-- power-on meets the hold at the next wake.
+setup({ auto = false, paused = true })
+plugin:onSuspend()
+kernelSleep()
+plugin:onResume()
+plugin:holdReadAlongBluetooth(true, "off")
+advance(0.2)
+plugin:onSuspend()
+advance(20)
+plugin:onResume()
+advance(20)
+assert(state.power_ons == 0 and not state.powered, "turned off by hand: stays off")
+resultLine("off by hand before the wake's power-on: stays off after the next wake")
+
+-- 4c. The saved headset disconnected in Fern: the radio stays up with the
+-- reconnect held. Off for sleep, and back on at wake, still with no Connect.
+setup({ hold = "disconnect", paused = true })
+plugin:onSuspend()
+assert(state.power_offs == 1 and not state.powered, "radio off for sleep")
+kernelSleep()
+plugin:onResume()
+advance(20)
+assert(state.power_ons == 1 and state.powered, "a Disconnect doesn't leave Bluetooth off after the wake")
+assert(#state.commands == 0 and not plugin:allowReadAlongBluetooth(), "no Connect: the hold stays")
+assert(state.stops == 0 and state.resumes == 0)
+resultLine("after a Disconnect: off for sleep, back on at wake, no Connect")
+
+-- 4c2. Off by hand failed and the adapter is up: off for sleep, and it stays off.
+setup({ manual_off = true, paused = true })
+plugin:onSuspend()
+assert(state.power_offs == 1 and not state.powered, "radio off for sleep")
+kernelSleep()
+plugin:onResume()
+advance(20)
+assert(state.power_ons == 0 and #state.commands == 0, "the user's off is kept after the wake")
+resultLine("Bluetooth off by hand failed, adapter up: off for sleep, stays off")
+
+-- 4d. hci0 is registered but bluetoothd doesn't answer: still off for sleep.
+setup({ hci0 = true })
+state.powered = false
+plugin:onSuspend()
+assert(state.power_offs == 1 and state.hci0 == nil, "hci0 decides, not BlueZ")
+resultLine("hci0 up, BlueZ silent: off for sleep")
+
+-- 4e. PulseAudio is gone, so btmanager would stop bluetoothd: the plugin
+-- writes 0 to the driver itself, after the button node, and 1 after the wake.
+setup({ native = false, hci0 = true, auto = false, paused = true })
+plugin:onSuspend()
+assert(state.power_offs == 0, "btmanager's powerOff is not used")
+assert(#state.writes == 1 and state.writes[1] == "0" and state.hci0 == nil, "one driver write, hci0 gone")
+assert(state.closes == 1, "button node closed first")
+assert(hasLog("Bluetooth off for sleep: ok %(no PulseAudio%)"))
+kernelSleep()
+plugin:onResume()
+assert(#state.writes == 1, "the power-on waits for the wake screen")
+advance(20)
+assert(#state.writes == 2 and state.writes[2] == "1" and state.hci0, "the driver write turns it back on")
+assert(state.power_ons == 0 and #state.commands == 0)
+resultLine("no native PulseAudio: driver write off for sleep, on at wake")
+
+-- 4e1. The same with automatic reconnect on: the wake reconnect finds no
+-- route without PulseAudio, so the driver write still turns the radio on.
+setup({ native = false, hci0 = true })
+plugin:onSuspend()
+assert(#state.writes == 1 and state.writes[1] == "0" and state.hci0 == nil, "one driver write, hci0 gone")
+kernelSleep()
+plugin:onResume()
+advance(30)
+assert(#state.writes == 2 and state.writes[2] == "1" and state.hci0, "the driver write turns it back on")
+assert(state.power_ons == 0 and #state.commands == 0, "no Connect")
+assert(state.resumes == 0 and state.stops == 1, "read-along off, nothing resumed")
+assert(visible and visible.text:find("Read%-along is off"), "the read-along end message")
+resultLine("no native PulseAudio, automatic reconnect on: on at wake, no Connect, read-along off")
+
+-- 4e2. Without PulseAudio and hci0 lingers: bounded, and retried at wake.
+setup({ native = false, hci0 = true, hci0_lingers = true, paused = true })
+plugin:onSuspend()
+assert(#state.writes == 1 and state.usleeps == 3 and state.hci0, "three 0.5 s waits, then it gives up")
+assert(hasLog("Bluetooth off for sleep: failed %(no PulseAudio%)"))
+kernelSleep()
+plugin:onResume()
+advance(20)
+assert(#state.writes == 2 and state.writes[2] == "0", "retried once at wake, never powered on")
+assert(#state.commands == 0 and state.resumes == 0)
+resultLine("no native PulseAudio, hci0 lingers: bounded, retried at wake, no traffic")
+
+-- 4f. The power-off fails at sleep and again at wake: logged, no power-on.
+setup({ auto = false, off_fails = true, paused = true })
+plugin:onSuspend()
+assert(state.power_offs == 1 and state.powered, "one attempt")
+assert(hasLog("Bluetooth off for sleep: failed"))
+advance(300)
+plugin:onResume()
+advance(20)
+assert(state.power_offs == 2, "retried once at wake")
+assert(state.power_ons == 0, "no power-on for a radio that never went off")
+assert(state.stops == 0, "the session is left as it was")
+resultLine("power-off fails twice: logged, no change at wake")
+
+-- 4g. The power-off fails at sleep: the kernel hook may have switched the
+-- function off behind hci0. The wake turns the radio off again before any
+-- Bluetooth traffic, then reconnects as after a clean sleep.
+setup({ off_fails = true })
+plugin:onSuspend()
+assert(state.power_offs == 1 and state.powered and hasLog("Bluetooth off for sleep: failed"))
+kernelSleep()
+state.off_fails = false
+plugin:onResume()
+assert(state.power_offs == 2 and not state.powered and #state.commands == 0, "off again before any traffic")
+advance(20)
+assert(state.power_ons == 1 and #state.commands == 1, "then one power-on and one Connect")
+assert(state.resumes == 1 and state.stale_resumes == 0, "resumed into the fresh route")
+assert(hasLog("on the second try: ok"))
+resultLine("power-off fails at sleep: off again at wake, then a clean reconnect")
+
+-- 4h. It fails at wake too: no reconnect and no resume into the dead link.
+setup({ off_fails = true })
+plugin:onSuspend()
+kernelSleep()
+plugin:onResume()
+advance(20)
+assert(state.power_offs == 2 and state.power_ons == 0, "one retry, no power-on")
+assert(#state.commands == 0 and state.resumes == 0, "no Connect and no resume")
+assert(hasLog("no reconnect and no resume"))
+resultLine("power-off fails at sleep and wake: no Bluetooth traffic, logged")
 
 -- 5. Quick wake before the kernel step: one power-on, one Connect, one resume.
 setup()
@@ -417,32 +616,34 @@ advance(300)
 plugin:onResume()
 advance(5)
 assert(state.stops == 1 and state.resumes == 0 and #state.commands == 0)
-setup({ auto = false, paused = true })
+-- On the charger the radio and the link stay, so the route passes.
+setup({ auto = false, paused = true, charging = true })
 plugin:onSuspend()
 advance(300)
 plugin:onResume()
 advance(5)
-assert(state.stops == 0 and state.resumes == 0)
+assert(state.power_offs == 0 and state.stops == 0 and state.resumes == 0)
 resultLine("wake without headphones, no automatic reconnect: read-along off only when no route")
 
--- 7b. No saved headset and no session: nothing to reconnect, so the radio
--- stays on and the wake neither waits for a route nor logs a failure.
+-- 7b. No saved headset and no session: the radio goes off for sleep and the
+-- wake turns it back on, without waiting for a route or logging a failure.
 setup()
 settings.bt_device_addr = nil
 plugin.media_sync.stop()
 state.stops = 0
 plugin:onSuspend()
-assert(state.power_offs == 0 and state.powered, "radio left on without a saved headset")
+assert(state.power_offs == 1 and not state.powered, "radio off for sleep without a saved headset")
 advance(300)
 plugin:onResume()
 advance(0.2)
 local polled = queue[1] ~= nil or bt._restore_request ~= nil
 advance(20)
 assert(not polled, "no route polling after the wake")
-assert(state.power_ons == 0 and #state.commands == 0 and state.stops == 0)
+assert(state.power_ons == 1 and state.powered, "radio back on after the wake")
+assert(#state.commands == 0 and state.stops == 0)
 assert(not hasLog("wake Bluetooth route failed"), "no failure logged")
 assert(hasLog("no saved headset"), "the skipped check is logged")
-resultLine("no saved headset: radio left on, no wake polling")
+resultLine("no saved headset: radio cycled, no wake polling")
 
 -- 8. Sleep timer: "put device to sleep" takes the full sleep path.
 setup()
