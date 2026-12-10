@@ -36,12 +36,12 @@ Shipped in Fern 1.0.0. The press and hold selects, sentence steps, the 10-step v
 
   | Select | Choice | Caption | Default |
   |---|---|---|---|
-  | Button press | Volume | The volume-up button up, the other down | ✓ |
+  | Button press | Volume | One button turns the volume up, the other down | ✓ |
   | Button press | Sentence | Next or previous, as the button turns pages | |
-  | Button hold | Play/pause, speed | Volume-up button plays or pauses; the other, next speed | ✓ |
+  | Button hold | Play/pause, speed | Volume-up button: play or pause. The other: next speed | ✓ |
   | Button hold | Volume | Keeps changing while you hold | |
 
-- **Older settings.** The Sentence steps switch these selects replace (`page_buttons_sentences`) still counts: on, it reads as Sentence and Volume until a select is changed; changing either select saves both and drops the old key. The defaults reproduce the original behavior.
+- **Defaults.** Nothing saved reads as the first choice of each select, which reproduces the original behavior; a saved choice that no longer exists reads as the default.
 - **When it applies.** While narration is playing or paused and its player (bar, corner player or full player) is the front window.
 - **Which button raises the volume.** The one the reader sees as upper in portrait, upright or flipped, and the one on the right in landscape. KOReader names the keys after inversion and rotation: Kobo codes 193/194 are RPgBack/RPgFwd, swapped by inverted page-turn buttons and by the clockwise and upside-down rotations, so uninverted Back is on top in portrait and on the left in landscape. The plugin undoes the inversion to find the upper (left) button, and takes the other one in landscape.
 - **Volume steps.** Ten even steps from silent to full (0, 10, … 100 %), through the player's own volume path, so the player's volume display reacts to every press, also at a limit, where the level stays. A level saved off the grid moves to the next grid value in the pressed direction. The steps are even in gain, as the player's own ♪ buttons are; the audio applies about 0.6 s after the last change.
@@ -52,7 +52,7 @@ Shipped in Fern 1.0.0. The press and hold selects, sentence steps, the 10-step v
 - A hold never also runs the press choice and never turns a page.
 - **Press or hold.** Decided on release from the hardware timestamps the page-hold patch adds. A timer started on the press drives the Volume hold's repeats only; if the timestamps say the press was short although the timer already stepped (input can reach the reader late after a repaint), the volume goes back to the exact level from before the press (also one saved off the grid) and the press choice runs.
 - **Unchanged.** With the switch off, without a narration session, with text-to-speech (its bar has no volume or speed controls), with a menu or dialog in front, with a modifier key or on the screensaver, the buttons keep their usual page turn and the page-hold jump.
-- **Source and tests.** The plugin's `pagebuttons.lua`, installed once around UIManager's input dispatch outside the page-hold patch, using that patch's hardware timestamps when present. Tests: `tests/page-buttons-audio.lua` (with the real page-hold patch, player and MediaSync: every choice and the mixed pairs, the defaults, the older switch and saving a select, the grid, every rotation and inversion, the hold repeat, parts, pause and cue groups) and `tests/kobo-menu-audio-rows.lua` (the panel rows and the select pages). Renders: `tests/menu-render/scene-speed-panel.lua` (`audio-rows-selects-*`, `button-press-page-*`, `button-hold-page-*`).
+- **Source and tests.** The plugin's `pagebuttons.lua`, installed once around UIManager's input dispatch outside the page-hold patch, using that patch's hardware timestamps when present. Tests: `tests/page-buttons-audio.lua` (with the real page-hold patch, player and MediaSync: every choice and the mixed pairs, the defaults and saving a select, the grid, every rotation and inversion, the hold repeat, parts, pause and cue groups) and `tests/kobo-menu-audio-rows.lua` (the panel rows and the select pages). Renders: `tests/menu-render/scene-speed-panel.lua` (`audio-rows-selects-*`, `button-press-page-*`, `button-hold-page-*`).
 
 ## 📄 Surrounding text
 

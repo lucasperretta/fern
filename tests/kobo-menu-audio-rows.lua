@@ -17,10 +17,9 @@ Checks, with a stand-in for the audiobook plugin:
     page_buttons_audio setting
   - Button press and Button hold show their choice (Volume and Play/pause,
     speed by default) and open a page listing every choice of the plugin's
-    select, with its caption; a choice saves both selects, shows its check
+    select, with its caption; a choice saves its select, shows its check
     and the row's new value after Back; while Page buttons control audio is
-    off both rows are disabled, ignore taps and keep their choice; a setting
-    saved by the older Sentence steps switch shows as Sentence and Volume
+    off both rows are disabled, ignore taps and keep their choice
   - an older plugin without pagebuttons.lua shows the switch alone
   - without the plugin none of these rows is shown
 ]]
@@ -248,8 +247,8 @@ do
     end
     check(radios(panel) == #choices, "one radio row per choice, got " .. radios(panel))
     tap(rowNamed(panel, "Sentence"))
-    check(plugin.store.page_buttons_press == "sentence" and plugin.store.page_buttons_hold == "play_speed",
-        "choosing Sentence saves both selects")
+    check(plugin.store.page_buttons_press == "sentence" and plugin.store.page_buttons_hold == nil,
+        "choosing Sentence saves the press select only")
     check(rowNamed(panel, "Sentence").item.checked_func() and not rowNamed(panel, "Volume").item.checked_func(),
         "the check moves to Sentence")
     check(not panel.closed and #panel.item_table_stack == 1, "the page stays open")
@@ -276,21 +275,6 @@ do
     check(valueOf(rowNamed(panel, "Button press")) == "Sentence", "the choice is kept while off")
     tap(rowNamed(panel, "Page buttons control audio"))
     check(rowNamed(panel, "Button press").enabled and rowNamed(panel, "Button hold").enabled, "enabled again")
-    panel:closeMenu()
-end
-
--- A setting saved by the older Sentence steps switch shows as Sentence and
--- Volume; the first choice saved drops it.
-do
-    local plugin = newPlugin{ page_buttons_sentences = true }
-    local panel = openAudio(plugin)
-    local function tap(row) press(panel, row.dimen.x + math.floor(row.width / 2), row.dimen.y + math.floor(row.height / 2)) end
-    check(valueOf(rowNamed(panel, "Button press")) == "Sentence" and valueOf(rowNamed(panel, "Button hold")) == "Volume",
-        "the older switch reads as Sentence and Volume")
-    tap(rowNamed(panel, "Button hold"))
-    tap(rowNamed(panel, "Play/pause, speed"))
-    check(plugin.store.page_buttons_press == "sentence" and plugin.store.page_buttons_hold == "play_speed"
-        and plugin.store.page_buttons_sentences == nil, "saved as selects, the older switch dropped")
     panel:closeMenu()
 end
 
