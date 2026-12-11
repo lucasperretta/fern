@@ -35,7 +35,7 @@ Maintainer only: after changing the branch, regenerate the private bundle in a n
 
 ## 🎛 Reader controls
 
-The plugin's reader entry is **Audiobook (Read Aloud)**, and Bluetooth is its own entry. In the Fern reader panel they appear as **Audio** (Speed, Sleep timer, Chapters, Headphones, Narration settings, Surrounding text, Page buttons control audio) and **Audio → Headphones**; on Home they are under **Settings → Audio**. The [menu order files](../settings/) keep Bluetooth, Audiobook (Read Aloud) and Storyteller sync first in the native Tools menu. General settings below means **Audio → Narration settings → General settings**.
+The plugin's reader entry is **Audiobook (Read Aloud)**, and Bluetooth is its own entry. In the Fern reader panel they appear as **Audio** (Speed, Sleep timer, Chapters, Headphones, Narration settings, Surrounding text, Page buttons control audio, Button press, Button hold) and **Audio → Headphones**; on Home they are under **Settings → Audio**. The [menu order files](../settings/) keep Bluetooth, Audiobook (Read Aloud) and Storyteller sync first in the native Tools menu. General settings below means **Audio → Narration settings → General settings**.
 
 | Feature | Behavior and control |
 |---|---|

@@ -179,6 +179,8 @@ function Audiobook:init()
         -- Page buttons control narration audio while the player is in front.
         local PageButtons = try_dofile(_utils_dir .. "pagebuttons.lua")
         if PageButtons then pcall(PageButtons.install) end
+        -- Its selects (what a press and a hold do) for the settings menu.
+        self._page_buttons = PageButtons
         -- Persistent debug ring for Android/Boox (included in bug reports).
         local DebugLog = try_dofile(_utils_dir .. "debuglog.lua")
         if DebugLog and DebugLog.init then
@@ -682,6 +684,35 @@ local function cornerSkipMenu(plugin, title, direction)
     }
 end
 
+-- A page-button select (pagebuttons.lua: "press" or "hold") as a radio
+-- submenu, the same setting as the Fern panel's Audio › Button press / hold.
+local function pageButtonsMenu(plugin, title, name, help_text)
+    local PB = plugin._page_buttons
+    -- Never nil: the row sits in the middle of a menu list.
+    if not (PB and PB.selects and PB.selects[name]) then return { text = title, enabled = false } end
+    local function on() return plugin:getSetting("page_buttons_audio", true) ~= false end
+    return {
+        text_func = function()
+            return title .. " (" .. PB.choice(plugin, name).text .. ")"
+        end,
+        enabled_func = on,
+        help_text = help_text,
+        sub_item_table_func = function()
+            local choices = {}
+            for _, choice in ipairs(PB.selects[name].choices) do
+                choices[#choices + 1] = {
+                    text = choice.text,
+                    help_text = choice.caption,
+                    checked_func = function() return PB.choice(plugin, name).id == choice.id end,
+                    radio = true,
+                    callback = function() PB.setChoice(plugin, name, choice.id) end,
+                }
+            end
+            return choices
+        end,
+    }
+end
+
 function Audiobook:addToMainMenu(menu_items)
     -- If Phase 1 module loading failed, show a minimal error menu.
     -- The full menu references modules (BtUI, MenuBuilder, T) that are nil
@@ -1136,8 +1167,12 @@ function Audiobook:addToMainMenu(menu_items)
                         text = _("Page buttons control audio"),
                         checked_func = function() return self:getSetting("page_buttons_audio", true) ~= false end,
                         callback = function() self:toggleSetting("page_buttons_audio", true) end,
-                        help_text = _("While narration plays or is paused and its player is in front, the top page button turns the volume up and the bottom one down. Hold the top button to play or pause, the bottom one for the next quick speed. Off, or without narration, the buttons turn pages as usual."),
+                        help_text = _("While narration plays or is paused and its player is in front, the page buttons do what Page buttons: press and Page buttons: hold say. The volume-up button is the upper one (the right one in landscape), and volume moves in ten steps. Off, or without narration, the buttons turn pages as usual."),
                     },
+                    pageButtonsMenu(self, _("Page buttons: press"), "press",
+                        _("What a short press of a page button does while the narration player is in front. Volume: the volume-up button turns it up, the other down. Sentence: narration moves to the next or previous sentence, in the direction the button turns pages.")),
+                    pageButtonsMenu(self, _("Page buttons: hold"), "hold",
+                        _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes after a short hold and keeps changing while you hold.")),
                     {
                         text = _("Auto-advance pages"),
                         enabled_func = function() return (self.ui and self.ui.document) or false end,

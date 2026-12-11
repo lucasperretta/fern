@@ -3,16 +3,23 @@
 -- Audio tab's Speed row and the Playback speed page it opens, in color,
 -- grayscale and night, with narration playing and stopped, a speed that is
 -- not a quick speed, a full list being edited, a pressed chip and the corner
--- switch off. The Audio tab scenes also show Surrounding text and Page
--- buttons control audio (the latter at its default, on; "audio-rows-*" show
--- Surrounding text at 100 % and the page-button switch off).
+-- switch off. The Audio tab scenes also show Surrounding text, Page buttons
+-- control audio (at its default, on) and its Button press and Button hold
+-- selects (at their defaults, Volume and Play/pause, speed);
+-- "audio-rows-normal-text" and its gray copy show Surrounding text at 100 %
+-- and the page-button switch off (both selects disabled),
+-- "audio-rows-selects-*" show press Sentence and hold Volume,
+-- "button-press-page-*" and "button-hold-page-*" show a select open (its page
+-- of choices), and the "-landscape" scenes lay the panel out on a landscape
+-- screen ("-page2": the Audio tab's second page there).
 -- Run with KOBO_RENDER_SCRIPT=scene-speed-panel.lua, KOBO_RENDER_ICONS=<repo>/icons
 -- (the Status Bar's marks) and a private KOBO_RENDER_OUT.
 -- The image packs only patches/. To render with the plugin's own
 -- speedprefs.lua, stage it in <patches>/audiobook/ and pass that copy as
 -- KOBO_PATCHES (as scene-speed-dial.lua does); without it a stand-in with the
 -- same interface and defaults is used. Stage the plugin's focusdim.lua there
--- too for the Surrounding text row (it has no stand-in). The narration bar is a stand-in too.
+-- too for the Surrounding text row, and pagebuttons.lua for the Button press
+-- and Button hold selects (neither has a stand-in). The narration bar is a stand-in too.
 -- Each scene prints KOBO_GEOM with the panel's size and page count.
 io.stdout:setvbuf("line")
 local function step(msg) print("KOBO_STEP " .. msg) end
@@ -24,6 +31,7 @@ G_reader_settings = require("luasettings"):open("/tmp/settings.reader.lua")
 KOBO_COLOR = true
 local BB = require("ffi/blitbuffer")
 local W, H = 1264, 1680
+local PORTRAIT_W, PORTRAIT_H = W, H
 local fakeDevice = { display_dpi = 300, model = "Kobo_monza" }
 local screen = require("ffi/framebuffer_dummy"):new{ device = fakeDevice, debug = function() end }
 screen.bb:free()
@@ -197,10 +205,12 @@ configurable:loadDefaults(CreOptions)
 function configurable:getValue(name) return self[name] end
 
 -- opts: state ("playing", "stopped"), speed, quick, corner, dim (the stored
--- Surrounding text dim), buttons (false: page buttons control audio off).
+-- Surrounding text dim), buttons (false: page buttons control audio off),
+-- press_choice and hold_choice (the page-button selects' saved choices).
 local function reader(opts)
     local store = { playback_speed = opts.speed or 1.1, quick_speeds = opts.quick,
-        corner_speed_button = opts.corner, aligned_focus_dim = opts.dim, page_buttons_audio = opts.buttons }
+        corner_speed_button = opts.corner, aligned_focus_dim = opts.dim, page_buttons_audio = opts.buttons,
+        page_buttons_press = opts.press_choice, page_buttons_hold = opts.hold_choice }
     local plugin = { _init_ok = true, path = plugin_path, _hasMediaOverlays = function() return false end,
         getSleepTimerRemaining = function() return 0 end }
     function plugin:getSetting(key, default)
@@ -240,11 +250,23 @@ local function widgetWith(panel, field)
     error("no widget with " .. field)
 end
 
--- opts: the reader's, plus page (open Playback speed), edit, press (a chip
--- index), color, night.
+-- The screen's size: portrait, or landscape (the same panel, rotated screen).
+local function orient(landscape)
+    local w, h = PORTRAIT_W, PORTRAIT_H
+    if landscape then w, h = PORTRAIT_H, PORTRAIT_W end
+    if w == W and h == H then return end
+    W, H = w, h
+    screen.bb:free()
+    screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
+end
+
+-- opts: the reader's, plus page (open Playback speed), select (open the row
+-- of that name: a select's page of choices), next_page (the tab's second
+-- page), edit, press (a chip index), color, night, landscape.
 local function panelScene(name, opts)
     opts = opts or {}
     Theme.reset()
+    orient(opts.landscape)
     mode(opts)
     local ui = reader(opts)
     local holder = {}
@@ -264,6 +286,18 @@ local function panelScene(name, opts)
         end
         panel:onMenuSelect(assert(speed, "no Speed row"))
         assert(#panel.item_table_stack == 1, "the Speed row did not open its page")
+    end
+    if opts.select then
+        local row
+        for _, item in ipairs(panel.item_table) do
+            if item.text == opts.select then row = item end
+        end
+        panel:onMenuSelect(assert(row, "no " .. opts.select .. " row"))
+        assert(#panel.item_table_stack == 1, "the " .. opts.select .. " row did not open its page")
+    end
+    if opts.next_page then
+        panel:onNextPage()
+        assert(panel.page == 2, "no second page")
     end
     if opts.edit then
         widgetWith(panel, "zones").model.toggleEdit(nil)
@@ -292,6 +326,7 @@ local function panelScene(name, opts)
 end
 local function scene(name, opts)
     local done, failure = pcall(panelScene, name, opts)
+    orient(false)
     screen.bb:setInverse(0)
     screen.night_mode = false
     KOBO_COLOR = true
@@ -306,6 +341,28 @@ scene("speed-audio-tab-gray", { color = false })
 scene("speed-audio-tab-night", { night = true })
 scene("audio-rows-normal-text", { dim = 0, buttons = false })
 scene("audio-rows-gray", { dim = 0, buttons = false, color = false })
+local SELECTS = { press_choice = "sentence", hold_choice = "volume" }
+local function with(base, extra)
+    local t = {}
+    for k, v in pairs(base) do t[k] = v end
+    for k, v in pairs(extra) do t[k] = v end
+    return t
+end
+scene("audio-rows-selects", SELECTS)
+scene("audio-rows-selects-gray", with(SELECTS, { color = false }))
+scene("audio-rows-selects-night", with(SELECTS, { night = true }))
+scene("audio-rows-selects-landscape", with(SELECTS, { landscape = true }))
+scene("audio-rows-selects-landscape-page2", with(SELECTS, { landscape = true, next_page = true }))
+scene("button-press-page", { select = "Button press" })
+scene("button-press-page-gray", { select = "Button press", color = false })
+scene("button-press-page-night", { select = "Button press", night = true })
+scene("button-press-page-landscape", { select = "Button press", landscape = true })
+scene("button-hold-page", with(SELECTS, { select = "Button hold" }))
+scene("button-hold-page-gray", with(SELECTS, { select = "Button hold", color = false }))
+scene("button-hold-page-night", with(SELECTS, { select = "Button hold", night = true }))
+scene("button-hold-page-landscape", with(SELECTS, { select = "Button hold", landscape = true }))
+scene("speed-audio-tab-landscape", { landscape = true })
+scene("speed-audio-tab-landscape-page2", { landscape = true, next_page = true })
 scene("speed-page", { page = true })
 scene("speed-page-gray", { page = true, color = false })
 scene("speed-page-night", { page = true, night = true })

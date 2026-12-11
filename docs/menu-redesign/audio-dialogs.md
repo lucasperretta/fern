@@ -29,15 +29,30 @@ Approved December 9 in the [playback speed design](speed.html), which replaces t
 
 ## 📖 Page buttons control audio
 
-Shipped in Fern 1.0.0; the physical top and bottom key mapping is still to check on the device.
+Shipped in Fern 1.0.0. The press and hold selects, sentence steps, the 10-step volume grid and the rotation rule for volume were added later; the physical buttons in every rotation are still to check on the device.
 
-- **Setting.** On by default, with one switch in two places: Audio › **Page buttons control audio** in the panel (volume icon, caption "Volume; hold for play/pause and speed"), and **Page buttons control audio** in Narration settings › General settings (`page_buttons_audio`).
+- **Setting.** On by default, with one switch in two places: Audio › **Page buttons control audio** in the panel (volume icon, caption "While the narration player is in front"), and **Page buttons control audio** in Narration settings › General settings (`page_buttons_audio`). It stays the master switch: off, the buttons turn pages, and the two selects under it are disabled and keep their choices. Folding "off" into the selects would allow a press that turns pages with a hold that controls audio, which a press claimed on key-down cannot do cleanly.
+- **Two selects.** Audio › **Button press** (tap icon) and **Button hold** (timer icon), each a row showing its current choice that opens a page of choices, as Theme & colors › Battery style does: one radio row per choice, with a caption saying what it does. The same selects are radio submenus in General settings (**Page buttons: press** and **Page buttons: hold**). Saved as `page_buttons_press` and `page_buttons_hold`. The choices are one list per select in the plugin's `pagebuttons.lua` (`PageButtons.selects`), and both menus are built from it, so a new choice is one entry there.
+
+  | Select | Choice | Caption | Default |
+  |---|---|---|---|
+  | Button press | Volume | One button turns the volume up, the other down | ✓ |
+  | Button press | Sentence | Next or previous, as the button turns pages | |
+  | Button hold | Play/pause, speed | Volume-up button: play or pause. The other: next speed | ✓ |
+  | Button hold | Volume | Keeps changing while you hold | |
+
+- **Defaults.** Nothing saved reads as the first choice of each select, which reproduces the original behavior; a saved choice that no longer exists reads as the default.
 - **When it applies.** While narration is playing or paused and its player (bar, corner player or full player) is the front window.
-- **Press.** Top button: volume up. Bottom button: volume down. Both go through the player's ♪ path (±10 %, heard about 0.6 s after the last press; the bar flashes "vol N%").
-- **Hold** (550 ms or more). Top button: play or pause. Bottom button: next quick speed, exactly as a tap on the speed button (wrapping past the fastest). A hold never also changes the volume and never turns a page.
-- **Top and bottom are physical.** KOReader names the keys after inversion and rotation: Kobo codes 193/194 are RPgBack/RPgFwd, swapped by inverted page-turn buttons and by the clockwise and upside-down rotations, so uninverted Back is on top in portrait and on the left in landscape. The plugin undoes the inversion; in landscape the left button counts as top.
+- **Which button raises the volume.** The one the reader sees as upper in portrait, upright or flipped, and the one on the right in landscape. KOReader names the keys after inversion and rotation: Kobo codes 193/194 are RPgBack/RPgFwd, swapped by inverted page-turn buttons and by the clockwise and upside-down rotations, so uninverted Back is on top in portrait and on the left in landscape. The plugin undoes the inversion to find the upper (left) button, and takes the other one in landscape.
+- **Volume steps.** Ten even steps from silent to full (0, 10, … 100 %), through the player's own volume path, so the player's volume display reacts to every press, also at a limit, where the level stays. A level saved off the grid moves to the next grid value in the pressed direction. The steps are even in gain, as the player's own ♪ buttons are; the audio applies about 0.6 s after the last change.
+- **Press Volume.** Volume up or down by one step.
+- **Press Sentence.** The button that turns to the next page moves narration to the start of the next sentence, the other one to the previous sentence. With e-ink cue grouping, a step moves by highlighted group, so every step shows on the page. A step crosses into the book's next or previous audio part ("previous" lands on the start of that part's last highlighted group); past the last sentence nothing happens, and before the first one the first sentence restarts. While paused the mark moves and Play starts there; the step counts from the held position, with no playback latency taken off. A book without sentence timing skips back or forward as the corner player's Back and Skip do.
+- **Hold Play/pause, speed** (550 ms or more). The volume-up button plays or pauses, the other one moves to the next quick speed, exactly as a tap on the speed button (wrapping past the fastest). It runs on release.
+- **Hold Volume.** The volume moves one step at 550 ms and then one step every 0.4 s while the button stays down, and stops at a limit; the release stops it. A hold released before its first step makes one step.
+- A hold never also runs the press choice and never turns a page.
+- **Press or hold.** Decided on release from the hardware timestamps the page-hold patch adds. A timer started on the press drives the Volume hold's repeats only; if the timestamps say the press was short although the timer already stepped (input can reach the reader late after a repaint), the volume goes back to the exact level from before the press (also one saved off the grid) and the press choice runs.
 - **Unchanged.** With the switch off, without a narration session, with text-to-speech (its bar has no volume or speed controls), with a menu or dialog in front, with a modifier key or on the screensaver, the buttons keep their usual page turn and the page-hold jump.
-- **Source and tests.** The plugin's `pagebuttons.lua`, installed once around UIManager's input dispatch outside the page-hold patch, using that patch's hardware timestamps when present. Tests: `tests/page-buttons-audio.lua` (with the real page-hold patch, player and MediaSync).
+- **Source and tests.** The plugin's `pagebuttons.lua`, installed once around UIManager's input dispatch outside the page-hold patch, using that patch's hardware timestamps when present. Tests: `tests/page-buttons-audio.lua` (with the real page-hold patch, player and MediaSync: every choice and the mixed pairs, the defaults and saving a select, the grid, every rotation and inversion, the hold repeat, parts, pause and cue groups) and `tests/kobo-menu-audio-rows.lua` (the panel rows and the select pages). Renders: `tests/menu-render/scene-speed-panel.lua` (`audio-rows-selects-*`, `button-press-page-*`, `button-hold-page-*`).
 
 ## 📄 Surrounding text
 
