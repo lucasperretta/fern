@@ -1,11 +1,12 @@
 # 📶 Wi-Fi radio power and recovery
 
-The Libra Colour's Wi-Fi is a MediaTek connsys function (`wlan_drv_gen4m`) that shares the chip with Bluetooth. Its power is switched with writes to `/dev/wmtWifi`. Status: **host-tested with [tests/wifi-radio.py](../tests/wifi-radio.py) and installed on the Kobo in a December 9 batch; the [device test plan](#-device-test-plan) below is pending.**
+The Libra Colour's Wi-Fi is a MediaTek connsys function (`wlan_drv_gen4m`) that shares the chip with Bluetooth. Its power is switched with writes to `/dev/wmtWifi`. Status: **host-tested with [tests/wifi-radio.py](../tests/wifi-radio.py) and installed on the Kobo in a December 9 batch; the [device test plan](#-device-test-plan) below is pending. The [automatic restart](#-automatic-restart-at-opening) is host-tested only; its device checks are pending.**
 
 ## 🔎 What failed (December 9, private logs)
 
 - **Wedged radio.** The user exited Fern 8 s after a wake, while DHCP was still running. The exit's `echo 0 >/dev/wmtWifi` failed with EIO. From then on, every `echo 1` failed with EIO, in Nickel and in Fern, across app sessions and for about 10 minutes without a restart. A morning episode with the same signature cleared only after a restart.
 - **Slow interface.** After about 20 refused suspends, `echo 1` succeeded but `wlan0` was still missing after the 1 s wait. The radio worked normally on the next wake.
+- **What starts a wedge is still open.** The three onsets seen on December 9 and 10 each followed a Wi-Fi power-off a few seconds after a power-on, while a connection was still starting: an exit 8 s after a wake during DHCP, a power-off about 5 s after a power-on, and an exit 4 s after a power-on (that wedge showed at the next power-on, two hours later). This is a pattern, not a proven cause, so Fern changes nothing to prevent it yet: the radio log of the next onset decides.
 
 ## 📚 What the driver source says
 
@@ -39,7 +40,7 @@ Kobo's published GPL kernel for this device contains the driver: [kobolabs/Kobo-
   - **Markers:** `/tmp` is tmpfs, so a restart clears both. Both are removed when `wlan0` is present again.
 - **Serialized shutdown.** Exit, suspend and Off already cancel and reap the background connection before powering off (quiet-wake patch). The exit to Home now also stops a stray power helper before its own power-off.
 - **No silent retries.** With the marker present:
-  - Background restores at launch and on wake make no attempt. They show one line per session: "Wi-Fi isn’t responding. Restart the Kobo to fix it."
+  - Background restores at launch and on wake make no attempt. They show one line per session: "Wi-Fi isn’t responding. Restart the Kobo to fix it." The one exception, a fault found when Fern opens from Kobo Home, restarts the Kobo by itself ([below](#-automatic-restart-at-opening)).
   - An explicit Wi-Fi tap still retries once and shows the same line. The Fern Wi-Fi popup shows it as its failure text.
   - Actions that wait to be online (`runWhenOnline`, `willRerunWhenOnline`) run at once and fail as offline, with the same line, instead of being dropped.
   - A radio fault doesn't clear the saved Wi-Fi choice (`wifi_was_on`), so Wi-Fi comes back after the restart.
@@ -53,9 +54,34 @@ Kobo's published GPL kernel for this device contains the driver: [kobolabs/Kobo-
   - [`wifi.py`](../nickelmenu/wifi.py) returns at once in both skip cases. It clears the marker when Nickel's connection is ready.
   - If Nickel doesn't connect, Fern's own background restore takes over when **Automatically restore Wi-Fi** is on.
 
+## 🔁 Automatic restart at opening
+
+The [restart patch](../patches/koreader-v2026.07.1-wifi-auto-restart.patch), applied after the radio patch, restarts the Kobo by itself, with no confirm, when Fern opens from Kobo Home and finds the radio wedged.
+
+- **When.** Only at the background restore that runs when Fern opens: the fault was already recorded, or the first power-on of that restore fails. `koreader.sh` marks the first session after it stopped Kobo Home (`FERN_HOME_LAUNCH`), so KOReader restarting itself in place never counts.
+- **Never** on a wake from sleep, a Wi-Fi tap, or background work (`connectFor`, actions waiting to be online). Those keep the restart message.
+- **Skipped, with the restart message instead,** when narration is playing, or when more than about 30 s have passed since Fern opened. There is no battery condition.
+- **Sequence.**
+  1. Stop the Wi-Fi attempt. A failed bring-up's own power-off finishes first (at most 15 s).
+  2. Save the settings and the reading position (KOReader's `FlushSettings`).
+  3. Show "Wi-Fi isn’t responding. Restarting the Kobo…".
+  4. Save a radio log with the Fern tools (`tools.sh radio-log`, at most about 6 s), because the restart erases what it records. A missing or failing tool is logged and doesn't stop the restart, and after 9 s the restart goes on even if the log hasn't ended.
+  5. Check narration again: if it started meanwhile, there is no restart and the restart message shows. Then write the loop guard, then the one-shot flag, and read each back. If either fails, both are removed, there is no restart, and the restart message shows.
+  6. `sync`, then KOReader's standard reboot: it saves and closes the book, runs `reboot` and exits without starting Kobo Home first.
+- **Loop guard.** `.adds/koreader/fern-wifi-restart.guard` lives on onboard storage, so it survives the restart. It holds the restart time.
+  - At the next start with the guard present, if the fault is still there: the restart message, no second restart. The guard is removed and `/tmp/fern-wifi-restart-spent` is written, so later launches in the same boot don't restart either.
+  - When Wi-Fi connects, the guard (and that marker) are removed.
+  - So each new fault gets one automatic restart. There is no timer.
+  - **No result yet.** If Wi-Fi stays off after the restart (turned off by the user, or **Automatically restore Wi-Fi** off), the guard stays until Wi-Fi connects or the fault is seen again, on a wake or a tap too. If the radio wedges again before that, it shows the message instead of restarting: the guard errs toward not restarting.
+- **Open once after the restart.** The one-shot flag `.adds/kobo-launch/open-fern-once` asks Fern's NickelMenu build to open Fern once after that boot ([NickelMenu fork](nickelmenu-fork.md)). Fern deletes the flag at every start, so a leftover can never fire later. Without that build, the Kobo restarts to Kobo Home and you tap **Fern**.
+- **Removable.** Drop the patch and its line in `CORE_PATCHES` (`release/build-release.py`); the build then gives today's files back.
+
 ## 📡 When the restart notice appears
 
-The cause of a wedge is still unknown, and the records that could date it (the kernel log, the system log and the fault markers) live in RAM, so the restart erases them. Before restarting:
+The cause of a wedge is still unknown, and the records that could date it (the kernel log, the system log and the fault markers) live in RAM, so a restart erases them.
+
+- **First fault when Fern opens:** Fern [restarts the Kobo by itself](#-automatic-restart-at-opening) and saves the radio log first, when the Fern tools are installed. Copy it over USB later, as in step 3 below.
+- **The restart message** ("Restart the Kobo to fix it") means the fault came back after the automatic restart, or showed up where Fern doesn't restart (a wake, a Wi-Fi tap, more than 30 s after opening, narration playing). Save the log by hand before restarting:
 
 1. Exit Fern to Kobo Home, hold **Fern** and tap **≈ Save radio log**. It saves them to `.adds/fern-tools/radio-log-<date>-<time>.txt` and doesn't touch the radio ([Fern tools](../nickelmenu/fern-tools/README.md#-save-radio-log-before-a-restart)).
 2. Restart the Kobo. Wi-Fi comes back on its own.
@@ -89,25 +115,34 @@ Features that need the network without the user, such as a sync when the Kobo lo
 | Wi-Fi turned off in Fern | The launcher doesn't enable Nickel's Wi-Fi and doesn't wait. A Wi-Fi that Nickel already has on is still adopted. Background work doesn't undo the Off. |
 | Power-off failed at exit | Recorded; the next power-on repeats the off first. If that still fails, or `wlan0` never registers, it's the radio fault. |
 | Radio wedged | Fern's first bring-up records it; later launches skip the Nickel wait; one notice per session; waiting actions fail at once; a restart clears it. |
+| Radio wedged when Fern opens from Home | Automatic restart: radio log, guard and flag, reboot; Fern opens once by itself. |
+| Still wedged after that restart | Restart message, no second restart, in this boot. |
+| Radio wedged on a wake, a tap or background work | Restart message as before (none for background work); no automatic restart. |
 
 ## 🧪 Device test plan
 
 Run with the headphones connected, so that Bluetooth stays protected.
 
-1. **Cold launch.** Restart the Kobo and open Fern from the Home tab with Wi-Fi on. Expect Wi-Fi to connect before or right after the library appears.
-2. **Toggles.** Turn Wi-Fi off and on in Fern three times. Then exit to Home and relaunch.
-3. **Exit during connect.** Sleep, wake, then exit within 5 s while Wi-Fi is still connecting. Relaunch and expect Wi-Fi to connect.
-4. **Suspend during connect.** Wake and, within 5 s, put the Kobo back to sleep. Wake again and expect Wi-Fi to connect.
-5. **Off stays off.** Turn Wi-Fi off in Fern and exit. Turn Wi-Fi off in Home too, then relaunch. Expect no Wi-Fi.
-6. **Out of range.** Turn the router off or move out of range, then launch. Expect launch within about 12 s and no restart notice. Tap Wi-Fi On in the Fern popup and let it fail. Back in range, exit and relaunch: expect Wi-Fi to connect at launch.
-7. **Bluetooth.** After each step, check that narration still plays on the headphones.
+1. **Reboot.** Check it first, because the automatic restart uses the same reboot. In Fern, tap **More › Power options › Reboot** and confirm if asked. Expect a clean restart to Kobo Home, not a screen stuck on "Rebooting…". If it hangs, hold the power button to restart, and report it before the automatic restart steps.
+2. **Cold launch.** Restart the Kobo and open Fern from the Home tab with Wi-Fi on. Expect Wi-Fi to connect before or right after the library appears.
+3. **Toggles.** Turn Wi-Fi off and on in Fern three times. Then exit to Home and relaunch.
+4. **Exit during connect.** Sleep, wake, then exit within 5 s while Wi-Fi is still connecting. Relaunch and expect Wi-Fi to connect.
+5. **Suspend during connect.** Wake and, within 5 s, put the Kobo back to sleep. Wake again and expect Wi-Fi to connect.
+6. **Off stays off.** Turn Wi-Fi off in Fern and exit. Turn Wi-Fi off in Home too, then relaunch. Expect no Wi-Fi.
+7. **Out of range.** Turn the router off or move out of range, then launch. Expect launch within about 12 s and no restart notice. Tap Wi-Fi On in the Fern popup and let it fail. Back in range, exit and relaunch: expect Wi-Fi to connect at launch.
+8. **Bluetooth.** After each step, check that narration still plays on the headphones.
 
-From the crash log, report these lines: `wmt-wifi-power.sh` messages, `Input/output error`, `did not come up`, and `radio is not responding`. Also report whether `/tmp/fern-wifi-off-failed` or `/tmp/fern-wifi-radio-fault` exists. If a wedge happens, confirm the notice, save the radio log ([above](#-when-the-restart-notice-appears)), restart, and check that Wi-Fi returns on its own. Also check that `/tmp` is tmpfs (`mount | grep ' /tmp '`).
+9. **Automatic restart.** The fault counts only while `wlan0` is absent when you tap **Fern**. In an SSH session in Fern, run `touch /tmp/fern-wifi-radio-fault`. Turn the router off, so Nickel can't connect if its Wi-Fi comes on. Exit to Home, turn Wi-Fi off in Kobo Home so `wlan0` is gone, then tap **Fern**. Expected, not yet seen on the Kobo: "Restarting the Kobo…", a new `.adds/fern-tools/radio-log-*.txt`, a clean reboot, Fern opening once by itself with the book where it was, and `.adds/koreader/fern-wifi-restart.guard` present. Router on again: once Wi-Fi connects, the guard is gone. If `wlan0` was there at the tap (Kobo Home's Wi-Fi on), Fern removes the marker and nothing restarts. That isn't a failure: repeat with Wi-Fi off in Kobo Home.
+10. **No second restart.** With the guard present, repeat the `touch` and the launch as in step 9: the restart message only, the guard gone, and a second launch in the same boot shows the message again.
+11. **Wake.** Create the marker in Fern, sleep and wake: the message only.
+
+From the crash log, report these lines: `wmt-wifi-power.sh` messages, `Input/output error`, `did not come up`, and `radio is not responding`. Also report whether `/tmp/fern-wifi-off-failed` or `/tmp/fern-wifi-radio-fault` exists, and the `automatic restart` lines. If a wedge happens, confirm the notice, save the radio log ([above](#-when-the-restart-notice-appears)), restart, and check that Wi-Fi returns on its own. Also check that `/tmp` is tmpfs (`mount | grep ' /tmp '`).
 
 ## 📦 Install and rollback
 
-`release/build-release.py` builds these files: the radio patch is last in `CORE_PATCHES`, and `disable-wifi.sh` is a pinned core file. Install them with the [batch transfer tool](usb.md#-manifest-batch-transfer-tool):
+`release/build-release.py` builds these files: the radio patch and then the restart patch are last in `CORE_PATCHES`, and `disable-wifi.sh` is a pinned core file. Install them with the [batch transfer tool](usb.md#-manifest-batch-transfer-tool):
 
+- `.adds/koreader/koreader.sh` (the restart patch marks a launch from Home)
 - `.adds/koreader/enable-wifi.sh`
 - `.adds/koreader/disable-wifi.sh`
 - `.adds/koreader/nickel.sh`
