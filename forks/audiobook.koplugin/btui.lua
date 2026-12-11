@@ -134,7 +134,7 @@ function BtUI.buildBluetoothMenu(plugin)
         text = powered and _("Turn Bluetooth off") or _("Turn Bluetooth on"),
         callback = function()
             if powered then
-                if auto_option then plugin:holdReadAlongBluetooth(true) end
+                if auto_option then plugin:holdReadAlongBluetooth(true, "off") end
                 local off = bt:powerOff()
                 if off and not auto_option then plugin:setSetting("bt_device_addr", nil) end
                 UIManager:show(InfoMessage:new{
@@ -328,7 +328,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
     if disconnect and not for_playback then
         -- Honor the shown Disconnect action even if the headset left meanwhile.
         if native and plugin:getSetting("bt_device_addr") == address then
-            plugin:holdReadAlongBluetooth(true)
+            plugin:holdReadAlongBluetooth(true, "disconnect")
         end
         local disconnected = bt:disconnect(address)
         if dev.address == address then
