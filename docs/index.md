@@ -4,6 +4,7 @@
 |---|---|
 | Current device state, approvals and next check | Your local state file (`STATE.md`, kept out of Git; see [AGENTS.md](../AGENTS.md#-state-file-and-records)) |
 | Approved menu redesign, complete previews and the checklist for panel changes | [Menu redesign](menu-redesign/README.md) |
+| Design polish proposal: review, scores, decisions and implementation plan | [Design polish review](design-polish/README.md) |
 | Reader and launcher options for existing Storyteller books | [Reader comparison and first trial](reader-options.md) |
 | Wi-Fi radio power, EIO wedge and restart notice | [Wi-Fi radio](wifi-radio.md) |
 | USB mount, device files and safe eject | [USB access](usb.md) |
