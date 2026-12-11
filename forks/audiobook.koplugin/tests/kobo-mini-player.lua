@@ -59,12 +59,59 @@ table.insert(package.loaders,function(name)
     if name:match("^ui/") then return function() return Widget end end
 end)
 local icon=dofile(root.."/miniicon.lua")
-local btn=icon("play_arrow",30,30,nil,true,BB.COLOR_WHITE,21)
+local btn=icon("play_arrow",30,30,nil,true,BB.COLOR_WHITE,21,15)
 assert(btn[1].dimen.w==28 and btn[1][1].width==21)
+assert(btn.radius==15 and btn.circle, "play/pause sits in a circle")
+assert(icon("pause",57,57,nil,true,nil,21,28).circle, "an odd size (half rounded down) is still a circle")
+assert(icon("add",30,30,nil,true).radius==6 and not icon("add",30,30).radius, "default frame radius, none unframed")
 local initial=btn[1][1];btn:setSymbol("play_arrow");assert(btn[1][1]==initial)
 btn:setSymbol("pause");assert(btn[1][1]~=initial and initial.freed)
 assert(btn[1][1].file:match("/icons/lucide%-fine/pause%.svg$"))
 local f=assert(io.open(btn[1][1].file));assert(f:read("*a"):find("<svg"));f:close()
+if arg[2] then
+    -- The circle's outline is closed at every size and border, in night
+    -- mode and with a theme color inside: nothing outside it reaches the
+    -- center without crossing black (a 4-connected flood), and from 2 px
+    -- up there is black a degree at a time halfway through its thickness.
+    local theme=BB.ColorRGB32(250,240,220,255)
+    for _,d in ipairs{24,30,31,56,57,84} do
+        for _,bw in ipairs{1,2,3} do
+            for _,night in ipairs{false,true} do
+                local ring=icon("pause",d,d,nil,true,night and BB.COLOR_WHITE or theme,21,math.floor(d/2))
+                ring.bordersize=bw
+                local bb=BB.new(d+4,d+4,BB.TYPE_BBRGB32)
+                bb:paintRect(0,0,d+4,d+4,BB.Color8(0x88))
+                if night then bb:setInverse(1) end
+                ring:paintTo(bb,2,2)
+                local where=("ring %d/%d%s"):format(d,bw,night and " night" or "")
+                local seen,todo,n={},{{0,0}},d+4
+                while #todo>0 do
+                    local q=table.remove(todo)
+                    local x,y=q[1],q[2]
+                    if x>=0 and y>=0 and x<n and y<n and not seen[y*n+x] and bb:getPixel(x,y):getColor8().a~=0 then
+                        seen[y*n+x]=true
+                        todo[#todo+1]={x+1,y};todo[#todo+1]={x-1,y};todo[#todo+1]={x,y+1};todo[#todo+1]={x,y-1}
+                    end
+                end
+                local c=math.floor(2+d/2)
+                assert(not seen[c*n+c], where..": the outline has a gap")
+                for deg=0,bw>1 and 359 or -1 do
+                    local a=math.rad(deg)
+                    local px=math.floor(2+d/2+(d/2-bw/2)*math.cos(a))
+                    local py=math.floor(2+d/2+(d/2-bw/2)*math.sin(a))
+                    assert(bb:getPixel(px,py):getColor8().a==0, where..": gap at "..deg.." degrees")
+                end
+                if night then
+                    assert(bb:getPixel(c,c):getColor8().a==0xFF, where..": filled inside")
+                else
+                    assert(bb:getPixel(c,c):getColorRGB32().r==250, where..": theme color inside")
+                end
+                assert(bb:getPixel(2,2):getColor8().a==(night and 0x77 or 0x88), where..": corners outside untouched")
+                ring:free();bb:free()
+            end
+        end
+    end
+end
 local Player=dofile(root.."/audiobookplayer.lua")
 local opts,pauses,behind,focus={},0,{},0
 local p=setmetatable({width=600,height=800,dimen=Geom:new{x=0,y=756,w=600,h=44},visible=true,_minimized=true,
@@ -131,16 +178,18 @@ assert(gesture("hold_pan",220,200) and #behind==2)
 assert(gesture("hold_release",220,200) and #behind==2 and not p._hold_on_bar)
 p:paintTo({},0,0); assert(p._mini_bar.last_paint[1]==0 and p._mini_bar.last_paint[2]==556)
 p._return_hint_active=true;assert(p:_miniCornerActionIcon()=="my_location");p:_onMiniCornerAction();assert(focus==1)
--- The corner button stays at its original coordinates when seek controls are present.
-local back = icon("seek-back-15",29,28,nil,false,nil,21)
-local forward = icon("seek-forward-15",29,28,nil,false,nil,21)
+-- The corner button stays at its original coordinates when seek controls are
+-- present: they sit in one pill left of it (4 end padding, two 32 segments,
+-- a 6 gap to the circle).
+local back = icon("seek-back-15",32,30,nil,false,nil,21)
+local forward = icon("seek-forward-15",32,30,nil,false,nil,21)
 p._corner_seek = Widget:new{ { back, forward } }
-p._corner_seek_width, p._corner_seek_gap = 60, 4
+p._corner_seek_width, p._corner_pad, p._corner_gap = 64, 4, 6
 local jumps = {}
 p.on_skip_back = function(seconds) jumps[#jumps+1] = -seconds end
 p.on_skip_forward = function(seconds) jumps[#jumps+1] = seconds end
 p:_setTiny(true)
-assert(p.dimen.x==700 and p.dimen.w==94 and p:_cornerButtonX()==764 and p.alpha==0.4)
+assert(p.dimen.x==686 and p.dimen.w==108 and p:_cornerButtonX()==764 and p.alpha==0.4)
 opts.corner_skip_back = 30
 p:refreshCornerSkipIcons()
 assert(back.symbol=="seek-back-30" and forward.symbol=="seek-forward-15")
@@ -153,7 +202,9 @@ for _, dir in ipairs{"back","forward"} do
 end
 assert(gesture("tap",710,580) and jumps[1]==-30)
 assert(gesture("double_tap",730,580) and jumps[2]==15 and #jumps==2)
-assert(gesture("tap",762,580) and #jumps==2 and #behind==3)
+assert(gesture("tap",762,580) and #jumps==2 and #behind==3, "the gap before the circle passes through")
+assert(gesture("tap",688,580) and jumps[3]==-30, "the pill's rounded end belongs to its first segment")
+table.remove(jumps)
 assert(gesture("hold",710,580) and p._tiny)
 assert(gesture("hold_release",710,580) and not p._hold_on_bar)
 p:setLoadingText("Loading")
@@ -165,7 +216,7 @@ assert(dirty[#dirty][2].x==770 and dirty[#dirty][2].w==17)
 local combined=BB.new(800,600,BB.TYPE_BBRGB32)
 if arg[2] then combined:paintRectRGB32(0,0,800,600,BB.ColorRGB32(100,150,200,255)) end
 p:paintTo(combined,0,0)
-assert(btn.last_paint[1]==64 and p._corner_seek.last_paint[1]==0)
+assert(btn.last_paint[1]==78 and p._corner_seek.last_paint[1]==4)
 if arg[2] then
     local pixel=combined:getPixel(765,565)
     assert(pixel.r==60 and pixel.g==90 and pixel.b==120)
@@ -174,25 +225,38 @@ combined:free()
 assert(gesture("hold",779,579) and not p._tiny)
 -- Leading Return to narration control in the fully minimized player.
 p._return_hint_active=false
-local ret=icon("my_location",30,30,nil,true,BB.COLOR_WHITE,21)
-p._corner_return,p._corner_return_gap=ret,4
+local ret=icon("my_location",30,30,nil,false,nil,21)
+p._corner_return=ret
 p:_setTiny(true)
-assert(p.dimen.x==700 and p.dimen.w==94, "no leading control while the page shows the narration")
+assert(p.dimen.x==686 and p.dimen.w==108, "no leading control while the page shows the narration")
 local before=#dirty
 p:setReturnHint(true)
-assert(p.dimen.x==666 and p.dimen.w==128 and p:_cornerButtonX()==764, "control grows leftward, transport stays")
+assert(p.dimen.x==656 and p.dimen.w==138 and p:_cornerButtonX()==764, "control grows leftward, transport stays")
 assert(#dirty==before+1 and dirty[#dirty][1]=="ui" and dirty[#dirty][3]=="all")
 local r=dirty[#dirty][2]
-assert(r.x==666 and r.w==128 and r.y==564 and r.h==30, "repaint covers old and new bounds")
+assert(r.x==656 and r.w==138 and r.y==564 and r.h==30, "repaint covers old and new bounds")
 p:setReturnHint(true);assert(#dirty==before+1, "unchanged state requests no refresh")
 local c2=BB.new(800,600,BB.TYPE_BBRGB32)
 p:paintTo(c2,0,0)
-assert(ret.last_paint[1]==0 and p._corner_seek.last_paint[1]==34 and btn.last_paint[1]==98)
+assert(ret.last_paint[1]==4 and p._corner_seek.last_paint[1]==34 and btn.last_paint[1]==108)
+-- The pill: one frame behind the segments, a thin divider between each two,
+-- stopping short of the top and bottom edges; the circle stands apart.
+local lines={}
+p._corner_pill=Widget:new{}
+p._corner_divider=Widget:new{dimen={w=1,h=14}}
+function p._corner_divider:paintTo(_,x,y) lines[#lines+1]={x,y} end
+p._corner_divider_inset=8
+p:paintTo(c2,0,0)
+assert(p._corner_pill.width==102 and p._corner_pill.last_paint[1]==0 and p._corner_pill.last_paint[2]==0)
+assert(#lines==2 and lines[1][1]==34 and lines[2][1]==66 and lines[1][2]==8 and lines[2][2]==8,
+    "dividers between return, back and forward, inset from the edges")
+assert(btn.last_paint[1]==108 and btn.last_paint[1]>p._corner_pill.width, "play/pause outside the pill")
+p._corner_pill,p._corner_divider=nil,nil
 c2:free()
 local f0,j0,b0,pz=focus,#jumps,#behind,pauses
 assert(gesture("tap",670,580) and focus==f0+1 and pauses==pz and #jumps==j0, "tap returns without touching playback")
-assert(gesture("double_tap",690,580) and focus==f0+2)
-assert(gesture("tap",698,580) and #behind==b0+1, "gap passes through to the page")
+assert(gesture("double_tap",680,580) and focus==f0+2)
+assert(gesture("tap",760,580) and #behind==b0+1, "gap passes through to the page")
 assert(gesture("tap",710,580) and #jumps==j0+1 and jumps[#jumps]==-30, "seek still works beside the control")
 assert(gesture("tap",779,579) and pauses==pz+1)
 assert(gesture("hold",670,580) and p._tiny and p._hold_on_bar)
@@ -200,27 +264,28 @@ assert(gesture("hold_release",670,580) and not p._hold_on_bar)
 p:setPlaying(not p.is_playing);assert(dirty[#dirty][2].x==770, "play glyph region unchanged")
 before=#dirty
 p:setReturnHint(false)
-assert(p.dimen.x==700 and #dirty==before+1 and dirty[#dirty][2].x==666 and dirty[#dirty][2].w==128, "hiding repaints the exposed page")
+assert(p.dimen.x==686 and #dirty==before+1 and dirty[#dirty][2].x==656 and dirty[#dirty][2].w==138, "hiding repaints the exposed page")
 p:setReturnHint(false);assert(#dirty==before+1, "idle matched page requests no refresh")
-p.visible=false;p:setReturnHint(true);assert(#dirty==before+1 and p.dimen.x==666, "hidden player updates layout without refresh")
+p.visible=false;p:setReturnHint(true);assert(#dirty==before+1 and p.dimen.x==656, "hidden player updates layout without refresh")
 p.visible=true;p:setReturnHint(false)
 -- A quick second tap after the control hid on its own tap stays with the player.
 p:setReturnHint(true)
 local hide_on_refocus=p.on_refocus
 p.on_refocus=function() focus=focus+1 p:setReturnHint(false) end
 f0,b0=focus,#behind
-assert(gesture("tap",670,580) and focus==f0+1 and p.dimen.x==700)
+assert(gesture("tap",670,580) and focus==f0+1 and p.dimen.x==686)
 assert(gesture("tap",670,580) and focus==f0+1 and #behind==b0, "second tap is not a page turn")
-assert(gesture("tap",698,580) and #behind==b0, "a quick tap in the vacated gap is not a page turn")
+local j1=#jumps
+assert(gesture("tap",688,580) and #behind==b0 and #jumps==j1, "a quick tap where the control was is not a skip")
 assert(#scheduled==1);scheduled[1]();table.remove(scheduled,1)
 assert(gesture("tap",670,580) and #behind==b0+1, "the page gets taps again after the guard")
 p:setReturnHint(true);assert(gesture("tap",670,580) and p.on_refocus and focus==f0+2)
 p:onCloseWidget();assert(#scheduled==0 and not p._return_swallow, "closing drops the guard")
 -- A failed return keeps the control and arms no guard.
 local f1=focus;p.on_refocus=function() focus=focus+1 end;p:setReturnHint(true)
-assert(gesture("tap",670,580) and focus==f1+1 and p.dimen.x==666 and #scheduled==0 and not p._return_swallow)
+assert(gesture("tap",670,580) and focus==f1+1 and p.dimen.x==656 and #scheduled==0 and not p._return_swallow)
 p:_swallowReturnTaps({x=0,y=0,w=1,h=1});p:_dropReturnSwallow()
 assert(#scheduled==0 and not p._return_swallow, "rotation and resize drop the guard")
 p:setReturnHint(false)
 p.on_refocus=hide_on_refocus
-print("SVG, state, dirty bounds, rotation, seek controls, outside gestures, restore, refocus, corner return to narration: passed.")
+print("SVG, state, dirty bounds, rotation, seek controls, outside gestures, restore, refocus, corner return to narration, pill and circle: passed.")

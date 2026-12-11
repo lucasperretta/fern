@@ -245,51 +245,54 @@ local function frame(w, h) return Widget:new{ width = w, height = h } end
 p._corner_button = frame(30, 30)
 p._corner_button.image_size = 21
 p._corner_button.setSymbol = function() end
-p._corner_seek = frame(60, 30)
-p._corner_seek_width, p._corner_seek_gap = 60, 4
-p._corner_speed = p:_newSpeedPill(Player.CORNER_SPEED_WIDTH, 30, Player.CORNER_SPEED_FONT, false)
+-- The pill: 4 end padding, 32 per icon segment, the 46 speed label, then a
+-- 6 gap to the play/pause circle (Player.CORNER_*).
+assert(Player.CORNER_SEGMENT_WIDTH == 32 and Player.CORNER_PILL_PAD == 4 and Player.CORNER_GAP == 6)
+p._corner_seek = frame(64, 30)
+p._corner_seek_width, p._corner_pad, p._corner_gap = 64, 4, 6
+p._corner_speed = p:_newSpeedPill(Player.CORNER_SPEED_WIDTH, 30, Player.CORNER_SPEED_FONT, false, true)
 assert(Player.CORNER_SPEED_WIDTH == 46 and Player.CORNER_SPEED_FONT == 13, "corner button: 46 dp, label 13 (Dec 9)")
-p._corner_speed_gap = 4
+assert(p._corner_speed.bordersize == 0 and not p._corner_speed.background, "a bare label inside the pill")
 p._corner_speed.paintTo = function(self, bb, x, y) self.last_paint = { x, y } end
-p._corner_return = frame(30, 30)
-p._corner_return_gap = 4
+p._corner_return = frame(32, 30)
 p.refreshCornerOpacity = function(self) self.alpha = nil end
 
 -- Hidden: today's size and tap areas.
 SpeedPrefs.setCornerShown(plugin, false)
 p:_readCornerSpeedShown()
 p._tiny = true; p:_applyMinimizedGeometry()
-assert(p.dimen.w == 94 and p.dimen.x == 700 and p.dimen.y == 564 and p:_cornerButtonX() == 764,
-    "hidden: corner unchanged")
+assert(p.dimen.w == 108 and p.dimen.x == 686 and p.dimen.y == 564 and p:_cornerButtonX() == 764,
+    "hidden: the skip pill and the circle")
 assert(gesture("tap", 710, 580) and calls[1] == "back 15"); reset()
 assert(gesture("tap", 740, 580) and calls[1] == "forward 15"); reset()
 local b0 = behind
 assert(gesture("tap", 762, 580) and behind == b0 + 1, "gap before play passes through")
-assert(gesture("tap", 698, 580) and behind == b0 + 2, "left of the corner passes through")
+assert(gesture("tap", 684, 580) and behind == b0 + 2, "left of the corner passes through")
 assert(gesture("tap", 779, 579) and calls[1] == "playpause"); reset()
 p:paintTo({}, 0, 0)
-assert(p._corner_seek.last_paint[1] == 700 and not p._corner_speed.last_paint)
+assert(p._corner_seek.last_paint[1] == 690 and not p._corner_speed.last_paint)
 
 -- Switch on: the corner grows leftward at once, transport keeps its place.
 local nd2 = #dirty
 SpeedPrefs.setCornerShown(plugin, true)
 p:refreshCornerSpeed()
-assert(p.dimen.w == 144 and p.dimen.x == 650 and p:_cornerButtonX() == 764, "shown: 94 + 46 + 4")
-assert(#dirty == nd2 + 1 and dirty[#dirty][3] == "all" and dirty[#dirty][2].x == 650
-    and dirty[#dirty][2].w == 144, "repaint covers the new bounds")
+assert(p.dimen.w == 154 and p.dimen.x == 640 and p:_cornerButtonX() == 764, "shown: 108 + 46")
+assert(#dirty == nd2 + 1 and dirty[#dirty][3] == "all" and dirty[#dirty][2].x == 640
+    and dirty[#dirty][2].w == 154, "repaint covers the new bounds")
 p:refreshCornerSpeed(); assert(#dirty == nd2 + 1, "unchanged setting: no refresh")
 p:paintTo({}, 0, 0)
-assert(p._corner_speed.last_paint[1] == 650 and p._corner_seek.last_paint[1] == 700)
+assert(p._corner_speed.last_paint[1] == 644 and p._corner_seek.last_paint[1] == 690)
 
 p:updateSpeed(1.0); reset()
 local nd3 = #dirty
 assert(gesture("tap", 660, 580) and p.playback_speed == 1.1 and #calls == 0)
 local cr = dirty[#dirty][2]
-assert(#dirty == nd3 + 1 and cr.x == 650 and cr.y == 564 and cr.w == 46 and cr.h == 30,
-    "only the speed button refreshes")
-assert(gesture("double_tap", 690, 580) and p.playback_speed == 1.5)
+assert(#dirty == nd3 + 1 and cr.x == 644 and cr.y == 564 and cr.w == 46 and cr.h == 30,
+    "only the speed segment refreshes")
+assert(gesture("double_tap", 670, 580) and p.playback_speed == 1.5)
 b0 = behind
-assert(gesture("tap", 697, 580) and behind == b0 + 1, "gap after speed passes through")
+assert(gesture("tap", 691, 580) and calls[1] == "back 15" and behind == b0,
+    "right of the divider after speed is skip back"); reset()
 assert(gesture("tap", 710, 580) and calls[1] == "back 15", "skip back keeps its place"); reset()
 assert(gesture("tap", 740, 580) and calls[1] == "forward 15"); reset()
 p.is_playing = true
@@ -305,11 +308,11 @@ assert(p.dimen.w == 800, "bar: speed width not added")
 
 -- With Return to narration leading the corner.
 p._tiny = true; p._return_hint_active = true; p:_applyMinimizedGeometry()
-assert(p.dimen.w == 178 and p.dimen.x == 616 and p:_cornerButtonX() == 764)
+assert(p.dimen.w == 186 and p.dimen.x == 608 and p:_cornerButtonX() == 764)
 p:paintTo({}, 0, 0)
-assert(p._corner_return.last_paint[1] == 616 and p._corner_speed.last_paint[1] == 650
-    and p._corner_seek.last_paint[1] == 700)
-local cr2 = p:_cornerSpeedRect(); assert(cr2.x == 650 and cr2.w == 46)
+assert(p._corner_return.last_paint[1] == 612 and p._corner_speed.last_paint[1] == 644
+    and p._corner_seek.last_paint[1] == 690)
+local cr2 = p:_cornerSpeedRect(); assert(cr2.x == 644 and cr2.w == 46)
 assert(gesture("tap", 660, 580) and p.playback_speed == 2)
 assert(gesture("tap", 710, 580) and calls[1] == "back 15"); reset()
 p:flushSpeed(); reset()
@@ -318,7 +321,7 @@ p._return_hint_active = false; p:_applyMinimizedGeometry()
 -- Switch off: back to today's corner.
 SpeedPrefs.setCornerShown(plugin, false)
 p:refreshCornerSpeed()
-assert(p.dimen.w == 94 and p.dimen.x == 700 and dirty[#dirty][2].x == 650 and dirty[#dirty][2].w == 144,
+assert(p.dimen.w == 108 and p.dimen.x == 686 and dirty[#dirty][2].x == 640 and dirty[#dirty][2].w == 154,
     "repaint covers the vacated area")
 assert(gesture("tap", 710, 580) and calls[1] == "back 15"); reset()
 assert(not p:_cornerSpeedRect())
@@ -336,6 +339,16 @@ pill:setPending(true); pill:paintTo(canvas, 0, 0)
 assert(#rects > 0, "dashed frame while waiting")
 for _, rc in ipairs(rects) do
     assert(rc[1] >= 12 and rc[1] + rc[3] <= 40, "gaps stay off the rounded ends")
+end
+-- In the corner pill the label has no frame: dashes run under it instead.
+rects = {}
+local bare = p:_newSpeedPill(46, 30, 13, false, true)
+bare._label.getSize = function() return { w = 30, h = 16 } end
+bare:paintTo(canvas, 100, 0); assert(#rects == 0, "no dashes when applied")
+bare:setPending(true); bare:paintTo(canvas, 100, 0)
+assert(#rects >= 3, "dashed line while waiting")
+for _, rc in ipairs(rects) do
+    assert(rc[1] >= 108 and rc[1] + rc[3] <= 138 and rc[2] == 19 and rc[4] == 1, "under the label, as wide as it")
 end
 
 assert(#scheduled == 0, "no timers left")

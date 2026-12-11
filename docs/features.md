@@ -32,7 +32,7 @@ Open a book that carries narration, such as a Storyteller EPUB. See [storyteller
 | **Double-tap a sentence** | Narration starts at that sentence. If no headphones are connected, the picker opens first |
 | Listen | The sentence being read stays in full ink and the rest of the page dims. Pages turn with the narrator |
 | Turn pages yourself | Narration continues. A **Return to narration** control appears; tap it to jump back to the narrator's page |
-| Tap the corner player | Play or pause, **Back** and **Skip**. It collapses to a small control so the page stays clear |
+| Tap the corner player | Play or pause in its circle; **Return to narration**, the speed, **Back** and **Skip** in one pill beside it. It collapses to a small control so the page stays clear |
 | Press next or previous on your headphones | Skips forward or back by the player's Back and Skip seconds (15 or 30). Fast-forward and rewind do the same |
 | Put the Kobo to sleep and wake it | Bluetooth comes back and your headphones reconnect on their own |
 
@@ -135,4 +135,4 @@ If holding the tab does not open the list on your device, see [Rollback](install
 
 - A short press turns one page, as always.
 - **Hold** a page button for half a second and release to jump to the first or last page of the book.
-- While narration plays or is paused and its player is in front, the buttons control the audio instead (on by default, **Page buttons control audio** in the Audio tab): the upper button (the right one in landscape) raises the volume and its hold plays or pauses; the other lowers it and its hold steps to the next quick speed. Volume moves in ten even steps. Two selects under that switch change this: **Button press** can move to the next or previous sentence instead, and **Button hold** can change the volume, repeating while held. With the player hidden, they turn pages; use **Return to narration** to rejoin the narrator.
+- While narration plays or is paused and its player is in front, the buttons control the audio instead (on by default, **Page buttons control audio** in the Audio tab): the upper button (the right one in landscape) raises the volume and its hold plays or pauses; the other lowers it and its hold steps to the next quick speed. Volume moves in ten even steps. Each change shows a volume indicator above the player (a rounded bar, a speaker icon and the level, up to 100%); it hides by itself after 2 s with one refresh that clears the page. Two selects under that switch change this: **Button press** can move to the next or previous sentence instead, and **Button hold** can change the volume, repeating while held. With the player hidden, they turn pages; use **Return to narration** to rejoin the narrator.
