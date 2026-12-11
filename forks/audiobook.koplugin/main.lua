@@ -50,6 +50,9 @@ local Audiobook = WidgetContainer:extend{
 
 -- Shared by the browser and reader until KOReader next starts.
 local bluetooth_manually_off = false
+-- What set the hold: "off" (Bluetooth turned off by hand) or "disconnect" (the
+-- saved headset disconnected, the radio left on). Only the wake reads it.
+local bluetooth_hold_origin = nil
 local bluetooth_action = 0
 
 function Audiobook:allowReadAlongBluetooth(action)
@@ -92,8 +95,11 @@ function Audiobook:openHeadphonePicker()
     return BtUI.showPlaybackDevicePicker(self, nil) ~= nil
 end
 
-function Audiobook:holdReadAlongBluetooth(hold)
-    if hold ~= nil then bluetooth_manually_off = hold end
+function Audiobook:holdReadAlongBluetooth(hold, origin)
+    if hold ~= nil then
+        bluetooth_manually_off = hold
+        bluetooth_hold_origin = hold and (origin or "off") or nil
+    end
     if hold then
         self._audiobook_pending_start = nil
         self:_closeHeadphonePicker("off")
@@ -5025,31 +5031,144 @@ function Audiobook:onSuspend()
     self:_powerOffBluetoothForSleep()
 end
 
+--- The driver registers hci0 while its Bluetooth function is on.
+local function bluetoothAdapterPresent()
+    local uevent = io.open("/sys/class/bluetooth/hci0/uevent", "r")
+    if not uevent then return false end
+    uevent:close()
+    return true
+end
+
+--- Without the system PulseAudio, btmanager:powerOff takes its generic path,
+--- which stops bluetoothd. Turn the radio off here as the installed btmanager's
+--- Libra Colour path does: one write of 0 to /dev/wmtBluetooth, then at most
+--- 1.5 s for hci0 to go. bluetoothd keeps running.
+local function powerOffWmtBluetooth()
+    if not bluetoothAdapterPresent() then return true end
+    if os.execute("test -c /dev/wmtBluetooth") ~= 0 then return false end
+    local util = require("ffi/util")
+    if not util.writeToSysfs("0", "/dev/wmtBluetooth") then return false end
+    for attempt = 1, 4 do
+        if not bluetoothAdapterPresent() then return true end
+        if attempt < 4 then util.usleep(500000) end
+    end
+    return false
+end
+
+--- Its counterpart at wake: the write of 1 that btmanager:powerOn starts with.
+local function powerOnWmtBluetooth()
+    if bluetoothAdapterPresent() then return true end
+    if os.execute("test -c /dev/wmtBluetooth") ~= 0 then return false end
+    return require("ffi/util").writeToSysfs("1", "/dev/wmtBluetooth") == true
+end
+
+--- Release the headset's button node, then turn the radio off. Returns whether
+--- it went off and how: "native" through btmanager, "direct" without PulseAudio.
+function Audiobook:_powerOffRadio()
+    -- The headset's button node goes away with the radio. Close it now so the
+    -- node the wake reconnect creates is opened afresh.
+    if BtMediaControl and BtMediaControl.releaseDevice then pcall(BtMediaControl.releaseDevice) end
+    local bt = self.bt_manager
+    if bt.hasNativePulse and bt:hasNativePulse() then
+        local ok, off = pcall(bt.powerOff, bt)
+        return ok and off == true, "native"
+    end
+    local ok, off = pcall(powerOffWmtBluetooth)
+    return ok and off == true, "direct"
+end
+
 --- A kernel sleep leaves a linked headset dead while BlueZ still reports it
 --- connected and PulseAudio still lists its sink, so the wake reconnect and
---- Play accept a route that carries no audio. Sleep with the radio off when
---- the wake reconnect will turn it back on: the wake then reconnects from a
---- clean state. While charging, MTK Kobos skip the kernel sleep and the link
---- survives, so the radio stays on. Returns true when the radio went off.
+--- Play accept a route that carries no audio. Worse, the driver's own suspend
+--- hook switches the Bluetooth function off while hci0 stays registered, and
+--- the next Bluetooth traffic (Play on wake, or Kobo Home's start-up commands
+--- after an exit) can crash the radio firmware and, with Wi-Fi on, wedge Wi-Fi
+--- until a restart. So sleep with the radio off whenever it is up, whatever
+--- the read-along settings: one driver write turns the function off and
+--- unregisters hci0 together. The wake turns it back on (onResume). While
+--- charging, MTK Kobos skip the kernel sleep and the link survives, so the
+--- radio stays on. Returns true when the radio went off.
 function Audiobook:_powerOffBluetoothForSleep()
     local bt = self.bt_manager
-    if not (bt and bt:supportsAutoReadAlongBluetooth() and bt:autoReadAlongBluetoothEnabled(self)) then
+    if not (bt and bt:supportsAutoReadAlongBluetooth()) or self._bt_closed then
         return false
     end
-    if bluetooth_manually_off or self._bt_closed then return false end
-    -- With no saved headset the wake has nothing to reconnect.
-    if type(self:getSetting("bt_device_addr")) ~= "string" then return false end
+    -- A sleep before the last wake's power-on finished: the radio is still
+    -- off, so the next wake turns it on instead.
+    local restore = self._bt_restore_pending
+    self._bt_restore_pending = nil
+    if restore and not (bluetoothAdapterPresent() or bt:isPowered()) then
+        self._bt_off_for_sleep = restore
+        return false
+    end
     local powerd = Device.powerd
     if Device.isMTK and Device:isMTK() and powerd and powerd.isCharging and powerd:isCharging() then
         return false
     end
-    if not bt:isPowered() then return false end
-    -- The headset's button node goes away with the radio. Close it now so the
-    -- node the wake reconnect creates is opened afresh.
-    if BtMediaControl and BtMediaControl.releaseDevice then pcall(BtMediaControl.releaseDevice) end
-    local ok, off = pcall(bt.powerOff, bt)
-    logger.warn("Audiobook: Suspend — Bluetooth off for sleep:", ok and off and "ok" or "failed")
-    return ok and off == true
+    -- hci0 decides: a slow bluetoothd must not read as a radio that is off.
+    if not (bluetoothAdapterPresent() or bt:isPowered()) then return false end
+    local off, how = self:_powerOffRadio()
+    if how == "direct" then
+        logger.warn("Audiobook: Suspend — Bluetooth off for sleep:", off and "ok" or "failed", "(no PulseAudio)")
+    else
+        logger.warn("Audiobook: Suspend — Bluetooth off for sleep:", off and "ok" or "failed")
+    end
+    -- The wake turns a radio that went off back on, and retries a failed one.
+    if off then
+        self._bt_off_for_sleep, self._bt_off_failed_for_sleep = how, nil
+    else
+        self._bt_off_failed_for_sleep = how
+    end
+    return off
+end
+
+--- Sleep could not turn the radio off, so the kernel's suspend hook may have
+--- switched the Bluetooth function off behind hci0: the state in which the next
+--- Bluetooth traffic crashed the radio firmware. Before anything talks to the
+--- radio, turn it off once more (at most 1.5 s). Returns how it is off, or nil
+--- when it is still up.
+function Audiobook:_retryBluetoothOffAtWake(how)
+    if not (bluetoothAdapterPresent() or self.bt_manager:isPowered()) then
+        logger.warn("Audiobook: wake — Bluetooth off for sleep finished late")
+        return how
+    end
+    local off
+    off, how = self:_powerOffRadio()
+    if off then
+        logger.warn("Audiobook: wake — Bluetooth off for sleep on the second try: ok")
+        return how
+    end
+    logger.warn("Audiobook: wake — Bluetooth could not be turned off after a failed sleep power-off;"
+        .. " no reconnect and no resume")
+    return nil
+end
+
+--- The radio went off for sleep and no wake reconnect will turn it on: turn
+--- it back on as it was, without connecting a headset. The driver write holds
+--- the UI about 2 s while hci0 registers, so the wake screen draws first. A
+--- newer sleep, Bluetooth turned off by hand, a new headset choice or closing
+--- the reader withdraws it; a Disconnect's hold does not. A newer sleep
+--- before it finishes leaves it to the next wake.
+function Audiobook:_restoreBluetoothAfterSleep(how)
+    local bt = self.bt_manager
+    local action = bluetooth_action
+    self._bt_restore_pending = how
+    local function current()
+        return not self._bt_closed and not self._bt_suspended and bluetooth_action == action
+    end
+    local function done(powered)
+        self._bt_restore_pending = nil
+        logger.warn("Audiobook: wake — Bluetooth back on after sleep:", powered and "ok" or "failed")
+    end
+    UIManager:scheduleIn(0.5, function()
+        if not current() then return end
+        if how == "direct" then
+            local ok, on = pcall(powerOnWmtBluetooth)
+            done(ok and on)
+        elseif bt.powerOnReadAlong then
+            bt:powerOnReadAlong(current, done)
+        end
+    end)
 end
 
 --- Unplugged while asleep. Sleep left the radio on because the device was
@@ -5097,14 +5216,35 @@ function Audiobook:onResume()
     self._bt_suspended = nil
     local readalong = self._suspend_readalong
     self._suspend_readalong = nil
+    local radio_off_for_sleep = self._bt_off_for_sleep
+    local radio_off_failed = self._bt_off_failed_for_sleep
+    self._bt_off_for_sleep, self._bt_off_failed_for_sleep = nil, nil
     if self.bt_manager then self.bt_manager:clearAudioDeviceCache() end
     local refreshes = self._bt_menu_refreshes
     self._bt_menu_refreshes = nil
     for _, refresh in ipairs(refreshes or {}) do refresh() end
     if self._init_ok and self.bt_manager and self.bt_manager:supportsAutoReadAlongBluetooth() then
+        if radio_off_failed then
+            radio_off_for_sleep = self:_retryBluetoothOffAtWake(radio_off_failed)
+            if not radio_off_for_sleep then
+                self._paused_by_suspend = false
+                return
+            end
+        end
         if not self:allowReadAlongBluetooth() then
+            -- Bluetooth turned off by hand stays off. A Disconnect left the radio
+            -- on, so it comes back on, still without a headset.
+            if radio_off_for_sleep and bluetooth_hold_origin == "disconnect" then
+                self:_restoreBluetoothAfterSleep(radio_off_for_sleep)
+            end
             self._paused_by_suspend = false
             return
+        end
+        -- Without PulseAudio, btmanager can't power this radio on: the driver
+        -- write does, and the wake reconnect below finds no route.
+        if radio_off_for_sleep == "direct" then
+            self:_restoreBluetoothAfterSleep("direct")
+            radio_off_for_sleep = nil
         end
         if self.bt_manager:autoReadAlongBluetoothEnabled(self) then
             if self._bt_wake_request then return end
@@ -5140,8 +5280,11 @@ function Audiobook:onResume()
             end, nil, true)
             return
         end
-        -- Without the wake reconnect, check the route once. The radio stayed
-        -- on through sleep in this mode, so a stale route can still pass.
+        -- Without the wake reconnect, turn the radio back on if sleep turned it
+        -- off; no headset is connected for the user.
+        if radio_off_for_sleep then self:_restoreBluetoothAfterSleep(radio_off_for_sleep) end
+        -- Then check the route once. A radio that stayed on through sleep can
+        -- still pass a stale route.
         if readalong then
             local addr = self:getSetting("bt_device_addr")
             addr = type(addr) == "string" and addr or nil
