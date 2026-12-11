@@ -4,9 +4,8 @@
 -- The image packs only patches/, so stage the plugin's speeddial.lua and
 -- speedprefs.lua (and its icons/kobo-menu) in <patches>/audiobook/ and pass that
 -- copy as KOBO_PATCHES; run with KOBO_RENDER_SCRIPT=scene-speed-dial.lua and a
--- private KOBO_RENDER_OUT. The bar and corner are drawn here, not the player's,
--- except "corner-speed": the corner player's real speed button and skip and
--- play buttons (stage audiobookplayer.lua and miniicon.lua there too).
+-- private KOBO_RENDER_OUT. The bar and corner are drawn here, not the player's;
+-- scene-corner-player.lua renders the real corner player and its speed label.
 io.stdout:setvbuf("line")
 local function step(msg) print("KOBO_STEP " .. msg) end
 local ok, err = pcall(function()
@@ -196,60 +195,6 @@ render("speed-dial-night", dial, W, H)
 screen.bb:setInverse(0)
 UIManager:close(dial)
 screen.night_mode = false
-
--- The corner player's speed button beside its real neighbors, at three
--- speeds, cropped from the bottom right and enlarged 3×.
-local function emitCrop(name, x, y, w, h, factor)
-    local crop = BB.new(w, h, BB.TYPE_BBRGB32)
-    crop:blitFrom(screen.bb, 0, 0, x, y, w, h)
-    local big = crop:scale(w * factor, h * factor)
-    local path = "/tmp/" .. name .. ".png"
-    big:writePNG(path)
-    crop:free(); big:free()
-    local f = io.open(path, "rb"); local data = f:read("*a"); f:close()
-    os.remove(path)
-    print("KOBO_PNG_BEGIN " .. name)
-    local enc = b64(data)
-    for i = 1, #enc, 4000 do print(enc:sub(i, i + 3999)) end
-    print("KOBO_PNG_END " .. name)
-    step("rendered " .. name)
-end
-do
-    local Player = dofile("/patches/audiobook/audiobookplayer.lua")
-    local miniIcon = dofile("/patches/audiobook/miniicon.lua")
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local HorizontalGroup = require("ui/widget/horizontalgroup")
-    local s = screen:scaleBySize(30)
-    local speed_w = screen:scaleBySize(Player.CORNER_SPEED_WIDTH or 40)
-    local font = Player.CORNER_SPEED_FONT or 12
-    local gap = screen:scaleBySize(4)
-    local inset = screen:scaleBySize(6)
-    print(("KOBO_GEOM corner-speed width %d font %d"):format(speed_w, font))
-    underlay(W, H, false)
-    screen.bb:paintRect(0, H - 4 * (s + 3 * inset), W, 4 * (s + 3 * inset), BB.COLOR_WHITE)
-    local right = W - inset
-    for i, label in ipairs({ "1×", "1.15×", "1.25×", "2.95×" }) do
-        local y = H - inset - s - (i - 1) * (s + 3 * inset)
-        local fake = setmetatable({ _speedText = function() return label end,
-            _getThemeBackground = function() return BB.COLOR_WHITE end }, { __index = Player })
-        local pill = Player._newSpeedPill(fake, speed_w, s, font, false)
-        local play = miniIcon("play_arrow", s, s, nil, true, BB.COLOR_WHITE, 21)
-        local border = require("ui/size").border.thin -- the player's own skip frame
-        local seek = FrameContainer:new{ padding = 0, bordersize = border, radius = screen:scaleBySize(6),
-            background = BB.COLOR_WHITE, HorizontalGroup:new{ allow_mirroring = false,
-                miniIcon("seek-back-15", s - border, s - 2 * border, nil, false, nil, 21),
-                miniIcon("seek-forward-15", s - border, s - 2 * border, nil, false, nil, 21) } }
-        local x = right - s
-        play:paintTo(screen.bb, x, y)
-        x = x - gap - 2 * s
-        seek:paintTo(screen.bb, x, y)
-        x = x - gap - speed_w
-        pill:paintTo(screen.bb, x, y)
-    end
-    local cw = speed_w + 3 * s + 2 * gap + 2 * inset + screen:scaleBySize(20)
-    local ch = 4 * (s + 3 * inset)
-    emitCrop("corner-speed", W - cw, H - ch, cw, ch, 3)
-end
 
 -- Rotation with the dial open above the corner player: the dial lays itself
 -- out again for the landscape screen, above the rebuilt corner.

@@ -39,6 +39,7 @@ icons/lucide-fine/seek-forward-15.svg
 icons/lucide-fine/seek-forward-30.svg
 icons/lucide-fine/settings.svg
 icons/lucide-fine/volume_down.svg
+icons/lucide-fine/volume_mute.svg
 icons/lucide-fine/volume_up.svg
 icons/material-round/LICENSE
 icons/material-round/SOURCE.txt
@@ -68,3 +69,4 @@ speeddial.lua
 speedprefs.lua
 ttsengine.lua
 updater.lua
+volumeindicator.lua

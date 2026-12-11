@@ -1,0 +1,28 @@
+#!/bin/sh
+# Render scene-corner-player.lua: the audiobook plugin's real corner player
+# (the pill and its play/pause circle) and the volume indicator.
+# Stages the plugin files the scene needs into a copy of patches/ (the image
+# packs only patches/), runs run.sh, and fails if any state did not draw.
+# Env: KOBO_RENDER_OUT (required: a private output folder), AUDIOBOOK_FORK
+# (default: forks/audiobook.koplugin), KOBO_PATCHES (default: patches/),
+# KOBO_RENDER_ASSETS as for run.sh.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../.." && pwd)
+fork=${AUDIOBOOK_FORK:-$repo/forks/audiobook.koplugin}
+out=${KOBO_RENDER_OUT:?set KOBO_RENDER_OUT to a private output folder}
+stage=$out/stage
+rm -rf "$stage"
+mkdir -p "$stage"
+cp -R "${KOBO_PATCHES:-$repo/patches}" "$stage/patches"
+mkdir -p "$stage/patches/audiobook/icons"
+for f in audiobookplayer.lua miniicon.lua volumeindicator.lua speedprefs.lua speeddial.lua; do
+    cp "$fork/$f" "$stage/patches/audiobook/"
+done
+cp -R "$fork/icons/lucide-fine" "$stage/patches/audiobook/icons/"
+KOBO_PATCHES=$stage/patches KOBO_RENDER_SCRIPT=$here/scene-corner-player.lua sh "$here/run.sh"
+rm -rf "$stage" "$out/render.gz"
+if grep -a "^KOBO_BAD\|^KOBO_ERROR" "$out/render.log"; then exit 1; fi
+grep -aq "^KOBO_TEST_EXIT=0" "$out/render.log"
+ls "$out"/out/pill-playing.png "$out"/out/volume-50.png >/dev/null
+echo "PNGs in $out/out"
