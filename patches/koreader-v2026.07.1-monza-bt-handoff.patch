@@ -1,0 +1,29 @@
+--- a/.adds/koreader/nickel.sh
++++ b/.adds/koreader/nickel.sh
+@@ -176,6 +176,26 @@
+         kill "${return_animator_pid}" 2>/dev/null
+         wait "${return_animator_pid}" 2>/dev/null
+     fi
++    # Hand Bluetooth to Home switched off, so Home's start-up enable powers it on
++    # afresh. A Bluetooth function the driver had switched off while hci0 stayed
++    # registered crashed the radio firmware on Home's first Bluetooth commands,
++    # and a crash with Wi-Fi on wedges Wi-Fi until a restart (docs/wifi-radio.md).
++    # Wi-Fi is already off here. One driver write turns the function off and
++    # unregisters hci0; it runs in the background and the wait is at most 3 s.
++    if [ -c /dev/wmtBluetooth ] && [ -d /sys/class/bluetooth/hci0 ]; then
++        (echo 0 >/dev/wmtBluetooth) </dev/null >/dev/null 2>&1 &
++        bt_wait=0
++        while [ -d /sys/class/bluetooth/hci0 ] && [ "${bt_wait}" -lt 12 ]; do
++            usleep 250000
++            bt_wait=$((bt_wait + 1))
++        done
++        if [ -d /sys/class/bluetooth/hci0 ]; then
++            bt_handoff="Bluetooth still registered after 3 s; Home starts anyway"
++        else
++            bt_handoff="Bluetooth off for Home"
++        fi
++        echo "Libra Colour: ${bt_handoff}" >>/mnt/onboard/.adds/koreader/crash.log
++    fi
+     sync
+     pidof pulseaudio >/dev/null || pulseaudio --system --daemonize --disallow-exit
+     pidof speech-dispatcher >/dev/null || speech-dispatcher --run-daemon

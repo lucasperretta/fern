@@ -43,7 +43,7 @@ The prepared [USB connect entry](../usb-recovery/README.md) has no symbol; if it
 
 When Fern says Wi-Fi isn't responding and the Kobo needs a restart, hold **Fern** and tap **≈ Save radio log** first, then restart. The MediaTek Wi-Fi and Bluetooth chip can wedge until a restart ([Wi-Fi radio notes](../../docs/wifi-radio.md)), and the only records that could date the cause live in RAM. A restart erases them.
 
-When Fern finds the radio stuck as it opens from Kobo Home, it saves this log by itself before it restarts the Kobo ([automatic restart](../../docs/wifi-radio.md#-automatic-restart-at-opening)). Save it by hand only when you see the restart message.
+Fern saves this log by itself, in the background, the first time it records the radio fault: as it opens, at a wake or at a Wi-Fi tap ([radio log saved by itself](../../docs/wifi-radio.md#-radio-log-saved-by-itself)). The [automatic restart](../../docs/wifi-radio.md#-automatic-restart-at-opening) reuses that log. A second one saved by hand when you see the restart message adds what happened since.
 
 - **What it saves.** One text file, `.adds/fern-tools/radio-log-<date>-<time>.txt`, with three parts:
   - **Radio state:** the time saved, the uptime, Fern's two Wi-Fi fault markers in `/tmp` (present or absent, with the time each was written), whether `wlan0`, the `wlan_drv_gen4m` module and `hci0` are present.

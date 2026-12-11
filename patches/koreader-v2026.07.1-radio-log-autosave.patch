@@ -1,0 +1,181 @@
+--- a/.adds/koreader/wmt-wifi-power.sh
++++ b/.adds/koreader/wmt-wifi-power.sh
+@@ -14,10 +14,17 @@
+ # Kobo restarts; no userspace reset is safe while Bluetooth shares the chip
+ # (docs/wifi-radio.md). Every wait and retry here is bounded, so exit and suspend
+ # can't hang on it. Both markers live on tmpfs, so a restart clears them.
++#
++# The first record of a fault also saves a radio log in the background with the Fern
++# tools, because the kernel log that dates the fault is lost at the restart.
+ 
+ INTERFACE="${INTERFACE:-wlan0}"
+ RADIO_FAULT="/tmp/fern-wifi-radio-fault"
+ OFF_FAILED="/tmp/fern-wifi-off-failed"
++# The automatic radio log of the current fault: running, then saved or failed.
++RADIO_LOG_STATE="/tmp/fern-wifi-radio-log"
++RADIO_LOG_TOOL="/mnt/onboard/.adds/fern-tools/tools.sh"
++RADIO_LOG_LIMIT=20
+ 
+ wmt_write() {
+     echo "${1}" >/dev/wmtWifi
+@@ -27,14 +34,52 @@
+     [ -d "/sys/class/net/${INTERFACE}" ]
+ }
+ 
++# Runs tools.sh radio-log in the background, in its own session when the firmware
++# has setsid, with no inherited output: neither the caller, the UI nor a cancelled
++# Wi-Fi worker waits for it or stops it. Stopped after RADIO_LOG_LIMIT seconds.
++# The automatic restart reads RADIO_LOG_STATE instead of saving a second log.
++save_radio_log() {
++    rm -f "${RADIO_LOG_STATE}"
++    if [ ! -f "${RADIO_LOG_TOOL}" ]; then
++        echo "[wmt-wifi-power.sh] no radio log saved: the Fern tools are not installed" >&2
++        return 0
++    fi
++    echo running >"${RADIO_LOG_STATE}" || return 0
++    echo "[wmt-wifi-power.sh] saving a radio log in the background" >&2
++    session=
++    command -v setsid >/dev/null 2>&1 && session=setsid
++    ${session} /bin/sh -c '
++        state=$1
++        /bin/sh "$2" radio-log >"$state.out" 2>/dev/null &
++        job=$!
++        (sleep "$3"; kill "$job") >/dev/null 2>&1 &
++        watcher=$!
++        wait "$job"
++        kill "$watcher" 2>/dev/null
++        # The tool always exits 0; its message says whether it saved.
++        case "$(head -n 1 "$state.out" 2>/dev/null)" in
++            Saved*) result=saved ;;
++            *) result=failed ;;
++        esac
++        rm -f "$state.out"
++        echo "$result" >"$state"
++    ' fern-radio-log "${RADIO_LOG_STATE}" "${RADIO_LOG_TOOL}" "${RADIO_LOG_LIMIT}" </dev/null >/dev/null 2>&1 &
++}
++
+ radio_fault() {
+     echo "[wmt-wifi-power.sh] ${1}; Wi-Fi needs a restart of the Kobo" >&2
++    new_fault=true
++    [ -e "${RADIO_FAULT}" ] && new_fault=false
+     : >"${RADIO_FAULT}"
++    # At most one automatic radio log per fault: only when this records it first.
++    if [ "${new_fault}" = true ]; then
++        save_radio_log
++    fi
+     exit 3
+ }
+ 
+ powered_on() {
+-    rm -f "${RADIO_FAULT}"
++    rm -f "${RADIO_FAULT}" "${RADIO_LOG_STATE}"
+     exit 0
+ }
+ 
+--- a/.adds/koreader/frontend/ui/network/koboquietwifi.lua
++++ b/.adds/koreader/frontend/ui/network/koboquietwifi.lua
+@@ -25,6 +25,12 @@
+     restart_spent_path = "/tmp/fern-wifi-restart-spent",
+     -- The Fern tools helper; its radio-log command saves what the restart erases.
+     radio_log_tool = "/mnt/onboard/.adds/fern-tools/tools.sh",
++    -- wmt-wifi-power.sh saves a radio log when it first records a fault and keeps its
++    -- state here: running, then saved or failed. It goes with the fault marker.
++    radio_log_state_path = "/tmp/fern-wifi-radio-log",
++    -- A save still "running" after this many seconds was stopped with its caller (its
++    -- watcher's 20 s limit plus 5 s): it counts as failed.
++    radio_log_stale_after = 25,
+ }
+ QuietWifi.__index = QuietWifi
+ 
+@@ -110,6 +116,7 @@
+     if self.manager:isWifiOn() then
+         -- The interface only registers after a successful power-on.
+         os.remove(RADIO_FAULT)
++        os.remove(self.radio_log_state_path)
+         return false
+     end
+     return true
+@@ -283,20 +290,37 @@
+     end
+ end
+ 
+--- Bounded at about 6 s (the tool caps each log reader at 2 s), and the restart goes on
+--- after 9 s even if the worker can't be reaped. A failure or a missing tool never blocks it.
+-function QuietWifi:saveRadioLog(done)
+-    local tool = self.radio_log_tool
+-    if not exists(tool) then
+-        logger.warn("Kobo Wi-Fi: no radio log before the restart:", tool, "is missing")
+-        done()
+-        return
++-- The state of the radio log wmt-wifi-power.sh saved for the current fault, or nil.
++function QuietWifi:radioLogState()
++    local file = io.open(self.radio_log_state_path, "rb")
++    if not file then
++        return nil
+     end
+-    local finished, fallback = false, nil
++    local state = file:read("*l")
++    file:close()
++    if state == "running" then
++        -- Without setsid on the firmware, a sleep or exit that cancels the Wi-Fi worker can
++        -- stop the save before it writes its result.
++        local changed = lfs.attributes(self.radio_log_state_path, "modification")
++        if type(changed) == "number" and os.time() - changed > self.radio_log_stale_after then
++            logger.warn("Kobo Wi-Fi: the radio log of this fault stopped without a result")
++            return "failed"
++        end
++    end
++    return state
++end
++
++-- One radio log per fault: when wmt-wifi-power.sh already saved one, or is saving it,
++-- that one serves. Bounded at about 6 s (the tool caps each log reader at 2 s), and the
++-- restart goes on after 9 s even if the worker can't be reaped or the earlier save hasn't
++-- ended. A failure or a missing tool never blocks it.
++function QuietWifi:saveRadioLog(done)
++    local finished, fallback, poll = false, nil, nil
+     local function finish()
+         if not finished then
+             finished = true
+             UIManager:unschedule(fallback)
++            UIManager:unschedule(poll)
+             done()
+         end
+     end
+@@ -304,6 +328,36 @@
+         logger.warn("Kobo Wi-Fi: the radio log before the restart did not end; going on")
+         finish()
+     end
++    local state = self:radioLogState()
++    if state == "saved" then
++        logger.info("Kobo Wi-Fi: the radio log of this fault was saved when it was recorded")
++        finish()
++        return
++    end
++    if state == "running" then
++        poll = function()
++            state = self:radioLogState()
++            if state == "running" then
++                UIManager:scheduleIn(0.25, poll)
++                return
++            end
++            if state == "saved" then
++                logger.info("Kobo Wi-Fi: the radio log of this fault was saved when it was recorded")
++            else
++                logger.warn("Kobo Wi-Fi: the radio log of this fault failed")
++            end
++            finish()
++        end
++        UIManager:scheduleIn(0.25, poll)
++        UIManager:scheduleIn(9, fallback)
++        return
++    end
++    local tool = self.radio_log_tool
++    if not exists(tool) then
++        logger.warn("Kobo Wi-Fi: no radio log before the restart:", tool, "is missing")
++        finish()
++        return
++    end
+     if not self:start("radiolog", 6, function()
+         return os.execute("/bin/sh '" .. tool .. "' radio-log >/dev/null 2>&1") == 0
+     end, function(_, ok)
