@@ -1887,6 +1887,8 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
     end
     if self._bt_closed or self._bt_suspended or self._audiobook_start_notice then return end
     self._audiobook_pending_start = nil
+    -- A start after wake is the reader's own choice: the wake check no longer ends the session.
+    self._wake_readalong = nil
     -- A newer request invalidates any picker still holding an older sentence.
     self:_closeHeadphonePicker("superseded")
     -- Explicit Play replaces the old playback intent. Keep the shared route request.
@@ -3659,8 +3661,11 @@ function Audiobook:_scheduleSleepTimerCheck()
                 timeout = 3,
             })
             if self:getSetting("sleep_timer_suspend_device", false) then
+                -- The full sleep path: the Suspend event, the sleep screen and
+                -- the frontlight, as the power button. Device:suspend() is only
+                -- the kernel step and skips every Suspend handler.
                 pcall(function()
-                    Device:suspend()
+                    UIManager:suspend()
                 end)
             end
             return
@@ -4332,6 +4337,8 @@ function Audiobook:stopReadAlong(opts)
     self._audiobook_pending_start = nil
     self:_closeAudiobookStartNotice()
     self._bt_wake_request = nil
+    self._wake_readalong = nil
+    self:_cancelRotationResume()
     opts = opts or {}
     if not self._init_ok then return end
     logger.warn("Audiobook: stopReadAlong() called")
@@ -4963,8 +4970,12 @@ function Audiobook:onSuspend()
     end
     self:_closeAudiobookStartNotice()
     self._bt_wake_request = nil
+    self._wake_route, self._wake_readalong, self._suspend_readalong = nil, nil, nil
     self._paused_by_suspend = false
     self._media_was_playing, self._suspend_was_playing, self._suspend_sentence_idx = nil, nil, nil
+    -- A rotation just before sleep paused playback and queued its resume.
+    -- Sleep wins: drop the resume, and remember that audio was playing.
+    local rotation = self:_cancelRotationResume()
     self:_cancelBluetoothWork()
     if self.session_recorder then
         pcall(function() self.session_recorder:stop() end)
@@ -4979,9 +4990,13 @@ function Audiobook:onSuspend()
         logger.warn("Audiobook: Android Suspend is lifecycle-only, keeping playback running")
         return
     end
+    -- The wake decides from this whether read-along must end (no headphones).
+    if self:_readerSessionActive(self.ui and self.ui.document) then
+        self._suspend_readalong = self.ui.document
+    end
     -- Handle media playback suspend
     if self.media_sync and (self.media_sync:isPlaying() or self.media_sync:isPaused()) then
-        self._media_was_playing = self.media_sync:isPlaying()
+        self._media_was_playing = self.media_sync:isPlaying() or (rotation ~= nil and rotation.media)
         pcall(function()
             self.media_sync:pause()
             local engine = self.media_sync.media_engine
@@ -4989,12 +5004,10 @@ function Audiobook:onSuspend()
         end)
         self._paused_by_suspend = true
         logger.warn("Audiobook: Suspend — paused media playback")
-        return
-    end
     -- Handle TTS read-along suspend
-    if self.sync_controller and (self.sync_controller:isPlaying() or self.sync_controller:isPaused()) then
+    elseif self.sync_controller and (self.sync_controller:isPlaying() or self.sync_controller:isPaused()) then
         self._suspend_sentence_idx = self.sync_controller.reading_sentence_idx
-        self._suspend_was_playing = self.sync_controller:isPlaying()
+        self._suspend_was_playing = self.sync_controller:isPlaying() or (rotation ~= nil and not rotation.media)
         pcall(function() self.tts_engine:forceKillAll() end)
         self.sync_controller.state = self.sync_controller.STATE.PAUSED
         self.sync_controller._user_paused = false
@@ -5008,10 +5021,82 @@ function Audiobook:onSuspend()
         logger.warn("Audiobook: Suspend — killed audio processes, will resume from sentence",
             self._suspend_sentence_idx)
     end
+    -- After the audio is released, so PulseAudio drops its stream first.
+    self:_powerOffBluetoothForSleep()
+end
+
+--- A kernel sleep leaves a linked headset dead while BlueZ still reports it
+--- connected and PulseAudio still lists its sink, so the wake reconnect and
+--- Play accept a route that carries no audio. Sleep with the radio off when
+--- the wake reconnect will turn it back on: the wake then reconnects from a
+--- clean state. While charging, MTK Kobos skip the kernel sleep and the link
+--- survives, so the radio stays on. Returns true when the radio went off.
+function Audiobook:_powerOffBluetoothForSleep()
+    local bt = self.bt_manager
+    if not (bt and bt:supportsAutoReadAlongBluetooth() and bt:autoReadAlongBluetoothEnabled(self)) then
+        return false
+    end
+    if bluetooth_manually_off or self._bt_closed then return false end
+    -- With no saved headset the wake has nothing to reconnect.
+    if type(self:getSetting("bt_device_addr")) ~= "string" then return false end
+    local powerd = Device.powerd
+    if Device.isMTK and Device:isMTK() and powerd and powerd.isCharging and powerd:isCharging() then
+        return false
+    end
+    if not bt:isPowered() then return false end
+    -- The headset's button node goes away with the radio. Close it now so the
+    -- node the wake reconnect creates is opened afresh.
+    if BtMediaControl and BtMediaControl.releaseDevice then pcall(BtMediaControl.releaseDevice) end
+    local ok, off = pcall(bt.powerOff, bt)
+    logger.warn("Audiobook: Suspend — Bluetooth off for sleep:", ok and off and "ok" or "failed")
+    return ok and off == true
+end
+
+--- Unplugged while asleep. Sleep left the radio on because the device was
+--- charging, but stock goes back to sleep after an unplug without a new
+--- Suspend event, and this time the kernel sleeps. Turn the radio off now,
+--- before that sleep. Never consumes the event.
+function Audiobook:onNotCharging()
+    if not (self._bt_suspended and self._init_ok) or Device:isAndroid() then return end
+    self:_powerOffBluetoothForSleep()
+end
+
+--- Cancel the resume a rotation queued after pausing playback. Returns it.
+function Audiobook:_cancelRotationResume()
+    local pending = self._rotation_resume
+    if not pending then return nil end
+    self._rotation_resume = nil
+    if UIManager and UIManager.unschedule then UIManager:unschedule(pending.run) end
+    return pending
+end
+
+--- Wake without the headphones: they did not come back after sleep, so
+--- read-along ends.
+--- The position is saved and the mini player goes away. A Play, a stop, a
+--- book change or a newer sleep since the wake leaves the session alone.
+function Audiobook:_endReadAlongAfterWake()
+    local document = self._wake_readalong
+    self._wake_readalong = nil
+    if not document or self._bt_closed or self._bt_suspended then return false end
+    if (self.ui and self.ui.document) ~= document or not self:_readerSessionActive(document) then
+        return false
+    end
+    if self.media_sync:isPlaying() then return false end
+    self._paused_by_suspend = false
+    self._media_was_playing, self._suspend_was_playing, self._suspend_sentence_idx = nil, nil, nil
+    logger.warn("Audiobook: wake without headphones, read-along off")
+    self:stopReadAlong({ drop_chrome = true })
+    UIManager:show(InfoMessage:new{
+        text = _("Headphones are not connected. Read-along is off."),
+        timeout = 3,
+    })
+    return true
 end
 
 function Audiobook:onResume()
     self._bt_suspended = nil
+    local readalong = self._suspend_readalong
+    self._suspend_readalong = nil
     if self.bt_manager then self.bt_manager:clearAudioDeviceCache() end
     local refreshes = self._bt_menu_refreshes
     self._bt_menu_refreshes = nil
@@ -5025,19 +5110,63 @@ function Audiobook:onResume()
             if self._bt_wake_request then return end
             local resume = self._paused_by_suspend and (self._media_was_playing or self._suspend_was_playing)
             self._paused_by_suspend = false
-            local request = resume and {}
+            local request = resume and {} or nil
             self._bt_wake_request = request
-            self.bt_manager:restoreReadAlongBluetooth(self, resume and function(ok)
-                if self._bt_wake_request ~= request then return end
-                if ok then self:_resumeAfterSuspend(request) else self._bt_wake_request = nil end
-            end or nil, nil, true)
+            -- With no saved headset, no audio to resume and no read-along,
+            -- there is no route to wait for: a request without a callback
+            -- finishes at once.
+            if not (request or readalong or type(self:getSetting("bt_device_addr")) == "string") then
+                logger.warn("Audiobook: wake Bluetooth route not checked: no saved headset")
+                self.bt_manager:restoreReadAlongBluetooth(self, nil, nil, true)
+                return
+            end
+            local wake = {}
+            self._wake_route, self._wake_readalong = wake, readalong
+            self.bt_manager:restoreReadAlongBluetooth(self, function(ok, reason)
+                if self._wake_route ~= wake then return end
+                self._wake_route = nil
+                -- A successful wake reconnect is otherwise silent in the log.
+                logger.warn("Audiobook: wake Bluetooth route", ok and "ok" or "failed", reason or "")
+                if ok then
+                    self._wake_readalong = nil
+                    if request and self._bt_wake_request == request then
+                        self:_resumeAfterSuspend(request)
+                    end
+                    self:_rescanMediaButtonsAfterWake()
+                    return
+                end
+                if request and self._bt_wake_request == request then self._bt_wake_request = nil end
+                self:_endReadAlongAfterWake()
+            end, nil, true)
             return
+        end
+        -- Without the wake reconnect, check the route once. The radio stayed
+        -- on through sleep in this mode, so a stale route can still pass.
+        if readalong then
+            local addr = self:getSetting("bt_device_addr")
+            addr = type(addr) == "string" and addr or nil
+            local checked, sink = pcall(self.bt_manager.readAlongPulseSink, self.bt_manager, addr, addr ~= nil)
+            if checked and not sink then
+                self._wake_readalong = readalong
+                if self:_endReadAlongAfterWake() then return end
+            end
         end
     end
     if not self._init_ok then return end
     if not self._paused_by_suspend then return end
     self._paused_by_suspend = false
     self:_resumeAfterSuspend()
+end
+
+--- The headset's button node is new after a radio cycle; listen to it once
+--- it appears, as a manual connect does.
+function Audiobook:_rescanMediaButtonsAfterWake()
+    if not (BtMediaControl and BtMediaControl.rescan and BtMediaControl._plugin) then return end
+    local action = self:currentReadAlongBluetoothAction()
+    UIManager:scheduleIn(2, function()
+        if not self:allowReadAlongBluetooth(action) or not BtMediaControl._plugin then return end
+        pcall(BtMediaControl.rescan)
+    end)
 end
 
 function Audiobook:_resumeAfterSuspend(request)
@@ -5599,11 +5728,18 @@ function Audiobook:onSetRotationMode()
         logger.warn("Audiobook: calling media_bar:onSetDimensions(", cur_w, "x", cur_h, ")")
         media_bar:onSetDimensions({ w = cur_w, h = cur_h })
         if media_playing then
-            UIManager:scheduleIn(0.5, function()
+            self:_cancelRotationResume()
+            local pending = { media = true }
+            pending.run = function()
+                if self._rotation_resume ~= pending then return end
+                self._rotation_resume = nil
+                if self._bt_suspended or self._bt_closed then return end
                 if self.media_sync and self.media_sync:isPaused() then
                     self.media_sync:resume()
                 end
-            end)
+            end
+            self._rotation_resume = pending
+            UIManager:scheduleIn(0.5, pending.run)
         end
         return
     end
@@ -5618,11 +5754,18 @@ function Audiobook:onSetRotationMode()
         bar:onSetDimensions()
     end
     if was_playing then
-        UIManager:scheduleIn(0.5, function()
+        self:_cancelRotationResume()
+        local pending = { media = false }
+        pending.run = function()
+            if self._rotation_resume ~= pending then return end
+            self._rotation_resume = nil
+            if self._bt_suspended or self._bt_closed then return end
             if self.sync_controller and self.sync_controller:isPaused() then
                 self.sync_controller:resume()
             end
-        end)
+        end
+        self._rotation_resume = pending
+        UIManager:scheduleIn(0.5, pending.run)
     end
 end
 
