@@ -51,7 +51,8 @@ local miniIcon = dofile(plugin_dir .. "miniicon.lua")
 local SPEED_APPLY_DELAY = 0.7
 
 --- Narration speed button: the speed label in a frame. While a new speed
---- waits to apply, the frame's straight edges are drawn dashed.
+--- waits to apply, the frame's straight edges are drawn dashed; without a
+--- frame (a corner pill segment), a dashed line runs under the label.
 local SpeedPill = FrameContainer:extend{
     padding = 0,
     pending = false,
@@ -89,7 +90,23 @@ end
 function SpeedPill:paintTo(bb, x, y)
     FrameContainer.paintTo(self, bb, x, y)
     local bw = self.bordersize or 0
-    if not self.pending or bw <= 0 or not bb.paintRect then return end
+    if not self.pending or not bb.paintRect then return end
+    if bw <= 0 then
+        -- Dashes under the label, as wide as the text.
+        local size = self._label.getSize and self._label:getSize()
+        local tw = size and size.w or self.width
+        local th = size and size.h or self.height
+        local line = math.max(1, Screen:scaleBySize(1))
+        local left = x + math.floor((self.width - tw) / 2)
+        local ly = y + math.floor((self.height + th) / 2) - line - Screen:scaleBySize(3)
+        local dash, gap = Screen:scaleBySize(3), Screen:scaleBySize(2)
+        local pos = left
+        while pos < left + tw do
+            bb:paintRect(pos, ly, math.min(dash, left + tw - pos), line, Blitbuffer.COLOR_BLACK)
+            pos = pos + dash + gap
+        end
+        return
+    end
     -- Cut gaps into the straight parts of the border; the rounded corners
     -- stay whole.
     local bg = self.background or Blitbuffer.COLOR_WHITE
@@ -182,10 +199,31 @@ local AudiobookPlayer = InputContainer:extend{
 --- label size. Wide enough for "1.25×" with room each side.
 AudiobookPlayer.CORNER_SPEED_WIDTH = 46
 AudiobookPlayer.CORNER_SPEED_FONT = 13
+--- The corner player's pill (dp): width of an icon segment (return, skip
+--- back, skip forward), the padding inside each rounded end, the gap to the
+--- play/pause circle, and how far the dividers stop short of the pill's top
+--- and bottom edges.
+AudiobookPlayer.CORNER_SEGMENT_WIDTH = 32
+AudiobookPlayer.CORNER_PILL_PAD = 4
+AudiobookPlayer.CORNER_GAP = 6
+AudiobookPlayer.CORNER_DIVIDER_INSET = 8
+--- The play/pause glyph in its circle, a little smaller than the pill's
+--- 21 dp icons so it sits with the same air inside the round frame.
+AudiobookPlayer.CORNER_PLAY_ICON = 18
 
---- speedprefs.lua (quick speeds) and speeddial.lua (the speed sheet),
---- loaded on first use: a missing file only leaves the narration speed
---- button out. Tests put stand-ins in AudiobookPlayer.speed_modules.
+--- Volume: the grid every change lands on (ten even steps from 0 to 100),
+--- how long after the last change the level applies (each apply restarts
+--- the audio pipeline), and how long the volume indicator stays up after
+--- the last change. The indicator sits this far (dp) above the player.
+AudiobookPlayer.VOLUME_STEP = 10
+AudiobookPlayer.VOLUME_APPLY_DELAY = 0.6
+AudiobookPlayer.VOLUME_INDICATOR_SECONDS = 2
+AudiobookPlayer.VOLUME_INDICATOR_GAP = 12
+
+--- speedprefs.lua (quick speeds), speeddial.lua (the speed sheet) and
+--- volumeindicator.lua, loaded on first use: a missing file only leaves the
+--- narration speed button or the volume indicator out. Tests put stand-ins
+--- in AudiobookPlayer.speed_modules.
 AudiobookPlayer.speed_modules = {}
 
 function AudiobookPlayer.speedModule(name)
@@ -954,39 +992,51 @@ function AudiobookPlayer:setupUI()
     end
 
     if self.start_minimized and not self.tts_mode then
+        -- Corner player: play/pause alone in a circle at the right, the
+        -- other controls in one pill to its left, split by thin dividers
+        -- (docs/menu-redesign/corner-player.md).
         local size = Screen:scaleBySize(30)
+        local seg = Screen:scaleBySize(AudiobookPlayer.CORNER_SEGMENT_WIDTH)
+        local bg = self:_getThemeBackground()
         self._corner_button = miniIcon(self._loading_text and "hourglass" or (self.is_playing and "pause" or "play_arrow"),
-            size, size, nil, true, self:_getThemeBackground(), 21)
+            size, size, nil, true, bg, AudiobookPlayer.CORNER_PLAY_ICON, math.floor(size / 2))
+        self._corner_pad = Screen:scaleBySize(AudiobookPlayer.CORNER_PILL_PAD)
+        self._corner_gap = Screen:scaleBySize(AudiobookPlayer.CORNER_GAP)
+        if self._corner_pill then self._corner_pill:free() end
+        self._corner_pill = FrameContainer:new{
+            padding = 0, bordersize = Size.border.thin, radius = math.floor(size / 2),
+            background = bg, width = size, height = size,
+            HorizontalSpan:new{ width = 0 },
+        }
+        local inset = Screen:scaleBySize(AudiobookPlayer.CORNER_DIVIDER_INSET)
+        self._corner_divider = LineWidget:new{
+            dimen = Geom:new{ w = Size.line.thin or Size.border.thin, h = math.max(1, size - 2 * inset) },
+            background = Blitbuffer.COLOR_DARK_GRAY,
+        }
+        self._corner_divider_inset = inset
         if self.on_skip_back and self.on_skip_forward then
             if self._corner_seek then self._corner_seek:free() end
-            local border = Size.border.thin
-            local back = miniIcon("seek-back-15", size - border, size - 2 * border, nil, false, nil, 21)
-            local forward = miniIcon("seek-forward-15", size - border, size - 2 * border, nil, false, nil, 21)
+            local back = miniIcon("seek-back-15", seg, size, nil, false, nil, 21)
+            local forward = miniIcon("seek-forward-15", seg, size, nil, false, nil, 21)
             self._corner_seek = FrameContainer:new{
-                padding = 0, bordersize = border, radius = Screen:scaleBySize(6),
-                background = self:_getThemeBackground(),
+                padding = 0, bordersize = 0,
                 HorizontalGroup:new{ allow_mirroring = false, back, forward },
             }
-            self._corner_seek_width = size * 2
-            self._corner_seek_gap = Screen:scaleBySize(4)
+            self._corner_seek_width = seg * 2
             self:refreshCornerSkipIcons()
         end
         -- Leading Return to narration control. It is only laid out while the
         -- visible page differs from the narrated one (setReturnHint).
         if self.on_refocus then
             if self._corner_return then self._corner_return:free() end
-            self._corner_return = miniIcon("my_location", size, size, nil, true,
-                self:_getThemeBackground(), 21)
-            self._corner_return_gap = Screen:scaleBySize(4)
+            self._corner_return = miniIcon("my_location", seg, size, nil, false, nil, 21)
         end
-        -- Speed button left of the skip pair, framed like its neighbors.
-        -- Laid out only while General settings > Corner player: Speed
-        -- button is on (_cornerSpeedWidth).
+        -- Speed label left of the skip pair. Laid out only while General
+        -- settings > Corner player: Speed button is on (_cornerSpeedWidth).
         if self:_hasNarrationSpeed() then
             if self._corner_speed then self._corner_speed:free() end
             self._corner_speed = self:_newSpeedPill(Screen:scaleBySize(AudiobookPlayer.CORNER_SPEED_WIDTH), size,
-                AudiobookPlayer.CORNER_SPEED_FONT, false)
-            self._corner_speed_gap = Screen:scaleBySize(4)
+                AudiobookPlayer.CORNER_SPEED_FONT, false, true)
         end
         self:_readCornerSpeedShown()
     end
@@ -1095,18 +1145,56 @@ function AudiobookPlayer:_cornerButtonX()
     return self.dimen.x + self.dimen.w - self._corner_button.width
 end
 
---- Width taken by the leading Return to narration control in the corner
---- player, including its gap; 0 while the visible page shows the narration.
+--- Width of the leading Return to narration segment in the corner pill; 0
+--- while the visible page shows the narration.
 function AudiobookPlayer:_cornerReturnWidth()
     if not (self._tiny and self._return_hint_active and self._corner_return) then return 0 end
-    return self._corner_return.width + self._corner_return_gap
+    return self._corner_return.width
 end
 
---- Width taken by the corner player's speed button, including its gap; 0
---- while the setting hides it.
+--- Width of the corner pill's speed segment; 0 while the setting hides it.
 function AudiobookPlayer:_cornerSpeedWidth()
     if not (self._tiny and self._corner_speed and self._corner_speed_shown) then return 0 end
-    return self._corner_speed.width + self._corner_speed_gap
+    return self._corner_speed.width
+end
+
+--- The corner player's layout, in pixels from its left edge: the pill's
+--- segments in order (return, speed, back, forward; each only when shown),
+--- the pill's width (0 without segments) and the play/pause circle's x.
+--- The pill's end padding belongs to its first and last segments for taps.
+function AudiobookPlayer:_cornerLayout()
+    local pad = self._corner_pad or 0
+    local segs, x = {}, pad
+    local function add(id, w)
+        segs[#segs + 1] = { id = id, x = x, w = w }
+        x = x + w
+    end
+    local ret_w = self:_cornerReturnWidth()
+    if ret_w > 0 then add("return", ret_w) end
+    local speed_w = self:_cornerSpeedWidth()
+    if speed_w > 0 then add("speed", speed_w) end
+    if self._corner_seek then
+        local half = math.floor(self._corner_seek_width / 2)
+        add("back", half)
+        add("forward", self._corner_seek_width - half)
+    end
+    local pill_w = #segs > 0 and x + pad or 0
+    local play_x = pill_w > 0 and pill_w + (self._corner_gap or 0) or 0
+    return { segs = segs, pill_w = pill_w, play_x = play_x,
+        w = play_x + self._corner_button.width }
+end
+
+--- The corner control at screen x: "return", "speed", "back", "forward",
+--- "play", or nil for the gap between the pill and the circle.
+function AudiobookPlayer:_cornerHit(x)
+    local layout = self:_cornerLayout()
+    local off = x - self.dimen.x
+    if off >= layout.play_x then return "play" end
+    if off >= layout.pill_w then return nil end
+    local segs = layout.segs
+    for i, seg in ipairs(segs) do
+        if off < seg.x + seg.w or i == #segs then return seg.id end
+    end
 end
 
 function AudiobookPlayer:_readCornerSpeedShown()
@@ -1114,13 +1202,17 @@ function AudiobookPlayer:_readCornerSpeedShown()
     self._corner_speed_shown = SpeedPrefs and SpeedPrefs.cornerShown(self.plugin) and true or false
 end
 
---- Screen rectangle of the corner speed button; nil while it is hidden.
+--- Screen rectangle of the corner speed segment; nil while it is hidden.
 function AudiobookPlayer:_cornerSpeedRect()
     if self:_cornerSpeedWidth() == 0 then return nil end
-    return Geom:new{
-        x = self.dimen.x + self:_cornerReturnWidth(), y = self.dimen.y,
-        w = self._corner_speed.width, h = self._corner_speed.height,
-    }
+    for _i, seg in ipairs(self:_cornerLayout().segs) do
+        if seg.id == "speed" then
+            return Geom:new{
+                x = self.dimen.x + seg.x, y = self.dimen.y,
+                w = seg.w, h = self._corner_speed.height,
+            }
+        end
+    end
 end
 
 --- General settings > Corner player: Speed button changed: lay the corner
@@ -1142,12 +1234,7 @@ function AudiobookPlayer:_applyMinimizedGeometry()
     self._minimized = true
     self.covers_fullscreen = false
     self.covers_footer = not self._tiny and not self:_shouldSitAboveFooter()
-    local w = self._tiny and self._corner_button.width or self.width
-    if self._tiny and self._corner_seek then
-        w = w + self._corner_seek_width + self._corner_seek_gap
-    end
-    w = w + self:_cornerSpeedWidth()
-    w = w + self:_cornerReturnWidth()
+    local w = self._tiny and self:_cornerLayout().w or self.width
     local h = self._tiny and self._corner_button.height or self._mini_height
     self.dimen.w, self.dimen.h = w, h
     self:refreshCornerOpacity()
@@ -1420,13 +1507,15 @@ function AudiobookPlayer:_hasNarrationSpeed()
         and AudiobookPlayer.speedModule("speedprefs") ~= nil
 end
 
-function AudiobookPlayer:_newSpeedPill(width, height, font_size, round)
+--- unframed: a bare label, a segment of the corner pill (which paints the
+--- frame and background around it).
+function AudiobookPlayer:_newSpeedPill(width, height, font_size, round, unframed)
     return SpeedPill:new{
         width = width, height = height, font_size = font_size,
         text = self:_speedText(),
-        bordersize = Size.border.thin,
-        radius = round and math.floor(height / 2) or Screen:scaleBySize(6),
-        background = self:_getThemeBackground(),
+        bordersize = unframed and 0 or Size.border.thin,
+        radius = not unframed and (round and math.floor(height / 2) or Screen:scaleBySize(6)) or nil,
+        background = not unframed and self:_getThemeBackground() or nil,
         pending = self._pending_speed ~= nil,
     }
 end
@@ -2659,60 +2748,213 @@ function AudiobookPlayer:_volumeText()
     return string.format("♪ %d%%", self.volume_pct or 100)
 end
 
---- Nudge the volume by delta percent.  The on-screen value updates instantly;
---- non-Android backends debounce the apply (pipeline restart).  Android uses
---- MediaPlayer.setVolume live, so apply immediately for responsive ♪ buttons.
+--- The one entry point for a narration volume change: the page buttons
+--- (pagebuttons.lua), the player's ♪ buttons and the bar's volume buttons
+--- all call it. The level moves by delta percent on the VOLUME_STEP grid
+--- (0, 10, ... 100: ten even steps; a level saved off the grid moves to the
+--- next grid value in the pressed direction), clamped to 0..100, and the volume
+--- indicator shows it every time, also at a limit where nothing changes.
+--- Non-Android backends debounce the apply (each apply restarts the audio
+--- pipeline): presses closer than VOLUME_APPLY_DELAY apart restart it once,
+--- after the last one. Android applies live.
+-- @treturn number the new level
 function AudiobookPlayer:_applyVolume(delta)
-    local pct = (self.volume_pct or 100) + delta
-    if pct < 0 then pct = 0 end
-    if pct > 100 then pct = 100 end
-    if pct == self.volume_pct then return end
-    self.volume_pct = pct
-
-    if self.volume_widget then
-        self.volume_widget:setText(self:_volumeText())
+    local step = AudiobookPlayer.VOLUME_STEP
+    local old = tonumber(self.volume_pct) or 100
+    delta = tonumber(delta) or 0
+    local pct
+    if old % step ~= 0 and delta ~= 0 then
+        -- A level saved off the grid moves to the next grid value in the
+        -- pressed direction.
+        pct = (delta > 0 and math.ceil(old / step) or math.floor(old / step)) * step
+    else
+        pct = math.floor((old + delta) / step + 0.5) * step
     end
-    -- When minimized, flash the level in the mini time slot (the volume row
-    -- itself is off-screen).  While expanded the volume widget shows it.
-    if self._minimized and self._mini_time then
-        self:_fitMiniTime(string.format("vol %d%%", pct))
+    pct = math.max(0, math.min(100, pct))
+    if pct ~= old then
+        self.volume_pct = pct
+        if self.volume_widget then
+            self.volume_widget:setText(self:_volumeText())
+            if not self._minimized and self.visible and not self.suppressed then
+                UIManager:setDirty(self, function()
+                    return "ui", self.volume_widget.dimen
+                end)
+            end
+        end
     end
-    UIManager:setDirty(self, function()
-        if self._minimized then return "ui", self.dimen end
-        return "ui", self.volume_widget and self.volume_widget.dimen or nil
-    end)
+    self:showVolumeIndicator()
+    if pct == old then return pct end
 
-    local Device = require("device")
     local live = Device.isAndroid and Device:isAndroid()
     if live then
-        if self._vol_apply_timer then
-            UIManager:unschedule(self._vol_apply_timer)
-            self._vol_apply_timer = nil
-        end
+        self:_cancelVolumeApply()
         if self.on_volume then self.on_volume(self.volume_pct) end
-        return
+        return pct
     end
 
-    if self._vol_apply_timer then
-        UIManager:unschedule(self._vol_apply_timer)
-    end
-    self._vol_apply_timer = UIManager:scheduleIn(0.6, function()
+    -- The closure is the timer's handle: UIManager:scheduleIn returns
+    -- nothing, so unschedule needs the function itself. A stale run (one
+    -- that slipped past unschedule) does nothing.
+    self:_cancelVolumeApply()
+    local apply
+    apply = function()
+        if self._vol_apply_timer ~= apply then return end
         self._vol_apply_timer = nil
         if self.on_volume then self.on_volume(self.volume_pct) end
-    end)
+    end
+    self._vol_apply_timer = apply
+    UIManager:scheduleIn(AudiobookPlayer.VOLUME_APPLY_DELAY, apply)
+    return pct
+end
+
+function AudiobookPlayer:_cancelVolumeApply()
+    if self._vol_apply_timer then
+        UIManager:unschedule(self._vol_apply_timer)
+        self._vol_apply_timer = nil
+    end
 end
 
 --- External sync of the displayed volume (e.g. when restored from settings).
-function AudiobookPlayer:updateVolume(pct)
+--- A level that differs from the one shown also shows the indicator; the
+--- player's own apply (MediaSync:setVolume after _applyVolume) does not
+--- show it a second time.
+-- @int pct the level in percent
+-- @bool quiet update the readouts only, never the indicator (for a caller
+-- that confirms the level itself, such as the speech volume picker)
+function AudiobookPlayer:updateVolume(pct, quiet)
     pct = tonumber(pct)
     if not pct then return end
+    local changed = pct ~= self.volume_pct
     self.volume_pct = pct
     if self.volume_widget then
         self.volume_widget:setText(self:_volumeText())
-        UIManager:setDirty(self, function()
-            return "ui", self.volume_widget.dimen
-        end)
+        if not self._minimized and self.visible and not self.suppressed then
+            UIManager:setDirty(self, function()
+                return "ui", self.volume_widget.dimen
+            end)
+        end
     end
+    if changed and not quiet then self:showVolumeIndicator() end
+end
+
+--- Where the volume indicator goes: centered, just above the corner player
+--- or the bar; on the full-screen player, centered on the cover (else in
+--- the upper third).
+function AudiobookPlayer:_volumeIndicatorRect()
+    local size = self._volume_hud:getSize()
+    local x = math.floor((self.width - size.w) / 2)
+    local y
+    local cover = not self._minimized and self.cover_frame and self.cover_frame.dimen
+    if self._minimized then
+        y = self.dimen.y - size.h - Screen:scaleBySize(AudiobookPlayer.VOLUME_INDICATOR_GAP)
+    elseif cover and cover.x and cover.w and cover.h and cover.w >= size.w and cover.h >= size.h then
+        x = cover.x + math.floor((cover.w - size.w) / 2)
+        y = cover.y + math.floor((cover.h - size.h) / 2)
+    else
+        y = math.floor(self.height * 0.3 - size.h / 2)
+    end
+    y = math.max(0, math.min(self.height - size.h, y))
+    return Geom:new{ x = x, y = y, w = size.w, h = size.h }
+end
+
+--- Show the volume indicator at the current level (or update it while it
+--- shows) and restart its hide timer. Only the indicator's box refreshes,
+--- with a fast partial refresh on e-ink; a burst of changes never flashes,
+--- only the hide does (hideVolumeIndicator). Nothing shows while the player is
+--- hidden or suppressed, or when the indicator cannot load.
+function AudiobookPlayer:showVolumeIndicator()
+    if not self.visible or self.suppressed then return false end
+    local VolumeIndicator = AudiobookPlayer.speedModule("volumeindicator")
+    if not (VolumeIndicator and VolumeIndicator.new) then return false end
+    local pct = tonumber(self.volume_pct) or 100
+    local ok, err = pcall(function()
+        if self._volume_hud then
+            self._volume_hud:setLevel(pct)
+        else
+            self._volume_hud = VolumeIndicator:new(pct)
+        end
+    end)
+    if not ok then
+        logger.warn("AudiobookPlayer: volume indicator failed:", err)
+        self._volume_hud = nil
+        return false
+    end
+    local old = self._volume_hud_rect
+    local rect = self:_volumeIndicatorRect()
+    self._volume_hud_rect = rect
+    if old and (old.x ~= rect.x or old.y ~= rect.y) then
+        -- The player changed shape under a showing indicator: uncover the
+        -- old place first.
+        local was = old
+        UIManager:setDirty("all", function() return "ui", was end)
+    end
+    local mode = self:_isEink() and "fast" or "ui"
+    UIManager:setDirty(self, function() return mode, rect end)
+    if self._volume_hud_timer then UIManager:unschedule(self._volume_hud_timer) end
+    local hide
+    hide = function()
+        if self._volume_hud_timer ~= hide then return end
+        self._volume_hud_timer = nil
+        self:hideVolumeIndicator()
+    end
+    self._volume_hud_timer = hide
+    UIManager:scheduleIn(AudiobookPlayer.VOLUME_INDICATOR_SECONDS, hide)
+    return true
+end
+
+-- Drop the indicator and its hide timer; returns the box it covered.
+function AudiobookPlayer:_dropVolumeIndicator()
+    if self._volume_hud_timer then
+        UIManager:unschedule(self._volume_hud_timer)
+        self._volume_hud_timer = nil
+    end
+    local rect = self._volume_hud_rect
+    self._volume_hud_rect = nil
+    return rect
+end
+
+--- The open book the corner player sits on, when the book is the
+--- full-screen window under it. Nil over the full-screen player, Home or
+--- another full-screen window, and while a book closes.
+function AudiobookPlayer:_bookUnder()
+    if not self._minimized or type(UIManager.topdown_widgets_iter) ~= "function" then return nil end
+    for window in UIManager:topdown_widgets_iter() do
+        if window ~= self and window.covers_fullscreen then
+            if window.name == "ReaderUI" and window.document ~= nil and not window.tearing_down then
+                return window
+            end
+            return nil
+        end
+    end
+    return nil
+end
+
+--- Hide the volume indicator with one flashing refresh that clears its
+--- ghost. In a book, the whole page gets a "full" refresh in the frame that
+--- repaints it, the same refresh as after a menu closes over the book
+--- (2-reader-close-refresh.lua). Elsewhere (the full-screen player, Home)
+--- only the indicator's box flashes. Each change while it shows keeps its
+--- fast partial refresh; only the hide flashes, once, after the last change.
+-- @bool quiet drop it without a repaint (the screen is redrawn anyway)
+function AudiobookPlayer:hideVolumeIndicator(quiet)
+    local rect = self:_dropVolumeIndicator()
+    if not rect or quiet then return end
+    if not self:_isEink() then
+        UIManager:setDirty("all", function() return "ui", rect end)
+        return
+    end
+    local book = self:_bookUnder()
+    if book then
+        -- Repaints the book and every window above it, then flashes the
+        -- whole screen.
+        UIManager:setDirty(book, function() return "full" end)
+    else
+        UIManager:setDirty("all", function() return "full", rect end)
+    end
+end
+
+function AudiobookPlayer:isVolumeIndicatorShown()
+    return self._volume_hud_rect ~= nil
 end
 
 function AudiobookPlayer:_speedText()
@@ -3017,6 +3259,13 @@ function AudiobookPlayer:handleEvent(event)
     -- 1) ReaderUI sees old mode -> does full re-layout
     -- 2) Screen rotates atomically
     -- 3) Our widget rebuilds for the new orientation
+    -- Sleep: drop the volume indicator without a repaint. The sleep screen
+    -- already covers it and the wake redraws the page, so its hide timer
+    -- must not flash a box over the sleep screen. The event goes on as usual
+    -- (the minimized player passes it through, so no onSuspend method here).
+    if event.handler == "onSuspend" then
+        self:hideVolumeIndicator(true)
+    end
     if event.handler == "onSetRotationMode" then
         local new_mode = event.args and event.args[1]
         logger.warn("ABP onSetRotationMode event, mode=", new_mode,
@@ -3118,46 +3367,39 @@ function AudiobookPlayer:handleEvent(event)
                     if not self:_isTapOnWidget(ges.pos, self) then
                         return self:_dispatchGestureBelow(event)
                     end
-                    local lead = self:_cornerReturnWidth()
-                    if lead > 0 and ges.pos.x < self.dimen.x + lead then
-                        if ges.pos.x >= self.dimen.x + self._corner_return.width then
-                            return self:_dispatchGestureBelow(event)
-                        end
+                    local hit = self:_cornerHit(ges.pos.x)
+                    if not hit then
+                        -- The gap between the pill and the circle.
+                        return self:_dispatchGestureBelow(event)
+                    end
+                    if hit == "return" then
                         if ges.ges == "hold" then
                             self._hold_on_bar = true
                         elseif ges.ges == "tap" or ges.ges == "double_tap" then
                             local d = self.dimen
-                            local area = { x = d.x, y = d.y, w = lead, h = d.h }
+                            -- Its whole old target, with the pill's end padding.
+                            local area = { x = d.x, y = d.y, h = d.h,
+                                w = (self._corner_pad or 0) + self:_cornerReturnWidth() }
                             self:onRefocus()
                             -- Guard only when the return actually hid the control.
                             if self:_cornerReturnWidth() == 0 then self:_swallowReturnTaps(area) end
                         end
                         return true
                     end
-                    if ges.pos.x < self:_cornerButtonX() then
-                        local offset = ges.pos.x - self.dimen.x - lead
-                        -- Speed button, when shown, left of the skip pair.
-                        local speed_w = self:_cornerSpeedWidth()
-                        if offset < speed_w then
-                            if offset >= self._corner_speed.width then
-                                return self:_dispatchGestureBelow(event)
-                            end
-                            if ges.ges == "hold" then
-                                self._hold_on_bar = true
-                                self:_openSpeedDial()
-                            elseif ges.ges == "tap" or ges.ges == "double_tap" then
-                                self:_onSpeedTap(ges.ges == "double_tap" and 2 or 1)
-                            end
-                            return true
+                    if hit == "speed" then
+                        if ges.ges == "hold" then
+                            self._hold_on_bar = true
+                            self:_openSpeedDial()
+                        elseif ges.ges == "tap" or ges.ges == "double_tap" then
+                            self:_onSpeedTap(ges.ges == "double_tap" and 2 or 1)
                         end
-                        offset = offset - speed_w
-                        if not self._corner_seek or offset >= self._corner_seek_width then
-                            return self:_dispatchGestureBelow(event)
-                        end
+                        return true
+                    end
+                    if hit == "back" or hit == "forward" then
                         if ges.ges == "hold" then
                             self._hold_on_bar = true
                         elseif not self._loading_text and (ges.ges == "tap" or ges.ges == "double_tap") then
-                            if offset < self._corner_seek_width / 2 then
+                            if hit == "back" then
                                 self:onSkipBack(self:_cornerSkipSeconds("back"))
                             else
                                 self:onSkipForward(self:_cornerSkipSeconds("forward"))
@@ -3603,6 +3845,17 @@ end
 
 function AudiobookPlayer:onCloseWidget()
     self:_dropReturnSwallow()
+    -- The indicator goes with the player: its box is repainted from the
+    -- windows left below, without a flash of its own (the player's close
+    -- owns the screen's refresh). A volume still waiting to apply still applies.
+    local hud_rect = self:_dropVolumeIndicator()
+    if hud_rect then
+        UIManager:setDirty("all", function() return "ui", hud_rect end)
+    end
+    if self._volume_hud then
+        self._volume_hud:free()
+        self._volume_hud = nil
+    end
     if self._chapter_list_action then
         UIManager:unschedule(self._chapter_list_action)
         self._chapter_list_action = nil
@@ -3730,42 +3983,64 @@ function AudiobookPlayer:_isOverlayActive()
     return false
 end
 
+--- Paint the corner player at (x, y): the pill with its segments and
+--- dividers, then the play/pause circle.
+function AudiobookPlayer:_paintCorner(bb, x, y)
+    local layout = self:_cornerLayout()
+    if layout.pill_w > 0 then
+        if self._corner_pill then
+            self._corner_pill.width = layout.pill_w
+            self._corner_pill:paintTo(bb, x, y)
+        end
+        for i, seg in ipairs(layout.segs) do
+            if seg.id == "return" then
+                self._corner_return:paintTo(bb, x + seg.x, y)
+            elseif seg.id == "speed" then
+                self._corner_speed:paintTo(bb, x + seg.x, y)
+            elseif seg.id == "back" then
+                self._corner_seek:paintTo(bb, x + seg.x, y)
+            end
+            -- A thin divider before every segment but the first, stopping
+            -- short of the pill's top and bottom edges.
+            if i > 1 and self._corner_divider then
+                local line = self._corner_divider
+                local lw = line.dimen and line.dimen.w or 1
+                line:paintTo(bb, x + seg.x - math.floor(lw / 2), y + (self._corner_divider_inset or 0))
+            end
+        end
+    end
+    self._corner_button:paintTo(bb, x + layout.play_x, y)
+end
+
 function AudiobookPlayer:paintTo(bb, x, y)
     if not self.visible or self.suppressed then return end
+    local x0, y0 = x or 0, y or 0
     if self._minimized then
         -- Draw only the mini player bar at bottom (optionally above status bar).
         -- UIManager's window.y for this widget is always 0 (set when first shown),
         -- so we must add the bottom offset ourselves.
-        x, y = (x or 0) + self.dimen.x, (y or 0) + self.dimen.y
+        x, y = x0 + self.dimen.x, y0 + self.dimen.y
         if not self._tiny then
             self._mini_bar:paintTo(bb, x, y)
-            return
-        end
-        local corner_offset = self.dimen.w - self._corner_button.width
-        local lead = self:_cornerReturnWidth()
-        local speed_w = self:_cornerSpeedWidth()
-        if self.alpha and self.alpha < 1 then
+        elseif self.alpha and self.alpha < 1 then
             -- Copy just the hit box so the rounded corners retain the actual page pixels.
             local w, h = self.dimen.w, self.dimen.h
             local layer = Blitbuffer.new(w, h, bb:getType())
             layer:setInverse(bb:getInverse())
             layer:blitFrom(bb, 0, 0, x, y, w, h)
-            if lead > 0 then self._corner_return:paintTo(layer, 0, 0) end
-            if speed_w > 0 then self._corner_speed:paintTo(layer, lead, 0) end
-            if self._corner_seek then self._corner_seek:paintTo(layer, lead + speed_w, 0) end
-            self._corner_button:paintTo(layer, corner_offset, 0)
+            self:_paintCorner(layer, 0, 0)
             bb:addblitFrom(layer, x, y, 0, 0, w, h, self.alpha)
             layer:free()
         else
-            if lead > 0 then self._corner_return:paintTo(bb, x, y) end
-            if speed_w > 0 then self._corner_speed:paintTo(bb, x + lead, y) end
-            if self._corner_seek then self._corner_seek:paintTo(bb, x + lead + speed_w, y) end
-            self._corner_button:paintTo(bb, x + corner_offset, y)
+            self:_paintCorner(bb, x, y)
         end
-        return
+    elseif self[1] and self[1].paintTo then
+        self[1]:paintTo(bb, x0, y0)
     end
-    if self[1] and self[1].paintTo then
-        self[1]:paintTo(bb, x or 0, y or 0)
+    -- The volume indicator, opaque over everything the player drew.
+    local rect = self._volume_hud_rect
+    if rect and self._volume_hud then
+        self._volume_hud:paintTo(bb, x0 + rect.x, y0 + rect.y)
     end
 end
 

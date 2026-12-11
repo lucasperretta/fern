@@ -10,6 +10,12 @@ Install receipts, rollback directories and device-check notes for the changes be
 
 No KOReader core fork is involved.
 
+## ✨ Clean page after menus
+
+When a menu, dialog, sheet or the panel closes over an open book, the [close-refresh patch](../patches/2-reader-close-refresh.lua) adds one full (flashing) refresh of the whole screen, so the page comes back without ghosting. It joins the frame that repaints the page and waits through nested dialogs and close-and-replace actions (the panel closing to open a sheet), so the page flashes once, after the last close. Menus, sheets and dialogs that ask for a choice flash, and so does a notice without a timeout that the reader taps or keys away; notices that close by themselves or by code stay quiet.
+
+These never flash: toasts, timed notices (even when tapped away), notices closed by code (such as narration starting or headphones connecting; a pending flash runs when one goes away), the keyboard, the sleep screen (stock refreshes the whole screen on wake, so a dialog that closed while it was up leaves no flash for later), the narration player showing, hiding, minimizing or rebuilding, any overlay marked `fern_no_close_flash`, a book being closed, and Home (the [cover grid](#-cover-grid) has its own refresh). Sentence changes, seeks and page turns are not closes and keep their partial refreshes. A dialog over the expanded narration player does not flash, because the player covers the page. Delete the patch to return to stock close refreshes. Test with `tests/kobo-reader-close-refresh.lua`, which drives the stock window stack.
+
 ## 💡 Frontlight on the Libra Colour
 
 In a book, open the panel, then **More → Settings → Screen → Frontlight** (on Home: **Settings → Screen → Frontlight**). **Toggle** switches the light, **Brightness** sets its intensity and **Warmth** adjusts its color temperature. Stock v2026.07.1 defaults to reading the startup light level from Kobo Home, so the reader can start with the light off. [Stock frontlight dialog](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/ui/widget/frontlightwidget.lua) · [Startup defaults](https://github.com/koreader/koreader/blob/v2026.07.1/defaults.lua)

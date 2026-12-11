@@ -339,6 +339,13 @@ else
             ! grep -a "^KOBO_BAD\|^KOBO_ERROR" "$KOBO_RENDER_OUT/render.log" &&
             grep -aq "^KOBO_STEP battery checks passed" "$KOBO_RENDER_OUT/render.log" &&
             ls "$KOBO_RENDER_OUT"/out/battery-sweep.png >/dev/null && echo "PNGs in $KOBO_RENDER_OUT/out"'
+    out=$(newdir)
+    if [ -n "$FORK" ]; then
+        run menu-render-corner-player env KOBO_RENDER_OUT="$out" AUDIOBOOK_FORK="$FORK" \
+            sh tests/menu-render/run-corner-player.sh
+    else
+        skip menu-render-corner-player "needs the audiobook fork checkout (set AUDIOBOOK_FORK)"
+    fi
 fi
 
 # ---- Audiobook fork tests ---------------------------------------------------

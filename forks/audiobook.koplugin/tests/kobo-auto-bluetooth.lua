@@ -45,6 +45,15 @@ local function bind(f, key, val)
 end
 bind(App.onSuspend,"Device",Device)
 bind(App._resumeAfterSuspend,"UIManager",UI)
+-- The wake brings the radio back after a Disconnect, never after an Off.
+local function holdOrigin()
+    for i=1,50 do
+        local name,value=debug.getupvalue(App.holdReadAlongBluetooth,i)
+        if name=="bluetooth_hold_origin" then return value end
+        if not name then break end
+    end
+    error("missing hold origin")
+end
 local function setup(opts)
     clock = 0
     menu_widget, modal = nil, nil
@@ -150,10 +159,12 @@ print("PASS no saved device resumes only with a confirmed audio output")
 setup();settings.bt_device_addr=saved
 bt:restoreSavedDevice(plugin);ui.buildBluetoothMenu(plugin)[1].callback();drain()
 assert(settings.bt_device_addr==saved and state.power==0)
+assert(holdOrigin()=="off", "Turn Bluetooth off holds as an Off")
 wake();drain();assert(state.resumes==0 and state.power==0)
 print("PASS manual power-off preserves selection and suppresses wake/queued work")
 setup();settings.bt_device_addr=saved
 ui.btQuickConnect(plugin,{name="headset",address=saved,connected=true,paired=true})
+assert(holdOrigin()=="disconnect", "Disconnect holds as a Disconnect")
 bt:restoreSavedDevice(plugin);drain();assert(state.power==0 and settings.bt_device_addr==saved)
 ui.btQuickConnect(plugin,{name="other",address="22:34:56:78:9A:BC",paired=false})
 plugin:holdReadAlongBluetooth(true);drain()
