@@ -43,6 +43,8 @@ The prepared [USB connect entry](../usb-recovery/README.md) has no symbol; if it
 
 When Fern says Wi-Fi isn't responding and the Kobo needs a restart, hold **Fern** and tap **≈ Save radio log** first, then restart. The MediaTek Wi-Fi and Bluetooth chip can wedge until a restart ([Wi-Fi radio notes](../../docs/wifi-radio.md)), and the only records that could date the cause live in RAM. A restart erases them.
 
+When Fern finds the radio stuck as it opens from Kobo Home, it saves this log by itself before it restarts the Kobo ([automatic restart](../../docs/wifi-radio.md#-automatic-restart-at-opening)). Save it by hand only when you see the restart message.
+
 - **What it saves.** One text file, `.adds/fern-tools/radio-log-<date>-<time>.txt`, with three parts:
   - **Radio state:** the time saved, the uptime, Fern's two Wi-Fi fault markers in `/tmp` (present or absent, with the time each was written), whether `wlan0`, the `wlan_drv_gen4m` module and `hci0` are present.
   - **System log, radio lines:** Wi-Fi, Bluetooth, supplicant, DHCP, WMT, network, USB, suspend and resume, menu and launcher lines, newest 2,000. Stock firmware 6 has syslogd write `/var/log/messages` (on tmpfs, rotated once to `messages.0`; read from the firmware's `/etc/syslog-startup.conf`), so the tool reads those files and falls back to `logread` when they are absent.

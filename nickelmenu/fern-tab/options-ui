@@ -8,3 +8,7 @@ experimental:menu_main_15505_tap_item:▤ Fern
 # Put the Fern tab second in the bar, after Home (needs a restart and the fern.7 build or later;
 # fern.5 and fern.6 accept only first). Stock fork-v1.5 ignores it and keeps the tab last.
 experimental:menu_main_15505_position:second
+# After Fern restarts the Kobo to fix a stuck Wi-Fi radio, it leaves this one-shot flag; the next
+# time Nickel builds the bar, the flag is deleted and, if fresh, the tap item runs once by itself.
+# Needs the fern.8 build or later; older builds ignore it.
+experimental:menu_main_15505_open_once:/mnt/onboard/.adds/kobo-launch/open-fern-once

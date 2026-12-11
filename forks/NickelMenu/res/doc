@@ -236,6 +236,13 @@
 #                                     button; if there are fewer stock buttons, or for last or any other
 #                                     value, it stays last; the <n> in menu_main_15505_<n>_* still counts
 #                                     the stock buttons only, as listed above, whatever the position
+#                  open_once        - (NickelMenu button only) a flag file that another program creates
+#                                     to have the tap item run once by itself; the first time Nickel
+#                                     builds the button after starting, the file is deleted, and if it
+#                                     was modified in the last 15 minutes the tap item runs 8 seconds
+#                                     later, unless the button is hidden or covered, a popup, dialog or
+#                                     other window is open, the screen was touched, or the item already
+#                                     ran; needs tap_item; without this option nothing is checked
 #
 #     <val>  the option value:
 #              (..)_enabled     -> 0 or 1
@@ -244,6 +251,7 @@
 #              (..)_icon_active -> the path passed to QPixmap
 #              (..)_tap_item    -> the label of a main menu item, as written in its menu_item line
 #              (..)_position    -> first, second, a number from 1, or last (default last)
+#              (..)_open_once   -> the absolute path of the flag file
 #
 # For example, you might have a configuration file named "mystuff" like:
 #

@@ -172,14 +172,14 @@ Everything Fern needs on the Kobo, and what each part is for. Paths are relative
 | Path | Purpose | Source |
 |---|---|---|
 | `.adds/koreader/` | KOReader v2026.07.1, the reader itself | KOReader ZIP |
-| `.adds/koreader/koreader.sh` | Start script, with the Libra Colour firmware 6 launch fix and launch timing | Fern (replaces stock) |
+| `.adds/koreader/koreader.sh` | Start script, with the Libra Colour firmware 6 launch fix and launch timing; marks a launch from Kobo Home for the automatic Wi-Fi restart | Fern (replaces stock) |
 | `.adds/koreader/nickel.sh` | Clean return to Kobo Home on exit | Fern (replaces stock) |
 | `.adds/koreader/enable-wifi.sh` | Wi-Fi bring-up for this model on firmware 6 | Fern (replaces stock) |
 | `.adds/koreader/disable-wifi.sh` | Turns Wi-Fi off through the checked radio power helper below | Fern (replaces stock) |
 | `.adds/koreader/wmt-wifi-power.sh` | Powers the Wi-Fi radio on and off, checking each step, and reports when the radio needs a restart | Fern (new) |
 | `.adds/koreader/frontend/device/kobo/device.lua` | Wi-Fi control, launch timing and quiet restore after sleep | Fern (replaces stock) |
 | `.adds/koreader/frontend/device/generic/device.lua`, `frontend/ui/network/manager.lua`, `networklistener.lua`, `wpa_supplicant.lua`, `frontend/ui/widget/networksetting.lua` | Wi-Fi comes back after sleep without dialogs | Fern (replace stock) |
-| `.adds/koreader/frontend/ui/network/koboquietwifi.lua` | New file used by the quiet Wi-Fi restore | Fern (new) |
+| `.adds/koreader/frontend/ui/network/koboquietwifi.lua` | New file used by the quiet Wi-Fi restore, and to restart the Kobo once by itself when the Wi-Fi radio is stuck as Fern opens | Fern (new) |
 | `.adds/koreader/frontend/ui/uimanager.lua` | Screen refresh for the daytime narration trial (off unless enabled) | Fern (replaces stock) |
 
 That is eleven stock files replaced and two added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
@@ -247,6 +247,8 @@ These appear as you use Fern. None is in the package.
 | `.adds/koreader/settings/` | Per-plugin settings. `opds.lua` holds any OPDS catalog login **in plain text** |
 | `.adds/koreader/cache/storyteller-home/` | Storyteller catalog and covers. No credentials |
 | `.adds/kobo-launch/wifi-launch.trace` | Timing of the last launch: a few lines, overwritten each time. No network names or addresses |
+| `.adds/koreader/fern-wifi-restart.guard` | Only after Fern restarted the Kobo for a stuck Wi-Fi radio: the restart time, so it never restarts twice for the same fault. Removed once Wi-Fi works or the next check is done |
+| `.adds/kobo-launch/open-fern-once` | Only for a moment around that restart: asks the Fern tab to open Fern once after it. Removed on use and whenever Fern starts |
 | `.adds/.nm.initialized`, `.adds/nm/doc` | Written by NickelMenu: its version and its option reference |
 | `<book>.sdr/` folders next to books | KOReader's per-book position, highlights and notes |
 

@@ -1,0 +1,400 @@
+--- a/.adds/koreader/koreader.sh
++++ b/.adds/koreader/koreader.sh
+@@ -290,6 +290,9 @@
+     trace_wifi_handoff after_nickel_wait
+     # Remove Nickel's FIFO to avoid udev & udhcpc scripts hanging on open() on it...
+     rm -f /tmp/nickel-hardware-status
++    # Fern opened from Kobo Home: only this first session may restart the Kobo for a
++    # wedged Wi-Fi radio (koboquietwifi.lua). Unset after it, so in-place restarts can't.
++    export FERN_HOME_LAUNCH=1
+ 
+     # We don't need to grab input devices (unless MiniClock is running, in which case that neatly inhibits it while we run).
+     if [ ! -d "/tmp/MiniClock" ]; then
+@@ -494,6 +497,7 @@
+     ./reader.lua "$@" >>crash.log 2>&1
+     RETURN_VALUE=$?
+     unset KOBO_APPS_WIFI_TRACE
++    unset FERN_HOME_LAUNCH
+ 
+     # Did we crash?
+     if [ ${RETURN_VALUE} -ne 0 ] && [ ${RETURN_VALUE} -ne ${KO_RC_RESTART} ] && [ ${RETURN_VALUE} -ne ${KO_RC_USBMS} ] && [ ${RETURN_VALUE} -ne ${KO_RC_HALT} ]; then
+--- a/.adds/koreader/frontend/ui/network/koboquietwifi.lua
++++ b/.adds/koreader/frontend/ui/network/koboquietwifi.lua
+@@ -12,8 +12,20 @@
+ -- wmt-wifi-power.sh writes this when the MediaTek Wi-Fi function stops accepting
+ -- power changes. It lives on tmpfs, so a restart, the only known recovery, clears it.
+ local RADIO_FAULT = "/tmp/fern-wifi-radio-fault"
++-- An automatic restart is allowed only this long after Fern opened.
++local RESTART_WINDOW = 30
+ 
+-local QuietWifi = {}
++local QuietWifi = {
++    -- The loop guard: written before an automatic restart, on onboard storage so it
++    -- survives that restart. Cleared once the next session knows whether it helped.
++    restart_guard_path = "/mnt/onboard/.adds/koreader/fern-wifi-restart.guard",
++    -- One-shot flag for Fern's NickelMenu build: open Fern once after that boot.
++    open_once_path = "/mnt/onboard/.adds/kobo-launch/open-fern-once",
++    -- On tmpfs: this boot's fault already had its automatic restart and it didn't help.
++    restart_spent_path = "/tmp/fern-wifi-restart-spent",
++    -- The Fern tools helper; its radio-log command saves what the restart erases.
++    radio_log_tool = "/mnt/onboard/.adds/fern-tools/tools.sh",
++}
+ QuietWifi.__index = QuietWifi
+ 
+ function QuietWifi.new(manager, enable_radio)
+@@ -25,6 +37,52 @@
+     C.kill(pid, SIGKILL)
+ end
+ 
++local function exists(path)
++    return lfs.attributes(path, "mode") ~= nil
++end
++
++-- Write a small file and read it back: a restart only goes ahead on a confirmed write.
++local function writeChecked(path, data)
++    local file = io.open(path, "wb")
++    if not file then
++        return false
++    end
++    local written = file:write(data) and file:flush()
++    file:close()
++    if not written then
++        return false
++    end
++    file = io.open(path, "rb")
++    if not file then
++        return false
++    end
++    local back = file:read("*a")
++    file:close()
++    return back == data
++end
++
++-- Read-along comes first: a restart would stop the narration. Unknown counts as playing.
++local function narrationPlaying()
++    for _, name in ipairs{ "apps/reader/readerui", "apps/filemanager/filemanager" } do
++        local app = package.loaded[name]
++        local plugin = type(app) == "table" and app.instance and app.instance.audiobook
++        if plugin then
++            for _, key in ipairs{ "media_engine", "sync_controller", "media_sync" } do
++                local player = plugin[key]
++                if type(player) == "table" and player.isPlaying then
++                    local ok, playing = pcall(function()
++                        return player:isPlaying() and not (player.isPaused and player:isPaused())
++                    end)
++                    if not ok or playing then
++                        return true
++                    end
++                end
++            end
++        end
++    end
++    return false
++end
++
+ local function stop(pid)
+     -- An unreaped worker owns this PID. Wait before explicit Off, suspend or
+     -- exit continues so it cannot race the existing Wi-Fi shutdown.
+@@ -59,9 +117,17 @@
+ 
+ -- Say once per session (or on every explicit request) that only a restart helps.
+ function QuietWifi:noticeRadioFault(always)
+-    if not self:radioFault() or (self.fault_noticed and not always) then
++    if self.restarting then
++        -- The automatic restart says it already.
++        return true
++    end
++    if not self:radioFault() then
+         return false
+     end
++    self:restartDidNotHelp()
++    if self.fault_noticed and not always then
++        return false
++    end
+     self.fault_noticed = true
+     logger.warn("Kobo Wi-Fi: the radio is not responding; a restart is needed")
+     local InfoMessage = require("ui/widget/infomessage")
+@@ -75,9 +141,188 @@
+     return true
+ end
+ 
++-- KOReader started (NetworkMgr:init). `connected`: the launcher's Wi-Fi is already up.
++function QuietWifi:opened(connected)
++    self.opened_at = time.monotonic()
++    -- koreader.sh sets it for the first session after it stopped Kobo Home.
++    self.home_launch = os.getenv("FERN_HOME_LAUNCH") == "1"
++    -- The one-shot open is NickelMenu's to use: a leftover must never fire later.
++    os.remove(self.open_once_path)
++    if connected then
++        self:wifiWorks()
++    end
++end
++
++-- Wi-Fi connected: an automatic restart's result is in, so a new fault gets its own.
++function QuietWifi:wifiWorks()
++    os.remove(self.restart_spent_path)
++    if exists(self.restart_guard_path) then
++        logger.info("Kobo Wi-Fi: Wi-Fi works; clearing the automatic restart guard")
++        os.remove(self.restart_guard_path)
++    end
++end
++
++-- The fault is still there after an automatic restart: no second one for it.
++function QuietWifi:restartDidNotHelp()
++    if not exists(self.restart_guard_path) then
++        return
++    end
++    logger.warn("Kobo Wi-Fi: the radio is still not responding after the automatic restart")
++    -- The guard goes only once this boot is marked, so a later launch can't restart again.
++    if writeChecked(self.restart_spent_path, "") then
++        os.remove(self.restart_guard_path)
++    end
++end
++
++-- Why an automatic restart can't happen now, or nil.
++function QuietWifi:restartBlocker()
++    if not self.home_launch then
++        return "Fern was not opened from Kobo Home"
++    end
++    if not self.opened_at or time.monotonic() - self.opened_at > time.s(RESTART_WINDOW) then
++        return "more than 30 s since Fern opened"
++    end
++    if not UIManager.reboot_action then
++        return "no reboot action"
++    end
++    if exists(self.restart_guard_path) then
++        return "this fault already had its automatic restart"
++    end
++    if exists(self.restart_spent_path) then
++        return "this boot already had its automatic restart"
++    end
++    if narrationPlaying() then
++        return "narration is playing"
++    end
++end
++
++-- The startup restore of a session opened from Kobo Home found the radio wedged:
++-- restart the Kobo once, by itself. Returns false when it can't; the caller then
++-- shows the usual notice. `delay` lets the first screen come up first.
++function QuietWifi:startupRestart(delay)
++    if self.restarting then
++        return true
++    end
++    local blocker = self:restartBlocker()
++    if blocker then
++        logger.info("Kobo Wi-Fi: no automatic restart:", blocker)
++        return false
++    end
++    self.restarting = true
++    local generation = self.generation
++    UIManager:scheduleIn(delay, function() self:restartNow(generation) end)
++    return true
++end
++
++function QuietWifi:restartNow(generation)
++    -- Exit, sleep, Off or a Wi-Fi change (cancel) drops a pending restart.
++    if self.generation ~= generation or not self.restarting then
++        return
++    end
++    local blocker = not self:radioFault() and "the radio answered" or self:restartBlocker()
++    if blocker then
++        logger.info("Kobo Wi-Fi: no automatic restart:", blocker)
++        self.restarting = nil
++        self:noticeRadioFault(true)
++        return
++    end
++    if self.cleanup then
++        -- The failed bring-up still powers the radio off (at most 15 s): let it finish.
++        UIManager:scheduleIn(0.25, function() self:restartNow(generation) end)
++        return
++    end
++    logger.warn("Kobo Wi-Fi: the radio is not responding at startup; restarting the Kobo")
++    -- 1. Stop the Wi-Fi attempt.
++    self:cancel()
++    self.manager.pending_connection = false
++    self.restarting = true
++    generation = self.generation
++    -- 2. Save the settings and the reading position.
++    UIManager:flushSettings()
++    G_reader_settings:flush()
++    -- 3. Say what is happening.
++    local InfoMessage = require("ui/widget/infomessage")
++    self.restart_notice = InfoMessage:new{ text = _("Wi-Fi isn’t responding. Restarting the Kobo…") }
++    UIManager:show(self.restart_notice)
++    -- 4. The restart erases the kernel log and the fault markers: save them first.
++    self:saveRadioLog(function()
++        if self.generation ~= generation then
++            return
++        end
++        -- Narration may have started while the log was saved (play, or the book resuming).
++        if narrationPlaying() then
++            logger.info("Kobo Wi-Fi: no automatic restart:", "narration is playing")
++            self:dropRestart()
++            self:noticeRadioFault(true)
++            return
++        end
++        -- 5. The loop guard, then the one-shot open; each must read back.
++        if not (writeChecked(self.restart_guard_path, os.time() .. "\n")
++                and writeChecked(self.open_once_path, os.time() .. "\n")) then
++            logger.warn("Kobo Wi-Fi: could not record the automatic restart; not restarting")
++            os.remove(self.open_once_path)
++            os.remove(self.restart_guard_path)
++            self:dropRestart()
++            self:noticeRadioFault(true)
++            return
++        end
++        -- 6. Everything on storage before the reboot's one-second timer starts.
++        os.execute("sync")
++        -- 7. KOReader's standard reboot: it saves and closes the book, then reboots.
++        self.restarting, self.restart_notice = nil, nil
++        logger.warn("Kobo Wi-Fi: restarting the Kobo now")
++        UIManager.reboot_action()
++    end)
++end
++
++function QuietWifi:dropRestart()
++    self.restarting = nil
++    if self.restart_notice then
++        UIManager:close(self.restart_notice)
++        self.restart_notice = nil
++    end
++end
++
++-- Bounded at about 6 s (the tool caps each log reader at 2 s), and the restart goes on
++-- after 9 s even if the worker can't be reaped. A failure or a missing tool never blocks it.
++function QuietWifi:saveRadioLog(done)
++    local tool = self.radio_log_tool
++    if not exists(tool) then
++        logger.warn("Kobo Wi-Fi: no radio log before the restart:", tool, "is missing")
++        done()
++        return
++    end
++    local finished, fallback = false, nil
++    local function finish()
++        if not finished then
++            finished = true
++            UIManager:unschedule(fallback)
++            done()
++        end
++    end
++    fallback = function()
++        logger.warn("Kobo Wi-Fi: the radio log before the restart did not end; going on")
++        finish()
++    end
++    if not self:start("radiolog", 6, function()
++        return os.execute("/bin/sh '" .. tool .. "' radio-log >/dev/null 2>&1") == 0
++    end, function(_, ok)
++        if ok then
++            logger.info("Kobo Wi-Fi: saved a radio log before the restart")
++        else
++            logger.warn("Kobo Wi-Fi: the radio log before the restart failed or timed out")
++        end
++        finish()
++    end) then
++        finish()
++        return
++    end
++    UIManager:scheduleIn(9, fallback)
++end
++
+ function QuietWifi:cancel()
+     self.generation = self.generation + 1
+-    for _, kind in ipairs{ "connection", "dns", "cleanup" } do
++    for _, kind in ipairs{ "connection", "dns", "cleanup", "radiolog" } do
+         local job = self[kind]
+         if job then
+             UIManager:unschedule(job.poll)
+@@ -87,6 +332,7 @@
+     end
+     self.confirmed_online = nil
+     self.manual_callbacks = nil
++    self:dropRestart()
+ end
+ 
+ function QuietWifi:start(kind, seconds, work, complete)
+@@ -198,6 +444,7 @@
+ function QuietWifi:finishManualConnection()
+     local job = self.manual_callbacks
+     self.manual_callbacks = nil
++    self:wifiWorks()
+     if job then
+         self:runCallbacks(job.callbacks, self.generation)
+     end
+@@ -215,7 +462,8 @@
+ 
+ -- opts (all optional): keep_choice = don't save Wi-Fi as on when it connects;
+ -- silent = no restart notice; timeout = seconds for a new attempt (65);
+--- on_failure = called when this attempt ends without a connection.
++-- on_failure = called when this attempt ends without a connection; startup = the
++-- restore when Fern opens, which may restart the Kobo for a wedged radio.
+ function QuietWifi:request(callback, opts)
+     opts = opts or {}
+     local network = self.manager
+@@ -228,7 +476,7 @@
+     end
+     if not network.pending_connection and self:radioFault() then
+         -- Background attempts can't fix it; an explicit Wi-Fi toggle still retries.
+-        if not opts.silent then
++        if not opts.silent and not (opts.startup and self:startupRestart(3)) then
+             self:noticeRadioFault()
+         end
+         return false
+@@ -253,7 +501,8 @@
+         if not current then
+             network.lease_ssid = nil
+             logger.info("Kobo Wi-Fi: background connection did not complete")
+-            if job.loud then
++            -- The startup bring-up itself found the radio wedged (first power-on failed).
++            if job.loud and not (job.startup and self:radioFault() and self:startupRestart(0)) then
+                 self:noticeRadioFault()
+             end
+             for _, failed in ipairs(job.failures) do
+@@ -277,6 +526,7 @@
+             G_reader_settings:makeTrue("wifi_was_on")
+         end
+         UIManager:broadcastEvent(Event:new("NetworkConnected"))
++        self:wifiWorks()
+         self:runCallbacks(callbacks, generation)
+     end) then
+         return false
+@@ -284,15 +534,17 @@
+     network.pending_connection = true
+     job = self.connection
+     job.failures = {}
++    job.startup = opts.startup
+     joinJob(job, callback, opts)
+     UIManager:broadcastEvent(Event:new("NetworkConnecting"))
+     return self.connection ~= nil
+ end
+ 
+-function QuietWifi:restore()
++-- opts.startup: the restore when Fern opens (see request).
++function QuietWifi:restore(opts)
+     local network = self.manager
+     if not network:isConnected() then
+-        self:request()
++        self:request(nil, opts)
+     end
+ end
+ 
+--- a/.adds/koreader/frontend/ui/network/manager.lua
++++ b/.adds/koreader/frontend/ui/network/manager.lua
+@@ -179,6 +179,9 @@
+             trace:close()
+         end
+     end
++    if self.quietWifi then
++        self.quietWifi:opened(self.is_connected)
++    end
+     -- Trigger an initial NetworkConnected event if WiFi was already up when we were launched
+     if self.is_connected then
+         if self.quietWifi then
+@@ -197,7 +200,7 @@
+         if Device:hasWifiRestore() and self.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi") then
+             logger.dbg("NetworkMgr: init will restore Wi-Fi in the background")
+             if self.quietWifi then
+-                self.quietWifi:restore()
++                self.quietWifi:restore({ startup = true })
+             else
+                 self:restoreWifiAsync()
+                 self:scheduleConnectivityCheck()
