@@ -11,6 +11,7 @@
 | Original narration, PulseAudio and playback timing | [Audio and Bluetooth](audio-bluetooth.md) |
 | Storyteller catalog, book delivery and reading position | [Library sync](library-sync.md) |
 | Whole narration cues, natural paragraphs and renderer experiments | [Sentence pagination](sentence-pagination.md) |
+| Known bugs from the December 2026 bug hunt, ranked, with evidence and suggested fixes | [Bug hunt findings](bug-hunt/README.md) |
 | Reading controls, font, spacing and narration focus | [Reading display](display.md) |
 | Firmware, NickelMenu, Fern exit and sleep | [Firmware and launcher](firmware-launcher.md) |
 | Fern Home tab: tap opens Fern, long press opens NickelMenu | [NickelMenu fork](nickelmenu-fork.md) |
