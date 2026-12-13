@@ -1702,6 +1702,13 @@ function Panel:updateItems(target_page, target_item_id)
             covers = part.widget.item ~= nil and part.widget.item.kobo_card ~= nil and covers
         end
     end
+    -- Clear the previous page's ghosting once on entry through any About link.
+    local opening_about = self.item_table.kobo_about and not self.showing_about
+    self.showing_about = self.item_table.kobo_about
+    if opening_about then
+        UIManager:setDirty("all", "full")
+        return
+    end
     -- Cover art refreshes dithered.
     UIManager:setDirty(panel_h < old.h and "all" or self.show_parent, function()
         return fresh and "flashui" or "ui", region, covers or nil

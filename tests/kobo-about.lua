@@ -238,6 +238,17 @@ do
     panel._button_press = nil
 end
 
+local function fullRefreshes()
+    local count = 0
+    for _, request in ipairs(UI.dirty) do
+        if request.mode == "full" then
+            check(request.region == nil and request.widget == "all", "About refreshes the entire display")
+            count = count + 1
+        end
+    end
+    return count
+end
+
 -- ── The pill opens About as a subpage; Back returns ─────────────────────
 do
     local _, panel = newHome()
@@ -248,6 +259,9 @@ do
     panel:handleEvent(Event:new("Gesture", ges("tap", x, y)))
     UI:runTicks()
     check(panel.item_table.kobo_about and #panel.item_table_stack == 1, "a tap on the pill opens About Fern as a subpage")
+    check(fullRefreshes() == 1, "the pill opens About with one full refresh")
+    panel:updateItems()
+    check(fullRefreshes() == 1, "updating About does not flash it again")
     check(panel:pageTitle() == "About Fern", "the page is titled About Fern: " .. tostring(panel:pageTitle()))
     w = widgets(panel)
     check(w.pill == nil, "About Fern has no pill")
@@ -257,6 +271,9 @@ do
     check(not panel.item_table.kobo_about and #panel.item_table_stack == 0 and panel.cur_tab == 1,
         "Back returns to the Library tab")
     check(UI:isWidgetShown(panel.show_parent), "the panel stays open")
+    check(fullRefreshes() == 1, "Back does not flash the screen")
+    panel:openAbout()
+    check(fullRefreshes() == 2, "reopening About refreshes it once again")
     -- From page 2 of a subpage: Back lands on page 2 again, and that page's
     -- own Back still finds its row.
     local _, reader = newReader()
@@ -291,7 +308,9 @@ do
         .. BAR .. " px status bar: " .. tostring(panel.page_num) .. " pages, " .. tostring(panel.perpage) .. " rows")
     check(panel.top + panel.dimen.h <= H, "the taller panel stays on the screen")
     -- The row opens the page and Back returns to the Settings tab.
+    UI.dirty = {}
     panel:onMenuSelect(row)
+    check(fullRefreshes() == 1, "the Settings row opens About with one full refresh")
     check(panel.item_table.kobo_about and panel:pageTitle() == "About Fern", "the row opens About Fern")
     panel:onBack()
     check(#panel.item_table_stack == 0 and panel.cur_tab == 2, "Back returns to Settings")
@@ -319,7 +338,9 @@ do
     check(about ~= nil, "Help & about lists About")
     if about then
         local shown = #UI.shown
+        UI.dirty = {}
         reader:onMenuSelect(about)
+        check(fullRefreshes() == 1, "Help opens About with one full refresh")
         check(reader.item_table.kobo_about, "Help & about › About opens About Fern")
         check(#UI.shown == shown, "no dialog opens")
         reader:onBack()
