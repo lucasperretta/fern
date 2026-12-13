@@ -1800,7 +1800,7 @@ function Panel:onCloseWidget()
     end
 end
 
--- Menu search (More › Help & about) lists and walks the native menu tree, not
+-- Menu search (More › Help) lists and walks the native menu tree, not
 -- the panel's regrouped rows: hand it to the host's stock menu, which opens
 -- itself on the chosen result.
 function Panel:onShowMenuSearch()
@@ -1913,7 +1913,7 @@ function M.build(host, ui, tab_item_table, extras)
                     }, { __index = item })
                 end
             end
-            -- More › Help & about › About opens the About Fern page (the
+            -- More › Help › About opens the About Fern page (the
             -- stock menus keep 2-fern-name.lua's dialog).
             if id == "about" and M.about then
                 return setmetatable({ sub_item_table_func = M.about.page, menu_item_id = "kobo_native:about" },
@@ -2030,11 +2030,14 @@ function M.build(host, ui, tab_item_table, extras)
         local tabs = extras.tabs(nativeRow, group, kind, groupItems)
         if not others then findOthers() end
         if #others > 0 then
-            -- Gallery order: Plugins comes before Help & about.
+            -- Gallery order: Plugins comes before Help.
             local more = tabs[#tabs]
             local at = #more + 1
             for i, row in ipairs(more) do
-                if row.text == _("Help & about") then at = i break end
+                if row.text == _("Help") or row.text == _("Power options") or row.menu_item_id == "kobo_about" then
+                    at = i
+                    break
+                end
             end
             table.insert(more, at, M.groupRow(_("Plugins"), "system", function()
                 local list = {}
@@ -2122,8 +2125,8 @@ M.kit = {
 M.semanticIcon = semanticIcon
 M.findOption = findOption
 
--- About Fern (KoboAbout.lua): the header pill, the Settings rows and the
--- More › Help & about › About page. Without it the panel has none of them.
+-- About Fern (KoboAbout.lua): the header pill, the More rows and the
+-- More › Help › About page. Without it the panel has none of them.
 local about_ok, About = pcall(function() return dofile(directory .. "KoboAbout.lua")(M) end)
 if about_ok and type(About) == "table" then
     M.about = About

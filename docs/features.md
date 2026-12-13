@@ -19,7 +19,7 @@ Tap the status bar at the top of the screen, on Home or in a book. One panel dro
 | | **More** | Settings, Storyteller, reading tools, exit |
 
 - **Exit** is at the bottom of the rail.
-- Tap **Fern** in the panel header or choose **Settings → About Fern** on Home for the version and credits.
+- Tap **Fern** in the panel header or choose **More → About Fern** for the version and credits.
 - The scroll bar at the edge of a popup or sheet shows how much more you can scroll.
 - The panel closes when you tap outside it or tap ✕.
 - Every KOReader setting has a place in the panel. Nothing was removed. A setting that Fern does not know, for example from a plugin you add, appears under **More**.

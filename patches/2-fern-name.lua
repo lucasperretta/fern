@@ -1,17 +1,13 @@
 --[[
 Shows the Fern name inside the app.
 
-Fern is a fork of KOReader: the file browser title and the About dialog carry
-the Fern name, and About keeps KOReader's credit, version, license notice and
-address. Only what the reader sees changes: paths, settings files and module
-names stay KOReader's.
+About keeps the upstream credit and license. Paths, settings and module
+names stay unchanged.
 ]]
-local BD = require("ui/bidi")
 local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local has_sorter, MenuSorter = pcall(require, "ui/menusorter")
-local Version = require("version")
 local _ = require("gettext")
 local T = require("ffi/util").template
 local Screen = Device.screen
@@ -20,12 +16,24 @@ local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 
 local M = { name = "Fern", logo = patch_dir .. "kobo-menu-icons/fern.svg" }
 
+-- Keep the stock startup and history callers compatible without loading the
+-- guide generator. Never read or write its setting or touch existing files.
+-- An empty path cannot match a real book or a missing last-file setting.
+package.loaded["ui/quickstart"] = {
+    isShown = function() return true end,
+    quickstart_filename = "",
+}
+
 -- The stock file browser title ("KOReader").
 require("apps/filemanager/filemanager").title = M.name
 
 function M.aboutText()
-    return T(_("%1\n\nA reading app for Kobo e-readers.\n\nBased on KOReader %2.\n\nLicensed under Affero GPL v3. All dependencies are free software.\n\nhttp://koreader.rocks"),
-        M.name, BD.ltr(Version:getCurrentRevision()))
+    return table.concat({
+        M.name,
+        _("A reading app for Kobo e-readers."),
+        _("Based on KOReader"),
+        _("Licensed under Affero GPL v3. All dependencies are free software."),
+    }, "\n\n")
 end
 
 -- The frond (docs/brand), drawn where the stock dialog shows KOReader's icon.
@@ -65,12 +73,16 @@ function M.patchMenu(Menu)
     end
 end
 
--- The stock updater would replace Fern. Remove its registration before the
--- native and Fern menus both project their rows.
+-- Neither the upstream updater nor its version row belongs in Fern.
+-- Remove both before the native and Fern menus project their rows.
 if has_sorter and type(MenuSorter.mergeAndSort) == "function" then
     local mergeAndSort = MenuSorter.mergeAndSort
     function MenuSorter:mergeAndSort(prefix, items, order)
-        if prefix == "reader" or prefix == "filemanager" then items.ota_update = nil end
+        if prefix == "reader" or prefix == "filemanager" then
+            items.ota_update = nil
+            items.version = nil
+            items.quickstart_guide = nil
+        end
         return mergeAndSort(self, prefix, items, order)
     end
 end

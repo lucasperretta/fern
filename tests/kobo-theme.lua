@@ -1006,7 +1006,17 @@ end
 local HomeMenu, ReaderMenu = menuClass(), menuClass()
 mods["apps/filemanager/filemanagermenu"], mods["apps/reader/modules/readermenu"] = HomeMenu, ReaderMenu
 DGENERIC_ICON_SIZE = 40
+mods["ui/menusorter"] = { mergeAndSort = function(_, _, items) return items end }
 local Fern = dofile(patches .. "2-fern-name.lua")
+for _, prefix in ipairs{ "reader", "filemanager", "other" } do
+    local items = mods["ui/menusorter"]:mergeAndSort(prefix, { ota_update = {}, version = {}, quickstart_guide = {}, report_bug = {}, about = {} })
+    check((items.quickstart_guide ~= nil) == (prefix == "other"), prefix .. ": no guide in the menu or search")
+    check((items.version ~= nil) == (prefix == "other"), prefix .. ": hide only the upstream version row")
+    check((items.ota_update ~= nil) == (prefix == "other"), prefix .. ": keep the upstream updater hidden")
+    check(items.about and items.report_bug, prefix .. ": retain About and Report a bug")
+end
+local guide = require("ui/quickstart")
+check(guide:isShown() and not guide.getQuickStart and guide.quickstart_filename == "", "no guide access on startup or upgrade")
 eq(FileManager.title, "Fern", "file browser title")
 for label, Menu in pairs({ Home = HomeMenu, reader = ReaderMenu }) do
     local menu = setmetatable({}, { __index = Menu })
@@ -1018,10 +1028,10 @@ for label, Menu in pairs({ Home = HomeMenu, reader = ReaderMenu }) do
     eq(#shown, 1, label .. ": About opens one dialog")
     local text = shown[1].text
     check(text:match("^Fern\n"), label .. ": About is titled Fern")
-    check(text:find("Based on KOReader v2026.07.1.", 1, true), label .. ": About credits KOReader with its version")
+    check(text:find("\nBased on KOReader\n", 1, true), label .. ": About credits the upstream project")
     check(text:find("Licensed under Affero GPL v3. All dependencies are free software.", 1, true),
         label .. ": About keeps the AGPL notice")
-    check(text:find("http://koreader.rocks", 1, true), label .. ": About keeps KOReader's address")
+    check(not text:find("2026", 1, true) and select(2, text:lower():gsub("koreader", "")) == 1, label .. ": one unversioned credit")
     check(shown[1].image and shown[1].image.file == patches .. "kobo-menu-icons/fern.svg" and shown[1].alpha == true,
         label .. ": About shows the frond")
     eq(shown[1].image_width, 240, label .. ": the frond is twice the stock icon size")

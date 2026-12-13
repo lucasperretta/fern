@@ -9,7 +9,7 @@ and "Not affiliated with Fern" (final install, 2026-12-11).
 Usage: luajit tests/kobo-about-brand.lua <repo root> <stock koreader root> <empty temp dir>
 
 Runs every tests/kobo-about.lua check with the renaming in place, then checks
-the four KOReader lines on the page and that the renaming still works elsewhere.
+the single KOReader credit on the page and that the renaming still works elsewhere.
 ]]
 local root = assert(arg[1], "repo root")
 
@@ -35,20 +35,16 @@ dofile(root .. "/tests/kobo-about.lua")
 
 check(Brand and page, "the About page was drawn with the renaming installed")
 page = page or ""
-for _, line in ipairs{
-    "Based on KOReader v2026.07.1",
-    "KOReader\nThe KOReader contributors\nAGPL-3.0",
-    "Fern is free software under the GNU AGPL v3, like KOReader.",
-    "Not affiliated with KOReader, Kobo or Rakuten.",
-} do
-    check(page:find(line, 1, true), "About reads: " .. line:gsub("\n", " · "))
-end
+check(page:find("\nBased on KOReader\n", 1, true), "the credit survives renaming without a version")
+check(Brand and Brand.keep == package.loaded.fern_brand_keep and Brand.keep["Based on KOReader"],
+    "the exact credit uses the shared exemption")
 for _, wrong in ipairs{ "Based on Fern", "The Fern contributors", "like Fern", "Not affiliated with Fern" } do
     check(not page:find(wrong, 1, true), "About does not read: " .. wrong)
 end
 
 -- The rest of the renaming still works.
 if gettext then
+    check(gettext("Based on KOReader version %1") == "Based on Fern version %1", "the exemption is exact")
     check(gettext("Restart KOReader") == "Restart Fern", "stock strings still read Fern")
     check(gettext("KOReader memory usage (%1)") == "Fern memory usage (%1)", "stock strings still read Fern")
     check(gettext("About Fern") == "About Fern", "the page title")

@@ -22,7 +22,7 @@ Each release has a section headed with its version and date. How to release: [do
 
 - The book card shows the title, author, cover and your reading progress while the book opens. Other long waits in the reader use a slim bar at the top edge.
 - Updated reading, folder and dialog screens bring common actions closer to where you tapped. Undo can recover a deleted highlight, note or bookmark.
-- Tap **Fern** in the panel header or open **About Fern** in Settings to see the Fern version, the KOReader base and project credits.
+- Tap **Fern** in the panel header or open **About Fern** in More to see the Fern version, the KOReader base and project credits.
 
 ### 🎧 Bluetooth
 

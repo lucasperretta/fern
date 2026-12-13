@@ -20,7 +20,7 @@ if not theme_ok then
     require("logger").warn("Kobo menu panel: Theme & colors unavailable:", ThemeMenu)
     ThemeMenu = nil
 end
--- About Fern (last in Settings), loaded by the panel; absent without KoboAbout.lua.
+-- About Fern (after Power options in More), loaded by the panel; absent without KoboAbout.lua.
 local About = Kobo.about
 
 local function modified(path)
@@ -1314,8 +1314,8 @@ local function homeTabs(ui)
                 native("bookmark_browser", _("Browse annotations"), "mark"),
                 native("statistics", _("Reading statistics"), "stats"),
             }),
-            -- The gallery's ten rows, Theme & colors (after Screen) and About
-            -- Fern (last), in order, on one page. The native Document and Device menus open from the
+            -- The gallery's ten rows and Theme & colors (after Screen), in order,
+            -- on one page. The native Document and Device menus open from the
             -- matching rows.
             Kobo.tab("settings", _("Settings"), "setting", _("Settings"), {
                 group(_("Library"), "Settings › Library", "library"),
@@ -1331,37 +1331,30 @@ local function homeTabs(ui)
                 withExtras(_("Device"), "Settings › Device", "system", items,
                     { native("device", _("More device settings"), "setting") }),
                 group(_("Lookup & search"), "Settings › Lookup & search", "search"),
-                About and About.row() or nil,
             }),
             Kobo.tab("more", _("More"), "ellipsis", _("More options"), {
                 -- Gallery order and glyphs.
                 group(_("Reading tools"), "More › Reading tools", "book"),
                 group(_("Libraries & services"), "More › Libraries & services", "layers"),
                 group(_("Maintenance"), "More › Maintenance", "tools"),
-                group(_("Help & about"), "More › Help & about", "info"),
+                group(_("Help"), "More › Help", "info"),
                 group(_("Power options"), "More › Power options", "power"),
+                About and About.row() or nil,
             }),
         }
-        -- Ten gallery rows fit the panel. Eleven (Theme & colors or About Fern)
-        -- need 7 design px more; twelve (both) need 48 under the 117 px Home
-        -- status bar on the Libra Colour, so 52 keeps a few px to spare.
-        local extra = (ThemeMenu and 1 or 0) + (About and 1 or 0)
-        if extra > 0 then tabs[2].kobo_stretch = extra == 2 and 52 or 7 end
+        -- Eleven rows with Theme & colors: 7 design px more keep them on one page.
+        if ThemeMenu then tabs[2].kobo_stretch = 7 end
         return tabs
     end
 end
 
--- More › Settings in a book: the plan's rows with Theme & colors after Screen,
--- and About Fern last.
+-- More › Settings in a book: the plan's rows with Theme & colors after Screen.
 local function settingsRow(native, group, items)
-    if not (ThemeMenu or About) or #items("More › Settings") == 0 then
+    if not ThemeMenu or #items("More › Settings") == 0 then
         return group(_("Settings"), "More › Settings", "setting")
     end
     local row = Kobo.groupRow(_("Settings"), "setting", function()
-        local rows = items("More › Settings")
-        if ThemeMenu then rows = ThemeMenu.insert(rows, ThemeMenu.row(native), _("Screen")) end
-        if About then rows[#rows + 1] = About.row() end
-        return rows
+        return ThemeMenu.insert(items("More › Settings"), ThemeMenu.row(native), _("Screen"))
     end)
     row.kobo_destination = "More › Settings"
     return row
@@ -1428,7 +1421,6 @@ local function readerTabs(ui, get_panel)
             }),
             Kobo.tab("text", _("Text"), "type", _("Text & layout"), textRows(ui, native, group, kind, items)),
             Kobo.tab("audio", _("Audio"), "headphones", _("Audiobook"), audio),
-            -- Gallery order: the listed groups first, Storyteller after them.
             Kobo.tab("more", _("More"), "ellipsis", _("More options"), {
                 settingsRow(native, group, items),
                 group(_("Library"), "More › Library", "library"),
@@ -1436,8 +1428,9 @@ local function readerTabs(ui, get_panel)
                 group(_("Reading tools"), "More › Reading tools", "book"),
                 group(_("Libraries & services"), "More › Libraries & services", "layers"),
                 group(_("Maintenance"), "More › Maintenance", "tools"),
-                group(_("Help & about"), "More › Help & about", "info"),
+                group(_("Help"), "More › Help", "info"),
                 group(_("Power options"), "More › Power options", "power"),
+                About and About.row() or nil,
                 group(_("Storyteller"), "More › Storyteller", "account"),
             }),
         }

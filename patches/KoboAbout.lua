@@ -4,33 +4,26 @@ credits (approved 2026-12-12; design docs/menu-redesign/about.md).
 
 The page is a panel subpage like any other: Back returns to where it was
 opened. It opens from the Fern pill in the panel header (KoboMenuPanel.lua),
-from the last row of Settings at Home and of More › Settings in a book
-(kobo-menu-screens.lua), and from More › Help & about › About.
+from the row under Power options in More at Home and in a book
+(kobo-menu-screens.lua), and from More › Help › About.
 
 Version: the release package carries the version it was built as in
 patches/fern-version.txt (written by release/build-release.py from its
 --version). A tree without that file, a development copy, says so instead of
-showing a number. The KOReader base is Version:getCurrentRevision(), as the
-stock About dialog shows it.
+showing a number. The KOReader credit is unversioned.
 
 Shared by KoboMenuPanel.lua: `dofile(...)(Kobo)` returns the module. Without
 this file the panel has no pill and no About Fern row, and About keeps the
 stock dialog.
 ]]
-local BD = require("ui/bidi")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local _ = require("gettext")
 
--- Lines that name KOReader itself (its credit, the base release, the license and
--- affiliation notes) keep that name: 1-fern-brand-text.lua renames KOReader to
--- Fern in every other translated string and skips msgids in this shared table.
+-- Keep only the credit intact when 1-fern-brand-text.lua renames translated text.
 local keep_name = package.loaded.fern_brand_keep or {}
 package.loaded.fern_brand_keep = keep_name
-local function upstream(msgid)
-    keep_name[msgid] = true
-    return _(msgid)
-end
+keep_name["Based on KOReader"] = true
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 
@@ -65,16 +58,9 @@ function M.version()
     end
 end
 
--- The KOReader release Fern runs on ("v2026.07.1"), or nil.
-function M.base()
-    local ok, revision = pcall(function() return require("version"):getCurrentRevision() end)
-    if ok and type(revision) == "string" and revision ~= "" then return revision end
-end
-
 -- Contributors: upstream projects as they credit themselves in their license
 -- or README files (release/public/NOTICE).
 M.CREDITS = {
-    { "KOReader", upstream("The KOReader contributors"), "AGPL-3.0" },
     { "CREngine", _("Vadim Lopatin and contributors"), "GPL-2.0" },
     { "Audiobook Read-Along", "stradichenko", "AGPL-3.0" },
     { "Storyteller Sync", "Sergey Chernyaev", "MIT" },
@@ -82,13 +68,13 @@ M.CREDITS = {
     { "Storyteller", _("Read-along platform Fern works with"), _("no code") },
 }
 M.FINE_PRINT = _("Icons and fonts: Lucide (ISC), Material Icons (Apache-2.0), Noto (OFL-1.1).") .. "\n"
-    .. upstream("Fern is free software under the GNU AGPL v3, like KOReader. Each part keeps its own license.")
+    .. _("Fern is free software under the GNU AGPL v3. Each part keeps its own license.")
 -- The AI tools that helped build Fern, with every model used.
 M.MODELS = {
     { "CLAUDE", "Anthropic", "Opus 5.5 · Fable 5.2 · Sonnet 5.5 · Haiku 5.5" },
     { "CODEX", "OpenAI", "GPT-6.2 Sol · GPT-6.2 and 6.3 Astra · GPT-6.1 Terra" },
 }
-M.FOOTER = upstream("Not affiliated with KOReader, Kobo or Rakuten.")
+M.FOOTER = _("Not affiliated with Kobo or Rakuten.")
 
 -- ── Drawing ─────────────────────────────────────────────────────────────
 -- Measurements are the approved mockup's, in design px (outputs: about-mockup.html).
@@ -167,7 +153,6 @@ local function hero(self, width)
     local version = M.version()
     local text_x = pad + tile + u(14)
     local text_w = width - text_x - pad
-    local base = M.base()
     local column = ut(34) + ut(21) + ut(21)
     local h = max(u(90), column + 2 * u(7))
     self.shapes[#self.shapes + 1] = { kind = "card", x = 0, y = top, w = width, h = h, r = u(6), border = max(1, u(1)) }
@@ -179,9 +164,7 @@ local function hero(self, width)
     local y = top + floor((h - column) / 2)
     y = y + self:line(self:text("Fern", 30, glyph, { serif = true }), text_x, y, 34,
         self:text(version and (_("Version") .. " " .. version) or _("Development build"), 14, p.muted), u(8))
-    local based_on = upstream("Based on KOReader")
-    y = y + self:line(self:text(base and (based_on .. " " .. BD.ltr(base)) or based_on,
-        13, p.muted, { max_width = text_w }), text_x, y, 21)
+    y = y + self:line(self:text(_("Based on KOReader"), 13, p.muted, { max_width = text_w }), text_x, y, 21)
     local link = u(14)
     self:place(icon("link", link, "green"), text_x, y + floor((ut(21) - link) / 2))
     self:line(self:text(M.REPOSITORY, 13, p.ink, { max_width = text_w - u(19) }), text_x + u(19), y, 21)

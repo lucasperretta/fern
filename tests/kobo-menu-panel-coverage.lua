@@ -270,11 +270,11 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         check(screens.Library == "Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics"
             or screens.Library == "open_last_document · Recently opened · Collections & favorites · Browse annotations · Reading statistics",
             "home Library: " .. tostring(screens.Library))
-        -- The gallery's ten Settings rows, Theme & colors and About Fern; native
+        -- The gallery's ten Settings rows and Theme & colors; native
         -- Document and Device menus sit inside their rows.
-        check(screens.Settings == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search · About Fern",
+        check(screens.Settings == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search",
             "home Settings: " .. screens.Settings)
-        check(screens.More:match("^Reading tools · Libraries & services · Maintenance · Plugins · Help & about · Power options$"),
+        check(screens.More:match("^Reading tools · Libraries & services · Maintenance · Plugins · Help · Power options · About Fern$"),
             "home More: " .. screens.More)
     else
         check(screens.Book == "Chapters · Bookmarks & highlights · Bookmark this page · Find in book · Go to page · Navigation tools · Book details",
@@ -298,16 +298,14 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         check(screens.Audio == (kind == "kopt" and "(note) · Headphones · Narration settings"
             or "Speed · Sleep timer · Chapters · Headphones · Narration settings"),
             label .. " Audio: " .. screens.Audio)
-        -- Gallery order: Plugins before Help & about, Storyteller after the listed groups.
-        check(screens.More == "Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins · Help & about · Power options · Storyteller",
+        check(screens.More == "Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins · Help · Power options · About Fern · Storyteller",
             label .. " More: " .. screens.More)
-        -- More › Settings: the plan's destinations with Theme & colors after Screen
-        -- and About Fern last.
+        -- More › Settings: the plan's destinations with Theme & colors after Screen.
         -- The native Document and Device menus have every child placed, so they
         -- add no rows of their own (no "Document preferences", one "Device").
         local settings = case.tabs[4][1]
         local settings_rows = settings and settings.sub_item_table_func and firstRows(settings.sub_item_table_func()) or ""
-        check(settings_rows == "Connections · Controls · Device · Documents · Language, time & units · Library · Lookup & search · Reading navigation · Screen · Theme & colors · Selection & highlights · Sleep & power · Status bar · About Fern",
+        check(settings_rows == "Connections · Controls · Device · Documents · Language, time & units · Library · Lookup & search · Reading navigation · Screen · Theme & colors · Selection & highlights · Sleep & power · Status bar",
             label .. " More › Settings: " .. settings_rows)
         if kind == "cre" then
             check(screens.Text == "Font · Size · Line spacing · Margins · More text options", "cre Text: " .. screens.Text)
@@ -357,6 +355,18 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
             check(radio.choices[2].checked_func() == true, label .. ": radio " .. radio.name .. " shows the new choice")
         end
     end
+end
+
+-- Even when Help is absent, an unfamiliar plugin must not displace the last rows.
+do
+    local tree = { {
+        { id = "kobo_unknown", text = "Unfamiliar plugin action", callback = function() end },
+        { id = "poweroff", text = "Poweroff", callback = function() end },
+    } }
+    local ui = {}
+    local tabs = Kobo.build("home", ui, tree, { tabs = Screens.home(ui) })
+    local more = firstRows(tabs[3])
+    check(more == "Plugins · Power options · About Fern", "More without Help: " .. more)
 end
 
 -- Rows that bind ReaderConfig options are format specific.

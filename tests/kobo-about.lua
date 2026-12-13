@@ -1,6 +1,6 @@
 -- run-host: {repo} {stock} {tmp}
 --[[
-About Fern (patches/KoboAbout.lua): the header pill, the Settings rows, the
+About Fern (patches/KoboAbout.lua): the header pill, the More rows, the
 navigation and the version source, with the stock FileManagerMenu, ReaderMenu
 and TouchMenu.
 
@@ -12,11 +12,11 @@ next to KoboAbout.lua as the release package puts it, without touching the repo.
 Covers: the pill on every tab at Home and in a book, the frond alone for a title
 that would not fit beside the full pill, none on About itself; its target beside
 ×; the pressed look; the pill opens About as a subpage and Back returns to the
-page it covered; the About Fern row last in Home Settings (twelve rows on one
-page under the real status bar height) and last in a book's More › Settings
-(page 2); More › Help & about › About opens the page; the version from
-fern-version.txt (none in a development tree), the KOReader base from
-Version:getCurrentRevision(); the credits; and the panel without KoboAbout.lua.
+page it covered; Home Settings fits eleven rows under the real status bar;
+About Fern follows Power options in both More tabs; More › Help › About
+opens the page; the version from fern-version.txt (none in a development
+tree), the unversioned KOReader credit; the other credits; and the panel
+without KoboAbout.lua.
 ]]
 local root, stock, tmp = assert(arg[1], "repo root"), assert(arg[2], "stock koreader root"), assert(arg[3], "temp dir")
 os.execute(("cp -R '%s/patches' '%s/patches' && cp -R '%s/settings' '%s/settings'"):format(root, tmp, root, tmp))
@@ -48,7 +48,7 @@ do
     end
 end
 
--- KOReader's own revision, as the stock About dialog reads it.
+-- Give the page a real revision so a leaked upstream version is visible to the test.
 package.loaded.version = { getCurrentRevision = function() return "v2026.07.1" end }
 
 for _, name in ipairs{ "apps/cloudstorage/cloudstorage", "apps/filemanager/filemanagersetdefaults",
@@ -107,12 +107,12 @@ local function newHome()
     return fm, fm._kobo_panel
 end
 
-local function newReader()
+local function newReader(extra, skip)
     UI:reset()
     local doc = env.document("cre")
     local reader = ReaderUI:new{ document = doc.document, keyselection = { stopHighlightIndicator = function() end } }
     reader.menu = ReaderMenu:new{ ui = reader }
-    reader.menu.tab_item_table = env.tree("reader", {})
+    reader.menu.tab_item_table = env.tree("reader", skip, extra)
     reader.menu:initGesListener()
     reader.config = ReaderConfig:new{ ui = reader, document = doc.document, configurable = doc.document.configurable }
     reader[1], reader[2] = reader.menu, reader.config
@@ -154,7 +154,11 @@ local function pageTexts(panel)
             if widget.build and part.widget.text then texts[#texts + 1] = part.widget.text end
         end
     end
-    return table.concat(texts, "\n")
+    local page = table.concat(texts, "\n")
+    local _, mentions = page:lower():gsub("koreader", "")
+    check(mentions == 1 and page:find("\nBased on KOReader\n", 1, true), "only the short KOReader credit appears")
+    check(not page:find("2026.07.1", 1, true), "the upstream revision is absent")
+    return page
 end
 
 -- ── The pill on every tab, at Home and in a book ────────────────────────
@@ -341,52 +345,63 @@ do
     panel:switchMenuTab(2)
     local list = labels(panel.item_table)
     check(list == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · "
-        .. "Language, time & units · Device · Lookup & search · About Fern", "Home Settings: " .. list)
-    local row = panel.item_table[#panel.item_table]
-    check(row.kobo_icon == "fern" and row.sub_item_table_func and row.menu_item_id == "kobo_about",
-        "the About Fern row has the frond and opens a page")
-    check(panel.tab_item_table[2].kobo_stretch == 52, "Home Settings asks for 52 design px more")
-    check(panel.page_num == 1 and panel.perpage == 12, "all twelve Settings rows are on one page under a "
+        .. "Language, time & units · Device · Lookup & search", "Home Settings: " .. list)
+    check(panel.tab_item_table[2].kobo_stretch == 7, "Home Settings asks for 7 design px more")
+    check(panel.page_num == 1 and panel.perpage == 11, "all eleven Settings rows are on one page under a "
         .. BAR .. " px status bar: " .. tostring(panel.page_num) .. " pages, " .. tostring(panel.perpage) .. " rows")
-    check(panel.top + panel.dimen.h <= H, "the taller panel stays on the screen")
-    -- The row opens the page and Back returns to the Settings tab.
-    UI.dirty = {}
-    panel:onMenuSelect(row)
-    check(fullRefreshes() == 1, "the Settings row opens About with one full refresh")
-    check(panel.item_table.kobo_about and panel:pageTitle() == "About Fern", "the row opens About Fern")
-    panel:onBack()
-    check(#panel.item_table_stack == 0 and panel.cur_tab == 2, "Back returns to Settings")
+    check(panel.top + panel.dimen.h <= H, "Settings stays on the screen")
 
-    local _, reader = newReader()
-    reader:switchMenuTab(4)
+    local function checkMore(menu, tab, story)
+        menu:switchMenuTab(tab)
+        local rows = labels(menu.item_table)
+        local ending = " · Power options · About Fern" .. (story and " · Storyteller" or "")
+        check(rows:sub(-#ending) == ending, "More row order: " .. rows)
+        check(not menu.tab_item_table[tab].kobo_stretch, "More never stretches")
+        -- Storyteller can fit on this page in the host fixture. The render checks the real page break.
+        local row = byText(menu.item_table, "About Fern")
+        check(row.kobo_icon == "fern" and row.sub_item_table_func and row.menu_item_id == "kobo_about",
+            "the About Fern row has the frond and opens a page")
+        UI.dirty = {}
+        menu:onMenuSelect(row)
+        check(fullRefreshes() == 1, "More opens About with one full refresh")
+        check(menu.item_table.kobo_about and menu:pageTitle() == "About Fern", "the row opens About Fern")
+        menu:onBack()
+        check(fullRefreshes() == 2, "Back from About refreshes More once")
+        check(#menu.item_table_stack == 0 and menu.cur_tab == tab and menu.page == 1,
+            "Back returns to the same page of More")
+    end
+    checkMore(panel, 3)
+    check(panel.page_num == 1, "Home More fits on one page")
+
+    local _, withoutStory = newReader(nil, { storyteller_sync = true })
+    checkMore(withoutStory, 4)
+    check(withoutStory.page_num == 1, "book More fits on one page without Storyteller")
+    local _, reader = newReader({ extra_plugin = { text = "Extra plugin" } })
+    checkMore(reader, 4, true)
     reader:onMenuSelect(byText(reader.item_table, "Settings"))
     local rows = labels(reader.item_table)
-    check(rows:match(" · Status bar · About Fern$"), "a book's More › Settings ends with About Fern: " .. rows)
-    reader:onGotoPage(2)
-    local last
-    for _, widget in ipairs(reader.widgets) do
-        if widget.item and widget.item.menu_item_id == "kobo_about" then last = widget end
-    end
-    check(last ~= nil and reader.page == 2, "About Fern is on page 2 of More › Settings")
+    check(rows:match(" · Status bar$") and not byText(reader.item_table, "About Fern"),
+        "a book's More › Settings ends with Status bar and has no About Fern: " .. rows)
 
-    -- More › Help & about › About opens the same page, not the stock dialog.
+    -- More › Help › About opens the same page, not the stock dialog.
     reader:onBack()
     reader:switchMenuTab(4)
-    reader:onMenuSelect(byText(reader.item_table, "Help & about"))
+    reader:onMenuSelect(byText(reader.item_table, "Help"))
     local about
     for _, item in ipairs(reader.item_table) do
         if env.native(item) and env.native(item).id == "about" then about = item end
     end
-    check(about ~= nil, "Help & about lists About")
+    check(about ~= nil, "Help lists About")
     if about then
         local shown = #UI.shown
         UI.dirty = {}
         reader:onMenuSelect(about)
         check(fullRefreshes() == 1, "Help opens About with one full refresh")
-        check(reader.item_table.kobo_about, "Help & about › About opens About Fern")
+        check(reader.item_table.kobo_about, "Help › About opens About Fern")
         check(#UI.shown == shown, "no dialog opens")
         reader:onBack()
-        check(reader:pageTitle() == "Help & about", "Back returns to Help & about")
+        check(reader:pageTitle() == "Help", "Back returns to Help")
+        check(fullRefreshes() == 2, "Back from About refreshes Help once")
     end
 end
 
@@ -404,7 +419,7 @@ do
     check(texts:find("Development build", 1, true), "without fern-version.txt the page says Development build")
     check(not texts:find("Version ", 1, true), "without fern-version.txt no version is shown")
     panel:onBack()
-    panel:switchMenuTab(2)
+    panel:switchMenuTab(3)
     local row = panel.item_table[#panel.item_table]
     check(row.mandatory_func() == nil, "without fern-version.txt the row shows no value")
 
@@ -417,7 +432,6 @@ do
     texts = pageTexts(panel)
     if KOBO_ABOUT_PAGE_TEXTS then KOBO_ABOUT_PAGE_TEXTS(texts) end
     check(texts:find("Fern\nVersion 0.2\n", 1, true), "the card reads Fern, Version 0.2")
-    check(texts:find("Based on KOReader v2026.07.1", 1, true), "the base comes from Version:getCurrentRevision()")
     stamp = io.open(tmp .. "/patches/fern-version.txt", "w")
     stamp:write("0.2.1\n")
     stamp:close()
@@ -440,7 +454,6 @@ do
     check(texts:find("CONTRIBUTORS\n" .. handle .. "\nCreator and maintainer\nBuilt on open source:\n", 1, true),
         "Contributors starts with the maintainer's GitHub username")
     for _, credit in ipairs{
-        "KOReader\nThe KOReader contributors\nAGPL-3.0",
         "CREngine\nVadim Lopatin and contributors\nGPL-2.0",
         "Audiobook Read-Along\nstradichenko\nAGPL-3.0",
         "Storyteller Sync\nSergey Chernyaev\nMIT",
@@ -450,14 +463,14 @@ do
         check(texts:find(credit, 1, true), "credit: " .. credit:gsub("\n", " · "))
     end
     check(texts:find("Icons and fonts: Lucide (ISC), Material Icons (Apache-2.0), Noto (OFL-1.1).\n"
-        .. "Fern is free software under the GNU AGPL v3, like KOReader. Each part keeps its own license.", 1, true),
+        .. "Fern is free software under the GNU AGPL v3. Each part keeps its own license.", 1, true),
         "the licenses note")
     check(texts:find("CLAUDE\nAnthropic\nOpus 5.5 · Fable 5.2 · Sonnet 5.5 · Haiku 5.5\nCODEX\n", 1, true),
         "the Claude card: name and models only")
     check(texts:find("CODEX\nOpenAI\nGPT-6.2 Sol · GPT-6.2 and 6.3 Astra · GPT-6.1 Terra\nNot affiliated", 1, true),
         "the Codex card: name and models only")
     check(not texts:find("Helped ", 1, true), "no line says what each provider did")
-    check(texts:sub(-#"Not affiliated with KOReader, Kobo or Rakuten.") == "Not affiliated with KOReader, Kobo or Rakuten.",
+    check(texts:sub(-#"Not affiliated with Kobo or Rakuten.") == "Not affiliated with Kobo or Rakuten.",
         "the page ends with the affiliation note")
     -- Nothing private: only the username, never a name with a space after it.
     check(not texts:find(handle .. " ", 1, true) or texts:find(handle .. "\n", 1, true), "the maintainer appears by username only")
@@ -487,7 +500,8 @@ do
     check(panel.tab_item_table[2].kobo_stretch == 7, "eleven rows keep the 7 px stretch")
     check(widgets(panel).pill == nil, "no pill")
     panel:switchMenuTab(3)
-    panel:onMenuSelect(byText(panel.item_table, "Help & about"))
+    check(not byText(panel.item_table, "About Fern"), "no About Fern row in More")
+    panel:onMenuSelect(byText(panel.item_table, "Help"))
     local about
     for _, item in ipairs(panel.item_table) do
         if env.native(item) and env.native(item).id == "about" then about = item end

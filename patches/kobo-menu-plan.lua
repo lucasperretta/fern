@@ -5,7 +5,7 @@ return {
         order = {
             "Library",
             "Library › Collections & favorites",
-            "More › Help & about",
+            "More › Help",
             "More › Libraries & services",
             "More › Maintenance",
             "More › Power options",
@@ -34,12 +34,10 @@ return {
         groups = {
             Library = { "history", "open_last_document", "bookmark_browser", "statistics" },
             ["Library › Collections & favorites"] = { "favorites", "collections" },
-            ["More › Help & about"] = {
-                "quickstart_guide",
+            ["More › Help"] = {
                 "search_menu",
                 "report_bug",
                 "system_statistics",
-                "version",
                 "about",
                 "help",
             },
@@ -189,6 +187,8 @@ return {
             },
         },
         excluded = {
+            "quickstart_guide",
+            "version",
             "ignore_battery_optimizations",
             "android_volume_keys",
             "android_haptic_feedback",
@@ -215,7 +215,7 @@ return {
             "Book › Find in book",
             "Book › Go to page",
             "Book › Navigate",
-            "More › Help & about",
+            "More › Help",
             "More › Libraries & services",
             "More › Library",
             "More › Maintenance",
@@ -271,12 +271,10 @@ return {
                 "go_to_previous_location",
                 "go_to_next_location",
             },
-            ["More › Help & about"] = {
-                "quickstart_guide",
+            ["More › Help"] = {
                 "search_menu",
                 "report_bug",
                 "system_statistics",
-                "version",
                 "about",
                 "help",
             },
@@ -680,6 +678,8 @@ return {
             },
         },
         excluded = {
+            "quickstart_guide",
+            "version",
             "toggle_bookmark",
             "selection_text",
             "start_content_selection",

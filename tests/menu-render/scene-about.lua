@@ -2,13 +2,14 @@
 -- Run with KOBO_RENDER_SCRIPT=scene-about.lua, KOBO_RENDER_ICONS=<repo>/icons
 -- (the Status Bar's marks) and a private KOBO_RENDER_OUT.
 -- Scenes:
---   about-home-*        the page opened from Home (Settings › About Fern): Sage
+--   about-home-*        the page opened from Home (More › About Fern): Sage
 --                       at Strong (the default) in color, night, night with
 --                       "Keep palette hues", grayscale, Rose and Teal
 --   about-reader        the page in a book, opened from the header pill
---   home-settings       Home Settings with its twelve rows on one page
---   reader-settings-p2  a book's More › Settings, page 2, About Fern last
---   help-about          More › Help & about › About: the same page
+--   home-settings       Home Settings with its eleven rows on one page
+--   reader-settings-p2  a book's More › Settings, page 2
+--   home-more, reader-more-*  About Fern below Power options, with Plugins
+--   help-about          More › Help › About: the same page
 --   pill-*              the header: the pill on Home's Library tab, in a book,
 --                       pressed, the mockup's long title (it fits), the frond
 --                       alone on a longer one, at night and in Rose
@@ -155,6 +156,8 @@ local function fakeTree()
     for _, id in ipairs(ids) do
         tab[#tab + 1] = { id = id, text = labels[id], callback = function() end, hold_callback = function() end }
     end
+    -- Include a plugin outside the plan so More has its full set of rows.
+    tab[#tab + 1] = { id = "extra_plugin", text = "Extra plugin", callback = function() end }
     tab[#tab + 1] = { id = "exit", text = "Exit", callback = function() end }
     return { tab }
 end
@@ -213,7 +216,7 @@ local function zoom(name, panel)
     crop:free()
 end
 
--- opts: look, color, night, page, pressed, zoom, pill ("full", "solo" or "none").
+-- opts: look, color, night, page, more (expected last row on this page), pressed, zoom, pill ("full", "solo" or "none").
 local function panelScene(name, host, tab_index, path, opts)
     opts = opts or {}
     look(opts.look)
@@ -230,13 +233,24 @@ local function panelScene(name, host, tab_index, path, opts)
     end
     local d = panel.dimen
     print(string.format("KOBO_GEOM %s panel=%d,%d,%d,%d pages=%s/%s rows=%d title=%q pill=%s", name, d.x, d.y,
-        d.w, d.h, tostring(panel.page), tostring(panel.page_num), #panel.parts.rows, panel:pageTitle(),
+        d.w, d.h, tostring(panel.page), tostring(panel.page_num), panel.perpage, panel:pageTitle(),
         pill and (pill.solo and "solo" or "full") .. string.format("@%d,%d,%dx%d", pill.dimen.x + pill.pill_x,
             panel.top + pill.pill_y, pill.pill_w, pill.pill_h) or "none"))
     if d.y + d.h > H then print("KOBO_BAD " .. name .. ": panel taller than the screen") end
     local want = opts.pill or "full"
     local got = pill and (pill.solo and "solo" or "full") or "none"
     if got ~= want then print("KOBO_BAD " .. name .. ": pill " .. got .. ", want " .. want) end
+    if opts.more then
+        local rows = panel.parts.rows
+        local last = rows[panel.perpage].widget.item
+        if last.text ~= opts.more or panel.page ~= (opts.page or 1) then
+            print("KOBO_BAD " .. name .. ": expected " .. opts.more .. " at the end of this More page")
+        end
+        if opts.more == "About Fern" and rows[panel.perpage - 1].widget.item.text ~= "Power options" then
+            print("KOBO_BAD " .. name .. ": About Fern is not directly below Power options")
+        end
+        if d.h > panel.max_h then print("KOBO_BAD " .. name .. ": More stretched") end
+    end
     if panel.item_table.kobo_about then
         local used = 0
         for _, part in ipairs(panel.parts.rows) do
@@ -258,19 +272,22 @@ local function panelScene(name, host, tab_index, path, opts)
     panel:freeWidgets()
 end
 
-local SETTINGS_ABOUT = { "About Fern" }
+local MORE_ABOUT = { "About Fern" }
 local NONE = "none"
-scene("about-home-sage", panelScene, "home", 2, SETTINGS_ABOUT, { pill = NONE })
-scene("about-home-sage-night", panelScene, "home", 2, SETTINGS_ABOUT, { night = true, pill = NONE })
-scene("about-home-sage-night-hues", panelScene, "home", 2, SETTINGS_ABOUT,
+scene("about-home-sage", panelScene, "home", 3, MORE_ABOUT, { pill = NONE })
+scene("about-home-sage-night", panelScene, "home", 3, MORE_ABOUT, { night = true, pill = NONE })
+scene("about-home-sage-night-hues", panelScene, "home", 3, MORE_ABOUT,
     { look = { night_hues = true }, night = true, pill = NONE })
-scene("about-home-sage-gray", panelScene, "home", 2, SETTINGS_ABOUT, { color = false, pill = NONE })
-scene("about-home-rose", panelScene, "home", 2, SETTINGS_ABOUT,
+scene("about-home-sage-gray", panelScene, "home", 3, MORE_ABOUT, { color = false, pill = NONE })
+scene("about-home-rose", panelScene, "home", 3, MORE_ABOUT,
     { look = { palette = "rose", intensity = "strong" }, pill = NONE })
-scene("about-home-teal-vivid", panelScene, "home", 2, SETTINGS_ABOUT,
+scene("about-home-teal-vivid", panelScene, "home", 3, MORE_ABOUT,
     { look = { palette = "teal", intensity = "vivid" }, pill = NONE })
 scene("about-reader", panelScene, "reader", 1, { function(panel) panel:openAbout() end }, { pill = NONE })
-scene("help-about", panelScene, "home", 3, { "Help & about", "About" }, { pill = NONE })
+scene("help-about", panelScene, "home", 3, { "Help", "About" }, { pill = NONE })
+scene("home-more", panelScene, "home", 3, nil, { more = "About Fern" })
+scene("reader-more-p1", panelScene, "reader", 4, nil, { more = "About Fern" })
+scene("reader-more-p2", panelScene, "reader", 4, nil, { page = 2, more = "Storyteller" })
 scene("home-settings", panelScene, "home", 2, nil, {})
 scene("home-settings-night", panelScene, "home", 2, nil, { night = true })
 scene("reader-settings-p2", panelScene, "reader", 4, { "Settings" }, { page = 2 })
