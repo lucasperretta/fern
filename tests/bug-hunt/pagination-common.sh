@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Sourced by tests/bug-hunt/pagination-*.sh. Builds (or reuses) the stock and fork probes and
 # provides small helpers. Exit codes for the tests: 0 = no bug seen, 1 = bug reproduced, 2 = setup.
 #
