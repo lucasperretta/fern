@@ -34,13 +34,7 @@ return {
         groups = {
             Library = { "history", "open_last_document", "bookmark_browser", "statistics" },
             ["Library › Collections & favorites"] = { "favorites", "collections" },
-            ["More › Help"] = {
-                "search_menu",
-                "report_bug",
-                "system_statistics",
-                "about",
-                "help",
-            },
+            ["More › Help"] = { "search_menu", "report_bug", "system_statistics", "about", "help" },
             ["More › Libraries & services"] = {
                 "calibre",
                 "cloud_storage",
@@ -271,13 +265,7 @@ return {
                 "go_to_previous_location",
                 "go_to_next_location",
             },
-            ["More › Help"] = {
-                "search_menu",
-                "report_bug",
-                "system_statistics",
-                "about",
-                "help",
-            },
+            ["More › Help"] = { "search_menu", "report_bug", "system_statistics", "about", "help" },
             ["More › Libraries & services"] = {
                 "calibre",
                 "progress_sync",

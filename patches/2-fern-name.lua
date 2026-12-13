@@ -58,27 +58,14 @@ function M.showAbout()
     })
 end
 
--- Both menus build their About and Restart items afresh (the common tables are
--- loaded with dofile per menu), so the items are renamed where each menu is
--- set up. Stock prompts keep their wording.
-function M.patchMenu(Menu)
-    local setUpdateItemTable = Menu.setUpdateItemTable
-    function Menu:setUpdateItemTable(...)
-        local result = setUpdateItemTable(self, ...)
-        local about = self.menu_items and self.menu_items.about
-        if about then about.callback = M.showAbout end
-        local restart = self.menu_items and self.menu_items.restart_koreader
-        if restart then restart.text = T(_("Restart %1"), M.name) end
-        return result
-    end
-end
-
--- Neither the upstream updater nor its version row belongs in Fern.
--- Remove both before the native and Fern menus project their rows.
+-- Both menus load fresh items. The stock sorter consumes them, so update
+-- their callbacks before it builds the tree used by Menu search and Fern.
 if has_sorter and type(MenuSorter.mergeAndSort) == "function" then
     local mergeAndSort = MenuSorter.mergeAndSort
     function MenuSorter:mergeAndSort(prefix, items, order)
         if prefix == "reader" or prefix == "filemanager" then
+            if items.about then items.about.callback = M.showAbout end
+            if items.restart_koreader then items.restart_koreader.text = T(_("Restart %1"), M.name) end
             items.ota_update = nil
             items.version = nil
             items.quickstart_guide = nil
@@ -86,9 +73,6 @@ if has_sorter and type(MenuSorter.mergeAndSort) == "function" then
         return mergeAndSort(self, prefix, items, order)
     end
 end
-
-M.patchMenu(require("apps/filemanager/filemanagermenu"))
-M.patchMenu(require("apps/reader/modules/readermenu"))
 
 package.loaded.kobo_fern_name = M
 return M

@@ -1948,6 +1948,7 @@ function M.build(host, ui, tab_item_table, extras)
                     item = proxy
                 end
             end
+            if id == "report_bug" then glyph = glyph or "note" end
             if label or glyph then
                 item = setmetatable({ text = label or nil, text_func = not label and item.text_func or false,
                     kobo_icon = glyph }, { __index = item })

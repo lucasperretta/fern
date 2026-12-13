@@ -60,17 +60,17 @@ local loaded = package.loaded
 local dialog
 gettext.changeLang("C")
 loaded.device = {
-    screen = {}, hasOTAUpdates = function() return false end, isAndroid = function() return false end,
+    screen = { scaleBySize = function(_, px) return px end }, hasOTAUpdates = function() return false end, isAndroid = function() return false end,
     info = function() return "Device fixture" end,
 }
 loaded["ui/widget/confirmbox"] = { new = function(_, box) return box end }
 loaded["ui/uimanager"] = { show = function(_, widget) dialog = widget end }
-loaded["ui/menusorter"] = { mergeAndSort = function(_, _, items) return items end }
+loaded["ui/menusorter"] = nil
 loaded["libs/libkoreader-lfs"] = { attributes = function() return "file" end }
 loaded.datastorage = { getDataDir = function() return "." end }
 loaded.version = { getShortVersion = function() return "2026.07.01" end,
     getCurrentRevision = function() return "v2026.07.1" end }
-loaded["ffi/util"] = { template = function(text, ...)
+loaded["ffi/util"] = { orderedPairs = pairs, template = function(text, ...)
     local args = {...}
     return (text:gsub("%%(%d)", function(i) return args[tonumber(i)] end))
 end }
@@ -78,6 +78,10 @@ for _, id in ipairs{ "ui/bidi", "ui/event", "ui/widget/infomessage", "ui/widget/
     "apps/filemanager/filemanager", "apps/filemanager/filemanagermenu", "apps/reader/modules/readermenu" } do
     loaded[id] = {}
 end
+loaded["ui/bidi"].ltr = function(value) return value end
+loaded["ui/widget/infomessage"].new = loaded["ui/widget/confirmbox"].new
+local sorter = require("ui/menusorter")
+function sorter:readMSSettings() return {} end
 loaded["ui/quickstart"] = nil
 package.preload["ui/quickstart"] = function() error("the guide generator loaded") end
 G_reader_settings = { isTrue = function(_, key) assert(key == "debug_verbose") return false end }
@@ -94,10 +98,18 @@ assert(mode == "last" and last == "book.epub")
 for _, prefix in ipairs{ "reader", "filemanager" } do
     local items = dofile(stock .. "/frontend/ui/elements/common_info_menu_table.lua")
     assert(items.quickstart_guide and items.version)
-    local menu = loaded["ui/menusorter"]:mergeAndSort(prefix, items)
-    assert(not menu.quickstart_guide and not menu.version and menu.help.text == "Help")
-    assert(menu.about and menu.search_menu and menu.report_bug)
-    menu.report_bug.callback()
+    items["KOMenu:menu_buttons"] = {}
+    local menu = sorter:mergeAndSort(prefix, items, {
+        ["KOMenu:menu_buttons"] = { "help" },
+        help = { "quickstart_guide", "version", "about", "search_menu", "report_bug" },
+    })
+    assert(not sorter:findById(menu, "quickstart_guide") and not sorter:findById(menu, "version"))
+    assert(menu[1].text == "Help" and sorter:findById(menu, "search_menu"))
+    assert(not items.about, "stock sorting consumes the raw About row")
+    sorter:findById(menu, "about").callback()
+    assert(dialog.text:find("Based on KOReader", 1, true) and not dialog.text:find("2026"), "native About credit")
+    assert(dialog.text:find("Affero GPL v3", 1, true))
+    sorter:findById(menu, "report_bug").callback()
     assert(dialog.text:find("https://github.com/lucasperretta/fern/issues", 1, true))
     assert(dialog.text:find("Device fixture") and dialog.text:find("crash.log") and not dialog.text:find("2026"))
     assert(dialog.other_buttons[1][1].callback, "the verbose logging action was lost")

@@ -992,18 +992,19 @@ mods["version"] = { getCurrentRevision = function() return "v2026.07.1" end }
 mods["ui/renderimage"] = { renderSVGImageFile = function(_, file, w, h) return { file = file, w = w, h = h } end }
 local FileManager = { title = "KOReader" }
 mods["apps/filemanager/filemanager"] = FileManager
-local function menuClass()
+local function menuClass(prefix)
     local Menu = {}
     function Menu:setUpdateItemTable()
         self.menu_items = {
             about = { text = "About", keep_menu_open = true, callback = function() error("stock About") end },
             restart_koreader = { text = "Restart KOReader", callback = function() return "stock restart" end },
         }
+        mods["ui/menusorter"]:mergeAndSort(prefix, self.menu_items)
         return "built"
     end
     return Menu
 end
-local HomeMenu, ReaderMenu = menuClass(), menuClass()
+local HomeMenu, ReaderMenu = menuClass("filemanager"), menuClass("reader")
 mods["apps/filemanager/filemanagermenu"], mods["apps/reader/modules/readermenu"] = HomeMenu, ReaderMenu
 DGENERIC_ICON_SIZE = 40
 mods["ui/menusorter"] = { mergeAndSort = function(_, _, items) return items end }

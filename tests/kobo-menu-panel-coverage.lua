@@ -125,6 +125,16 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
     local reached, options = reach(case)
     local label = host .. (kind and ("/" .. kind) or "")
 
+    local report = reached.report_bug and reached.report_bug[1]
+    check(report and report.path:match("^More › Help › "), label .. ": Report a bug belongs under More › Help")
+    if report then
+        local panel = Kobo.Panel:new{ host = host, ui = case.ui, tab_item_table = case.tabs }
+        local row = Kobo.Row:new{ panel = panel, item = report.item, width = panel.content_w, height = panel.row_h }
+        local icon = row.parts[1].widget
+        check(icon.file and icon.file:match("/ink/note%.svg$") and icon.width == Kobo.u(21) and icon.height == Kobo.u(21),
+            label .. ": Report a bug draws the note icon at the standard row size")
+    end
+
     -- 1. Every registered item is reachable, with its native table.
     -- A container without its own action is covered when all its children are.
     local function covered(item)

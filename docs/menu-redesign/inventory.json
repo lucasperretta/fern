@@ -65,15 +65,8 @@
     {
       "host": "home",
       "anchor": "home/more",
-      "destination": "More › Help & about",
+      "destination": "More › Help",
       "items": [
-        {
-          "id": "quickstart_guide",
-          "label": "Quickstart guide",
-          "source": "frontend/ui/elements/filemanager_menu_order.lua:188",
-          "stock_group": "help",
-          "registration": "frontend/ui/elements/common_info_menu_table.lua:32"
-        },
         {
           "id": "search_menu",
           "label": "Menu search",
@@ -97,13 +90,6 @@
           "registration": "plugins/systemstat.koplugin/main.lua:318"
         },
         {
-          "id": "version",
-          "label": "Version",
-          "source": "frontend/ui/elements/filemanager_menu_order.lua:196",
-          "stock_group": "help",
-          "registration": "frontend/ui/elements/common_info_menu_table.lua:118"
-        },
-        {
           "id": "about",
           "label": "About",
           "source": "frontend/ui/elements/filemanager_menu_order.lua:197",
@@ -112,7 +98,7 @@
         },
         {
           "id": "help",
-          "label": "Help & about",
+          "label": "Help",
           "source": "frontend/ui/elements/filemanager_menu_order.lua:183",
           "stock_group": "main",
           "registration": "frontend/ui/elements/common_info_menu_table.lua:29"
@@ -1366,15 +1352,8 @@
     {
       "host": "reader",
       "anchor": "reader/more",
-      "destination": "More › Help & about",
+      "destination": "More › Help",
       "items": [
-        {
-          "id": "quickstart_guide",
-          "label": "Quickstart guide",
-          "source": "frontend/ui/elements/reader_menu_order.lua:248",
-          "stock_group": "help",
-          "registration": "frontend/ui/elements/common_info_menu_table.lua:32"
-        },
         {
           "id": "search_menu",
           "label": "Menu search",
@@ -1398,13 +1377,6 @@
           "registration": "plugins/systemstat.koplugin/main.lua:318"
         },
         {
-          "id": "version",
-          "label": "Version",
-          "source": "frontend/ui/elements/reader_menu_order.lua:256",
-          "stock_group": "help",
-          "registration": "frontend/ui/elements/common_info_menu_table.lua:118"
-        },
-        {
           "id": "about",
           "label": "About",
           "source": "frontend/ui/elements/reader_menu_order.lua:257",
@@ -1413,7 +1385,7 @@
         },
         {
           "id": "help",
-          "label": "Help & about",
+          "label": "Help",
           "source": "frontend/ui/elements/reader_menu_order.lua:243",
           "stock_group": "main",
           "registration": "frontend/ui/elements/common_info_menu_table.lua:29"
@@ -3194,6 +3166,30 @@
     }
   ],
   "excluded": [
+    {
+      "host": "home",
+      "id": "quickstart_guide",
+      "reason": "Guide disabled in Fern",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:188"
+    },
+    {
+      "host": "home",
+      "id": "version",
+      "reason": "Fern shows its own version in About",
+      "source": "frontend/ui/elements/filemanager_menu_order.lua:196"
+    },
+    {
+      "host": "reader",
+      "id": "quickstart_guide",
+      "reason": "Guide disabled in Fern",
+      "source": "frontend/ui/elements/reader_menu_order.lua:248"
+    },
+    {
+      "host": "reader",
+      "id": "version",
+      "reason": "Fern shows its own version in About",
+      "source": "frontend/ui/elements/reader_menu_order.lua:256"
+    },
     {
       "host": "home",
       "id": "ignore_battery_optimizations",
