@@ -271,9 +271,9 @@ do
     check(not panel.item_table.kobo_about and #panel.item_table_stack == 0 and panel.cur_tab == 1,
         "Back returns to the Library tab")
     check(UI:isWidgetShown(panel.show_parent), "the panel stays open")
-    check(fullRefreshes() == 1, "Back does not flash the screen")
+    check(fullRefreshes() == 2, "Back from About refreshes the page underneath")
     panel:openAbout()
-    check(fullRefreshes() == 2, "reopening About refreshes it once again")
+    check(fullRefreshes() == 3, "reopening About refreshes it once again")
     -- From page 2 of a subpage: Back lands on page 2 again, and that page's
     -- own Back still finds its row.
     local _, reader = newReader()
@@ -291,6 +291,48 @@ do
         .. tostring(reader:pageTitle()) .. " p" .. tostring(reader.page))
     reader:onBack()
     check(#reader.item_table_stack == 0 and reader.page == 1, "Settings' own Back returns to More, page 1")
+end
+
+-- Only page boundaries flash. The list, choices and rebuilds inside them stay quiet.
+do
+    local _, panel = newHome()
+    panel:switchMenuTab(1)
+    UI.dirty = {}
+    local stats = byText(panel.item_table, "Reading statistics")
+    check(stats ~= nil, "library contains Reading statistics")
+    stats.sub_item_table = { { text = "Settings", sub_item_table = { { text = "One" } } } }
+    panel:onMenuSelect(stats)
+    check(fullRefreshes() == 1, "entering Reading statistics refreshes once")
+    panel:onMenuSelect(panel.item_table[1])
+    panel:updateItems()
+    panel:onBack()
+    check(fullRefreshes() == 1, "statistics submenu and items do not flash")
+    panel:onBack()
+    check(fullRefreshes() == 2, "return to Library from Reading statistics refreshes once")
+    panel:switchMenuTab(2)
+    check(fullRefreshes() == 3, "entering Home Settings refreshes once")
+    panel:onMenuSelect(byText(panel.item_table, "Screen"))
+    check(fullRefreshes() == 4, "opening the Screen settings page refreshes once")
+    panel:onMenuSelect({ text = "Choice", sub_item_table = { { text = "One" } } })
+    panel:updateItems()
+    panel:onBack()
+    check(fullRefreshes() == 4, "settings submenu and same-page rebuild do not flash")
+    panel:onBack()
+    panel:switchMenuTab(1)
+    check(fullRefreshes() == 6, "leaving each settings page refreshes once")
+    panel:openAbout()
+    UI.dirty = {}
+    panel:closeMenu()
+    check(fullRefreshes() == 1, "closing About directly refreshes the library")
+    local _, reader = newReader()
+    reader:switchMenuTab(4)
+    UI.dirty = {}
+    reader:onMenuSelect(byText(reader.item_table, "Settings"))
+    reader:onNextPage()
+    reader:onPrevPage()
+    check(fullRefreshes() == 1, "reader Settings opens once and paging does not flash")
+    reader:onBack()
+    check(fullRefreshes() == 2, "leaving reader Settings refreshes once")
 end
 
 -- ── The About Fern rows ─────────────────────────────────────────────────

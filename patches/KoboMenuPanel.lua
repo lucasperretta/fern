@@ -1202,6 +1202,7 @@ function Panel:init()
     self.screen_size = Screen:getSize()
     self.show_parent = self.show_parent or self
     self.item_table_stack = {}
+    self.page_scopes = {}
     self.layout = {}
     self.top = self.top or 0
     self.width = self.screen_size.w
@@ -1417,6 +1418,19 @@ function Panel:onMenuSelect(item, tap_on_checkmark)
             and (item.kobo_stays or Panel.STAYS[getMenuText(item)]) then
         item.keep_menu_open = true
     end
+    -- A selection can push one level. Keep the enclosing page through
+    -- ordinary choice lists, even when stock rebuilds their parent on Back.
+    local depth = #self.item_table_stack
+    local scope = self.page_scopes[depth]
+    if self.item_table.kobo_key == "settings" then scope = "settings" end
+    if item.id == "statistics" then
+        scope = "statistics"
+    elseif item.kobo_destination == "More › Settings" then
+        scope = "settings"
+    elseif scope == "settings" or item.id == "audiobook" then
+        scope = "settings_section"
+    end
+    self.page_scopes[depth + 1] = scope
     self.pending_title = getMenuText(item)
     local result = TouchMenu.onMenuSelect(self, item, tap_on_checkmark)
     self.pending_title = nil
@@ -1702,10 +1716,13 @@ function Panel:updateItems(target_page, target_item_id)
             covers = part.widget.item ~= nil and part.widget.item.kobo_card ~= nil and covers
         end
     end
-    -- Clear the previous page's ghosting once on entry through any About link.
-    local opening_about = self.item_table.kobo_about and not self.showing_about
-    self.showing_about = self.item_table.kobo_about
-    if opening_about then
+    -- Refresh both sides of a whole-page transition, never a list step.
+    local depth = #self.item_table_stack
+    local page = self.page_scopes[depth]
+    if self.item_table.kobo_about then page = "about"
+    elseif self.item_table.kobo_key == "settings" then page = "settings" end
+    if page ~= self.showing_page then
+        self.showing_page = page
         UIManager:setDirty("all", "full")
         return
     end
@@ -1776,7 +1793,11 @@ function Panel:onCloseWidget()
     -- As stock TouchMenu: no flash while the host is being replaced (opening a
     -- book, reloading); the next window owns that refresh.
     if self.ui and self.ui.tearing_down then return end
-    UIManager:setDirty(nil, "flashui", self:paintedRegion())
+    if self.showing_page then
+        UIManager:setDirty("all", "full")
+    else
+        UIManager:setDirty(nil, "flashui", self:paintedRegion())
+    end
 end
 
 -- Menu search (More › Help & about) lists and walks the native menu tree, not

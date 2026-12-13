@@ -1,4 +1,4 @@
--- Full refresh after a menu, dialog or panel closes over an open book.
+-- Refresh whole pages on entry and exit, and restore the book after a dialog closes.
 --
 -- Fern's panel, sheets and popups (and most stock dialogs) refresh only the
 -- region they covered when they close, which can leave ghosting on the page.
@@ -98,8 +98,30 @@ end
 -- One pending refresh per open book, kept through nested dialogs.
 local pending = setmetatable({}, { __mode = "k" })
 
+-- KOReader marks full-screen reports (including statistics and calendars)
+-- explicitly. Leave smaller windows and the reader, library, player and
+-- sleep screens with their own refresh policies.
+local function wholePage(widget)
+    return widget and widget.covers_fullscreen and not ignored(widget) and not transient(widget)
+        and widget.name ~= "ReaderUI" and widget.name ~= "FileManager" and widget.name ~= "filemanager"
+        and widget.name ~= "audiobook_lock_screen"
+end
+
+local showWindow = UIManager.show
+if showWindow then
+    function UIManager:show(widget, refreshtype, region, ...)
+        if wholePage(widget) and not self:isWidgetShown(widget) then
+            refreshtype, region = "full", nil
+        end
+        return showWindow(self, widget, refreshtype, region, ...)
+    end
+end
+
 local closeWindow = UIManager.close
-function UIManager:close(widget, refreshtype, ...)
+function UIManager:close(widget, refreshtype, region, ...)
+    if wholePage(widget) and visibleWindow() == widget then
+        refreshtype, region = "full", nil
+    end
     if widget and (widget.name == "ScreenSaver" or widget.name == "ScreenSaverLock") then
         -- The wake refreshes the whole screen: drop a refresh left by a close under the sleep screen.
         for book in pairs(pending) do pending[book] = nil end
@@ -116,7 +138,7 @@ function UIManager:close(widget, refreshtype, ...)
             found = found or window == widget
         end
     end
-    local result = closeWindow(self, widget, refreshtype, ...)
+    local result = closeWindow(self, widget, refreshtype, region, ...)
     if not book or not self:isWidgetShown(book) then return result end
     if refreshtype == "full" then
         -- The close already flashes the whole screen.

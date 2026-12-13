@@ -824,8 +824,18 @@ do
 end
 
 do
-    -- At Home the container paints only the panel: no strip in its regions.
+    -- The remembered Settings tab covers a whole page. The Library menu
+    -- still uses just the panel area, with no status strip in its regions.
     local fm = newHome()
+    api.show("home", fm, fm.menu)
+    fm._kobo_panel:switchMenuTab(2)
+    fm._kobo_panel:closeMenu()
+    UI.dirty = {}
+    api.show("home", fm, fm.menu)
+    check(#UI.dirty == 1 and UI.dirty[1].mode == "full" and not UI.dirty[1].region,
+        "opening directly on Settings refreshes the whole display")
+    fm._kobo_panel:switchMenuTab(1)
+    fm._kobo_panel:closeMenu()
     UI.dirty = {}
     api.show("home", fm, fm.menu)
     local panel = fm._kobo_panel

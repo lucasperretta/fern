@@ -217,6 +217,40 @@ check(fulls() == 0, "Home got the reader's flash")
 ui:close(window{ name = "Stray" }); ui:close(nil)
 check(fulls() == 0, "a stray close flashed")
 
+-- A stock full-screen report (statistics, calendar) over Home or another report.
+local stats = window{ covers_fullscreen = true }
+local calendar = window{ covers_fullscreen = true }
+local function expectFull(message)
+    check(#requested == 1 and requested[1] == "full", message)
+    check(fulls() == 0, "no second full refresh queued")
+end
+ui:show(stats)
+expectFull("opening statistics over the library refreshes once")
+ui:setDirty(stats, "ui")
+check(#requested == 1 and requested[1] == "ui", "moving through the list stays quiet")
+frame()
+ui:show(inner); ui:close(inner)
+check(#requested == 0 and fulls() == 0, "a small popup over statistics stays quiet")
+ui:show(calendar)
+expectFull("opening a full-screen calendar refreshes once")
+ui:close(calendar)
+expectFull("returning to statistics refreshes once")
+ui:close(stats)
+expectFull("closing statistics to the library refreshes once")
+ui:close(stats)
+check(#requested == 0 and fulls() == 0, "closing a missing report stays quiet")
+ui:show(stats, "full")
+expectFull("an existing full refresh is retained once")
+ui:show(calendar); frame()
+ui:close(stats)
+check(#requested == 0 and fulls() == 0, "a hidden page does not flash the page above it")
+ui:close(calendar); frame()
+openBook()
+ui:show(stats)
+expectFull("opening a report over a book refreshes once")
+ui:close(stats)
+expectFull("returning to a book avoids a second reader refresh")
+
 -- 🛡️ Fail closed: an unknown UIManager keeps its close.
 local fake_close = function() end
 package.loaded["ui/uimanager"] = { close = fake_close, setDirty = noop, topdown_widgets_iter = noop }
