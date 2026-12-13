@@ -210,7 +210,9 @@ check(fulls() == 0, "flash after the book closed")
 
 -- 🏠 Home and closes of windows not on the stack are left alone.
 ui._window_stack = {}
-local home = window{ name = "FileManager", covers_fullscreen = true }
+-- FileManager itself is unnamed. The child chooser owns the filemanager name.
+local home = window{ covers_fullscreen = true }
+home.file_chooser = { name = "filemanager", ui = home }
 ui:show(home); ui:show(panel); frame()
 ui:close(panel)
 check(fulls() == 0, "Home got the reader's flash")
@@ -224,6 +226,17 @@ local function expectFull(message)
     check(#requested == 1 and requested[1] == "full", message)
     check(fulls() == 0, "no second full refresh queued")
 end
+ui:close(home, "ui")
+check(#requested == 1 and requested[1] == "ui", "no intermediate flash when leaving Home to open a book")
+frame()
+ui:show(home, "ui")
+check(#requested == 1 and requested[1] == "ui", "Home retains its existing refresh")
+frame()
+local timeline = window{ day_ts = 123, reader_statistics = {}, refreshTimeline = noop }
+ui:show(timeline)
+expectFull("opening today’s timeline refreshes once despite its missing full-screen flag")
+ui:close(timeline)
+expectFull("leaving the timeline refreshes the library")
 ui:show(stats)
 expectFull("opening statistics over the library refreshes once")
 ui:setDirty(stats, "ui")

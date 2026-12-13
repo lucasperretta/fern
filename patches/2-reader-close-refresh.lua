@@ -102,7 +102,10 @@ local pending = setmetatable({}, { __mode = "k" })
 -- explicitly. Leave smaller windows and the reader, library, player and
 -- sleep screens with their own refresh policies.
 local function wholePage(widget)
-    return widget and widget.covers_fullscreen and not ignored(widget) and not transient(widget)
+    if not widget or (widget.file_chooser and widget.file_chooser.ui == widget) then return false end
+    -- The statistics day timeline fills the screen without setting covers_fullscreen.
+    local timeline = widget.reader_statistics and widget.day_ts and widget.refreshTimeline
+    return (widget.covers_fullscreen or timeline) and not ignored(widget) and not transient(widget)
         and widget.name ~= "ReaderUI" and widget.name ~= "FileManager" and widget.name ~= "filemanager"
         and widget.name ~= "audiobook_lock_screen"
 end
