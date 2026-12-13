@@ -3,6 +3,7 @@
 Run: python3 -B test-tools.py
 """
 import os, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
 
 script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools.sh")
 shells = [s for s in [["/bin/dash"], ["/bin/bash", "--posix"]] if os.path.exists(s[0])]
@@ -20,6 +21,20 @@ def check(name, cond, detail=""):
     global failures
     failures += not cond
     print("  %-4s %s %s" % ("ok" if cond else "FAIL", name, detail))
+
+
+def menu_actions(path, labels):
+    return [tuple(field.strip() for field in line.split(":", 4)[2:])
+            for line in path.read_text().splitlines()
+            if line.startswith("menu_item") and line.split(":", 4)[2].strip() in labels]
+
+
+tools_dir = Path(__file__).resolve().parent
+check("power rows use the native confirmation action",
+      menu_actions(tools_dir / ".tools-native-actions", {"↻ Restart Kobo", "◯ Power off"}) == [
+          ("↻ Restart Kobo", "power_confirm", "reboot"),
+          ("◯ Power off", "power_confirm", "shutdown"),
+      ])
 
 
 for shell in shells:

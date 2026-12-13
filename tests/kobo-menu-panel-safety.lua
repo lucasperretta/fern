@@ -151,6 +151,34 @@ do
     panel:closeMenu()
 end
 
+-- The status popup opens the projected Screen settings directly. All of the
+-- native Screen container's children may have been moved out into that page.
+do
+    local api = assert(package.loaded.kobo_menu_panel)
+    for _, makeHost in ipairs({ newHome, newReader }) do
+        local host = makeHost()
+        local windows = #UI.shown
+        check(api.openAt(host, "screen") == true, "Advanced screen settings opens the panel")
+        check(#UI.shown == windows + 1, "the settings handoff shows exactly one window")
+        local panel = host._kobo_panel
+        check(panel and panel:pageTitle() == "Screen", "Advanced screen settings lands on Screen")
+        check(panel and #panel.item_table_stack == (host.document and 2 or 1),
+            "Screen settings is reached without a second tap")
+        if panel then
+            panel:switchMenuTab(1)
+            panel.openMenu = function() error("fixture: settings walk failed") end
+            check(api.openAt(host, "screen") == false and not host._kobo_panel,
+                "a failed settings walk leaves the caller free to show its fallback")
+        end
+
+        -- An empty host has no projected Screen settings, so the caller
+        -- can fall back without showing any panel on the way there.
+        host.menu.tab_item_table = {}
+        check(api.openAt(host, "screen") == false and not host._kobo_panel,
+            "missing projected page leaves the caller free to show its fallback")
+    end
+end
+
 -- ── F10: a closed panel neither rebuilds nor refreshes ────────────────────
 do
     local fm = newHome()

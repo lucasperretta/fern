@@ -3,6 +3,7 @@ local http = require("socket.http")
 local https = require("ssl.https")
 local json = require("json")
 local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
 local socket = require("socket")
 local url = require("socket.url")
 
@@ -15,10 +16,14 @@ local MAX_COVER_BYTES = 4 * 1024 * 1024
 local MAX_BOOK_BYTES = 4 * 1024 * 1024 * 1024 - 1
 
 local function readEndpoint(settings)
-    if type(settings) ~= "table" or type(settings.server_url) ~= "string"
-            or type(settings.auth_token) ~= "string" or settings.auth_token == ""
-            or settings.auth_token:find("[%s%c]") or settings.server_url:find("[%s%c]") then
-        return nil, "Storyteller login required."
+    -- Missing or unusable credentials mean "signed out": the Sync popup then
+    -- offers the sign-in help instead of a retry.
+    if type(settings) ~= "table" or type(settings.auth_token) ~= "string"
+            or settings.auth_token == "" or settings.auth_token:find("[%s%c]") then
+        return nil, "Storyteller sign-in required.", "signed_out"
+    end
+    if type(settings.server_url) ~= "string" or settings.server_url:find("[%s%c]") then
+        return nil, "Storyteller requires an HTTPS server address."
     end
     local endpoint = url.parse(settings.server_url)
     if not endpoint or endpoint.scheme ~= "https" or not endpoint.host
@@ -82,24 +87,79 @@ local function openConnection(endpoint)
     return http.open(endpoint.host, endpoint.port, verifiedSocket)
 end
 
+local function escapePattern(text)
+    return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
+end
+
+-- Log text may be shared: drop the server address, any URL and the token.
+function Transport.redact(text, settings)
+    if type(text) == "table" then text = text[1] end -- LuaSocket's try() wraps its errors
+    text = tostring(text):gsub("%a[%w+.%-]*://[^%s\"'<>]+", "<url>")
+    if type(settings) == "table" then
+        for _, secret in ipairs({ settings.auth_token, settings.server_url }) do
+            if type(secret) == "string" and #secret >= 4 then
+                text = text:gsub(escapePattern(secret), "<redacted>")
+            end
+        end
+        local endpoint = type(settings.server_url) == "string" and url.parse(settings.server_url)
+        local host = endpoint and endpoint.host
+        if type(host) == "string" and #host >= 3 then
+            text = text:gsub(escapePattern(host), "<server>")
+        end
+    end
+    text = text:gsub("[Bb]earer%s+[^%s\"']+", "Bearer <redacted>")
+    text = text:gsub("%d+%.%d+%.%d+%.%d+", "<address>")
+    text = text:gsub("%c", " ")
+    if #text > 200 then text = text:sub(1, 200) .. "…" end
+    return text
+end
+
+-- The API path alone: no server address, base path, query or identifiers.
+function Transport.pathLabel(path)
+    path = tostring(path):gsub("[?#].*$", "")
+    return (path:gsub("/([^/]+)", function(segment)
+        if #segment >= 8 and segment:match("^[%x%-]+$") then return "/<id>" end
+    end))
+end
+
+local function warn(path, settings, ...)
+    local parts = { ... }
+    for index = 1, select("#", ...) do parts[index] = Transport.redact(parts[index], settings) end
+    logger.warn("Storyteller Home: GET", Transport.pathLabel(path), table.concat(parts, " "))
+end
+
 local function safeValidator(value)
     return type(value) == "string" and #value <= 512 and not value:find("[%c]")
         and value or nil
 end
 
+local transient = {
+    wantread = true, wantwrite = true, timeout = true, closed = true,
+    ["connection reset by peer"] = true, ["connection refused"] = true,
+    ["network is unreachable"] = true, ["no route to host"] = true,
+    ["temporary failure in name resolution"] = true,
+}
+
 -- The low-level LuaSocket API exposes response headers before streaming the
 -- body. It also leaves redirects to the caller, so the bearer token stays on
 -- the configured host.
 local function get(settings, path, accept, limits, sink, validators, download)
-    local endpoint, endpoint_error = readEndpoint(settings)
-    if not endpoint then return nil, endpoint_error, "setup" end
+    local endpoint, endpoint_error, endpoint_failure = readEndpoint(settings)
+    if not endpoint then
+        warn(path, nil, "not sent:", endpoint_error)
+        return nil, endpoint_error, endpoint_failure or "setup"
+    end
 
     local connection
     local started = socket.gettime()
     local total_bytes = 0
+    -- What the server already said when a later read fails (R80): an error status
+    -- line, a body over its size limit, or a complete but empty body is a server
+    -- reply, never "offline".
+    local reply_code, oversized
     local previous_http_timeout, previous_https_timeout = http.TIMEOUT, https.TIMEOUT
     http.TIMEOUT, https.TIMEOUT = 15, 15
-    local ok, status, result_headers, problem = pcall(function()
+    local ok, status, result_headers, problem, problem_detail = pcall(function()
         connection = openConnection(endpoint)
         connection:sendrequestline("GET", endpoint.path .. path)
         local request_headers = {
@@ -120,29 +180,51 @@ local function get(settings, path, accept, limits, sink, validators, download)
         end
         connection:sendheaders(request_headers)
         local code = connection:receivestatusline()
+        reply_code = code
         local headers = connection:receiveheaders()
         if code ~= 200 and not (code == 206 and download and download.range) then
             return code, headers
         end
         local bytes = tonumber(headers["content-length"])
         if bytes and (bytes < 1 or bytes > limits.bytes) then
-            return code, nil, "invalid"
+            return code, nil, "invalid", "content-length " .. bytes .. " outside 1.." .. limits.bytes
         end
         if headers["content-encoding"] and headers["content-encoding"] ~= "identity" then
-            return code, nil, "invalid"
+            return code, nil, "invalid", "content-encoding " .. tostring(headers["content-encoding"])
         end
         if download and not download.prepare(code, headers, bytes) then return code, headers end
+        -- LuaSocket drops partial bytes on a failed numeric body read before
+        -- calling the sink. Observe the first such read on this connection only.
+        local stream = download and connection.c
+        if stream and stream.receive then
+            local receive = stream.receive
+            function stream:receive(size, ...)
+                if type(size) ~= "number" then return receive(self, size, ...) end
+                self.receive = receive
+                local data, err, partial = receive(self, size, ...)
+                if err and partial and #partial > 0 then download.saw_partial = true end
+                return data, err, partial
+            end
+        end
         connection:receivebody(headers, function(chunk, read_error)
             if not chunk then
                 if read_error then return nil, read_error end
                 return 1
             end
             total_bytes = total_bytes + #chunk
-            if total_bytes > (bytes or limits.bytes) or socket.gettime() - started > limits.seconds then
-                return nil, "body exceeded its size or time limit"
+            if total_bytes > (bytes or limits.bytes) then
+                oversized = true
+                return nil, "body exceeded its size limit"
+            end
+            if socket.gettime() - started > limits.seconds then
+                return nil, "body exceeded its time limit"
             end
             return sink(chunk, total_bytes, bytes, headers)
         end)
+        if total_bytes == 0 and not bytes then
+            -- The body ended cleanly with nothing in it.
+            return code, nil, "invalid", "empty body"
+        end
         if total_bytes == 0 or (bytes and total_bytes ~= bytes) then
             error("incomplete response body")
         end
@@ -150,21 +232,53 @@ local function get(settings, path, accept, limits, sink, validators, download)
     end)
     if connection then pcall(connection.close, connection) end
     http.TIMEOUT, https.TIMEOUT = previous_http_timeout, previous_https_timeout
-    if not ok or not status then return nil, "Storyteller network request failed.", "offline" end
-    if problem == "invalid" then
+    local elapsed = string.format("after %.1fs, %d body bytes", socket.gettime() - started, total_bytes)
+    if not ok and oversized then
+        warn(path, settings, "invalid response: HTTP", reply_code, "body over", limits.bytes, "bytes", elapsed)
         return nil, "Storyteller returned an invalid response body.", "error"
     end
+    if not ok and type(reply_code) == "number" and reply_code >= 400 then
+        -- The status line arrived, then the headers or body stalled: keep the status.
+        ok, status, result_headers = true, reply_code, nil
+    end
+    if not ok then
+        -- Name the real cause: DNS, refused connection, TLS, hostname check, timeout,
+        -- interrupted body or the time limit.
+        warn(path, settings, "network request failed:", status, elapsed)
+        if download then
+            local cause = type(status) == "table" and status[1] or status
+            local retry = total_bytes == 0 and not download.saw_partial and (not reply_code or reply_code == 200
+                or (reply_code == 206 and download.range))
+                and type(cause) == "string" and transient[cause:lower()]
+            return nil, "Couldn’t download the book.", retry and "retry" or "offline"
+        end
+        return nil, "Storyteller network request failed.", "offline"
+    end
+    if not status then
+        warn(path, settings, "network request failed: no HTTP status line", elapsed)
+        return nil, "Storyteller network request failed.", "offline"
+    end
+    if problem == "invalid" then
+        warn(path, settings, "invalid response: HTTP", status, problem_detail or "", elapsed)
+        return nil, "Storyteller returned an invalid response body.", "error"
+    end
+    if status ~= 200 and not (status == 304 and validators)
+            and not (download and download.range and (status == 206 or status == 416)) then
+        warn(path, settings, "server answered HTTP", status, elapsed)
+    end
     if path ~= "/api/v2/books" and (status == 401 or status == 403) then
-        return nil, "Storyteller login expired or this account lacks access.", "login"
+        return nil, "Storyteller sign-in expired or this account lacks access.", "login"
     end
     if status == 401 then
-        return nil, "Storyteller rejected the saved login.", "login"
+        return nil, "Storyteller rejected the saved sign-in.", "login"
     elseif status == 403 then
         return nil, "This account lacks permission to access this resource.", "error"
     end
     if status ~= 200 and not (status == 304 and validators)
             and not (download and download.range and (status == 206 or status == 416)) then
-        return nil, "Storyteller returned HTTP " .. tostring(status) .. ".", status >= 500 and "offline" or "error"
+        -- The server answered, so this is not a network failure: "offline" is kept for
+        -- requests that got no reply (Home retries those quietly, with no badge).
+        return nil, "Storyteller returned HTTP " .. tostring(status) .. ".", "error"
     end
     return status, result_headers
 end
@@ -178,10 +292,14 @@ function Transport.catalog(settings)
         end)
     if status ~= 200 then return nil, headers_or_error, failure end
     local body = table.concat(parts)
-    if not body:match("^%s*%[") then return nil, "Unexpected Storyteller catalog." end
+    if not body:match("^%s*%[") then
+        warn("/api/v2/books", settings, "catalog is not a JSON array,", #body, "bytes")
+        return nil, "Unexpected Storyteller catalog."
+    end
     local ok, books = pcall(json.decode, body)
     if not ok or type(books) ~= "table" then
-        return nil, "Could not read the Storyteller catalog."
+        warn("/api/v2/books", settings, "catalog JSON could not be decoded:", ok and type(books) or books)
+        return nil, "Couldn’t read the Storyteller catalog."
     end
     return books
 end
@@ -217,7 +335,7 @@ end
 
 local function stageCover(settings, path, destination, validators)
     local file = io.open(destination, "wb")
-    if not file then return nil, "Could not create the cover file." end
+    if not file then return nil, "Couldn’t create the cover file." end
     local status, result = get(settings, path, "image/webp,image/jpeg,image/png",
         { bytes = MAX_COVER_BYTES, seconds = 45 }, function(chunk)
             local written, err = file:write(chunk)
@@ -228,7 +346,7 @@ local function stageCover(settings, path, destination, validators)
     if status == 304 and closed then os.remove(destination); return false, validators end
     if status ~= 200 or not closed then
         os.remove(destination)
-        return nil, status and "Could not save the cover file." or result
+        return nil, status and "Couldn’t save the cover file." or result
     end
     return true, result
 end
@@ -377,7 +495,7 @@ end
 
 local function receiveDownload(settings, accept, path, destination, resume, progress)
     local offset, writer, metadata, prepare_error, restart = 0
-    local response, err = get(settings, path, accept,
+    local response, err, failure = get(settings, path, accept,
         { bytes = MAX_BOOK_BYTES, seconds = 30 * 60 }, function(chunk, bytes)
             local written, write_error = writer:write(chunk)
             if not written then return nil, write_error end
@@ -402,7 +520,7 @@ local function receiveDownload(settings, accept, path, destination, resume, prog
                 end
                 writer = io.open(destination, code == 206 and "ab" or "wb")
                 if not writer then
-                    prepare_error = "Could not open the download file."
+                    prepare_error = "Couldn’t open the download file."
                     return false
                 end
                 if code == 200 then
@@ -413,10 +531,10 @@ local function receiveDownload(settings, accept, path, destination, resume, prog
             end,
         })
     if writer and not writer:close() then
-        return nil, "Could not save the download file."
+        return nil, "Couldn’t save the download file."
     end
-    if response == 416 or restart then return nil, nil, true end
-    if prepare_error or not response then return nil, prepare_error or err end
+    if response == 416 or restart then return nil, nil, "restart" end
+    if prepare_error or not response then return nil, prepare_error or err, failure end
     return metadata
 end
 
@@ -440,16 +558,24 @@ function Transport.download(settings, book, destination, report_progress)
     end
     local resume = readResume(destination)
     if not resume then discardDownload(destination) end
-    local metadata, err, restart
+    local metadata, err, failure
     if resume and resume.offset == resume.size then
         metadata = resume
     else
         if resume then progress(resume.offset, resume.size) end
-        metadata, err, restart = receiveDownload(settings, accept, path, destination, resume, progress)
-        if restart then
-            discardDownload(destination)
-            last_update = nil
-            metadata, err = receiveDownload(settings, accept, path, destination, nil, progress)
+        local retried = false
+        while true do
+            metadata, err, failure = receiveDownload(settings, accept, path, destination, resume, progress)
+            if failure == "restart" and resume then
+                discardDownload(destination)
+                resume, last_update = nil, nil
+            elseif failure == "retry" and not retried then
+                retried = true
+                -- A full response to a range request may have truncated the partial.
+                resume = readResume(destination)
+            else
+                break
+            end
         end
     end
     if not metadata then

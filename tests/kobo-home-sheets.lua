@@ -163,7 +163,14 @@ assert(mods.kobo_home_sheets == Sheets and Sheets.Sheet.kobo_sheet, "module regi
 local Sheet = Sheets.Sheet
 local rows
 local action = Sheet.action
+local recorded_body
 function Sheet:action(label, icon, callback, show_arrow, options)
+    -- A page built again in the same rebuild (to align icon-less rows) records its rows once.
+    if self.body ~= recorded_body then
+        if recorded_body ~= nil and rows and #rows > 0 and rows.sheet == self then rows = {} end
+        recorded_body = self.body
+    end
+    rows.sheet = self
     local button = action(self, label, icon, callback, show_arrow, options)
     rows[#rows + 1] = { label = label, icon = icon, arrow = show_arrow ~= false and button.disabled ~= true,
         enabled = not button.disabled, checked = options and options.checked, button = button,
@@ -198,9 +205,26 @@ local Home = { sort_modes = {
 local sort_mode, applied = "title_desc", {}
 function Home:sortMode() return sort_mode end
 function Home:setSortMode(mode) applied[#applied + 1] = mode end
+-- The chosen row's check uses the theme's check tone, as the panel's list checks.
+local check_tones, sheet_icon = {}, Sheet.icon
+function Sheet:icon(name, size, tone)
+    if name == "check" then check_tones[#check_tones + 1] = tostring(tone) .. "@" .. size end
+    return sheet_icon(self, name, size, tone)
+end
 local sort_sheet = Sheets.showSort(Home)
+Sheet.icon = sheet_icon
+assert(#check_tones > 0, "the sort sheet draws a check")
+for _, tone in ipairs(check_tones) do assert(tone == "check@18", "sort check tone " .. tone) end
 assert(labels() == "Last read | Recently added | Title A–Z | Title Z–A | Author A–Z | Series order", labels())
 assert(sort_sheet.title == "Sort books" and top() == sort_sheet)
+-- The reader sheets' shadow, 2 units down, belongs to the refreshed and closed area.
+do
+    local b, size = sort_sheet:bounds(), sort_sheet.frame:getSize()
+    assert(b.w == size.w and b.h == size.h + sort_sheet:u(2), "Home sheet bounds include the shadow")
+    local shade = sort_sheet.colors.shadow
+    assert(shade and shade.gray == math.floor(0.299 * 0xC9 + 0.587 * 0xCB + 0.114 * 0xC2 + 0.5),
+        "the reader sheets' shadow color")
+end
 for _, row in ipairs(rows) do
     assert((row.checked == true) == (row.label == "Title Z–A") and not row.arrow)
 end
@@ -238,6 +262,8 @@ manager.selected_files, manager.count = { ["/Books/a.epub"] = true, ["/Books/b.e
 Sheets.showPlus(manager)
 local sheet = top()
 assert(manager.plus_dialog == sheet and sheet.title == "2 books selected")
+assert(sheet.header_icon == "list-checks" and find("View selected books").icon == "list",
+    "the selection header and View selected books use different glyphs")
 assert(labels() == "Add to collection | Reading status | View selected books | Selection & file options", labels())
 assert(find("Add to collection").arrow and find("Selection & file options").arrow)
 tap("Reading status")
@@ -251,6 +277,25 @@ assert(labels() == "Select all files in folder | Deselect all | Highlights & boo
     .. "Refresh book information | Reset document settings… | Plugin bulk action | Exit selection", labels())
 tap("Files & folders")
 assert(labels() == "Move… | Copy… | Folder shortcuts | New folder | Delete selected files…", labels())
+-- Move… asks for the target folder first, then runs the native confirmation for that folder.
+local picked, confirmed
+mods["ui/widget/pathchooser"] = { new = function(_, o) picked = o; return { o = o } end }
+local show_widget = mods["ui/uimanager"].show
+mods["ui/uimanager"].show = function(ui, w, ...) if w.o then return end return show_widget(ui, w, ...) end
+manager.file_chooser.path = "/Books"
+function manager:showCopyMoveSelectedFilesDialog(close, folder) confirmed = { cut = self.cutfile, folder = folder, close = close } end
+tap("Move…")
+assert(picked and picked.path == "/Books" and picked.select_file == false and picked.title == "Move to",
+    "Move… opens the folder chooser at the current folder")
+assert(calls[#calls] ~= "Move", "the native Move (paste into the current folder) does not run")
+picked.onConfirm("/Books/Sea")
+assert(confirmed and confirmed.cut == true and confirmed.folder == "/Books/Sea", "the native confirmation, for the chosen folder")
+tap("Copy…")
+picked.onConfirm("/Books/Essays")
+assert(confirmed.cut == false and confirmed.folder == "/Books/Essays")
+mods["ui/uimanager"].show = show_widget
+mods["ui/widget/pathchooser"] = nil
+manager.showCopyMoveSelectedFilesDialog = nil
 tap("Delete selected files…")
 assert(calls[#calls] == "Delete", "Delete keeps the native confirmation callback")
 sheet.back()
@@ -293,6 +338,100 @@ find("Deselect all").button:onActivate()
 assert(#calls == before, "a disabled row ignores taps")
 sheet:close()
 
+-- Approved Home selection: one status tap, Undo, and live Select all/Deselect all.
+do
+    local BookList = mods["ui/widget/booklist"]
+    local util = mods["apps/filemanager/filemanagerutil"]
+    local old_doc = BookList.getDocSettings
+    local a, b, c = "/Books/a.epub", "/Books/b.epub", "/Books/c.epub"
+    local summaries = { [a] = { status = "reading", rating = 4, modified = "2026-01-01" } }
+    local purged, writes, refreshes, grid_updates, bulk_confirmations = {}, 0, 0, 0, 0
+    BookList.getBookStatus = function(file) return summaries[file] and summaries[file].status or "new" end
+    BookList.getDocSettings = function(file)
+        return {
+            data = { doc_path = file, summary = summaries[file] },
+            source_candidate = summaries[file] and "sidecar",
+            readSetting = function(self, key) return self.data[key] end,
+            saveSetting = function(self, key, value) self.data[key] = value end,
+            delSetting = function(self, key) self.data[key] = nil end,
+            flush = function(self) summaries[file] = self.data.summary end,
+            purge = function(_, _, fields)
+                assert(fields.doc_settings and not fields.custom_metadata_file and not fields.custom_cover_file)
+                summaries[file], purged[file] = nil, true
+            end,
+        }
+    end
+    BookList.setBookInfoCacheProperty = function() end
+    BookList.resetBookInfoCache = function() end
+    util.getHomeFolder = function() return "/Books/" end
+    util.saveSummary = function(doc, summary)
+        writes = writes + 1
+        summary.modified = "2026-01-02"
+        doc:saveSetting("summary", summary)
+        doc:flush()
+    end
+    local undo
+    mods.kobo_undo = { show = function(spec) undo = spec.undo end }
+    local initial = { [a] = true, [b] = true }
+    local fm = { selected_files = initial, folder_shortcuts = { title = "Folder shortcuts" } }
+    local chooser = {
+        path = "/Books",
+        updateItems = function() grid_updates = grid_updates + 1 end,
+        refreshPath = function() refreshes = refreshes + 1 end,
+    }
+    fm.file_chooser = chooser
+    function fm:getPlusDialogButtons()
+        local count = 0
+        for _ in pairs(self.selected_files) do count = count + 1 end
+        local title, buttons = selectionButtons(count)
+        for _, button in ipairs(buttons[3]) do
+            button.callback = function() bulk_confirmations = bulk_confirmations + 1 end
+        end
+        buttons[9][1].callback = function()
+            UIManager:close(self.plus_dialog)
+            for file in pairs(self.selected_files) do self.selected_files[file] = nil end
+            chooser:updateItems()
+        end
+        buttons[9][2].callback = function()
+            UIManager:close(self.plus_dialog)
+            self.selected_files[a], self.selected_files[b], self.selected_files[c] = true, true, true
+            chooser:updateItems()
+        end
+        return title, buttons
+    end
+    Sheets.showPlus(fm)
+    local selection = top()
+    tap("Reading status")
+    assert(not find("Reading").checked, "mixed selection has no check")
+    tap("Finished")
+    assert(top() == selection and selection.page == "status" and find("Finished").checked)
+    assert(fm.selected_files == initial and writes == 2 and summaries[a].rating == 4
+        and summaries[a].status == "complete" and summaries[b].status == "complete")
+    assert(bulk_confirmations == 0 and refreshes == 0, "one tap changes status with no confirmation or grid refresh")
+    assert(undo, "status changes offer Undo")
+    undo()
+    assert(summaries[a].status == "reading" and summaries[a].modified == "2026-01-01"
+        and summaries[a].rating == 4 and summaries[b] == nil and purged[b],
+        "Undo restores the old summary and removes only the new status-only sidecar")
+    assert(not find("Finished").checked and top() == selection and refreshes == 0)
+    selection.back()
+    tap("Selection & file options")
+    tap("Select all files in folder")
+    assert(top() == selection and selection.page == "options" and selection.title == "3 books selected"
+        and fm.selected_files[c] and not labels():find("Select all files in folder", 1, true))
+    tap("Deselect all")
+    assert(top() == selection and selection.title == "No books selected" and next(fm.selected_files) == nil
+        and not labels():find("Deselect all", 1, true) and find("Select all files in folder").enabled)
+    assert(grid_updates == 0 and refreshes == 0, "grid updates are held while the sheet stays")
+    selection.back()
+    assert(selection.page == "root" and not find("Reading status").enabled and not find("View selected books").enabled)
+    selection:close()
+    assert(top() == nil and fm.plus_dialog == nil and refreshes == 1, "close flushes one grid refresh")
+    BookList.getDocSettings = old_doc
+    BookList.getBookStatus, BookList.setBookInfoCacheProperty, BookList.resetBookInfoCache = nil, nil, nil
+    util.getHomeFolder, util.saveSummary, mods.kobo_undo = nil, nil, nil
+end
+
 -- ── Plus menu at Home: Folder actions ───────────────────────────────────
 manager.selected_files = nil
 local held = 0
@@ -315,28 +454,35 @@ assert(labels() == "New folder | Folder shortcuts | Add to folder shortcuts | Se
     .. " | Open random document | Extract book information | Select books | Paste | Switch to SDCard"
     .. " | Registered folder action", labels())
 assert(not find("Paste").enabled and find("Open random document").hold)
+for _, row in ipairs(rows) do assert(row.icon == "folder", row.label .. " uses the Folder actions glyph") end
 find("Open random document").button:onHoldActivate()
 assert(held == 1, "hold keeps the native unopened-only random document")
 assert(sheet.back, "Folder actions returns to More")
 sheet.back()
 assert(reopened == 1 and top() == nil)
 
--- ── onShowPlusMenu routing: Home only ───────────────────────────────────
+-- ── onShowPlusMenu routing: Home and the folders above it ──────────────
 local FM = { onShowPlusMenu = function() stock_plus = stock_plus + 1; return true end }
 mods["apps/filemanager/filemanager"] = FM
 local recorded = package.loaded.kobo_home_sheets
 package.loaded.kobo_home_sheets = nil
 dofile(patches .. "/2-kobo-home-sheets.lua")
-local away = { file_chooser = {}, getPlusDialogButtons = manager.getPlusDialogButtons }
+local away = { file_chooser = {}, folder_shortcuts = manager.folder_shortcuts, count = 0,
+    getPlusDialogButtons = manager.getPlusDialogButtons }
 FM.onShowPlusMenu(away)
-assert(stock_plus == 1 and top() == nil, "outside Home the stock dialog is unchanged")
+assert(stock_plus == 0 and top() and top().kobo_sheet and away.plus_dialog == top(),
+    "a folder above Home shows the same Folder actions sheet")
+top():close()
+local bare = {}
+FM.onShowPlusMenu(bare)
+assert(stock_plus == 1 and top() == nil, "without a file chooser the stock dialog is unchanged")
 local home_manager = { file_chooser = { _kobo_bottom_panel = {} }, folder_shortcuts = manager.folder_shortcuts,
     getPlusDialogButtons = manager.getPlusDialogButtons }
 FM.onShowPlusMenu(home_manager)
 assert(stock_plus == 1 and top() and top().kobo_sheet and home_manager.plus_dialog == top())
 top():close()
 dofile(patches .. "/2-kobo-home-sheets.lua")
-FM.onShowPlusMenu(away)
+FM.onShowPlusMenu(bare)
 assert(stock_plus == 2, "a reload does not wrap the handler twice")
 -- Later sections use the recorded Sheet class.
 package.loaded.kobo_home_sheets = recorded
@@ -370,6 +516,7 @@ local local_entry = { is_file = true, path = "/Books/Tides of Verdance.epub", te
 assert(Actions.open(chooser, local_entry, controller))
 sheet = top()
 assert(sheet.kobo_sheet and sheet.title == "Tides of Verdance" and sheet.header_book)
+assert(sheet.header_detail == "E. L. Fernsby", "on-device books show the author only")
 assert(labels() == "Open book | Add to collection | Book details | Select books | More actions", labels())
 assert(not find("Open book").arrow and find("More actions").arrow and find("Select books").arrow)
 tap("Add to collection")
@@ -413,7 +560,7 @@ sheet:refresh()
 assert(labels() == "" and sheet.back, "a changed job cannot be canceled from the stale confirmation")
 assert(#cancels == 1)
 sheet.back()
-job, failure = nil, "The server could not be reached."
+job, failure = nil, "Couldn’t reach the server."
 sheet:refresh()
 assert(labels() == "Download book | Book details", "failed download offers Download again")
 sheet:close()
@@ -444,7 +591,7 @@ resetTimers()
 -- ── Bottom panel: More, Sort and the Sync 700 ms success dismissal ──────
 mods["ui/widget/container/bottomcontainer"] = class()
 local Panel = assert(loadfile(patches .. "/kobo-bottom-panel.lua"))()
-local buttons = {}
+local buttons, button_widgets = {}, {}
 local status, message, receipt = "ready", nil, nil
 local refreshes = {}
 local home = {
@@ -469,13 +616,15 @@ local status_popups = { advancedScreen = function(p) p:close() end, networkSetti
 assert(Panel.attach(panel_chooser, { at_home = true, height = 90, width = 1264, status_popups = status_popups,
     icon = function(n) return n end,
     button = function(name, cb) local b = mods["ui/widget/button"]:new{ icon = name, dimen = {} }
-        buttons[name] = cb; return b end }))
+        buttons[name] = cb; button_widgets[name] = b; return b end }))
 panel_chooser._kobo_bottom_panel = content[#content]
 buttons.more()
 sheet = top()
 assert(sheet.kobo_sheet and sheet.title == "More")
 assert(labels() == "Select books | Folder actions | Screen settings | Network settings | Advanced screen settings", labels())
 assert(find("Select books").arrow and find("Folder actions").arrow and not find("Screen settings").arrow)
+assert(find("Screen settings").icon == "sun" and find("Advanced screen settings").icon == "setting",
+    "every More row has its own glyph")
 tap("Folder actions")
 sheet = top()
 assert(sheet.title == "Folder actions" and sheet.back and panel_manager.plus_dialog == sheet)
@@ -493,8 +642,13 @@ assert(sync and home.sync_popup == sync and #refreshes == 1, "an up-to-date cata
 status = "ready"
 sync:rebuild()
 assert(#timers == 1 and math.abs(timers[1].delay - 0.7) < 1e-9, "700 ms success dismissal")
+-- The timed close never flashes, even where a plain close would (over a reader).
+local saved_reader = package.loaded["apps/reader/readerui"]
+package.loaded["apps/reader/readerui"] = { instance = {} }
 timers[1].fn()
+package.loaded["apps/reader/readerui"] = saved_reader
 assert(top() == nil and home.sync_popup == nil)
+assert(dirty[#dirty].mode == "ui", "the timed Sync close refreshes with ui, not flashui")
 resetTimers()
 status, receipt = "error", nil
 buttons["refresh-cw"]()
@@ -502,6 +656,42 @@ sync = top()
 sync:rebuild()
 assert(#timers == 0 and top() == sync, "failures stay open")
 sync:close()
+-- The Sync badge (R80): only a problem that needs the user. A first network failure
+-- ("unreachable", retried quietly) shows no badge; the Sync popup still says what failed.
+local badge = button_widgets["refresh-cw"]
+local function badgeFor(new_status, new_message)
+    status, message, receipt = new_status, new_message, nil
+    home.catalog_changed()
+    return badge.warning
+end
+assert(badgeFor("ready") == false)
+assert(badgeFor("unreachable", "Storyteller network request failed.") == false,
+    "no badge after one network failure")
+assert(badgeFor("refreshing") == false, "no badge while the quiet retry runs")
+assert(badgeFor("error", "Storyteller network request failed.") == true,
+    "the badge shows when the failure outlasts the retry")
+assert(badgeFor("ready") == false, "a successful sync clears the badge")
+assert(badgeFor("login", "Storyteller rejected the saved sign-in.") == true, "a sign-in error shows at once")
+assert(badgeFor("error", "This account lacks permission to access this resource.") == true,
+    "a permission error shows at once")
+assert(badgeFor("error", "Storyteller returned HTTP 503.") == true, "a server reply error shows at once")
+assert(badgeFor("unknown") == false and badgeFor("offline", "Wi-Fi is off.") == false,
+    "Wi-Fi events clear the badge")
+-- Tapping Sync shows the full status of a network failure, with a retry.
+status, message = "unreachable", "Storyteller network request failed."
+buttons["refresh-cw"]()
+sync = top()
+local shown_rows, shown_actions = {}, {}
+sync.row = function(_, label, detail) shown_rows[#shown_rows + 1] = label .. (detail and " / " .. detail or "") end
+sync.action = function(_, label) shown_actions[#shown_actions + 1] = label end
+sync.before_rebuild(sync)
+sync.build(sync)
+assert(sync.header_icon == "book-action-warning", "the popup marks the failure")
+assert(shown_rows[1] == "Couldn’t reach Storyteller / Storyteller network request failed.", shown_rows[1])
+assert(shown_actions[1] == "Retry catalog sync", tostring(shown_actions[1]))
+sync:close()
+status, message = "ready", nil
+home.catalog_changed()
 
 -- ── Wave 2: glyphs, chevrons, intros, Back target and the Home band ────
 package.loaded.kobo_home_sheets = recorded
@@ -533,11 +723,11 @@ assert(Sheets.semantic("Delete local book…") == "trash" and Sheets.semantic("O
 
 assert(Actions.open(chooser, local_entry, controller))
 sheet = top()
-assert(find("More actions").icon == "book-action-more", "mapped to the light sheet-more glyph by Sheet:icon")
+assert(find("More actions").icon == "book-action-more", "mapped to the panel's ellipsis glyph by Sheet:icon")
 assert(find("Add to collection").icon == "plus" and find("Book details").icon == "list"
     and find("Open book").icon == "book-action-book")
 tap("More actions")
-assert(find("Reading status").icon == nil and find("Cover & metadata").icon == "grid")
+assert(find("Reading status").icon == "book-check" and find("Cover & metadata").icon == "grid")
 tap("Files & folders")
 assert(find("Open with…").icon == nil and find("Cut").icon == nil and find("Copy").icon == "copy"
     and find("Delete local book…").icon == "trash" and not find("Copy").arrow)
@@ -600,6 +790,11 @@ panel_manager.plus_dialog = stock_dialog
 Sheets.closeAll(panel_manager)
 assert(stock_dialog.closed == 0 and panel_manager.plus_dialog == stock_dialog, "a stock plus dialog is FileManager's")
 panel_manager.plus_dialog = nil
+-- 3. The floating Home folder closes with Home, as when a book opens (closeAll).
+local folder_closed = 0
+panel_manager._fern_folder = { close = function() folder_closed = folder_closed + 1 end }
+Sheets.closeAll(panel_manager)
+assert(folder_closed == 1 and panel_manager._fern_folder == nil, "the floating folder closes with Home")
 Sheets.closeAll(nil)
 -- 4. Icon-only plugin buttons keep a row, named by id (else icon).
 local plugin_taps = 0
@@ -763,6 +958,7 @@ top():close()
 screen.night_mode = true
 local night = Sheets.palette()
 assert(night.night and not night.rgb and night.paper.gray and night.sage.gray, "gray fills at night")
+assert(night.shadow.gray and night.shadow_rgb == nil, "a gray shadow at night")
 function manager:getPlusDialogButtons() return "/mnt/onboard/Books", { { spec("New folder", true) } } end
 Sheets.showPlus(manager)
 assert(find("New folder").button[1][1][1][1].file:find("/ink/folder.svg", 1, true), "ink glyph at night")
@@ -831,8 +1027,38 @@ for _, hook in ipairs({ true, false }) do
 end
 chooser.item_table = {}
 
-print("PASS Home sheets: sort, selection pages and zero state, folder actions and hold, Home-only plus routing,"
-    .. " local and cloud book sheets, exact-job cancel, More, Sync 700 ms dismissal, Back focus,"
+-- ── Tap outside a Home sheet closes it; a tap inside leaves it open ─────
+do
+    local closed = 0
+    local probe = setmetatable({ frame = {}, visible = true,
+        bounds = function() return { contains = function(_, p) return p.inside end } end,
+        close = function() closed = closed + 1 end }, { __index = Sheet })
+    assert(probe:onOutside(nil, { pos = { inside = true } }) == true and closed == 0, "a tap inside keeps the sheet")
+    assert(probe:onOutside(nil, { pos = { inside = false } }) == true and closed == 1, "a tap outside closes the sheet")
+end
+
+-- ── U9: a row acts and the sheet stays (Sheets.stay) ───────────────────
+do
+    local closes, refreshes, held_runs = {}, 0, {}
+    local stay_sheet = { visible = true, refresh = function() refreshes = refreshes + 1 end,
+        closed = function() closes[#closes + 1] = "closed" end }
+    local list = { refreshPath = function(_, arg) held_runs[#held_runs + 1] = arg end }
+    local ui_close = UIManager.close
+    local other = {}
+    Sheets.stay(stay_sheet, function()
+        UIManager:close(stay_sheet) -- the stock callback's own close
+        UIManager:close(other)
+        list:refreshPath("after")
+    end, { { list, "refreshPath" } })
+    assert(UIManager.close == ui_close, "stay puts UIManager.close back")
+    assert(refreshes == 1, "the sheet rebuilds in place once")
+    assert(#held_runs == 0 and rawget(list, "refreshPath") ~= nil, "the list refresh waits for the close")
+    stay_sheet.closed()
+    assert(held_runs[1] == "after" and closes[1] == "closed", "the held list refresh runs when the sheet closes")
+end
+
+print("PASS Home sheets: sort, selection pages and zero state, folder actions and hold, plus routing at Home and above it, Move to and Copy to folder choice, tap outside,"
+    .. " local and cloud book sheets, exact-job cancel, More, Sync 700 ms dismissal, Sync badge only on a real issue, Back focus,"
     .. " disposal, icon-only and held plugin buttons, empty Cover & metadata, hold-only and unnamed buttons,"
     .. " surfacing non-modal plugin widgets, two-line labels, night palette, progress-only refresh,"
-    .. " single rebuilds")
+    .. " single rebuilds, rows that stay (U9)")

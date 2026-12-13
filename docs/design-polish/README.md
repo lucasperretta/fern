@@ -29,8 +29,8 @@ All renders use fixture text and fixture names only. The reading page is an inve
 
 | | |
 |---|---|
-| ![Speed dial](renders/speed-dial.png) | ![Speed dial in edit mode, Rose palette](renders/speed-dial-edit-rose.png) |
-| **Speed dial.** Same frame weight and header rule as the reader sheets; small colored text and chips match the Speed page. | **Speed dial, edit mode, Rose palette.** "Add 1.15×" uses the theme's single primary-fill rule, also used by the Speed page and the headphone picker. |
+| ![Playback speed](renders/speed-dial.png) | ![Playback speed in edit mode, Rose palette](renders/speed-dial-edit-rose.png) |
+| **Playback speed.** Same frame weight and header rule as the reader sheets; small colored text and chips match the Speed page. | **Playback speed, edit mode, Rose palette.** "Add 1.15×" uses the theme's single primary-fill rule, also used by the Speed page and the Choose headphones dialog. |
 | ![Playback speed page](renders/speed-page.png) | ![Sort sheet](renders/home-sort.png) |
 | **Playback speed page.** The main button darkens the same way as the dial's. The stepper value has a fixed width, so − doesn't move as the value changes. | **Home Sort sheet.** The selected row shows a check only, in the theme's check tone. Home sheets now have the reader sheets' shadow and line weights. |
 | ![Wi-Fi popup](renders/status-wifi-joined.png) | ![Storyteller Sync popup, signed out](renders/status-sync-signed-out.png) |
@@ -39,7 +39,7 @@ All renders use fixture text and fixture names only. The reading page is an inve
 ## 🔧 What the kept version changes
 
 **Fixes**, which return a screen to the approved design or a written rule:
-- **Speed dial and picker:**
+- **Playback speed and Choose headphones:**
   - a disabled primary looks disabled;
   - presses give feedback in neutral gray, inside the press-tint trial's current reach;
   - one primary-fill rule, which also holds at night with "Keep palette hues";
@@ -109,7 +109,7 @@ Suggested order:
 
 ## 📷 Device checks still needed
 
-There is one photo pass at 10–30% front light, first in color, then in gray mode, then at night. It is grouped by screen: top panel, Speed page, speed dial, reader sheets, Home sheets, popups and picker, night, battery and refresh. These are the main open questions:
+There is one photo pass at 10–30% front light, first in color, then in gray mode, then at night. It is grouped by screen: top panel, Speed page, Playback speed, reader sheets, Home sheets, popups and picker, night, battery and refresh. These are the main open questions:
 - **Labels:** do darkened Vivid labels still read as color?
 - **Press:** does the gray press read clearly beside the tinted panel press?
 - **Ghosting:** do the new close refreshes over reader text leave any?

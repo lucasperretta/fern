@@ -88,7 +88,8 @@ local shelf = ImageWidget:new{ file = "/shelf.jpg", width = W, height = H, scale
 -- The Home status bar ends at 130 px and the footer is 110 px tall in this underlay.
 local status_bar = { dimen = Geom:new{ x = 0, y = 0, w = W, h = 130 } }
 local function underlay(selecting)
-    shelf:paintTo(screen.bb, 0, 0)
+    -- At night Home shows no art, only the paper (2-clean-library-grid.lua).
+    if screen.night_mode then screen.bb:fill(BB.COLOR_WHITE) else shelf:paintTo(screen.bb, 0, 0) end
     screen.bb:paintRect(0, 0, W, 129, BB.COLOR_WHITE)
     screen.bb:paintRect(0, 128, W, 2, BB.COLOR_DARK_GRAY)
     local s = TextWidget:new{ text = "100%     Wi-Fi     BT        9:41                 ☀  🔒  🔍",
@@ -179,7 +180,7 @@ render("home-cloud-cancel", sheet)
 job = { progress_label = "40%" }
 sheet:refresh()
 render("home-cloud-changed", sheet)
-job, failure = nil, "The server could not be reached."
+job, failure = nil, "Couldn’t reach the server."
 sheet.back()
 render("home-cloud-failed", sheet)
 done(sheet)
@@ -288,10 +289,11 @@ local b = sheet:bounds()
 print(string.format("KOBO_STEP landscape bounds y=%d h=%d bottom=%d scroll=%s", b.y, b.h, b.y + b.h,
     tostring(sheet.scroll ~= nil)))
 assert(b.y >= 130 and b.y + b.h <= H - 110, "Folder actions stays between the status bar and the footer")
--- Scrolled to its end, the list hides "Scroll for more".
-assert(sheet.scroll and not sheet:atBottom(), "the landscape list scrolls")
-sheet.scroll:_scrollBy(0, 100000)
-assert(sheet:atBottom(), "scrolled to the end")
+local scroll = assert(sheet.scroll, "the landscape list scrolls")
+local last_offset = scroll[1]:getSize().h - scroll.dimen.h
+assert(last_offset > 0 and scroll:getScrolledOffset().y == 0, "the list starts at the top")
+scroll:_scrollBy(0, 100000)
+assert(scroll:getScrolledOffset().y == last_offset, "the last row can be reached")
 render("home-folders-landscape-end", sheet)
 done(sheet)
 Actions.open(chooser, local_entry, controller)
@@ -326,12 +328,18 @@ render("home-folders-plugins", manager.plus_dialog)
 done(manager.plus_dialog)
 
 -- Night mode: the framebuffer inverts what the sheets paint, as it does for the panel.
+-- Paint inverted, then save with the inverse flag cleared, as the panel and
+-- speed dial scenes do: saving with the flag still set reads the pixels back
+-- through the inversion, which gave a day picture.
 local function night(name, sheet)
     screen.night_mode = true
     sheet:rebuild()
     screen.bb:setInverse(1)
-    render(name, sheet)
+    underlay()
+    sheet:paintTo(screen.bb, 0, 0)
     screen.bb:setInverse(0)
+    emit(name)
+    step("rendered " .. name)
     screen.night_mode = false
 end
 Actions.open(chooser, local_entry, controller)

@@ -1,0 +1,619 @@
+diff --git a/main.lua b/main.lua
+--- a/main.lua
++++ b/main.lua
+@@ -59,7 +59,11 @@
+ }
+ 
+ function StorytellerSync:init()
++    -- Fern: read before the defaults are stored, to tell an upgrade from a new install.
++    local upgraded = G_reader_settings:readSetting("storyteller_sync") ~= nil
+     self.settings = G_reader_settings:readSetting("storyteller_sync", self.default_settings)
++    self:migrateAutoSync(upgraded)
++    self:applyAutoSync()
+     self.book_sync = StorytellerBookSync:new(self)
+     self.suspend_sync = StorytellerSuspendSync:new(self.book_sync)
+     self.engine = StorytellerSyncEngine:new(self)
+@@ -71,6 +75,28 @@
+     return self.settings.server_url and self.settings.auth_token
+ end
+ 
++-- Fern: "Automatically sync" is on once signed in, unless the user switched it
++-- off. auto_sync_choice records the user's choice; auto_sync is worked out from
++-- it here. Earlier builds stored auto_sync = false with their defaults on the
++-- first book open, so a stored false is no choice and gets the new default; a
++-- stored true is kept as the choice, once. A new install gets the default.
++function StorytellerSync:migrateAutoSync(upgraded)
++    local settings = self.settings
++    if settings.auto_sync_migrated then return end
++    if upgraded and settings.auto_sync_choice == nil and settings.auto_sync == true then
++        settings.auto_sync_choice = true
++    end
++    settings.auto_sync_migrated = true
++end
++
++function StorytellerSync:wantsAutoSync()
++    return self.settings.auto_sync_choice ~= false
++end
++
++function StorytellerSync:applyAutoSync()
++    self.settings.auto_sync = self:wantsAutoSync() and self:isLoggedIn() and true or false
++end
++
+ -- ────────────────────────────────────────────────────────────
+ -- Menu
+ -- ────────────────────────────────────────────────────────────
+@@ -128,10 +154,9 @@
+         },
+         {
+             text = _("Automatically sync"),
+-            enabled_func = function() return not self.book_sync.active end,
+-            checked_func = function() return self.settings.auto_sync end,
++            checked_func = function() return self:wantsAutoSync() end,
+             callback = function()
+-                self.settings.auto_sync = not self.settings.auto_sync
++                self.settings.auto_sync_choice = not self:wantsAutoSync()
+                 self:registerEvents()
+             end,
+         },
+@@ -144,7 +169,7 @@
+                     return _("Sync every # pages (disabled)")
+                 end
+             end,
+-            enabled_func = function() return not self.book_sync.active and self.settings.auto_sync end,
++            enabled_func = function() return self.settings.auto_sync end,
+             keep_menu_open = true,
+             callback = function(touchmenu_instance)
+                 local SpinWidget = require("ui/widget/spinwidget")
+@@ -239,6 +264,7 @@
+                         if url ~= self.settings.server_url then
+                             self.book_sync:cancelKeepKobo()
+                             self.settings.server_url = url
++                            self:accountChanged()
+                         end
+                         UIManager:close(dialog)
+                     end,
+@@ -351,10 +377,21 @@
+     if self.engine then
+         self.engine:handleSuspend()
+     end
++end
++
++-- Fern: with both on, automatic sync runs through the open/close check's
++-- session (StorytellerBookSync.lua), never the engine. Each entry point reads
++-- the setting when it runs, so switching it off stops what is already queued.
++function StorytellerSync:_onBookPageUpdate(page)
++    if not self.settings.auto_sync then return end
++    local ok, err = pcall(self.book_sync.pageTurned, self.book_sync, page)
++    if not ok then logger.warn("Storyteller book sync: page save failed", err) end
+ end
+ 
+ -- Sleep in "Sync on open and close": silent, see StorytellerSuspendSync.lua.
++-- The sleep write is the one push: a pending automatic save is dropped first.
+ function StorytellerSync:_onBookSuspend()
++    self.book_sync:cancelAuto()
+     local ok, err = pcall(self.suspend_sync.onSuspend, self.suspend_sync)
+     if not ok then logger.warn("Storyteller book sync: sleep check failed", err) end
+ end
+@@ -362,6 +399,7 @@
+ function StorytellerSync:_onBookResume()
+     local ok, err = pcall(self.suspend_sync.onResume, self.suspend_sync)
+     if not ok then logger.warn("Storyteller book sync: wake check failed", err) end
++    if self.settings.auto_sync then self.book_sync:autoWake(1) end
+ end
+ 
+ -- Wi-Fi is about to power off. During sleep, write while it is still connected.
+@@ -375,28 +413,46 @@
+     logger.dbg("StorytellerSync: onNetworkConnected")
+     if self.book_sync.active then
+         -- A connection made for the sleep write must not open the choice on the sleep screen.
+-        if self.book_sync.waiting_for_wifi and not Device.screen_saver_mode then self.book_sync:open() end
++        if self.book_sync.waiting_for_wifi and not Device.screen_saver_mode then
++            self.book_sync:open()
++        elseif self.settings.auto_sync then
++            self.book_sync:autoWake(0.5)
++        end
+     elseif self.engine then
+         self.engine:handleNetworkConnected()
+     end
+ end
+ 
+ function StorytellerSync:registerEvents()
++    self:applyAutoSync()
+     local boundary_sync = self.book_sync.active
+-    self.onCloseDocument = (boundary_sync or self.settings.auto_sync) and self._onCloseDocument or nil
+-    self.onNetworkConnected = (boundary_sync or self.settings.auto_sync) and self._onNetworkConnected or nil
+-    if self.settings.auto_sync and not boundary_sync then
++    local auto_sync = self.settings.auto_sync
++    self.onCloseDocument = (boundary_sync or auto_sync) and self._onCloseDocument or nil
++    self.onNetworkConnected = (boundary_sync or auto_sync) and self._onNetworkConnected or nil
++    if auto_sync and not boundary_sync then
+         self.onPageUpdate = self._onPageUpdate
+         self.onResume = self._onResume
+         self.onSuspend = self._onSuspend
+     else
+-        self.onPageUpdate = nil
++        self.onPageUpdate = boundary_sync and auto_sync and self._onBookPageUpdate or nil
+         self.onResume = boundary_sync and self._onBookResume or nil
+         self.onSuspend = boundary_sync and self._onBookSuspend or nil
+     end
+     self.onNetworkDisconnecting = boundary_sync and self._onNetworkDisconnecting or nil
++    if not auto_sync then
++        -- Switched off (or signed out): drop the automatic saves already queued.
++        if self.engine and self.engine.cancelAuto then self.engine:cancelAuto() end
++        if self.book_sync.cancelAuto then self.book_sync:cancelAuto() end
++    end
+ end
+ 
++-- Fern: another server URL or account, or signed out: automatic work queued
++-- for the old one is dropped (the engine also checks this when the work runs).
++function StorytellerSync:accountChanged()
++    if self.engine and self.engine.cancelAuto then self.engine:cancelAuto() end
++    if self.book_sync.cancelAuto then self.book_sync:cancelAuto() end
++end
++
+ function StorytellerSync:onCloseWidget()
+     self.book_sync.closed = true
+     self.suspend_sync:abandon()
+diff --git a/StorytellerAuth.lua b/StorytellerAuth.lua
+--- a/StorytellerAuth.lua
++++ b/StorytellerAuth.lua
+@@ -134,6 +134,8 @@
+             -- Success!
+             plugin.book_sync:cancelKeepKobo()
+             plugin.settings.auth_token = poll_data.access_token
++            plugin:accountChanged()
++            plugin:registerEvents()
+             if menu then menu:updateItems() end
+             StorytellerAuth.closeLoginDialog(plugin, dialog, "Successfully logged in to Storyteller.")
+             return
+@@ -163,6 +165,7 @@
+     plugin.book_sync:cancelKeepKobo()
+     plugin.settings.auth_token = nil
+     plugin.settings.auto_sync = false
++    plugin:accountChanged()
+     plugin:registerEvents()
+     if menu then menu:updateItems() end
+     UIManager:show(InfoMessage:new{
+diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
+--- a/StorytellerBookSync.lua
++++ b/StorytellerBookSync.lua
+@@ -3,6 +3,7 @@
+ local BookLink = require("StorytellerBookLink")
+ local BookmarkJob = require("StorytellerBookmarkJob")
+ local ButtonDialog = require("ui/widget/buttondialog")
++local Device = require("device")
+ local InfoMessage = require("ui/widget/infomessage")
+ local Locator = require("LocatorHelper")
+ local NetworkMgr = require("ui/network/manager")
+@@ -149,6 +150,10 @@
+         if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
+         return
+     end
++    if self:settleAuto(function() self:compare(show_errors) end, show_errors) then
++        if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
++        return
++    end
+     local uuid, local_position = self:context()
+     self.waiting_for_wifi = self.active and self.plugin:isLoggedIn() and not NetworkMgr:isConnected()
+     local remote = uuid and self:readRemote(uuid)
+@@ -172,6 +177,7 @@
+         if not (show_errors and self.compare_job_silent) then return end
+         self:cancelComparison()
+     end
++    if self:settleAuto(function() self:compareAsync(can_prompt) end, show_errors) then return end
+     local plugin = self.plugin
+     local ui, settings = plugin.ui, plugin.settings
+     local document, doc_settings = ui.document, ui.doc_settings
+@@ -231,6 +237,8 @@
+ end
+ 
+ function BookSync:presentComparison(uuid, local_position, remote, show_errors, can_prompt)
++    -- Fern: this check read the server, so automatic saves may use its outcome.
++    self.unconfirmed = nil
+     local plugin = self.plugin
+     local settings = plugin.settings
+     local session = {
+@@ -461,7 +469,9 @@
+ 
+ -- The position to write now, if the reading position moved since the position
+ -- accepted or written in this session, and that session still applies.
+-function BookSync:suspendCandidate()
++-- Fern: awake (an automatic save) also retries the page a failed sleep write
++-- tried; only the sleep path skips it, so a lock doesn't retry it at every sleep.
++function BookSync:suspendCandidate(awake)
+     local plugin, session = self.plugin, self.session
+     local settings = plugin.settings
+     if not self.active or self.closed or self.dialog or self.keep_kobo_job or not session
+@@ -473,7 +483,7 @@
+     end
+     local position = self:localPosition()
+     if not position or Locator.locatorsEqual(position, session.position)
+-            or Locator.locatorsEqual(position, self.suspend_attempt) then
++            or (not awake and Locator.locatorsEqual(position, self.suspend_attempt)) then
+         return
+     end
+     return session, position
+@@ -511,7 +521,13 @@
+     return function()
+         local latest, code = self:readRemote(uuid)
+         if not latest then return { code = code } end
+-        if not unchanged(accepted, latest) and not ownWrite(earlier, latest) then return { changed = true } end
++        local own = not unchanged(accepted, latest) and ownWrite(earlier, latest)
++        if not unchanged(accepted, latest) and not own then return { changed = true } end
++        if own and Locator.locatorsEqual(own.locator, position) then
++            -- Fern: an earlier write of this position whose result was lost (an
++            -- automatic save stopped by the lock) already stored it: no second write.
++            return { ok = true, checked_at = latest.timestamp, saved = latest }
++        end
+         latest.checked_at = stamp
+         local ok, write_code = self:writeLocal(uuid, position, latest)
+         local saved = ok and self:readRemote(uuid) or nil
+@@ -540,6 +556,7 @@
+ BookSync.WIFI_OFF_TIMEOUT = 3
+ 
+ function BookSync:writeBeforeWifiOff()
++    self:cancelAuto()
+     if not NetworkMgr:isConnected() then return end
+     local session, position = self:suspendCandidate()
+     if not session then return end
+@@ -557,18 +574,230 @@
+     self.dialog = nil
+     self:cancelComparison()
+     self:cancelKeepKobo()
++    self:cancelAuto()
+ end
+ 
+ function BookSync:open()
+     -- KOReader's own reload of this book (ReaderUI:reloadDocument, e.g. after a
+     -- background re-layout) is no new visit: check quietly, never ask again.
+     local reloading = self.plugin.ui and self.plugin.ui.reloading
++    -- Fern: automatic sync waits until this check has finished, and automatic
++    -- saves wait until a check has read the server again (a failed reconnect
++    -- check leaves no comparison to save against).
++    self.opening, self.unconfirmed = true, true
+     UIManager:nextTick(function()
+-        if reloading or self.waiting_for_wifi == "manual" then
+-            self:compareAsync(false)
+-        else
+-            self:compare(false)
++        local ok, err = pcall(function()
++            if reloading or self.waiting_for_wifi == "manual" then
++                self:compareAsync(false)
++            else
++                self:compare(false)
++            end
++        end)
++        self.opening = nil
++        if not ok then error(err, 0) end
++    end)
++end
++
++-- Fern: "Automatically sync" together with "Sync on open and close".
++-- The open check runs first. Automatic work starts once it has finished (a
++-- choice made, no difference, failed or put off) and never runs while a check,
++-- a choice or a Keep Kobo save is in progress. It works on the bookmark the
++-- check compared (the session):
++-- * every few page turns, a save: the sleep write's checked write, made only
++--   while the server still holds that bookmark;
++-- * on wake and Wi-Fi connect, a check: the same save if the page moved, and
++--   the Keep Kobo / Use Storyteller choice if the server bookmark moved.
++-- With no compared bookmark (the open check failed, found no Wi-Fi or was put
++-- off, or a reconnect check failed) nothing is written: wake and Wi-Fi run the
++-- open check again instead. A check that starts while an automatic save runs
++-- waits for that save to finish (its result, its failure or its own time limit)
++-- before it reads the server, so its snapshot includes the save and its choice
++-- never opens while the save is unresolved. If the save outlasts AUTO_SETTLE,
++-- the check fails: no automatic save until a later check has compared.
++-- Close and sleep keep their own single write; queued automatic work is dropped.
++BookSync.AUTO_SAVE_DELAY = 10
++BookSync.AUTO_MERGE = 3
++BookSync.AUTO_SETTLE = 25
++
++function BookSync:autoIdle()
++    local plugin = self.plugin
++    return self.active and plugin.settings.auto_sync and plugin:isLoggedIn() and not self.closed
++        and not self.opening and not self.dialog and not self.compare_job and not self.keep_kobo_job
++        and not self.auto_job and not self.settling
++        and not (plugin.suspend_sync and plugin.suspend_sync:active())
++end
++
++-- The compared session, while it still applies to this book and account and no
++-- open or reconnect check since has failed to read the server.
++function BookSync:comparedSession()
++    local plugin, session = self.plugin, self.session
++    local settings = plugin.settings
++    if self.unconfirmed or not session or not session.remote or settings.server_url ~= session.server_url
++            or settings.auth_token ~= session.token or not plugin.ui.document or not plugin.ui.doc_settings
++            or plugin.ui.doc_settings:readSetting("storyteller_book_uuid") ~= session.uuid then
++        return
++    end
++    return session
++end
++
++-- A write the job sent before it was stopped stays recorded as pending, so a
++-- later check or write recognizes it as this Kobo's own.
++function BookSync:stopAutoJob()
++    if self.auto_job then
++        self.auto_job()
++        self.auto_job, self.auto_job_writes = nil, nil
++    end
++end
++
++-- A check waiting for an automatic save that close, sleep or switching off
++-- stopped (or that outlasted AUTO_SETTLE) has failed: automatic saves wait
++-- for a later check.
++function BookSync:dropSettling()
++    local settling = self.settling
++    if not settling then return end
++    self.settling = nil
++    UIManager:unschedule(settling.limit)
++    self.unconfirmed = true
++    return settling
++end
++
++-- Before a check reads the server: an automatic save still running is waited
++-- for (true: run_check runs once it has finished); a read-only automatic check
++-- is stopped. A check asked for explicitly is not replaced by a quiet one.
++function BookSync:settleAuto(run_check, explicit)
++    local settling = self.settling
++    if settling then
++        if explicit or not settling.explicit then
++            settling.run, settling.explicit = run_check, explicit or settling.explicit
+         end
++        return true
++    end
++    if not self.auto_job then return false end
++    if not self.auto_job_writes then
++        self:stopAutoJob()
++        return false
++    end
++    settling = { run = run_check, explicit = explicit }
++    settling.limit = function()
++        if self.settling ~= settling then return end
++        self:stopAutoJob()
++        self:dropSettling()
++        logger.warn("Storyteller book sync: automatic save still running, check abandoned")
++        if settling.explicit then showNotice(_("Could not check Storyteller. Check Wi-Fi and the book link.")) end
++    end
++    self.settling = settling
++    UIManager:scheduleIn(self.AUTO_SETTLE, settling.limit)
++    return true
++end
++
++function BookSync:cancelAuto()
++    if self.auto_save_task then UIManager:unschedule(self.auto_save_task) end
++    if self.auto_wake_task then UIManager:unschedule(self.auto_wake_task) end
++    self.auto_save_task, self.auto_wake_task, self.auto_turns = nil, nil, 0
++    self:stopAutoJob()
++    self:dropSettling()
++end
++
++-- A save 10 s after every pages_before_update page turns; later turns move it on.
++function BookSync:pageTurned(page)
++    if page == nil or page == self.auto_page then return end
++    self.auto_page = page
++    self.auto_turns = (self.auto_turns or 0) + 1
++    local every = self.plugin.settings.pages_before_update
++    if not self.auto_save_task and not (every and self.auto_turns >= every) then return end
++    if self.auto_save_task then UIManager:unschedule(self.auto_save_task) end
++    local task
++    task = function()
++        if self.auto_save_task ~= task then return end
++        self.auto_save_task, self.auto_turns = nil, 0
++        self:autoSave()
++    end
++    self.auto_save_task = task
++    UIManager:scheduleIn(self.AUTO_SAVE_DELAY, task)
++end
++
++function BookSync:autoSave()
++    if not self:autoIdle() or not NetworkMgr:isConnected() or not self:comparedSession() then return end
++    local session, position = self:suspendCandidate(true)
++    if session then self:runAuto(session, position) end
++end
++
++function BookSync:autoWake(delay)
++    if self.auto_wake_task then UIManager:unschedule(self.auto_wake_task) end
++    local task
++    task = function()
++        if self.auto_wake_task ~= task then return end
++        self.auto_wake_task = nil
++        if self.plugin.settings.auto_sync then self:autoCheck() end
++    end
++    self.auto_wake_task = task
++    UIManager:scheduleIn(delay, task)
++end
++
++function BookSync:autoCheck()
++    if not self:autoIdle() or Device.screen_saver_mode or not NetworkMgr:isConnected() then return end
++    local now = socket.gettime()
++    if self.auto_checked_at and now - self.auto_checked_at < self.AUTO_MERGE then
++        -- The page a failed sleep write tried is still unsaved: this wake or
++        -- Wi-Fi check is its recovery, so run it once the window has passed.
++        local position = self:comparedSession() and select(2, self:suspendCandidate(true))
++        if position and Locator.locatorsEqual(position, self.suspend_attempt) then
++            self:autoWake(self.AUTO_MERGE - (now - self.auto_checked_at) + 0.1)
++        end
++        return
++    end
++    self.auto_checked_at = now
++    local session = self:comparedSession()
++    if not session then return self:compare(false) end
++    -- A page a failed sleep write tried is saved now (suspendCandidate(true)).
++    local position = select(2, self:suspendCandidate(true))
++    self:runAuto(session, position)
++end
++
++function BookSync:runAuto(session, position)
++    local uuid = session.uuid
++    local write = position and self:suspendWork(session, position)
++    local job
++    job = BookmarkJob.start(function()
++        if write then
++            local result = write()
++            if not result.changed then return result end
++        end
++        local latest, code = self:readRemote(uuid)
++        return { latest = latest, code = code }
++    end, function(result)
++        if self.auto_job ~= job then return end
++        self.auto_job, self.auto_job_writes = nil, nil
++        local settling = self.settling
++        if settling then
++            -- A check was waiting for this save: record its outcome, then let the
++            -- check read the server (it offers the choice if they differ).
++            self.settling = nil
++            UIManager:unschedule(settling.limit)
++            if position and not self.closed then self:applySuspendResult(session, position, result) end
++            settling.run()
++            return
++        end
++        self:autoResult(session, position, result)
++    end, 22)
++    self.auto_job, self.auto_job_writes = job, job and position ~= nil
++end
++
++function BookSync:autoResult(session, position, result)
++    if type(result) ~= "table" or self.closed then return end
++    if position and self:applySuspendResult(session, position, result) then
++        logger.info("Storyteller book sync: position saved automatically")
++        return
++    end
++    local latest = result.latest
++    if type(latest) ~= "table" or self:comparedSession() ~= session or acceptedOrOwn(session, latest) then return end
++    withoutNulls(latest.locator)
++    if latest.locator ~= nil and not validLocator(latest.locator) then return end
++    -- Another device moved the bookmark: offer both positions, as on open.
++    local local_position = self:localPosition()
++    if not local_position then return end
++    self:presentComparison(session.uuid, local_position, latest, false, function()
++        return not Device.screen_saver_mode
+     end)
+ end
+ 
+diff --git a/StorytellerSyncEngine.lua b/StorytellerSyncEngine.lua
+--- a/StorytellerSyncEngine.lua
++++ b/StorytellerSyncEngine.lua
+@@ -66,12 +66,45 @@
+     self.periodic_push_task = function()
+         self.periodic_push_scheduled = false
+         self.page_update_counter = 0
++        -- Fern: a save queued before "Automatically sync" was switched off is dropped.
++        if not self:autoSyncOn(self.periodic_generation) then return end
+         self:pushProgress(false, false)
+     end
+ end
+ 
+-function StorytellerSyncEngine:cleanup()
++-- Fern: automatic work queued earlier checks, when it runs, that it is still
++-- wanted: the setting on, the book still open, and (for work that passes the
++-- generation it was queued in) not dropped since by cancelAuto.
++function StorytellerSyncEngine:autoSyncOn(generation)
++    local plugin = self.plugin
++    return plugin.settings.auto_sync and not (plugin.book_sync and plugin.book_sync.active)
++        and not self.closed and plugin.ui ~= nil and plugin.ui.document ~= nil
++        and (generation == nil or generation == self:autoGeneration())
++end
++
++-- Fern: the generation automatic work is queued in. Another server URL or
++-- account (or signing out) starts a new one, so work queued for the old one
++-- never reaches another server or uses other credentials.
++function StorytellerSyncEngine:autoGeneration()
++    local settings = self.plugin.settings
++    local account = tostring(settings.server_url) .. "\n" .. tostring(settings.auth_token)
++    if self.auto_account ~= account then
++        if self.auto_account ~= nil then self.auto_generation = (self.auto_generation or 0) + 1 end
++        self.auto_account = account
++    end
++    return self.auto_generation or 0
++end
++
++-- Fern: "Automatically sync" switched off, or the book closed: drop every
++-- automatic sync already queued, including one waiting for the network.
++function StorytellerSyncEngine:cancelAuto()
++    self.auto_generation = (self.auto_generation or 0) + 1
+     self:cancelPeriodicPush()
++end
++
++function StorytellerSyncEngine:cleanup()
++    self.closed = true
++    self:cancelAuto()
+     self.periodic_push_task = nil
+     self.is_syncing = false
+     self.sync_again = false
+@@ -90,6 +123,7 @@
+     UIManager:unschedule(self.periodic_push_task)
+     UIManager:scheduleIn(10, self.periodic_push_task)
+     self.periodic_push_scheduled = true
++    self.periodic_generation = self:autoGeneration()
+ end
+ 
+ -- ────────────────────────────────────────────────────────────
+@@ -104,8 +138,9 @@
+     self.last_synced_locator = LocatorHelper.buildCurrentLocator(ui, self.plugin._epub_spine, self.plugin._epub_spine_meta)
+ 
+     if self.plugin.settings.auto_sync and self.plugin:isLoggedIn() then
++        local generation = self:autoGeneration()
+         UIManager:nextTick(function()
+-            self:syncFull(false, true)
++            if self:autoSyncOn(generation) then self:syncFull(false, true) end
+         end)
+     end
+ end
+@@ -139,16 +174,18 @@
+     end
+ 
+     if NetworkMgr:isOnline() then
++        local generation = self:autoGeneration()
+         UIManager:scheduleIn(1, function()
+-            self:syncFull(false, false)
++            if self:autoSyncOn(generation) then self:syncFull(false, false) end
+         end)
+     end
+ end
+ 
+ function StorytellerSyncEngine:handleNetworkConnected()
+     logger.dbg("StorytellerSyncEngine: handleNetworkConnected")
++    local generation = self:autoGeneration()
+     UIManager:scheduleIn(0.5, function()
+-        self:syncFull(false, false)
++        if self:autoSyncOn(generation) then self:syncFull(false, false) end
+     end)
+ end
+ 
+@@ -189,7 +226,8 @@
+ function StorytellerSyncEngine:syncFull(interactive, ensure_networking)
+     if self.is_syncing then
+         logger.dbg("StorytellerSyncEngine: syncFull already in progress, setting sync_again")
+-        self.sync_again = true
++        -- Fern: remember whether a menu tap asked, see the rerun below.
++        self.sync_again = (interactive or self.sync_again == "manual") and "manual" or true
+         return
+     end
+ 
+@@ -203,8 +241,11 @@
+         return
+     end
+ 
++    -- Fern: an automatic sync waiting for the network is dropped if it was
++    -- cancelled (switched off, book closed) before the network came up.
++    local generation = self:autoGeneration()
+     if ensure_networking and NetworkMgr:willRerunWhenOnline(function()
+-        self:syncFull(interactive, ensure_networking)
++        if interactive or self:autoSyncOn(generation) then self:syncFull(interactive, ensure_networking) end
+     end) then
+         return
+     end
+@@ -256,9 +297,11 @@
+         self:pullProgress(interactive, false, function()
+             self.is_syncing = false
+             if self.sync_again then
++                local manual = self.sync_again == "manual"
+                 self.sync_again = false
+                 UIManager:nextTick(function()
+-                    self:syncFull(false, false)
++                    -- Fern: an automatic rerun only while automatic sync applies.
++                    if (manual and not self.closed) or self:autoSyncOn(generation) then self:syncFull(false, false) end
+                 end)
+             end
+         end)

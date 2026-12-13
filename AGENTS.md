@@ -2,6 +2,8 @@
 
 Fern is the maintainer's fork of KOReader (AGPL-3.0); it keeps KOReader's code, credits and license.
 
+Read GLOSSARY.md before writing; use its terms.
+
 Every agent on Fern follows this file, the maintainer's agents and contributors' agents alike. It holds what most tasks need; the task files linked under [Task files](#-task-files) hold procedures you need only for that task.
 
 ## 👥 Roles
@@ -29,7 +31,7 @@ Fern has two repos: **the working repo**, the maintainer's private history, and 
 | Path | What it holds |
 |---|---|
 | `patches/` | KOReader user patches (`<number>-<name>.lua`), the modules they share, icon sets, and source patches (`*.patch`) for upstream files and plugins |
-| `forks/` | `audiobook.koplugin` (read-along player, headphones), `NickelMenu` (Fern Home tab), `crengine` (whole-sentence pages). Each keeps its upstream remote, license and credits. In the working repo they are independent Git checkouts; the public repo ships the first two as folders and CREngine as its two patches under `renderer/patches/` |
+| `forks/` | `audiobook.koplugin` (read-along player, headphones), `NickelMenu` (Fern tab), `crengine` (whole-sentence pages). Each keeps its upstream remote, license and credits. In the working repo they are independent Git checkouts; the public repo ships the first two as folders and CREngine as its three patches under `renderer/patches/` |
 | `nickelmenu/` | The launcher: the Kobo Home entry, Fern tab config, and the Wi-Fi and Bluetooth launch helpers |
 | `tests/` | Host tests (`tests/run-host.sh`, inputs from `tests/setup-host.sh`) and the real-widget [render harness](tests/menu-render/README.md) |
 | `recovery/kobo-batch-transfer.py` | The reversible USB batch tool: backup, transfer, readback, verify, rollback |
@@ -55,7 +57,8 @@ Fern has two repos: **the working repo**, the maintainer's private history, and 
 | [Plugin maintenance](docs/plugin-maintenance.md) | Before changing the audiobook plugin's branch; for a new upstream version, also Updating upstream code |
 | [Narration cue pagination](docs/sentence-pagination.md) (its Local EPUB renderer section is the CREngine maintenance record) and its [text-integrity suite](tests/sentence-pagination/README.md) | Before page layout or renderer work |
 | [Menu redesign handoff](docs/menu-redesign/README.md) | Before changing the panel, sheets, theme or menu plan; read its Changing the panel and Implementation contracts sections |
-| [NickelMenu fork](docs/nickelmenu-fork.md) | Before building or changing the Fern Home tab |
+| [Leftover stock screens](docs/leftover-stock-screens.md) | When you work on Fern, to suggest to the maintainer redesigning the stock KOReader screens still left (a suggestion on a question card, never built unasked) |
+| [NickelMenu fork](docs/nickelmenu-fork.md) | Before building or changing the Fern tab |
 | [Recovery and upgrades](docs/recovery-upgrade.md) | Before a rollback or a KOReader or firmware upgrade, or when checking the saved baseline |
 
 ## 📝 State file and records
@@ -122,6 +125,7 @@ Each kind of record has one home, linked from elsewhere where useful:
 ## 🔌 Device installs
 
 - **Coordinator only.** Only the coordinator reads from or writes to a Kobo, over USB or SSH. It writes only in an install step, with the explicit consent of the human who owns the device, given for that install.
+- **Never lose the Kobo (hard rule, maintainer 2026-12-12).** Nobody quits, kills or restarts Fern unless a relaunch is already set up to bring it back on its own and checked to come back within a set time. If it doesn't come back, restore the backed-up build at once. Hold off sleep (Fern and Kobo Home) before any install, restart or crash test, and put it back afterwards. Start every device step with a fresh remote-login check and end it with another; every install, restart or crash test ends with remote login checked working again. Use the development tools' own restart, exit and kill commands, which do this; never quit Fern with a bare `kill` or a shell command.
 - **Mount guard.** In the public repo, `.claude/settings.json` makes Claude Code ask before a command or edit touches a mounted volume; never bypass that prompt. The working repo has no such guard, so check every command that could reach a mounted volume yourself.
 
 ## 🌿 Git and commits

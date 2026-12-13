@@ -8,6 +8,14 @@ Kobo Home provides **More → Settings → Bluetooth Connection → Turn On Blue
 
 Inside Fern, Bluetooth is its own plugin entry: in the reader panel use **Audio → Headphones**, and on Home **Settings → Audio**. Its first row turns the radio on or off (**Bluetooth (off)** / **Bluetooth (on)**). The plugin also reconnects the saved headset at startup and on wake; see [automatic Bluetooth on entry and wake](plugin-maintenance.md#-automatic-bluetooth-on-entry-and-wake). [Audiobook Read-Along release](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20)
 
+## 🏷️ Device nicknames
+
+The **Bluetooth popup** opened from the status bar lists each paired or connected device with a ⋯ button. Its menu holds **Disconnect** (when connected), **Rename…** and **Forget device…** (when paired), in that order. **Rename…** opens a text field prefilled with the name in use, with the device's own name as its hint. **Save** keeps the new name; an empty name, or the device's own name, goes back to the original. **Reset to original name** appears only while a nickname exists.
+
+A nickname is Fern's alone. It is saved in Fern's settings (`settings.reader.lua`, key `bluetooth_nicknames`, by Bluetooth address) and never as a BlueZ alias or in the Kobo's own Bluetooth store, so Kobo Home and other devices keep the device's own name. When the last nickname is removed, the key goes too. Forgetting a device keeps its nickname, so pairing the same device again brings it back.
+
+[`btnames.lua`](../forks/audiobook.koplugin/btnames.lua) is the one lookup for the name shown. The popup's rows, the Forget confirmation and the discovered list use it through `btui.lua`, as do the connect, ready, disconnect and reconnect messages, the plugin's Bluetooth menu and the **Choose headphones** dialog. The status bar shows only state marks, so it names no device. The saved `bt_device_name` keeps the device's own name, because the media-button lookup (`btmediacontrol.lua`) matches it. Nothing in the pinned `btmanager.lua` reads or shows names. `tests/bluetooth-rename.lua` and the fork's `kobo-headphone-dialog.lua` cover it.
+
 ## 🧩 Playback path
 
 | Fork file | Local change |

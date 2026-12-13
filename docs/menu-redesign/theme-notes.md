@@ -1,6 +1,6 @@
 # 🎨 Theme and colors: design notes
 
-Status: approved, built in `patches/` and shipped in Fern 1.0.0; the Kaleido hues and ghosting are still to check on the device. See [Implementation](#-implementation). The design preview is [theme.html](theme.html); open it locally. Its tabs show where the page lives, the main screen, the palette picker, intensity, where colors apply, a pressed state, and grayscale and night. The Screen switch simulates design colors, an approximate Kaleido 3 look, grayscale and night mode.
+Status: approved, built in `patches/` and shipped in Fern 0.1; the Kaleido hues and ghosting are still to check on the device. See [Implementation](#-implementation). The design preview is [theme.html](theme.html); open it locally. Its tabs show where the page lives, the main screen, the palette picker, intensity, where colors apply, a pressed state, and grayscale and night. The Screen switch simulates design colors, an approximate Kaleido 3 look, grayscale and night mode.
 
 ## 🧭 Where it lives
 
@@ -25,10 +25,10 @@ Settings are stored in `G_reader_settings`. An unset key means its default. The 
 |---|---|---|
 | `kobo_theme_palette` | a palette id below | `sage` |
 | `kobo_theme_intensity` | `medium`, `strong`, `vivid` | `strong` |
-| `kobo_theme_press` | `everywhere`, `menus` (panel, floating sheets, popups), `panel` (top panel only), `off` (gray press) | `everywhere` (today's trial) |
+| `kobo_theme_press` | `everywhere`, `menus` (panel, floating sheets, popups), `panel` (top panel only), `off` (gray press) | `everywhere` (an approved trial) |
 | `kobo_theme_accent` | table `{icons, rail, checks, labels}` of booleans | all `true` |
 | `kobo_theme_surfaces` | boolean: tint the selected tab, cards and steppers | `true` |
-| `kobo_theme_night_hues` | boolean: pre-shift colors so they survive night inversion | `false` (today's inversion) |
+| `kobo_theme_night_hues` | boolean: pre-shift colors so they survive night inversion | `false` (plain night inversion) |
 | `kobo_theme_background` | boolean: menus and sheets use a wash of the palette, `mix(paper, tint, 0.3)` | `false` |
 | `kobo_theme_bars` | boolean: the top and bottom bars (reader and Home) use the tint | `false` |
 | `kobo_theme_shelves` | boolean: Home shelves follow the palette | `false` |
@@ -44,7 +44,7 @@ When an accent option is off, that element draws in ink (`#252a24`), and card la
 
 Each palette defines two colors: an **accent** and a **tint**. The tint is its Medium-intensity press color. Everything else is derived in sRGB with `mix(a, b, t) = a + (b − a)·t`; paper is `#fffdf6` and ink is `#252a24`:
 
-| Token | Derivation | Used by (today's `colors()` in KoboMenuPanel.lua) |
+| Token | Derivation | Used by (`colors()` in KoboMenuPanel.lua) |
 |---|---|---|
 | accent | accent, with saturation scaled ×1, ×1.12 or ×1.25 by level (Medium, Strong, Vivid) | `green`: row and rail icons, rail mark, ✓, card label |
 | tint | `mix(white, tint, f)`, f = 1 / 1.5 / 2, clamped | press multiply (`KoboPressFeedback`), `rail_active`, dialog active fill |
@@ -53,24 +53,37 @@ Each palette defines two colors: an **accent** and a **tint**. The tint is its M
 | rail | `mix(paper, tint, 0.5)` | `rail` |
 | rail line | `mix(tint, accent, 0.22)` | `rail_line` |
 | step / step line | `mix(paper, tint, 0.35)` / `mix(tint, accent, 0.4)` | `step`, `step_line` |
-| rail glyph | `mix(accent, ink, 0.6)` | active rail icon (`#243f32` today) |
+| rail glyph | `mix(accent, ink, 0.6)` | active rail icon (`#243f32` for Sage at Medium) |
 | gray press | darken 10 / 15 / 20 % | grayscale press, and color press when its scope excludes the widget |
 
-Sage at Medium overrides the derived values with today's exact constants: tint `#e1eadc`, card `#f2f3e9`, card line `#a8b19f`, rail `#f0f1e8`, rail line `#afb8a7`, rail glyph `#243f32`, step `#f3f4eb`, step line `#9ca793`. The unchanged neutrals stay as they are for every palette: ink, muted, `row_line`, `head_line`, `edge`, `exit_line` and `disabled`. Every accent has at least 5:1 contrast on paper; the lowest is Ochre at 5.16. Pressed text stays dark because the tint is a multiply.
+Sage at Medium overrides the derived values with the exact constants from before the theme: tint `#e1eadc`, card `#f2f3e9`, card line `#a8b19f`, rail `#f0f1e8`, rail line `#afb8a7`, rail glyph `#243f32`, step `#f3f4eb`, step line `#9ca793`. The unchanged neutrals stay as they are for every palette: ink, muted, `row_line`, `head_line`, `edge`, `exit_line` and `disabled`. At Medium every accent has at least 5:1 contrast on paper (the lowest is Ochre at 5.16); at Strong and Vivid a few fall to about 4.8 (Ochre, Pistachio, Pumpkin). Glyphs and fills are not text: they are held to the 3:1 floor for marks, and every accent keeps at least 4.5:1 on paper. Accent text (card and section labels, the `label` token) is the accent mixed toward ink just enough for 5:1 on paper and on a card; fills and glyphs keep the accent, and palettes that already pass (Sage at Strong among them) are unchanged. The same 5:1 floor holds at night with **Keep palette hues** on, measured on the colors as they show after the inversion (on paper, a card and the Background-tint wash): Rose, Periwinkle and Lavender step a little further toward ink there, and every other label is the day one. Reaching 5:1 by mixing toward ink costs a little chroma: those labels are slightly less colorful than the accent, a trade recorded on purpose (color reads weaker on Kaleido than contrast does). The sheet outline, header rule and row rule (`edge`, `head_line`, `row_line`) are shared theme tokens that every floating sheet paints; they are fixed sage grays and do not follow the palette. The top panel uses the same outline and row rule and the sheets' muted text (`#525849`), but keeps its darker header rule (`#747d6e`) on purpose: it sits on the tinted rail and card. Primary button fills (the Playback speed sheet, the Speed page's main button and the Choose headphones dialog) follow one rule, `Theme.primaryFill`: the accent darkened toward ink only as far as white text on it needs for 5:1, and at night with **Keep palette hues** as far as the text needs as it shows after the inversion (Rose, Periwinkle and Lavender step a little further there); the default pine is unchanged. Floating popups have a neutral frame with a themed header rule: a 2-unit black outline, `COLOR_GRAY` row rules, a sans title and 16-unit row labels, under the sheets' one-unit `head_line` header rule. Whether they keep that frame is still open (the outline and the title and row size are pending decisions). Row labels are medium weight in the top panel and regular on every sheet; this split is recorded as it is, not yet approved as a rule. Pressed text stays dark because the tint is a multiply.
 
 ## 🖌️ Icon recoloring
 
-Today `tools/menuplan.py` writes the `ink`, `green` and `muted` SVG sets, and `KoboMenuPanel.icon()` loads `kobo-menu-icons/<tone>/<name>.svg`.
+`tools/menuplan.py` writes the `ink`, `green` and `muted` SVG sets (plus the `soft`, `rail` and `rail-active` panel tones), and the panel's `icon()` loads `kobo-menu-icons/<tone>/<name>.svg`. The generated colored sets are the Sage at Medium look; any other palette paints the ink set in its accent at runtime.
 
 Decision: runtime tint, built as `Theme.tintedIcon` (see [Implementation](#-implementation)); per-palette generated icon sets were rejected because they would add about 1,600 files to ship and verify over USB.
 
-Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a small theme module instead of its constants, and `Press.attach` passes a zone (`panel`, `sheet`, `popup`, `status`, `library`). The scope decides between the color multiply and the gray darken per zone. Today's night-mode branch is unchanged. With `kobo_theme_night_hues`, the palette colors are rotated 180° in hue before painting, so they come out right after inversion.
+Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a small theme module instead of its constants, and `Press.attach` passes a zone (`panel`, `sheet`, `popup`, `status`, `library`). The scope decides between the color multiply and the gray darken per zone. The Playback speed sheet (`dial`) and the Choose headphones dialog (`picker`) are outside the press-tint trial: they press in the gray under every scope, the default "Everywhere" included, until the trial is decided. In night mode a tinted press is painted on the day-space pixels, so it shows as the inverse of the day press. With `kobo_theme_night_hues`, the palette colors are rotated 180° in hue before painting, so they come out right after inversion.
+
+The press behind × and Back is one chip shape in each family's own design units: the glyph plus 10 units wide, 32 units tall, radius 5 (the panel and the Playback speed sheet use the gallery chip, 28 × 32 units, radius 4). Each family has its own unit size, so the physical chip differs. On the Libra Colour (1264 px wide, about 11.8 px per mm):
+
+| Family | Chip | About |
+|---|---|---|
+| Top panel | 62 × 71 px, corner 9 px | 5.2 × 6.0 mm |
+| Playback speed | 62 × 71 px, corner 9 px | 5.2 × 6.0 mm (the panel's chip: both use the 568-unit base) |
+| Choose headphones | 70 × 72 px, corner 11 px | 5.9 × 6.1 mm |
+| Home sheets | 71 × 81 px, corner 13 px | 6.0 × 6.9 mm |
+| Reader sheets | 73 × 81 px, corner 13 px | 6.2 × 6.9 mm |
+| Status popups | 84 × 96 px, corner 15 px | 7.1 × 8.1 mm |
+
+The chip follows the size of the glyph it surrounds (the popups' × is also the largest, 54 px against the panel's 42 px). The hit areas are unchanged and larger than the chip.
 
 ## 🌗 E-ink, grayscale and night
 
 - **Kaleido 3:** the color filter shows roughly a third of a pastel's saturation, on a darker, warmer paper. Light tints can read as white, and Medium is gentle. Strong is the recommended level for pastels. The preview's Kaleido look is a CSS approximation (`saturate(.42) contrast(.9) brightness(.965)`); only the device can confirm it.
-- **Grayscale (color rendering off):** icons use the ink set, and the press darkens by the intensity amount (Medium = today's 10%). Surfaces turn into their luma grays (Rec. 601, as `color()` does today), so palettes differ only slightly.
-- **Night:** KOReader inverts the buffer, which today turns pine icons rose and the sage press plum. **Keep palette hues** pre-shifts the colors so they survive the inversion. It is off by default to preserve current behavior.
+- **Grayscale (color rendering off):** icons use the ink set, and the press darkens by the intensity amount (Medium = 10 %, the gray press from before the theme). Surfaces turn into their luma grays (Rec. 601, as the panel's `color()` does), so palettes differ only slightly.
+- **Night:** KOReader inverts the buffer, which turns pine icons rose and the sage press plum. **Keep palette hues** pre-shifts the colors so they survive the inversion. It is off by default, which keeps plain inversion. Lines at night are not yet one rule: with Keep palette hues on, every family turns its lines with the other colors, so they stay sage after the inversion. With it off (the default), the top panel, the reader sheets, the Playback speed sheet and the Choose headphones dialog paint their day line colors, which the inversion shows lavender, while Home sheets, the status popups' header rule and the colored bars turn to their gray.
 
 ## 🌈 Palettes
 
@@ -135,7 +148,7 @@ Press feedback: `KoboPressFeedback.paint` reads the tint and gray level from a s
 
 ## 🧩 Implementation
 
-Built in `patches/`, tested on the Mac (host tests and QEMU renders) and shipped in Fern 1.0.0.
+Built in `patches/`, tested on the Mac (host tests and QEMU renders) and shipped in Fern 0.1.
 
 - **One module.** [KoboTheme.lua](../../patches/KoboTheme.lua) holds the palettes, the token math and the settings, and is shared as `package.loaded.kobo_theme`. Consumers call `Theme.resolved()` when they paint, so a change shows on the next paint without a restart. The menu repaints its own panel, and the whole screen only when a change alters something outside it: the bars or shelves switch, the battery rows, or the palette, intensity or a reset while bars, shelves or the Soft fill are in use (the night palette and night hues only in night mode).
 - **Fail-safe load.** The panel, sheets, press feedback and Status Bar load the theme through [KoboThemeLoad.lua](../../patches/KoboThemeLoad.lua). If `KoboTheme.lua` is missing, raises or returns no module, they get a stand-in that paints the pre-theme look (Sage at Medium, not the Strong default), logs once and never raises; the Theme & colors menu and `2-kobo-theme.lua` stay off. Ship both files together.
@@ -152,6 +165,7 @@ Built in `patches/`, tested on the Mac (host tests and QEMU renders) and shipped
 - **Shelves.** With a shelf background chosen at Home, wood palettes (Oak, Walnut, Cherry wood, Birch) draw the wood shelf untouched, and every other palette multiplies the grayscale shelf and its ledges by `mix(white, tint, f + 1)`. Other Home backgrounds are not changed.
 - **Highlights.** Each palette has a fixed pastel, `mix(white, tint, 2)`, registered as the highlight color name `fern-<palette>`. With the option on, a book whose color for new highlights is still the stock default uses the current palette's pastel, and the color picker lists it first. A highlight stores its color name when it is made, so it never changes later, and a color picked for a book is kept. The followed color is not written to the book's settings, and stock's long press "set as default for new books" never saves a `fern-` color globally (the previous default stays; one saved earlier is cleared at startup). Stock KOReader without these patches draws a `fern-` highlight in gray.
   - Stock writes the color for new highlights into every book's settings, so a stored stock default cannot tell a pick from a default. A pick made with these patches is marked in the book's settings (`kobo_theme_highlight_picked`), so a book where the reader picked the stock default itself keeps it. A stock-default pick made before these patches, or with them removed, is not marked and follows the palette.
+- **Scroll bars (R84).** [FernScrollBar.lua](../../patches/FernScrollBar.lua), loaded at start-up by [2-fern-scroll-bars.lua](../../patches/2-fern-scroll-bars.lua), paints every vertical scroll bar as a rounded track in the tint with a rounded thumb in the accent, with no outline. Color follows the colored bars' rule: RGB by day and with Keep palette hues, the tokens' grays in grayscale and at night without it. In the Fern popups and sheets the bar sits on the frame's side edge: the status popups and Home sheets (`M.edge` on their scroll box, which now reaches the frame's inner edge; the body keeps the width and right padding it has when it fits), the footnote sheet, the text viewer, a scrolling message and a choice dialog taller than the screen (`M.push`, or `M.edge` for the dialog's button list: the parent's right padding moves into the gap before the bar). A multi-line input field keeps its bar inside the field; stock windows outside the popup frame keep stock's place and take the colors. The bar is the only scroll indicator. The shared popup and Home sheets give the full body height to the scrolling content. Tests: `tests/fern-scroll-bars.lua` and the `scene-scroll-bars.lua` scene.
 - **Battery Soft fill.** The mark asks `Theme.batterySoft()`: the palette tint at the level's strength plus 0.8 (2 at most), and a dark tone of the accent at night. Sage at Medium keeps the mark's approved `#c9d8c2`.
 - **Fern name.** [2-fern-name.lua](../../patches/2-fern-name.lua) sets the file browser title to Fern and replaces the About text: Fern, "Based on KOReader" with its version, the AGPL notice and KOReader's address, with the frond ([fern.svg](../../patches/kobo-menu-icons/fern.svg), a copy of `docs/brand/fern-inactive.svg`, kept in the icon folder so it ships with it). Home shows the Status Bar where stock shows the title, so the name appears in About and wherever the stock title bar is used.
 - **Tests:** `tests/kobo-theme.lua`, `tests/kobo-theme-fallback.lua`, `tests/kobo-status-bar-theme.lua`, the shelf checks in `tests/clean-library-grid.lua`, the panel tests, and the `scene-theme.lua` scene of [the render harness](../../tests/menu-render/README.md).
@@ -167,7 +181,7 @@ Preview: [battery.html](battery.html), generated by [tools/battery-proposal.py](
 - Below 15% the fill is red. While charging, and when charged on the charger, the fill is green with a bolt.
 - In grayscale the bolt and the fill length carry the meaning. In night mode red and green are pre-compensated so they show true after inversion.
 
-Implementation (shipped in Fern 1.0.0): [KoboBatteryIcon.lua](../../patches/KoboBatteryIcon.lua) paints the mark with Blitbuffer in the battery slot of [the Status Bar](../../patches/kobo-status-bar.lua). Ship both files together. The old `battery_android_frame_*` icons are no longer used.
+Implementation (shipped in Fern 0.1): [KoboBatteryIcon.lua](../../patches/KoboBatteryIcon.lua) paints the mark with Blitbuffer in the battery slot of [the Status Bar](../../patches/kobo-status-bar.lua). Ship both files together. The old `battery_android_frame_*` icons are no longer used.
 
 | Key (`G_reader_settings`) | Values | Default |
 |---|---|---|

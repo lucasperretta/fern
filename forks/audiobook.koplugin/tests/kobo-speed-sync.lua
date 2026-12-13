@@ -16,6 +16,11 @@
 --     plays while paused or after exit.
 -- kobo-speed-request covers the bar's delayed apply; kobo-speed-elapsed the
 -- other Kobo outputs, whose clock is estimated from elapsed time.
+--
+-- Every case runs twice: with the restart player, and with the live-speed
+-- player (setting live_speed_player), where the simulated ffmpeg keeps a
+-- decoder lead and takes timed tempo commands. There a change while playing
+-- must not restart the stream, and is heard after about the engine's lead.
 local root = assert(arg[1], "pass the plugin dir") .. "/"
 local W = dofile(root .. "tests/support/speed-world.lua").load(root)
 W.tmp = assert(arg[2], "pass an empty temporary directory")
@@ -23,28 +28,54 @@ local R = W.runner("speed sync")
 local book = W.sampleBook()
 local function cue(id) return assert(book.cue_by_id[id], id) end
 
+local LIVE = false
 local function session(opts)
+    opts = opts or {}
+    if LIVE then
+        opts.settings = opts.settings or {}
+        opts.settings.live_speed_player = true
+    end
     local s = W.session(book, opts)
     s:start()
     s.ms.playlist_files = nil
     return s
 end
+-- Seconds until a change while playing is heard.
+local function heardWithin() return LIVE and 2.0 or 1.5 end
+-- Live: a change while playing restarts nothing.
+local function noRestart(s, spawned, what)
+    if not LIVE then return end
+    if #s.streams ~= spawned then
+        s.violate(string.format("%s: %d restart(s) for a change while playing, want none", what, #s.streams - spawned))
+    end
+    local ctl = s.engine._speed_ctl
+    if not (s.engine._sim_stream and s.engine._sim_stream.live and ctl and ctl.sent > 0) then
+        s.violate(what .. ": the change did not go through the live player")
+    end
+end
+local function case(name, fn)
+    R.case((LIVE and "live " or "") .. name, fn)
+end
 
-R.case("1. playing, mid-sentence", function()
+local function cases()
+
+case("1. playing, mid-sentence", function()
     local s = session()
     s:run(7.33)                                  -- inside a3
     local before = s:heard()
+    local spawned = #s.streams
     s.ms:setSpeed(1.5)
     assert(s.label == 1.5, "the bar shows the new speed at once")
-    s:expectSpeed(1.5)
-    s:run(12)                                    -- through a8, the sentence across pages 2-3
+    s:expectSpeed(1.5, heardWithin())
+    s:run(12)
+    noRestart(s, spawned, "mid-sentence")                                    -- through a8, the sentence across pages 2-3
     s:expectView("after 12 s at 1.5×")
     assert(s:heard() > before + 12, "the narration moved on")
     assert(s.settings.playback_speed == 1.5, "the speed is saved for the next start")
     s:assertSync("1. playing, mid-sentence")
 end)
 
-R.case("2. paused, then resumed", function()
+case("2. paused, then resumed", function()
     local s = session()
     s:run(5.2)
     s.ms:pause()
@@ -61,38 +92,44 @@ R.case("2. paused, then resumed", function()
     s:assertSync("2. paused, then resumed")
 end)
 
-R.case("3. right at a sentence boundary", function()
+case("3. right at a sentence boundary", function()
     local s = session()
     s:runTo(cue("a4").start_time)                 -- a3 just ended, a4 starts now
     s.paint_from = W.now()
+    local spawned = #s.streams
     s.ms:setSpeed(1.25)
-    s:expectSpeed(1.25)
+    s:expectSpeed(1.25, heardWithin())
+    noRestart(s, spawned, "at a sentence boundary")
     s:run(6)
     s:expectView("6 s after the change")
     s:assertSync("3. right at a sentence boundary")
 end)
 
-R.case("4a. right at a chapter boundary", function()
+case("4a. right at a chapter boundary", function()
     local s = session()
     s:runTo(cue("b1").start_time)                 -- chapter Two starts now, on a new page
+    local spawned = #s.streams
     s.ms:setSpeed(0.8)
-    s:expectSpeed(0.8)
+    s:expectSpeed(0.8, heardWithin())
+    noRestart(s, spawned, "at a chapter boundary")
     s:run(5)
     s:expectView("in chapter Two")
     s:assertSync("4a. right at a chapter boundary")
 end)
 
-R.case("4b. just before a chapter boundary", function()
+case("4b. just before a chapter boundary", function()
     local s = session()
     s:runTo(cue("b1").start_time - 0.2)           -- the restart straddles the chapter change
+    local spawned = #s.streams
     s.ms:setSpeed(1.5)
-    s:expectSpeed(1.5)
+    s:expectSpeed(1.5, heardWithin())
+    noRestart(s, spawned, "before a chapter boundary")
     s:run(5)
     s:expectView("in chapter Two")
     s:assertSync("4b. just before a chapter boundary")
 end)
 
-R.case("5. just before the next audio part", function()
+case("5. just before the next audio part", function()
     local s = session()
     s.ms.playlist_files = {{path = "/b/one.mp4", name = "1"}, {path = "/b/two.mp4", name = "2"}}
     s.ms.current_playlist_idx = 1
@@ -106,20 +143,22 @@ R.case("5. just before the next audio part", function()
     s:assertSync("5. just before the next audio part")
 end)
 
-R.case("6. several changes in quick succession", function()
+case("6. several changes in quick succession", function()
     local s = session()
     s:run(4)
+    local spawned = #s.streams
     for _, v in ipairs{1.1, 1.3, 1.5, 2.0} do
         s.ms:setSpeed(v)
         s:run(0.2)
     end
-    s:expectSpeed(2.0)
+    s:expectSpeed(2.0, heardWithin())
+    noRestart(s, spawned, "quick changes")
     s:run(6)
     s:expectView("after the last change")
     s:assertSync("6. several changes in quick succession")
 end)
 
-R.case("7. change, then pause at once", function()
+case("7. change, then pause at once", function()
     local s = session()
     s:run(6.4)
     s.ms:setSpeed(1.5)
@@ -128,12 +167,12 @@ R.case("7. change, then pause at once", function()
     s:run(2)
     s:expectView("paused right after the change")
     s.ms:resume()
-    s:expectSpeed(1.5, 1.5, "after Play")
+    s:expectSpeed(1.5, heardWithin(), "after Play")
     s:run(5)
     s:assertSync("7. change, then pause at once")
 end)
 
-R.case("8. change, then exit at once", function()
+case("8. change, then exit at once", function()
     local s = session()
     s:run(6.4)
     s.ms:setSpeed(1.5)
@@ -147,7 +186,7 @@ R.case("8. change, then exit at once", function()
     s:assertSync("8. change, then exit at once")
 end)
 
-R.case("9. change, then a book change at once", function()
+case("9. change, then a book change at once", function()
     local s = session()
     s:run(6.4)
     s.ms:setSpeed(1.5)
@@ -164,5 +203,12 @@ R.case("9. change, then a book change at once", function()
     s:expectView("in the new book")
     s:assertSync("9. change, then a book change at once")
 end)
+
+end
+
+for _, live in ipairs{false, true} do
+    LIVE = live
+    cases()
+end
 
 R.finish()

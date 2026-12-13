@@ -10,6 +10,7 @@ local BD = require("ui/bidi")
 local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
+local has_sorter, MenuSorter = pcall(require, "ui/menusorter")
 local Version = require("version")
 local _ = require("gettext")
 local T = require("ffi/util").template
@@ -61,6 +62,16 @@ function M.patchMenu(Menu)
         local restart = self.menu_items and self.menu_items.restart_koreader
         if restart then restart.text = T(_("Restart %1"), M.name) end
         return result
+    end
+end
+
+-- The stock updater would replace Fern. Remove its registration before the
+-- native and Fern menus both project their rows.
+if has_sorter and type(MenuSorter.mergeAndSort) == "function" then
+    local mergeAndSort = MenuSorter.mergeAndSort
+    function MenuSorter:mergeAndSort(prefix, items, order)
+        if prefix == "reader" or prefix == "filemanager" then items.ota_update = nil end
+        return mergeAndSort(self, prefix, items, order)
     end
 end
 

@@ -41,7 +41,17 @@ package.loaded['ffi/util']={runInSubProcess=function(fn)
     return tonumber(pid)
 end}
 local original_dofile=dofile
-dofile=function(path) if path:match('/utils.lua$') then return {} end; return original_dofile(path) end
+dofile=function(path)
+    if path:match('/utils.lua$') then return {} end
+    local module=original_dofile(path)
+    -- Keep the device volume's pactl output files in this test's directory.
+    if path:match('/devicevolume.lua$') then module.TMP=dir end
+    -- And the audio worker record (startup cleanup) and live-speed files.
+    if path:match('/mediaengine.lua$') then
+        module.PULSE_WORKER_FILE=dir..'/koreader-pulse-worker.pid'; module.PULSE_TMP=dir
+    end
+    return module
+end
 local Engine=dofile(root..'/mediaengine.lua')
 local Sync=dofile(root..'/mediasync.lua')
 local Plugin=dofile(root..'/main.lua')

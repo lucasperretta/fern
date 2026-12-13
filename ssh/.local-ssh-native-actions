@@ -1,0 +1,11 @@
+# Opt-in replacement for the matching active config. Use only after the
+# installed NickelMenu library supports power_confirm and fern_ssh.
+# See nickelmenu/fern-tools/README.md.
+
+# SSH in the list that opens when you hold the Fern tab on Kobo Home.
+# Installed at .adds/nm/local-ssh. Needs control.sh at .adds/local-ssh/control.sh.
+#
+# Requires a Qt6 Fern NickelMenu build with fern_ssh. The same hold list reopens
+# with updated state and a short result toast. Device info shows the address.
+menu_item :main :▶ Start SSH :fern_ssh :start:/mnt/onboard/.adds/local-ssh/control.sh
+menu_item :main :■ Stop SSH  :fern_ssh :stop:/mnt/onboard/.adds/local-ssh/control.sh

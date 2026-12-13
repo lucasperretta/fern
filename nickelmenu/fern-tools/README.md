@@ -7,8 +7,12 @@ Extra entries for the NickelMenu list that opens when you hold the **Fern** tab 
 | File | Purpose | Install path |
 |---|---|---|
 | [tools](tools) | The menu entries, in NickelMenu syntax | `.adds/nm/tools` |
-| [tools.sh](tools.sh) | Helper for Device info, the two-tap confirmation and three optional tools | `.adds/fern-tools/tools.sh` |
-| [test-tools.py](test-tools.py) | Mac checks for the helper on a throwaway fake device tree | not installed |
+| [tools.sh](tools.sh) | Helper for Device info, three optional tools and earlier two-tap configurations | `.adds/fern-tools/tools.sh` |
+| [test-tools.py](test-tools.py) | Host checks for the menu entries and the helper on a throwaway fake device tree | not installed |
+
+The default `tools` and [local-ssh](../../ssh/local-ssh) files work with the installed Fern NickelMenu. Power actions take two taps, 1 to 10 seconds apart. SSH actions show a short result toast on success and a dialog on failure.
+
+After restarting with a Qt6 library that supports `power_confirm` and `fern_ssh`, check the installed version in `.adds/.nm.initialized`. Then replace `.adds/nm/tools` with [.tools-native-actions](.tools-native-actions) and `.adds/nm/local-ssh` with [.local-ssh-native-actions](../../ssh/.local-ssh-native-actions), keeping the active filenames. Keep backup copies outside `.adds/nm`. To roll back the library, restore the default files first. Native power confirmations and the reopened SSH list still need a device trial.
 
 ## ✅ Entries
 
@@ -19,8 +23,8 @@ Five core rows. With the three optional rows that are switched on and the three 
 | Device info | ≡ U+2261 | One dialog: Wi-Fi address, SSH state, battery, free storage, Fern base, firmware, menu build. Read-only. | `cmd_output` 5000 ms → `tools.sh info` | ✅ in firmware fonts | None |
 | Rescan library | ▥ U+25A5 | Kobo Home looks for books added over SSH or downloaded in Fern. No USB screen. | `nickel_misc:rescan_books`, then `dbg_toast` | ✅ | Low |
 | Wi-Fi and Bluetooth off | ⊘ U+2298 | Switches both radios off with Kobo's own controls, to save battery after reading. | `nickel_wifi:disable`, `chain_success:nickel_bluetooth:disable`, `dbg_toast` | ✅ | Low. Ends a running SSH session. |
-| Restart Kobo | ↻ U+21BB | Clean restart. Needs a second tap 1 to 10 seconds after the first. | `cmd_output` quiet → `tools.sh confirm restart`, `skip` chain, `power:reboot` | ✅ | Low |
-| Power off | ◯ U+25EF | Clean power off. Same two taps. | `cmd_output` quiet → `tools.sh confirm poweroff`, `skip` chain, `power:shutdown` | ✅ | Low |
+| Restart Kobo | ↻ U+21BB | Clean restart on the second tap. | `tools.sh confirm restart`, then `power:reboot` | ✅ | Low |
+| Power off | ◯ U+25EF | Clean power off on the second tap. | `tools.sh confirm poweroff`, then `power:shutdown` | ✅ | Low |
 
 ## 🧩 Optional entries
 
@@ -59,7 +63,6 @@ Save radio log replaces the earlier **Save menu log** row, which saved only the 
 
 ## 🚫 Evaluated and left out
 
-- **Yes/no confirmation dialog.** NickelMenu has none. It can show an OK-only dialog or a toast. The two-tap pattern above is the supported substitute; it copies the `skip` chain from NickelMenu's own Telnet example.
 - **Separators and groups.** Not available. The list draws the same thin line under every row, and there are no submenus. Grouping is by order only.
 - **Orientation lock.** `nickel_orientation` can force one orientation, but it has no way to return to automatic rotation. Kobo's own rotation control or a restart undoes it. Fern handles its own rotation.
 - **Keep Wi-Fi awake** (`nickel_setting:toggle:force_wifi`). It would help long SSH sessions from Kobo Home, but it changes Wi-Fi behavior next to Fern's launch chain, drains the battery if forgotten, and its fixed reply is "enabled force_wifi".
@@ -99,12 +102,13 @@ All checks ran on the Mac. None is a device result.
 
 1. Hold **Fern**. Every new row shows its symbol and text, the list fits above the Home bar, and Save menu log is gone.
 2. **Device info** shows seven lines (eight in safe mode) with a plausible battery level and address.
-3. **Restart Kobo**: one tap shows the reminder and does nothing else. Two quick taps under a second apart only show the reminder again. Tap, wait more than 10 seconds, tap: only the reminder. Tap, wait about 3 seconds, tap: it restarts. Repeat for **Power off**.
-4. **Wi-Fi and Bluetooth off**, then tap **Fern**: Wi-Fi connects and the headphones still work.
-5. **Rescan library** after adding a book over SSH: the book appears in My Books.
-6. **Fern safe mode**: tap it, open Fern (plain KOReader, no Fern menus), return to Home, tap it again, open Fern (Fern menus are back).
-7. **Clear Fern page cache** with Fern closed: it reports the size cleared, and a book opens normally, a little slower the first time.
-8. **Save radio log**: the row shows ≈. One tap reports kernel and system log line counts within a few seconds and names a `radio-log-…txt` file readable over USB. Check that the file has kernel lines with times since boot and system log lines with clock times, and report any "not available" note. Wi-Fi and the headphones work as before.
+3. **Restart Kobo** and **Power off** each show a reminder on the first tap and run on a second tap within 1 to 10 seconds. With the new library and replacement configs, each opens a native Yes/No dialog. Try No, an outside tap and Yes.
+4. **Start SSH** and **Stop SSH** each report the result. With the new library and replacement configs, each also reopens the hold list once and shows the resulting On or Off state. With Wi-Fi off, check the failure reason.
+5. **Wi-Fi and Bluetooth off**, then tap **Fern**: Wi-Fi connects and the headphones still work.
+6. **Rescan library** after adding a book over SSH: the book appears in My Books.
+7. **Fern safe mode**: tap it, open Fern (plain KOReader, no Fern menus), return to Home, tap it again, open Fern (Fern menus are back).
+8. **Clear Fern page cache** with Fern closed: it reports the size cleared, and a book opens normally, a little slower the first time.
+9. **Save radio log**: the row shows ≈. One tap reports kernel and system log line counts within a few seconds and names a `radio-log-…txt` file readable over USB. Check that the file has kernel lines with times since boot and system log lines with clock times, and report any "not available" note. Wi-Fi and the headphones work as before.
 
 ## ↩️ Removal
 

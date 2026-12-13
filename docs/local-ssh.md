@@ -45,7 +45,7 @@ Nickel used its Elan type-B multitouch device, `/dev/input/tablet` resolving to 
 
 ## 🛠 Listener cleanup after address loss
 
-Fern tracks the dedicated Dropbear process even if the Kobo loses its Wi-Fi address. Address loss releases the standby hold. Fern stops the owned process on suspend, network disconnect, or normal exit. A temporary interruption of the UI loop keeps the current process. Start still uses the stock Wi-Fi flow. The existing **SSH status** action explains when an owned listener has lost its address.
+Fern tracks the dedicated Dropbear process even if the Kobo loses its Wi-Fi address. Address loss releases the standby hold. Fern stops the owned process on suspend, network disconnect, or normal exit. The one exception is a restart that sets the shared flag `local_ssh_keep_on_restart` first. Nothing in Fern sets it, only development tooling that is not shipped. The listener then stays up for the next Fern to take over, so the Mac keeps its way in. A temporary interruption of the UI loop keeps the current process. Start still uses the stock Wi-Fi flow. The existing **SSH status** action explains when an owned listener has lost its address.
 
 The LuaJIT checks passed for queued Wi-Fi starts, the 90-second grace period, client disconnect and timer release, suspend, disconnect, normal exit, and a temporary UI loop interruption. The control script passed shell syntax validation. Both runtime files matched the independently reviewed outputs byte for byte. On-device process and timer checks are pending.
 

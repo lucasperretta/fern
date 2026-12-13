@@ -1,5 +1,5 @@
 --[[--
-State machine for the reader's headphone picker (approved Kobo redesign).
+State machine for the Choose headphones dialog.
 
 Pure Lua: no KOReader widgets are required here, so host tests drive every
 transition with stubs. The view (headphonedialog.lua) renders `self.state`
@@ -23,6 +23,8 @@ newer request, Off, suspend or book close can never act.
 --]]
 
 local Picker = {}
+-- The name shown for a device (a Fern nickname or its own name): btnames.lua.
+local BtNames = dofile((debug.getinfo(1, "S").source:match("^@(.*/)[^/]*$") or "./") .. "btnames.lua")
 Picker.__index = Picker
 
 --- Create a picker.
@@ -76,7 +78,7 @@ function Picker:_set(state, fields)
 end
 
 local function lower(dev)
-    return ((dev.name and dev.name ~= "") and dev.name or dev.address or ""):lower()
+    return BtNames.display(dev.address, dev.name):lower()
 end
 
 local function flag(v) return v and true or false end
@@ -120,8 +122,9 @@ function Picker:close(reason)
     if ATTEMPT[was] then call(self.opts.cancel_connect) end
     if was == "scanning" then call(self.opts.cancel_scan) end
     self.state = "closed"
-    self.close_reason = reason
-    call(self.opts.on_close, reason or "cancel", was)
+    -- The stored reason is the one reported: no reason means a cancel.
+    self.close_reason = reason or "cancel"
+    call(self.opts.on_close, self.close_reason, was)
     return true
 end
 
@@ -226,7 +229,7 @@ end
 function Picker:itemTable()
     local items = {}
     for _, dev in ipairs(self.devices) do
-        items[#items + 1] = { text = dev.name ~= "" and dev.name or dev.address, device = dev }
+        items[#items + 1] = { text = BtNames.display(dev.address, dev.name), device = dev }
     end
     items[#items + 1] = { scan = true }
     return items

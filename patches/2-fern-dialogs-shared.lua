@@ -1,0 +1,1422 @@
+--[[
+Fern restyle of the shared stock dialogs, done once for every caller.
+
+The stock message, confirmation, choice, picker, input, text and toast
+windows join the status-popup family (KoboPopup.lua): the same paper fill,
+outline, corner and soft offset shadow (Popup.frameStyle, Popup.paintShadow).
+Only the look changes, plus the ways out the R18 rules ask for:
+- the default ⓘ and ◇? marks go (Fern popups carry no mark; a caller's own
+  icon or image, such as the opening hourglass or the About frond, stays),
+  and a confirmation's text takes the width the mark used;
+- a page button leaves a dialog that a tap outside would leave, the same way
+  (stock binds only a Back key, which the Libra Colour doesn't have);
+- a titled choice dialog takes the popup family's header (left, sans bold)
+  and, when the caller has no Cancel or Close of its own, the one × (the
+  consistency area's close button, a 9 mm target); the text viewer keeps
+  its × and drops the Close button that did the same;
+- the book-information cover shows a × (other image views stay full-bleed);
+- a page press that closes a window does only that: its repeats and
+  release don't go on to the page under it.
+The pickers' vertical ▲ value ▼ becomes the panel stepper's − value +, and
+the frontlight and skim steppers take the same step box; title rules take
+the sheets' header-rule gray. Callbacks, button labels, texts, timeouts and
+refresh types stay the caller's. Dialog buttons share the popup style.
+
+Windows the audiobook plugin marks as its own chrome (`_plugin_chrome`, the
+text-to-speech speed popup kept stock by the audio dialogs approval) and
+full-screen windows (no window radius) are left as they are.
+]]
+local Blitbuffer = require("ffi/blitbuffer")
+local Device = require("device")
+local Geom = require("ui/geometry")
+local Size = require("ui/size")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local logger = require("logger")
+local _ = require("gettext")
+local Screen = Device.screen
+
+local M = {}
+
+-- Units on the popups' 420 base of the screen's short side (KoboPopup:u).
+local function unit(n)
+    return math.floor(n * math.min(Screen:getWidth(), Screen:getHeight()) / 420 + 0.5)
+end
+M.unit = unit
+
+-- Sizes the reader sheets and the panel set at base 500.
+local function sheet(n)
+    return math.floor(n * math.min(Screen:getWidth(), Screen:getHeight()) / 500 + 0.5)
+end
+M.sheet = sheet
+
+-- The status popup module: the copy the status popups use when it is
+-- loaded, else this patch's own.
+local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local own_popup
+local function popup()
+    local shared = package.loaded.kobo_popup
+    if type(shared) == "table" then return shared end
+    if own_popup == nil then
+        local ok, Popup = pcall(dofile, directory .. "KoboPopup.lua")
+        own_popup = ok and type(Popup) == "table" and Popup or false
+    end
+    return own_popup or nil
+end
+
+-- The popup family's frame, read at each build so a theme change applies.
+-- Without KoboPopup, the popup's own numbers.
+local function frameStyle()
+    local Popup = popup()
+    local ok, style = pcall(function() return Popup and Popup.frameStyle and Popup.frameStyle() end)
+    if ok and type(style) == "table" then return style end
+    return { border = math.max(1, unit(2)), radius = unit(8), offset = math.max(1, unit(1.7)),
+        color = Blitbuffer.COLOR_LIGHT_GRAY, edge = Blitbuffer.COLOR_BLACK, fill = Blitbuffer.COLOR_WHITE }
+end
+M.frameStyle = frameStyle
+
+-- A token's gray (KoboPopup.tokenGray), never lighter than `floor`.
+local function gray(name, floor)
+    local Popup = popup()
+    local ok, c = pcall(function() return Popup and Popup.tokenGray and Popup.tokenGray(name, floor) end)
+    c = ok and c or floor
+    if type(c) == "table" and c.a and floor.a and c.a > floor.a then return floor end
+    return c
+end
+M.gray = gray
+
+local function paintShadow(bb, x, y, w, h, style)
+    local Popup = popup()
+    if Popup and Popup.paintShadow then return Popup.paintShadow(bb, x, y, w, h, style) end
+    bb:paintRoundedRect(x, y + style.offset, w, h, style.color, style.radius)
+end
+
+-- The shadow is painted by the frame itself, and both places stock takes a
+-- dialog's refresh region from include it, so a show paints it and a close
+-- clears it: the frame's own dimen (pickers, input, text viewer) grows by
+-- the offset, and `Shadowed` reserves the offset below the frame in the
+-- movable container (messages, confirmations, choice dialogs).
+local Shadowed = WidgetContainer:extend{ style = nil, _fern_shadow = true }
+function Shadowed:getSize()
+    local size = self[1]:getSize()
+    return Geom:new{ w = size.w, h = size.h + self.style.offset }
+end
+function Shadowed:paintTo(bb, x, y)
+    local size = self[1]:getSize()
+    self.dimen = Geom:new{ x = x, y = y, w = size.w, h = size.h + self.style.offset }
+    self[1]:paintTo(bb, x, y)
+end
+
+local function shadowFrame(frame, st)
+    if frame._fern_shadow_paint then return end
+    local paint = frame.paintTo
+    frame._fern_shadow_paint = true
+    frame.paintTo = function(f, bb, x, y)
+        local size = f:getSize()
+        paintShadow(bb, x, y, size.w, size.h, st)
+        paint(f, bb, x, y)
+        if f.dimen then f.dimen.h = size.h + st.offset end
+    end
+end
+M.Shadowed = Shadowed
+
+local function window(frame)
+    return frame.radius ~= nil and frame.radius > 0 and frame.radius == Size.radius.window
+end
+
+local function children(widget)
+    local list = {}
+    for i = 1, #widget do
+        if type(widget[i]) == "table" then list[#list + 1] = widget[i] end
+    end
+    return list
+end
+
+-- Depth-first: the first window frame of a dialog, its parent and index.
+-- The movable container and the centering container hold it a level or
+-- two down.
+local function findFrame(widget, depth, test)
+    if type(widget) ~= "table" or depth > 6 then return end
+    for i = 1, #widget do
+        local child = widget[i]
+        if type(child) == "table" then
+            if child.radius ~= nil and child.bordersize ~= nil and test(child) then return child, widget, i end
+            local found, parent, index = findFrame(child, depth + 1, test)
+            if found then return found, parent, index end
+        end
+    end
+end
+
+-- Style one frame as a popup, and put the shadow under it.
+local function style(frame, parent, index, st)
+    frame.radius = st.radius
+    frame.bordersize = st.border
+    if st.edge then frame.color = st.edge end
+    if st.fill then frame.background = st.fill end
+    if st.offset and st.offset > 0 then
+        shadowFrame(frame, st)
+        if parent and index and not parent._fern_shadow then
+            parent[index] = Shadowed:new{ style = st, frame }
+        end
+    end
+end
+
+-- `inset`: text-first dialogs (messages and confirmations) also take the
+-- popups' 15-unit side margin, so text no longer runs at the outline; their
+-- buttons line up with the text, as the popup rows do.
+function M.frame(dialog, inset)
+    if dialog._plugin_chrome then return end
+    local frame, parent, index = findFrame(dialog, 0, window)
+    if not frame then return end
+    local st = frameStyle()
+    if inset then
+        frame.padding_left, frame.padding_right = unit(15), unit(15)
+        frame.padding_top = unit(10)
+        if frame.padding_bottom ~= 0 then frame.padding_bottom = unit(10) end
+    end
+    style(frame, parent, index, st)
+    return frame
+end
+
+-- The shared scroll bar (FernScrollBar.lua, R84): the theme's colors, and
+-- the bar on the popup frame's side edge instead of inside the text's
+-- padding. Without it, stock's bar and place.
+local function scrollBars()
+    local module = package.loaded.fern_scroll_bar
+    if not module then
+        local ok, loaded = pcall(dofile, directory .. "FernScrollBar.lua")
+        module = ok and loaded or nil
+    end
+    return type(module) == "table" and type(module.edge) == "function" and type(module.push) == "function"
+        and module or nil
+end
+
+-- The text viewer: stock wraps its text in `textw` with a padding and a
+-- margin on every side; the right side's room moves into the gap before the
+-- bar, so the bar meets the frame and the text keeps its place.
+function M.viewerBar(viewer)
+    local bars = scrollBars()
+    local sw, textw = viewer.scroll_widget, viewer.textw
+    if not (bars and type(sw) == "table" and sw.v_scroll_bar and type(textw) == "table") then return end
+    if textw.padding_left or textw.padding_right or textw.padding_top or textw.padding_bottom then return end
+    local room = (textw.padding or 0) + (textw.margin or 0)
+    if bars.push(sw, room) then
+        textw.margin = 0
+        textw.padding_left, textw.padding_top, textw.padding_bottom, textw.padding_right = room, room, room, 0
+        return true
+    end
+end
+
+-- A height-limited message may have a close button after the text.
+-- Keep the button in place and put the bar beyond it, inside the same
+-- scrolling widget so a partial refresh still covers the bar.
+function M.messageBar(message, frame)
+    local bars = scrollBars()
+    frame = frame or findFrame(message, 0, window)
+    local row = frame and frame[1]
+    if not bars or type(row) ~= "table" then return end
+    local close = row._fern_closed_mark
+    local text = row[#row - (close and 2 or 0)]
+    if not (text and text.v_scroll_bar and text.text_widget) then return end
+    local room = frame.padding_right or frame.padding or 0
+    local width = text.v_scroll_bar.width
+    if close and (not text.v_scroll_bar.enable or room < 2 * width) then return end
+    if room > 0 and bars.push(text, room) then
+        if close then
+            local button, gap = table.remove(row), table.remove(row)
+            local group = text[1]
+            group[2].width = group[2].width - room + width + gap.width
+            gap.width = room - width
+            table.insert(group, 3, button)
+            table.insert(group, 4, gap)
+            group:resetLayout()
+            text.dimen = Geom:new(group:getSize())
+        end
+        frame.padding_right = 0
+        if frame.padding_left == nil then frame.padding_left = room end
+        row._size = nil
+        return true
+    end
+end
+
+-- A choice dialog taller than the screen scrolls its buttons in a
+-- ScrollableContainer: the frame's right padding goes, and the bar paints
+-- on the frame's inner edge.
+function M.buttonsBar(dialog, frame)
+    local bars = scrollBars()
+    local container = dialog.cropping_widget
+    if not (bars and type(container) == "table" and container.initState) then return end
+    frame = frame or findFrame(dialog, 0, window)
+    if not frame then return end
+    local room = frame.padding_right or frame.padding or 0
+    frame.padding_right = 0
+    if frame.padding_left == nil then frame.padding_left = room end
+    bars.edge(container)
+    return true
+end
+
+local function isTextBox(widget)
+    return type(widget) == "table" and type(widget.text) == "string" and widget.width ~= nil
+        and type(widget._evalCharWidthList) == "function"
+end
+
+local function firstTextBox(widget, depth)
+    if type(widget) ~= "table" or depth > 6 then return end
+    if isTextBox(widget) then return widget end
+    for _, child in ipairs(children(widget)) do
+        local found = firstTextBox(child, depth + 1)
+        if found then return found end
+    end
+end
+
+-- Remove the stock mark (an IconWidget named `icon`) and the span after it
+-- from the dialog's content row. Returns the width they took.
+local function dropIcon(widget, icon, path, depth)
+    if type(widget) ~= "table" or depth > 8 then return nil end
+    for i = 1, #widget do
+        local child = widget[i]
+        if type(child) == "table" and child.icon == icon and #child == 0 then
+            local lost = child.getSize and child:getSize().w or 0
+            table.remove(widget, i)
+            local span = widget[i]
+            if type(span) == "table" and span.width and #span == 0 and not span.text then
+                lost = lost + span.width
+                table.remove(widget, i)
+            end
+            if child.free then child:free() end
+            path[#path + 1] = widget
+            return lost
+        end
+    end
+    for _, child in ipairs(children(widget)) do
+        local lost = dropIcon(child, icon, path, depth + 1)
+        if lost then
+            path[#path + 1] = widget
+            return lost
+        end
+    end
+    return nil
+end
+
+-- Drop the mark, then let the text take its width (re-wrapped), so the
+-- dialog keeps its width and the text no longer wraps short of the buttons.
+function M.dropMark(dialog, icon)
+    if dialog._plugin_chrome or dialog.icon ~= icon then return end
+    local path = {}
+    local lost = dropIcon(dialog, icon, path, 0)
+    if not lost then return end
+    local row = path[1]
+    local text = row and firstTextBox(row, 0)
+    if text and lost > 0 then
+        text.width = text.width + lost
+        if text.free then text:free() end
+        text:init()
+        if dialog.text_widget_width then dialog.text_widget_width = text.width end
+        -- Every group between the text and the row caches its size.
+        local function reset(widget, depth)
+            if type(widget) ~= "table" or depth > 4 or widget == text then return end
+            for _, child in ipairs(children(widget)) do reset(child, depth + 1) end
+            if widget.resetLayout then widget:resetLayout() end
+        end
+        reset(row, 0)
+    end
+    for _, group in ipairs(path) do
+        if group.resetLayout then group:resetLayout() end
+    end
+end
+
+-- Page buttons close the dialog the way a tap outside does. Only dialogs
+-- that stock already lets the reader dismiss (a Close key binding exists).
+-- The mark is on the binding itself: a re-init builds a new one.
+function M.pageKeys(dialog)
+    if dialog._plugin_chrome or not Device:hasKeys() then return end
+    local close = dialog.key_events and dialog.key_events.Close
+    local group = Device.input and Device.input.group
+    if type(close) ~= "table" or not group or close._fern_page_keys then return end
+    close._fern_page_keys = true
+    if group.PgFwd then close[#close + 1] = { group.PgFwd } end
+    if group.PgBack then close[#close + 1] = { group.PgBack } end
+end
+
+-- A page-button press that closes a dialog, sheet or popup is that press's
+-- whole action: its key repeats and its release are dropped until the
+-- button is let go, so holding it doesn't go on to turn the page or Home's
+-- page under the closed window (feasibility minor 2).
+-- Only a window that consumed the press counts. A toast (a stock
+-- Notification, the Undo bar) closes on any key and passes the press on, so
+-- the reader already turned the page: its repeats and release must reach the
+-- reader too. So the press is kept to itself only when a window that is not
+-- a toast left the stack during it.
+M.PAGE_KEYS = { LPgBack = true, LPgFwd = true, RPgBack = true, RPgFwd = true }
+function M.closedDialog(before, stack)
+    local after = {}
+    for _, entry in ipairs(stack or {}) do after[entry.widget] = true end
+    for _, widget in ipairs(before) do
+        if not after[widget] and not (type(widget) == "table" and widget.toast) then return true end
+    end
+    return false
+end
+do
+    local okui, UIManager = pcall(require, "ui/uimanager")
+    if okui and type(UIManager) == "table" and UIManager.handleInputEvent then
+        local swallowed = {}
+        M._swallowed = swallowed
+        local handle = UIManager.handleInputEvent
+        function UIManager:handleInputEvent(event, ...)
+            local key = type(event) == "table" and type(event.args) == "table" and event.args[1]
+            local name = type(key) == "table" and key.key
+            if not (name and M.PAGE_KEYS[name]) then return handle(self, event, ...) end
+            if event.handler == "onKeyRepeat" and swallowed[name] then return end
+            if event.handler == "onKeyRelease" and swallowed[name] then
+                swallowed[name] = nil
+                return
+            end
+            if event.handler ~= "onKeyPress" then return handle(self, event, ...) end
+            swallowed[name] = nil
+            local before = {}
+            for i, entry in ipairs(self._window_stack or {}) do before[i] = entry.widget end
+            local results = { n = 0 }
+            local function keep(...)
+                results.n = select("#", ...)
+                for i = 1, results.n do results[i] = (select(i, ...)) end
+            end
+            keep(handle(self, event, ...))
+            if M.closedDialog(before, self._window_stack) then swallowed[name] = true end
+            return unpack(results, 1, results.n)
+        end
+    end
+end
+
+-- While a restyled dialog builds: its title rule takes the header-rule
+-- gray (TitleBar), and the text viewer's Close button goes (ButtonTable).
+local building, viewer = 0, 0
+local function during(fn, counter, self, ...)
+    if counter == "viewer" then viewer = viewer + 1 else building = building + 1 end
+    local results = { n = 0 }
+    local function keep(...)
+        results.n = select("#", ...)
+        for i = 1, results.n do results[i] = (select(i, ...)) end
+    end
+    keep(pcall(fn, self, ...))
+    if counter == "viewer" then viewer = viewer - 1 else building = building - 1 end
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2, results.n)
+end
+
+local function wrap(path, after, counter)
+    local ok, class = pcall(require, path)
+    if not ok or type(class) ~= "table" or type(class.init) ~= "function" then
+        logger.warn("Fern dialogs: no", path)
+        return
+    end
+    local init = class.init
+    class.init = function(self, ...)
+        if self._plugin_chrome then return init(self, ...) end
+        local result = during(init, counter, self, ...)
+        if after then
+            local done, err = pcall(after, self)
+            if not done then logger.warn("Fern dialogs:", path, err) end
+        end
+        return result
+    end
+    return class
+end
+
+local function headRule()
+    return gray("head_line", Blitbuffer.COLOR_GRAY)
+end
+
+do
+    local ok, TitleBar = pcall(require, "ui/widget/titlebar")
+    if ok and type(TitleBar) == "table" and TitleBar.init then
+        local init = TitleBar.init
+        TitleBar.init = function(self, ...)
+            if building + viewer > 0 and self.with_bottom_line and self.bottom_line_color == nil then
+                self.bottom_line_color = headRule()
+            end
+            return init(self, ...)
+        end
+    end
+end
+
+-- The text viewer: × (its title bar) is the one way out besides a tap
+-- outside; the Close button in its default row (☰ Find ⇱ ⇲ Close) goes.
+do
+    local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
+    local okg, gettext = pcall(require, "gettext")
+    if ok and okg and type(ButtonTable) == "table" and ButtonTable.init then
+        local init = ButtonTable.init
+        ButtonTable.init = function(self, ...)
+            if viewer > 0 and type(self.buttons) == "table" then
+                local close_text = gettext("Close")
+                local rows = {}
+                for r, row in ipairs(self.buttons) do
+                    local default_row = false
+                    for _, b in ipairs(row) do
+                        if b.id == "bottom" then default_row = true end
+                    end
+                    if default_row then
+                        local kept = {}
+                        for _, b in ipairs(row) do
+                            if not (b.text == close_text and b.id == nil) then kept[#kept + 1] = b end
+                        end
+                        rows[r] = kept
+                    else
+                        rows[r] = row
+                    end
+                end
+                self.buttons = rows
+            end
+            return init(self, ...)
+        end
+    end
+end
+
+-- Draw dialog buttons like the popups' secondary buttons: pair fill and
+-- line, the sheets' 5-unit corner, and a gap between buttons.
+-- The Button keeps its size, label, taps and press feedback: the box is
+-- painted inside the space stock gives it, so no caller's layout moves.
+M.POPUP_BUTTONS = true
+function M.popupButtons(table_widget)
+    local gap = math.max(2, sheet(3))
+    local fill = gray("pair", Blitbuffer.COLOR_WHITE)
+    local line = gray("pair_line", Blitbuffer.COLOR_DARK_GRAY)
+    local border = math.max(1, sheet(1))
+    local function paper(widget)
+        if type(widget) == "table" and widget.background and #widget == 0 and widget.dimen then
+            widget.background = Blitbuffer.COLOR_WHITE
+        end
+    end
+    for _, row in ipairs(table_widget.container or {}) do
+        paper(row)
+        for _, part in ipairs(type(row) == "table" and row or {}) do
+            paper(part)
+            local frame = type(part) == "table" and part.frame
+            if frame and not frame._fern_pair then
+                frame._fern_pair = true
+                local paint = frame.paintTo
+                frame.background = nil
+                frame.paintTo = function(f, bb, x, y)
+                    local size = f:getSize()
+                    local w, h = size.w - 2 * gap, size.h - 2 * gap
+                    local r = math.max(0, math.min(sheet(5), math.floor(math.min(w, h) / 2) - 1))
+                    bb:paintRoundedRect(x + gap, y + gap, w, h, line, r)
+                    bb:paintRoundedRect(x + gap + border, y + gap + border, w - 2 * border, h - 2 * border, fill,
+                        math.max(0, r - border))
+                    paint(f, bb, x, y)
+                end
+            end
+        end
+    end
+end
+do
+    local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
+    if ok and type(ButtonTable) == "table" and ButtonTable.init then
+        local init = ButtonTable.init
+        ButtonTable.init = function(self, ...)
+            local parent = self.show_parent
+            local first = self.buttons and self.buttons[1] and self.buttons[1][1]
+            if parent and first and parent.default_value ~= nil and parent.value_widget then
+                local value = parent.default_text or
+                    (parent.value_table and parent.value_table[parent.default_value] or parent.default_value)
+                if value ~= nil then
+                    local template = require("ffi/util").template
+                    local unit = parent.unit or ""
+                    if unit ~= "" and unit ~= "°" then unit = "\u{202F}" .. unit end
+                    if not parent.default_text and parent.precision then value = string.format(parent.precision, value) end
+                    if first.text == template(_("Default value: %1%2"), value, unit) then
+                        first.text = template(_("Reset to %1%2"), value, unit)
+                    end
+                end
+            elseif parent and first and parent.left_default and parent.right_default
+                and parent.left_widget and parent.right_widget and not parent.default_text then
+                first.text = _("Reset")
+            end
+            local result = init(self, ...)
+            if M.POPUP_BUTTONS and building + viewer > 0 then pcall(M.popupButtons, self) end
+            return result
+        end
+    end
+end
+
+-- Drop the information mark before stock builds the layout. Explicit
+-- warning icons and images such as the About frond keep their meaning.
+do
+    local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
+    if ok and InfoMessage.init then
+        local init = InfoMessage.init
+        InfoMessage.init = function(self, ...)
+            if not self._plugin_chrome and (self.icon == nil or self.icon == "notice-info") and self.image == nil then
+                self.show_icon = false
+            end
+            local result = init(self, ...)
+            -- Before the frame takes the popup corner (closeInfo finds the
+            -- stock window frame by its corner).
+            local network = self.text == _("Connecting to Wi-Fi…") and package.loaded["ui/network/manager"]
+            if network and network._abortWifiConnection then
+                self.fern_close = true
+                local cancel_wait = network.fern_wifi_wait_cancel
+                self.fern_cancel = function()
+                    if network.pending_connection then network:_abortWifiConnection() end
+                    if cancel_wait then cancel_wait() end
+                end
+                local tap = self.onTapClose
+                function self:onTapClose(...)
+                    self.fern_cancel()
+                    return tap(self, ...)
+                end
+                self.onAnyKeyPressed = self.onTapClose
+            end
+            local closed, err = pcall(M.closeInfo, self)
+            if not closed then logger.warn("Fern dialogs: message ×:", err) end
+            local styled, frame = pcall(M.frame, self, true)
+            local moved, why = pcall(M.messageBar, self, styled and frame or nil)
+            if not moved then logger.warn("Fern dialogs: message bar:", why) end
+            return result
+        end
+    end
+end
+
+-- The caller's own way out: an enabled button with stock's close id, or
+-- labelled Cancel, Close or Back. A dialog that has one needs no × (one way
+-- out per place, SM1). A disabled one is no way out, so the × stays
+-- (feasibility F1).
+local exit_labels
+function M.hasOwnExit(dialog)
+    if not exit_labels then
+        exit_labels = {}
+        local okg, gettext = pcall(require, "gettext")
+        for _, id in ipairs({ "Cancel", "Close", "Back" }) do
+            exit_labels[id] = true
+            if okg then exit_labels[gettext(id)] = true end
+        end
+    end
+    for _, row in ipairs(type(dialog.buttons) == "table" and dialog.buttons or {}) do
+        for _, b in ipairs(type(row) == "table" and row or {}) do
+            local enabled = type(b) == "table" and b.enabled ~= false
+            if enabled and type(b.enabled_func) == "function" then
+                local ok, on = pcall(b.enabled_func)
+                enabled = ok and not not on
+            end
+            if enabled then
+                local text = type(b.text) == "string" and b.text:gsub("^%s+", ""):gsub("%s+$", "") or nil
+                if b.id == "close" or (text and exit_labels[text]) then return true end
+            end
+        end
+    end
+    return false
+end
+
+-- The ×'s tap zone when the shared close button isn't there: at least 9 mm
+-- square around the glyph (UT1), reaching the dialog's right edge, never
+-- below the title block (so it never takes a tap meant for the first button
+-- row). Above the dialog a tap closes it anyway.
+local function closeZone(button, title_block, frame)
+    local dpi = Screen.getDPI and Screen:getDPI() or 160
+    local side = math.ceil(9 * dpi / 25.4)
+    return function()
+        local d = button.dimen
+        if not (d and d.x) then return d end
+        local cx, cy = d.x + math.floor(d.w / 2), d.y + math.floor(d.h / 2)
+        local x = cx - math.floor(side / 2)
+        local right = math.max(x + side, frame and frame.dimen and frame.dimen.x
+            and frame.dimen.x + frame.dimen.w or x + side)
+        local y = cy - math.floor(side / 2)
+        local bottom = y + side
+        local block = title_block and title_block.dimen
+        if block and block.y then bottom = math.min(bottom, block.y + block.h) end
+        return Geom:new{ x = x, y = y, w = right - x, h = math.max(d.h, bottom - y) }
+    end
+end
+
+-- The × of a choice dialog: the consistency area's one close button
+-- (KoboPopup.closeButton: the Fern ×, its size and place, a 9 mm target),
+-- else the title bars' stock "close" glyph with the zone above. Returns the
+-- width to reserve and a builder.
+local function closeParts(dialog)
+    -- A message has no onClose: its own tap handler closes it.
+    local function close()
+        if dialog.onClose then return dialog:onClose() end
+        if dialog.onTapClose then return dialog:onTapClose() end
+    end
+    local Popup = popup()
+    if Popup and Popup.closeButton and Popup.closeMetrics then
+        local okm, m = pcall(Popup.closeMetrics)
+        if okm and type(m) == "table" and m.hit_w then
+            return m.hit_w, 0, function(height)
+                return Popup.closeButton{ callback = close, show_parent = dialog,
+                    height = height }
+            end
+        end
+    end
+    local IconWidget = require("ui/widget/iconwidget")
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    local GestureRange = require("ui/gesturerange")
+    local size = Screen:scaleBySize(DGENERIC_ICON_SIZE and DGENERIC_ICON_SIZE * 0.6 or 24)
+    return size, unit(4), function()
+        local button = InputContainer:new{ IconWidget:new{ icon = "close", width = size, height = size } }
+        local zone = closeZone(button, dialog.title_group, findFrame(dialog, 0, window))
+        button.ges_events = { TapFernClose = { GestureRange:new{ ges = "tap", range = zone } } }
+        function button:onTapFernClose()
+            close()
+            return true
+        end
+        return button
+    end
+end
+
+-- The header face: the popup family's (KoboPopup.headerMetrics: the UI
+-- sans bold at the header size), else the title bars' x_smalltfont.
+local function headerFace()
+    local Font = require("ui/font")
+    local Popup = popup()
+    local okh, h = pcall(function() return Popup and Popup.headerMetrics and Popup.headerMetrics() end)
+    if okh and type(h) == "table" and h.size then
+        local font_scale = Screen:scaleBySize(100) / 100
+        return Font:getFace("tfont", math.max(8, math.floor(h.size / font_scale + 0.5)))
+    end
+    return Font:getFace("x_smalltfont")
+end
+
+-- A titled choice dialog's header is the popup family's one header (left,
+-- sans bold), when the title is a heading (fits on one line in that face);
+-- a longer title is a message and keeps the info face, left-aligned. The ×,
+-- right of it, comes only when the caller has no Cancel or Close of its own
+-- (one way out per place, SM1), and only on dialogs a tap outside already
+-- closes; it closes them the same way (onClose). A long title keeps the ×
+-- too (feasibility F1): it wraps beside it, and the × sits on its first
+-- line.
+function M.closeMark(dialog)
+    if dialog._plugin_chrome or not dialog.title then return end
+    local group = dialog.title_group and dialog.title_group[1]
+    local text = group and group[1]
+    if not isTextBox(text) or text.text ~= dialog.title or group._fern_close then return end
+    group._fern_close = true
+    local with_close = dialog.dismissable ~= false and not M.hasOwnExit(dialog)
+    local size, gap, makeButton = 0, 0, nil
+    if with_close then size, gap, makeButton = closeParts(dialog) end
+    local width = text.width
+    local face = text.face
+    local function build(w, f)
+        text.width, text.face, text.alignment = w, f, "left"
+        text:free()
+        text:init()
+    end
+    local function lines() return #(text.vertical_string_list or {}) end
+    local header_face = headerFace()
+    build(width - size - gap, header_face)
+    local one_line = lines() <= 1
+    local chosen = one_line and header_face or face
+    if not one_line then build(width - size - gap, face) end
+    if not with_close then build(width, chosen) end
+    if with_close then
+        local HorizontalGroup = require("ui/widget/horizontalgroup")
+        local HorizontalSpan = require("ui/widget/horizontalspan")
+        -- One line: the × is the title's height, centered on it. More: the ×
+        -- takes one line's height and sits at the top, beside the first line.
+        local h = text:getSize().h
+        if lines() > 1 then h = text.line_height_px or math.floor(h / lines()) end
+        local button = makeButton(h)
+        group[1] = HorizontalGroup:new{ align = lines() > 1 and "top" or "center", text,
+            HorizontalSpan:new{ width = gap }, button }
+    end
+    if group.resetLayout then group:resetLayout() end
+    -- The face may change the title's height: every group up to the frame
+    -- re-measures.
+    local frame = findFrame(dialog, 0, window)
+    if frame and frame[1] and frame[1].resetLayout then frame[1]:resetLayout() end
+end
+
+-- A message that waits for a tap has a visible exit. Caller-owned waits
+-- can opt out and supply their own Cancel action.
+function M.closeInfo(dialog)
+    if dialog._plugin_chrome or dialog.timeout or dialog.dismissable == false or dialog.fern_close == false then
+        return
+    end
+    if dialog.fern_close == nil and type(dialog.text) == "string"
+        and (dialog.text:match("…%s*$") or dialog.text:match("%.%.%.%s*$")) then return end
+    local frame = findFrame(dialog, 0, window)
+    local group = frame and frame[1]
+    if type(group) ~= "table" or group._fern_closed_mark then return end
+    local text
+    for i = 1, #group do
+        local child = group[i]
+        if isTextBox(child) or (type(child) == "table" and isTextBox(child.text_widget)) then text = child end
+    end
+    if not text then return end
+    local size, gap, makeButton = closeParts(dialog)
+    if dialog.fern_cancel then
+        local Button = require("ui/widget/button")
+        local cancel = Button:new{
+            text = _("Cancel"), min_width = size, bordersize = math.max(1, sheet(1)),
+            callback = function() dialog:onTapClose() end,
+        }
+        size, gap = cancel:getSize().w, unit(4)
+        makeButton = function() return cancel end
+    end
+    group._fern_closed_mark = true
+    text.width = math.max(1, text.width - size - gap)
+    if text.free then text:free(true) end
+    text:init()
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local h = text.line_height_px or (text.getLineHeight and text:getLineHeight()) or text:getSize().h
+    group[#group + 1] = HorizontalSpan:new{ width = gap }
+    group[#group + 1] = makeButton(h)
+    group.align = "top"
+    if group.resetLayout then group:resetLayout() end
+end
+
+-- The rule under a choice dialog's title is a header rule.
+local function titleRule(dialog)
+    local frame = findFrame(dialog, 0, window)
+    local column = frame and frame[1]
+    local line = type(column) == "table" and column[2]
+    if type(line) == "table" and line.background and line.dimen and #line == 0 and dialog.title then
+        line.background = headRule()
+    end
+end
+
+wrap("ui/widget/confirmbox", function(self)
+    M.dropMark(self, "notice-question")
+    M.frame(self, true)
+    if self.dismissable then M.pageKeys(self) end
+end)
+-- Match the native Wi-Fi choices and keep their existing callbacks.
+do
+    local ok, MultiConfirm = pcall(require, "ui/widget/multiconfirmbox")
+    if ok and type(MultiConfirm.init) == "function" then
+        local init = MultiConfirm.init
+        function MultiConfirm:init(...)
+            if self.choice1_text == _("Turn Wi-Fi off") and self.choice2_text == _("Connect") then
+                local question = "\n" .. _("How would you like to proceed?")
+                if self.text:sub(-#question) == question then
+                    self.text = self.text:sub(1, -#question - 1)
+                end
+                self.choice1_text = _("Turn off")
+                self.cancel_text = _("Cancel")
+            end
+            return init(self, ...)
+        end
+    end
+end
+wrap("ui/widget/multiconfirmbox", function(self)
+    M.dropMark(self, "notice-question")
+    M.frame(self, true)
+    if self.dismissable then M.pageKeys(self) end
+end)
+-- ButtonSelector is a ButtonDialog and inherits all of this.
+wrap("ui/widget/buttondialog", function(self)
+    if self._plugin_chrome then return end
+    titleRule(self)
+    M.closeMark(self)
+    -- The styled frame: its corner no longer matches stock's window frame.
+    M.buttonsBar(self, M.frame(self))
+    if self.dismissable then M.pageKeys(self) end
+end, "build")
+wrap("ui/widget/textviewer", function(self)
+    M.frame(self)
+    M.viewerBar(self)
+end, "viewer")
+for _, path in ipairs({
+    "ui/widget/spinwidget", "ui/widget/doublespinwidget", "ui/widget/datetimewidget",
+    "ui/widget/inputdialog", "ui/widget/frontlightwidget", "ui/widget/qrmessage",
+}) do
+    wrap(path, M.frame, "build")
+end
+-- The pickers keep stock's page keys: on the Libra Colour they step the value
+-- (SpinWidget, DateTimeWidget), so a press isn't trapped there.
+
+-- Kept toasts sit where the Undo does (consistency C8, gallery QD5): bottom
+-- center, above Home's footer and the minimized player, so short notices
+-- have one place. A second toast stacks above the first, and a toast shown
+-- while an Undo is up sits just above it. Only the RectSpan above the frame
+-- changes: the toast refreshes its own box, wherever it is.
+function M.placeToast(toast)
+    local Undo = package.loaded.kobo_undo
+    local column = toast[1]
+    local span = type(column) == "table" and column[1]
+    if not (Undo and Undo.place and toast.frame and type(span) == "table" and span.height) then return end
+    local box = column[2] and column[2].getSize and column[2]:getSize() or toast.frame:getSize()
+    local _, y = Undo.place(box.w, box.h)
+    local bar = Undo.current and Undo.current()
+    local d = type(bar) == "table" and (bar.dimen or (bar[1] and bar[1].dimen))
+    if d and d.y then y = math.min(y, d.y - box.h - unit(4)) end
+    for _, entry in ipairs(require("ui/uimanager")._window_stack or {}) do
+        local widget = entry.widget
+        local placed = widget and widget._fern_toast_y
+        if placed then y = math.min(y, placed - box.h - unit(4)) end
+    end
+    toast._fern_toast_y = math.max(0, y)
+    span.height = toast._fern_toast_y
+    if column.resetLayout then column:resetLayout() end
+end
+
+-- Toasts: the popup frame and shadow, in the Undo's place (above).
+do
+    local ok, Notification = pcall(require, "ui/widget/notification")
+    if ok and type(Notification) == "table" and Notification.init then
+        local init = Notification.init
+        Notification.init = function(self, ...)
+            local result = init(self, ...)
+            pcall(function()
+                local frame = self.frame
+                local parent, index
+                local column = self[1]
+                for i = 1, #column do
+                    if column[i] == frame then parent, index = column, i end
+                end
+                if frame then style(frame, parent, index, frameStyle()) end
+            end)
+            local placed, err = pcall(M.placeToast, self)
+            if not placed then logger.warn("Fern dialogs: toast place:", err) end
+            return result
+        end
+    end
+end
+
+-- One stock Button drawn as the panel stepper box: step fill, step line,
+-- the sheets' 5-unit corner. Taps, holds and the press feedback stay the
+-- Button's. Re-applied after a setText that rebuilds the frame.
+function M.stepBox(button)
+    local frame = type(button) == "table" and button.frame
+    if not frame or frame._fern_step then return end
+    frame._fern_step = true
+    local fill = gray("step", Blitbuffer.COLOR_WHITE)
+    frame.color = gray("step_line", Blitbuffer.COLOR_DARK_GRAY)
+    if (frame.bordersize or 0) < 1 then frame.bordersize = math.max(1, sheet(1)) end
+    -- Stock paints a frame's background over its margin too, which would
+    -- show as a halo: the fill goes inside the outline only. The corner is
+    -- never more than half the box, so a small box (a DPI override) can't
+    -- ask the painter for an impossible radius.
+    local paint = frame.paintTo
+    frame.background = nil
+    frame.paintTo = function(f, bb, x, y)
+        local size, m = f:getSize(), f.margin or 0
+        local w, h = size.w - 2 * m, size.h - 2 * m
+        local r = math.max(0, math.min(sheet(5), math.floor(math.min(w, h) / 2) - 1))
+        f.radius = r
+        bb:paintRoundedRect(x + m, y + m, w, h, fill, r)
+        paint(f, bb, x, y)
+    end
+end
+
+-- A wider tap zone for a Button: `zone()` returns the Geom, or nil to keep
+-- the button's own (before its first paint).
+local function widen(button, zone)
+    for _, name in ipairs({ "TapSelectButton", "HoldSelectButton", "HoldReleaseSelectButton" }) do
+        local event = button.ges_events and button.ges_events[name]
+        local range = event and event[1]
+        if range then
+            range.range = function() return zone() or button.dimen end
+        end
+    end
+end
+
+-- The smallest tap target, 9 mm (UT1), in pixels.
+local function target()
+    local dpi = Screen.getDPI and Screen:getDPI() or 160
+    return math.ceil(9 * dpi / 25.4)
+end
+M.target = target
+
+-- Pickers: the vertical ▲ value ▼ becomes the panel stepper's − value +
+-- across (MN2): two small step boxes beside the value, each side of the
+-- picker a tap zone from its edge to the value, as on the panel rows. The
+-- value keeps its own tap (typing a number). Same buttons, callbacks, hold
+-- repeat and key navigation (the focus order stays stock's).
+-- Each side zone is at least 9 mm wide and the row at least 9 mm tall (Q22,
+-- answered by widening): an invisible margin outside each box, so the boxes
+-- still sit beside the value. A picker whose caller didn't set a width (the
+-- Spin and DoubleSpin dialogs) grows to fit. A date or time picker grows
+-- only up to its share of its dialog's width (never past what the dialog
+-- holds); any other caller's width is kept as given. When − value + can't
+-- reach 9 mm in that width, the picker stays stacked: + above the value, −
+-- below, each a step box across the picker's width and at least 9 mm tall
+-- (feasibility F4: rows never outgrow their caller).
+function M.steppers(picker, measure, layout)
+    layout = layout or picker.layout
+    if type(layout) ~= "table" or #layout < 2 or picker._fern_steppers then return end
+    local up, down, value = layout[1][1], layout[#layout][1], picker.text_value
+    if not (type(up) == "table" and up.text == "▲" and type(down) == "table" and down.text == "▼"
+            and type(value) == "table" and value.setText) then return end
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local TextWidget = require("ui/widget/textwidget")
+    local box_w, box_h, gap = sheet(25) + 2 * (up.margin or 0), sheet(26), sheet(5)
+    -- The value's slot is as wide as its widest likely value, so − and +
+    -- stay put as it changes; never narrower than stock's share.
+    local face = value.label_widget and value.label_widget.face
+    local widest = 0
+    if face then
+        local samples = { tostring(value.text) }
+        local fmt = picker.precision or "%d"
+        for _, v in ipairs({ picker.value_min, picker.value_max }) do
+            if type(v) == "number" then samples[#samples + 1] = (pcall(string.format, fmt, v))
+                and string.format(fmt, v) .. (picker.unit and picker.unit ~= "" and (" " .. picker.unit) or "") end
+        end
+        for _, v in ipairs(type(picker.value_table) == "table" and picker.value_table or {}) do
+            samples[#samples + 1] = tostring(v)
+        end
+        for _, s in ipairs(samples) do
+            if type(s) == "string" then
+                local t = TextWidget:new{ text = s, face = face }
+                widest = math.max(widest, t:getSize().w)
+                t:free()
+            end
+        end
+    end
+    local side = target()
+    local pad = picker.frame and picker.frame.padding or 0
+    -- Outside each box, enough margin that the zone (frame padding, margin,
+    -- box, gap) reaches 9 mm.
+    local outer = math.max(0, side - pad - box_w - gap)
+    local value_w = widest > 0 and widest + sheet(6) or picker.width - 2 * (box_w + gap)
+    local row_w = value_w + 2 * (box_w + gap + outer)
+    local center = picker.frame and picker.frame[1]
+    if not center then return end
+    local limit = picker._fern_max_width or math.huge
+    local needs_stack = row_w > limit
+    if measure then return needs_stack end
+    picker._fern_steppers = true
+    local dt = picker._fern_dt
+    if needs_stack or (dt and dt._fern_stacked) then
+        -- Stacked: the caller's width can't hold − value + at 9 mm.
+        for _, b in ipairs({ up, down }) do
+            b.height = math.max(side, b:getSize().h)
+        end
+        up:setText("+", picker.width)
+        down:setText("\u{2212}", picker.width)
+        M.stepBox(up)
+        M.stepBox(down)
+        local stack = center[1]
+        if stack and stack.resetLayout then stack:resetLayout() end
+        center.dimen = Geom:new{ w = stack:getSize().w, h = stack:getSize().h }
+        picker.dimen = picker.frame:getSize()
+        return
+    end
+    -- Across. A picker may grow up to its limit; any spare width goes to the
+    -- value, so the row fills what the caller gave.
+    if row_w < picker.width then
+        value_w = value_w + picker.width - row_w
+    else
+        picker.width = row_w
+    end
+    up.height, down.height = box_h, box_h
+    up:setText("+", box_w)
+    down:setText("\u{2212}", box_w)
+    M.stepBox(up)
+    M.stepBox(down)
+    -- The value keeps its slot: stock's update passes the picker's width.
+    value.width = value_w
+    if value.label_widget and value.label_widget.free then value.label_widget:free() end
+    value:init()
+    local set = value.setText
+    value.setText = function(b, text) return set(b, text, value_w) end
+    local row = HorizontalGroup:new{ align = "center", HorizontalSpan:new{ width = outer }, down,
+        HorizontalSpan:new{ width = gap }, value, HorizontalSpan:new{ width = gap }, up,
+        HorizontalSpan:new{ width = outer } }
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local row_h = math.max(row:getSize().h, side - 2 * pad)
+    center[1] = CenterContainer:new{ dimen = Geom:new{ w = row:getSize().w, h = row_h }, row }
+    center.dimen = Geom:new{ w = row:getSize().w, h = row_h }
+    picker.dimen = picker.frame:getSize()
+    -- Each half of the picker is a tap zone, split at the value's edges.
+    local function half(side)
+        return function()
+            local p, v = picker.dimen, value.dimen
+            if not (p and p.x and v and v.x) then return nil end
+            if side < 0 then return Geom:new{ x = p.x, y = p.y, w = v.x - p.x, h = p.h } end
+            return Geom:new{ x = v.x + v.w, y = p.y, w = p.x + p.w - v.x - v.w, h = p.h }
+        end
+    end
+    widen(down, half(-1))
+    widen(up, half(1))
+end
+do
+    -- How far a picker may grow: no limit when its caller took stock's
+    -- default width (Spin, DoubleSpin); its share of the dialog inside a
+    -- date and time dialog (90 % of the width over the pickers, the rest for
+    -- the separators and padding); else the caller's width as given. Read
+    -- before stock fills the width in.
+    local building_dt = {}
+    local okd, DateTime = pcall(require, "ui/widget/datetimewidget")
+    if okd and type(DateTime) == "table" and type(DateTime.init) == "function" then
+        local dinit = DateTime.init
+        DateTime.init = function(self, ...)
+            building_dt[#building_dt + 1] = self
+            self._fern_stacked = false
+            self._fern_pickers = {}
+            local results = { pcall(dinit, self, ...) }
+            self._fern_pickers = nil
+            table.remove(building_dt)
+            if not results[1] then error(results[2], 0) end
+            return unpack(results, 2, table.maxn(results))
+        end
+    end
+    local ok, Picker = pcall(require, "ui/widget/numberpickerwidget")
+    if ok and type(Picker) == "table" and type(Picker.init) == "function" then
+        local init = Picker.init
+        Picker.init = function(self, ...)
+            local given = rawget(self, "width")
+            local dt = building_dt[#building_dt]
+            self._fern_dt = dt
+            if given == nil then
+                self._fern_max_width = nil
+            elseif dt and type(dt.width) == "number" and (dt.nb_pickers or 0) > 0 then
+                self._fern_max_width = math.floor(dt.width * 0.9 / dt.nb_pickers) - 2 * Size.padding.default
+            else
+                self._fern_max_width = given
+            end
+            return init(self, ...)
+        end
+    end
+end
+wrap("ui/widget/numberpickerwidget", function(picker)
+    local dt = picker._fern_dt
+    if not dt then return M.steppers(picker) end
+    local pickers = dt._fern_pickers
+    -- The parent takes focus ownership as each picker is added and clears
+    -- its layout. Keep the button references until all widths are known.
+    pickers[#pickers + 1] = { picker = picker, layout = picker.layout }
+    if #pickers == dt.nb_pickers then
+        for _, member in ipairs(pickers) do
+            if M.steppers(member.picker, true, member.layout) then dt._fern_stacked = true end
+        end
+        for _, member in ipairs(pickers) do M.steppers(member.picker, false, member.layout) end
+    end
+end)
+
+-- Password fields mask each character immediately. The explicit Show
+-- password control still works through the native text_type toggle.
+do
+    local ok, InputText = pcall(require, "ui/widget/inputtext")
+    if ok and type(InputText.initTextBox) == "function" then
+        local init = InputText.initTextBox
+        function InputText:initTextBox(text, char_added)
+            if self.text_type == "password" then char_added = false end
+            local result = init(self, text, char_added)
+            local frame = self._frame_textwidget
+            if frame and frame.bordersize > 0 then
+                local border = math.min(frame.bordersize, math.max(1, sheet(1)))
+                frame.padding = frame.padding + frame.bordersize - border
+                frame.bordersize, frame.radius = border, sheet(5)
+                frame.color = gray("step_line", Blitbuffer.COLOR_DARK_GRAY)
+            end
+            -- A multi-line field owns its bar. Keep its outer margin and
+            -- move only the padding inside the field border on each rebuild.
+            local sw = self.text_widget
+            if frame and sw and sw.v_scroll_bar and sw.v_scroll_bar.enable then
+                local bars = scrollBars()
+                if bars and bars.push(sw, frame.padding) then frame.padding_right = 0 end
+            end
+            return result
+        end
+    end
+end
+
+-- The compact dialog stays above the keyboard when the keyboard closes.
+local InputDialog = package.loaded["ui/widget/inputdialog"]
+if InputDialog and type(InputDialog.reinit) == "function" then
+    local init, reinit = InputDialog.init, InputDialog.reinit
+    function InputDialog:init(...)
+        local result = init(self, ...)
+        self._fern_input_height = nil
+        local input = self._input_widget
+        if not (self.fullscreen or self.use_available_height) and input and input.keyboard then
+            local keyboard = input:getKeyboardDimen()
+            local outer = self[1]
+            if keyboard and keyboard.h > 0 and keyboard.w == self.screen_width and outer and outer.dimen then
+                local height = self.screen_height - keyboard.h
+                if height >= self.dialog_frame:getSize().h then
+                    self._fern_input_height = height
+                    outer.dimen.h = height
+                end
+            end
+        end
+        return result
+    end
+
+    if type(InputDialog.addWidget) == "function" then
+        local addWidget = InputDialog.addWidget
+        function InputDialog:addWidget(...)
+            local result = addWidget(self, ...)
+            -- The keyboard fit check already measured the group before callers added options.
+            if self.vgroup and self.vgroup.resetLayout then self.vgroup:resetLayout() end
+            return result
+        end
+    end
+
+    function InputDialog:reinit(...)
+        if not self._fern_input_height or not self.dialog_frame.dimen
+            or self.screen_width ~= Screen:getWidth() or self.screen_height ~= Screen:getHeight() then
+            return reinit(self, ...)
+        end
+        local dialog = self
+        local old = self.dialog_frame.dimen:copy()
+        local function coverKeyboard(region)
+            local height = dialog._fern_input_height
+            if dialog:isKeyboardVisible() then
+                return region:combine(Geom:new{ x = 0, y = height, w = dialog.screen_width,
+                    h = dialog.screen_height - height })
+            end
+            return region
+        end
+        old = coverKeyboard(old)
+        local ui = require("ui/uimanager")
+        local dirty = ui.setDirty
+        function ui:setDirty(widget, mode, ...)
+            if widget == "all" and mode == "flashui" and dialog._fern_input_height then
+                local frame = dialog.dialog_frame:getSize()
+                local region = Geom:new{
+                    x = math.floor((dialog.screen_width - frame.w) / 2),
+                    y = math.floor((dialog._fern_input_height - frame.h) / 2),
+                    w = frame.w, h = frame.h,
+                }
+                return dirty(self, nil, "ui", old:combine(coverKeyboard(region)))
+            end
+            return dirty(self, widget, mode, ...)
+        end
+        local ok, result = pcall(reinit, self, ...)
+        ui.setDirty = dirty
+        if not ok then error(result, 0) end
+        return result
+    end
+end
+
+-- Square, borderless native keys keep their positions and hit targets.
+do
+    local ok, Keyboard = pcall(require, "ui/widget/virtualkeyboard")
+    if ok and type(Keyboard.addKeys) == "function" then
+        local addKeys = Keyboard.addKeys
+        function Keyboard:addKeys(...)
+            local result = addKeys(self, ...)
+            local board = self[1] and self[1][1]
+            if board then board.background = Blitbuffer.COLOR_WHITE end
+            for _, row in ipairs(self.layout or {}) do
+                for _, key in ipairs(row) do
+                    local frame = key[1]
+                    if frame then
+                        frame.radius, frame.bordersize = 0, 0
+                        if key.bold or key.icon then
+                            frame.background = gray("pair", Blitbuffer.COLOR_WHITE)
+                        end
+                        if self.symbolmode_keys and self.symbolmode_keys[key.label] then
+                            local label = frame[1] and frame[1][1]
+                            if label and label.setText then
+                                label:setText(self.symbolmode and "ABC" or "123")
+                                frame.background = gray("pair", Blitbuffer.COLOR_WHITE)
+                            end
+                        end
+                    end
+                end
+            end
+            return result
+        end
+    end
+end
+
+-- The frontlight dialog's − and + and the skim dialog's −10 −1 +1 +10 take
+-- the same step box (CS3: one control per role). Labels use the minus sign.
+wrap("ui/widget/frontlightwidget", function(self)
+    for _, name in ipairs({ "fl_minus", "fl_plus", "nl_minus", "nl_plus" }) do M.stepBox(self[name]) end
+end)
+do
+    local ok, Button = pcall(require, "ui/widget/button")
+    local ok_s, Skim = pcall(require, "ui/widget/skimtowidget")
+    if ok and ok_s and type(Skim) == "table" and type(Skim.init) == "function" then
+        local STEP = { ["-1"] = "\u{2212}1", ["-10"] = "\u{2212}10", ["+1"] = "+1", ["+10"] = "+10" }
+        local init = Skim.init
+        Skim.init = function(self, ...)
+            local result = init(self, ...)
+            pcall(function()
+                local function walk(w, depth)
+                    if type(w) ~= "table" or depth > 10 then return end
+                    if getmetatable(w) and w.frame and type(w.text) == "string" and STEP[w.text]
+                            and w.setText and w.init == Button.init then
+                        if w.text ~= STEP[w.text] then w:setText(STEP[w.text], w.width) end
+                        M.stepBox(w)
+                        return
+                    end
+                    for i = 1, #w do walk(w[i], depth + 1) end
+                end
+                walk(self, 0)
+            end)
+            return result
+        end
+    end
+end
+
+-- The book-information cover (stock opens it with no title bar) shows the ×
+-- of every other image view: its title bar, with no "Viewing image" title.
+-- Only that cover: other image views without a title bar (a picture in a
+-- book, an image file, the screenshot preview, the archive and OPDS
+-- viewers) chose to be full-bleed and stay so.
+local covers = 0
+do
+    local ok, BookInfo = pcall(require, "apps/filemanager/filemanagerbookinfo")
+    if ok and type(BookInfo) == "table" and type(BookInfo.onShowBookCover) == "function" then
+        local show = BookInfo.onShowBookCover
+        BookInfo.onShowBookCover = function(self, ...)
+            covers = covers + 1
+            local results = { pcall(show, self, ...) }
+            covers = covers - 1
+            if not results[1] then error(results[2], 0) end
+            return unpack(results, 2, table.maxn(results))
+        end
+    end
+end
+do
+    local ok, ImageViewer = pcall(require, "ui/widget/imageviewer")
+    if ok and type(ImageViewer) == "table" and ImageViewer.init then
+        local init = ImageViewer.init
+        ImageViewer.init = function(self, ...)
+            if covers > 0 and rawget(self, "with_title_bar") == false and not self._fern_titled
+                    and not self._plugin_chrome then
+                self._fern_titled = true
+                self.with_title_bar = true
+                if rawget(self, "title_text") == nil then self.title_text = "" end
+            end
+            return during(init, "build", self, ...)
+        end
+    end
+end
+
+
+-- The Wi-Fi network list (S38), look only (Wi-Fi is protected): the popup
+-- frame and shadow, the popup family's header ("Wi-Fi networks", left, sans
+-- bold) with the one × (it closes the list as a tap outside does, through
+-- the same UIManager:close, so stock's onCloseWidget runs unchanged), white
+-- rows with the shared row rule instead of the gray zebra, and rows at
+-- least 9 mm tall (UT1). The header's height comes out of the list's, so
+-- the window keeps stock's height. Taps, connect, edit, disconnect, the
+-- page progress bar and its refresh stay stock's.
+local function styleNetworkRow(item)
+    local box = item[1]
+    if type(box) ~= "table" or not item._fern_wifi_rule then return end
+    local rule, rule_h = item._fern_wifi_rule, item._fern_wifi_rule_h
+    box.background = Blitbuffer.COLOR_WHITE
+    if item._fern_wifi_last or box._fern_rule then return end
+    box._fern_rule = true
+    local paint = box.paintTo
+    box.paintTo = function(f, bb, x, y)
+        paint(f, bb, x, y)
+        local size = f:getSize()
+        bb:paintRect(x, y + size.h - rule_h, size.w, rule_h, rule)
+    end
+end
+
+function M.networkList(setting)
+    if setting._plugin_chrome or setting._fern_network then return end
+    local popup_frame = setting.popup
+    local column = popup_frame and popup_frame[1]
+    if type(column) ~= "table" then return end
+    setting._fern_network = true
+    local list
+    for i = 1, #column do
+        if type(column[i]) == "table" and type(column[i].items) == "table" then list = column[i] end
+    end
+    local Popup = popup()
+    local rule = gray("row_line", Blitbuffer.COLOR_GRAY)
+    local rule_h = math.max(1, math.floor(unit(0.5)))
+    if Popup and Popup.rowRule then
+        local okr, r = pcall(Popup.rowRule)
+        if okr and type(r) == "table" then rule, rule_h = r.color or rule, r.h or rule_h end
+    end
+    for i, item in ipairs(list and list.items or {}) do
+        item._fern_wifi_rule = rule
+        item._fern_wifi_rule_h = rule_h
+        item._fern_wifi_last = i == #list.items
+        styleNetworkRow(item)
+    end
+    -- The page bar: nothing on a single page (it was a full gray band under
+    -- the header); on more pages a thin muted progress line in its slot.
+    local bar = setting.pagination
+    if type(bar) == "table" and bar.paintTo and list then
+        local muted = gray("muted", Blitbuffer.COLOR_DARK_GRAY)
+        bar.paintTo = function(b, bb, x, y)
+            b.dimen = b:getSize()
+            b.dimen.x, b.dimen.y = x, y
+            if (list.pages or 1) <= 1 then return end
+            local line_h = math.max(1, 2 * rule_h)
+            local ly = y + math.floor((b.dimen.h - line_h) / 2)
+            bb:paintRect(x, ly, b.dimen.w, line_h, rule)
+            bb:paintRect(x, ly, math.ceil(b.dimen.w * (b.progress or 0)), line_h, muted)
+        end
+    end
+    -- The header, from the shared metrics.
+    local okg, gettext = pcall(require, "gettext")
+    local TextWidget = require("ui/widget/textwidget")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local OverlapGroup = require("ui/widget/overlapgroup")
+    local RightContainer = require("ui/widget/container/rightcontainer")
+    local LineWidget = require("ui/widget/linewidget")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local okh, h = pcall(function() return Popup and Popup.headerMetrics and Popup.headerMetrics() end)
+    if not okh or type(h) ~= "table" then h = nil end
+    local pad = h and h.pad or unit(15)
+    local size, _, makeButton = closeParts({ onClose = function()
+        local UIManager = require("ui/uimanager")
+        UIManager:close(setting)
+    end })
+    local width = setting.width
+    local title = TextWidget:new{
+        text = okg and gettext("Wi-Fi networks") or "Wi-Fi networks",
+        face = h and h.title_face or headerFace(), bold = h == nil,
+        max_width = width - pad - size,
+    }
+    local row_h = math.max(h and h.min_h or 0, title:getSize().h, size)
+    local dimen = Geom:new{ w = width, h = row_h }
+    local header = VerticalGroup:new{
+        align = "left",
+        OverlapGroup:new{
+            dimen = dimen,
+            LeftContainer:new{ dimen = dimen, HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, title } },
+            RightContainer:new{ dimen = dimen, makeButton(row_h) },
+        },
+        LineWidget:new{ dimen = Geom:new{ w = width, h = h and h.rule_h or math.max(1, unit(1)) },
+            background = h and h.rule or headRule() },
+    }
+    table.insert(column, 1, header)
+    -- Keep the window's height: the list gives up the header's.
+    if list and list.height then
+        list.height = math.max(1, list.height - header:getSize().h)
+        if list.init then
+            pcall(list.init, list)
+        end
+    end
+    if column.resetLayout then column:resetLayout() end
+    style(popup_frame, setting[1], 1, frameStyle())
+end
+do
+    local ok, NetworkSetting = pcall(require, "ui/widget/networksetting")
+    if ok and type(NetworkSetting) == "table" and type(NetworkSetting.init) == "function" then
+        -- Rows at least 9 mm tall: NetworkItem is local to the stock file,
+        -- reached through NetworkSetting.init's upvalue.
+        local init = NetworkSetting.init
+        local i = 1
+        while debug.getupvalue(init, i) do
+            local name, value = debug.getupvalue(init, i)
+            if name == "NetworkItem" and type(value) == "table" and type(value.height) == "number" then
+                value.height = math.max(value.height, target())
+                local rowInit = value.init
+                function value:init(...)
+                    local result = rowInit(self, ...)
+                    styleNetworkRow(self)
+                    return result
+                end
+                break
+            end
+            i = i + 1
+        end
+        NetworkSetting.init = function(self, ...)
+            local result = init(self, ...)
+            local done, err = pcall(M.networkList, self)
+            if not done then logger.warn("Fern dialogs: Wi-Fi list:", err) end
+            return result
+        end
+    end
+end
+
+package.loaded.fern_dialogs_shared = M
+return M

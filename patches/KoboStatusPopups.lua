@@ -11,14 +11,25 @@ local Popup = dofile(directory .. "KoboPopup.lua")
 local Popups = {}
 local current
 local header_icons = { screen = "sun", wifi = "wifi", bluetooth = "bluetooth" }
-local wifi_failure, wifi_attempt
+local wifi_failure, wifi_attempt, wifi_panel
 local bluetooth_ui = setmetatable({}, { __mode = "k" })
 
+-- Every caller reports a failure, so the message stays until the next tap or
+-- key (stock InfoMessage without a timeout), and a reader who looks up late
+-- still sees why something failed.
 local function message(text)
-    UIManager:show(InfoMessage:new{ text = text, timeout = 4 })
+    UIManager:show(InfoMessage:new{ text = text })
 end
 
 local function update(kind)
+    if kind == "wifi" and wifi_panel then
+        local menu = wifi_panel.menu
+        if menu.visible and menu.item_table == wifi_panel.page then
+            menu:refreshSoon()
+        else
+            wifi_panel = nil
+        end
+    end
     if current and current.kind == kind then
         current:refreshSoon()
         if current.context.onChanged then current.context.onChanged(kind) end
@@ -26,7 +37,7 @@ local function update(kind)
 end
 
 local function shown(kind, title, context, build, handlers)
-    if current then current:close() end
+    if current then current:handOff() end
     context = context or {}
     local popup
     local options = handlers or {}
@@ -62,10 +73,21 @@ end
 local function advanced(popup, id, override)
     local context = popup.context
     local owner = context.ui and context.ui.menu
-    if override then popup:close(); override(); return end
+    if override then popup:handOff(); override(); return end
     if not owner then message(_("Settings are unavailable here.")); return end
     if not owner.tab_item_table then owner:setUpdateItemTable() end
     local entry = findMenu(owner.tab_item_table, id)
+    -- The Fern panel's own page for these settings (D5: the same native
+    -- items, in the panel the reader already knows), when the panel is on
+    -- and the item exists (F7: never a panel opened on its first page for
+    -- an item that isn't there). openAt says false when the panel is off or
+    -- failed: the plain list below.
+    local Panel = package.loaded.kobo_menu_panel
+    if entry and type(Panel) == "table" and Panel.openAt then
+        popup:handOff()
+        local ok, opened = pcall(Panel.openAt, context.ui, id)
+        if ok and opened then return end
+    end
     if not entry then message(_("Settings are unavailable here.")); return end
     local items = entry.sub_item_table_func and entry.sub_item_table_func() or entry.sub_item_table
     if not items then message(_("Settings are unavailable here.")); return end
@@ -79,7 +101,7 @@ local function advanced(popup, id, override)
         width = screen:getWidth(), tab_item_table = { tab }, show_parent = parent,
         close_callback = function() UIManager:close(parent) end,
     }
-    popup:close()
+    if not popup.hand_off then popup:handOff() end
     UIManager:show(parent)
 end
 
@@ -131,12 +153,15 @@ local function screenBody(popup)
         -- The stock dialog exposes calibration only on devices with separate LEDs.
         if not Device:hasNaturalLightMixer() and not Device:hasNaturalLightApi() then
             popup:action(_("Calibrate warmth"), "sun", function()
+                -- The stock frontlight dialog is smaller than this popup, so
+                -- this is a plain close: its regional flash merges with the
+                -- dialog's first paint and clears the uncovered text.
                 popup:close()
                 UIManager:broadcastEvent(Event:new("ShowFlDialog"))
             end)
         end
     end
-    popup:action(_("Advanced Screen settings"), "settings", function()
+    popup:action(_("Advanced screen settings"), "settings", function()
         Popups.openAdvancedScreen(popup)
     end)
 end
@@ -152,15 +177,46 @@ local function clearWifiAttempt()
     if wifi_attempt then UIManager:unschedule(wifi_attempt); wifi_attempt = nil end
 end
 
+local wifi_radio_fault_text = _("Wi-Fi isn’t responding. Restart the Kobo to fix it.")
+
 local function failedWifi()
     -- A MediaTek radio that stopped taking power changes only recovers after a restart.
     local fault = Network.quietWifi and Network.quietWifi.radioFault and Network.quietWifi:radioFault()
-    wifi_failure = { text = fault and _("Wi-Fi isn’t responding. Restart the Kobo to fix it.")
+    wifi_failure = { text = fault and wifi_radio_fault_text
         or _("Couldn’t connect to Wi-Fi.") }
     update("wifi")
 end
 
-local function wifiConnect()
+-- Keep the native scan message through stock's synchronous rescan and
+-- saved-network wait. Those calls block input, so cancellation stays with
+-- the existing pending row and picker once the backend returns.
+local function withWifiFeedback(fn, on_picker, fault_in_row)
+    local show, close = UIManager.show, UIManager.close
+    local turning = _("Turning on Wi-Fi…")
+    local scanning = _("Scanning for networks…")
+    local scan_notice
+    function UIManager:close(widget, ...)
+        if scan_notice and widget == scan_notice then return end
+        return close(self, widget, ...)
+    end
+    function UIManager:show(widget, ...)
+        if widget.text == turning or widget.tag == "NetworkMgr"
+                or (fault_in_row and widget.text == wifi_radio_fault_text) then
+            return
+        end
+        if scan_notice then close(self, scan_notice) end
+        scan_notice = widget.text == scanning and widget or nil
+        if on_picker and widget.network_list and widget.popup then on_picker(widget) end
+        return show(self, widget, ...)
+    end
+    local ok, result = pcall(fn)
+    UIManager.show, UIManager.close = show, close
+    if scan_notice then close(UIManager, scan_notice) end
+    if not ok then error(result, 0) end
+    return result
+end
+
+local function wifiConnect(interactive)
     if Network.pending_connection or wifi_attempt then return end
     wifi_failure = nil
     -- An explicit On: the launcher may bring Wi-Fi up again (nickelmenu/wifi.py --keep-off).
@@ -175,11 +231,21 @@ local function wifiConnect()
     end
     local attempt = wifi_attempt
     update("wifi")
-    local ok = Network:enableWifi(function()
-        if wifi_attempt ~= attempt then return end
+    local ok = withWifiFeedback(function()
+        return Network:enableWifi(function()
+            if wifi_attempt ~= attempt then return end
+            clearWifiAttempt()
+            update("wifi")
+        end, interactive == true)
+    end, function(picker)
+        -- The native picker now owns the attempt until it closes or connects.
         clearWifiAttempt()
-        update("wifi")
-    end, false)
+        local close = picker.onCloseWidget
+        function picker:onCloseWidget(...)
+            close(self, ...)
+            update("wifi")
+        end
+    end, interactive == true)
     if ok == false and wifi_attempt == attempt then
         clearWifiAttempt()
         failedWifi()
@@ -199,6 +265,19 @@ local function wifiOff()
     update("wifi")
 end
 
+local function returnToWifi(popup, picker)
+    local close = picker.onCloseWidget
+    function picker:onCloseWidget(...)
+        close(self, ...)
+        local context = popup.context
+        UIManager:nextTick(function()
+            if current or Device.screen_saver_mode then return end
+            if context.ui and not UIManager:isWidgetShown(context.ui) then return end
+            Popups.openWifi(context)
+        end)
+    end
+end
+
 local function chooseNetwork(popup)
     if Network.quietWifi and (Network.quietWifi.connection or Network.quietWifi.cleanup) then
         Network:disableWifi()
@@ -208,8 +287,13 @@ local function chooseNetwork(popup)
     if not Network:isWifiOn() then
         wifi_failure = nil
         local changed = popup.context.onChanged
-        popup:close()
-        Network:toggleWifiOn(changed and function() changed("wifi") end, true, true)
+        withWifiFeedback(function()
+            Network:toggleWifiOn(changed and function() changed("wifi") end, true, true)
+        end, function(picker)
+            returnToWifi(popup, picker)
+            popup:close()
+        end)
+        update("wifi")
         return
     end
     local networks, err = Network:getNetworkList()
@@ -224,10 +308,13 @@ local function chooseNetwork(popup)
         if changed then changed("wifi") end
     end
     wifi_failure = nil
+    -- The stock network list is as wide as this popup but often shorter: a
+    -- plain close, so the part it leaves uncovered is cleared.
     popup:close()
     local picker = require("ui/widget/networksetting"):new{
         network_list = networks, connect_callback = onChanged, disconnect_callback = onChanged,
     }
+    returnToWifi(popup, picker)
     UIManager:show(picker)
     UIManager:setDirty(picker, function()
         return "ui", picker.popup.dimen
@@ -237,7 +324,9 @@ end
 local function wifiDisconnect()
     local network = Network:getCurrentNetwork()
     if network then
-        local ok, err = Network:disconnectNetwork(network)
+        -- getCurrentNetwork() names wpa_supplicant's network `id`; disconnectNetwork does
+        -- nothing without `wpa_supplicant_id`, which the stock picker's entries carry.
+        local ok, err = Network:disconnectNetwork({ wpa_supplicant_id = network.id, ssid = network.ssid })
         if ok == false or err then
             wifi_failure = { text = err or _("Couldn’t disconnect from Wi-Fi.") }
         else
@@ -247,6 +336,31 @@ local function wifiDisconnect()
         end
     end
     update("wifi")
+end
+
+function Popups.toggleWifiFromPanel(menu)
+    wifi_panel = { menu = menu, page = menu.item_table }
+    if wifi_attempt or Network.pending_connection then
+        wifiOff()
+    elseif not Network:isWifiOn() then
+        wifiConnect(true)
+    elseif Network:isConnected() then
+        wifiOff()
+    else
+        Network:promptWifi(function() update("wifi") end, false, true)
+    end
+end
+
+function Popups.wifiRowValue()
+    if wifi_attempt or Network.pending_connection then
+        return T(_("%1 · %2"), _("Turning on…"), _("Cancel"))
+    end
+    if wifi_failure then return wifi_failure.text end
+    if Network:isWifiOn() and Network:isConnected() then
+        local network = Network:getCurrentNetwork()
+        return network and T(_("Connected · %1"), util.fixUtf8(network.ssid or "", "�")) or _("Connected")
+    end
+    return Network:isWifiOn() and _("Not connected") or _("Off")
 end
 
 local function wifiBody(popup)
@@ -260,7 +374,7 @@ local function wifiBody(popup)
             { control(_("Cancel"), wifiOff, 76) })
     elseif powered then
         local subtitle = ready and _("Connected to local network")
-            or association and _("Associated · No local network address") or _("Not connected")
+            or association and _("No network address") or _("Not connected")
         local primary = (association and association.ssid) or _("Wi-Fi connection")
         popup:row(util.fixUtf8(primary, "�"), subtitle,
             { control(ready and _("Disconnect") or wifi_failure and _("Retry") or _("Connect"),
@@ -302,6 +416,22 @@ local function getBtUI(plugin)
     local path = plugin.path or "plugins/audiobook.koplugin"
     local ok, ui = pcall(dofile, path .. "/btui.lua")
     if ok then bluetooth_ui[plugin] = ui; return ui end
+end
+
+-- The audiobook plugin's btnames.lua (through its btui.lua): the one lookup for
+-- the name shown for a device, a Fern nickname or the device's own name. An
+-- older plugin without it shows the device's own name and offers no Rename.
+local function btNames(popup)
+    local ui = popup.bt_ui
+    local names = type(ui) == "table" and ui.names
+    if type(names) == "table" and names.display and names.set then return names end
+end
+
+local function deviceName(popup, dev)
+    local names = btNames(popup)
+    local name = names and names.display(dev.address, dev.name)
+        or (dev.name or "") ~= "" and dev.name or dev.address
+    return util.fixUtf8(name, "�")
 end
 
 local function bluetoothState(plugin, fresh)
@@ -352,19 +482,42 @@ end
 local function quickConnect(popup, dev, disconnect)
     local plugin, ui = popup.plugin, popup.bt_ui
     if not disconnect and (plugin._bt_connect_attempt or popup.bt_connecting) then return end
-    if not disconnect then popup.bt_connecting = dev.address end
-    local completion = { updateItems = function()
+    local operation = { address = dev.address }
+    if disconnect then
+        popup.bt_disconnect = operation
+    else
+        if not dev.paired and not dev.connected then operation.pairing = dev end
+        popup.bt_operation, popup.bt_disconnect = operation, nil
+        popup.bt_connecting, popup.bt_pairing = dev.address, operation.pairing
+    end
+    popup.bt_error = nil
+    popup.bt_device_error = nil
+    local function finish(ok, reason)
+        if plugin._bt_closed then return end
         local active = current
-        if active and active.kind == "bluetooth" and active.plugin == plugin then
-            active.bt_connecting = nil
-            update("bluetooth")
+        if not (active and active.kind == "bluetooth" and active.plugin == plugin) then return end
+        if disconnect then
+            if active.bt_disconnect ~= operation then return end
+            active.bt_disconnect = nil
+        else
+            if active.bt_operation ~= operation then return end
+            active.bt_operation, active.bt_connecting, active.bt_pairing = nil, nil, nil
         end
-    end }
+        if ok == false then
+            active.bt_device_error = { address = dev.address, name = deviceName(active, dev),
+                reason = reason or _("Couldn’t connect to the headphones.") }
+        end
+        update("bluetooth")
+    end
+    local completion = { updateItems = function() finish() end }
     -- Both plugin versions use the passed device state. The installed version
     -- predates the separate intent argument.
     local intent = { address = dev.address, name = dev.name, paired = dev.paired, connected = disconnect }
-    ui.btQuickConnect(plugin, intent, completion, nil, nil, intent)
-    if disconnect then popup.bt_connecting = nil end
+    ui.btQuickConnect(plugin, intent, completion, nil, nil, intent, nil, finish)
+    -- A NoReply recheck, like a pairing, can outlive the popup.
+    local attempt
+    if disconnect then attempt = plugin._bt_disconnect_attempt else attempt = plugin._bt_connect_attempt end
+    if type(attempt) == "table" then attempt.quick_operation = operation end
     if not disconnect then popup:watchBluetooth() end
     update("bluetooth")
 end
@@ -389,6 +542,108 @@ local function confirmForget(popup, dev)
         update("bluetooth")
     end
     update("bluetooth")
+end
+
+-- R82: a Fern-only nickname, saved by address in Fern's settings (never a
+-- BlueZ alias). Empty saves back to the device's own name; Reset appears only
+-- while a nickname exists. Forget keeps it, so pairing again brings it back.
+local function renameDevice(popup, dev)
+    local names = btNames(popup)
+    if not names then return end
+    local InputText = require("ui/widget/inputtext")
+    local Horizontal = require("ui/widget/horizontalgroup")
+    local HSpace = require("ui/widget/horizontalspan")
+    local screen = Device.screen
+    local original = names.original(dev.address, dev.name)
+    local nickname = names.nickname(dev.address)
+    local dialog, field
+    local paint = popup.paintTo
+
+    local function save()
+        -- The keyboard schedules Enter after its press animation.
+        if not dialog.visible then return end
+        names.set(dev.address, field:getText(), original)
+        dialog:close()
+    end
+
+    dialog = Popup:new{
+        title = _("Rename device"),
+        header_icon = "bluetooth",
+        header_detail = _("This name appears only in Fern."),
+        hand_off = true,
+        is_always_active = true, -- Receive taps outside the modal keyboard.
+        focus_id = "device-name",
+        build = function(card)
+            local border, pad = math.max(1, card:u(1)), card:u(5)
+            field = InputText:new{
+                id = "device-name", parent = card, text = nickname or original, hint = original,
+                width = card.body_width - 2 * (border + pad), height = card:u(28),
+                bordersize = border, padding = pad, margin = 0,
+                scroll = true, enter_callback = save,
+            }
+            function field:onActivate()
+                save()
+                return true
+            end
+            card:add(field, { field })
+            local function button(label, run, limit, style)
+                local text = card:text(label, 16, limit)
+                local width = math.min(limit, math.max(card:u(62), text:getSize().w + card:u(16)))
+                text:free()
+                return card:control({ text = label, run = run }, width, style), width
+            end
+            local save_button, save_width = button(_("Save"), save, math.floor(card.body_width / 3))
+            local actions, targets = Horizontal:new{ align = "center" }, {}
+            local gap = card.body_width - save_width
+            if nickname then
+                local reset, reset_width = button(_("Reset to original name"), function()
+                    names.reset(dev.address, original)
+                    card:close()
+                end, gap - card:u(6), "plain")
+                actions[1], targets[1] = reset, reset
+                gap = gap - reset_width
+            end
+            actions[#actions + 1] = HSpace:new{ width = gap }
+            actions[#actions + 1], targets[#targets + 1] = save_button, save_button
+            card:add(actions, targets)
+        end,
+        closed = function()
+            field:onCloseKeyboard()
+            popup.paintTo = paint
+            popup.bt_device = nil
+            popup.focus_id = dev.address .. "-actions"
+            if popup.visible then UIManager:setDirty(popup, "ui", popup:bounds()) end
+            update("bluetooth")
+        end,
+    }
+
+    function dialog:onKeyboardHeightChanged()
+        local old = self.painted_bounds
+        -- Keep the original full-screen tap range, even when the keyboard is hidden.
+        local area = screen:getSize()
+        area.h = area.h - field:getKeyboardDimen().h
+        self[1].dimen, self.dimen = area, area
+        if old then
+            UIManager:setDirty("all", "ui", old:combine(self:bounds()))
+        end
+    end
+
+    function dialog:onOutside(_, ges)
+        if ges and ges.pos and not self:bounds():contains(ges.pos) and field:isKeyboardVisible() then
+            if not field:getKeyboardDimen():contains(ges.pos) then field:onCloseKeyboard() end
+            return true
+        end
+        return Popup.onOutside(self, nil, ges)
+    end
+
+    -- The Bluetooth card stays live, but only the rename card paints until it closes.
+    popup.paintTo = function() end
+    UIManager:setDirty("all", "ui", popup:bounds())
+    dialog:onKeyboardHeightChanged()
+    UIManager:show(dialog)
+    if not ((Device:hasKeyboard() or Device:hasScreenKB()) and G_reader_settings:nilOrFalse("virtual_keyboard_enabled")) then
+        field:onShowKeyboard()
+    end
 end
 
 local function btPower(popup, bt, powered)
@@ -435,52 +690,65 @@ local function btPower(popup, bt, powered)
 end
 
 local function showDiscovered(bt, active)
-    active.bt_scanning = nil
     bt:clearAudioDeviceCache()
     active.bt_discovered = {}
     for _, dev in ipairs(bt:listAudioDevices()) do
-        if not dev.paired and not dev.connected then active.bt_discovered[#active.bt_discovered + 1] = dev end
+        if not dev.paired and not dev.connected then
+            active.bt_discovered[#active.bt_discovered + 1] = dev
+            if active.bt_device_error and active.bt_device_error.address == dev.address then
+                active.bt_device_error = nil
+            end
+        end
     end
     update("bluetooth")
 end
 
 local function scanBluetooth(popup, plugin, bt, ui)
-    if plugin._bt_scan or plugin._bt_connect_attempt then return end
-    popup.bt_discovered = nil
+    if plugin._bt_scan or plugin._bt_connect_attempt or plugin._bt_closed or plugin._bt_suspended then return end
     local scan = {}
-    popup.bt_scanning = scan
-    local function done()
+    plugin._bt_quick_scan = scan
+    popup.bt_discovered, popup.bt_error, popup.bt_scanning = nil, nil, scan
+    -- Discovery has its own completion timer. It must never inherit the
+    -- connect watcher's elapsed checks, even on the same event-loop turn.
+    local function finish(ok, err)
+        if plugin._bt_quick_scan ~= scan then return end
+        plugin._bt_quick_scan = nil
         local active = current
-        if active and active.kind == "bluetooth" and active.plugin == plugin and active.bt_scanning == scan then
+        if not (active and active.plugin == plugin and active.bt_scanning == scan) then return end
+        active.bt_scanning = nil
+        if ok then
             showDiscovered(bt, active)
+        elseif ok == false then
+            notifyBluetooth(active, err or _("Couldn’t scan for headphones. Try again."))
+        else
+            update("bluetooth")
         end
     end
     if bt.powerOnReadAlong then
-        ui.btScanAndShow(plugin, done)
+        ui.btScanAndShow(plugin, function() finish(true) end, {
+            report = finish,
+            canceled = function() finish() end,
+        })
         scan.cancel = plugin._bt_scan
     else
         -- The installed UI's scan schedules an unconditional result after
         -- eight seconds. Use the same discovery service with a cancellable timer.
         local task
-        local function stop()
+        local function stop(ok)
             if plugin._bt_scan ~= stop then return end
             plugin._bt_scan = nil
             UIManager:unschedule(task)
             bt:stopDiscovery()
+            finish(ok)
         end
-        task = function()
-            stop()
-            done()
-        end
+        task = function() stop(true) end
         if bt:startDiscovery() then
             plugin._bt_scan, scan.cancel = stop, stop
             UIManager:scheduleIn(8, task)
         else
-            popup.bt_scanning = nil
-            notifyBluetooth(popup, _("Couldn’t scan for headphones. Try again."))
+            finish(false)
         end
     end
-    popup:watchBluetooth()
     update("bluetooth")
 end
 
@@ -498,7 +766,7 @@ local function bluetoothBody(popup)
     end
     if popup.bt_confirm then
         local dev = popup.bt_confirm
-        popup:row(T(_("Forget %1?"), dev.name ~= "" and dev.name or dev.address),
+        popup:row(T(_("Forget %1?"), deviceName(popup, dev)),
             _("Pair again to use this device."), {
                 control(_("Cancel"), function()
                     popup.bt_confirm = nil
@@ -511,12 +779,15 @@ local function bluetoothBody(popup)
     end
     popup:row(_("Bluetooth"), popup.bt_powering and _("Turning on…") or nil,
         { switch(state.powered, function() btPower(popup, bt, state.powered) end) })
+    local failure = popup.bt_device_error
     if state.powered then
         for i, dev in ipairs(state.devices) do
             local waiting = dev.waiting or popup.bt_connecting == dev.address
-            local status = waiting and _("Waiting for audio…") or dev.ready and _("Ready for audiobook audio")
-                or dev.unverified and _("Audio output connected · Playback route unverified")
-                or dev.connected and _("Bluetooth connected · No audio output") or _("Not connected")
+            local status = waiting and _("Waiting for audio…")
+                or failure and failure.address == dev.address and failure.reason
+                or dev.ready and _("Ready for audiobook audio")
+                or dev.unverified and _("Connected · Audio not confirmed yet")
+                or dev.connected and _("Connected · No audio") or _("Not connected")
             local cancel = function()
                 if plugin.holdReadAlongBluetooth then plugin:holdReadAlongBluetooth(nil) end
                 popup.bt_connecting = nil
@@ -533,17 +804,35 @@ local function bluetoothBody(popup)
                     update("bluetooth")
                 end }
             end
-            popup:row(dev.name ~= "" and util.fixUtf8(dev.name, "�") or dev.address, status, actions)
+            popup:row(deviceName(popup, dev), status, actions)
+            if failure and failure.address == dev.address then failure = nil end
             if popup.bt_device == dev.address then
                 if dev.connected then
                     popup:action(_("Disconnect"), "bluetooth", function() quickConnect(popup, dev, true) end)
+                end
+                if btNames(popup) then
+                    popup:action(_("Rename…"), "bluetooth", function() renameDevice(popup, dev) end)
                 end
                 if dev.paired then
                     popup:action(_("Forget device…"), "x", function() confirmForget(popup, dev) end)
                 end
             end
         end
-        if #state.devices == 0 then popup:row(_("No paired headphones")) end
+        local pairing = popup.bt_pairing
+        if pairing then
+            for _i, dev in ipairs(state.devices) do
+                if dev.address == pairing.address then pairing = nil; break end
+            end
+        end
+        if pairing then
+            popup:row(deviceName(popup, pairing), _("Pairing…"), { control(_("Cancel"), function()
+                if plugin.holdReadAlongBluetooth then plugin:holdReadAlongBluetooth(nil) end
+                popup.bt_connecting, popup.bt_pairing = nil, nil
+                update("bluetooth")
+            end, 78, false, pairing.address .. "-primary") })
+        elseif #state.devices == 0 and not failure then
+            popup:row(_("No paired headphones"))
+        end
         if popup.bt_scanning then
             popup:row(_("Pair new headphones"), _("Scanning…"), { control(_("Cancel"), function()
                 local scan = popup.bt_scanning
@@ -553,8 +842,9 @@ local function bluetoothBody(popup)
             end, 76) })
         elseif popup.bt_discovered then
             if #popup.bt_discovered == 0 then popup:row(_("No new audio devices found")) end
-            for _, dev in ipairs(popup.bt_discovered) do
-                popup:row(dev.name ~= "" and util.fixUtf8(dev.name, "�") or dev.address, nil,
+            -- Not `_`: that would hide gettext for the Pair label below.
+            for _i, dev in ipairs(popup.bt_discovered) do
+                popup:row(deviceName(popup, dev), nil,
                     { control(_("Pair"), function()
                         popup.bt_discovered = nil
                         quickConnect(popup, dev, false)
@@ -566,6 +856,13 @@ local function bluetoothBody(popup)
                 scanBluetooth(popup, plugin, bt, ui)
             end)
         end
+    end
+    -- A failed new device may never enter the paired/saved list.
+    if failure then
+        popup:row(failure.name, failure.reason, { { icon = "x", id = "dismiss-bluetooth-failure", run = function()
+            popup.bt_device_error = nil
+            update("bluetooth")
+        end } })
     end
     if popup.bt_error then
         popup:row(popup.bt_error, nil, { { icon = "x", id = "dismiss-bluetooth-message", run = function()
@@ -582,23 +879,23 @@ local function watchBluetooth(popup)
     local plugin = popup.plugin
     local bt = plugin and plugin.bt_manager
     if not popup.visible or popup.bt_watch or not bt then return end
-    if not (popup.bt_scanning or popup.bt_connecting or bt._restore_request or plugin._bt_connect_attempt) then return end
+    if not (popup.bt_connecting or bt._restore_request or plugin._bt_connect_attempt) then return end
     local checks = 0
     popup.bt_watch = function()
         checks = checks + 1
-        local scanning = popup.bt_scanning
         local connecting = bt._restore_request or plugin._bt_connect_attempt
             or (popup.bt_connecting and plugin._bt_connect_notice)
-        if checks < 20 and (connecting or scanning and plugin._bt_scan) then
+        -- Pairing a new device runs ~20 s (up to ~45 s with the second
+        -- strategy) before the connect, in the background.
+        local attempt = plugin._bt_connect_attempt
+        local owns_attempt = popup.bt_operation and type(attempt) == "table"
+            and attempt.quick_operation == popup.bt_operation
+        if owns_attempt or checks < (popup.bt_pairing and 75 or 20) and connecting then
             UIManager:scheduleIn(1, popup.bt_watch)
             return
         end
         popup.bt_watch = nil
-        if scanning then
-            popup.bt_scanning = nil
-            popup.bt_error = _("Couldn’t scan for headphones. Try again.")
-        end
-        popup.bt_connecting = nil
+        popup.bt_operation, popup.bt_connecting, popup.bt_pairing = nil, nil, nil
         update("bluetooth")
     end
     UIManager:scheduleIn(1, popup.bt_watch)
@@ -607,7 +904,12 @@ end
 function Popups.openBluetooth(context)
     context = context or {}
     local plugin = context.audiobook or (context.ui and context.ui.audiobook)
+    local attempt = plugin and plugin._bt_connect_attempt
+    local operation = type(attempt) == "table" and attempt.quick_operation or nil
+    local disconnect = plugin and plugin._bt_disconnect_attempt
     local popup = shown("bluetooth", _("Bluetooth"), context, bluetoothBody, {
+        bt_operation = operation, bt_connecting = operation and operation.address, bt_pairing = operation and operation.pairing,
+        bt_disconnect = disconnect and disconnect.quick_operation, bt_scanning = plugin and plugin._bt_quick_scan,
         plugin = plugin, bt_ui = context.bluetoothUI or getBtUI(plugin), watchBluetooth = watchBluetooth,
         before_rebuild = function(self) self.bt_snapshot = nil end,
         onResume = function(self)

@@ -82,6 +82,12 @@ function P.remove(store, v)
     return false, "missing"
 end
 function P.reset(store) store:setSetting("quick_speeds", nil) return true end
+function P.restore(store, list)
+    local copy = {}
+    for i, v in ipairs(list) do copy[i] = v end
+    store:setSetting("quick_speeds", copy)
+    return true
+end
 function P.nextQuick(store, current)
     local list = P.list(store)
     for _, q in ipairs(list) do if q > current + 0.001 then return q end end
@@ -243,7 +249,7 @@ do
     check(row and row.enabled, "stopped: the Speed row is enabled")
     check(timer and not timer.enabled, "stopped: Sleep timer still needs narration")
     check(row.shown_value == "1.2×", "stopped: the row shows the saved speed, got " .. tostring(row.shown_value))
-    check(row.item.kobo_chevron and row.item.kobo_caption, "the row has its caption and chevron")
+    check(row.item.kobo_chevron and not row.item.kobo_caption, "the row has its chevron and no caption (R17)")
     local dirty, tinted = press(panel, center(row, row.plus_box))
     check(tinted == 1, "stopped +: the press tints once")
     check(#plugin.media_sync.sets == 1 and near(plugin.media_sync.sets[1], 1.25),
@@ -356,7 +362,9 @@ end
 -- The rows a speed change may repaint: the readout down to the buttons.
 local function dialArea(d)
     return Geom:new{ x = d.readout.dimen.x, y = d.readout.dimen.y, w = d.readout.width,
-        h = d.actions.dimen.y + d.actions.height - d.readout.dimen.y }
+        -- The dial ends with the chips: Add and Reset sit on the "Quick
+        -- speeds" line above them.
+        h = math.max(d.actions.dimen.y + d.actions.height, d.chips.dimen.y + d.chips.height) - d.readout.dimen.y }
 end
 local function chipFor(d, speed)
     for _, zone in ipairs(d.chips.zones) do
@@ -397,7 +405,8 @@ local function pageSuite(path, name)
         check(has(d.readout, "1.1×"), note("the current speed is shown"))
         check(#d.chips.zones == 8, note("seven quick speeds and Edit"))
         check(chipFor(d, 1.1).selected and not chipFor(d, 1.3).selected, note("the current quick speed is marked"))
-        check(has(d.actions, "Already a quick speed") and d.actions.zones[1].off, note("Save is off at a quick speed"))
+        check(not has(d.actions, "Add") and d.actions.zones[1].hidden and d.actions.zones[1].off,
+            note("no Add at a quick speed: its chip says it (R17)"))
         check(not has(d.readout, "next time"), note("no stopped note while narration plays"))
         check(not has(d.readout, "left in"), note("length unknown: no time-left line"))
 
@@ -408,7 +417,7 @@ local function pageSuite(path, name)
         within(note("+"), panel, dirty, dialArea(d))
         check(d.switch.dimen.y >= dialArea(d).y + dialArea(d).h, note("the switch row is outside the repainted rows"))
         check(has(d.readout, "1.15×") and not chipFor(d, 1.1).selected, note("the value and the chips follow"))
-        check(has(d.actions, "Save 1.15× as a quick speed") and not d.actions.zones[1].off, note("Save names the speed"))
+        check(has(d.actions, "Add 1.15×") and not d.actions.zones[1].off, note("Add names the speed"))
         check(part(panel, "content_h") == d.readout, note("the rows update in place (no rebuild)"))
 
         -- A hold steps 0.1.
@@ -433,6 +442,13 @@ local function pageSuite(path, name)
         local count = #bar.requests
         press(panel, center(d.readout, d.readout.zones[2]))
         check(#bar.requests == count, note("+ at 3× requests nothing"))
+        -- The end stop says why under the disabled button, as on the speed dial.
+        check(has(d.readout, "max") and not has(d.readout, "min") and not has(d.readout, "0.05"),
+            note("at 3× the + caption reads max and − has none"))
+        press(panel, scale.dimen.x + scale.x0, scale.dimen.y + math.floor(scale.height / 2))
+        check(near(bar.requests[#bar.requests], 0.5) and d.readout.zones[1].off, note("the scale's start is 0.5×"))
+        check(has(d.readout, "min") and not has(d.readout, "max") and not has(d.readout, "0.05"),
+            note("at 0.5× the − caption reads min and + has none"))
 
         -- Chips.
         dirty = press(panel, center(d.chips, chipFor(d, 1.5)))
@@ -455,7 +471,7 @@ local function pageSuite(path, name)
         check(#plugin.saved == 1 and plugin.saved[1] == "quick_speeds", note("Save writes the quick speeds once"))
         within(note("Save"), panel, dirty, dialArea(d))
         check(#d.chips.zones == 9 and chipFor(d, 1.25).selected, note("the new chip is there and marked"))
-        check(has(d.actions, "Already a quick speed") and d.actions.zones[1].off, note("Save turns off"))
+        check(d.actions.zones[1].hidden and not has(d.actions, "Already"), note("Add hides: the chip says it"))
         check(has(d.chips, "1.25×"), note("the chip is labeled"))
         plugin.saved = {}
         press(panel, center(d.actions, d.actions.zones[1]))
@@ -467,21 +483,34 @@ local function pageSuite(path, name)
         local edit = d.chips.zones[#d.chips.zones]
         dirty = press(panel, center(d.chips, edit))
         d = dial(panel)
-        check(#panel.parts.rows == rows + 1, note("Edit adds the hint row"))
+        check(#panel.parts.rows == rows, note("Edit adds no hint row"))
         for _, entry in ipairs(dirty) do check(entry.mode == "ui", note("Edit does not flash")) end
         check(#d.actions.zones == 2 and d.actions.zones[1].id == "reset" and d.actions.zones[2].primary,
             note("Edit shows Reset to defaults and Add"))
         check(chipFor(d, 0.8).removable, note("chips can be removed while editing"))
         count = #bar.requests
+        -- Remove and Reset act at once, then offer Fern's shared Undo.
+        local undos = {}
+        package.loaded.kobo_undo = { show = function(spec) undos[#undos + 1] = spec end }
         dirty = press(panel, center(d.chips, chipFor(d, 0.9)))
         quick = plugin.store.quick_speeds
         check(#quick == 7 and not near(quick[2], 0.9), note("a tap removes 0.9"))
+        check(#undos == 1 and undos[1].text == "Speed removed", note("removing offers the Undo"))
         check(#bar.requests == count, note("removing never changes the speed"))
         within(note("remove"), panel, dirty, dialArea(d))
-        check(has(d.actions, "Already a quick speed"), note("Add is off for a speed in the list"))
+        check(d.actions.zones[2].hidden and not has(d.actions, "Already"), note("Add hides for a speed in the list"))
         dirty = press(panel, center(d.actions, d.actions.zones[1]))
         check(plugin.store.quick_speeds == nil, note("Reset clears the stored list"))
         within(note("Reset"), panel, dirty, dialArea(d))
+        check(#undos == 2 and undos[2].text == "Speeds reset", note("Reset offers the Undo"))
+        undos[2].undo()
+        d = dial(panel)
+        check(plugin.store.quick_speeds and #plugin.store.quick_speeds == 7 and #d.chips.zones == 8,
+            note("the Undo puts the edited list back and the chips show it (7 and Edit)"))
+        press(panel, center(d.actions, d.actions.zones[1]))
+        d = dial(panel)
+        package.loaded.kobo_undo = nil
+        check(plugin.store.quick_speeds == nil, note("Reset again"))
         check(#d.chips.zones == 8 and d.actions.zones[1].off, note("the defaults are back and Reset turns off"))
         check(has(d.actions, "Add 1.25×") and not d.actions.zones[2].off, note("Add offers the current speed"))
         press(panel, center(d.actions, d.actions.zones[2]))
@@ -531,14 +560,14 @@ local function pageSuite(path, name)
         local bar = plugin.bar
         function bar:speedTimeLeftText(speed)
             local at = label(speed)
-            return string.format("%d min left in this chapter at %s · 29 min at 1×", math.floor(29 / speed + 0.5), at)
+            return string.format("%d min left in this chapter · 29 min at 1× (%s)", math.floor(29 / speed + 0.5), at)
         end
         local panel = openPage(plugin)
         local d = dial(panel)
-        check(has(d.readout, "25 min left in this chapter at 1.15× · 29 min at 1×"),
+        check(has(d.readout, "25 min left in this chapter · 29 min at 1× (1.15×)"),
             note("time left under the value, got " .. texts(d.readout)))
         press(panel, center(d.readout, d.readout.zones[2]))
-        check(has(dial(panel).readout, "24 min left in this chapter at 1.2×"), note("time left follows the speed"))
+        check(has(dial(panel).readout, "24 min left in this chapter · 29 min at 1× (1.2×)"), note("time left follows the speed"))
         panel:closeMenu()
     end
 

@@ -80,6 +80,8 @@
 #                                        (devices with an orientation sensor don't need to do anything, but can set the config setting to make this work on all views)
 #                                        (this will override the rotation icon/popup until it is set to something different or the device is rebooted)
 #                   power              - gracefully controls the power state
+#                   power_confirm      - asks Yes/No in Nickel before restarting or powering off (Qt6)
+#                   fern_ssh           - runs the configured Fern SSH control; the Home list reopens with its updated state (Qt6)
 #                   skip               - skips a number of actions after the current one (mainly useful for more complex conditional chains) (this action will not update the success/failure flag)
 #     <arg>       the argument passed to the action:
 #                   cmd_spawn          - the command line to pass to /bin/sh -c (started in /)
@@ -160,6 +162,9 @@
 #                                          shutdown (4.13.12638+)
 #                                          reboot   (4.13.12638+)
 #                                          sleep    (4.13.12638+)
+#                   power_confirm      - reboot or shutdown; the command runs only on Yes
+#                   fern_ssh           - start:<absolute control script path> or stop:<absolute control script path>
+#                                        The script's ownership command reports owned or off.
 #                   skip               - the number of actions to skip, or -1 to skip all remaining ones (i.e. end the chain)
 #                   nickel_bluetooth   - controls Bluetooth on devices with a Bluetooth adapter.
 #                                        On Qt6, enable, disable and toggle use the Bluetooth switch in Settings.

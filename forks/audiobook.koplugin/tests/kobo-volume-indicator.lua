@@ -97,8 +97,8 @@ local V = assert(Player.speedModule("volumeindicator"), "volumeindicator.lua loa
 -- ── The indicator's pieces ──
 assert(V.symbol(0) == "volume_mute" and V.symbol(10) == "volume_down" and V.symbol(50) == "volume_down"
     and V.symbol(60) == "volume_up" and V.symbol(100) == "volume_up", "speaker icon per level")
-assert(V.label(0) == "0%" and V.label(50) == "50%" and V.label(100) == "100%" and V.label(120) == "100%",
-    "level text, 100% at the maximum")
+assert(V.label(0) == "vol 0%" and V.label(50) == "vol 50%" and V.label(100) == "vol 100%" and V.label(120) == "vol 100%",
+    "level text in the one volume format, vol 100% at the maximum")
 assert(V.fillWidth(0, 132, 10) == 0 and V.fillWidth(10, 132, 10) == 13 and V.fillWidth(1, 132, 10) == 10
     and V.fillWidth(100, 132, 10) == 132 and V.fillWidth(150, 132, 10) == 132, "fill width")
 for _, name in ipairs{ "volume_mute", "volume_down", "volume_up" } do
@@ -111,12 +111,16 @@ local size = probe:getSize()
 assert(size.h == V.HEIGHT and size.w > V.TRACK_WIDTH, "a capsule wider than its track")
 assert(probe.frame.radius == math.floor(V.HEIGHT / 2) and probe.frame.background == 255 and probe.frame.bordersize == 1,
     "rounded ends, white, the pill's thin outline")
-assert(probe.icon_size == V.ICON and probe.text_box.dimen.w == 32, "label box fits the widest label shown (100%)")
-assert(probe:setLevel(60) and probe.track.pct == 60 and probe.text.text == "60%")
+assert(probe.icon_size == V.ICON and probe.text_box.dimen.w == 64, "label box fits the widest label shown (vol 100%)")
+-- "vol " comes out of the track: the capsule is as wide as with the bare
+-- "100%" (32 px in this stub), so it covers no more of the page.
+assert(probe.track.width == V.TRACK_WIDTH - (64 - 32), "the track gives up the width of \"vol \"")
+assert(size.w == V.ICON + 2 * V.GAP + V.TRACK_WIDTH + 32 + 2 * V.SIDE_PADDING + 2, "capsule width as with the bare 100%")
+assert(probe:setLevel(60) and probe.track.pct == 60 and probe.text.text == "vol 60%")
 assert(not probe:setLevel(60), "same level: nothing to redraw")
 local before_icon = probe.icon
 probe:setLevel(0); assert(probe.icon ~= before_icon and before_icon.freed and probe.icon.file:match("volume_mute%.svg$"))
-probe:setLevel(100); assert(probe.text.text == "100%" and probe.getSize(probe).w == size.w, "fixed width")
+probe:setLevel(100); assert(probe.text.text == "vol 100%" and probe.getSize(probe).w == size.w, "fixed width")
 -- The empty bar keeps a sturdy outline: thicker than the capsule's thin one.
 local borders = {}
 probe:setLevel(0)
@@ -142,7 +146,7 @@ local p = setmetatable({
     on_play_pause = function() end,
     _isEink = function() return true end,
     _getThemeBackground = function() return 255 end,
-    volume_widget = Widget:new{ text = "♪ 50%" },
+    volume_widget = Widget:new{ text = "vol 50%" },
 }, Player)
 
 local function last() return dirty[#dirty] end
@@ -150,7 +154,7 @@ local function last() return dirty[#dirty] end
 -- A press shows the indicator at once; the apply waits.
 local n = #dirty
 assert(p:_applyVolume(10) == 60 and p.volume_pct == 60)
-assert(p:isVolumeIndicatorShown() and p._volume_hud.pct == 60 and p._volume_hud.text.text == "60%")
+assert(p:isVolumeIndicatorShown() and p._volume_hud.pct == 60 and p._volume_hud.text.text == "vol 60%")
 local rect = p._volume_hud_rect
 local hud_w = p._volume_hud:getSize().w
 assert(rect.x == math.floor((600 - hud_w) / 2) and rect.y == 764 - V.HEIGHT - 12 and rect.h == V.HEIGHT,
@@ -179,7 +183,7 @@ p:_applyVolume(10)
 assert(fire(0.6) == 1 and applied[#applied] == 100)
 n = #dirty
 local na = #applied
-assert(p:_applyVolume(10) == 100 and p._volume_hud.text.text == "100%" and p._volume_hud.track.pct == 100)
+assert(p:_applyVolume(10) == 100 and p._volume_hud.text.text == "vol 100%" and p._volume_hud.track.pct == 100)
 assert(#dirty == n + 1 and last().mode == "fast" and last().region == p._volume_hud_rect, "shown at the limit")
 assert(#timers(0.6) == 0 and #applied == na, "no restart at the limit")
 p:_applyVolume(10)
@@ -188,7 +192,7 @@ assert(#dirty == n + 2 and #timers(0.6) == 0 and #timers(2) == 1, "each press at
 -- Down to 0 % and below.
 p.volume_pct = 10
 p:_applyVolume(-10)
-assert(p.volume_pct == 0 and p._volume_hud.icon.file:match("volume_mute%.svg$") and p._volume_hud.text.text == "0%")
+assert(p.volume_pct == 0 and p._volume_hud.icon.file:match("volume_mute%.svg$") and p._volume_hud.text.text == "vol 0%")
 fire(0.6)
 assert(applied[#applied] == 0)
 n = #dirty
@@ -326,29 +330,29 @@ assert(p.volume_pct == 50 and not p:isVolumeIndicatorShown() and #dirty == n)
 p.suppressed = false
 fire(0.6)
 
--- The full-screen player: centered on the cover, and its ♪ readout repaints.
--- It covers the book, so its hide flashes the indicator's box only.
-p._minimized, p._tiny = false, false
+-- The taller bar (R75): its volume chip shows the level, so a press there
+-- shows no indicator box and refreshes only the chip.
+local chip = {}
+p._mini_height = 44
+p._tall_bar = { refresh = function(_, part) chip[#chip + 1] = part end,
+    cancelHold = function() end, getSize = function() return Geom:new{ w = 600, h = 416 } end }
+p._tiny, p._tall = false, true
+p:_applyMinimizedGeometry()
+assert(p:isExpanded() and p.dimen.y == 800 - 416)
 n = #dirty
 p:_applyVolume(10)
-assert(p.volume_widget.text == "♪ 60%")
-assert(dirty[n + 1].mode == "ui" and dirty[n + 1].region == p.volume_widget.dimen, "the readout")
-rect = p._volume_hud_rect
-assert(rect.y == math.floor(800 * 0.3 - V.HEIGHT / 2) and last().region == rect, "no cover yet: upper third")
-p.cover_frame = { dimen = Geom:new{ x = 20, y = 100, w = 400, h = 300 } }
+assert(p.volume_pct == 60 and not p:isVolumeIndicatorShown() and chip[#chip] == "volume" and #dirty == n,
+    "the chip shows the level; no box")
+assert(fire(0.6) == 1 and applied[#applied] == 60)
+-- The small bar: the indicator sits just above it.
+p._tall_bar, p._tall = nil, nil
+p:_applyMinimizedGeometry()
 p:showVolumeIndicator()
 rect = p._volume_hud_rect
-assert(rect.x == 20 + math.floor((400 - hud_w) / 2) and rect.y == 100 + math.floor((300 - V.HEIGHT) / 2),
-    "centered on the cover")
-n = #dirty
-fire(2)
-assert(#dirty == n + 1 and last().obj == "all" and last().mode == "full" and last().region == rect,
-    "over the full-screen player: the box flashes, not the book")
-p:showVolumeIndicator()
-rect = p._volume_hud_rect
-p.cover_frame = nil
+assert(rect.y == 800 - 44 - V.HEIGHT - 12)
 -- The player shrinks to the corner while it shows: the old box is uncovered.
-p._minimized, p._tiny = true, true
+p._tiny = true
+p:_applyMinimizedGeometry()
 n = #dirty
 p:_applyVolume(10)
 assert(dirty[n + 1].obj == "all" and dirty[n + 1].region == rect, "old place repainted")
@@ -372,4 +376,31 @@ assert(last().mode == "ui")
 fire(0.6); fire(2)
 assert(last().mode == "ui" and last().obj == "all", "no flash without e-ink")
 assert(#scheduled == 0, "no timers left")
-print("Volume indicator: shown on every change and at both limits, one restart per burst, 10 even steps, off-grid levels, regional fast refresh, flashing hide once after a burst (whole page in a book), quiet drop on sleep, no window, page buttons, hidden and full-screen player, close: passed.")
+
+-- Device volume (volume_live): every press applies at once, no delay timer,
+-- and the indicator shows once per press. A level the device reports shows
+-- it when it differs (a headset change), and an unchanged one does nothing.
+p._isEink = function() return true end
+p._minimized, p._tiny, p.visible = true, true, true
+p.volume_live = function() return true end
+p.volume_pct = 50
+local shows = 0
+local show = p.showVolumeIndicator
+p.showVolumeIndicator = function(self, ...) shows = shows + 1; return show(self, ...) end
+na = #applied
+p:_applyVolume(10); p:_applyVolume(10); p:_applyVolume(10)
+assert(#applied == na + 3 and applied[na + 1] == 60 and applied[na + 3] == 80, "each press applies at once")
+assert(#timers(0.6) == 0, "no apply delay")
+assert(shows == 3, "the indicator shows once per press")
+p:updateVolume(80)
+assert(shows == 3, "the device confirming the level shows nothing more")
+n = #dirty
+p:updateVolume(80)
+assert(#dirty == n, "an unchanged level: no refresh")
+p:updateVolume(35)
+assert(shows == 4 and p._volume_hud.pct == 35, "a headset change shows the indicator")
+p:updateVolume(45, true)
+assert(shows == 4 and p.volume_pct == 45, "the start read is quiet")
+p.showVolumeIndicator = show
+fire(2)
+print("Volume indicator: shown on every change and at both limits, one restart per burst, 10 even steps, off-grid levels, regional fast refresh, flashing hide once after a burst (whole page in a book), quiet drop on sleep, no window, page buttons, hidden and full-screen player, close, device volume: passed.")

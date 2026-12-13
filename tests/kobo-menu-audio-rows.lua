@@ -1,10 +1,11 @@
--- run-host: {repo} {stock}
+-- run-host: {repo} {stock} {fork}
 --[[
 Kobo menu panel: the Audio tab's Surrounding text, Page buttons control
 audio, Button press and Button hold rows (patches/kobo-menu-screens.lua),
 against the audiobook plugin's own focusdim.lua and pagebuttons.lua.
 
-Usage: luajit tests/kobo-menu-audio-rows.lua <repo root> <stock koreader root>
+Usage: luajit tests/kobo-menu-audio-rows.lua <repo root> <stock koreader root> [<audiobook plugin>]
+(the plugin defaults to $AUDIOBOOK_FORK, else <repo root>/forks/audiobook.koplugin)
 
 Checks, with a stand-in for the audiobook plugin:
   - the rows' order and icons: Speed, Surrounding text, Sleep timer, Chapters,
@@ -15,9 +16,9 @@ Checks, with a stand-in for the audiobook plugin:
     once; 100 % is labelled normal text and is the limit
   - Page buttons control audio is on by default and toggles the plugin's
     page_buttons_audio setting
-  - Button press and Button hold show their choice (Volume and Play/pause,
-    speed by default) and open a page listing every choice of the plugin's
-    select, with its caption; a choice saves its select, shows its check
+  - Button press and Button hold show their choice (Sentence and Volume by
+    default) and open a page listing every choice of the plugin's select,
+    with its caption where it has one; a choice saves its select, shows its check
     and the row's new value after Back; while Page buttons control audio is
     off both rows are disabled, ignore taps and keep their choice
   - an older plugin without pagebuttons.lua shows the switch alone
@@ -40,7 +41,8 @@ local Kobo = env.load("KoboMenuPanel.lua")
 Kobo.plan = env.load("kobo-menu-plan.lua")
 local Screens = env.load("kobo-menu-screens.lua")(Kobo)
 local TOP, AUDIO = 129, 3
-local fork = root .. "/forks/audiobook.koplugin"
+-- run-host.sh passes the plugin it resolved from AUDIOBOOK_FORK (checkouts without forks/).
+local fork = arg[3] or os.getenv("AUDIOBOOK_FORK") or (root .. "/forks/audiobook.koplugin")
 
 local function newPlugin(store)
     local plugin = { _init_ok = true, path = fork, store = store, repaints = 0 }
@@ -127,13 +129,14 @@ do
     local plugin = newPlugin{}
     local panel = openAudio(plugin)
     local texts = table.concat(rowTexts(panel), " | ")
-    check(texts:find("Speed | Surrounding text | Sleep timer | Chapters | Page buttons control audio | Button press | Button hold", 1, true) == 1,
+    check(texts:find("Speed | Surrounding text | Sleep timer | Chapters | Page buttons control audio | Button press | Button hold | Headphone buttons", 1, true) == 1,
         "Audio tab order, got " .. texts)
     local surround, buttons = rowNamed(panel, "Surrounding text"), rowNamed(panel, "Page buttons control audio")
     check(surround and surround.item.kobo_icon == "contrast", "Surrounding text has the contrast icon")
     check(buttons and buttons.item.kobo_icon == "volume", "Page buttons has the volume icon")
-    check(rowNamed(panel, "Button press").item.kobo_icon == "tap", "Button press has the tap icon")
-    check(rowNamed(panel, "Button hold").item.kobo_icon == "timer", "Button hold has the timer icon")
+    -- The page buttons' own glyph, one concept for both rows (IC2).
+    check(rowNamed(panel, "Button press").item.kobo_icon == "page-button", "Button press has the page-button icon")
+    check(rowNamed(panel, "Button hold").item.kobo_icon == "page-button", "Button hold has the page-button icon")
     panel:closeMenu()
 end
 
@@ -197,7 +200,7 @@ do
     local panel = openAudio(plugin)
     local row = rowNamed(panel, "Page buttons control audio")
     check(row and row.enabled and row.item.checked_func() == true, "on by default")
-    check(captionOf(row) == "While the narration player is in front", "caption, got " .. tostring(captionOf(row)))
+    check(captionOf(row) == "While the player is in front", "caption, got " .. tostring(captionOf(row)))
     press(panel, row.dimen.x + math.floor(row.width / 2), row.dimen.y + math.floor(row.height / 2))
     check(plugin.store.page_buttons_audio == false, "a tap turns it off")
     check(not panel.closed, "the panel stays open")
@@ -230,38 +233,45 @@ do
     local panel = openAudio(plugin)
     local function tap(row) press(panel, row.dimen.x + math.floor(row.width / 2), row.dimen.y + math.floor(row.height / 2)) end
     local press_row, hold_row = rowNamed(panel, "Button press"), rowNamed(panel, "Button hold")
-    check(press_row and press_row.enabled and valueOf(press_row) == "Volume", "Button press: enabled, Volume by default")
-    check(hold_row and hold_row.enabled and valueOf(hold_row) == "Play/pause, speed",
-        "Button hold: enabled, Play/pause, speed by default, got " .. tostring(hold_row and valueOf(hold_row)))
+    check(press_row and press_row.enabled and valueOf(press_row) == "Sentence", "Button press: enabled, Sentence by default")
+    check(hold_row and hold_row.enabled and valueOf(hold_row) == "Volume",
+        "Button hold: enabled, Volume by default, got " .. tostring(hold_row and valueOf(hold_row)))
     check(next(plugin.store) == nil, "opening the panel writes nothing")
 
-    -- The press select's page: every choice of the plugin's list, in order, with its caption.
+    -- The press select's page: every choice of the plugin's list, in order,
+    -- with its caption (a choice without one shows its name alone).
     tap(press_row)
     check(#panel.item_table_stack == 1 and panel:pageTitle() == "Button press", "a tap opens the Button press page")
     local choices = PB.selects.press.choices
     for i, choice in ipairs(choices) do
         local row = rowNamed(panel, choice.text)
         check(row and row.item.radio, "choice " .. i .. " listed as a radio row: " .. choice.text)
-        check(row and captionOf(row) == choice.caption, "choice " .. i .. " has its caption, got " .. tostring(row and captionOf(row)))
+        check(row and captionOf(row) == (choice.caption or choice.text),
+            "choice " .. i .. " has its caption, got " .. tostring(row and captionOf(row)))
         check(row and row.item.checked_func() == (i == 1), "only the default is checked: " .. choice.text)
     end
     check(radios(panel) == #choices, "one radio row per choice, got " .. radios(panel))
-    tap(rowNamed(panel, "Sentence"))
-    check(plugin.store.page_buttons_press == "sentence" and plugin.store.page_buttons_hold == nil,
-        "choosing Sentence saves the press select only")
-    check(rowNamed(panel, "Sentence").item.checked_func() and not rowNamed(panel, "Volume").item.checked_func(),
-        "the check moves to Sentence")
+    tap(rowNamed(panel, "Volume"))
+    check(plugin.store.page_buttons_press == "volume" and plugin.store.page_buttons_hold == nil,
+        "choosing Volume saves the press select only")
+    check(rowNamed(panel, "Volume").item.checked_func() and not rowNamed(panel, "Sentence").item.checked_func(),
+        "the check moves to Volume")
     check(not panel.closed and #panel.item_table_stack == 1, "the page stays open")
     back(panel)
-    check(valueOf(rowNamed(panel, "Button press")) == "Sentence", "back on the Audio tab the row shows Sentence")
+    check(valueOf(rowNamed(panel, "Button press")) == "Volume", "back on the Audio tab the row shows Volume")
+    tap(rowNamed(panel, "Button press"))
+    tap(rowNamed(panel, "Sentence"))
+    back(panel)
+    check(valueOf(rowNamed(panel, "Button press")) == "Sentence", "and Sentence again")
 
     -- The hold select.
     tap(rowNamed(panel, "Button hold"))
     check(panel:pageTitle() == "Button hold" and radios(panel) == #PB.selects.hold.choices, "the Button hold page")
-    tap(rowNamed(panel, "Volume"))
-    check(plugin.store.page_buttons_hold == "volume" and plugin.store.page_buttons_press == "sentence", "hold Volume saved")
+    tap(rowNamed(panel, "Play/pause, speed"))
+    check(plugin.store.page_buttons_hold == "play_speed" and plugin.store.page_buttons_press == "sentence",
+        "hold Play/pause, speed saved")
     back(panel)
-    check(valueOf(rowNamed(panel, "Button hold")) == "Volume", "the row shows Volume")
+    check(valueOf(rowNamed(panel, "Button hold")) == "Play/pause, speed", "the row shows Play/pause, speed")
 
     -- The switch off: both selects are disabled, ignore taps and keep their choice.
     tap(rowNamed(panel, "Page buttons control audio"))
@@ -273,6 +283,20 @@ do
         check(#panel.item_table_stack == 0, name .. ": a disabled row opens nothing")
     end
     check(valueOf(rowNamed(panel, "Button press")) == "Sentence", "the choice is kept while off")
+    local headphones = rowNamed(panel, "Headphone buttons")
+    check(headphones.enabled and valueOf(headphones) == "Sentence", "headphones independent of the page switch")
+    tap(headphones)
+    check(radios(panel) == 3 and rowNamed(panel, "Sentence").item.checked_func(), "three choices, Sentence selected")
+    for _, seconds in ipairs{ 15, 30 } do
+        local label = seconds .. " s back and forward"
+        tap(rowNamed(panel, label))
+        check(plugin.store.headphone_buttons == "skip" .. seconds and rowNamed(panel, label).item.checked_func(),
+            "headphone setting saved and checked: " .. label)
+    end
+    back(panel)
+    check(valueOf(rowNamed(panel, "Headphone buttons")) == "30 s back and forward", "headphone setting shown after Back")
+    check(plugin.store.page_buttons_audio == false and plugin.store.page_buttons_hold == "play_speed",
+        "headphones leave page settings alone")
     tap(rowNamed(panel, "Page buttons control audio"))
     check(rowNamed(panel, "Button press").enabled and rowNamed(panel, "Button hold").enabled, "enabled again")
     panel:closeMenu()
@@ -284,8 +308,36 @@ do
     plugin.path = root .. "/tests/menu-render" -- a folder without the plugin's files
     local panel = openAudio(plugin)
     check(rowNamed(panel, "Page buttons control audio") and not rowNamed(panel, "Button press")
-        and not rowNamed(panel, "Button hold"), "no selects without pagebuttons.lua")
+        and not rowNamed(panel, "Button hold") and not rowNamed(panel, "Headphone buttons"), "no selects without pagebuttons.lua")
     panel:closeMenu()
+end
+
+-- ── Sleep timer and Chapters open over the panel (R18 U9) ─────────────────
+do
+    local plugin = newPlugin{}
+    local remaining = 754
+    function plugin:getSleepTimerRemaining() return remaining end
+    plugin.media_sync = { state = "playing", playback_bar = { chapter_title = "Eight" },
+        setSpeed = function() end, getSpeed = function() return 1 end }
+    local pickers, lists = {}, {}
+    function plugin:_showSleepTimerDialog(menu) pickers[#pickers + 1] = menu end
+    function plugin:_stopSleepTimerWithUndo() end
+    function plugin.media_sync:showChapterList(opts) lists[#lists + 1] = opts end
+    local panel = openAudio(plugin)
+    local timer = rowNamed(panel, "Sleep timer")
+    check(timer and timer.item.mandatory_func() == "13 min", "a running timer: the row shows the time left")
+    panel:onMenuSelect(timer.item)
+    UI:runTicks()
+    check(not panel.closed, "Sleep timer: the panel stays open under the picker")
+    check(#pickers == 1 and pickers[1] == panel, "the picker gets the panel, to redraw the row when it closes")
+    remaining = 0
+    check(timer.item.mandatory_func() == "Off", "after Stop timer the row reads Off")
+    panel:onMenuSelect(rowNamed(panel, "Chapters").item)
+    UI:runTicks()
+    check(not panel.closed and #lists == 1 and type(lists[1].on_pick) == "function",
+        "Chapters: the list opens over the panel")
+    lists[1].on_pick()
+    check(panel.closed, "a picked chapter closes the panel (the page goes to it)")
 end
 
 -- ── Without the plugin ──────────────────────────────────────────────────
@@ -312,4 +364,4 @@ if failures > 0 then
     io.stderr:write(failures .. " check(s) failed\n")
     os.exit(1)
 end
-print("OK: Audio tab Surrounding text (visibility, default 40 %, migration, live repaint, 100 % normal text), Page buttons control audio, Button press and Button hold")
+print("OK: Audio tab Sleep timer and Chapters over the panel, Surrounding text (visibility, default 40 %, migration, live repaint, 100 % normal text), Page buttons control audio, Button press and Button hold")

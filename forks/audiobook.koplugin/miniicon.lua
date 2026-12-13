@@ -77,7 +77,7 @@ function MiniIcon:setSymbol(symbol)
 end
 
 --- radius: corner radius of the frame (default 6 dp); half the size draws a
---- circle, as the corner player's play button.
+--- circle, as the minified player's play button.
 return function(symbol, width, height, callback, framed, background, icon_size, radius)
     return MiniIcon:new{
         symbol = symbol, width = width, height = height, callback = callback,

@@ -1,0 +1,6 @@
+Player bar icons (R75, approved mock D2): drawn from the mock's own symbols
+on a 24-unit viewBox with a 2-unit stroke (the review asked for heavier
+strokes than lucide-fine's 1.6). The skip arcs, the digits and the
+hourglass come from ../lucide-fine (Lucide v0.468.0, ISC license, see
+../lucide-fine/LICENSE). "-white" files are drawn in white for the green
+play pill and the solid "Hold to unlock" chip.

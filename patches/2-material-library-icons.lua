@@ -58,6 +58,7 @@ local function dividerHeight()
 end
 
 local root = "lucide-fine/"
+local addPathPrefix
 local names = {
     home = "home", plus = "add", check = "check",
     ["back.top"] = "keyboard_return", ["chevron.up"] = "arrow_upward",
@@ -161,7 +162,8 @@ local function syncSearchOverlay(chooser)
             self.dimen.x, self.dimen.y = x, y
             bb:paintRect(x, y, width, height, Blitbuffer.COLOR_WHITE)
             self[1]:paintTo(bb, x, y)
-            bb:paintRect(x, y + height - 1, width, 1, Blitbuffer.Color8(0xba))
+            -- The status bar's own divider, so opening Search keeps the line.
+            StatusBar.paintDivider(bb, x, y, width, height)
         end
         table.insert(content, overlay)
         chooser._library_search_overlay = overlay
@@ -186,6 +188,51 @@ local function showHomeSearch(manager, toggle)
         controller.search_open = true
         syncSearchOverlay(chooser)
     end
+end
+
+-- Where the folder is (FO2): the folders above it, muted, before the
+-- folder's own name on the title line ("Home / Sea / " + "Short pieces").
+-- The Home folder is called "Home". A long path is cut at its left ("… /
+-- Sea / "); the name is never cut for it. Same line, same bar height.
+local function pathPrefix(path)
+    local home = homePath():gsub("/+$", "")
+    local parent = path:match("^(.*)/[^/]+$")
+    if not parent then return {} end
+    local parts = {}
+    local rest = parent
+    if home ~= "" and (parent == home or parent:sub(1, #home + 1) == home .. "/") then
+        parts[1] = require("gettext")("Home")
+        rest = parent:sub(#home + 2)
+    end
+    for part in rest:gmatch("[^/]+") do parts[#parts + 1] = BD.directory(part) end
+    return parts
+end
+
+addPathPrefix = function(bar, path)
+    local title = bar.title_widget
+    local group = bar.title_group
+    if not (title and group and group[2] == title and title.max_width and title.getWidth and group.resetLayout) then
+        return
+    end
+    local parts = pathPrefix(path)
+    if #parts == 0 then return end
+    local room = title.max_width - title:getWidth() - Screen:scaleBySize(4)
+    local sheets = package.loaded.kobo_home_sheets
+    local colors = sheets and sheets.palette and sheets.palette()
+    local muted = colors and colors.muted or Blitbuffer.COLOR_DARK_GRAY
+    local face = Font:getFace("cfont", status_font_size)
+    local prefix
+    for first = 1, #parts do
+        local text = table.concat(parts, " / ", first) .. " / "
+        if first > 1 then text = "… / " .. text end
+        local probe = TextWidget:new{ text = text, face = face, fgcolor = muted, padding = 0 }
+        if probe:getWidth() <= room then prefix = probe; break end
+        probe:free()
+    end
+    if not prefix then return end
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    group[2] = HorizontalGroup:new{ align = "center", prefix, title }
+    group:resetLayout()
 end
 
 local function syncHeader(chooser, bar)
@@ -218,6 +265,7 @@ local function syncHeader(chooser, bar)
     styleHeaderButton(bar.right_button, "padding_right", "padding_left", bar.titlebar_height)
     local path = (chooser.path or "/"):gsub("/+$", "")
     bar:setTitle(BD.directory(path:match("[^/]+$") or "/"), true)
+    addPathPrefix(bar, path)
     bar.left_button:setIcon(root .. "home")
     bar.right_button:setIcon(root .. (chooser.ui.selected_files and "check" or "add"))
 end
@@ -231,7 +279,8 @@ local function stylePageInfo(chooser)
         page_info._library_native_size = getSize
         function page_info:getSize()
             local size = getSize(self)
-            if not isHome(chooser) then return size end
+            -- Folders above Home reserve the same footer height as Home.
+            if not (isHome(chooser) or BottomPanel) then return size end
             return {w = size.w, h = StatusBar.height()}
         end
         function page_info:paintTo(bb, x, y)
@@ -258,9 +307,11 @@ function FileChooser:init(...)
             previous_title._home_controls:stop()
         end
         -- The stock and Cover Browser layouts both measure the footer before updatePageInfo.
+        -- Above Home the Fern list (2-fern-library-browser.lua) names the
+        -- drawing's own measurement in _fern_base_dimen; Home's grid uses the class's.
         function self:_recalculateDimen(...)
             stylePageInfo(self)
-            return FileChooser._recalculateDimen(self, ...)
+            return (self._fern_base_dimen or FileChooser._recalculateDimen)(self, ...)
         end
         bar:clear()
         bar._home_controls, bar._library_home_title = nil, nil
@@ -448,6 +499,7 @@ syncPageControls = function(self, bar)
     self.page_info:resetLayout()
     self._library_bottom_active = BottomPanel and BottomPanel.attach(self, {
         at_home = bar._library_home_title,
+        browser = true,
         status_popups = StatusPopups,
         height = StatusBar.height(),
         width = self.inner_dimen.w,
@@ -499,7 +551,10 @@ function FileChooser:updatePageInfo(...)
     syncHeader(self, bar)
     if self.page_info_text and self.item_table and #self.item_table > 0 then
         self.page_info_text.text_font_size = status_font_size
-        self.page_info_text:setText(string.format("%d / %d", self.page, self.page_num))
+        -- Above Home one page shows no count (the one pager: no "1 / 1");
+        -- Home keeps its approved footer count.
+        local single = self.page_num <= 1 and not isHome(self)
+        self.page_info_text:setText(single and "" or string.format("%d / %d", self.page, self.page_num))
         if self.page_num == 1 then self.page_info_text:disableWithoutDimming() end
     end
     syncPageControls(self, bar)
@@ -558,6 +613,8 @@ end
 package.loaded.kobo_reader_chrome = {
     StatusBar = StatusBar, StatusPopups = StatusPopups, goHome = readerGoHome,
     isHome = isHome, homePath = homePath,
+    -- Folders above Home show Home's footer, whose Up replaces the "../" row.
+    browser_footer = BottomPanel ~= nil,
 }
 
 -- The stock reader menu under the Status Bar. The Fern panel

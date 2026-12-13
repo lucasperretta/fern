@@ -86,4 +86,52 @@ start(plugin, function() error("connection failure must not resume playback") en
 table.remove(queue, 1)()
 finish(false, "No audio route")
 
+local signs = {}
+package.loaded.kobo_status_sign = { show = function(sign) signs[#signs + 1] = sign end }
+plugin = setup()
+notice = start(plugin)
+table.remove(queue, 1)()
+finish(true)
+lastConnectionClosed(notice)
+assert(#signs == 1 and signs[1].text == "Connected" and not events[4], "Fern shows a sign only")
+
+plugin = setup()
+local connected = true
+plugin.bt_manager.getStackType = function() return "bluez" end
+plugin.bt_manager.anyAudioDeviceConnected = function() return connected end
+plugin.getSetting = function(_, _, default) return default end
+BtUI.startWatcher(plugin)
+table.remove(queue, 1)()
+connected = false
+table.remove(queue, 1)()
+assert(#events == 0 and signs[2].text == "Disconnected", "a drop never opens a Fern popup")
+connected = true
+table.remove(queue, 1)()
+assert(#events == 0 and signs[3].text == "Connected", "a background reconnect shows a sign")
+
+local function startFromStatus(plugin, device, feedback)
+    BtUI.btQuickConnect(plugin, device, nil, nil, nil, device, nil, feedback)
+end
+
+plugin = setup()
+local result, reason
+local count = #signs
+local headphones = { name = "Headphones", address = "AA:BB:CC:DD:EE:FF", paired = true }
+startFromStatus(plugin, headphones, function(ok, err) result, reason = ok, err end)
+assert(plugin._bt_connect_attempt and not plugin._bt_connect_notice and #events == 0)
+table.remove(queue, 1)()
+finish(false, "No audio route")
+assert(result == false and reason == "No audio route" and #events == 0 and #signs == count)
+
+startFromStatus(plugin, headphones, function(ok) result = ok end)
+table.remove(queue, 1)()
+finish(true)
+assert(result == true and #events == 0 and #signs == count, "the initiating row is the only feedback")
+plugin.bt_manager.disconnect = function() return false end
+plugin.bt_manager.readAlongPulseSink = function() return true end
+plugin.getSetting = function() end
+startFromStatus(plugin, headphones, function(ok, err) result, reason = ok, err end)
+assert(result == false and reason:find("Could not disconnect", 1, true) and #events == 0)
+
+print("The status popup receives connect and disconnect results without a message or sign.")
 print("Connecting notice closes before results and canceled starts. Older attempts leave the current notice alone.")

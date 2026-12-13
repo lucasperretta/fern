@@ -37,8 +37,9 @@ end
 local cache_root = DataStorage:getDataDir() .. "/cache/storyteller-home/"
 local extensions = { "webp", "jpg", "png" }
 
+-- Every caller reports a failure, so the message stays until it is tapped.
 local function announce(text)
-    UIManager:show(InfoMessage:new{ text = text, timeout = 3 })
+    UIManager:show(InfoMessage:new{ text = text })
 end
 
 local function readJSON(path)
@@ -73,13 +74,18 @@ local function clearJob(job, discard_partial)
     end
 end
 
+-- Worker logs name the job kind, never the book or the server.
+local function jobLabel(kind)
+    return kind:sub(1, 9) == "download:" and "download" or kind
+end
+
 local function startJob(state, kind, partial, task, progress, done)
     if state[kind] then return end
     local path = os.tmpname()
     if not path then return end
     local job = {
         output = path, partial = partial, state = state, kind = kind,
-        is_download = kind:sub(1, 9) == "download:",
+        is_download = kind:sub(1, 9) == "download:", started = os.time(),
     }
     local parent_pid = ffi.C.getpid()
     local pid = FFIUtil.runInSubProcess(function()
@@ -90,14 +96,28 @@ local function startJob(state, kind, partial, task, progress, done)
                     or ffi.C.getppid() ~= parent_pid then return end
         end
         local ok, result = pcall(task, path)
-        if ok and type(result) == "table" then writeJSON(path, result) end
+        if not ok then
+            logger.warn("Storyteller Home:", jobLabel(kind), "worker error:",
+                Transport.redact(result, state.settings))
+        elseif type(result) == "table" and not writeJSON(path, result) then
+            logger.warn("Storyteller Home:", jobLabel(kind), "worker could not write its result")
+        end
     end)
-    if not pid then clearJob(job); return end
+    if not pid then
+        logger.warn("Storyteller Home: could not start the", jobLabel(kind), "worker")
+        clearJob(job)
+        return
+    end
     state[kind], jobs[job], job.pid = job, true, pid
     job.poll = function()
         if not jobs[job] then return end
         if FFIUtil.isSubProcessDone(pid) then
             local result = readJSON(path)
+            if not result then
+                -- Not a network error: the worker crashed, was killed or lost its result.
+                logger.warn("Storyteller Home:", jobLabel(kind), "worker ended without a result after",
+                    os.time() - job.started, "s")
+            end
             state[kind], jobs[job] = nil, nil
             local ok = pcall(done, result)
             clearJob(job)
@@ -114,6 +134,10 @@ end
 local function stopJob(job, discard_partial, keep_completed)
     UIManager:unschedule(job.poll)
     if not FFIUtil.isSubProcessDone(job.pid) then
+        -- A stopped job publishes nothing, so a Fern restart or a cancel never
+        -- reads as a network error.
+        logger.info("Storyteller Home: stopped the running", jobLabel(job.kind), "worker after",
+            os.time() - job.started, "s")
         -- The process cannot be recycled until this parent reaps it.
         ffi.C.kill(job.pid, 9)
         FFIUtil.isSubProcessDone(job.pid, true)
@@ -134,8 +158,26 @@ function Home.stopWorkers()
     for job in pairs(jobs) do stopJob(job, false) end
 end
 
+-- Storyteller Sync's own defaults (main.lua at the pinned commit). Earlier Home builds
+-- stored an empty table before the plugin could add them. The plugin's table always
+-- holds both sync strategies, and no menu removes them, so a table with neither came
+-- from Home: fill in only the missing defaults and keep everything else. Not
+-- auto_sync: the plugin works it out from the user's choice (R80). On upgrade
+-- it keeps only a stored true as that choice; a stored false, which earlier
+-- builds and Home's earlier repair wrote, gets the new default (on).
+local SYNC_DEFAULTS = { pages_before_update = 5, sync_forward = 1, sync_backward = 3 }
+
+local function repairSyncDefaults(settings)
+    if settings.sync_forward ~= nil or settings.sync_backward ~= nil then return end
+    for key, value in pairs(SYNC_DEFAULTS) do
+        if settings[key] == nil then settings[key] = value end
+    end
+end
+
 local function accountState()
-    local settings = G_reader_settings:readSetting("storyteller_sync", {})
+    -- No default here: readSetting would store it before the plugin stores its own.
+    local settings = G_reader_settings:readSetting("storyteller_sync")
+    if type(settings) == "table" then repairSyncDefaults(settings) end
     if type(settings) ~= "table" or type(settings.server_url) ~= "string"
             or type(settings.auth_token) ~= "string" or settings.auth_token == "" then
         catalog_account = nil
@@ -167,6 +209,18 @@ local function coverFile(state, hash)
         local name = hash .. "." .. ext
         if lfs.attributes(state.dir .. "covers/" .. name, "mode") == "file" then return name end
     end
+end
+
+-- On screen: shown, and not under a full-screen window such as History.
+local function onScreen(view)
+    if not view.visible() then return false end
+    local manager = view.chooser and view.chooser.ui
+    if not manager or not UIManager.topdown_widgets_iter then return true end
+    for window in UIManager:topdown_widgets_iter() do
+        if window == manager then return true end
+        if window.covers_fullscreen and not window.invisible then return false end
+    end
+    return true
 end
 
 local function currentView(state)
@@ -270,7 +324,17 @@ local function updateCatalogConnection()
     catalogChanged()
 end
 
-local function watchNetworkEvent(name, invalidate)
+-- Wi-Fi connecting and a wake refresh the catalog while Home is on screen. One
+-- tick at a time; refresh() merges calls under 3 s apart, never starts a second
+-- request while one runs, and waits for a connection when there is none yet.
+local event_refresh_pending
+local function refreshAfterEvent()
+    event_refresh_pending = false
+    local view = active_view
+    if view and onScreen(view) then view:refresh(false) end
+end
+
+local function watchNetworkEvent(name, invalidate, refresh)
     local original = NetworkListener[name]
     NetworkListener[name] = function(self, ...)
         if invalidate then
@@ -281,6 +345,10 @@ local function watchNetworkEvent(name, invalidate)
             radio_update_pending = true
             UIManager:nextTick(updateCatalogConnection)
         end
+        if refresh and active_view and not event_refresh_pending then
+            event_refresh_pending = true
+            UIManager:nextTick(refreshAfterEvent)
+        end
         if original then return original(self, ...) end
     end
 end
@@ -289,8 +357,8 @@ watchNetworkEvent("onNetworkConnecting", true)
 watchNetworkEvent("onNetworkDisconnecting", true)
 watchNetworkEvent("onNetworkDisconnected", true)
 watchNetworkEvent("onSuspend", true)
-watchNetworkEvent("onNetworkConnected")
-watchNetworkEvent("onResume")
+watchNetworkEvent("onNetworkConnected", false, true)
+watchNetworkEvent("onResume", false, true)
 
 function Home:attachSearch(chooser, width, height)
     if not self.search_open or chooser ~= self.chooser then return end
@@ -548,7 +616,40 @@ local function startCovers(state)
     end)
 end
 
-function Home:refresh(manual, reconnect, on_request)
+-- A first network failure leaves one pending retry on the account. It runs
+-- RETRY_DELAY s later if Wi-Fi is connected and Home is on screen; otherwise the
+-- next refresh is the retry (Wi-Fi connecting or a wake with Home on screen, the
+-- Sync popup). The first request to start uses it up, so a failure there is the
+-- second and shows the badge. Success, another account and leaving Home for a
+-- book end it. Nothing here turns Wi-Fi on or waits on a DNS check. The timer
+-- runs as an automatic refresh, so a Wi-Fi or wake refresh under 3 s after it
+-- is merged into it.
+local RETRY_DELAY = 5
+
+local function scheduleRetry(state, on_request)
+    local retry = { on_request = on_request }
+    state.retry = retry
+    logger.warn("Storyteller Home: catalog refresh failed on the network; retrying once")
+    UIManager:scheduleIn(RETRY_DELAY, function()
+        local view = active_view
+        if state.retry ~= retry or state.catalog_job or not view or accountState() ~= state
+                or not NetworkMgr:isConnected() or not onScreen(view) then
+            return
+        end
+        view:refresh(false)
+    end)
+end
+
+-- Leaving Home for a book: stop a catalog request still running (a stopped job
+-- publishes nothing) and drop the pending retries. Covers and downloads go on.
+function Home.stopCatalog()
+    for job in pairs(jobs) do
+        if job.kind == "catalog_job" then stopJob(job, false) end
+    end
+    for _, state in pairs(states) do state.retry = nil end
+end
+
+function Home:refresh(manual, reconnect, on_request, retry)
     local previous = self.state
     local state = self:useCurrentAccount()
     if previous ~= state then self:rebuild(false) end
@@ -569,11 +670,17 @@ function Home:refresh(manual, reconnect, on_request)
         end
         return
     end
+    local pending = state.retry
     if not manual then
-        -- Coalesce duplicate Home notifications in the same navigation event.
+        -- Coalesce duplicate Home notifications in the same navigation event. The
+        -- pending retry is never merged away.
         local now = os.time()
-        if state.last_access and now - state.last_access < 3 then return end
+        if not pending and state.last_access and now - state.last_access < 3 then return end
         state.last_access = now
+    end
+    if pending then
+        state.retry, retry = nil, true
+        on_request = on_request or pending.on_request
     end
     local allow_audio = self.getAudio() ~= nil
     local context = catalogConnection() and catalog_context
@@ -587,11 +694,22 @@ function Home:refresh(manual, reconnect, on_request)
         local view = currentView(state)
         if not result or not result.books then
             if result and result.error then
+                logger.warn("Storyteller Home: catalog refresh failed:", tostring(result.failure), result.error)
                 local failure = result.failure
-                local status = failure == "login" and "login" or failure == "setup" and "setup" or "error"
-                publishCatalogStatus(state, context, status, result.error)
+                if failure == "offline" and not retry then
+                    -- A network failure (no route, a time limit, a request on wake before
+                    -- Wi-Fi is ready, an interrupted read) is "unreachable": the Sync popup
+                    -- shows it, the Home badge doesn't. One quiet retry; a failure still
+                    -- there after it is an "error", which shows the badge.
+                    publishCatalogStatus(state, context, "unreachable", result.error)
+                    scheduleRetry(state, on_request)
+                else
+                    local status = (failure == "login" or failure == "setup" or failure == "signed_out")
+                        and failure or "error"
+                    publishCatalogStatus(state, context, status, result.error)
+                end
             elseif on_request then
-                publishCatalogStatus(state, context, "error", _("Could not read the Storyteller catalog."))
+                publishCatalogStatus(state, context, "error", _("Couldn’t read the Storyteller catalog."))
             else
                 catalogChanged()
             end
@@ -621,7 +739,9 @@ function Home:refresh(manual, reconnect, on_request)
         if on_request then on_request(receipt) end
     end
     if not started and (on_request or state.catalog_context ~= context or not state.catalog_status) then
-        publishCatalogStatus(state, context, "setup", _("Could not start refresh."))
+        -- No detail: the Sync popup's label already says "Couldn’t start
+        -- catalog sync".
+        publishCatalogStatus(state, context, "setup", nil)
     else
         catalogChanged()
     end
@@ -674,10 +794,33 @@ function Home:cancelDownload(uuid, account, expected)
     -- When the worker wins the race, let its normal poll commit the verified file.
     if stopJob(job, true, true) then
         -- Off-page books have no badge: refresh nothing rather than the whole screen.
-        if self.badges[uuid] then UIManager:setDirty(self.chooser.ui, "ui", self.badges[uuid]) end
+        if self.badges[uuid] then UIManager:setDirty(self.chooser.ui, "ui", self.badges[uuid], true) end
         notifyBook(account, uuid)
         return true
     end
+end
+
+-- Hidden partials of this book named by another account key (an earlier sign-in).
+-- Nothing reads them again, and they hold disk space the free-space check counts,
+-- so remove them, except the current one and any a running job owns.
+local function removeStalePartials(folder, uuid, current)
+    local owned = { [current] = true }
+    for job in pairs(jobs) do
+        if job.partial then owned[job.partial] = true end
+    end
+    local listed, iterate, handle = pcall(lfs.dir, folder)
+    if not listed or type(iterate) ~= "function" then return end
+    local prefix, stale = ".storyteller-" .. uuid .. "-", {}
+    for name in iterate, handle do
+        if name:sub(1, #prefix) == prefix then
+            local base, suffix = name:sub(#prefix + 1):match("^([^%./]+%.part)(.*)$")
+            if base and not owned[folder .. "/" .. prefix .. base]
+                    and (suffix == "" or suffix == ".resume" or suffix == ".resume.tmp") then
+                stale[#stale + 1] = folder .. "/" .. name
+            end
+        end
+    end
+    for i = 1, #stale do os.remove(stale[i]) end
 end
 
 function Home:startDownload(uuid, account)
@@ -704,6 +847,7 @@ function Home:startDownload(uuid, account)
     end
     local folder = self.chooser.path
     local partial = folder .. "/.storyteller-" .. book.uuid .. "-" .. state.key:sub(1, 12) .. ".part"
+    removeStalePartials(folder, book.uuid, partial)
     local free = select(2, FFIUtil.df(folder))
     -- A checkpoint can be reused only with a saved server validator.
     local previous = lfs.attributes(partial .. ".resume", "mode") == "file"
@@ -716,7 +860,8 @@ function Home:startDownload(uuid, account)
     local function redrawBadge()
         local view = currentView(state)
         local box = view and view.badges[book.uuid]
-        if box then UIManager:setDirty(view.chooser.ui, "ui", box) end
+        -- The box sits on a cover: dither it like the cover's own refresh.
+        if box then UIManager:setDirty(view.chooser.ui, "ui", box, true) end
     end
     local function progress(path)
         local downloaded = readJSON(path .. ".progress")
@@ -749,8 +894,8 @@ function Home:startDownload(uuid, account)
     end, progress, function(result)
         local view = currentView(state)
         if not result or not result.extension then
-            local message = result and result.error or _("Could not download the book.")
-            logger.warn("Storyteller Home: download failed", book.uuid, message)
+            local message = result and result.error or _("Couldn’t download the book.")
+            logger.warn("Storyteller Home: download failed", message)
             if not reportFailure(message) and view then announce(message) end
             return
         end
@@ -762,7 +907,7 @@ function Home:startDownload(uuid, account)
             destination = folder .. "/" .. name .. " (" .. book.uuid:sub(1, 8) .. "-" .. index .. ")." .. result.extension
         end
         if not os.rename(partial, destination) then
-            local message = _("Could not save the downloaded book.")
+            local message = _("Couldn’t save the downloaded book.")
             if not reportFailure(message) and view then announce(message) end
             return
         end
@@ -786,7 +931,7 @@ function Home:startDownload(uuid, account)
         redrawBadge()
         notifyBook(state, uuid)
     else
-        local message = _("Could not start the download.")
+        local message = _("Couldn’t start the download.")
         if not reportFailure(message) then announce(message) end
     end
 end

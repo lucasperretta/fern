@@ -9,7 +9,9 @@ reads as the defaults; nothing is written until the reader changes the list.
     SpeedPrefs.list(plugin)                -- { 0.8, 0.9, 1, 1.1, 1.3, 1.5, 2 }
     SpeedPrefs.add(plugin, 1.25)           -- true | false, "duplicate" | "full" | "invalid"
     SpeedPrefs.remove(plugin, 1.25)        -- true | false, "minimum" | "missing" | "invalid"
+    SpeedPrefs.restore(plugin, before)     -- puts a saved SpeedPrefs.list back (Undo); true | false
     SpeedPrefs.nextQuick(plugin, 1.15)     -- 1.3 (next faster; past the fastest, the slowest)
+    SpeedPrefs.prevQuick(plugin, 1.15)     -- 1.1 (next slower; past the slowest, the fastest)
 
 `store` is the plugin object: getSetting(key, default) / setSetting(key, value).
 
@@ -156,6 +158,22 @@ function SpeedPrefs.reset(store)
     return true
 end
 
+--- Put a list from SpeedPrefs.list back (the Undo after a remove or a
+--- reset). The defaults clear the stored list, as reset does; a damaged
+--- list is refused. Returns true or false.
+function SpeedPrefs.restore(store, list)
+    local cleaned = clean(list)
+    if not cleaned then return false end
+    local default = #cleaned == #SpeedPrefs.DEFAULT
+    if default then
+        for i, v in ipairs(cleaned) do
+            if not SpeedPrefs.same(v, SpeedPrefs.DEFAULT[i]) then default = false; break end
+        end
+    end
+    if default then store:setSetting(SpeedPrefs.KEY, nil) else save(store, cleaned) end
+    return true
+end
+
 --- The next faster quick speed after `current`; past the fastest, the
 --- slowest. From a speed that is not a quick speed (1.15×), the next faster
 --- one (1.3×). A missing current speed counts as 1×.
@@ -166,6 +184,17 @@ function SpeedPrefs.nextQuick(store, current)
         if q > current + EPSILON then return q end
     end
     return list[1]
+end
+
+--- The next slower quick speed before `current`; past the slowest, the
+--- fastest. A missing current speed counts as 1×.
+function SpeedPrefs.prevQuick(store, current)
+    local list = SpeedPrefs.list(store)
+    current = tonumber(current) or 1
+    for i = #list, 1, -1 do
+        if list[i] < current - EPSILON then return list[i] end
+    end
+    return list[#list]
 end
 
 --- The speed button on the corner (minimized) player. Default: shown.

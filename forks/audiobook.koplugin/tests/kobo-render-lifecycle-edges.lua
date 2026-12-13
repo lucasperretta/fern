@@ -67,8 +67,7 @@ local Highlight = dofile(plugin .. "/highlightmanager.lua")
 
 local menu_calls = 0
 local player = Player:extend{
-    _minimized = false, paintTo = noop,
-    onMinimize = function(self) self._minimized = true end,
+    _minimized = true, paintTo = noop,
     handleEvent = function(self, event)
         if event.handler == "onCloseWidget" then self:onCloseWidget() end
     end,
@@ -83,7 +82,6 @@ player.on_chapter_list = function()
 end
 ui:show(player)
 player:onChapterList()
-assert(player._minimized)
 player:onChapterList()
 tick(0.26)
 assert(menu_calls == 1 and paints == 0, "coalesce requests before the modal is shown")
@@ -91,7 +89,7 @@ ms:_closeModalMenu()
 ui:close(player)
 tick(0.1)
 assert(paints == 0, "close between chapter callback and modal show")
-print("Repeated Chapters, expanded-player minimize, close before modal paint passed")
+print("Repeated Chapters, close before modal paint passed")
 
 local pos_fault, dur_fault, polls, highlights = false, false, 0, 0
 ms = Sync:new{

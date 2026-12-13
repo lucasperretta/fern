@@ -298,11 +298,16 @@ assert(state.resumes == 1 and #state.commands == 1 and not plugin._bt_wake_reque
 
 setup()
 local tts_starts = 0
+plugin._powerOffBluetoothForSleep = noop
+plugin.tts_engine = { forceKillAll = noop }
 plugin.sync_controller = {
-    parsed_data = {}, STATE = {PLAYING = "playing"},
+    parsed_data = {}, reading_sentence_idx = 27,
+    state = "playing", STATE = { PLAYING = "playing", PAUSED = "paused" },
+    isPlaying = function(self) return self.state == "playing" end,
+    isPaused = function(self) return self.state == "paused" end,
     readNextSentence = function() tts_starts = tts_starts + 1 end,
 }
-plugin._paused_by_suspend, plugin._suspend_was_playing, plugin._suspend_sentence_idx = true, true, 27
+plugin:onSuspend()
 state.devices[saved].connected, state.devices[saved].sink = true, true
 plugin:onResume()
 advance(0.2)

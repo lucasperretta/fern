@@ -488,7 +488,7 @@ local function passageSheet()
             { text = "Play narration from here", icon = "play", callback = noop, id = "play" },
             { text = "Copy", icon = "copy", callback = noop },
             { text = "Follow link", icon = "link", callback = noop, enabled = false },
-            { text = "More", icon = "sheet-more", page = { title = "More", rows = {} } },
+            { text = "More actions", icon = "ellipsis", page = { title = "Selection actions", rows = {} } },
         },
         anchor = function() return boxFor(0), true end,
     }

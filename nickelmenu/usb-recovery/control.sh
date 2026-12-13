@@ -18,9 +18,9 @@ awk '$2=="/mnt/onboard" && $3=="vfat" && $4 ~ /(^|,)rw(,|$)/ {ok=1} END {exit !o
 nickel=$(pidof nickel) || die 'Return to Kobo Home.'
 case "$nickel" in ''|*[!0-9]*) die 'Return to Kobo Home.';; esac
 grep -Eq '^State:[[:space:]]+[RSDI]' "/proc/$nickel/status" || die 'Return to Kobo Home.'
-if pidof koreader.sh reader.lua >/dev/null 2>&1; then die 'Exit KOReader first.'; fi
+if pidof koreader.sh reader.lua >/dev/null 2>&1; then die 'Exit Fern first.'; fi
 for pid in $(pidof luajit ffmpeg 2>/dev/null); do
-    case "$(readlink "/proc/$pid/exe" 2>/dev/null)" in "$board/.adds/koreader/"*) die 'KOReader still has a process running.';; esac
+    case "$(readlink "/proc/$pid/exe" 2>/dev/null)" in "$board/.adds/koreader/"*) die 'Fern still has a process running.';; esac
 done
 
 # The stock firmware manages configfs gadgets, including the mass-storage LUN.

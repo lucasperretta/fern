@@ -3530,13 +3530,12 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Choose another pair
 - Cancel queued playback
 
-## Interaction and delivery plan
+## How the plan is wired
 
-1. Bind the proposed hierarchy to the registered KOReader actions. Keep their enabled, visible, hold and per-book default behavior. Route newly registered actions to More → Plugins with their native children.
-2. Render panel branches in place. Use the existing status bar. Replace the stock top menu at Home and in a book; keep the direct footer controls.
-3. Build the contextual sheets and preserve their originating selection, book, download job or headset. Confirm destructive actions. Test the actual reader-close, bookmark, cancellation and wake callbacks.
-4. Compare old and new reachable actions for Home, EPUB and PDF and with optional plugins enabled and disabled. Test portrait, landscape, large text, Light and Dark, focus order and physical page keys.
-5. Install and test on the Kobo as in step 2 of *Before installing a panel change* in the [menu redesign README](README.md#-changing-the-panel).
+1. The panel binds this hierarchy to the registered KOReader actions (`patches/KoboMenuPanel.lua` with the generated `patches/kobo-menu-plan.lua`) and keeps their enabled, visible, hold and per-book default behavior. Registered actions the plan does not place, such as a newly installed plugin's, appear under More → Plugins with their native children.
+2. Panel branches render in place, attached to the existing status bar. The panel replaces the stock top menu at Home and in a book; the direct footer controls stay.
+3. The contextual sheets keep their originating selection, book, download job or headset, and each row keeps the native callback, enabled state, hold action and confirmation.
+4. Before installing a panel change, run the checks and install steps in *Before installing a panel change* in the [menu redesign README](README.md#-changing-the-panel).
 
 ## Availability
 

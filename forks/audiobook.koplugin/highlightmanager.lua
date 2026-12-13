@@ -101,10 +101,30 @@ function HighlightManager:_captureViewForBoxes()
     end)
     self._pending_view_page = page
     self._pending_view_pos = pos
+    -- The layout the boxes were measured in (a font change makes a new one).
+    self._boxes_layout = self.ui and self.ui.rolling and self.ui.rolling.rendering_hash
     if (self._focus_dim or 0) > 0 then
         self._focus_width, self._focus_height = Screen:getWidth(), Screen:getHeight()
         self._focus_layout = self.ui.rolling.rendering_hash
     end
+end
+
+--- True when the boxes on screen were measured in the current layout and
+--- still match the view: a repaint would change nothing.
+function HighlightManager:boxesCurrent()
+    local rolling = self.ui and self.ui.rolling
+    return self._pending_boxes ~= nil and self._boxes_layout == (rolling and rolling.rendering_hash)
+        and self:_boxesMatchCurrentView()
+end
+
+--- True when painting the narrated cue sends a colour (dithered) update of
+--- its own strip: Yellow background with Surrounding text at 100 %. Merged
+--- into a page turn's refresh, that dither would spread the colour waveform
+--- over the whole page.
+function HighlightManager:paintsColourStrip()
+    if self.current_style ~= "yellow" then return false end
+    local dim = self.plugin and self.plugin.getSetting and self.plugin:getSetting("aligned_focus_dim", 60) or 60
+    return (tonumber(dim) or 60) <= 0
 end
 
 --- False when the user (or auto-advance) has moved to another page or view,
@@ -196,9 +216,148 @@ function HighlightManager:_offerDaytimeRefresh(region, boxes, page, dialog)
     end)
 end
 
--- Keep a sentence refresh out of KOReader's periodic full-flash count.
-local function avoidFlash()
-    if UIManager.avoidFlashOnNextRepaint then UIManager:avoidFlashOnNextRepaint() end
+-- The highlight's refreshes never count toward KOReader's periodic full
+-- flash. UIManager promotes the first counted "partial" of a repaint: when
+-- that was a highlight piece (the page split around a window over it), the
+-- flash covered that piece alone, and turns came sooner than every N. Mark
+-- the repaint counted only while our own refresh is queued (stock queues it
+-- inside setDirty), then put the flag back, so the page turn's own refresh
+-- in the same repaint still counts and takes the whole-page flash. Stock's
+-- avoidFlashOnNextRepaint would also swallow that page turn's count.
+local function setDirtyUncounted(widget, mode, region, dither)
+    local counted = UIManager.refresh_counted
+    UIManager.refresh_counted = true
+    UIManager:setDirty(widget, mode, region, dither)
+    UIManager.refresh_counted = counted
+end
+
+-- ── Windows over the page ───────────────────────────────────────────────
+-- A sentence or word refresh leaves out what an open window (a menu, sheet,
+-- dialog or toast) covers: e-ink would refresh that window's unchanged
+-- pixels, and a "partial" waveform visibly flashes it. The narration player
+-- keeps its own rule (_overlayBarTop). With no window over the page the
+-- refresh is the same single call as before.
+
+local function validRect(d)
+    return type(d) == "table" and type(d.x) == "number" and type(d.y) == "number"
+        and type(d.w) == "number" and type(d.h) == "number" and d.w > 0 and d.h > 0
+end
+
+-- The box a window draws. Fern's sheets and popups paint inside a
+-- screen-sized window and record the box they painted. Dialogs center their
+-- frame in a screen-sized container, so follow the single-child chain to the
+-- first box smaller than the screen. A screen-sized box counts only from a
+-- window that says it covers the screen; any other is unknown (nil), and
+-- the refresh does not leave it out, as before. Stock dialogs name their box
+-- `movable` or `dialog_frame`, which comes first: InputDialog centers it in
+-- a full-width box above the keyboard that the walk would take for the
+-- dialog. Before its first paint that box has no position: unknown.
+local function windowRect(w, sw, sh)
+    local painted = w.painted or w.painted_bounds
+    if validRect(painted) then return painted end
+    local frame = type(w.movable) == "table" and w.movable or w.dialog_frame
+    if type(frame) == "table" then
+        local d = frame.dimen
+        if not validRect(d) then return nil end
+        if d.w < sw or d.h < sh or w.covers_fullscreen then return d end
+        return nil
+    end
+    local node, rect = w, nil
+    for _depth = 1, 6 do
+        if type(node) ~= "table" then break end
+        local d = node.dimen
+        if validRect(d) then
+            rect = d
+            if d.w < sw or d.h < sh then return rect end
+        end
+        if #node ~= 1 then break end
+        node = node[1]
+    end
+    if rect and not w.covers_fullscreen then return nil end
+    return rect
+end
+
+local function touches(a, b)
+    return a.x <= b.x + b.w and b.x <= a.x + a.w and a.y <= b.y + b.h and b.y <= a.y + a.h
+end
+
+-- region minus the covers, as rectangles that do not touch each other:
+-- UIManager merges queued refreshes that share an edge, which would grow
+-- them back over a window. Bands above and below a cover span the region's
+-- width; the pieces beside it stop 1 px short of those bands. Nil when no
+-- cover reaches the region, or when the pieces would still touch.
+local function uncovered(region, covers)
+    local pieces, hit = { region }, false
+    for _, c in ipairs(covers) do
+        local out = {}
+        for _, r in ipairs(pieces) do
+            local x1, y1 = math.max(r.x, c.x), math.max(r.y, c.y)
+            local x2, y2 = math.min(r.x + r.w, c.x + c.w), math.min(r.y + r.h, c.y + c.h)
+            if x1 >= x2 or y1 >= y2 then
+                out[#out + 1] = r
+            else
+                hit = true
+                local top, bottom = y1 > r.y, y2 < r.y + r.h
+                if top then out[#out + 1] = { x = r.x, y = r.y, w = r.w, h = y1 - r.y } end
+                if bottom then out[#out + 1] = { x = r.x, y = y2, w = r.w, h = r.y + r.h - y2 } end
+                local sy1, sy2 = y1 + (top and 1 or 0), y2 - (bottom and 1 or 0)
+                if sy2 > sy1 then
+                    if x1 > r.x then out[#out + 1] = { x = r.x, y = sy1, w = x1 - r.x, h = sy2 - sy1 } end
+                    if x2 < r.x + r.w then out[#out + 1] = { x = x2, y = sy1, w = r.x + r.w - x2, h = sy2 - sy1 } end
+                end
+            end
+        end
+        pieces = out
+    end
+    if not hit then return nil end
+    for i = 1, #pieces do
+        for j = i + 1, #pieces do
+            if touches(pieces[i], pieces[j]) then return nil end
+        end
+    end
+    return pieces
+end
+HighlightManager._uncovered = uncovered
+
+--- The boxes of the windows above the reader, or nil when there are none
+--- (or the reader is not in the window stack).
+function HighlightManager:_coveredRects(dialog)
+    local stack = UIManager._window_stack
+    if not (dialog and type(stack) == "table") then return nil end
+    local p = self.plugin
+    local media_bar = p and p.media_sync and p.media_sync.playback_bar
+    local tts_bar = p and p.sync_controller and p.sync_controller.playback_bar
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    local rects
+    for i = #stack, 1, -1 do
+        local w = stack[i].widget
+        if w == dialog then return rects end
+        if type(w) == "table" and w ~= media_bar and w ~= tts_bar and not w.invisible then
+            local r = windowRect(w, sw, sh)
+            if r then
+                rects = rects or {}
+                rects[#rects + 1] = { x = r.x, y = r.y, w = r.w, h = r.h }
+            end
+        end
+    end
+    return nil
+end
+
+--- setDirty for the reader, leaving out the windows above it. region nil:
+--- the whole screen. Wholly covered: nothing now; closing the window
+--- repaints the reader under it.
+function HighlightManager:_refreshReader(mode, region, dither)
+    local dialog = self.ui and self.ui.dialog
+    local covers = self:_coveredRects(dialog)
+    local whole = region or { x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    local pieces = covers and uncovered(whole, covers)
+    if not pieces then
+        setDirtyUncounted(dialog or "all", mode, region, dither)
+        return
+    end
+    for _, piece in ipairs(pieces) do
+        setDirtyUncounted(dialog, mode, Geom:new(piece), dither)
+    end
 end
 
 --[[--
@@ -222,10 +381,9 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
     local region = boxesUnionRegion(arrays)
     if focus ~= (self._last_focus_dim or 0) or (focus > 0 and page ~= self._last_boxes_page) then
         -- Entering, leaving, or changing the mask affects the entire reading area.
-        -- Only a page turn may count toward the reader's periodic full flash:
-        -- a sentence change on the same page never flashes.
-        if page == self._last_boxes_page then avoidFlash() end
-        UIManager:setDirty(self.ui.dialog or "all", "partial")
+        -- Only the reader's page turn counts toward its periodic full flash
+        -- (_refreshReader): a sentence change on the same page never flashes.
+        self:_refreshReader("partial")
     elseif region then
         -- Keep the e-ink refresh off the mini player / KOReader footer so
         -- sentence updates do not flash a second ghost bar at the bottom.
@@ -239,10 +397,9 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
             if focus > 0 and not color_refresh then
                 self:_offerDaytimeRefresh(region, new_boxes, page, dialog)
             end
-            -- A sentence change on the same page never counts toward the
-            -- periodic full flash; a page turn painted in this tick still does.
-            if page == self._last_boxes_page then avoidFlash() end
-            UIManager:setDirty(dialog or "all", (color_refresh or focus > 0) and "partial" or "ui", region, color_refresh)
+            -- Never counted toward the periodic full flash (_refreshReader);
+            -- a page turn painted in this tick still counts.
+            self:_refreshReader((color_refresh or focus > 0) and "partial" or "ui", region, color_refresh)
             self._last_style_yellow = self.current_style == "yellow"
         end
     end
@@ -1462,7 +1619,7 @@ function HighlightManager:_refreshWordHighlight(new_boxes, page)
             region.h = math.max(0, bar_top - region.y)
         end
         if region.h > 0 then
-            UIManager:setDirty(self.ui.dialog or "all", "ui", region)
+            self:_refreshReader("ui", region)
         end
     end
     self._last_word_boxes = new_boxes

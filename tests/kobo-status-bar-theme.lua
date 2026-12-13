@@ -56,11 +56,12 @@ function Text:paintTo(bb, x, y)
 end
 package.loaded["ui/widget/textwidget"] = Text
 
-local dirty, shown_window = {}, nil
+local dirty, shown_window, overlay = {}, nil, nil
 package.loaded["ui/uimanager"] = {
     setDirty = function(_, _, _, region) dirty[#dirty + 1] = region end,
     scheduleIn = function() end, unschedule = function() end,
     isWidgetShown = function(_, window) return window == shown_window end,
+    getTopmostVisibleWidget = function() return overlay or shown_window end,
     nextTick = function() end, show = function() end,
 }
 local Geom = {}
@@ -107,7 +108,32 @@ local Theme = assert(package.loaded.kobo_theme, "the Status Bar loads the shared
 assert(StatusBar.Battery and StatusBar.Battery.new, "the Status Bar exports its battery module")
 local height = StatusBar.height()
 local canvas = BB.new(1264, height, BB.TYPE_BBRGB32)
-local WHITE, DIVIDER = { 255, 255, 255 }, { 0xba, 0xba, 0xba }
+local sign = assert(StatusBar.Sign)
+local status = newBar(StatusBar, false)
+assert(not sign.canShow(), "an unpainted status bar is not reachable")
+status:paintTo(canvas, 0, 0)
+assert(sign.canShow(), "the visible Home status bar can offer the USB sign")
+overlay = {}
+assert(not sign.canShow(), "an overlay can block the sign on a mounted bar")
+status.host._kobo_panel = { show_parent = overlay, forward_outside = function() end }
+assert(sign.canShow(), "the Home menu forwards taps to the bar")
+overlay = nil
+status.date_sign = { text = "date" }
+assert(not sign.canShow(), "the date sign hides the USB sign")
+status.date_sign = nil
+status.suspended = true
+assert(not sign.canShow(), "a suspended status bar is not reachable")
+status:free()
+assert(not sign.canShow(), "a freed status bar is not reachable")
+
+local reader_status = newBar(StatusBar, true)
+reader_status:paintTo(canvas, 0, 0)
+assert(sign.canShow(), "the reader menu can offer the USB sign")
+shown_window = nil
+assert(not sign.canShow(), "reading with the menu closed has no reachable USB sign")
+reader_status:free()
+-- The plain divider is the footer's COLOR_GRAY (one design unit), shared by both bars.
+local WHITE, DIVIDER = { 255, 255, 255 }, { 0xaa, 0xaa, 0xaa }
 -- A point of the bar's background (the blank space beside the clock) and one of its divider.
 local probe_x, last = 500, height - 1
 
@@ -119,15 +145,26 @@ local function paint(reader)
 end
 local function expect(reader, background, line, message)
     paint(reader)
-    assert(is(canvas, probe_x, 4, background) and is(canvas, 3, height - 3, background)
+    assert(is(canvas, probe_x, 4, background) and is(canvas, 3, height - 1 - math.max(1, StatusBar.pixels(1)), background)
         and is(canvas, 1260, 2, background), message .. ": background")
     assert(is(canvas, probe_x, last, line) and is(canvas, 0, last, line) and is(canvas, 1263, last, line),
         message .. ": divider")
 end
 
+-- The Home search overlay paints the bar's own divider (2-material-library-icons.lua),
+-- so opening Search keeps the line's weight and color.
+local function expectDivider(line, message)
+    canvas:fill(BB.COLOR_WHITE)
+    StatusBar.paintDivider(canvas, 0, 0, 1264, height)
+    local top = height - math.max(1, StatusBar.pixels(1))
+    assert(is(canvas, probe_x, last, line) and is(canvas, probe_x, top, line) and is(canvas, 1263, last, line)
+        and is(canvas, probe_x, top - 1, WHITE), message)
+end
+
 -- Defaults: white with the gray divider, in the reader and at Home.
 expect(true, WHITE, DIVIDER, "default look, reader")
 expect(false, WHITE, DIVIDER, "default look, Home")
+expectDivider(DIVIDER, "search overlay: the plain divider")
 
 -- A palette alone changes nothing: the bars are a separate switch.
 Theme.set("palette", "rose")
@@ -141,6 +178,7 @@ local bar, line = Theme.display(look.bar), Theme.display(look.bar_line)
 assert(not (bar[1] == 255 and bar[2] == 255 and bar[3] == 255), "the rose bar is not white")
 expect(true, bar, line, "colored bars, reader")
 expect(false, bar, line, "colored bars, Home")
+expectDivider(line, "search overlay: the colored bars divider")
 
 -- A new palette shows on the next paint, with no restart.
 Theme.set("palette", "teal")

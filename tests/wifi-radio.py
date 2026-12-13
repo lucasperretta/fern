@@ -30,6 +30,8 @@ SHELL_BIN = os.environ.get("TEST_SH", "/bin/sh")
 KOREADER = ".adds/koreader"
 FAULT = "/tmp/fern-wifi-radio-fault"
 OFF_FAILED = "/tmp/fern-wifi-off-failed"
+OFF_RECOVERED = "/tmp/fern-wifi-off-recovered"
+DEAF = "/tmp/fern-wifi-radio-deaf"
 RADIO_LOG_STATE = "/tmp/fern-wifi-radio-log"
 RADIO_LOG_TOOL = "/mnt/onboard/.adds/fern-tools/tools.sh"
 
@@ -75,6 +77,8 @@ class Device:
         self.net = tmp / "net"
         self.fault = tmp / "fault"
         self.off_failed = tmp / "off-failed"
+        self.off_recovered = tmp / "off-recovered"
+        self.deaf = tmp / "deaf"
         self.radio_log_state = tmp / "radio-log-state"
         self.tool = tmp / "tools.sh"
         self.log = tmp / "log"
@@ -104,7 +108,9 @@ class Device:
         assert helper_text.count(original) == 1, "wmt_write changed; update the fake"
         text = helper_text.replace(original, fake_write)
         text = (text.replace("/sys/class/net/", f"{self.net}/").replace(FAULT, str(self.fault))
-                .replace(OFF_FAILED, str(self.off_failed)).replace(RADIO_LOG_STATE, str(self.radio_log_state))
+                .replace(OFF_FAILED, str(self.off_failed)).replace(OFF_RECOVERED, str(self.off_recovered))
+                .replace(DEAF, str(self.deaf))
+                .replace(RADIO_LOG_STATE, str(self.radio_log_state))
                 .replace(RADIO_LOG_TOOL, str(self.tool)))
         # The radio log's watcher waits in real time: the fake sleep above is the radio's clock.
         assert text.count('(sleep "$3"; kill "$job")') == 1, "radio log watcher changed; update the fake"
@@ -144,12 +150,14 @@ class PowerHelperTest(CoreTree):
     """wmt-wifi-power.sh: bounded, checked writes and the fault marker."""
 
     def helper_run(self, tmp, mode, writes, appears_after_sleeps=None, alive=0, stale_fault=False,
-                   off_failed=False):
+                   off_failed=False, off_recovered=False):
         device = Device(tmp, writes, appears_after_sleeps, alive)
         if stale_fault:
             device.fault.write_text("")
         if off_failed:
             device.off_failed.write_text("")
+        if off_recovered:
+            device.off_recovered.write_text("")
         script = tmp / "wmt-wifi-power.sh"
         script.write_text(device.fake_helper(self.helper))
         done = device.run(script, mode)
@@ -213,9 +221,16 @@ class PowerHelperTest(CoreTree):
             self.assertTrue(device.off_failed.exists())
             self.assertFalse(device.fault.exists())
         with tempfile.TemporaryDirectory() as tmp:
-            done, device = self.helper_run(Path(tmp), "off", ["ok"], off_failed=True)
+            done, device = self.helper_run(Path(tmp), "off", ["ok"], off_failed=True, off_recovered=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertFalse(device.off_failed.exists())
+            self.assertFalse(device.off_recovered.exists())
+        # A new failed off supersedes the evidence of an earlier one.
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device = self.helper_run(Path(tmp), "off", ["eio", "eio"], off_recovered=True)
+            self.assertEqual(done.returncode, 2)
+            self.assertTrue(device.off_failed.exists())
+            self.assertFalse(device.off_recovered.exists())
 
     def test_power_on_after_failed_off_repeats_the_off(self):
         # The driver still counts Wi-Fi as on, so "1" alone would be a silent no-op.
@@ -225,6 +240,13 @@ class PowerHelperTest(CoreTree):
             self.assertEqual(device.events(), ["write 0", "write 1"])
             self.assertFalse(device.off_failed.exists())
             self.assertFalse(device.fault.exists())
+            # Kept until enable-wifi.sh knows whether wlan0 registered.
+            self.assertTrue(device.off_recovered.exists())
+        # Only this power-on's own repeated off counts: a leftover goes.
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device = self.helper_run(Path(tmp), "on", ["ok"], off_recovered=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertFalse(device.off_recovered.exists())
         with tempfile.TemporaryDirectory() as tmp:
             done, device = self.helper_run(Path(tmp), "on", ["eio", "ok"], off_failed=True)
             self.assertEqual(done.returncode, 3)
@@ -240,6 +262,36 @@ class PowerHelperTest(CoreTree):
             done, device = self.helper_run(Path(tmp), "unregistered", [], off_failed=True)
             self.assertEqual((done.returncode, device.events()), (3, []))
             self.assertTrue(device.fault.exists())
+        # The power-on that repeated a failed off: the same fault.
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device = self.helper_run(Path(tmp), "unregistered", [], off_recovered=True)
+            self.assertEqual((done.returncode, device.events()), (3, []))
+            self.assertTrue(device.fault.exists())
+            self.assertFalse(device.off_recovered.exists())
+
+    def test_registered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device = self.helper_run(Path(tmp), "registered", [], off_recovered=True)
+            self.assertEqual((done.returncode, device.events()), (0, []))
+            self.assertFalse(device.off_recovered.exists())
+            self.assertFalse(device.fault.exists())
+
+    def test_deaf(self):
+        # Fern's quiet connection found wlan0 registered but its scan never finished.
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device = self.helper_run(Path(tmp), "deaf", [])
+            self.assertEqual((done.returncode, device.events()), (3, []))
+            self.assertTrue(device.deaf.exists())
+            self.assertFalse(device.fault.exists())
+            self.assertIn("scan never finished; Wi-Fi needs a restart", done.stderr)
+        # A power cycle of the Wi-Fi function didn't clear it on the Kobo: "on" keeps it.
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Device(Path(tmp), ["ok"])
+            device.deaf.write_text("")
+            script = Path(tmp) / "wmt-wifi-power.sh"
+            script.write_text(device.fake_helper(self.helper))
+            self.assertEqual(device.run(script, "on").returncode, 0)
+            self.assertTrue(device.deaf.exists())
 
     def test_usage(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -353,6 +405,33 @@ class RadioLogAutoSaveTest(CoreTree):
             self.assertEqual(self.state_after(device), "failed")
             self.assertLess(time.monotonic() - started, 6)
 
+    def test_deaf_radio_saves_once(self):
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, elapsed = self.run_helper(tmp, "deaf", [])
+            self.assertEqual(done.returncode, 3)
+            self.assertLess(elapsed, 1)
+            self.assertEqual(self.state_after(device), "saved")
+            self.assertEqual(self.calls(tmp), ["radio-log"])
+            # Recorded already: nothing more.
+            done = device.run(tmp / "wmt-wifi-power.sh", "deaf")
+            self.assertEqual(done.returncode, 3)
+            time.sleep(0.5)
+            self.assertEqual(self.calls(tmp), ["radio-log"])
+
+    def test_deaf_radio_keeps_its_log_across_a_power_on(self):
+        # 11.5 Y5: a Wi-Fi On that powers the radio without connecting used to clear the log
+        # state but not the deaf marker, so the next wake saved a second log for one fault.
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            done, device, _ = self.run_helper(tmp, "deaf", ["ok"])
+            self.assertEqual(self.state_after(device), "saved")
+            done = device.run(tmp / "wmt-wifi-power.sh", "on")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertTrue(device.deaf.exists())
+            self.assertEqual(device.radio_log_state.read_text().strip(), "saved")
+            self.assertEqual(self.calls(tmp), ["radio-log"])
+
     def test_power_on_clears_the_state(self):
         with tempfile.TemporaryDirectory() as name:
             tmp = Path(name)
@@ -366,10 +445,12 @@ class RadioLogAutoSaveTest(CoreTree):
 class EnableScriptTest(CoreTree):
     """The patched enable-wifi.sh --monza-manual with the fake radio."""
 
-    def enable(self, tmp, writes, appears_after_sleeps=None, manual=True, off_failed=False):
+    def enable(self, tmp, writes, appears_after_sleeps=None, manual=True, off_failed=False, off_recovered=False):
         device = Device(tmp, writes, appears_after_sleeps)
         if off_failed:
             device.off_failed.write_text("")
+        if off_recovered:
+            device.off_recovered.write_text("")
         work = tmp / "koreader"
         work.mkdir()
         (work / "wmt-wifi-power.sh").write_text(device.fake_helper(self.helper))
@@ -427,6 +508,18 @@ class EnableScriptTest(CoreTree):
             self.assertNotIn("wpa_supplicant", device.events())
             self.assertEqual(device.events().count("usleep 250000"), 1 + 20)
             self.assertFalse(device.fault.exists())
+            self.assertFalse(device.off_recovered.exists())
+
+    def test_leftover_off_evidence_never_makes_a_fault(self):
+        # A bring-up stopped between its power-on and the interface check (a killed worker)
+        # can leave the evidence behind. A later ordinary failure stays ordinary: exit 1, no
+        # fault marker, so no restart notice and no automatic restart.
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device, _ = self.enable(Path(tmp), ["late"], off_recovered=True)
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn("did not come up", done.stderr)
+            self.assertFalse(device.fault.exists())
+            self.assertFalse(device.off_recovered.exists())
 
     def test_failed_off_before_enable(self):
         # The earlier exit's power-off failed twice; this bring-up repeats the off first.
@@ -436,12 +529,28 @@ class EnableScriptTest(CoreTree):
             self.assertEqual(writes, ["write 0", "write 1"])
             self.assertIn("wpa_supplicant", device.events(), done.stderr)
             self.assertFalse(device.off_failed.exists())
+            # wlan0 registered: nothing is left that a later failure could count.
+            self.assertFalse(device.off_recovered.exists())
+            self.assertFalse(device.fault.exists())
         # Still failing: a recorded fault, no supplicant.
         with tempfile.TemporaryDirectory() as tmp:
             done, device, _ = self.enable(Path(tmp), ["eio"], off_failed=True)
             self.assertEqual(done.returncode, 3)
             self.assertNotIn("wpa_supplicant", device.events())
             self.assertTrue(device.fault.exists())
+
+    def test_failed_off_then_interface_never_registers(self):
+        # docs/wifi-radio.md, Interface wait: the repeated "0" and the "1" both succeed, but
+        # wlan0 never registers. That is the same fault (exit 3, marker recorded).
+        with tempfile.TemporaryDirectory() as tmp:
+            done, device, _ = self.enable(Path(tmp), ["ok", "late"], off_failed=True)
+            writes = [event for event in device.events() if event.startswith("write ")]
+            self.assertEqual(writes, ["write 0", "write 1"])
+            self.assertIn("did not come up", done.stderr)
+            self.assertNotIn("wpa_supplicant", device.events())
+            self.assertTrue(device.fault.exists(), f"no fault marker (exit {done.returncode})")
+            self.assertEqual(done.returncode, 3, done.stderr)
+            self.assertFalse(device.off_failed.exists() or device.off_recovered.exists())
 
 
 class PatchedFilesTest(CoreTree):
@@ -451,6 +560,8 @@ class PatchedFilesTest(CoreTree):
         enable = (self.core / "enable-wifi.sh").read_text()
         self.assertIn('./wmt-wifi-power.sh on || exit $?', enable)
         self.assertIn("./wmt-wifi-power.sh unregistered\n        exit $?", enable)
+        self.assertIn("    fi\n    # Registered: an earlier failed power-off no longer matters.\n"
+                      "    ./wmt-wifi-power.sh registered\nelse", enable)
         self.assertIn('[ "${attempts}" -lt 20 ]', enable)
         disable = (self.core / "disable-wifi.sh").read_text()
         self.assertIn("./wmt-wifi-power.sh off", disable)
@@ -469,6 +580,9 @@ class PatchedFilesTest(CoreTree):
         self.assertEqual(names[radio + 1], "patches/koreader-v2026.07.1-wifi-auto-restart.patch")
         for earlier in ("monza-manual-wifi", "wifi-launch-trace", "quiet-wake"):
             self.assertLess(names.index(f"patches/koreader-v2026.07.1-{earlier}.patch"), radio)
+        # The bug fixes build on the radio log patch, the last of those.
+        fixes = names.index("patches/koreader-v2026.07.1-wifi-fixes.patch")
+        self.assertEqual(names[fixes - 1], "patches/koreader-v2026.07.1-radio-log-autosave.patch")
 
 
 class DashRerunTest(unittest.TestCase):
@@ -500,6 +614,21 @@ local has = {}
 for option in (options or ""):gmatch("[^,]+") do has[option] = true end
 local auto = scenario == "auto"
 local now = 0              -- seconds on the monotonic clock
+local kernel_slept = has.earliersleep and 120 or 0 -- seconds the kernel slept: the boot-time
+                           -- clock is now + this ("earliersleep": 120 s before this session's sleep)
+-- The clocks as stock time.lua reads them: one buffer for every read, and the read's result
+-- ignored, so a failed read returns the clock read before it (11.5 Y15). "clockfail": the
+-- monotonic read when the Kobo goes to sleep fails.
+local clock_buffer = 0
+local fail_monotonic = false
+local function read_clock(clock)
+    if clock == "monotonic" and fail_monotonic then
+        fail_monotonic = false
+        return nil
+    end
+    clock_buffer = clock == "boottime" and now + kernel_slept or now
+    return clock_buffer
+end
 local real_getenv = os.getenv
 os.getenv = function(name)
     if name == "FERN_HOME_LAUNCH" then return has.home and "1" or nil end
@@ -520,6 +649,7 @@ local C = ffi.C
 local out = {}
 local function note(s) out[#out + 1] = s end
 local fault = false        -- /tmp/fern-wifi-radio-fault, as wmt-wifi-power.sh writes it
+local deaf = false         -- /tmp/fern-wifi-radio-deaf (wmt-wifi-power.sh deaf)
 local wifi_on = false      -- wlan0 present
 local connected = false
 local worker_exit = 1      -- exit status of background workers (real forked children)
@@ -544,6 +674,11 @@ local real_open = io.open
 local paths = {}
 local state_path, state_reads = nil, 0
 local scheduled, later = {}, {}
+local input_hooks = {}     -- UIManager.event_hook's InputEvent: once per input batch
+local function page_turn()
+    note("page turn")
+    for _, f in ipairs(input_hooks) do f() end
+end
 io.open = function(path, mode)
     if mode == "wb" and paths[path] then note("write " .. paths[path]) end
     if path == state_path then
@@ -567,27 +702,52 @@ end
 local real_remove = os.remove
 os.remove = function(path)
     if path == "/tmp/fern-wifi-radio-fault" then fault = false; note("remove fault"); return true end
+    if path == "/tmp/fern-wifi-radio-deaf" then deaf = false; note("remove deaf"); return true end
     if path == "/tmp/fern-wifi-radio-log" then note("remove radio log state"); return true end
     return real_remove(path)
 end
 local function inert()
     return setmetatable({}, { __index = function(t, k) local f = function() end; rawset(t, k, f); return f end })
 end
+local zeromqs = {}        -- UIManager:insertZMQ's message queues
 local function drain(limit)
     for _ = 1, limit or 50 do
         local f = table.remove(scheduled, 1)
-        if not f then return end
+        if not f then
+            -- Nothing due: the loop runs its message queues, then polls input (stock handleInput).
+            if not zeromqs[1] then return end
+            for _, zeromq in ipairs({ unpack(zeromqs) }) do
+                for _ in zeromq.waitEvent, zeromq do end
+            end
+            f = table.remove(scheduled, 1)
+            if not f then return end
+        end
         f()
     end
 end
+local nm
 local UIManager = {
-    show = function(_, w) if w and w.text then note("show " .. tostring(w.text)) end end,
+    show = function(_, w)
+        if w and w.text then note("show " .. tostring(w.text)) end
+        if has.tapduring and w and w.text == "Wi-Fi isn’t responding. Restarting the Kobo…" then
+            -- The user taps the notice away and taps Wi-Fi On while the radio log is saved.
+            table.insert(scheduled, 1, function() note("tap"); nm:enableWifi(nil, true) end)
+        end
+        if has.usedduring and w and w.text == "Wi-Fi isn’t responding. Restarting the Kobo…" then
+            -- The reader turns a page while the radio log is saved.
+            table.insert(scheduled, 1, page_turn)
+        end
+    end,
     scheduleIn = function(_, s, f)
         -- Auto scenarios: a long timer (the radio log's fallback, connectFor's limit) runs
         -- only once the short work in flight has settled, as it would in real time.
         if auto and s >= 5 then later[#later + 1] = f else scheduled[#scheduled + 1] = f end
     end,
-    nextTick = function(_, f) end,
+    nextTick = function(_, f) scheduled[#scheduled + 1] = f end,
+    insertZMQ = function(_, zeromq) zeromqs[#zeromqs + 1] = zeromq; return zeromq end,
+    removeZMQ = function(_, zeromq)
+        for i = #zeromqs, 1, -1 do if zeromqs[i] == zeromq then table.remove(zeromqs, i) end end
+    end,
     unschedule = function(_, f)
         for _, list in ipairs{ scheduled, later } do
             for i = #list, 1, -1 do if list[i] == f then table.remove(list, i) end end
@@ -598,6 +758,10 @@ local UIManager = {
     close = function(_, w) if auto and w and w.text then note("close " .. tostring(w.text)) end end,
     forceRePaint = function() end, setDirty = function() end,
     flushSettings = function() note("flush settings") end,
+    event_hook = {
+        register = function(_, name, f) if name == "InputEvent" then input_hooks[#input_hooks + 1] = f end end,
+        unregister = function() end,
+    },
 }
 UIManager.reboot_action = function()
     note("reboot radio-log=" .. tostring(file_exists(work .. "/radio-log.calls")))
@@ -606,6 +770,7 @@ package.loaded["ui/uimanager"] = UIManager
 package.loaded["ui/event"] = { new = function(_, name) return { name = name } end }
 package.loaded["libs/libkoreader-lfs"] = { attributes = function(path, what)
     if path == "/tmp/fern-wifi-radio-fault" then return fault and "file" or nil end
+    if path == "/tmp/fern-wifi-radio-deaf" then return deaf and "file" or nil end
     if what == "modification" and path == state_path and file_exists(path) then
         -- A save left "running" by a caller killed half a minute ago, or a fresh one.
         return has["autosave-stale"] and os.time() - 30 or os.time()
@@ -628,7 +793,8 @@ if auto then
 else
     package.loaded["logger"] = inert()
 end
-package.loaded["ui/time"] = { monotonic = function() return now end, s = function(x) return x end }
+package.loaded["ui/time"] = { monotonic = function() return read_clock("monotonic") or clock_buffer end,
+    s = function(x) return x end, boottime_or_realtime = function() return read_clock("boottime") or clock_buffer end }
 package.loaded["gettext"] = function(s) return s end
 package.loaded["ffi/posix_h"] = true
 -- Workers exit at once with worker_exit; the radio log worker really runs its command.
@@ -655,9 +821,11 @@ local Device = {
     hasWifiRestore = function() return true end, hasWifiToggle = function() return true end,
     hasSeamlessWifiToggle = function() return true end, isKindle = function() return false end,
     hasWifiManager = function() return true end,
+    total_suspend_time = 0,  -- grows only while the kernel really sleeps (Kobo:_doSuspend)
 }
 -- The synchronous bring-up (enable-wifi.sh): "fault" records a radio fault like
--- wmt-wifi-power.sh exit 3; "nonetwork" fails without one (no known network).
+-- wmt-wifi-power.sh exit 3; "nonetwork" fails without one (no known network); "works"
+-- connects.
 local enable_result = "fault"
 Device.initNetworkManager = function(_, nm)
     nm.isWifiOn = function() return wifi_on end
@@ -667,10 +835,15 @@ Device.initNetworkManager = function(_, nm)
     nm.turnOffWifi = function(_, cb) note("turnOff"); wifi_on, connected = false, false; if cb then cb() end end
     nm.turnOnWifi = function()
         note("enable attempt")
+        if enable_result == "works" then wifi_on, connected = true, true; return true end
         if enable_result == "fault" then fault = true end
         return false
     end
     local QuietWifi = dofile(core .. "/frontend/ui/network/koboquietwifi.lua")
+    -- Its own clock reads (11.5 Y15): the same clocks, nil when the read fails.
+    QuietWifi.readClock = function(clock)
+        return read_clock(clock == "CLOCK_BOOTTIME" and "boottime" or "monotonic")
+    end
     if auto then
         local missing = work .. "/missing/"
         QuietWifi.restart_guard_path = (has["guard-fail"] and missing or work .. "/") .. "guard"
@@ -696,8 +869,16 @@ Device.initNetworkManager = function(_, nm)
                 note("stuck worker")      -- a worker that is never reaped: its job never ends
                 return true
             end
-            run_next_worker = kind == "radiolog"
+            run_next_worker = kind == "radiolog" or (kind == "connection" and has.checkprobe)
             return start(self, kind, ...)
+        end
+        if has.checkprobe then
+            -- The connection worker records whether it may run the scan check.
+            QuietWifi.connect = function(_, check_radio)
+                local f = real_open(work .. "/connect.calls", "ab")
+                f:write(tostring(check_radio), "\n")
+                f:close()
+            end
         end
     end
     nm.quietWifi = QuietWifi.new(nm, function()
@@ -705,6 +886,15 @@ Device.initNetworkManager = function(_, nm)
     end)
 end
 package.loaded["device"] = Device
+
+-- NetworkListener (the Toggle Wi-Fi action) on top of the harness's manager.
+local function listener()
+    settings.auto_standby_timeout_seconds = -1
+    package.loaded["ui/network/manager"] = nm
+    package.loaded["ui/widget/eventlistener"] = { extend = function(_, o) return o end }
+    package.loaded["ui/font"] = inert()
+    return dofile(core .. "/frontend/ui/network/networklistener.lua")
+end
 
 local function save()
     local f = assert(io.open(settings_out, "w"))
@@ -737,7 +927,6 @@ local function settle()
     error("still scheduled: " .. #scheduled)
 end
 
-local nm
 if scenario == "startup-fault" then
     fault = true
     nm = dofile(core .. "/frontend/ui/network/manager.lua")
@@ -829,14 +1018,49 @@ elseif auto then
     if has.spent then assert(io.open(work .. "/spent", "w")):close() end
     if has.narration or has.paused then narrate(has.paused == true) end
     if has.known then fault = true end
+    if has.deafknown then deaf = true end
     if has.connected then wifi_on, connected = true, true end
     if has.works then worker_exit = 0 end
     nm = dofile(core .. "/frontend/ui/network/manager.lua")
     note("opened")
+    -- In the 3 s before the restart runs: sleep and wake (NetworkListener:onSuspend with
+    -- Wi-Fi off, then onResume), the user's Off, or the user's Wi-Fi On.
+    if has.sleepdelay then
+        nm.quietWifi.suspended = true; nm.quietWifi:cancel(); note("slept")
+        settle()
+        nm.quietWifi.suspended = false; note("woke"); nm.quietWifi:restore()
+    end
+    if has.offduring then
+        note("off"); nm:disableWifi(nil, true)
+    end
+    if has.tapdelay then
+        note("restarting " .. tostring(nm.quietWifi.restarting))
+        if has.recovered then
+            -- The interface came back before the restart runs; the next bring-up connects.
+            wifi_on, enable_result = true, "works"; note("radio answered")
+        end
+        note("tap"); nm:enableWifi(nil, true)
+    end
     if has.late then now = 31 end
     if has.discover then
         fault = true                  -- what the startup bring-up's wmt-wifi-power.sh recorded
         reap()
+        if has.toggleduring or has.menuduring then
+            -- The user's Toggle Wi-Fi, or the menu's Wi-Fi switch, while the failed bring-up
+            -- powers the radio off and the restart waits for it.
+            for _ = 1, 50 do
+                if nm.quietWifi.cleanup and nm.quietWifi.restarting then break end
+                drain(1)
+            end
+            note("restarting " .. tostring(nm.quietWifi.restarting) .. " cleanup "
+                .. tostring(nm.quietWifi.cleanup ~= nil))
+            note("toggle")
+            if has.toggleduring then
+                listener():onToggleWifi()
+            else
+                nm:getWifiToggleMenuTable().callback({ updateItems = function() end })
+            end
+        end
     elseif has.works then
         wifi_on, connected = true, true
         reap()
@@ -845,15 +1069,57 @@ elseif auto then
     -- Would a startup fault restart now? (Shows that only the path decides below.)
     local quiet = nm.quietWifi
     note("blocker " .. (quiet.restartBlocker and tostring((quiet:restartBlocker())) or "unavailable"))
-    fault = fault or has.wake or has.connectfor
+    fault = fault or (has.wake and not has.deaf) or has.connectfor
     if has.wake then
-        nm.quietWifi:restore()        -- the wake restore (NetworkListener:onResume)
+        -- The wake restore: NetworkListener:onSuspend, a real sleep (or, on the cable, Fern
+        -- skipping the suspend: the kernel's sleep time doesn't grow), then onResume with
+        -- Wi-Fi on before the sleep.
+        local network_listener = listener()
+        fail_monotonic = has.clockfail == true
+        network_listener:onSuspend()
+        fail_monotonic = false
+        if has.refused then
+            -- The kernel refused the suspend after 1.2 s: stock still adds the time the write
+            -- took to Device.total_suspend_time, but nothing slept (11.5 Y11).
+            Device.total_suspend_time = Device.total_suspend_time + 1.2
+            now = now + 1.2
+        elseif not has.cable then
+            Device.total_suspend_time = Device.total_suspend_time + 120
+            kernel_slept = kernel_slept + 120
+        end
+        nm.wifi_was_on = true
+        note("woke")
+        network_listener:onResume()
+        if has.wakeresume or has.wakeresumed or has.wakepaused then
+            -- The audiobook's own onResume (11.5 Y7): narration playing at the sleep waits for
+            -- the headset to reconnect (its wake request), or resumes without Bluetooth;
+            -- narration paused at the sleep doesn't resume.
+            package.loaded["apps/reader/readerui"] = { instance = { audiobook = {
+                _bt_wake_request = has.wakeresume and {} or nil, _paused_by_suspend = true,
+                _suspend_was_playing = has.wakeresumed or nil } } }
+        end
+        if has.deaf then
+            -- The wake's bring-up (2026-12-11): wlan0 registered, but its scan never finished
+            -- (wmt-wifi-power.sh deaf, inside the worker).
+            wifi_on, deaf = true, true
+            reap()
+        end
+        if has.wakelate then now = now + 31 end
+        if has.used then
+            -- The reader turns a page before the restart runs (12 s after the wake, 11.5 Y1).
+            page_turn()
+        end
         settle()
     elseif has.tap then
         nm:enableWifi(nil, true)      -- a Wi-Fi tap
         settle()
     elseif has.connectfor then
         nm.quietWifi:connectFor(10, function(ok, why) note("connectFor " .. tostring(ok) .. " " .. tostring(why)) end)
+        settle()
+    elseif has.pluginsync then
+        -- A plugin's own network request with Wi-Fi off, as KOSync's sync at a wake with
+        -- "turn on" as the network action (willRerunWhenOnline, 11.5 Y9).
+        nm:willRerunWhenOnline(function() note("plugin sync") end)
         settle()
     elseif has["connectfor-discover"] then
         -- Background work whose own bring-up finds the wedge.
@@ -862,11 +1128,23 @@ elseif auto then
         reap()
         settle()
     end
+    if has.toggleduring or has.menuduring then note("user off " .. tostring(settings.fern_wifi_user_off)) end
+    if has.recovered then note("connected " .. tostring(connected)) end
+    if has.checkprobe then
+        local f = real_open(work .. "/connect.calls", "rb")
+        note("connect check=" .. (f and f:read("*a"):gsub("\n", " ") or "none"))
+        if f then f:close() end
+    end
     local calls = io.open(work .. "/radio-log.calls", "rb")
     note(("files guard=%s flag=%s spent=%s radio-log=%s"):format(tostring(file_exists(work .. "/guard")),
         tostring(file_exists(work .. "/open-fern-once")), tostring(file_exists(work .. "/spent")),
         calls and calls:read("*l") or "none"))
     if calls then calls:close() end
+elseif scenario == "deaf-with-interface" then
+    deaf = true
+    wifi_on = true
+    nm = dofile(core .. "/frontend/ui/network/manager.lua")
+    note("fault " .. tostring(nm.quietWifi:radioFault()))
 elseif scenario == "clear-on-interface" then
     fault = true
     wifi_on = true
@@ -1026,18 +1304,193 @@ class AutoRestartTest(LuaHarness):
         # The failed bring-up's own power-off finishes before the restart starts.
         self.assertLess(rows.index("event NetworkDisconnected"), rows.index("flush settings"))
 
-    # In the next three, a fault found by the startup restore would restart ("blocker nil"):
-    # only the path keeps these from restarting.
-    def test_wake_shows_message(self):
-        rows = self.auto("home,wifioff,wake")
-        self.assertIn("blocker nil", rows)
+    def test_wake_with_radio_fault_restarts(self):
+        # A fault the wake's restore finds restarts the Kobo too: the 30 s count from the
+        # wake (here long after Fern opened), and Fern needn't have been opened from Home.
+        for options in ("home,wifioff,wake", "home,wifioff,late,wake", "wifioff,wake"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertInOrder(rows, ["woke", "show " + RESTARTING])
+                self.assertIn("log Kobo Wi-Fi: the radio is not responding after the wake; restarting the Kobo", rows)
+                self.assertRestarted(rows)
+
+    def test_deaf_radio_after_a_real_sleep_restarts(self):
+        # 2026-12-11: after a real sleep wlan0 registered but its scans never finished, so
+        # nothing joined. The wake's restore said only "background connection did not
+        # complete", powered the radio off, and nothing restarted the Kobo.
+        rows = self.auto("home,wifioff,late,wake,deaf")
+        self.assertInOrder(rows, ["woke", "worker", "log Kobo Wi-Fi: background connection did not complete",
+                                  "log Kobo Wi-Fi: the radio is not responding after the wake; restarting the Kobo"])
+        self.assertRestarted(rows)
+        # Still deaf after that restart: the message, no second restart.
+        rows = self.auto("wifioff,wake,deaf,guard")
+        self.assertMessageOnly(rows, "files guard=false flag=false spent=true radio-log=none")
+        # Later than 30 s after the wake, or narration playing: the message instead.
+        rows = self.auto("home,wifioff,wake,deaf,wakelate")
+        self.assertIn("log Kobo Wi-Fi: no automatic restart: more than 30 s since the wake", rows)
         self.assertMessageOnly(rows)
+        rows = self.auto("home,wifioff,wake,deaf,narration")
+        self.assertIn("log Kobo Wi-Fi: no automatic restart: narration is playing", rows)
+        self.assertMessageOnly(rows)
+
+    def test_no_wake_restart_while_narration_resumes(self):
+        # 11.5 Y7: narration playing at the sleep resumes only once the headset reconnects
+        # (the audiobook's wake request, about 15 s): the restart used to cut it.
+        for options in ("home,wifioff,wake,wakeresume", "home,wifioff,late,wake,deaf,wakeresume",
+                        "home,wifioff,wake,wakeresumed"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertIn("log Kobo Wi-Fi: no automatic restart: narration is playing", rows)
+                self.assertMessageOnly(rows)
+        # Narration paused at the sleep doesn't resume: it doesn't hold the restart.
+        self.assertRestarted(self.auto("home,wifioff,wake,wakepaused"))
+
+    def test_no_wake_restart_once_the_kobo_was_used(self):
+        # 11.5 Y1: a page turn after the wake, before the restart runs, used to reboot the
+        # Kobo mid-page. Now the message only, and the fault stays for the next opening.
+        for options in ("home,wifioff,wake,used", "home,wifioff,late,wake,deaf,used"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertInOrder(rows, ["woke", "page turn",
+                                          "log Kobo Wi-Fi: no automatic restart: the Kobo was used since the wake"])
+                self.assertMessageOnly(rows)
+        # A page turn while the radio log is saved (the notice tapped away): no reboot either.
+        rows = self.auto("home,wifioff,wake,usedduring")
+        self.assertInOrder(rows, ["show " + RESTARTING, "page turn",
+                                  "log Kobo Wi-Fi: no automatic restart: the Kobo was used since the wake",
+                                  "close " + RESTARTING, NOTICE])
+        self.assertFalse(any(row.startswith("reboot") for row in rows), rows)
+        self.assertEqual(rows[-1], "files guard=false flag=false spent=false radio-log=radio-log")
+
+    def test_input_while_the_notice_shows_stops_the_restart(self):
+        # 11.5 Y6: with the radio log already saved, the notice, the last check and the reboot
+        # ran in one UI callback, so a page turn queued while the notice showed came after the
+        # reboot. Now the last check comes a second later, after that input.
+        for options in ("home,wifioff,wake,usedduring,autosaved", "home,wifioff,late,wake,deaf,usedduring,autosaved"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertInOrder(rows, ["show " + RESTARTING, "page turn",
+                                          "log Kobo Wi-Fi: no automatic restart: the Kobo was used since the wake",
+                                          "close " + RESTARTING, NOTICE])
+                self.assertFalse(any(row.startswith("reboot") for row in rows), rows)
+                self.assertNotIn("write guard", rows)
+        # Without input the December 11 case still restarts, the saved log serving.
+        rows = self.auto("home,wifioff,late,wake,deaf,autosaved")
+        self.assertInOrder(rows, ["show " + RESTARTING,
+                                  "log Kobo Wi-Fi: the radio log of this fault was saved when it was recorded",
+                                  "write guard", "write flag", "sync", "reboot radio-log=false"])
+        self.assertNotIn(NOTICE, rows)
+        self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=none")
+
+    def test_wake_restart_needs_a_real_sleep(self):
+        # 11.5 Y3: on the cable Fern skips the suspend, so nothing slept: no wake restart.
+        for options in ("home,wifioff,wake,cable", "home,wifioff,late,wake,deaf,cable"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertNotIn("log Kobo Wi-Fi: the radio is not responding after the wake; restarting the Kobo",
+                                 rows)
+                self.assertMessageOnly(rows)
+        # 11.5 Y11: a suspend the kernel refused after 1.2 s isn't a sleep either.
+        for options in ("home,wifioff,wake,refused", "home,wifioff,late,wake,deaf,refused"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertNotIn("log Kobo Wi-Fi: the radio is not responding after the wake; restarting the Kobo",
+                                 rows)
+                self.assertMessageOnly(rows)
+        # 11.5 Y15: nor is a refused suspend after an earlier real sleep whose clock read failed
+        # when the Kobo went to sleep (the stock reads share one buffer and ignore the result,
+        # so the earlier 120 s counted again). Unknown counts as no sleep.
+        for options in ("home,wifioff,wake,refused,earliersleep,clockfail",
+                        "home,wifioff,late,wake,deaf,refused,earliersleep,clockfail"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertNotIn("log Kobo Wi-Fi: the radio is not responding after the wake; restarting the Kobo",
+                                 rows)
+                self.assertMessageOnly(rows)
+        # An earlier sleep alone changes nothing: a real sleep still counts.
+        self.assertRestarted(self.auto("home,wifioff,late,wake,deaf,earliersleep"))
+
+    def test_scan_check_only_for_the_users_wifi(self):
+        # 11.5 Y3: background work (a sync at lock, the user's Wi-Fi Off) never records a
+        # radio that doesn't hear; the restores of the user's Wi-Fi do.
+        rows = self.auto("home,wifioff,connectfor-discover,checkprobe")
+        self.assertIn("connect check=false ", rows)
+        rows = self.auto("home,checkprobe")
+        self.assertIn("connect check=true ", rows)
+        # 11.5 Y9: nor a plugin's own network request (KOSync's sync at a wake) with Wi-Fi off;
+        # the wake's restore of Wi-Fi that was on does.
+        rows = self.auto("home,wifioff,pluginsync,checkprobe")
+        self.assertIn("connect check=false ", rows)
+        rows = self.auto("home,wifioff,late,wake,deaf,checkprobe")
+        self.assertIn("connect check=true ", rows)
+
+    def test_deaf_radio_cleared_only_by_a_connection(self):
+        # wlan0 being there doesn't clear it (unlike the power fault); a connection does.
+        self.assertEqual(self.run_lua("deaf-with-interface")[-1], "fault true")
+        rows = self.auto("home,deafknown,connected")
+        self.assertIn("remove deaf", rows)
+
+    # In the next two, a fault found by the startup restore would restart ("blocker nil"):
+    # only the path keeps these from restarting.
 
     def test_wifi_tap_shows_message(self):
         rows = self.auto("home,wifioff,tap")
         self.assertIn("blocker nil", rows)
         self.assertIn("enable attempt", rows)
         self.assertMessageOnly(rows)
+
+    def test_wifi_tap_while_restart_pending_restarts(self):
+        # The tap used to cancel the pending restart with nothing shown (break attempt A):
+        # in the 3 s before it runs, and while it saves the radio log.
+        rows = self.auto("home,known,tapdelay")
+        self.assertInOrder(rows, ["restarting true", "tap",
+                                  "log NetworkMgr:enableWifi: the automatic restart is pending; leaving Wi-Fi to it"])
+        self.assertNotIn("enable attempt", rows)
+        self.assertRestarted(rows)
+        rows = self.auto("home,known,autosaving,tapduring")
+        self.assertInOrder(rows, ["show " + RESTARTING, "tap",
+                                  "log NetworkMgr:enableWifi: the automatic restart is pending; leaving Wi-Fi to it",
+                                  "write guard", "write flag", "sync", "reboot radio-log=false"])
+        self.assertNotIn("enable attempt", rows)
+        self.assertNotIn("close " + RESTARTING, rows)
+        self.assertEqual(sum(row.startswith("reboot") for row in rows), 1, rows)
+        self.assertEqual(rows[-1], "files guard=true flag=true spent=false radio-log=none")
+
+    def test_wifi_tap_after_radio_answered_connects(self):
+        # The interface came back before the pending restart ran: the tap used to be held
+        # back, and the restart then found the radio answering, so nothing connected (11.5 W1).
+        rows = self.auto("home,known,tapdelay,recovered")
+        self.assertInOrder(rows, ["restarting true", "radio answered", "tap",
+                                  "log NetworkMgr:enableWifi: the radio answered; cancelling the automatic restart",
+                                  "enable attempt", "connected true"])
+        self.assertNotIn("log NetworkMgr:enableWifi: the automatic restart is pending; leaving Wi-Fi to it", rows)
+        self.assertFalse(any(row.startswith("reboot") for row in rows), rows)
+        self.assertNotIn("show " + RESTARTING, rows)
+        self.assertNotIn(NOTICE, rows)
+        self.assertEqual(rows[-1], "files guard=false flag=false spent=false radio-log=none")
+
+    def test_toggle_during_startup_power_off_keeps_restart(self):
+        # Toggle Wi-Fi, or the menu's Wi-Fi switch, while the failed startup bring-up powers
+        # the radio off: it used to take the Off branch, save the user's Off and drop the
+        # restart with nothing shown (11.5 W2).
+        for options in ("home,discover,toggleduring", "home,discover,menuduring"):
+            with self.subTest(options):
+                rows = self.auto(options)
+                self.assertInOrder(rows, ["restarting true cleanup true", "toggle",
+                                          "log NetworkMgr:enableWifi: the automatic restart is pending; leaving Wi-Fi to it"])
+                self.assertNotIn("show Wi-Fi off.", rows)
+                self.assertIn("user off nil", rows)
+                self.assertRestarted(rows)
+
+    def test_sleep_or_off_before_restart_drops_it(self):
+        # Sleep in the 3 s before the restart: none, and one message after the wake.
+        rows = self.auto("home,known,sleepdelay")
+        self.assertInOrder(rows, ["slept", "woke", NOTICE])
+        self.assertMessageOnly(rows)
+        # The user's Off: no restart and no message.
+        rows = self.auto("home,known,offduring")
+        self.assertFalse(any(row.startswith(("reboot", "show ")) for row in rows), rows)
+        self.assertEqual(rows[-1], "files guard=false flag=false spent=false radio-log=none")
 
     def test_background_work_stays_silent(self):
         for options in ("home,wifioff,connectfor", "home,wifioff,connectfor-discover"):

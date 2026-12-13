@@ -36,6 +36,9 @@ local KEY_FASTFORWARD  = 208
 local KEY_PAUSE        = 119
 local KEY_PLAY         = 207
 local KEY_REWIND       = 168
+-- Headsets without absolute volume send their volume buttons as keys.
+local KEY_VOLUMEDOWN   = 114
+local KEY_VOLUMEUP     = 115
 
 -- Event map: media key codes → our internal event names
 BtMediaControl.MEDIA_KEY_MAP = {
@@ -49,6 +52,8 @@ BtMediaControl.MEDIA_KEY_MAP = {
     [KEY_PREVIOUSSONG] = "MediaPrev",
     [KEY_FASTFORWARD]  = "MediaFastForward",
     [KEY_REWIND]       = "MediaRewind",
+    [KEY_VOLUMEUP]     = "MediaVolumeUp",
+    [KEY_VOLUMEDOWN]   = "MediaVolumeDown",
 }
 
 -- D-Bus constants
@@ -84,14 +89,20 @@ Tries evdev first, falls back to D-Bus polling.
 --]]
 function BtMediaControl.start(plugin)
     BtMediaControl._plugin = plugin
+    -- The instance whose handlers dispatch to this plugin: BtUI re-attaches
+    -- through it when the headphones reconnect.
+    if type(plugin) == "table" then plugin._bt_media_control = BtMediaControl end
+    -- BtUI runs D-Bus queries in the background (kept after stop() for the
+    -- final "stopped" status).
+    if type(plugin) == "table" and plugin.bt_ui then BtMediaControl._bt_ui = plugin.bt_ui end
 
     -- Android (Boox): AVRCP arrives via MediaSession, not BlueZ evdev.
     if Device.isAndroid and Device:isAndroid() then
         return BtMediaControl._startAndroidMediaSession(plugin)
     end
 
-    -- Try evdev approach first
-    local found = BtMediaControl._tryEvdevApproach()
+    -- Try evdev approach first: the node of the device playing, when known.
+    local found = BtMediaControl._tryEvdevApproach(BtMediaControl._activeAddress(plugin))
     if found then
         logger.warn("BtMediaControl: AVRCP evdev device found and opened")
         return true
@@ -121,6 +132,7 @@ function BtMediaControl.start(plugin)
                 BtMediaControl._avrcp_evdev_path)
         end
         BtMediaControl._avrcp_evdev_path = nil
+        BtMediaControl._avrcp_identity = nil
         BtMediaControl._evdev_active = false
         BtMediaControl._evdev_opened_by_us = false
         -- The next headset gets a fresh status push instead of being
@@ -192,6 +204,20 @@ function BtMediaControl.stop()
 end
 
 -- ── evdev approach ───────────────────────────────────────────────────
+
+--- The Bluetooth address of the output narration plays on (or last played
+--- on, after a loss released the stream), or nil.
+function BtMediaControl._activeAddress(plugin)
+    if type(plugin) ~= "table" then return nil end
+    local ms = plugin.media_sync
+    local engine = ms and ms.media_engine
+    if engine and engine.activeBluetoothAddress then
+        local ok, address = pcall(engine.activeBluetoothAddress, engine)
+        if ok and address then return address end
+    end
+    local w = plugin._output_watch
+    return w and w.address or nil
+end
 
 --[[--
 Scan /sys/class/input/ for an AVRCP virtual input device.
@@ -318,39 +344,54 @@ end
 
 --[[--
 Try to open the AVRCP evdev device and merge media keys into the event map.
+@param address string|nil  the Bluetooth device whose buttons to listen to
+@param strict boolean      only that device's node (see _findNode)
 @return boolean  true if an AVRCP device was found and opened
 --]]
-function BtMediaControl._tryEvdevApproach()
-    local dev_path, dev_name = BtMediaControl._findAvrcpEvdevDevice()
+function BtMediaControl._tryEvdevApproach(address, strict)
+    local dev_path, dev_name, identity = BtMediaControl._findNode(address, strict)
     if not dev_path then
         return false
     end
-
-    -- Check if the device is already opened by KOReader's input system
-    if Device.input and Device.input.opened_devices
-            and Device.input.opened_devices[dev_path] then
-        logger.warn("BtMediaControl: AVRCP device already opened:", dev_path)
-        -- Just ensure our keys are in the event map
-        BtMediaControl._mergeMediaKeyMap()
-        -- A node we opened earlier stays ours: a later start must not hand it
-        -- to KOReader, or it is never closed and its dead fd blocks the node
-        -- the next connection creates at the same path.
-        local ours = BtMediaControl._evdev_opened_by_us
-            and BtMediaControl._avrcp_evdev_path == dev_path
-        BtMediaControl._avrcp_evdev_path = dev_path
+    local input = Device.input
+    local opened = input and input.opened_devices
+    local held = BtMediaControl._avrcp_evdev_path
+    -- The node held, still listed open, and the same input device: keep it.
+    -- An identity unknown on one side only is never taken for the same; with
+    -- the input list unreadable on both (never on a Kobo) nothing tells them
+    -- apart, so the node stays.
+    if held == dev_path and identity == BtMediaControl._avrcp_identity
+            and opened and opened[dev_path] then
         BtMediaControl._evdev_active = true
-        BtMediaControl._evdev_opened_by_us = ours and true or false
+        return true
+    end
+    if held and not BtMediaControl._dropStaleNode(dev_path, identity) then
+        -- It could not be closed and is still alive: keep listening to it.
+        BtMediaControl._evdev_active = true
+        return true
+    end
+
+    -- Already opened by KOReader's own input system: its fd, never closed by us.
+    if opened and opened[dev_path] then
+        logger.warn("BtMediaControl: AVRCP device already opened:", dev_path)
+        BtMediaControl._mergeMediaKeyMap()
+        BtMediaControl._avrcp_evdev_path = dev_path
+        BtMediaControl._avrcp_identity = identity
+        BtMediaControl._evdev_active = true
+        BtMediaControl._evdev_opened_by_us = false
         return true
     end
 
     -- Open the evdev device
-    if Device.input and Device.input.open then
-        local ok, fd = pcall(Device.input.open, Device.input, dev_path)
+    if input and input.open then
+        local ok, fd = pcall(input.open, input, dev_path)
         if ok and fd then
-            logger.warn("BtMediaControl: Opened AVRCP evdev:", dev_path, "fd:", fd)
+            logger.warn("BtMediaControl: Opened AVRCP evdev:", dev_path, "fd:", fd, identity)
             BtMediaControl._avrcp_evdev_path = dev_path
+            BtMediaControl._avrcp_identity = identity
             BtMediaControl._evdev_active = true
             BtMediaControl._evdev_opened_by_us = true
+            if address and dev_name then BtMediaControl._node_names[address] = dev_name end
             BtMediaControl._mergeMediaKeyMap()
             return true
         else
@@ -359,6 +400,194 @@ function BtMediaControl._tryEvdevApproach()
     end
 
     return false
+end
+
+-- Read without a child process (the watch checks it every few seconds).
+BtMediaControl.INPUT_DEVICES = "/proc/bus/input/devices"
+-- The AVRCP node name seen for each device address ("Speaker (AVRCP)").
+BtMediaControl._node_names = {}
+
+--- The kernel's input devices: { name, uniq, id ("input5"), path
+--- ("/dev/input/event4") }, or nil when the list cannot be read.
+function BtMediaControl._listInputNodes()
+    local f = io.open(BtMediaControl.INPUT_DEVICES, "rb")
+    if not f then return nil end
+    local text = f:read("*a")
+    f:close()
+    if not text then return nil end
+    local nodes, cur = {}, {}
+    for line in (text .. "\n\n"):gmatch("([^\n]*)\n") do
+        if line == "" then
+            if cur.name then nodes[#nodes + 1] = cur end
+            cur = {}
+        else
+            cur.name = line:match('^N: Name="(.*)"%s*$') or cur.name
+            cur.uniq = line:match("^U: Uniq=(%S*)") or cur.uniq
+            cur.id = line:match("^S: Sysfs=.-/(input%d+)%s*$") or cur.id
+            local handlers = line:match("^H: Handlers=(.*)")
+            local ev = handlers and handlers:match("(event%d+)")
+            if ev then cur.path = "/dev/input/" .. ev end
+        end
+    end
+    return nodes
+end
+
+--- The kernel's input device behind an evdev node ("input5"); false when no
+--- node is at that path; nil when unknown. A headset that reconnects gets a
+--- new one, often at the same /dev/input path.
+function BtMediaControl._nodeIdentity(dev_path)
+    local nodes = BtMediaControl._listInputNodes()
+    if not nodes then return nil end
+    for _, n in ipairs(nodes) do
+        if n.path == dev_path then return n.id end
+    end
+    return false
+end
+
+--[[--
+The AVRCP node of the device at `address`: path, name, identity. It is the
+node whose Uniq is the address, or whose name is the one seen for this
+device before (or its saved name + " (AVRCP)"); a device never seen takes
+the only device-specific node there is. Another headset's node is never
+taken for it. Without `strict`, falls back to the first AVRCP node found.
+--]]
+function BtMediaControl._findNode(address, strict)
+    local nodes = address and BtMediaControl._listInputNodes()
+    if nodes then
+        local want = address:lower()
+        local learned = BtMediaControl._node_names[address]
+        local saved
+        local plugin = BtMediaControl._plugin
+        if plugin and plugin.getSetting and plugin:getSetting("bt_device_addr") == address then
+            local name = plugin:getSetting("bt_device_name")
+            if type(name) == "string" and name ~= "" then saved = name .. " (AVRCP)" end
+        end
+        local specific = {}
+        for _, n in ipairs(nodes) do
+            if n.path and n.name and n.name ~= "AVRCP" and n.name:lower():find("avrcp", 1, true) then
+                if (n.uniq and n.uniq:lower() == want) or n.name == learned or n.name == saved then
+                    return n.path, n.name, n.id
+                end
+                specific[#specific + 1] = n
+            end
+        end
+        if not learned and #specific == 1 then
+            return specific[1].path, specific[1].name, specific[1].id
+        end
+    end
+    if strict then return nil end
+    local path, name = BtMediaControl._findAvrcpEvdevDevice()
+    if not path then return nil end
+    return path, name, BtMediaControl._nodeIdentity(path) or nil
+end
+
+--[[--
+Forget the node we hold: the headset's node is now another one (a new input
+device at the same path after the headset went away and came back, or a
+different path), or its identity is unknown. When the node went away,
+KOReader's input loop logged "No such device" and dropped the fd, but its
+table still lists the path as open, so the next start took the dead fd for an
+open node and the buttons stayed silent until Fern restarted. Returns false
+when the held node could not be closed and is still alive (it is kept).
+--]]
+function BtMediaControl._dropStaleNode(dev_path, identity)
+    local held = BtMediaControl._avrcp_evdev_path
+    if not held then return true end
+    local known = BtMediaControl._avrcp_identity
+    local input = Device.input
+    local opened = input and input.opened_devices
+    -- Its node is gone, or another input device now has its path: the fd is dead.
+    local now = BtMediaControl._nodeIdentity(held)
+    local dead = now == false or (now ~= nil and known ~= nil and now ~= known)
+    if opened and opened[held] and (BtMediaControl._evdev_opened_by_us or dead) then
+        if input.close then pcall(input.close, input, held) end
+        if opened[held] then
+            if not dead then
+                logger.warn("BtMediaControl: could not close the AVRCP node, keeping it:", held)
+                return false
+            end
+            opened[held] = nil
+        end
+    end
+    logger.warn("BtMediaControl: AVRCP node changed:", held, known, "->", dev_path, identity)
+    BtMediaControl._avrcp_evdev_path = nil
+    BtMediaControl._avrcp_identity = nil
+    BtMediaControl._evdev_active = false
+    BtMediaControl._evdev_opened_by_us = false
+    BtMediaControl._last_sent_status = nil
+    return true
+end
+
+--[[--
+The active headphones connected again: open their own new button node (by
+their address). It can appear a moment after the link, so a missing node is
+retried a few times. Idempotent: the node already held stays, the key map is
+installed once, and a newer call replaces an older one's retries. Only for the
+plugin media control runs for; retries stop at a release, a stop, a sleep or a
+book close.
+--]]
+BtMediaControl.REATTACH_TRIES = 6
+BtMediaControl.REATTACH_DELAY_S = 2
+function BtMediaControl._cancelReattach()
+    local fn = BtMediaControl._reattach_fn
+    BtMediaControl._reattach_token, BtMediaControl._reattach_fn = nil, nil
+    if fn then UIManager:unschedule(fn) end
+end
+
+function BtMediaControl.reattach(plugin, address)
+    if not plugin or plugin ~= BtMediaControl._plugin then return false end
+    if Device.isAndroid and Device:isAndroid() then return false end
+    BtMediaControl._cancelReattach()
+    local token = {}
+    BtMediaControl._reattach_token = token
+    local tries = 0
+    local function try()
+        if BtMediaControl._reattach_token ~= token then return end
+        if BtMediaControl._plugin ~= plugin or plugin._bt_suspended or plugin._bt_closed then
+            BtMediaControl._cancelReattach()
+            return
+        end
+        tries = tries + 1
+        local ok, found = pcall(BtMediaControl._tryEvdevApproach, address, address ~= nil)
+        if ok and found then
+            BtMediaControl._reattach_token, BtMediaControl._reattach_fn = nil, nil
+            logger.warn("BtMediaControl: buttons re-attached:", BtMediaControl._avrcp_evdev_path)
+            return
+        end
+        if tries < BtMediaControl.REATTACH_TRIES then
+            UIManager:scheduleIn(BtMediaControl.REATTACH_DELAY_S, try)
+        else
+            BtMediaControl._reattach_token, BtMediaControl._reattach_fn = nil, nil
+            logger.warn("BtMediaControl: no button node after the reconnect")
+        end
+    end
+    BtMediaControl._reattach_fn = try
+    try()
+    return true
+end
+
+--[[--
+The watch's check, every few seconds while read-along is on: when the node of
+the device at `address` is not the one held (a new input device, another
+path, or nothing held), open it. Catches a power cycle between two checks and
+a reconnect long after the loss was seen, or never seen. Reads one /proc file.
+--]]
+function BtMediaControl.checkNode(plugin, address)
+    if not plugin or plugin ~= BtMediaControl._plugin or plugin._bt_suspended or plugin._bt_closed then
+        return false
+    end
+    if BtMediaControl._reattach_token or (Device.isAndroid and Device:isAndroid()) then return false end
+    local path, _, id = BtMediaControl._findNode(address, true)
+    if not path then return false end
+    local opened = Device.input and Device.input.opened_devices
+    if path == BtMediaControl._avrcp_evdev_path and opened and opened[path]
+            and (id == nil or id == BtMediaControl._avrcp_identity) then
+        return false
+    end
+    logger.warn("BtMediaControl: button node of", address, "is new:", path, id)
+    local ok, found = pcall(BtMediaControl._tryEvdevApproach, address, true)
+    if ok and found then logger.warn("BtMediaControl: buttons re-attached:", path) end
+    return ok and found or false
 end
 
 --[[--
@@ -428,12 +657,14 @@ node disappears with the link, and the wake reconnect creates a new one,
 often at the same path, which start() or rescan() then opens afresh.
 --]]
 function BtMediaControl.releaseDevice()
+    BtMediaControl._cancelReattach()
     local path = BtMediaControl._avrcp_evdev_path
     if path and Device.input and BtMediaControl._evdev_opened_by_us then
         pcall(Device.input.close, Device.input, path)
         logger.warn("BtMediaControl: Closed AVRCP evdev for sleep:", path)
     end
     BtMediaControl._avrcp_evdev_path = nil
+    BtMediaControl._avrcp_identity = nil
     BtMediaControl._evdev_active = false
     BtMediaControl._evdev_opened_by_us = false
     BtMediaControl._last_sent_status = nil
@@ -443,6 +674,7 @@ end
 Close the AVRCP evdev device and restore event_map, adapters, and handlers.
 --]]
 function BtMediaControl._stopEvdev()
+    BtMediaControl._cancelReattach()
     if BtMediaControl._avrcp_evdev_path and Device.input then
         if BtMediaControl._evdev_opened_by_us then
             pcall(Device.input.close, Device.input, BtMediaControl._avrcp_evdev_path)
@@ -476,6 +708,7 @@ function BtMediaControl._stopEvdev()
     end
 
     BtMediaControl._avrcp_evdev_path = nil
+    BtMediaControl._avrcp_identity = nil
     BtMediaControl._evdev_active = false
     BtMediaControl._evdev_opened_by_us = false
     BtMediaControl._original_event_map = nil
@@ -529,36 +762,50 @@ function BtMediaControl._pollDbusMediaControl()
         return
     end
 
-    -- Look for MediaPlayer1 Status property on connected device
-    local cmd = string.format(
-        'dbus-send --system --print-reply --dest=%s / '
-        .. 'org.freedesktop.DBus.ObjectManager.GetManagedObjects 2>/dev/null '
-        .. '| grep -A2 "MediaPlayer1" | grep -i "status" | head -1',
-        DBUS_DEST
-    )
-    local handle = io.popen(cmd)
-    if handle then
-        local output = handle:read("*a") or ""
-        handle:close()
-
-        -- Parse status if found
-        local status = output:match('string "(%w+)"')
-        if status and BtMediaControl._last_dbus_status
-                and status ~= BtMediaControl._last_dbus_status then
-            -- Status changed — headset button was pressed
-            logger.warn("BtMediaControl: D-Bus status changed:",
-                BtMediaControl._last_dbus_status, "→", status)
-            BtMediaControl._handleDbusStatusChange(status)
-        end
-        if status then
-            BtMediaControl._last_dbus_status = status
-        end
+    -- Look for MediaPlayer1 Status property on connected device, in the
+    -- background (never waiting on bluetoothd on the UI thread).
+    local ui = BtMediaControl._bt_ui
+    if ui and ui.runInBackground and not BtMediaControl._dbus_query_running then
+        BtMediaControl._dbus_query_running = true
+        local started = ui.runInBackground(string.format(
+            "dbus-send --system --print-reply --reply-timeout=1500 --dest=%s / "
+            .. "org.freedesktop.DBus.ObjectManager.GetManagedObjects", DBUS_DEST), 3, function(output)
+            BtMediaControl._dbus_query_running = nil
+            if not BtMediaControl._dbus_polling_active then return end
+            local status = BtMediaControl._parseDbusStatus(output)
+            if status and BtMediaControl._last_dbus_status
+                    and status ~= BtMediaControl._last_dbus_status then
+                -- Status changed — headset button was pressed
+                logger.warn("BtMediaControl: D-Bus status changed:",
+                    BtMediaControl._last_dbus_status, "→", status)
+                BtMediaControl._handleDbusStatusChange(status)
+            end
+            if status then
+                BtMediaControl._last_dbus_status = status
+            end
+        end)
+        if not started then BtMediaControl._dbus_query_running = nil end
     end
 
     -- Reschedule polling (2s interval — low overhead)
     if BtMediaControl._dbus_polling_active then
         UIManager:scheduleIn(2.0, BtMediaControl._pollDbusMediaControl)
     end
+end
+
+--- The status the old shell filter found: the first line mentioning
+--- "status" within a MediaPlayer1 line and the two after it
+--- (grep -A2 MediaPlayer1 | grep -i status | head -1), its string value.
+function BtMediaControl._parseDbusStatus(output)
+    local left = 0
+    for line in ((output or "") .. "\n"):gmatch("([^\n]*)\n") do
+        if line:find("MediaPlayer1", 1, true) then left = 3 end
+        if left > 0 then
+            left = left - 1
+            if line:lower():find("status", 1, true) then return line:match('string "(%w+)"') end
+        end
+    end
+    return nil
 end
 
 --[[--
@@ -646,28 +893,34 @@ function BtMediaControl._dispatchMediaEvent(event_name, opts)
         end
     elseif event_name == "MediaStop" then
         plugin:stopReadAlong()
-    elseif event_name == "MediaNext" or event_name == "MediaFastForward" then
-        -- Headphone next track (AirPods double press) skips like the
-        -- on-screen Skip control instead of jumping a chapter.
+    elseif event_name == "MediaNext" or event_name == "MediaPrev" then
+        local ok, err = pcall(plugin["on" .. event_name], plugin)
+        if not ok then logger.warn("BtMediaControl: headphone skip failed:", err) end
+    elseif event_name == "MediaFastForward" then
         if media_active then
             local ok, err = pcall(BtMediaControl._skipLikeOnScreen, plugin, "forward")
             if not ok then logger.warn("BtMediaControl: headphone skip failed:", err) end
         elseif tts_active then
             plugin.sync_controller:nextSentence()
         end
-    elseif event_name == "MediaPrev" or event_name == "MediaRewind" then
-        -- Headphone previous track (AirPods triple press): on-screen Back.
+    elseif event_name == "MediaRewind" then
         if media_active then
             local ok, err = pcall(BtMediaControl._skipLikeOnScreen, plugin, "back")
             if not ok then logger.warn("BtMediaControl: headphone skip failed:", err) end
         elseif tts_active then
             plugin.sync_controller:prevSentence()
         end
+    elseif event_name == "MediaVolumeUp" or event_name == "MediaVolumeDown" then
+        -- One step through the player's volume path, as its ♪ buttons do.
+        local bar = media_active and plugin.media_sync.playback_bar
+        if bar and bar.on_volume and bar._applyVolume then
+            bar:_applyVolume(event_name == "MediaVolumeUp" and 10 or -10)
+        end
     end
 end
 
 --[[--
-Seek the way a tap on the corner player's Back / Skip control does: the
+Seek the way a tap on the minified player's Back / Skip control does: the
 same handler (AudiobookPlayer:onSkipBack / onSkipForward) and the same
 seconds (AudiobookPlayer:_cornerSkipSeconds, i.e. the "corner_skip_back" /
 "corner_skip_forward" settings), read at press time so a changed setting
@@ -943,12 +1196,6 @@ function BtMediaControl.sendPlaybackStatus(status)
         return
     end
 
-    local transport_path = BtMediaControl._findMediaTransportPath()
-    if not transport_path then
-        logger.dbg("BtMediaControl: No MediaTransport1 path found, cannot send status")
-        return
-    end
-
     -- Map our status names to MediaTransport1 State values
     -- MediaTransport1 uses: "idle", "pending", "active"
     local state_map = {
@@ -958,15 +1205,29 @@ function BtMediaControl.sendPlaybackStatus(status)
     }
     local state = state_map[status] or "idle"
 
-    local cmd = string.format(
-        'dbus-send --system --print-reply --dest=%s %s '
-        .. 'org.freedesktop.DBus.Properties.Set '
-        .. 'string:"org.bluez.MediaTransport1" '
-        .. 'string:"State" variant:string:"%s" 2>/dev/null',
-        DBUS_DEST, transport_path, state
-    )
-    os.execute(cmd .. " &")
-    logger.dbg("BtMediaControl: Sent transport state:", state, "(", status, ") to", transport_path)
+    -- Both D-Bus calls run in the background: a pause (an output loss among
+    -- them) never waits on bluetoothd. Only the latest status is sent.
+    local ui = BtMediaControl._bt_ui
+    if not (ui and ui.runInBackground) then return end
+    BtMediaControl._status_seq = (BtMediaControl._status_seq or 0) + 1
+    local seq = BtMediaControl._status_seq
+    ui.runInBackground(string.format(
+        "dbus-send --system --print-reply --reply-timeout=2000 --dest=%s / "
+        .. "org.freedesktop.DBus.ObjectManager.GetManagedObjects", DBUS_DEST), 3, function(output)
+        if BtMediaControl._status_seq ~= seq then return end
+        local transport_path = BtMediaControl._parseTransportPath(output)
+        if not transport_path then
+            logger.dbg("BtMediaControl: No MediaTransport1 path found, cannot send status")
+            return
+        end
+        os.execute(string.format(
+            'dbus-send --system --print-reply --reply-timeout=2000 --dest=%s %s '
+            .. 'org.freedesktop.DBus.Properties.Set '
+            .. 'string:"org.bluez.MediaTransport1" '
+            .. 'string:"State" variant:string:"%s" >/dev/null 2>&1 </dev/null &',
+            DBUS_DEST, transport_path, state))
+        logger.dbg("BtMediaControl: Sent transport state:", state, "(", status, ") to", transport_path)
+    end)
 end
 
 --[[--
@@ -986,54 +1247,22 @@ function BtMediaControl.sendTrackMetadata(title, artist, duration)
 end
 
 --[[--
-Find the D-Bus object path for MediaTransport1 on the connected device.
-Caches the result for repeated calls.
-
-On Kobo mtkbtd this is typically:
-  /org/bluez/hci0/dev_XX_XX_XX_XX_XX_XX/fd0
-
-@return string|nil  Object path
+The D-Bus object path of the first MediaTransport1 in a GetManagedObjects
+reply, or nil. On Kobo mtkbtd this is typically
+/org/bluez/hci0/dev_XX_XX_XX_XX_XX_XX/fd0. Read fresh for every status: a
+reconnect can bring a new transport object.
 --]]
-function BtMediaControl._findMediaTransportPath()
-    -- Use cached value if recent
-    if BtMediaControl._transport_path
-            and BtMediaControl._transport_path_time
-            and (os.time() - BtMediaControl._transport_path_time) < 30 then
-        return BtMediaControl._transport_path
-    end
-
-    local cmd = string.format(
-        'dbus-send --system --print-reply --dest=%s / '
-        .. 'org.freedesktop.DBus.ObjectManager.GetManagedObjects 2>/dev/null',
-        DBUS_DEST
-    )
-    local handle = io.popen(cmd)
-    if not handle then return nil end
-    local output = handle:read("*a") or ""
-    handle:close()
-
-    -- Find the object path that has MediaTransport1 interface
-    -- Look for a path containing "fd" (transport endpoints) under a device
-    local transport_path = nil
-    local current_path = nil
-    for line in output:gmatch("[^\n]+") do
+function BtMediaControl._parseTransportPath(output)
+    local current_path
+    for line in (output or ""):gmatch("[^\n]+") do
         local path = line:match('object path "(.-)"')
         if path then
             current_path = path
         end
-        if current_path and line:find("MediaTransport1") then
-            transport_path = current_path
-            break
+        if current_path and line:find("MediaTransport1", 1, true) then
+            return current_path:match("^[%w/_]+$")
         end
     end
-
-    if transport_path then
-        BtMediaControl._transport_path = transport_path
-        BtMediaControl._transport_path_time = os.time()
-        logger.dbg("BtMediaControl: Found MediaTransport1 path:", transport_path)
-        return transport_path
-    end
-
     return nil
 end
 
@@ -1045,14 +1274,10 @@ appear asynchronously after the A2DP connection is established.
 function BtMediaControl.rescan()
     if BtMediaControl._evdev_active then return end  -- already have a device
 
-    local found = BtMediaControl._tryEvdevApproach()
+    local found = BtMediaControl._tryEvdevApproach(BtMediaControl._activeAddress(BtMediaControl._plugin))
     if found then
         logger.warn("BtMediaControl: AVRCP evdev device found on rescan")
     end
-
-    -- Refresh the MediaTransport1 path cache
-    BtMediaControl._transport_path = nil
-    BtMediaControl._transport_path_time = nil
 end
 
 return BtMediaControl

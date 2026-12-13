@@ -68,6 +68,9 @@ local StatusBar = env.WidgetContainer:extend{}
 function StatusBar.height() return 129 end
 function StatusBar:getSize() return Geom:new{ w = 1264, h = 129 } end
 function StatusBar:paintTo() end
+function StatusBar.pixels(units) return 3 * units end
+local dividers = {}
+function StatusBar.paintDivider(_, x, y, width, height) dividers[#dividers + 1] = { x = x, y = y + height - 3, w = width } end
 function StatusBar:onShow() self.shown = (self.shown or 0) + 1 end
 function StatusBar:onCloseWidget() self.closed = (self.closed or 0) + 1 end
 local pending = {}
@@ -102,13 +105,38 @@ local function dirtyCount(mode)
 end
 
 -- ── Home ─────────────────────────────────────────────────────────────────
-local function newHome(path)
+-- A folder's header (2-material-library-icons.lua, a stock TitleBar): only
+-- its Home glyph (left) and + (right) take taps; the path text between them
+-- has no handler, so a tap there falls through to the file manager's menu zone.
+local HEADER_BUTTON_W = 120
+local function folderHeader(header_h)
+    local header = env.WidgetContainer:new{ taps = {} }
+    function header:getHeight() return header_h end
+    function header:handleEvent(event)
+        if event.handler ~= "onGesture" then return false end
+        local g = event.args[1]
+        if g.ges ~= "tap" or g.pos.y >= header_h then return false end
+        local button = (g.pos.x < HEADER_BUTTON_W and "home") or (g.pos.x >= W - HEADER_BUTTON_W and "plus") or nil
+        if button then self.taps[#self.taps + 1] = button end
+        return button ~= nil
+    end
+    return header
+end
+
+local function newHome(path, header_h)
     UI:reset()
-    local fm = FileManager:new{ file_chooser = { path = path or "/home" } }
+    local chooser = { path = path or "/home" }
+    local fm = FileManager:new{ file_chooser = chooser }
     fm.menu = FileManagerMenu:new{ ui = fm }
     fm.menu.tab_item_table = env.tree("filemanager", {})
     fm.menu:initGesListener()
-    fm[1] = fm.menu
+    if header_h then
+        -- As in the file manager, the layout (with the header) comes before the menu module.
+        chooser.custom_title_bar = folderHeader(header_h)
+        fm[1], fm[2] = chooser.custom_title_bar, fm.menu
+    else
+        fm[1] = fm.menu
+    end
     UI:show(fm)
     return fm
 end
@@ -120,6 +148,9 @@ do
     local panel = fm._kobo_panel
     check(panel and panel.host == "home", "home top swipe opens the Home panel")
     check(top() == panel.show_parent, "Home panel is the top window")
+    dividers = {}
+    panel.show_parent:paintTo(setmetatable({}, { __index = function() return function() end end }), 0, 0)
+    check(#dividers == 0, "the Home panel paints no divider of its own (the status bar has it)")
     -- The bottom zone opens the same panel, not a second one.
     local shown = #UI.shown
     check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))), "home bottom swipe handled")
@@ -131,6 +162,22 @@ do
     check(fm._kobo_panel == nil and not UI:isWidgetShown(panel.show_parent), "× closes the Home panel")
     check(dirtyCount("flashui") == 1, "one close refresh after a repeated close, got " .. dirtyCount("flashui"))
     check(#UI.ticks == 0 and #UI.scheduled == 0, "no work queued after dismissal")
+    -- The × hit area reaches the screen's right edge (its glyph stays put): a
+    -- tap 2 px from the edge at header height closes the panel.
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    panel = fm._kobo_panel
+    local stub_bb = setmetatable({}, { __index = function() return function() end end })
+    panel:paintTo(stub_bb, 0, 0)
+    local close
+    for _, widget in ipairs(panel.widgets) do
+        if widget.icon_name == "x" then close = widget end
+    end
+    check(close and close.dimen.x + close.dimen.w >= W - 2, "the × hit area reaches the right edge")
+    local cy = close and close.dimen.y + math.floor(close.height / 2) or 0
+    panel:handleEvent(Event:new("Gesture", ges("tap", W - 2, cy)))
+    UI:runTicks()
+    check(fm._kobo_panel == nil and not UI:isWidgetShown(panel.show_parent),
+        "a tap 2 px from the right edge at header height closes the panel")
     -- Bottom zone alone.
     check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))), "bottom swipe opens")
     check(fm._kobo_panel ~= nil, "bottom zone north swipe opens the Home panel")
@@ -146,17 +193,97 @@ do
 end
 
 do
-    -- Outside Home the stock upper menu opens (TouchMenu in a CenterContainer).
-    local fm = newHome("/books")
-    local opened = false
-    local show_menu = fm.menu.onShowMenu
-    fm.menu.onShowMenu = function() opened = true; return true end
+    -- Another folder (gallery QL12, R66): the same Home panel, attached under
+    -- the folder's header instead of Home's status bar.
+    local HEADER = 97
+    local fm = newHome("/books", HEADER)
+    check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south"))), "folder top swipe handled")
+    local panel = fm._kobo_panel
+    check(panel and panel.host == "home", "a folder's top swipe opens the Home panel")
+    check(panel and panel.top == HEADER and panel.dimen.y == HEADER, "the folder panel attaches under the folder header")
+    check(panel and top() == panel.show_parent, "the folder panel is the top window")
+    -- Home's status-bar divider is painted at the panel's top, inside its own area.
+    dividers = {}
+    panel.show_parent:paintTo(setmetatable({}, { __index = function() return function() end end }), 0, 0)
+    check(#dividers == 1 and dividers[1].y == HEADER and dividers[1].x == 0 and dividers[1].w == panel.width,
+        "the folder panel paints the status-bar divider under the header")
+    -- The bottom zone opens the same panel, as at Home.
+    local shown = #UI.shown
+    check(fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))), "folder bottom swipe handled")
+    check(#UI.shown == shown and fm._kobo_panel == panel, "a folder's edges share one panel")
+    -- A tap on the header closes the panel and reaches the header's control
+    -- (Home, +). The forwarded tap is delivered to the file manager, as
+    -- UIManager:sendEvent does with the top window.
+    local function headerTap(x, y)
+        panel = fm._kobo_panel
+        panel:paintTo(setmetatable({}, { __index = function() return function() end end }), 0, 0)
+        UI.sent, UI.dirty = {}, {}
+        fm.menu.menu_container = nil
+        panel:handleEvent(Event:new("Gesture", ges("tap", x, y)))
+        local closed = fm._kobo_panel == nil and not UI:isWidgetShown(panel.show_parent)
+        UI:runTicks()
+        local forwarded = false
+        for _, event in ipairs(UI.sent) do
+            if event.handler == "onGesture" and event.args[1].pos.x == x and event.args[1].pos.y == y then
+                forwarded = true
+            end
+        end
+        return closed, forwarded
+    end
+    local header = fm.file_chooser.custom_title_bar
+    local closed, forwarded = headerTap(40, HEADER - 10)
+    check(closed, "a tap on the header's Home glyph closes the folder panel")
+    check(forwarded and header.taps[#header.taps] == "home", "the Home glyph tap reaches the folder header")
+    check(fm._kobo_panel == nil, "the Home glyph tap leaves the panel closed")
     fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
-    check(opened and fm._kobo_panel == nil, "outside Home the top swipe opens the stock menu")
-    check(not fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, H - 30, "north"))),
-        "outside Home the bottom swipe is not taken")
-    check(fm._kobo_panel == nil, "outside Home no panel")
-    fm.menu.onShowMenu = show_menu
+    closed, forwarded = headerTap(W - 40, HEADER / 2)
+    check(closed and forwarded and header.taps[#header.taps] == "plus", "a tap on + closes the panel and reaches +")
+    check(fm._kobo_panel == nil, "the + tap leaves the panel closed")
+    -- The path text takes no taps: its tap falls through to the menu's top
+    -- zone, which must not open the panel (or the stock menu) again.
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    local taps = #header.taps
+    closed, forwarded = headerTap(W / 2, 57)
+    check(closed and forwarded, "a tap on the folder path closes the panel and is passed on")
+    check(fm._kobo_panel == nil, "a tap on the folder path leaves the panel closed")
+    check(not (fm.menu.menu_container and UI:isWidgetShown(fm.menu.menu_container)),
+        "a tap on the folder path opens no stock menu")
+    check(#header.taps == taps, "the path tap reaches no header button")
+    check(dirtyCount("flashui") == 1, "a path tap makes only the close refresh, got " .. dirtyCount("flashui"))
+    -- The next top tap opens the panel again (the forwarded tap is not remembered).
+    fm.menu:handleEvent(Event:new("Gesture", ges("tap", W / 2, 57)))
+    check(fm._kobo_panel ~= nil, "a later top tap in the folder still opens the panel")
+    fm._kobo_panel:closeMenu()
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    panel = fm._kobo_panel
+    check(panel ~= nil, "reopened in the folder")
+    -- Remembered tab: shared with Home.
+    panel:switchMenuTab(2)
+    panel:closeMenu()
+    local home = newHome()
+    api.show("home", home, home.menu)
+    check(home._kobo_panel and home._kobo_panel.cur_tab == 2 and home._kobo_panel.top == 129,
+        "Home reopens on the folder's last tab, under its status bar")
+    home._kobo_panel:switchMenuTab(1)
+    home._kobo_panel:closeMenu()
+    -- Without a header to measure, the panel falls back to the status bar height.
+    local bare = newHome("/books")
+    api.show("home", bare, bare.menu)
+    check(bare._kobo_panel and bare._kobo_panel.top == 129, "no header: the status bar height")
+    bare._kobo_panel:closeMenu()
+    -- Rotation in a folder reopens the panel there, on its tab.
+    fm = newHome("/books", HEADER)
+    api.show("home", fm, fm.menu)
+    panel = fm._kobo_panel
+    panel:switchMenuTab(3)
+    fm.menu:handleEvent(Event:new("SetDimensions", Geom:new{ w = H, h = W }))
+    UI:runTicks()
+    check(fm._kobo_panel and fm._kobo_panel ~= panel and fm._kobo_panel.cur_tab == 3
+        and fm._kobo_panel.top == HEADER, "rotation in a folder reopens the folder panel on its tab")
+    fm._kobo_panel:switchMenuTab(1)
+    fm._kobo_panel:closeMenu()
+    fm.menu:handleEvent(Event:new("SetDimensions", Geom:new{ w = W, h = H }))
+    UI:runTicks()
 end
 
 do
@@ -406,14 +533,33 @@ do
     check(fm._kobo_panel == nil and stockMenuShown(fm.menu), "panel off: the Home top tap opens the stock menu")
     closeAll(fm)
     G_reader_settings:saveSetting("kobo_menu_panel_off", nil)
-    -- Outside Home every path keeps the stock file manager menu.
+    -- Other folders open the same panel; menu search and the off switch stay stock.
     local other = newHome("/books")
-    other:handleEvent(Event:new("ShowMenu"))
-    check(other._kobo_panel == nil and stockMenuShown(other.menu), "outside Home ShowMenu opens the stock menu")
+    check(other:handleEvent(Event:new("ShowMenu")) and other._kobo_panel ~= nil and other.menu.menu_container == nil,
+        "ShowMenu in another folder opens the Home panel")
     closeAll(other)
     other.menu:handleEvent(Event:new("Gesture", ges("tap", W / 2, 20)))
-    check(other._kobo_panel == nil and stockMenuShown(other.menu), "outside Home the top tap opens the stock menu")
+    check(other._kobo_panel ~= nil and other.menu.menu_container == nil, "a folder's top tap opens the Home panel")
     closeAll(other)
+    other.menu:onKeyPressShowMenu()
+    check(other._kobo_panel ~= nil, "the Menu key in another folder opens the Home panel")
+    closeAll(other)
+    other.menu:onShowMenu(nil, true)
+    check(other._kobo_panel == nil and other.menu.menu_container ~= nil
+        and not UI:isWidgetShown(other.menu.menu_container), "menu search in a folder keeps the hidden stock menu")
+    other.menu.menu_container = nil
+    G_reader_settings:saveSetting("kobo_menu_panel_off", true)
+    other:handleEvent(Event:new("ShowMenu"))
+    check(other._kobo_panel == nil and stockMenuShown(other.menu), "panel off: ShowMenu in a folder opens the stock menu")
+    closeAll(other)
+    G_reader_settings:saveSetting("kobo_menu_panel_off", nil)
+    -- Without Fern's library chrome every folder keeps the stock menu.
+    local saved_chrome = package.loaded.kobo_reader_chrome
+    package.loaded.kobo_reader_chrome = nil
+    other:handleEvent(Event:new("ShowMenu"))
+    check(other._kobo_panel == nil and stockMenuShown(other.menu), "no library chrome: the stock menu")
+    closeAll(other)
+    package.loaded.kobo_reader_chrome = saved_chrome
     package.loaded["ui/widget/touchmenu"] = real_touchmenu
 end
 
@@ -500,11 +646,18 @@ do
     reader.audiobook = {
         _init_ok = true, _hasMediaOverlays = function() return true end,
         media_sync = { state = "playing", playback_bar = { chapter_title = "Chapter 8" } },
-        onMediaPlayPause = function(self) self.toggled = (self.toggled or 0) + 1 end,
-        startMediaPlayback = function(self) self.started = (self.started or 0) + 1 end,
+        onMediaPlayPause = function(self)
+            self.toggled = (self.toggled or 0) + 1
+            self.media_sync.state = "playing"
+        end,
+        startMediaPlayback = function(self, options)
+            self.started = (self.started or 0) + 1
+            self.start_options = options
+        end,
     }
     api.show("reader", reader, reader.menu)
     local panel = reader._kobo_panel
+    panel:switchMenuTab(1)
     UI:runTicks()
     check(#UI.ticks == 0 and #UI.scheduled == 0, "no idle work while the panel is open")
     local card = panel.tab_item_table[1][1].kobo_card
@@ -517,18 +670,84 @@ do
     UI:runTicks()
     check(#UI.dirty == 1 and UI.dirty[1].mode == "ui", "resume rebuild is one ui refresh")
     check(card.glyph == "play" and card.detail == "Paused · Chapter 8", "narration card follows the player after resume")
-    -- Tapping the card toggles the live state and closes the panel once.
+    -- Tapping the card pauses or resumes and leaves the panel where it is
+    -- (R18 U9): the card redraws with the new state, no flash.
+    local bb = setmetatable({}, { __index = function() return function() end end })
+    panel:paintTo(bb, 0, 0)
     UI.dirty = {}
     panel:onMenuSelect(panel.tab_item_table[1][1])
-    check(reader.audiobook.toggled == 1 and reader._kobo_panel == nil, "narration card toggles and closes")
-    check(dirtyCount("flashui") == 1, "narration card closes once")
+    check(reader.audiobook.toggled == 1 and reader._kobo_panel == panel and not panel.closed,
+        "narration card toggles and the panel stays open")
+    check(dirtyCount("flashui") == 0 and #UI.dirty >= 1, "narration card redraws in place, no flash")
+    -- Stopped: a single tap starts narration, with the original panel above it.
+    reader.audiobook.media_sync.state = "stopped"
+    UI.dirty = {}
+    panel:onMenuSelect(panel.tab_item_table[1][1])
+    check(reader.audiobook.started == 1 and reader._kobo_panel == panel, "start keeps the panel")
+    check(reader.audiobook.start_options.underneath == panel.show_parent, "start puts the bar under the panel")
+    reader.audiobook.media_sync.state = "playing"
+    reader.audiobook.start_options.on_state_changed()
+    check(card.glyph == "pause" and dirtyCount("flashui") == 0, "start updates the card without a flash")
+    reader.audiobook.media_sync.state = "stopped"
+    reader.audiobook._overlay_job = {}
+    reader.audiobook.media_sync.stop = function()
+        reader.audiobook._overlay_job = nil
+        reader.audiobook.start_options.on_state_changed()
+    end
+    check(card.detail == "Cancel loading", "loading has a visible Cancel")
+    panel:onMenuSelect(panel.tab_item_table[1][1])
+    check(reader.audiobook._overlay_job == nil and reader._kobo_panel == panel, "Cancel stops loading and keeps the panel")
+    panel:closeMenu()
+    UI.dirty = {}
+    reader.audiobook.start_options.on_state_changed()
+    check(#UI.dirty == 0, "completion leaves the closed panel alone")
     UI:broadcastEvent(Event:new("Resume"))
     check(#UI.ticks == 0 and #UI.scheduled == 0, "no work after dismissal on resume")
     -- A loading player is not started twice.
     reader.audiobook.media_sync.state = "loading"
     api.show("reader", reader, reader.menu)
     reader._kobo_panel:onMenuSelect(reader._kobo_panel.tab_item_table[1][1])
-    check(not reader.audiobook.started and reader.audiobook.toggled == 1, "loading narration is not restarted")
+    check(reader.audiobook.started == 1 and reader.audiobook.toggled == 1, "loading narration is not restarted")
+end
+
+do
+    -- The mini player can start loading before the panel exists.
+    local reader = newReader()
+    local plugin = {
+        _init_ok = true, _hasMediaOverlays = function() return true end,
+        _overlay_job = {}, media_sync = { state = "stopped" },
+        onMediaPlayPause = function(self) self.toggled = (self.toggled or 0) + 1 end,
+    }
+    reader.audiobook = plugin
+    api.show("reader", reader, reader.menu)
+    local panel = reader._kobo_panel
+    UI:runTicks()
+    local bb = setmetatable({}, { __index = function() return function() end end })
+    panel:switchMenuTab(1)
+    panel:paintTo(bb, 0, 0)
+    local widget = panel.parts.rows[1].widget
+    local function drawnDetail()
+        return panel.parts.rows[1].widget.parts[3].widget.text
+    end
+    check(drawnDetail() == "Cancel loading", "the open card renders Cancel while the mini player's job runs")
+    plugin._overlay_job = nil
+    plugin.media_sync.state = "playing"
+    UI.dirty = {}
+    widget:onTapSelect()
+    check(not plugin.toggled, "a tap on the painted Cancel cannot pause playback")
+    if panel.refreshNarrationCard then panel:refreshNarrationCard() end
+    check(drawnDetail() == "Playing", "completion from the mini player redraws the actual card widget")
+    panel:paintTo(bb, 0, 0)
+    widget:onTapSelect()
+    check(plugin.toggled == 1, "a tap on the updated card controls playback")
+    check(#UI.dirty == 1 and UI.dirty[1].mode == "ui" and UI.dirty[1].region.h == widget.height,
+        "completion refreshes only the narration card")
+    if panel.refreshNarrationCard then panel:refreshNarrationCard() end
+    check(#UI.dirty == 1, "an unchanged state does not refresh again")
+    panel:closeMenu()
+    UI.dirty = {}
+    if panel.refreshNarrationCard then panel:refreshNarrationCard() end
+    check(#UI.dirty == 0, "a closed panel does not refresh")
 end
 
 do
@@ -775,6 +994,79 @@ do
         walk(panel, "home:" .. panel.tab_item_table[t].kobo_caption, 0)
     end
     check(pages > 100, "page walk covered " .. pages .. " pages")
+end
+
+do
+    -- Pager targets (Decision 85, option A): each arrow's target runs from its
+    -- row end to the count, as on the reader sheets and the picker; the glyph
+    -- and its press chip stay in the gallery's 44 px slot, 40 px from center.
+    local function u(n) return math.floor(n * W / 568 + 0.5) end
+    local stub_bb = setmetatable({}, { __index = function() return function() end end })
+    local fm = newHome()
+    fm.menu:handleEvent(Event:new("Gesture", ges("swipe", W / 2, 20, "south")))
+    local panel = fm._kobo_panel
+    local function arrows()
+        panel:paintTo(stub_bb, 0, 0)
+        local prev, next_
+        for _, widget in ipairs(panel.widgets) do
+            if widget.icon_name == "back" and widget.slot_w then prev = widget end
+            if widget.icon_name == "skip" and widget.slot_w then next_ = widget end
+        end
+        return prev, next_
+    end
+    local function findPaged(depth)
+        if (panel.page_num or 1) > 1 then return true end
+        if depth > 3 then return false end
+        local list = {}
+        for _, item in ipairs(panel.item_table) do list[#list + 1] = item end
+        for _, item in ipairs(list) do
+            if item.sub_item_table_func or item.sub_item_table then
+                local before = #panel.item_table_stack
+                if pcall(panel.onMenuSelect, panel, item) and #panel.item_table_stack > before then
+                    if findPaged(depth + 1) then return true end
+                    panel:backToUpperMenu(true)
+                end
+            end
+        end
+        return false
+    end
+    local found = false
+    for t = 1, #panel.tab_item_table do
+        panel:switchMenuTab(t)
+        if findPaged(0) then found = true break end
+    end
+    check(found, "a paged panel page exists for the pager check")
+    if found then
+        panel:onGotoPage(1)
+        local prev, next_ = arrows()
+        check(prev and next_, "the pager shows both arrows")
+        if prev and next_ then
+            local prev_slot = prev.dimen.x + prev.slot_x
+            local next_slot = next_.dimen.x + next_.slot_x
+            check(prev.slot_w == u(44) and next_.slot_w == u(44), "the glyph slots stay 44 units")
+            check(next_slot - (prev_slot + u(44)) == 2 * u(40), "the slots stay 40 units either side of the center")
+            check(prev.dimen.w > u(44) and next_.dimen.w > u(44), "both targets are wider than the old slots")
+            check(prev.dimen.x + prev.dimen.w <= next_.dimen.x, "the two targets do not overlap")
+            check(prev.dimen.x + prev.dimen.w > prev_slot + u(44) - 1 and next_.dimen.x <= next_slot,
+                "each target covers its old slot")
+            local _, region = prev:pressTarget()
+            check(region.x == prev_slot and region.w == u(44), "the press refreshes the slot, not the whole target")
+            -- A tap at the row's left end pages back (wrapping from page 1).
+            local cy = prev.dimen.y + math.floor(prev.dimen.h / 2)
+            local start = panel.page
+            panel:handleEvent(Event:new("Gesture", ges("tap", prev.dimen.x + 2, cy)))
+            UI:runTicks()
+            check(panel.page ~= start, "a tap at the left row end pages: " .. tostring(panel.page))
+            local _, n2 = arrows()
+            local after = panel.page
+            -- The last page is shorter, so its pager sits higher.
+            cy = n2.dimen.y + math.floor(n2.dimen.h / 2)
+            panel:handleEvent(Event:new("Gesture", ges("tap", n2.dimen.x + n2.dimen.w - 2, cy)))
+            UI:runTicks()
+            check(panel.page ~= after, "a tap at the right row end pages")
+        end
+    end
+    panel:closeMenu()
 end
 
 if failures > 0 then

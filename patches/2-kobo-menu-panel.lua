@@ -3,10 +3,14 @@ Approved Kobo menu redesign: the attached swipe panel.
 
 The panel replaces KOReader's top menu (TouchMenu) at Home and in a book.
 
-Home (the library home folder): a tap or swipe on either edge opens the panel
-under the Home status bar (top edge south, bottom zone north), and so does any
-other request for the top menu (the ShowMenu event from the Menu key or a
-gesture/dispatcher action). Other folders keep the stock file manager menu.
+Library (Home and every other folder of the file manager): a tap or swipe on
+either edge opens the panel (top edge south, bottom zone north), and so does
+any other request for the top menu (the ShowMenu event from the Menu key or a
+gesture/dispatcher action). At Home it attaches under the Home status bar; in
+another folder, under that folder's header (Home, path, +), which stays
+visible, with Home's bar divider at the panel's top: a tap on it closes the
+panel and reaches the header's Home or +; elsewhere on the header it only closes.
+Both are the same panel, with the same tabs and remembered tab.
 Reader: the top edge (tap, south swipe), the bottom edge (tap, north swipe),
 the Menu key and the ShowMenu event open the panel under the shared status bar,
 instead of the top menu and the bottom configuration dialog. The stock bottom
@@ -65,6 +69,25 @@ local function atHome(menu)
     return c and c.isHome and chooser and c.isHome(chooser) or false
 end
 
+-- Any folder of the file manager, Home or not (gallery QL12: folders outside
+-- Home use the Fern panel). Needs Fern's library chrome, as Home does.
+local function inLibrary(menu)
+    local c = chrome()
+    return c and c.isHome and menu and menu.ui and menu.ui.file_chooser ~= nil or false
+end
+
+-- Where the Home panel attaches: under Home's status bar, or under the
+-- header of another folder (its own height), which stays on screen.
+local function libraryTop(ui)
+    local menu = ui and ui.menu
+    if not menu or atHome(menu) then return statusHeight() end
+    local chooser = ui.file_chooser
+    local bar = chooser and chooser.custom_title_bar or ui.title_bar
+    local ok, height = pcall(function() return bar and bar:getHeight() end)
+    if ok and type(height) == "number" and height > 0 then return height end
+    return statusHeight()
+end
+
 -- ── Showing the panel ──────────────────────────────────────────────────
 local last_tab = { home = 1, reader = 1 }
 local showPanel, tryPanel
@@ -95,15 +118,19 @@ local function reflow(ui)
         if not wanted then return end
         local menu = ui.menu
         if not (menu and UIManager:isWidgetShown(ui)) then return end
-        if host == "home" and not atHome(menu) then return end
+        if host == "home" and not inLibrary(menu) then return end
         tryPanel(host, ui, menu)
     end)
 end
 
-function showPanel(host, ui, menu_module)
+function showPanel(host, ui, menu_module, resolve)
     local open = ui._kobo_panel
     if open then
-        if UIManager:isWidgetShown(open.show_parent) then return true end
+        if UIManager:isWidgetShown(open.show_parent) then
+            if not resolve then return true end
+            local path = resolve(open.tab_item_table)
+            return path and open:openMenu(path)
+        end
         ui._kobo_panel = nil
     end
     if menu_module.tab_item_table == nil then menu_module:setUpdateItemTable() end
@@ -113,7 +140,9 @@ function showPanel(host, ui, menu_module)
         tabs = host == "home" and homeTabs(ui) or readerTabs(ui, getPanel),
         panel_ref = getPanel,
     })
-    local top = statusHeight()
+    local initial_path = resolve and resolve(tabs)
+    if resolve and not initial_path then return false end
+    local top = host == "home" and libraryTop(ui) or statusHeight()
     local container = WidgetContainer:new{ covers_header = host == "reader", dimen = Screen:getSize() }
     local status
     local c = chrome()
@@ -133,6 +162,16 @@ function showPanel(host, ui, menu_module)
         paints_strip = status ~= nil,
     }
     holder.panel = panel
+    if initial_path then
+        local ok, opened = pcall(panel.openMenu, panel, initial_path, nil, true)
+        if not ok then logger.warn("Kobo menu panel: settings fallback:", opened) end
+        if not (ok and opened) then
+            panel.closed = true
+            panel:freeWidgets()
+            if status then status:free() end
+            return false
+        end
+    end
     panel.not_shown = nil
     local closed = false
     panel.close_callback = function()
@@ -144,16 +183,26 @@ function showPanel(host, ui, menu_module)
         UIManager:close(container)
     end
     if host == "home" then
-        -- Taps on the Home status bar close the panel and reach the bar.
+        -- Taps on the Home status bar (or a folder's header) close the panel and reach it.
+        -- A folder header's path text takes no taps, so its tap falls through to
+        -- the menu's top tap zone: marked, it only closes (onTapShowMenu below).
         panel.forward_outside = function(ges)
             if ges.pos.y >= top then return false end
             panel:closeMenu()
             UIManager:nextTick(function()
-                UIManager:sendEvent(Event:new("Gesture", ges))
+                ui._kobo_panel_forwarded = ges
+                local sent, err = pcall(UIManager.sendEvent, UIManager, Event:new("Gesture", ges))
+                ui._kobo_panel_forwarded = nil
+                if not sent then error(err, 0) end
             end)
             return true
         end
     end
+    -- Under a folder's header (white, no line of its own) the panel's top
+    -- carries Home's status-bar divider, so the header and the panel stay
+    -- apart as at Home. It is painted inside the panel's own area: no new refresh.
+    local divider = host == "home" and c and c.StatusBar and c.StatusBar.paintDivider
+    if divider and atHome(menu_module) then divider = nil end
     container[1] = panel
     local failed = false
     function container:paintTo(bb, x, y)
@@ -162,6 +211,10 @@ function showPanel(host, ui, menu_module)
         local painted, err = pcall(function()
             if status then status:paintTo(bb, x, y) end
             panel:paintTo(bb, x, y)
+            if divider then
+                local line = math.max(1, c.StatusBar.pixels and c.StatusBar.pixels(1) or 1)
+                divider(bb, x, y + top, panel.width, line)
+            end
         end)
         if not painted then
             failed = true
@@ -206,9 +259,9 @@ end
 
 -- Open the panel, or report false so the caller keeps the stock menu: when
 -- switched off, or when opening fails (logged; a half-shown panel is closed).
-function tryPanel(host, ui, menu_module)
+function tryPanel(host, ui, menu_module, resolve)
     if panelOff() or not (ui and menu_module) then return false end
-    local shown, result = pcall(showPanel, host, ui, menu_module)
+    local shown, result = pcall(showPanel, host, ui, menu_module, resolve)
     if shown and result then return true end
     if not shown then logger.warn("Kobo menu panel: stock menu fallback:", result) end
     local panel = ui._kobo_panel
@@ -221,7 +274,70 @@ function tryPanel(host, ui, menu_module)
     return false
 end
 
-package.loaded.kobo_menu_panel = { show = tryPanel, close = closePanel }
+-- The native items are regrouped in Fern. Follow the named settings pages
+-- instead of searching arbitrary native submenus (which may run callbacks).
+local function settingsPath(tabs, host, destination)
+    local key = host == "reader" and "more" or "settings"
+    for t, tab in ipairs(tabs) do
+        if tab.kobo_key == key then
+            local rows, path, prefix = tab, tostring(t), "Settings"
+            if host == "reader" then
+                prefix = "More › Settings"
+                for i, row in ipairs(tab) do
+                    if row.kobo_destination == prefix then
+                        rows, path = row.sub_item_table_func(), path .. "." .. i
+                        break
+                    end
+                end
+            end
+            for i, row in ipairs(rows) do
+                if row.kobo_destination == prefix .. " › " .. destination then
+                    return path .. "." .. i .. ".1"
+                end
+            end
+            return
+        end
+    end
+end
+
+-- The same native submenu lives in two places. Follow only Fern's Audio
+-- group, never the plugin's other dynamic menus. A one-item group is
+-- flattened by KoboMenuPanel and already carries the native id.
+local function bluetoothPath(tabs, host)
+    local function isBluetooth(row)
+        return row.id == "audiobook_bluetooth" and (row.sub_item_table_func or row.sub_item_table)
+    end
+    local key = host == "reader" and "audio" or "settings"
+    for t, tab in ipairs(tabs) do
+        if tab.kobo_key == key then
+            for i, row in ipairs(tab) do
+                if isBluetooth(row) then
+                    return t .. "." .. i .. ".1"
+                elseif row.kobo_destination == "Settings › Audio" then
+                    for j, item in ipairs(row.sub_item_table_func()) do
+                        if isBluetooth(item) then
+                            return t .. "." .. i .. "." .. j .. ".1"
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+local destinations = { screen = "Screen", network = "Connections" }
+local function openAt(ui, id)
+    if not (ui and ui.menu) then return false end
+    local host = ui.document and "reader" or "home"
+    if id == "audiobook_bluetooth" then
+        return tryPanel(host, ui, ui.menu, function(tabs) return bluetoothPath(tabs, host) end)
+    end
+    local destination = destinations[id]
+    if not destination then return false end
+    return tryPanel(host, ui, ui.menu, function(tabs) return settingsPath(tabs, host, destination) end)
+end
+
+package.loaded.kobo_menu_panel = { show = tryPanel, close = closePanel, openAt = openAt }
 
 -- ── The stock top menu ─────────────────────────────────────────────────
 -- Run a stock menu handler with the panel routing off, so a fallback (panel
@@ -265,15 +381,15 @@ local function routeShowMenu(Menu, host, routes)
     end
 end
 
--- ── Home ───────────────────────────────────────────────────────────────
+-- ── Library (Home and other folders) ───────────────────────────────────
 local FileManager = require("apps/filemanager/filemanager")
 local FileManagerMenu = require("apps/filemanager/filemanagermenu")
 
-routeShowMenu(FileManagerMenu, "home", atHome)
+routeShowMenu(FileManagerMenu, "home", inLibrary)
 
 local swipe_show = FileManagerMenu.onSwipeShowMenu
 function FileManagerMenu:onSwipeShowMenu(ges)
-    if atHome(self) and self.activation_menu ~= "tap" and ges.direction == "south"
+    if inLibrary(self) and self.activation_menu ~= "tap" and ges.direction == "south"
             and tryPanel("home", self.ui, self) then
         return true
     end
@@ -282,13 +398,16 @@ end
 
 local tap_show = FileManagerMenu.onTapShowMenu
 function FileManagerMenu:onTapShowMenu(ges)
-    if atHome(self) and self.activation_menu ~= "swipe" and tryPanel("home", self.ui, self) then
+    -- The tap that just closed the panel, passed on to the header: taken, no menu.
+    if ges ~= nil and self.ui and self.ui._kobo_panel_forwarded == ges then return true end
+    if inLibrary(self) and self.activation_menu ~= "swipe" and tryPanel("home", self.ui, self) then
         return true
     end
     return stockCall(self, tap_show, ges)
 end
 
--- The bottom zone: a north swipe at Home opens the same panel.
+-- The bottom zone: a north swipe in the library opens the same panel (the
+-- folder list gives that swipe no use).
 local init_gestures = FileManagerMenu.initGesListener
 function FileManagerMenu:initGesListener()
     init_gestures(self)
@@ -301,7 +420,7 @@ function FileManagerMenu:initGesListener()
             screen_zone = { ratio_x = zone.x, ratio_y = zone.y, ratio_w = zone.w, ratio_h = zone.h },
             handler = function(ges)
                 -- Off or failed: the swipe keeps its stock meaning (page turn).
-                if atHome(self) and self.activation_menu ~= "tap" and ges.direction == "north" then
+                if inLibrary(self) and self.activation_menu ~= "tap" and ges.direction == "north" then
                     return tryPanel("home", self.ui, self) or nil
                 end
             end,

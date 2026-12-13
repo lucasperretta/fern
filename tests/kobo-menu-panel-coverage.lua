@@ -63,6 +63,12 @@ local function build(host, kind)
     if by_id[disabled] then by_id[disabled].enabled_func = function() return false end end
     local ui = kind and env.document(kind) or {}
     if kind == "cre" then ui.font = { font_face = "Bookerly" } end
+    -- Book › Bookmark this page (gallery QR7): stock ReaderBookmark's toggle.
+    if kind then
+        local marked = false
+        ui.bookmark = { isPageBookmarked = function() return marked end,
+            onToggleBookmark = function() marked = not marked end }
+    end
     local holder = {}
     local tabs_fn = host == "home" and Screens.home(ui) or Screens.reader(ui, function() return holder.panel end)
     local tabs, exit_item = Kobo.build(host, ui, tree, { tabs = tabs_fn, panel_ref = function() return holder.panel end })
@@ -264,14 +270,29 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         check(screens.Library == "Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics"
             or screens.Library == "open_last_document · Recently opened · Collections & favorites · Browse annotations · Reading statistics",
             "home Library: " .. tostring(screens.Library))
-        -- The gallery's ten Settings rows; native Document and Device menus sit inside their rows.
-        check(screens.Settings == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search",
+        -- The gallery's ten Settings rows, Theme & colors and About Fern; native
+        -- Document and Device menus sit inside their rows.
+        check(screens.Settings == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search · About Fern",
             "home Settings: " .. screens.Settings)
         check(screens.More:match("^Reading tools · Libraries & services · Maintenance · Plugins · Help & about · Power options$"),
             "home More: " .. screens.More)
     else
-        check(screens.Book == "Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details",
+        check(screens.Book == "Chapters · Bookmarks & highlights · Bookmark this page · Find in book · Go to page · Navigation tools · Book details",
             label .. " Book: " .. screens.Book)
+        -- QR7: one tap marks or unmarks the page; the row shows ✓ while marked.
+        local toggle
+        for _, tab in ipairs(case.tabs) do
+            if tab.kobo_caption == "Book" then
+                for _, item in ipairs(tab) do if env.text(item) == "Bookmark this page" then toggle = item end end
+            end
+        end
+        check(toggle and toggle.checked_func and toggle.checked_func() == false, label .. ": page not marked yet")
+        if toggle then
+            toggle.callback()
+            check(toggle.checked_func() == true, label .. ": one tap marks the page (✓)")
+            toggle.callback()
+            check(toggle.checked_func() == false, label .. ": a second tap unmarks it")
+        end
         -- Gallery: a fixed-layout book's Audio tab has the narration note instead of
         -- the player rows (no audiobook plugin here, so no "Open an audiobook file").
         check(screens.Audio == (kind == "kopt" and "(note) · Headphones · Narration settings"
@@ -280,12 +301,13 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         -- Gallery order: Plugins before Help & about, Storyteller after the listed groups.
         check(screens.More == "Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins · Help & about · Power options · Storyteller",
             label .. " More: " .. screens.More)
-        -- More › Settings: the plan's destinations with Theme & colors after Screen.
+        -- More › Settings: the plan's destinations with Theme & colors after Screen
+        -- and About Fern last.
         -- The native Document and Device menus have every child placed, so they
         -- add no rows of their own (no "Document preferences", one "Device").
         local settings = case.tabs[4][1]
         local settings_rows = settings and settings.sub_item_table_func and firstRows(settings.sub_item_table_func()) or ""
-        check(settings_rows == "Connections · Controls · Device · Documents · Language, time & units · Library · Lookup & search · Reading navigation · Screen · Theme & colors · Selection & highlights · Sleep & power · Status bar",
+        check(settings_rows == "Connections · Controls · Device · Documents · Language, time & units · Library · Lookup & search · Reading navigation · Screen · Theme & colors · Selection & highlights · Sleep & power · Status bar · About Fern",
             label .. " More › Settings: " .. settings_rows)
         if kind == "cre" then
             check(screens.Text == "Font · Size · Line spacing · Margins · More text options", "cre Text: " .. screens.Text)
@@ -347,6 +369,35 @@ do
     check(kopt_options.trim_page and not cre_options.trim_page, "page crop only in PDF")
     check(kopt_options.text_wrap and not cre_options.text_wrap, "reflow only in PDF")
     check(cre_options.embedded_fonts and not kopt_options.embedded_fonts, "embedded fonts only in EPUB")
+end
+
+-- One settings destination, one glyph: the book panel's More › Settings rows
+-- use the Home Settings tab's glyphs (the gallery's groupIcons).
+do
+    local function glyphs(case, parent)
+        local out = {}
+        env.walk(case.tabs, function(item, path)
+            if #path ~= #parent + 1 then return end
+            for i, name in ipairs(parent) do
+                if path[i] ~= name then return end
+            end
+            out[path[#path]] = item.kobo_icon or false
+        end)
+        return out
+    end
+    local home = glyphs(build("home"), { "Settings" })
+    local book = glyphs(build("reader", "cre"), { "More", "Settings" })
+    local shared = 0
+    for name, glyph in pairs(Kobo.group_glyphs) do
+        if book[name] ~= nil then
+            shared = shared + 1
+            check(book[name] == glyph, "More › Settings › " .. name .. " uses " .. glyph .. ", got " .. tostring(book[name]))
+            if home[name] ~= nil then
+                check(home[name] == book[name], name .. ": the same glyph in Home Settings and the book's More › Settings")
+            end
+        end
+    end
+    check(shared >= 8, "the book's More › Settings shows the shared destinations, got " .. shared)
 end
 
 -- M.tab keeps rows after an absent one.

@@ -144,7 +144,7 @@ func TestActionConfig(t *testing.T) {
 				fmt.Fprintf(&expected, "%d|%s|11\n", i+1, loc)
 			}
 			equal(parse(configText.String(), ""), expected.String())
-			for _, action := range []string{"nickel_extras", "nickel_bluetooth"} {
+			for _, action := range []string{"nickel_extras", "nickel_bluetooth", "power_confirm", "fern_ssh"} {
 				equal(parse("menu_item:main:Kept:"+action+":test\nchain_failure:dbg_msg:failed\nchain_success:dbg_msg:passed\nchain_always:skip:-1\n", ""), "1\n1|Kept|11|01|10|11\n")
 			}
 			for _, c := range []struct{ text, failure string }{

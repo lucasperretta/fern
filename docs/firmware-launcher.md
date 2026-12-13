@@ -34,3 +34,13 @@ To adjust the layout, edit `.adds/nickel-home/config` and reboot. Set `nhm_enabl
 ## 📶 Wi-Fi before launch
 
 The `▤ Fern` entry enables Bluetooth and, unless Wi-Fi was turned off in Fern, Nickel's Wi-Fi, then waits briefly for a connection before starting Fern. The current behavior (`wifi.py --keep-off`), its timings and its tests are in [Wi-Fi radio power and recovery](wifi-radio.md#-what-fern-does).
+
+## ⏳ Opening message
+
+The entry's last line, `chain_success:dbg_toast:Opening Fern…`, asks Kobo Home for its own short message (about 1.5 seconds) once the launch step has started. It runs after that step, so it adds no wait and changes no order, and Kobo Home removes it by itself. If the launch step fails, the message is not shown and NickelMenu's error dialog appears as before. [tests/launcher-opening.py](../tests/launcher-opening.py) checks this against a model of NickelMenu's chain runner.
+
+A sign drawn straight on the screen with KOReader's `fbink`, kept until Fern's first screen, was not used. Kobo Home does not know about such a drawing, so it would stay on Home whenever the launch stops before Home closes, for example when the entry script stays in Home while Home is still replaying hardware events.
+
+## 🔄 Startup rotation
+
+The Fern entry uses Kobo Home's on-screen rotation for its first screen, including inverted portrait and both landscapes. The matching NickelMenu build captures the rotation before the launch chain runs. The [KOReader patch](../patches/koreader-v2026.07.1-home-rotation.patch) applies it before layout and consumes it on the first Home or reader view. A restart within Fern uses Fern's normal rotation settings.

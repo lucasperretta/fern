@@ -1,0 +1,484 @@
+diff --git a/crengine/include/lvpagesplitter.h b/crengine/include/lvpagesplitter.h
+index c437d270439e87643dc06f34087b2ed4861eb1a5..18ef71ff61186b7c1460d399524746dcd82ea9ae 100644
+--- a/crengine/include/lvpagesplitter.h
++++ b/crengine/include/lvpagesplitter.h
+@@ -527,7 +527,6 @@ class LVRendPageContext
+ 
+     int sentence_trial_start = 0;
+     int sentence_max_bottom = 0;
+-    bool has_sentence_footnotes = false;
+     void split();
+ public:
+ 
+@@ -583,7 +582,9 @@ public:
+     LVPtrVector<LVRendLineInfo> * getLines() {
+         return &lines;
+     };
+-    bool allowsSentencePreview() const { return page_list && !curr_note && !has_sentence_footnotes && current_flow == 0; }
++    bool allowsSentencePreview() const { return page_list && !curr_note && current_flow == 0; }
++    /// footnotes linked from the lines a sentence preview splits again (from the last forced break)
++    void getSentencePreviewNotes(LVArray<LVFootNote*> & notes);
+     void previewSentencePages(LVRendPageList & pages);
+     void Finalize();
+ };
+diff --git a/crengine/include/lvtinydom.h b/crengine/include/lvtinydom.h
+index 720afa0afa21968f3c52d51632ba126eaf411fca..27cce444952bab1b38eb669d098fc5b93690864a 100644
+--- a/crengine/include/lvtinydom.h
++++ b/crengine/include/lvtinydom.h
+@@ -70,6 +70,8 @@ extern const int gDOMVersionCurrent;
+ /// docFlag mask, force page breaks on non-linear fragments (EPUB)
+ #define DOC_FLAG_NONLINEAR_PAGEBREAK   16
+ #define DOC_FLAG_SCROLL_VIEW            32
++/// render context only (never in _docFlags): the last full render met no narrated sentence cue
++#define DOC_FLAG_NO_SENTENCE_CUES       64
+ /// default docFlag set
+ #define DOC_FLAG_DEFAULTS (DOC_FLAG_ENABLE_INTERNAL_STYLES|DOC_FLAG_ENABLE_FOOTNOTES|DOC_FLAG_ENABLE_DOC_FONTS)
+ 
+@@ -583,6 +585,11 @@ protected:
+ 
+     CRPropRef _docProps;
+     lUInt32 _docFlags; // document flags
++    // Whether the last full render met a narrated sentence cue: -1 unknown, 0 none, 1 seen
++    int _sentenceCuesSeen = -1;
++    // Whether the last checkRenderContext() found a style or stylesheet hash change (docFlags
++    // are part of the style hash), as opposed to only a page size change
++    bool _renderStylesChanged = false;
+ 
+     int _styleIndex;
+ 
+@@ -734,6 +741,19 @@ public:
+         return _docFlags;
+     }
+ 
++    /// docFlags that select a layout: the scroll view only does when narrated cues were met
++    /// (or when that is unknown, e.g. before the first render after loading from cache)
++    inline lUInt32 getRenderDocFlags()
++    {
++        if ( _sentenceCuesSeen == 0 )
++            return (_docFlags & ~DOC_FLAG_SCROLL_VIEW) | DOC_FLAG_NO_SENTENCE_CUES;
++        return _docFlags;
++    }
++    inline void setSentenceCuesSeen( int value )
++    {
++        _sentenceCuesSeen = value;
++    }
++
+     inline int getDocIndex()
+     {
+         return _docIndex;
+diff --git a/crengine/src/lvpagesplitter.cpp b/crengine/src/lvpagesplitter.cpp
+index 09f1fa6d425836209527a1e4ef18abc4922d1d3c..b7ec2f9281af58492a1295db93d914af0b1f3166 100644
+--- a/crengine/src/lvpagesplitter.cpp
++++ b/crengine/src/lvpagesplitter.cpp
+@@ -127,7 +127,6 @@ void LVRendPageContext::enterFootNote( lString32 id )
+         CRLog::error("Nested entering note" );
+         return;
+     }
+-    has_sentence_footnotes = true;
+     curr_note = getOrCreateFootNote( id, true, false ).get();
+ }
+ 
+@@ -139,7 +138,6 @@ void LVRendPageContext::enterFootNote( lString32Collection & ids, bool appending
+         CRLog::error("Nested entering note" );
+         return;
+     }
+-    has_sentence_footnotes = true;
+     curr_note = getOrCreateFootNote( ids, appending ).get();
+     curr_note_id = curr_note->getId();
+ }
+@@ -1382,6 +1380,16 @@ void LVRendPageContext::split()
+ #endif // USE_LEGACY_PAGESPLITTER
+ }
+ 
++void LVRendPageContext::getSentencePreviewNotes(LVArray<LVFootNote*> & notes)
++{
++    for ( int i = sentence_trial_start; i < lines.length(); i++ ) {
++        LVFootNoteList * links = lines[i]->getLinks();
++        if ( links )
++            for ( int n = 0; n < links->length(); n++ )
++                notes.add( links->get(n) );
++    }
++}
++
+ void LVRendPageContext::previewSentencePages(LVRendPageList & result)
+ {
+ #ifndef USE_LEGACY_PAGESPLITTER
+diff --git a/crengine/src/lvrend.cpp b/crengine/src/lvrend.cpp
+index 4abf4a28804cc6fd5187d45a663940c98dd3986b..2ebd70935e76959ee850f4da895449ec8607171b 100644
+--- a/crengine/src/lvrend.cpp
++++ b/crengine/src/lvrend.cpp
+@@ -3275,8 +3275,11 @@ static bool isNarratedSentence(ldomNode * node) {
+         while (start < value.length() && value[start] <= 32) ++start;
+         int end = start;
+         while (end < value.length() && value[end] > 32) ++end;
+-        if (end - start == token.length() && value.substr(start, end-start) == token)
++        if (end - start == token.length() && value.substr(start, end-start) == token) {
++            // The page and scroll views lay this document out differently from now on.
++            node->getDocument()->setSentenceCuesSeen(1);
+             return true;
++        }
+         start = end;
+     }
+     return false;
+@@ -6341,6 +6344,26 @@ public:
+             pushVerticalMargin();
+         }
+     }
++    // Do what addContentLine() does before it adds a line with these flags: end a just closed
++    // "page-break-inside: avoid" run, then push the pending vertical margin. The sentence
++    // planner calls it before previewing a paragraph, so the preview starts where that
++    // paragraph's first line will be added, with the same lines before it.
++    void prepareContentLine( int flags ) {
++        int line_dir_flag = direction == REND_DIRECTION_RTL ? RN_LINE_IS_RTL : 0;
++        if ( avoid_pb_inside_just_toggled_off ) {
++            avoid_pb_inside_just_toggled_off = false;
++            if ( !(flags & RN_SPLIT_BEFORE_AVOID) && !hasFloatRunningAtY(c_y) ) {
++                context.AddLine( c_y, c_y, RN_SPLIT_BOTH_AUTO|line_dir_flag );
++                last_split_after_flag = RN_SPLIT_AUTO;
++            }
++        }
++        if ( vm_has_some ) {
++            pushVerticalMargin(RN_GET_SPLIT_BEFORE(flags));
++        }
++        else if ( BLOCK_RENDERING(rend_flags, DO_NOT_CLEAR_OWN_FLOATS) && _floats.length()>0 ) {
++            resetFloatsLevelToTopLevel();
++        }
++    }
+     int getCurrentVerticalMargin() {
+         // The collapsed margin is the max of the positive ones + the min
+         // of the negative ones (the most negative one)
+@@ -7399,6 +7422,125 @@ int BlockFloatFootprint::getTopShiftX(int final_width, bool get_right_shift)
+     return shift_x;
+ }
+ 
++// Upstream renders and positions a paragraph's inline boxes (inline-block, ruby, MathML) and
++// embedded blocks only once per document render: BOX_IS_RENDERED and BOX_IS_POSITIONNED make
++// later formatting reuse them. A seam lays the paragraph out again, so return these boxes, and
++// everything inside them, to their first-render state first. The kept layout then renders them
++// again, stores their new positions and gathers their footnote links.
++static void resetSentenceBoxSubtree(ldomNode * node) {
++    if (!node || !node->isElement())
++        return;
++    {
++        RenderRectAccessor fmt(node);
++        int marks = RENDER_RECT_FLAG_BOX_IS_RENDERED | RENDER_RECT_FLAG_BOX_IS_POSITIONNED |
++                RENDER_RECT_FLAG_BOX_IS_DISCARDED;
++        if (fmt.getFlags() & marks) {
++            fmt.setFlags(fmt.getFlags() & ~marks);
++            fmt.push();
++        }
++    }
++    if (node->getRendMethod() == erm_final)
++        node->getDocument()->getRendBlockCache().remove(node);
++    for (int i = 0; i < node->getChildCount(); ++i)
++        resetSentenceBoxSubtree(node->getChildNode(i));
++}
++
++// Some first layouts cannot take a seam safely; those paragraphs keep stock pagination.
++// - ::first-line: the opening line is drawn from clones, and a seam after it would draw the
++//   original words again on the next line.
++// - An applied initial-letter (drop cap): the following lines wrap around its exclusion, and a
++//   seam would put a page break inside it.
++// - Right-to-left text with no direction set: each formatter paragraph resolves its own base
++//   direction, so the text after a seam could flip to left-to-right.
++static bool sentenceLayoutAllowsSeams(LFormattedTextRef & text, int direction) {
++    for (int i = 0; i < text->GetSrcCount(); ++i) {
++        const src_text_fragment_t * src = text->GetSrcInfo(i);
++        if (src->flags & LTEXT_IS_FIRST_LINE_CLONE)
++            return false;
++        if (src->flags & LTEXT_SRC_IS_OBJECT) {
++            if ((src->o.objflags & LTEXT_OBJECT_IS_INLINE_BOX) &&
++                    getInitialLetterInlineBoxPseudoElem(static_cast<ldomNode *>(src->object)))
++                return false;
++        }
++        else if (direction == REND_DIRECTION_UNSET) {
++            for (int c = 0; c < src->t.len; ++c)
++                if (lStr_isRTL(src->t.text[c]))
++                    return false;
++        }
++    }
++    return true;
++}
++
++// True when the element with this ID is (inside) an in-page footnote body.
++static bool isInPageNoteTarget(ldomDocument * doc, const lString32 & id) {
++    if (id.empty())
++        return false;
++    for (ldomNode * node = doc->getElementById(id.c_str()); node; node = node->getParentNode()) {
++        if (!node->isElement())
++            continue;
++        css_style_ref_t style = node->getStyle();
++        if (!style.isNull() && (STYLE_HAS_CR_HINT(style, FOOTNOTE_INPAGE) ||
++                STYLE_HAS_CR_HINT(style, EXTEND_FOOTNOTE_INPAGE)))
++            return true;
++    }
++    return false;
++}
++
++// The sentence preview splits pages with the footnotes known so far, and its lines for this
++// block carry no footnote links. Skip planning when that preview would miss a note's height:
++// a note linked earlier in the preview window whose body is not rendered yet, or a note this
++// block links to itself (including links stored for its inline boxes).
++static bool sentencePreviewMissesNotes(FlowState * flow, ldomNode * block, LFormattedTextRef & text) {
++    ldomDocument * doc = block->getDocument();
++    if (!doc->getDocFlag(DOC_FLAG_ENABLE_FOOTNOTES))
++        return false;
++    LVArray<LVFootNote*> notes;
++    flow->getPageContext()->getSentencePreviewNotes(notes);
++    for (int i = 0; i < notes.length(); ++i)
++        if (notes[i]->empty() && isInPageNoteTarget(doc, notes[i]->getId()))
++            return true;
++    for (int i = 0; i < text->GetLineCount(); ++i) {
++        const formatted_line_t * line = text->GetLineInfo(i);
++        for (int w = 0; w < line->word_count; ++w) {
++            if (!(line->words[w].flags & LTEXT_WORD_IS_LINK_START))
++                continue;
++            const src_text_fragment_t * src = text->GetSrcInfo(line->words[w].src_text_index);
++            if (!src || !src->object)
++                continue;
++            if (line->words[w].flags & LTEXT_WORD_IS_INLINE_BOX) {
++                lString32Collection * links = text->GetInlineBoxLinks(static_cast<ldomNode *>(src->object));
++                for (int n = 0; links && n < links->length(); ++n)
++                    if (isInPageNoteTarget(doc, links->at(n)))
++                        return true;
++                continue;
++            }
++            ldomNode * parent = static_cast<ldomNode *>(src->object)->getEffectiveParentNode();
++            while (parent && parent->getNodeId() != el_a)
++                parent = parent->getParentNode();
++            if (parent && parent->hasAttribute(LXML_NS_ANY, attr_href) &&
++                    !STYLE_HAS_CR_HINT(parent->getStyle(), NOTEREF_IGNORE)) {
++                lString32 href = parent->getAttributeValue(LXML_NS_ANY, attr_href);
++                if (href.firstChar() == '#' && isInPageNoteTarget(doc, href.substr(1)))
++                    return true;
++            }
++        }
++    }
++    return false;
++}
++
++static void resetSentenceInlineBoxes(LFormattedTextRef & text) {
++    for (int i = 0; i < text->GetSrcCount(); ++i) {
++        const src_text_fragment_t * src = text->GetSrcInfo(i);
++        if (!(src->flags & LTEXT_SRC_IS_OBJECT) || !(src->o.objflags & LTEXT_OBJECT_IS_INLINE_BOX))
++            continue;
++        ldomNode * node = static_cast<ldomNode *>(src->object);
++        resetSentenceBoxSubtree(node);
++        // A ::first-line clone stands in for its source box, which upstream marks discarded.
++        if (node && node->isElement() && node->getNodeId() == 1)
++            resetSentenceBoxSubtree(node->getCloneNodeSource());
++    }
++}
++
+ // Return true when one new seam requires rewrapping this final block. Subsequent paragraphs
+ // see the real lines and margins emitted by the normal block renderer.
+ struct SentenceExtent {
+@@ -7406,8 +7548,32 @@ struct SentenceExtent {
+     int last = -1;
+ };
+ 
++// True for content in front of a paragraph's first cue that belongs with its opening: an
++// inside list marker (its source is the block itself), ::before content, an inline padding
++// object, or an inline image or inline box such as an ornament. An applied initial letter is
++// excluded (such paragraphs are not planned at all).
++static bool isGeneratedSentenceLead(ldomNode * block, const src_text_fragment_t * src) {
++    if (src->flags & LTEXT_SRC_IS_OBJECT) {
++        if (src->o.objflags & (LTEXT_OBJECT_IS_PAD | LTEXT_OBJECT_IS_IMAGE))
++            return true;
++        if (src->o.objflags & LTEXT_OBJECT_IS_INLINE_BOX)
++            return !getInitialLetterInlineBoxPseudoElem(static_cast<ldomNode *>(src->object));
++    }
++    auto * node = static_cast<ldomNode *>(src->object);
++    if (node == block)
++        return true;
++    for (; node && node != block; node = node->getParentNode())
++        if (node->isElement() && node->getNodeId() == el_pseudoElem && node->hasAttribute(attr_Before))
++            return true;
++    return false;
++}
++
++// tried marks cues whose seam was undone because the cue was still taller than a page; they
++// are not planned again. Each true return either sets one new seam or undoes one into tried,
++// so the caller's loop ends after at most two returns per cue.
+ static bool planSentenceLines(ldomNode * block, LFormattedTextRef & text,
+-        const std::vector<ldomNode *> & cues, FlowState * flow, std::vector<int> & flags) {
++        const std::vector<ldomNode *> & cues, FlowState * flow, std::vector<int> & flags,
++        std::vector<char> & tried) {
+     auto * context = flow->getPageContext();
+     std::vector<SentenceExtent> extents(cues.size());
+     std::vector<int> owners(text->GetSrcCount(), -1);
+@@ -7436,14 +7602,52 @@ static bool planSentenceLines(ldomNode * block, LFormattedTextRef & text,
+             extents[cue].last = i;
+         }
+     }
++    // A cue that opens the paragraph (only generated content such as an inside list marker,
++    // ::before text, or an inline image or box precedes it on line 0) never gets a seam or a
++    // forced break: that would strand the marker, or a heading kept with this paragraph, at the
++    // page bottom. Glue its lines instead, so the splitter moves it whole with whatever is kept
++    // with it, as for a paragraph start in stock.
++    int leading = -1;
++    if (count > 0) {
++        auto * line = text->GetLineInfo(0);
++        for (int w = 0; w < line->word_count; ++w) {
++            int src_index = line->words[w].src_text_index;
++            int cue = owners[src_index];
++            if (cue >= 0) {
++                if (extents[cue].first == 0)
++                    leading = cue;
++                break;
++            }
++            if (!isGeneratedSentenceLead(block, text->GetSrcInfo(src_index)))
++                break;
++        }
++    }
+     bool needs_preview = false;
+     for (size_t i = 0; i < cues.size(); ++i) {
+         int first = extents[i].first;
+         if (first < 0) continue;
+         if (extents[i].last > first)
+             needs_preview = true;
++        if (static_cast<int>(i) == leading) {
++            const auto * first_line = text->GetLineInfo(first);
++            const auto * last_line = text->GetLineInfo(extents[i].last);
++            if (last_line->y + last_line->height - first_line->y <= static_cast<unsigned>(context->getPageHeight()))
++                for (int line = first + 1; line <= extents[i].last; ++line)
++                    flags[line] |= RN_SPLIT_BEFORE_AVOID;
++            continue;
++        }
+         RenderRectAccessor box(cues[i]);
+         if (RENDER_RECT_HAS_FLAG(box, SENTENCE_STARTS_PAGE)) {
++            // The seam was set on a measure that included the previous cue's tail. If the cue
++            // still does not fit a page once it starts its own line, undo the seam.
++            const auto * first_line = text->GetLineInfo(first);
++            const auto * last_line = text->GetLineInfo(extents[i].last);
++            if (last_line->y + last_line->height - first_line->y > static_cast<unsigned>(context->getPageHeight())) {
++                RENDER_RECT_UNSET_FLAG(box, SENTENCE_STARTS_PAGE);
++                box.push();
++                tried[i] = 1;
++                return true;
++            }
+             flags[first] &= ~RN_SPLIT_BEFORE_AVOID;
+             flags[first] |= RN_SPLIT_BEFORE_ALWAYS | RN_INLINE_SENTENCE_START;
+             if (first > 0) flags[first - 1] &= ~RN_SPLIT_AFTER_AVOID;
+@@ -7462,10 +7666,18 @@ static bool planSentenceLines(ldomNode * block, LFormattedTextRef & text,
+     lines->erase(original_count, count);
+     for (size_t i = 0; i < cues.size(); ++i) {
+         auto extent = extents[i];
+-        if (extent.first < 0 || extent.last <= extent.first) continue;
++        if (extent.first < 0 || extent.last <= extent.first || static_cast<int>(i) == leading || tried[i])
++            continue;
+         const auto * first = text->GetLineInfo(extent.first);
+         const auto * last = text->GetLineInfo(extent.last);
+-        if (last->y + last->height - first->y > static_cast<unsigned>(context->getPageHeight()))
++        // Until it has a seam, a cue's first line may also hold the previous cue's tail, which
++        // a seam moves off; allow that line as slack. A seam that still leaves the cue too
++        // tall is undone above.
++        unsigned limit = context->getPageHeight();
++        RenderRectAccessor cue_box(cues[i]);
++        if (!RENDER_RECT_HAS_FLAG(cue_box, SENTENCE_STARTS_PAGE))
++            limit += first->height;
++        if (last->y + last->height - first->y > limit)
+             continue;
+         if (pages.FindNearestPage(top + first->y, 0) != pages.FindNearestPage(top + last->y, 0)) {
+             RenderRectAccessor box(cues[i]);
+@@ -9155,9 +9367,14 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int
+                 }
+                 int final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
+                 std::vector<int> sentence_flags;
+-                if (!sentence_cues.empty() && txform->GetLineCount() > 1 && !txform->GetFloatCount()) {
+-                    flow->pushVerticalMargin();
+-                    while (planSentenceLines(enode, txform, sentence_cues, flow, sentence_flags)) {
++                std::vector<char> sentence_tried(sentence_cues.size(), 0);
++                if (!sentence_cues.empty() && txform->GetLineCount() > 1 && !txform->GetFloatCount() &&
++                        sentenceLayoutAllowsSeams(txform, RENDER_RECT_GET_DIRECTION(fmt)) &&
++                        !sentencePreviewMissesNotes(flow, enode, txform)) {
++                    flow->prepareContentLine(txform->GetLineInfo(0)->flags & LTEXT_LINE_SPLIT_AVOID_BEFORE ?
++                            RN_SPLIT_BEFORE_AVOID : RN_SPLIT_BEFORE_AUTO);
++                    while (planSentenceLines(enode, txform, sentence_cues, flow, sentence_flags, sentence_tried)) {
++                        resetSentenceInlineBoxes(txform);
+                         enode->getDocument()->getRendBlockCache().remove(enode);
+                         final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
+                     }
+diff --git a/crengine/src/lvtinydom.cpp b/crengine/src/lvtinydom.cpp
+index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350de8548d82 100644
+--- a/crengine/src/lvtinydom.cpp
++++ b/crengine/src/lvtinydom.cpp
+@@ -95,7 +95,8 @@ extern const int gDOMVersionCurrent = DOM_VERSION_CURRENT;
+ // increment to force complete reload/reparsing of old file
+ #define CACHE_FILE_FORMAT_VERSION "3.05.80s"
+ /// increment following value to force re-formatting of old book after load
+-#define FORMATTING_VERSION_ID 0x0034
++// 0x0035: sentence pagination planner fixes (no cached layout from the earlier planner is reused)
++#define FORMATTING_VERSION_ID 0x0035
+ 
+ #ifndef DOC_DATA_COMPRESSION_LEVEL
+ /// data compression level (0=no compression, 1=fast compressions, 3=normal compression)
+@@ -5560,6 +5561,12 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+                 CRTimerUtil infinite;
+                 _cacheFile->flush(false, infinite);
+             }
++            // A partial rerendering only renders some fragments. After a style, stylesheet or doc
++            // flags change, whether the document has narrated cues is no longer known, so compare
++            // the scroll view flag again (see getRenderDocFlags()). A page size change alone cannot
++            // add a cue, so a known "none" stays known.
++            if ( _renderStylesChanged )
++                setSentenceCuesSeen(-1);
+             // Be sure we don't save a cache with partial rendering stuff: any previous cache (even
+             // the one we opened from) will be fine if we are going to reload from it: the DOM will
+             // be available, and if the rendering hash doesn't match, a full rerendering will be made.
+@@ -5666,6 +5673,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+         context.setCallback(callback, numFinalBlocks);
+         //updateStyles();
+         CRLog::trace("rendering...");
++        setSentenceCuesSeen(0); // set to 1 by the renderer when it meets a narrated cue
+         renderBlockElement( context, getRootNode(), 0, y0, width, usable_left_overflow, usable_right_overflow );
+         _rendered = true;
+     #if 0 //def _DEBUG
+@@ -18350,7 +18358,7 @@ lUInt32 tinyNodeCollection::calcStyleHash(bool already_rendered, lUInt32 force_n
+ //    int maxlog = 20;
+     lUInt32 res = 0; //_elemCount;
+     lUInt32 globalHash = calcGlobalSettingsHash(getFontContextDocIndex(), already_rendered);
+-    lUInt32 docFlags = getDocFlags();
++    lUInt32 docFlags = getRenderDocFlags();
+     //CRLog::info("Calculating style hash...  elemCount=%d, globalHash=%08x, docFlags=%08x", _elemCount, globalHash, docFlags);
+     if (_nodeStyleHash) {
+         // Re-use saved _nodeStyleHash if it has not been invalidated,
+@@ -19104,7 +19112,7 @@ void ldomDocument::updateRenderContext()
+     _hdr.stylesheet_hash = stylesheetHash;
+     _hdr.render_dx = dx;
+     _hdr.render_dy = dy;
+-    _hdr.render_docflags = _docFlags;
++    _hdr.render_docflags = getRenderDocFlags();
+     _hdr.node_displaystyle_hash = _nodeDisplayStyleHashInitial; // we keep using the initial one
+     CRLog::info("Updating render properties: styleHash=%x, stylesheetHash=%x, docflags=%x, width=%x, height=%x, nodeDisplayStyleHash=%x",
+                 _hdr.render_style_hash, _hdr.stylesheet_hash, _hdr.render_docflags, _hdr.render_dx, _hdr.render_dy, _hdr.node_displaystyle_hash);
+@@ -19126,6 +19134,10 @@ bool ldomDocument::checkRenderContext()
+     }
+     int dx = _page_width;
+     int dy = _page_height;
++    // A rendering just loaded from cache stands for the full render that saved it, so take
++    // whether that render met narrated cues from its saved flags.
++    if ( _just_rendered_from_cache && _sentenceCuesSeen < 0 )
++        _sentenceCuesSeen = (_hdr.render_docflags & DOC_FLAG_NO_SENTENCE_CUES) ? 0 : 1;
+     // printf("checkRenderContext: _nodeStyleHash before %x\n", _nodeStyleHash);
+     lUInt32 styleHash = calcStyleHash(_rendered, _partial_rerendering_fake_node_style_hash);
+     lUInt32 stylesheetHash = (((_ua_stylesheet.getHash() * 31) + calcHash(_def_style))*31 + calcHash(_def_font))*31 + getFontFamilyFontsHash();
+@@ -19144,8 +19156,8 @@ bool ldomDocument::checkRenderContext()
+         res = false;
+         if (_just_rendered_from_cache)
+             printf("CRE WARNING: cached rendering is invalid (stylesheet hash mismatch): doing full rendering\n");
+-    } else if ( _docFlags != _hdr.render_docflags ) {
+-        CRLog::info("checkRenderContext: Doc flags don't match %x!=%x", _docFlags, _hdr.render_docflags);
++    } else if ( getRenderDocFlags() != _hdr.render_docflags ) {
++        CRLog::info("checkRenderContext: Doc flags don't match %x!=%x", getRenderDocFlags(), _hdr.render_docflags);
+         res = false;
+         if (_just_rendered_from_cache)
+             printf("CRE WARNING: cached rendering is invalid (doc flags mismatch): doing full rendering\n");
+@@ -19160,6 +19172,7 @@ bool ldomDocument::checkRenderContext()
+         if (_just_rendered_from_cache)
+             printf("CRE WARNING: cached rendering is invalid (page height mismatch): doing full rendering\n");
+     }
++    _renderStylesChanged = styleHash != _hdr.render_style_hash || stylesheetHash != _hdr.stylesheet_hash;
+     // no need to check for _nodeDisplayStyleHash != _hdr.node_displaystyle_hash:
+     // this is implicitely done by styleHash != _hdr.render_style_hash (whose _nodeDisplayStyleHash is a subset)
+     _just_rendered_from_cache = false;

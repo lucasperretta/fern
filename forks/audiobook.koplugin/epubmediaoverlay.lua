@@ -645,7 +645,7 @@ end
 -- Public API
 -- ---------------------------------------------------------------------------
 
-function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback)
+function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback, cache_only)
     if not epub_path or not plugin_dir then
         return nil, "missing path or plugin_dir"
     end
@@ -661,6 +661,7 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback)
         end
     end
 
+    if cache_only and not self:hasTimingCache(epub_path, plugin_dir) then return nil end
     self._epub_path = epub_path
     self._cache_dir = self:_ensureCacheDir(plugin_dir, epub_path)
 
@@ -674,8 +675,9 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback)
             string.format("%d timing (cached)", #cached.timing))
         logger.warn("EpubMediaOverlay: loaded", #cached.timing,
             "timing entries from cache,", #(cached.audio_paths or {}), "audio files")
-        return cached.timing
+        return cached.timing, nil, epub_fp
     end
+    if cache_only then return nil end
 
     -- Step 1: Find OPF path
     local opf_path = self:_findOpfPath(epub_path)
@@ -832,7 +834,7 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback)
     logger.warn("EpubMediaOverlay: loaded", #all_timing_data, "timing entries,",
         unique_audio, "audio files")
     pcall(self._saveTimingCache, self, epub_fp, all_timing_data)
-    return all_timing_data
+    return all_timing_data, nil, epub_fp
 end
 
 -- ---------------------------------------------------------------------------

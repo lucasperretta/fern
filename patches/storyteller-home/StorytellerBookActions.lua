@@ -149,6 +149,12 @@ function Actions.open(chooser, entry, controller)
         p.page = page
         if page ~= "book" then
             p.title = page
+            -- The download finished or stopped while the question was open:
+            -- the page no longer asks it.
+            if page == CANCEL then
+                local _book, path, job = current()
+                if not (job == expected and not path) then p.title = _("Download ended") end
+            end
             return
         end
 
@@ -156,9 +162,11 @@ function Actions.open(chooser, entry, controller)
         local title, author = metadata(book, path)
         p.title = title
         if not book then return end
-        local source = path and _("On device") or _("Storyteller")
+        -- Only a book that is not on this device says where it is (R17 K2).
+        local source = not path and _("Storyteller") or nil
+        local by = author and author:gsub("%s*\n%s*", ", ")
         p.header_book = true
-        p.header_detail = author and (author:gsub("%s*\n%s*", ", ") .. " · " .. source) or source
+        p.header_detail = by and source and (by .. " · " .. source) or by or source
         if sheet and job and not path then
             -- The transfer's progress belongs in the heading of the approved sheet.
             p.header_detail = downloadDetail(job)
@@ -196,6 +204,11 @@ function Actions.open(chooser, entry, controller)
     local function refresh()
         close()
         if controller.visible() then chooser:refreshPath() end
+    end
+    local home_stale = false
+    local function statusSet()
+        home_stale = true
+        popup:refresh()
     end
     local function native(p, spec, name, path, label, sheet_name, show_arrow)
         if not spec then return end
@@ -245,7 +258,7 @@ function Actions.open(chooser, entry, controller)
             native(p, manager.collections:genAddToCollectionButton(path, close, refresh),
                 "plus", path, sheet and _("Add to collection"), "plus", true)
             opener(p, DETAILS, glyph("list", "info"))
-            p:action(_("Select books"), icon .. "check", function()
+            p:action(_("Select books"), glyph("list-checks", "check"), function()
                 if not valid(path) then return p:refresh() end
                 close()
                 -- Dim the book first: Home's select-mode hook (2-clean-library-grid)
@@ -295,7 +308,7 @@ function Actions.open(chooser, entry, controller)
             end
         elseif page == MORE then
             if supported or opened then
-                opener(p, STATUS, glyph(nil, "book"))
+                opener(p, STATUS, glyph("book-check", "book"))
             end
             local annotations = opened and doc:readSetting("annotations")
             if annotations and #annotations > 0 then
@@ -305,7 +318,9 @@ function Actions.open(chooser, entry, controller)
             -- Only when an enabled plugin (CoverBrowser) supplies buttons for this book.
             if #addedButtons(path, props) > 0 then opener(p, COVER, glyph("grid", "book")) end
         elseif page == STATUS then
-            for _, spec in ipairs(filemanagerutil.genStatusButtonsRow(doc, refresh)) do
+            -- U9: a status stays on this page with the check moved to it; Home's
+            -- grid (dithered) repaints once, when the sheet closes.
+            for _, spec in ipairs(filemanagerutil.genStatusButtonsRow(doc, statusSet)) do
                 native(p, spec, "book", path)
             end
         elseif page == ANNOTATIONS then
@@ -313,7 +328,6 @@ function Actions.open(chooser, entry, controller)
                 sheet and _("Browse bookmarks"))
             native(p, manager.collections:genExportHighlightsButton({[path] = true}, close), "book", path)
         elseif page == COVER then
-            if sheet then p:intro(_("Other actions appear when supplied by enabled plugins.")) end
             for _, spec in ipairs(addedButtons(path, props)) do native(p, spec, "book", path) end
         elseif page == FILES then
             local function fileAction(label, name, action, sheet_name)
@@ -362,6 +376,8 @@ function Actions.open(chooser, entry, controller)
             if job == expected and not path then
                 intro(p, sheet and T(_("The partial download of %1 will be discarded."), book.title)
                     or _("Canceling discards this transfer’s partial download."))
+                -- The approved gallery (actions.html) gives both answers the
+                -- download glyph and a chevron.
                 p:action(_("Keep downloading"), glyph("download", "back"), function()
                     navigate("book", _("Cancel download…"))
                 end)
@@ -371,7 +387,7 @@ function Actions.open(chooser, entry, controller)
                 end)
                 if sheet then p.back = function() navigate("book", _("Cancel download…")) end end
             else
-                p:row(_("This transfer has already changed."))
+                p:row(_("This download already finished or stopped."))
                 back(p, "book")
             end
         elseif path then
@@ -426,6 +442,7 @@ function Actions.open(chooser, entry, controller)
                 controller.book_popup, controller.book_changed = nil, nil
             end
             if chooser.file_dialog == popup then chooser.file_dialog = nil end
+            if home_stale and controller.visible() then chooser:refreshPath() end
         end,
     }
     chooser.file_dialog, controller.book_popup = popup, popup

@@ -142,6 +142,7 @@ return {
                 "start_with",
                 "library_grid_layout",
                 "library_home_background",
+                "library_reading_progress",
             },
             ["Settings › Library › Cover grid layout"] = { "vertical_swipe" },
             ["Settings › Library › Cover grid layout › Landscape"] = {

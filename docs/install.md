@@ -43,7 +43,7 @@ The agent follows [agent-install.md](agent-install.md), which is this guide writ
 Downloads:
 
 1. **Fern**: `Fern-<version>-libra-colour.zip` and its `.sha256` file from [Releases](https://github.com/lucasperretta/fern/releases).
-2. **KOReader v2026.07.1**: `koreader-kobov5-v2026.07.1.zip` from the [KOReader release](https://github.com/koreader/koreader/releases/tag/v2026.07.1). SHA-256 `b20ec657a4abe745994590b7b1233c692909b8f4b4160643a4bd453622aba1e6`. Use this exact version. Fern replaces eleven of its files with copies patched from this release, so another version can break.
+2. **KOReader v2026.07.1**: `koreader-kobov5-v2026.07.1.zip` from the [KOReader release](https://github.com/koreader/koreader/releases/tag/v2026.07.1). SHA-256 `b20ec657a4abe745994590b7b1233c692909b8f4b4160643a4bd453622aba1e6`. Use this exact version. Fern replaces thirteen of its files with copies patched from this release, so another version can break.
 3. **Audiobook Read-Along v0.6.20**: the release bundle from the [plugin's release page](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20). It carries the audio programs for the Kobo, which the Fern package does not include.
 
 Check the Fern download before you use it:
@@ -181,8 +181,9 @@ Everything Fern needs on the Kobo, and what each part is for. Paths are relative
 | `.adds/koreader/frontend/device/generic/device.lua`, `frontend/ui/network/manager.lua`, `networklistener.lua`, `wpa_supplicant.lua`, `frontend/ui/widget/networksetting.lua` | Wi-Fi comes back after sleep without dialogs | Fern (replace stock) |
 | `.adds/koreader/frontend/ui/network/koboquietwifi.lua` | New file used by the quiet Wi-Fi restore, and to restart the Kobo once by itself when the Wi-Fi radio is stuck as Fern opens | Fern (new) |
 | `.adds/koreader/frontend/ui/uimanager.lua` | Screen refresh for the daytime narration trial (off unless enabled) | Fern (replaces stock) |
+| `.adds/koreader/frontend/apps/filemanager/filemanager.lua`, `frontend/apps/reader/modules/readerview.lua` | Fern Home and reader updates | Fern (replace stock) |
 
-That is eleven stock files replaced and two added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
+That is thirteen stock files replaced and two added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
 
 ### Fern's interface
 
@@ -208,7 +209,7 @@ That is eleven stock files replaced and two added. The package holds the patched
 | Path | Purpose |
 |---|---|
 | `.adds/koreader/patches/2-kobo-fw6-battery.lua` | Reads the battery from the place firmware 6 moved it to. Without it the level is wrong |
-| `.adds/koreader/patches/2-book-opening-hourglass.lua` | Small hourglass while a book opens |
+| `.adds/koreader/patches/2-book-opening-hourglass.lua` | A card with the book's cover, title and author while it opens |
 | `.adds/koreader/patches/2-hide-epub-render-indicators.lua` | Hides the corner marks shown while a page is laid out |
 | `.adds/koreader/patches/2-physical-page-hold.lua` | Hold a page button to jump to the first or last page |
 | `.adds/koreader/patches/2-storyteller-first-rotation.lua` | New Storyteller books open in the current orientation |
@@ -219,7 +220,7 @@ That is eleven stock files replaced and two added. The package holds the patched
 | Path | Purpose | Source |
 |---|---|---|
 | `.adds/koreader/plugins/audiobook.koplugin/` | Audiobook Read-Along v0.6.20 with its audio programs | Plugin bundle |
-| …the Lua files Fern replaces inside it | Sentence focus, double-tap to play, corner player, Return to narration, headphone picker, Bluetooth power, headphone buttons | Fern |
+| …the Lua files Fern replaces inside it | Narration highlight, double-tap to play, bottom player, minified player, listening lock screen, Return to narration, Choose headphones, Bluetooth power, Headset media buttons | Fern |
 | `.adds/koreader/plugins/audiobook.koplugin/btmanager.lua` | Bluetooth connection manager, pinned to a reviewed build. Its SHA-256 is in `INSTALL.txt` | Fern |
 | `.adds/koreader/plugins/storytellersync.koplugin/` | Storyteller Sync 1.2.0 with sync on open and close | Fern |
 | `.adds/koreader/patches/1-storyteller-pagination.lua` | Loads the renderer below, only on KOReader v2026.07.1 | Fern |
@@ -284,7 +285,7 @@ It prints nothing when every file matches.
 | Hold **Fern** for a second | The NickelMenu list opens; lifting your finger does not start Fern |
 | Tap the status bar in Fern | The panel drops down with a rail on the left |
 | Battery in the status bar | Matches the level Kobo Home shows |
-| Open a read-along book, double-tap a sentence | The headphone picker opens, then narration starts there |
+| Open a read-along book, double-tap a sentence | Narration starts there. If a connection is needed, **Choose headphones** opens first |
 | Exit from the panel | Back on Kobo Home, touch still works |
 
 ## 🔙 Rollback
@@ -298,7 +299,7 @@ Pick the smallest step that fixes your problem. All of them start the same way: 
 **Back to stock KOReader, keeping your books and settings.**
 
 1. Delete `.adds/koreader/patches/`, `.adds/koreader/icons/lucide-fine/`, `.adds/koreader/assets/home-backgrounds/`, `.adds/koreader/styletweaks/Keep_narrated_sentences_on_one_page.css`, `.adds/koreader/frontend/ui/network/koboquietwifi.lua` and `.adds/koreader/wmt-wifi-power.sh`.
-2. Unzip `koreader-kobov5-v2026.07.1.zip` again and merge its `koreader` folder over `.adds/koreader`. This restores the eleven replaced files.
+2. Unzip `koreader-kobov5-v2026.07.1.zip` again and merge its `koreader` folder over `.adds/koreader`. This restores the thirteen replaced files. In `.adds/koreader/settings/`, restore `filemanager_menu_order.lua` and `reader_menu_order.lua` from your backup. Remove either file if it was absent before installation.
 3. For the stock plugin, delete `.adds/koreader/plugins/audiobook.koplugin` and install the v0.6.20 bundle again. Delete `.adds/koreader/plugins/storytellersync.koplugin` or replace it with the stock 1.2.0 plugin.
 
 **Back to stock NickelMenu.** Download `Kobo.tgz` from the [NickelMenu fork-v1.5 release](https://github.com/nicoverbruggen/NickelMenu/releases/tag/fork-v1.5), copy it to `.kobo/Kobo.tgz`, eject and let the Kobo restart. In `.adds/nm/`, delete `options-ui`, `.fern.png` and `.fern-active.png`. The tab is called **More** again and opens the list on tap. The `koreader` entry still starts Fern or KOReader from that list.
@@ -334,7 +335,7 @@ None of these is in the release package. They are in the repository for people w
 | Wi-Fi is not connected when Fern opens | Join the network once from Kobo's own Wi-Fi settings, then open Fern again |
 | Battery shows 0% or a wrong level | `2-kobo-fw6-battery.lua` is missing, or the firmware is not 6.x |
 | Books from `.adds` show up in the Kobo library | The `ExcludeSyncFolders` line is missing from `Kobo eReader.conf` |
-| No sound | Follow the headphone steps in [features.md](features.md#-headphone-picker). The plugin bundle must be the v0.6.20 release bundle, not a source download |
+| No sound | Follow the headphone steps in [features.md](features.md#-headphones). The plugin bundle must be the v0.6.20 release bundle, not a source download |
 | Storyteller books do not appear | See [storyteller.md](storyteller.md#-troubleshooting) |
 
 Still stuck? [Open an issue](https://github.com/lucasperretta/fern/issues/new/choose) with the firmware version and what you see. Leave out serial numbers, network names and addresses.

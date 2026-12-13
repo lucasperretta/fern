@@ -57,15 +57,52 @@ function Press.paint(bb, x, y, w, h)
     end
 end
 
+-- Offsets, in a square 2r wide, of the pixels a rounded rectangle of radius
+-- r leaves untouched: the same corners blitbuffer rounds for the control.
+local outside_corner = {}
+local function outsideCorner(r)
+    local list = outside_corner[r]
+    if list then return list end
+    list = {}
+    local mask = BB.new(2 * r, 2 * r, BB.TYPE_BB8)
+    mask:fill(BB.Color8(0))
+    mask:paintRoundedRect(0, 0, 2 * r, 2 * r, BB.Color8(0xFF), r)
+    for my = 0, 2 * r - 1 do
+        for mx = 0, 2 * r - 1 do
+            if mask:getPixel(mx, my).a == 0 then list[#list + 1] = { mx, my } end
+        end
+    end
+    mask:free()
+    outside_corner[r] = list
+    return list
+end
+
+-- Press tint for a rounded control: tint its box, then put back the corner
+-- pixels outside the rounding (in color the tint is a multiply, which has no
+-- rounded form). Shared by the panel, the sheets, the Playback speed sheet and the picker.
+function Press.paintRounded(bb, x, y, w, h, r)
+    r = math.min(r, math.floor(w / 2), math.floor(h / 2))
+    if r < 1 then return Press.paint(bb, x, y, w, h) end
+    local corners = BB.new(2 * r, 2 * r, bb:getType())
+    corners:setInverse(bb:getInverse())
+    for _, c in ipairs({ { 0, 0 }, { r, 0 }, { 0, r }, { r, r } }) do
+        corners:blitFrom(bb, c[1], c[2], x + (c[1] == 0 and 0 or w - r), y + (c[2] == 0 and 0 or h - r), r, r)
+    end
+    Press.paint(bb, x, y, w, h)
+    for _, o in ipairs(outsideCorner(r)) do
+        local px = x + (o[1] < r and o[1] or w - 2 * r + o[1])
+        local py = y + (o[2] < r and o[2] or h - 2 * r + o[2])
+        bb:setPixel(px, py, corners:getPixel(o[1], o[2]))
+    end
+    corners:free()
+end
 function Press.paintFrame(bb, frame, x, y)
     local w, h = frame.width or frame.dimen.w, frame.height or frame.dimen.h
     local radius = frame.radius
     local tint, opacity = tintFor(bb)
-    if not radius or radius == 0 or tint then
-        -- In color the multiply covers the bounding box; the few corner pixels
-        -- outside the rounding take the same light tint.
-        return Press.paint(bb, x, y, w, h)
-    end
+    if not radius or radius == 0 then return Press.paint(bb, x, y, w, h) end
+    -- In color the multiply keeps the control's rounded corners.
+    if tint then return Press.paintRounded(bb, x, y, w, h, radius) end
 
     -- Match FrameContainer's fill and border, including antialiased edges.
     local mask = BB.new(w, h, BB.TYPE_BB8)

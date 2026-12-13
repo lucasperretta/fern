@@ -230,6 +230,26 @@ for _, id in ipairs(Theme.order) do
         check(Theme.contrast(t.accent, Theme.PAPER) >= 4.5, where .. ": accent on paper " ..
             Theme.contrast(t.accent, Theme.PAPER))
         check(Theme.contrast(t.accent, t.card) >= 3, where .. ": accent on a card " .. Theme.contrast(t.accent, t.card))
+        -- Accent text (card and section labels) keeps 5:1 on paper and on a card.
+        check(Theme.contrast(t.text, Theme.PAPER) >= 5, where .. ": accent text on paper " ..
+            Theme.contrast(t.text, Theme.PAPER))
+        check(Theme.contrast(t.text, t.card) >= 5, where .. ": accent text on a card " ..
+            Theme.contrast(t.text, t.card))
+        -- And on the Background-tint wash.
+        check(Theme.contrast(t.text, t.wash) >= 5, where .. ": accent text on the wash " ..
+            Theme.contrast(t.text, t.wash))
+        -- At night with "Keep palette hues": as painted (turned), then inverted.
+        local function night(c)
+            local turned = Theme.rotate(c)
+            return { 255 - turned[1], 255 - turned[2], 255 - turned[3] }
+        end
+        for _, ground in ipairs({ { "paper", Theme.PAPER }, { "a card", t.card }, { "the wash", t.wash } }) do
+            local ratio = Theme.contrast(night(t.night_text), night(ground[2]))
+            check(ratio >= 5, where .. ": kept-hue accent text at night on " .. ground[1] .. " " .. ratio)
+            ratio = Theme.contrast(night(t.accent), night(ground[2]))
+            check(ratio >= 3, where .. ": kept-hue glyph at night on " .. ground[1] .. " " .. ratio)
+        end
+        check(Theme.luma(t.night_text) <= Theme.luma(t.text), where .. ": night text is never lighter than day text")
         check(Theme.contrast(t.glyph, t.tint) >= 4.5, where .. ": rail glyph on tint " .. Theme.contrast(t.glyph, t.tint))
         check(Theme.contrast(Theme.INK, t.tint) >= 7, where .. ": ink on tint " .. Theme.contrast(Theme.INK, t.tint))
         check(Theme.luma(t.tint) > Theme.luma(t.accent), where .. ": the tint is lighter than the accent")
@@ -277,15 +297,27 @@ eq(hex(Theme.resolved().label), hex(Theme.MUTED), "labels accent off: muted text
 Theme.set("surfaces", false)
 eq(hex(Theme.resolved().rail), "f1f1ed", "soft surfaces off: neutral rail")
 eq(hex(Theme.resolved().card), "f3f3ef", "soft surfaces off: neutral card")
+local look = Theme.snapshot()
+Theme.reset()
+eq(Theme.get("surfaces"), true, "reset enables the default tint")
+check(Theme.restore(look), "Undo restores the saved look")
+eq(Theme.get("surfaces"), false, "Undo restores disabled tint")
+eq(hex(Theme.resolved().card), "f3f3ef", "Undo restores the neutral card")
 Theme.reset()
 
 -- ── Where colors apply ──────────────────────────────────────────────────
-local zones = { "panel", "sheet", "popup", "status", "library" }
+-- The speed dial and the headphone picker are outside the press-tint trial:
+-- gray under every scope, the default "everywhere" included.
+local zones = { "panel", "sheet", "popup", "status", "library", "dial", "picker" }
 local scope_rules = {
-    everywhere = { panel = true, sheet = true, popup = true, status = true, library = true },
-    menus = { panel = true, sheet = true, popup = true, status = false, library = false },
-    panel = { panel = true, sheet = false, popup = false, status = false, library = false },
-    off = { panel = false, sheet = false, popup = false, status = false, library = false },
+    everywhere = { panel = true, sheet = true, popup = true, status = true, library = true, dial = false,
+        picker = false },
+    menus = { panel = true, sheet = true, popup = true, status = false, library = false, dial = false,
+        picker = false },
+    panel = { panel = true, sheet = false, popup = false, status = false, library = false, dial = false,
+        picker = false },
+    off = { panel = false, sheet = false, popup = false, status = false, library = false, dial = false,
+        picker = false },
 }
 eq(#Theme.scopes, 4, "four scopes")
 for _, scope in ipairs(Theme.scopes) do
@@ -334,6 +366,68 @@ eq(hex(Theme.display(Theme.triple(0x3c6252))), "3c6252", "day paints true colors
 Theme.set("night_palette", false)
 eq(store.kobo_theme_night_palette, nil, "'Same as day' clears the night palette")
 Theme.reset()
+-- Kept hues at night: labels take the night-safe text, everything else is as by day.
+Theme.set("palette", "lavender")
+local lavender = Theme.tokens("lavender", "strong")
+check(hex(lavender.night_text) ~= hex(lavender.text), "lavender's label steps darker for kept hues at night")
+screen.night_mode = true
+eq(hex(Theme.resolved().label), hex(lavender.text), "night without kept hues: the day label")
+Theme.set("night_hues", true)
+eq(hex(Theme.resolved().label), hex(lavender.night_text), "night with kept hues: the night-safe label")
+eq(hex(Theme.resolved().icon), hex(lavender.accent), "night with kept hues: glyphs keep the accent")
+screen.night_mode = false
+eq(hex(Theme.resolved().label), hex(lavender.text), "day with kept hues on: the day label")
+eq(hex(Theme.tokens("sage", "strong").night_text), hex(Theme.tokens("sage", "strong").text),
+    "the default look is unchanged")
+Theme.reset()
+
+-- ── Primary fill (one rule for the speed dial, Speed page and picker) ────
+-- White text on the fill reaches 5:1 by day, and as painted at night with
+-- "Keep palette hues" (turned, then inverted). Day fills are the copies'
+-- loop exactly; only a kept-hue night steps further.
+do
+    local function shown(c)
+        local turned = Theme.rotate(c)
+        return { 255 - turned[1], 255 - turned[2], 255 - turned[3] }
+    end
+    local function copies(a)
+        local c, step = a, 0
+        while step < 20 and Theme.contrast(Theme.WHITE, c) < 5 do
+            step = step + 1
+            c = Theme.mix(a, Theme.INK, step * 0.05)
+        end
+        return Theme.rounded(c)
+    end
+    check(type(Theme.primaryFill) == "function", "Theme.primaryFill exists")
+    for _, id in ipairs(Theme.order) do
+        for _, level in ipairs({ "medium", "strong", "vivid" }) do
+            for _, boost in ipairs({ false, true }) do
+                local where = ("%s at %s, contrast boost %s"):format(id, level, boost and "on" or "off")
+                Theme.reset()
+                Theme.set("palette", id); Theme.set("intensity", level); Theme.set("contrast", boost)
+                screen.night_mode = false
+                local accent = Theme.resolved().accent
+                local day = Theme.primaryFill(accent)
+                check(valid(day), where .. ": the primary fill is a color")
+                check(Theme.contrast(Theme.WHITE, day) >= 5, where .. ": white on the primary fill by day " ..
+                    Theme.contrast(Theme.WHITE, day))
+                eq(hex(day), hex(copies(accent)), where .. ": the day fill is the copies' fill")
+                Theme.set("night_hues", true)
+                screen.night_mode = true
+                local night = Theme.primaryFill(Theme.resolved().accent)
+                check(Theme.contrast(Theme.WHITE, night) >= 5, where .. ": the night fill still passes by day")
+                local ratio = Theme.contrast(shown(night), shown(Theme.WHITE))
+                check(ratio >= 5, where .. ": white on the primary fill at night with kept hues " .. ratio)
+                check(Theme.luma(night) <= Theme.luma(day), where .. ": the night fill is never lighter")
+                screen.night_mode = false
+            end
+        end
+    end
+    Theme.reset()
+    eq(hex(Theme.primaryFill(Theme.triple(0x3c6252))), "3c6252", "the default pine is its own primary fill")
+    eq(hex(Theme.primaryFill()), hex(Theme.primaryFill(Theme.resolved().accent)),
+        "without an accent: the resolved accent")
+end
 
 -- ── E-ink contrast boost ────────────────────────────────────────────────
 for _, id in ipairs({ "sage", "butter", "sky", "oak" }) do

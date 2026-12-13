@@ -3,7 +3,8 @@ Home contextual sheets for the approved Kobo redesign.
 
 A presentation layer over native handlers. The floating sheet follows the
 approved warm-paper visual language: serif heading, evergreen glyphs, a header
-Back chevron on subpages, sage fill on the checked choice and muted disabled
+Back arrow on subpages, a check on the chosen row (no fill: a tint read as a
+held press) and muted disabled
 rows. Every row calls the native callback, enabled state, hold callback and
 confirmation that the stock dialog would have used.
 
@@ -86,18 +87,30 @@ function M.palette()
         if rgb then return Theme.color(c, true) end
         return gray(c[1], c[2], c[3])
     end
+    -- The outline and rules are the theme's shared sheet tokens: in color
+    -- they paint as the reader sheets do (*_rgb, through the RGB painters
+    -- below); the 8-bit grays serve the stock painters without color.
+    local function line(c) return gray(c[1], c[2], c[3]), rgb and Theme.color(c, true) or nil end
+    local edge, edge_rgb = line(t.edge)
+    local rule, rule_rgb = line(t.row_line)
+    local head_rule, head_rule_rgb = line(t.head_line)
     return {
         rgb = rgb,
         night = night,
         paper = fill(t.paper),
         sage = fill(t.rail_active),
         paper8 = gray(t.paper[1], t.paper[2], t.paper[3]),
-        ink = gray(0x25, 0x2A, 0x24),
-        muted = gray(0x52, 0x58, 0x49),
-        disabled = gray(0x99, 0x99, 0x99),
-        rule = gray(0xC7, 0xCA, 0xBD),
-        head_rule = gray(0x8E, 0x94, 0x86),
-        edge = gray(0x31, 0x38, 0x2F),
+        -- Text tones are the theme's tokens (the same values as before by day).
+        ink = gray(t.ink[1], t.ink[2], t.ink[3]),
+        muted = gray(t.muted[1], t.muted[2], t.muted[3]),
+        disabled = gray(t.disabled[1], t.disabled[2], t.disabled[3]),
+        rule = rule, rule_rgb = rule_rgb,
+        head_rule = head_rule, head_rule_rgb = head_rule_rgb,
+        edge = edge, edge_rgb = edge_rgb,
+        -- The reader sheets' offset shadow (the theme's shadow token, #C9CBC2,
+        -- 2 units down); gray without color or at night.
+        shadow = gray(t.shadow[1], t.shadow[2], t.shadow[3]),
+        shadow_rgb = rgb and BB.ColorRGB32(t.shadow[1], t.shadow[2], t.shadow[3], 0xFF) or nil,
     }
 end
 
@@ -108,13 +121,14 @@ M.Sheet = Sheet
 -- KoboPopup glyph names → approved row glyphs.
 local aliases = {
     ["book-action-book"] = "book", ["book-action-plus"] = "plus", ["book-action-info"] = "info",
-    ["book-action-check"] = "check", ["book-action-more"] = "sheet-more", ["book-action-folder"] = "folder",
+    ["book-action-check"] = "check", ["book-action-more"] = "ellipsis", ["book-action-folder"] = "folder",
     ["book-action-download"] = "download", ["book-action-x"] = "x", ["book-action-back"] = "back",
     ["book-action-sync"] = "refresh", ["book-action-trash"] = "trash", ["arrow-right"] = "arrow",
-    -- The approved light ellipsis with thin dots, shared with the reader sheets.
-    ellipsis = "sheet-more",
+    -- The panel's "···" (round dots, the row glyph tone), shared with the reader sheets.
+    ellipsis = "ellipsis",
 }
-local tones = { x = "ink", ["arrow-right"] = "muted", ["chevron-left"] = "ink" }
+-- header-back is the panel's Back arrow (←) in ink.
+local tones = { x = "ink", ["arrow-right"] = "muted", ["header-back"] = "ink" }
 local present = {}
 
 local function exists(file)
@@ -125,7 +139,7 @@ end
 -- tone "off" is a disabled row: muted/<glyph>-off.svg (#999), else the muted glyph.
 -- At night evergreen glyphs take the ink tone (see the palette).
 local function glyphFile(name, tone, night)
-    local glyph = name == "chevron-left" and "arrow" or aliases[name] or name
+    local glyph = name == "header-back" and "back" or aliases[name] or name
     if tone == "off" then
         return exists(icon_dir .. "muted/" .. glyph .. "-off.svg") or exists(icon_dir .. "muted/" .. glyph .. ".svg")
     end
@@ -166,9 +180,23 @@ end
 
 function Sheet:icon(name, size, tone)
     local night = self.colors and self.colors.night
+    -- List checks use the theme's check tone, as the panel's do: the accent
+    -- (or ink with that accent off) in color, the ink set without color or at
+    -- night.
+    if tone == "check" then
+        tone = "ink"
+        if not night and self.colors and self.colors.rgb then
+            local set, tint = Theme.iconTone("check")
+            local ink = tint and glyphFile(name, "ink")
+            if ink then return Theme.tintedIcon(ink, self:u(size), tint) end
+            tone = set
+        end
+        local file = glyphFile(name, tone, false)
+        if file then return Icon:new{ file = file, width = self:u(size), height = self:u(size), alpha = true } end
+    end
     -- Evergreen glyphs take the palette accent: painted from the ink glyph
     -- unless the generated green set is that exact color.
-    if not night and self.colors and self.colors.rgb and name ~= "chevron-left"
+    if not night and self.colors and self.colors.rgb and name ~= "header-back"
             and (tone or tones[name] or "green") == "green" then
         local set, tint = Theme.iconTone("green")
         local ink = tint and glyphFile(name, "ink")
@@ -177,8 +205,16 @@ function Sheet:icon(name, size, tone)
     end
     local file = glyphFile(name, tone, night)
     if not file then return Popup.icon(self, name, size) end
-    return Icon:new{ file = file, width = self:u(size), height = self:u(size), alpha = true,
-        rotation_angle = name == "chevron-left" and 180 or nil }
+    return Icon:new{ file = file, width = self:u(size), height = self:u(size), alpha = true }
+end
+
+-- A sheet row glyph at `px` device pixels, for Fern rows drawn outside a sheet
+-- (the file browser and folder chooser): the same file, tone and palette
+-- accent as the rows here. tone "check" is the list check's tone.
+function M.rowGlyph(name, px, tone)
+    local proxy = setmetatable({ colors = M.palette() }, { __index = Sheet })
+    function proxy.u(_, n) return n end
+    return Sheet.icon(proxy, name, px, tone)
 end
 
 -- The bundled serif lives in fonts/noto/ (as stock's fontmap names it); a bare
@@ -224,13 +260,26 @@ function Sheet:control(spec, width, style)
     return control
 end
 
--- Hairlines are one CSS pixel of the preview: two device pixels on the Libra Colour.
+-- Rules are one design unit, as on the reader sheets (KoboActionSheet's
+-- max(1, u(1))): three device pixels on the Libra Colour. Never thinner than
+-- the preview's one CSS pixel (floor of the scale).
 function Sheet:hairline()
-    return math.max(1, math.floor(self.scale))
+    return math.max(1, self:u(1))
 end
 
-function Sheet:rule(width, color)
-    return Line:new{ background = color or self.colors.rule, dimen = rect(0, 0, width, self:hairline()) }
+-- Stock LineWidget paints through the 8-bit painter, which turns a color
+-- into its gray: in color a rule paints its RGB token instead.
+local ColorLine = Line:extend{}
+function ColorLine:paintTo(bb, x, y)
+    if self.rgb and bb.paintRectRGB32 and bb:getType() == BB.TYPE_BBRGB32 then
+        return bb:paintRectRGB32(x, y, self.dimen.w, self.dimen.h, self.rgb)
+    end
+    return Line.paintTo(self, bb, x, y)
+end
+
+function Sheet:rule(width, color, rgb)
+    if not color then color, rgb = self.colors.rule, self.colors.rule_rgb end
+    return ColorLine:new{ background = color, rgb = rgb, dimen = rect(0, 0, width, self:hairline()) }
 end
 
 function Sheet:add(widget, targets, padding)
@@ -274,7 +323,7 @@ end
 
 -- options: enabled (false greys the row out and drops its tap), hold (native
 -- hold callback), allow_hold_when_disabled (keeps hold on a greyed row, as the
--- stock Button does), checked (sage fill and a trailing check), native (a
+-- stock Button does), checked (a trailing check only, as on the panel), native (a
 -- native or plugin callback: see surfaceBeneath).
 -- A row with only a hold callback is enabled with a no-op tap, like a stock
 -- Button without a callback. A false callback counts as none.
@@ -284,20 +333,32 @@ function Sheet:action(label, icon, callback, show_arrow, options)
     local hold = options.hold or nil
     local enabled = (callback ~= nil or hold ~= nil) and options.enabled ~= false
     local width = self.body_width
-    local fill = options.checked and self.colors.sage or self.colors.paper
+    local fill = self.colors.paper
     local trailing = enabled and callback and show_arrow ~= false and self:icon("arrow-right", 17)
-        or options.checked and self:icon("check", 18)
+        -- The chosen row's check is its only mark (no fill), in the panel's
+        -- check tone at the panel's size (18 units here, 20 there: 45 px).
+        or options.checked and self:icon("check", 18, "check")
     local line = Horizontal:new{ align = "center" }
     local used = self:u(4)
     if icon then
         line[#line + 1] = self:icon(icon, 18, not enabled and "off" or nil)
         line[#line + 1] = HSpace:new{ width = self:u(10) }
         used = used + self:u(28)
+        if self.unindented then self.indent_late = true end
+        self.icon_column = true
+    elseif options.checked == nil then
+        -- A choice list (checked rows) has no glyphs and keeps its edge.
+        if self.icon_column then
+            line[#line + 1] = HSpace:new{ width = self:u(28) }
+            used = used + self:u(28)
+        else
+            self.unindented = true
+        end
     end
     if trailing then used = used + self:u(25) end
     local text_width = width - used
     -- Long labels wrap to two lines and end in an ellipsis; the row grows to fit them.
-    local text = self:box(label, 15, text_width, options.checked, not enabled and self.colors.disabled or nil, 2, fill)
+    local text = self:box(label, 15, text_width, false, not enabled and self.colors.disabled or nil, 2, fill)
     local height = math.max(self:u(42), text:getSize().h + self:u(6))
     line[#line + 1] = Center:new{ dimen = rect(0, 0, text_width, height), text }
     if trailing then
@@ -380,30 +441,57 @@ function Sheet:rebuild()
     top, bottom = math.max(self:u(52), top or 0), math.max(self:u(52), bottom or 0)
     self.band = rect(0, top, self.dimen.w, math.max(self:u(120), self.dimen.h - top - bottom))
     local width = math.min(round(self.dimen.w * 0.85), self:u(425), self.dimen.w - 2 * self:u(8)) - 2 * border
-    local close = self:control({ id = "close", icon = "x", run = function() self:close() end }, self:u(40), "plain")
+    -- The one close target (KoboPopup.closeMetrics: at least 9 mm, the
+    -- status popups' ×); 47 units at this base without it.
+    local shared = package.loaded.kobo_popup
+    local close_w = shared and shared.closeMetrics and shared.closeMetrics().hit_w or self:u(47)
+    local close = self:control({ id = "close", icon = "x", run = function() self:close() end }, close_w, "plain")
+    -- Action rows without a glyph share the text edge of the iconed rows on
+    -- their page (as panel rows do). A page whose first glyph comes after an
+    -- unindented row is built once more, knowing it has glyphs.
+    local page_key = tostring(self.page)
     local function build(body_width)
-        self.back = nil
-        self.body_width = body_width
-        self.layout = { { close } }
-        self.body = Vertical:new{ align = "left" }
-        self.build(self)
+        local function fill()
+            self.back = nil
+            self.body_width = body_width
+            self.layout = { { close } }
+            self.body = Vertical:new{ align = "left" }
+            self.icon_column = self.icon_pages and self.icon_pages[page_key] or false
+            self.unindented, self.indent_late = false, false
+            self.build(self)
+        end
+        fill()
+        if self.indent_late then
+            self.icon_pages = self.icon_pages or {}
+            self.icon_pages[page_key] = true
+            self.body:free()
+            fill()
+        end
         return self.body
     end
-    -- The stock scroll container reserves three track widths on the right. A page
-    -- that scrolled last time is built at that width directly, so refreshes
-    -- build its body once.
+    -- With the shared scroll bar (R84) the bar sits on the frame's side edge:
+    -- the scroll box runs to the frame's inner edge and the body keeps its
+    -- full width (the right padding holds stock's three track widths).
+    -- Without it, the stock scroll container reserves three track widths on
+    -- the right, and a page that scrolled last time is built at that width
+    -- directly, so refreshes build its body once.
     local track = self:u(3)
+    local bars = Popup.scrollBars and Popup.scrollBars()
     local full_width, scroll_width = width - 2 * padding, width - 2 * padding - 3 * track
-    local narrow = was_scrolling
+    local narrow = was_scrolling and not bars
     local body_widget = build(narrow and scroll_width or full_width)
 
     local back
     if self.back then
-        back = self:control({ id = "back", icon = "chevron-left", run = self.back }, self:u(44), "plain")
+        back = self:control({ id = "back", icon = "header-back", run = self.back }, self:u(44), "plain")
     end
+    -- Back keeps its approved place (lead 2, 44 wide, gap 4). The × keeps its
+    -- glyph where the 40-unit control drew it; the larger hit area grows
+    -- outward on both sides, into the 6 units of slack at the right.
     local lead = back and self:u(2) or self:u(14)
     local header = Horizontal:new{ align = "center", HSpace:new{ width = lead } }
-    local title_width = width - lead - self:u(46)
+    local grow = self:u(47) - self:u(40)
+    local title_width = width - lead - self:u(46) - math.floor(grow / 2)
     local header_h = self:u(52)
     if back then
         header[#header + 1] = back
@@ -431,38 +519,28 @@ function Sheet:rebuild()
     header[#header + 1] = close
 
     local max_body = self.band.h - self:u(8) - header_h - self:hairline() - 2 * border
-    self.scroll, self.scroll_max, self.cue_region = nil, nil, nil
-    local cue
+    self.scroll = nil
     if body_widget:getSize().h > max_body then
-        local label = self:text(_("Scroll for more"), 12, width, false, self.colors.muted)
-        local cue_height = label:getSize().h + self:u(6)
-        local cue_label = Center:new{ dimen = rect(0, 0, width, cue_height), label }
-        -- The cue hides once the body is scrolled to its end (the frame's paper shows).
-        local sheet = self
-        function cue_label:paintTo(bb, x, y)
-            sheet.cue_region = rect(x, y, self.dimen.w, self.dimen.h)
-            if not sheet:atBottom() then Center.paintTo(self, bb, x, y) end
+        local scroll
+        if bars then
+            scroll = bars.edge(Scroll:new{
+                dimen = rect(0, 0, width - padding, math.max(self:u(42), max_body)),
+                scroll_bar_width = track, show_parent = self, body_widget,
+            })
+        else
+            if not narrow then
+                body_widget:free()
+                body_widget = build(scroll_width)
+            end
+            scroll = Scroll:new{
+                dimen = rect(0, 0, width - 2 * padding, math.max(self:u(42), max_body)),
+                scroll_bar_width = track, show_parent = self, body_widget,
+            }
         end
-        cue = Vertical:new{ self:rule(width), cue_label }
-        if not narrow then
-            body_widget:free()
-            body_widget = build(scroll_width)
-        end
-        local scroll = Scroll:new{
-            dimen = rect(0, 0, width - 2 * padding, math.max(self:u(42), max_body - cue_height - self:u(1))),
-            scroll_bar_width = track, show_parent = self, body_widget,
-        }
         self.scroll = scroll
-        self.scroll_max = math.max(0, body_widget:getSize().h - scroll.dimen.h)
         if old_offset then
-            old_offset.y = math.min(old_offset.y, self.scroll_max)
+            old_offset.y = math.min(old_offset.y, math.max(0, body_widget:getSize().h - scroll.dimen.h))
             scroll:setScrolledOffset(old_offset)
-        end
-        local scroll_by = scroll._scrollBy
-        function scroll._scrollBy(container, ...)
-            local was = sheet:atBottom()
-            scroll_by(container, ...)
-            if sheet:atBottom() ~= was then sheet:dirtyCue() end
         end
         body_widget = scroll
     elseif narrow then
@@ -472,12 +550,24 @@ function Sheet:rebuild()
     end
     self.built_page = self.page
     if back then table.insert(self.layout[1], 1, back) end
-    local inner = Vertical:new{ align = "left", header, self:rule(width, self.colors.head_rule),
+    local inner = Vertical:new{ align = "left", header, self:rule(width, self.colors.head_rule, self.colors.head_rule_rgb),
         Horizontal:new{ HSpace:new{ width = padding }, body_widget },
     }
-    if cue then inner[#inner + 1] = cue end
+    local edge_rgb = self.colors.edge_rgb
     self.frame = Frame:new{ bordersize = border, radius = self:u(11), padding = 0,
-        background = self.colors.paper, color = self.colors.edge, inner }
+        background = self.colors.paper, color = edge_rgb and self.colors.paper8 or self.colors.edge, inner }
+    if edge_rgb then
+        -- In color the outline is the shared RGB token, painted over the
+        -- stock border (drawn in paper) where the reader sheets paint theirs.
+        local frame, paint = self.frame, self.frame.paintTo
+        function frame:paintTo(bb, x, y)
+            paint(self, bb, x, y)
+            if bb:getType() ~= BB.TYPE_BBRGB32 then return end
+            local size = self:getSize()
+            bb:paintBorderRGB32(x, y, size.w, size.h, self.bordersize, edge_rgb, self.radius,
+                G_reader_settings:nilOrTrue("anti_alias_ui"))
+        end
+    end
     self[1] = Vertical:new{ VSpace:new{ width = self.band.y },
         Center:new{ dimen = rect(0, 0, self.dimen.w, self.band.h), self.frame } }
     self.selected = { x = 1, y = 1 }
@@ -498,29 +588,41 @@ function Sheet:rebuild()
     end
 end
 
-function Sheet:bounds()
+-- The frame as the band's Center places it.
+local function frameRect(self)
     local size = self.frame:getSize()
     local band = self.band or self.dimen
     return rect(math.floor((self.dimen.w - size.w) / 2), (band.y or 0) + math.floor((band.h - size.h) / 2),
         size.w, size.h)
 end
 
-function Sheet:atBottom()
-    if not self.scroll then return true end
-    return self.scroll:getScrolledOffset().y >= (self.scroll_max or 0)
+-- The offset shadow is part of the painted area, as on the reader sheets, so
+-- a refresh or the close covers it. It stays inside the band: a full-height
+-- sheet leaves 8 units of the band free (max_body), the shadow takes 2.
+function Sheet:bounds()
+    local r = frameRect(self)
+    r.h = r.h + self:u(2)
+    return r
 end
 
--- Repaints only the "Scroll for more" line when it appears or hides.
-function Sheet:dirtyCue()
-    if self.visible and self.cue_region then UIManager:setDirty(self, "ui", self.cue_region) end
+function Sheet:paintTo(bb, x, y)
+    local colors, r = self.colors, frameRect(self)
+    local fx, fy, radius = x + r.x, y + r.y + self:u(2), self:u(11)
+    if colors.shadow_rgb and bb:getType() == BB.TYPE_BBRGB32 then
+        bb:paintRoundedRectRGB32(fx, fy, r.w, r.h, colors.shadow_rgb, radius)
+    else
+        bb:paintRoundedRect(fx, fy, r.w, r.h, colors.shadow, radius)
+    end
+    Popup.paintTo(self, bb, x, y)
+    if self.painted_bounds then self.painted_bounds.h = self.painted_bounds.h + self:u(2) end
 end
 
--- Keyboard focus can scroll the body too (KoboPopup.moveFocusTo).
-function Sheet:moveFocusTo(...)
-    local was = self:atBottom()
-    local result = Popup.moveFocusTo(self, ...)
-    if self:atBottom() ~= was then self:dirtyCue() end
-    return result
+-- A tap outside the sheet closes it, as on the reader sheets (U3: every popup
+-- closes by a tap outside). A tap on the sheet's own paper does nothing.
+function Sheet:onOutside(_, ges)
+    local pos = ges and ges.pos
+    if pos and self.frame and self.visible and not self:bounds():contains(pos) then self:close() end
+    return true
 end
 
 -- A synchronous refresh supersedes a queued one: the sheet rebuilds once.
@@ -555,6 +657,61 @@ end
 
 -- Page stack inside one sheet: navigation rebuilds the same window region.
 -- Returns a build function; a root page's `back` reopens the sheet it came from.
+-- U9 (stay where the reader was): runs a row's native callback with the
+-- sheet kept open. The callback's own close of this sheet is skipped, then
+-- the sheet rebuilds on the same page, so the row shows the new state (a
+-- status filled, Add turned into Remove). `hold` (optional) names list
+-- refreshes, { object, method } pairs, held until the sheet closes, so the
+-- list under the sheet (Home's dithered grid among them) does not repaint
+-- under it: the one refresh it took on close stays on close. Use drop
+-- when the sheet already combines those updates in its close callback.
+local function pack(...) return { n = select("#", ...), ... } end
+
+function M.stay(sheet, fn, hold)
+    local close = UIManager.close
+    local active = true
+    local function skip(um, widget, ...)
+        if active and widget == sheet then return end
+        return close(um, widget, ...)
+    end
+    UIManager.close = skip
+    local saved = {}
+    sheet._fern_held = sheet._fern_held or {}
+    for __, pair in ipairs(hold or {}) do
+        local object, method = pair[1], pair[2]
+        local real = type(object) == "table" and object[method]
+        if type(real) == "function" then
+            saved[#saved + 1] = { object, method, rawget(object, method) }
+            object[method] = function(_self, ...)
+                if pair.drop then return end
+                local held = sheet._fern_held
+                for __, entry in ipairs(held) do
+                    if entry.object == object and entry.method == method then entry.args = pack(...); return end
+                end
+                held[#held + 1] = { object = object, method = method, real = real, args = pack(...) }
+            end
+        end
+    end
+    local ok, err = pcall(fn)
+    for __, entry in ipairs(saved) do entry[1][entry[2]] = entry[3] end
+    -- Another wrapper put on close meanwhile stays; ours only passes through.
+    if UIManager.close == skip then UIManager.close = close else active = false end
+    if not sheet._fern_stay_closed then
+        sheet._fern_stay_closed = true
+        local closed = sheet.closed
+        sheet.closed = function(...)
+            local held = sheet._fern_held or {}
+            sheet._fern_held = nil
+            if closed then closed(...) end
+            for __, entry in ipairs(held) do
+                pcall(entry.real, entry.object, unpack(entry.args, 1, entry.args.n))
+            end
+        end
+    end
+    if sheet.visible then sheet:refresh() end
+    if not ok then error(err, 0) end
+end
+
 function M.pages(pages, root)
     local stack, from = { root }, {}
     return function(p)
@@ -598,10 +755,16 @@ function M.insets(manager)
 end
 
 -- Closes the Home sheets that belong to `manager` (Folder actions or the selection
--- Actions sheet in `plus_dialog`, and the footer More sheet) when Home or the
--- FileManager goes away. A stock plus dialog is left to FileManager.
+-- Actions sheet in `plus_dialog`, the footer More sheet and the floating Home
+-- folder) when Home or the FileManager goes away, as when a book opens. A stock
+-- plus dialog is left to FileManager.
 function M.closeAll(manager)
     if not manager then return end
+    local folder = manager._fern_folder
+    if folder then
+        manager._fern_folder = nil
+        folder:close()
+    end
     local plus = manager.plus_dialog
     if plus and plus.kobo_sheet then
         manager.plus_dialog = nil
@@ -666,6 +829,8 @@ local function shortcutsTitle(manager)
     return shortcuts and shortcuts.title or _("Folder shortcuts")
 end
 
+local selection_statuses = { "reading", "abandoned", "complete" }
+
 local function selectionSlots(manager)
     -- Glyphs and chevrons follow the preview: list rows take keyword glyphs only.
     local slots = {
@@ -685,7 +850,7 @@ local function selectionSlots(manager)
         [_("Delete")] = { "files", 5, _("Delete selected files…") },
     }
     local ok, BookList = pcall(require, "ui/widget/booklist")
-    for rank, status in ipairs({ "reading", "abandoned", "complete" }) do
+    for rank, status in ipairs(selection_statuses) do
         local text = ok and BookList.getBookStatusString and BookList.getBookStatusString(status, false, true)
         if text then slots[text] = { "status", rank } end
     end
@@ -698,44 +863,130 @@ local function countSelected(manager)
     return count
 end
 
-local function selectionPages(manager, specs)
-    local groups = place(specs, selectionSlots(manager), "options")
+local function selectionTitle(manager)
     local count = countSelected(manager)
     local N_ = type(_) == "table" and _.ngettext or function(one, many, n) return n == 1 and one or many end
-    local title = count > 0 and T(N_("%1 book selected", "%1 books selected", count), count)
+    return count > 0 and T(N_("%1 book selected", "%1 books selected", count), count)
         or _("No books selected")
-    local root = groups.root or {}
+end
+
+-- Bulk status uses KOReader's summary writer and status cache. The selection
+-- remains active and one refresh on close updates the grid and footer.
+local function bulkStatus(p, manager, status, BookList, refreshOnClose)
+    local util = require("apps/filemanager/filemanagerutil")
+    local saved = {}
+    for file in pairs(manager.selected_files) do
+        if BookList.getBookStatus(file) ~= status then
+            local doc = BookList.getDocSettings(file)
+            local previous = doc:readSetting("summary")
+            local summary = {}
+            for key, value in pairs(previous or {}) do summary[key] = value end
+            summary.status = status
+            util.saveSummary(doc, summary)
+            BookList.setBookInfoCacheProperty(file, "status", status)
+            saved[file] = { summary = previous, had_sidecar = doc.source_candidate ~= nil }
+        end
+    end
+    if not next(saved) then return end
+    refreshOnClose()
+    p:refresh()
+    local Undo = package.loaded.kobo_undo
+    if not Undo then return end
+    Undo.show{
+        text = _("Reading status changed"),
+        undo = function()
+            for file, prior in pairs(saved) do
+                local doc = BookList.getDocSettings(file)
+                if prior.summary then doc:saveSetting("summary", prior.summary)
+                else doc:delSetting("summary") end
+                -- A status on an unopened book creates a sidecar. Remove
+                -- only that metadata file when it has no other settings.
+                local key = next(doc.data)
+                if not prior.had_sidecar and key == "doc_path" and next(doc.data, key) == nil then
+                    doc:purge(nil, { doc_settings = true })
+                else
+                    doc:flush()
+                end
+                BookList.resetBookInfoCache(file)
+            end
+            if p.visible then p:refresh()
+            elseif manager.file_chooser then manager.file_chooser:refreshPath() end
+        end,
+    }
+end
+
+local function selectionPages(manager, getSpecs, live)
+    local slots = selectionSlots(manager)
+    local function groups() return place(getSpecs(), slots, "options") end
     return {
-        root = { title = title, icon = "list", build = function(p, open)
+        -- The selection's header glyph is the Select books glyph; "View
+        -- selected books" keeps the list glyph, so one screen never shows it twice.
+        root = { icon = "list-checks", build = function(p, open)
+            p.title = selectionTitle(manager)
+            local grouped = groups()
+            local root = grouped.root or {}
             for _, item in ipairs(root) do
                 if item.rank < 2 then p:native(item.spec, item.label, item.icon, item.arrow) end
             end
-            p:action(_("Reading status"), "book", function() open("status") end, true,
-                { enabled = anyEnabled(groups.status) })
+            p:action(_("Reading status"), "book-check", function() open("status") end, true,
+                { enabled = anyEnabled(grouped.status) })
             for _, item in ipairs(root) do
                 if item.rank >= 2 then p:native(item.spec, item.label, item.icon, item.arrow) end
             end
             p:action(_("Selection & file options"), "ellipsis", function() open("options") end, true)
         end },
-        status = { title = _("Reading status"), build = function(p) addAll(p, groups.status) end },
+        status = { title = _("Reading status"), build = function(p)
+            local group = groups().status
+            if not live then return addAll(p, group) end
+            local BookList = live.BookList
+            local current
+            for file in pairs(manager.selected_files) do
+                local status = BookList.getBookStatus(file)
+                if current and current ~= status then current = nil; break end
+                current = status
+            end
+            for _, item in ipairs(group or {}) do
+                local status = selection_statuses[item.rank]
+                local checked = status == current
+                p:action(M.label(item.spec), nil, function()
+                    bulkStatus(p, manager, status, BookList, live.refreshOnClose)
+                end, false, { checked = checked, enabled = not checked and M.enabled(item.spec) })
+            end
+        end },
         options = { title = _("Selection & file options"), build = function(p, open)
+            if live then p.title = selectionTitle(manager) end
+            local grouped = groups()
             local placed = false
             local function navigation()
                 if placed then return end
                 placed = true
                 p:action(_("Highlights & bookmarks"), "pen", function() open("annotations") end, true,
-                    { enabled = anyEnabled(groups.annotations) })
+                    { enabled = anyEnabled(grouped.annotations) })
                 p:action(_("Files & folders"), "folder", function() open("files") end, true,
-                    { enabled = groups.files ~= nil })
+                    { enabled = grouped.files ~= nil })
             end
-            for _, item in ipairs(groups.options or {}) do
+            for _, item in ipairs(grouped.options or {}) do
                 if item.rank > 2 then navigation() end
-                p:native(item.spec, item.label, item.icon, item.arrow)
+                if not live or item.rank > 2 then
+                    p:native(item.spec, item.label, item.icon, item.arrow)
+                elseif (item.rank == 1 and not live.all_selected)
+                        or (item.rank == 2 and countSelected(manager) > 0) then
+                    local label = M.label(item.spec)
+                    p:action(label, M.semantic(label), function()
+                        local count = countSelected(manager)
+                        M.stay(p, function()
+                            item.spec.callback()
+                            local selected = countSelected(manager)
+                            live.all_selected = item.rank == 1 and selected > 0
+                            if count ~= selected then live.refreshOnClose() end
+                        end, { { manager.file_chooser, "updateItems", drop = true } })
+                    end, false, { enabled = M.enabled(item.spec) })
+                end
             end
             navigation()
         end },
-        annotations = { title = _("Highlights & bookmarks"), build = function(p) addAll(p, groups.annotations) end },
-        files = { title = _("Files & folders"), build = function(p) addAll(p, groups.files) end },
+        annotations = { title = _("Highlights & bookmarks"), build = function(p) addAll(p, groups().annotations) end },
+        files = { title = _("Files & folders"), build = function(p) addAll(p, groups().files) end },
     }
 end
 
@@ -758,19 +1009,88 @@ local function folderSlots(manager)
     return slots
 end
 
+-- The folder chooser for a target folder, starting at `start`. `choose` gets the
+-- chosen folder. Without the chooser widget nothing opens.
+function M.pickFolder(title, start, choose)
+    local found, PathChooser = pcall(require, "ui/widget/pathchooser")
+    if not found or type(PathChooser) ~= "table" or not PathChooser.new then return false end
+    UIManager:show(PathChooser:new{
+        title = title, select_directory = true, select_file = false, show_files = false,
+        path = start, onConfirm = choose,
+    })
+    return true
+end
+
+-- Move to… and Copy to… ask for the target folder first: the native buttons
+-- paste into the folder on screen, which at Home is where the books already
+-- are, so they moved nothing. The native confirmation (and its overwrite
+-- choice) then runs for the chosen folder.
+local function targetSpec(manager, spec, move)
+    return setmetatable({
+        callback = function()
+            -- Without the folder-aware confirmation, the native button runs as before.
+            if not manager.showCopyMoveSelectedFilesDialog then return spec.callback() end
+            local chooser = manager.file_chooser
+            M.pickFolder(move and _("Move to") or _("Copy to"), chooser and chooser.path, function(folder)
+                manager.cutfile = move
+                manager:showCopyMoveSelectedFilesDialog(function()
+                    if manager.plus_dialog then UIManager:close(manager.plus_dialog) end
+                end, folder)
+            end)
+        end,
+    }, { __index = spec })
+end
+
 -- options.back reopens the sheet this one was reached from (Home More).
 function M.showPlus(manager, options)
     options = options or {}
-    local _title, rows = manager:getPlusDialogButtons()
-    local specs = flatten(rows)
-    local pages
+    local function getSpecs()
+        local _title, rows = manager:getPlusDialogButtons()
+        local specs = flatten(rows)
+        if manager.selected_files then
+            for index, spec in ipairs(specs) do
+                local label = M.label(spec)
+                if label == _("Move") or label == _("Copy") then
+                    specs[index] = targetSpec(manager, spec, label == _("Move"))
+                end
+            end
+        end
+        return specs
+    end
+    local pages, refresh_grid
+    local chooser = manager.file_chooser
     if manager.selected_files then
-        pages = selectionPages(manager, specs)
+        local live
+        local util = require("apps/filemanager/filemanagerutil")
+        local chrome = package.loaded.kobo_reader_chrome
+        local home = chrome and chrome.homePath and chrome.homePath()
+            or util.getHomeFolder and util.getHomeFolder()
+        local ok, BookList = pcall(require, "ui/widget/booklist")
+        if home and chooser and chooser.path and chooser.path:gsub("/+$", "") == home:gsub("/+$", "")
+                and ok and BookList.getBookStatus and chooser.refreshPath then
+            live = { BookList = BookList,
+                refreshOnClose = function() refresh_grid = true end }
+        end
+        pages = selectionPages(manager, getSpecs, live)
     else
-        local groups = place(specs, folderSlots(manager), "folder")
+        local groups = place(getSpecs(), folderSlots(manager), "folder")
         -- The approved sheet titles this page "Folder actions"; the native title is the path.
+        -- Add to and Remove from folder shortcuts stay (U9): the row turns
+        -- into the other one, as the browser's folder sheet does.
+        local folder = manager.file_chooser and manager.file_chooser.path
+        local browser = package.loaded.fern_library_browser
         pages = { root = { title = _("Folder actions"), icon = "folder",
-            back = options.back, build = function(p) addAll(p, groups.folder) end } }
+            back = options.back, build = function(p)
+                for __, item in ipairs(groups.folder or {}) do
+                    local label = M.label(item.spec)
+                    local shortcut = label == _("Add to folder shortcuts") or label == _("Remove from folder shortcuts")
+                    if not (shortcut and browser and browser.shortcutRow and browser.shortcutRow(p, folder, function()
+                            if manager.updateTitleBarPath then manager:updateTitleBarPath(folder) end
+                        end, "folder")) then
+                        p:native(item.spec, item.label, "folder", item.arrow)
+                    end
+                end
+            end } }
     end
     local sheet
     sheet = Sheet:new{
@@ -778,6 +1098,7 @@ function M.showPlus(manager, options)
         build = M.pages(pages, "root"),
         closed = function()
             if manager.plus_dialog == sheet then manager.plus_dialog = nil end
+            if refresh_grid and manager.file_chooser == chooser then chooser:refreshPath() end
         end,
     }
     -- Native callbacks close `plus_dialog` exactly as they close the stock dialog.
@@ -822,11 +1143,14 @@ function M.showSort(controller)
 end
 
 -- ── Install ─────────────────────────────────────────────────────────────
+-- Home and every folder above it show the same sheets: Folder actions from +,
+-- and the selection Actions sheet while selecting. The stock handler remains
+-- for a file manager without a file chooser.
 local ok, FileManager = pcall(require, "apps/filemanager/filemanager")
 if ok and type(FileManager) == "table" and FileManager.onShowPlusMenu and not FileManager._kobo_home_sheets then
     FileManager._kobo_home_sheets = FileManager.onShowPlusMenu
     function FileManager:onShowPlusMenu(...)
-        if M.atHome(self) then return M.showPlus(self) end
+        if self.file_chooser and self.getPlusDialogButtons then return M.showPlus(self) end
         return FileManager._kobo_home_sheets(self, ...)
     end
 end

@@ -1,14 +1,19 @@
 --[[--
-Headphone picker view: one opaque rounded dialog over the reading page.
+Choose headphones: one opaque rounded dialog over the reading page.
 
 Renders the state of a headphonepicker.lua controller in the approved Kobo
 redesign language (docs/menu-redesign/headphones.html): serif heading with a
 headphone glyph and ×, a short lead, device rows under their names, a
 secondary Scan action, and one- or two-button footers.
 
+Colors follow the shared theme (Settings › Theme & colors) when Fern loaded
+it, as the Playback speed sheet does; else the default look. Taps show Fern's shared
+press (KoboPressFeedback) when the patches are installed.
+
 Refresh rules: every repaint is a regional "ui" update of the dialog bounds
-(the union of old and new bounds when the height changes). There are no
-timers, animations or polling in the view.
+(the union of old and new bounds when the height changes). Closing over the
+reading page is a regional "flashui", as the reader sheets close. There are
+no timers, animations or polling in the view.
 
 @module headphonedialog
 --]]
@@ -28,38 +33,159 @@ local T = require("ffi/util").template
 local Screen = Device.screen
 
 local icon_dir = (debug.getinfo(1, "S").source:match("^@(.*/)") or "./") .. "icons/kobo-menu/"
+-- The name shown for a device (a Fern nickname or its own name): btnames.lua.
+local BtNames = dofile((debug.getinfo(1, "S").source:match("^@(.*/)") or "./") .. "btnames.lua")
 
--- ── Palette (copied from the Kobo project's patches/KoboMenuPanel.lua) ──
+-- ── Palette ──────────────────────────────────────────────────────────────
+-- The shared theme's tokens (patches/KoboTheme.lua) when Fern loaded it, else
+-- the default look; the neutrals are the menu panel's constants.
 local rgb = false
 local function color(r, g, b)
     if rgb then return BB.ColorRGB32(r, g, b, 0xFF) end
     return BB.Color8(math.floor(0.299 * r + 0.587 * g + 0.114 * b + 0.5))
 end
 
+local function theme()
+    return package.loaded.kobo_theme or package.loaded.kobo_theme_fallback
+end
+
+local function triple(hex)
+    return { math.floor(hex / 0x10000) % 0x100, math.floor(hex / 0x100) % 0x100, hex % 0x100 }
+end
+
+-- The default look of a fresh install (KoboThemeLoad.lua's fallback).
+local DEFAULT_TOKENS = {
+    paper = 0xfffdf6, accent = 0x3c6252, icon = 0x3c6252, rail_glyph = 0x243f32, step = 0xf3f4eb,
+    step_line = 0x9ca793, edge = 0x31382f, head_line = 0x8e9486, row_line = 0xc7cabd,
+}
+
+local INK, WHITE = { 0x25, 0x2A, 0x24 }, { 0xFF, 0xFF, 0xFF }
+
+local function luma(c)
+    return 0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3]
+end
+
+local function mix(a, b, f)
+    return { math.floor(a[1] + (b[1] - a[1]) * f + 0.5), math.floor(a[2] + (b[2] - a[2]) * f + 0.5),
+        math.floor(a[3] + (b[3] - a[3]) * f + 0.5) }
+end
+
+-- WCAG contrast ratio of two sRGB triples.
+local function contrast(a, b)
+    local function lum(c)
+        local v = {}
+        for i = 1, 3 do
+            local x = c[i] / 255
+            v[i] = x <= 0.03928 and x / 12.92 or ((x + 0.055) / 1.055) ^ 2.4
+        end
+        return 0.2126 * v[1] + 0.7152 * v[2] + 0.0722 * v[3]
+    end
+    local la, lb = lum(a), lum(b)
+    if la < lb then la, lb = lb, la end
+    return (la + 0.05) / (lb + 0.05)
+end
+
 local palette
 local function colors()
     rgb = Screen.isColorEnabled and Screen:isColorEnabled() and true or false
+    local Theme = theme()
+    local ok, t = false, nil
+    if Theme and Theme.resolved then ok, t = pcall(Theme.resolved) end
+    if not ok or type(t) ~= "table" then t = {} end
+    local function show(c)
+        if rgb and Theme and Theme.display then
+            local shown_ok, shown = pcall(Theme.display, c)
+            if shown_ok and type(shown) == "table" then c = shown end
+        end
+        return color(c[1], c[2], c[3])
+    end
+    local function raw(name)
+        return type(t[name]) == "table" and t[name] or triple(DEFAULT_TOKENS[name])
+    end
+    local function token(name) return show(raw(name)) end
+    -- A line token no lighter than the picker's own line before the theme
+    -- (luma `max`): mixed toward ink in 5 % steps until it is that dark.
+    local function atMost(name, max)
+        local c, step = raw(name), 0
+        while step < 20 and luma(c) > max do
+            step = step + 1
+            c = mix(raw(name), INK, step * 0.05)
+        end
+        return show(c)
+    end
+    -- The primary fill: the theme's one rule (KoboTheme.lua Theme.primaryFill,
+    -- shared with the Playback speed sheet and the Speed page; it also holds 5:1 as
+    -- painted at night with "Keep palette hues"). Without Fern's theme, the
+    -- same day rule here: the accent mixed toward ink until white text on it
+    -- has 5:1 (the default pine already does, about 6.9:1).
+    local function primaryFill()
+        if Theme and type(Theme.primaryFill) == "function" then
+            local fill_ok, got = pcall(Theme.primaryFill, raw("accent"))
+            if fill_ok and type(got) == "table" and #got == 3 then return show(got) end
+        end
+        local c, step = raw("accent"), 0
+        while step < 20 and contrast(WHITE, c) < 5 do
+            step = step + 1
+            c = mix(raw("accent"), INK, step * 0.05)
+        end
+        return show(c)
+    end
     palette = {
-        paper = color(0xFF, 0xFD, 0xF6),
-        green = color(0x3C, 0x62, 0x52),
+        paper = token("paper"),
+        green = token("accent"),
+        primary = primaryFill(),
         ink = color(0x25, 0x2A, 0x24),
         muted = color(0x52, 0x58, 0x49),
-        edge = color(0x31, 0x38, 0x2F),
-        head_line = color(0x8E, 0x94, 0x86),
-        rows_top = color(0xC6, 0xC6, 0xBB),
-        row_line = color(0xC7, 0xCA, 0xBD),
-        scan_fill = color(0xF1, 0xF4, 0xEA),
-        scan_line = color(0x91, 0xA1, 0x8B),
-        scan_ink = color(0x34, 0x4B, 0x3B),
+        edge = token("edge"),
+        head_line = token("head_line"),
+        -- Never lighter than before the theme: #C6C6BB (luma 197).
+        rows_top = atMost("row_line", 197),
+        row_line = token("row_line"),
+        -- Scan: the panel's stepper fill and line, with the dark accent.
+        scan_fill = token("step"),
+        -- Never lighter than the old scan outline #91A18B (luma 154).
+        scan_line = atMost("step_line", 154),
+        scan_ink = token("rail_glyph"),
         button_fill = color(0xFF, 0xFF, 0xFF),
         button_line = color(0x77, 0x76, 0x6C),
         white = color(0xFF, 0xFF, 0xFF),
         disabled = color(0x99, 0x99, 0x99),
-        -- Sage press tint (Lucas's trial). The dialog has no press flash today;
-        -- any future press feedback must use this tint.
-        press = color(0xE1, 0xEA, 0xDC),
     }
     return palette
+end
+
+-- ── Press feedback ───────────────────────────────────────────────────────
+-- The shared press (patches/KoboPressFeedback.lua, the sheets' zone) when
+-- Fern's patches are installed, beside the theme; else no press, as before.
+local Press
+local function pressModule()
+    if Press ~= nil then return Press or nil end
+    Press = false
+    local Theme = theme()
+    if Theme and type(Theme.resolved) == "function" then
+        local dir = (debug.getinfo(Theme.resolved, "S").source or ""):match("^@(.*/)")
+        local file = dir and dir .. "KoboPressFeedback.lua"
+        local f = file and io.open(file, "rb")
+        if f then
+            f:close()
+            local ok, mod = pcall(dofile, file)
+            if ok and type(mod) == "table" and mod.attach and mod.paint then
+                -- Its own zone: the theme tints only the panel, sheet and
+                -- popup zones under "menus", so the picker presses in the
+                -- neutral gray unless the colors apply everywhere (the sage
+                -- press tint stays a trial, Decision 10).
+                mod.zone = "picker"
+                Press = mod
+            end
+        end
+    end
+    return Press or nil
+end
+
+-- The shared rounded press (KoboPressFeedback.paintRounded), else a box.
+local function tintRounded(bb, x, y, w, h, r)
+    if r and r > 0 and Press.paintRounded then return Press.paintRounded(bb, x, y, w, h, r) end
+    Press.paint(bb, x, y, w, h)
 end
 
 local function fill(bb, x, y, w, h, c)
@@ -81,6 +207,14 @@ end
 
 local function u(n)
     return math.floor(n * scale() + 0.5)
+end
+
+-- A line at the reader and Home sheets' weight: n units of their 500-unit
+-- base (KoboActionSheet.lua u), as the Playback speed sheet's sheet_line, so the
+-- picker's outline and header rule are as heavy as every sheet's (4 px and
+-- 3 px at 1264 px).
+local function sheet_line(n)
+    return math.max(1, math.floor(n * math.min(Screen:getWidth(), Screen:getHeight()) / 500 + 0.5))
 end
 
 -- Minimum touch target: 44 CSS px at the 568 px panel preview scale.
@@ -109,20 +243,52 @@ local function headingFace(px)
     return Font:getFace("NotoSerif-Regular.ttf", size) or Font:getFace("cfont", size), true
 end
 
+-- Green glyphs take the theme's accent (painted from their own shape) unless
+-- the generated green set is that exact color.
 local function icon(name, size, tone)
-    return IconWidget:new{
-        file = icon_dir .. (tone or "green") .. "/" .. name .. ".svg",
-        width = size, height = size, alpha = true,
-    }
+    tone = tone or "green"
+    local file = icon_dir .. tone .. "/" .. name .. ".svg"
+    local Theme = theme()
+    if tone == "green" and Theme and Theme.iconTone and Theme.tintedIcon then
+        local ok, _set, tint = pcall(Theme.iconTone, "green")
+        if ok and tint then
+            if not rgb and Theme.luma then local l = Theme.luma(tint); tint = { l, l, l } end
+            local got, widget = pcall(Theme.tintedIcon, file, size, tint)
+            if got and widget then return widget end
+        elseif ok and _set == "ink" then
+            -- An accent switched off (or night without kept hues): ink glyphs.
+            local ink_tint = { 0x25, 0x2A, 0x24 }
+            local got, widget = pcall(Theme.tintedIcon, file, size, ink_tint)
+            if got and widget then return widget end
+        end
+    end
+    return IconWidget:new{ file = file, width = size, height = size, alpha = true }
 end
 
--- The reader's top status bar (patches/kobo-status-bar.lua): 43 units of a
+-- The reader's top status bar (patches/kobo-status-bar.lua): 39 units of a
 -- 420-unit short side. The dialog always stays below it, in both orientations.
 local function statusBarHeight()
     local chrome = package.loaded.kobo_reader_chrome
     local bar = chrome and chrome.StatusBar
     if bar and bar.height then return bar.height() end
-    return math.floor(43 * math.min(Screen:getWidth(), Screen:getHeight()) / 420 + 0.5)
+    return math.floor(39 * math.min(Screen:getWidth(), Screen:getHeight()) / 420 + 0.5)
+end
+
+-- A plain dismissal (×, Back, Close) over the reading page flashes its own
+-- region, as the reader sheets do. Everything else stays "ui": over Home or
+-- the top panel, and when the picker closes itself (a connection made, a
+-- newer request), since playback or the next widget repaints right after.
+local function closeRefresh(reason)
+    if reason ~= nil and reason ~= "cancel" then return "ui" end
+    -- With Fern's patches loaded, ask the popups' own rule (KoboPopup.overReader),
+    -- so both close the same way; the copy below serves without them.
+    local rules = package.loaded.kobo_popup_rules
+    if type(rules) == "table" and type(rules.overReader) == "function" then
+        return rules.overReader() and "flashui" or "ui"
+    end
+    local ReaderUI = package.loaded["apps/reader/readerui"]
+    local ui = type(ReaderUI) == "table" and ReaderUI.instance
+    return ui and not ui._kobo_panel and "flashui" or "ui"
 end
 
 -- Vertical band the dialog may occupy: below the status bar, above a bottom margin.
@@ -143,7 +309,7 @@ end
 
 local function deviceName(dev)
     if not dev then return "" end
-    return (dev.name and dev.name ~= "") and dev.name or dev.address or ""
+    return BtNames.display(dev.address, dev.name)
 end
 
 local Dialog = InputContainer:extend{
@@ -160,6 +326,22 @@ function Dialog:init()
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
     self:layout()
+    if pressModule() then
+        Press.attach(self, self, function(dialog, pos)
+            if dialog.closed or not dialog.painted or not pos or not dialog.dimen then return end
+            local t = dialog:targetAt(pos)
+            if not t then return end
+            local s = t.tint
+            return t, rect(dialog.dimen.x + s.x, dialog.dimen.y + s.y, s.w, s.h)
+        end)
+    end
+end
+
+function Dialog:targetAt(pos)
+    local x, y = pos.x - self.dimen.x, pos.y - self.dimen.y
+    for _, t in ipairs(self.targets or {}) do
+        if t.enabled and x >= t.x and x < t.x + t.w and y >= t.y and y < t.y + t.h then return t end
+    end
 end
 
 -- Place a widget at an offset inside the frame.
@@ -168,14 +350,16 @@ function Dialog:put(widget, x, y)
     return widget:getSize()
 end
 
--- Tap areas grow to the minimum touch height around what is drawn.
-function Dialog:target(x, y, w, h, run, enabled)
+-- Tap areas grow to the minimum touch height around what is drawn. `tint`
+-- ({ x, y, w, h, r } in the frame) is where the press shows: the drawn control.
+function Dialog:target(x, y, w, h, run, enabled, tint)
+    local shape = tint or { x = x, y = y, w = w, h = h, r = 0 }
     local min = touch()
     if h < min then
         y = y - math.floor((min - h) / 2)
         h = min
     end
-    local t = { x = x, y = y, w = w, h = h, run = run, enabled = enabled ~= false }
+    local t = { x = x, y = y, w = w, h = h, run = run, enabled = enabled ~= false, tint = shape }
     self.targets[#self.targets + 1] = t
     return t
 end
@@ -211,16 +395,24 @@ function Dialog:header(title)
     local line_h = math.max(th, u(34))
     self:put(icon("headphones", glyph), self.pad, y + math.floor((line_h - glyph) / 2))
     self:put(title_widget, self.pad + glyph + u(10), y + math.floor((line_h - th) / 2))
-    local close_size = u(44)
-    local close_x = self.width - self.pad - close_size + u(10)
+    -- About 10 mm, as the status popups' ×: 52 units at this base.
+    local close_size = u(52)
+    local close_x = self.width - self.pad - close_size + u(14)
     local close_y = y + math.floor((line_h - close_size) / 2)
-    self:put(icon("x", u(21), "ink"), close_x + math.floor((close_size - u(21)) / 2),
-        close_y + math.floor((close_size - u(21)) / 2))
-    self:target(close_x, close_y, close_size, close_size, function() self.picker:cancel() end)
+    local gx, gy = close_x + math.floor((close_size - u(21)) / 2), close_y + math.floor((close_size - u(21)) / 2)
+    self:put(icon("x", u(21), "ink"), gx, gy)
+    -- The press shows as the reader sheets' chip around the glyph (glyph +
+    -- 10 units wide, 32 tall, radius 5); the hit area stays the whole 52 units.
+    self:target(close_x, close_y, close_size, close_size, function() self.picker:cancel() end, true,
+        { x = gx - u(5), y = gy - math.floor((u(32) - u(21)) / 2), w = u(21) + u(10), h = u(32), r = u(5) })
     y = y + line_h + u(11)
-    self.shapes[#self.shapes + 1] = { kind = "rule", x = self.pad, y = y, w = self.inner_w,
-        h = math.max(1, u(1)), color = p.head_line }
-    return y + math.max(1, u(1))
+    -- Full width inside the outline, at the sheets' weight, as on the speed
+    -- dial. The extra pixels come out of the gap above, so nothing below moves.
+    local border = self.border
+    local rule, base = math.max(sheet_line(1), u(1), 1), math.max(1, u(1))
+    self.shapes[#self.shapes + 1] = { kind = "rule", x = border, y = y + base - rule, w = self.width - 2 * border,
+        h = rule, color = p.head_line }
+    return y + base
 end
 
 -- Lead copy: 12 px above and below (the gap below keeps descenders off the
@@ -289,7 +481,7 @@ function Dialog:setPage(page)
 end
 
 -- Device rows in the picker's order (connected, paired, then name). When they
--- do not all fit, the list pages inside the same dialog with Previous/Next.
+-- do not all fit, the list pages inside the same dialog with ← and →.
 function Dialog:rows(y, devices)
     local p = palette
     local line = math.max(1, u(1))
@@ -324,21 +516,32 @@ function Dialog:rows(y, devices)
         -- A short last page keeps the full page height, so Next, Scan and the
         -- dialog bounds stay put while paging.
         y = y + (per_page - (last - first + 1)) * row_h
-        local third = math.floor(self.inner_w / 3)
-        local can_prev, can_next = self.page > 1, self.page < self.pages
-        local prev = TextWidget:new{ text = "‹ " .. _("Previous"), face = face(u(15)),
-            fgcolor = can_prev and p.ink or p.disabled }
-        local next_w = TextWidget:new{ text = _("Next") .. " ›", face = face(u(15)),
-            fgcolor = can_next and p.ink or p.disabled }
-        local count = TextWidget:new{ text = T(_("%1 of %2"), self.page, self.pages), face = face(u(14)),
+        -- The panel's pager: ← N / M → centered, arrow glyphs in 44-unit
+        -- slots 40 units either side of the center, both arrows always shown;
+        -- paging wraps at either end, as on the panel (TouchMenu:onGotoPage).
+        -- Each arrow's touch target runs from its row end to the count, so the
+        -- targets are never smaller than the old thirds-wide Previous/Next.
+        -- The count itself is not a target (it shows the page, as on the
+        -- panel), so a tap on "N / M" does nothing.
+        local count = TextWidget:new{ text = ("%d / %d"):format(self.page, self.pages), face = face(u(14)),
             fgcolor = p.muted }
-        local function mid(widget) return y + math.floor((pager_h - widget:getSize().h) / 2) end
-        self:put(prev, self.pad, mid(prev))
-        self:put(count, self.pad + math.floor((self.inner_w - count:getSize().w) / 2), mid(count))
-        self:put(next_w, self.width - self.pad - next_w:getSize().w, mid(next_w))
-        self:target(self.pad, y, third, pager_h, function() self:setPage(self.page - 1) end, can_prev)
-        self:target(self.width - self.pad - third, y, third, pager_h,
-            function() self:setPage(self.page + 1) end, can_next)
+        local cx = self.pad + math.floor(self.inner_w / 2)
+        local glyph, area = u(18), u(44)
+        local gy = y + math.floor((pager_h - glyph) / 2)
+        local count_x = cx - math.floor(count:getSize().w / 2)
+        self:put(count, count_x, y + math.floor((pager_h - count:getSize().h) / 2))
+        local pages = self.pages
+        local cw, ch = u(28), math.min(pager_h, u(32))
+        local count_r = count_x + count:getSize().w
+        for _, spec in ipairs({ { "back", cx - area - u(40), -1, self.pad, count_x - self.pad },
+                { "skip", cx + u(40), 1, count_r, self.pad + self.inner_w - count_r } }) do
+            local ax, step = spec[2], spec[3]
+            self:put(icon(spec[1], glyph, "ink"), ax + math.floor((area - glyph) / 2), gy)
+            self:target(spec[4], y, spec[5], pager_h,
+                function() self:setPage((self.page - 1 + step) % pages + 1) end, true,
+                { x = ax + math.floor((area - cw) / 2), y = y + math.floor((pager_h - ch) / 2), w = cw, h = ch,
+                    r = u(4) })
+        end
         y = y + pager_h
     end
     return y
@@ -358,7 +561,8 @@ function Dialog:scanButton(y, enabled)
         fill = p.scan_fill, line = p.scan_line, radius = u(7) }
     self:put(icon("search", glyph, enabled and "green" or "muted"), x, y + math.floor((h - glyph) / 2))
     self:put(label, x + glyph + u(9), y + math.floor((h - label:getSize().h) / 2))
-    self:target(self.pad, y, self.inner_w, h, function() self.picker:scan() end, enabled)
+    self:target(self.pad, y, self.inner_w, h, function() self.picker:scan() end, enabled,
+        { x = self.pad, y = y, w = self.inner_w, h = h, r = u(7) })
     return y + h
 end
 
@@ -367,7 +571,8 @@ end
 function Dialog:buttons(y, buttons)
     local p = palette
     y = y + (self.lead_end == y and u(3) or u(15))
-    local h, gap = u(42), u(8)
+    -- About 9.5 mm tall (106 px on the Libra Colour), as the sheets' buttons.
+    local h, gap = u(47), u(8)
     local n = #buttons
     local w = math.floor((self.inner_w - gap * (n - 1)) / n)
     for i, spec in ipairs(buttons) do
@@ -375,12 +580,13 @@ function Dialog:buttons(y, buttons)
         if i == n then w = self.inner_w - (n - 1) * (w + gap) end
         local primary = spec[3]
         self.shapes[#self.shapes + 1] = { kind = "button", x = x, y = y, w = w, h = h,
-            fill = primary and p.green or p.button_fill, line = primary and p.green or p.button_line, radius = u(6) }
+            fill = primary and p.primary or p.button_fill, line = primary and p.primary or p.button_line,
+            radius = u(6) }
         local label = TextWidget:new{ text = spec[1], face = face(u(16)), max_width = w - u(8),
             fgcolor = primary and p.white or p.ink }
         local size = label:getSize()
         self:put(label, x + math.floor((w - size.w) / 2), y + math.floor((h - size.h) / 2))
-        self:target(x, y, w, h, spec[2])
+        self:target(x, y, w, h, spec[2], true, { x = x, y = y, w = w, h = h, r = u(6) })
     end
     return y + h
 end
@@ -392,6 +598,10 @@ function Dialog:layout()
     local screen_w, screen_h = Screen:getWidth(), Screen:getHeight()
     self.width = math.min(math.floor(screen_w * 0.86), u(460))
     self.pad = u(23)
+    -- The sheets' outline weight (KoboActionSheet.lua: 1.5 of its units), as
+    -- on the Playback speed sheet; never thinner than the picker's own 1.5 units. It is
+    -- painted inside the frame, and no content is placed from it.
+    self.border = math.max(sheet_line(1.5), u(1.5), 1)
     self.lead_end = nil
     -- A new device list (scan, Choose another pair) starts on its first page.
     if self.listed ~= picker.devices then
@@ -419,7 +629,7 @@ function Dialog:layout()
             or _("Fern couldn’t confirm stereo audio for %1."), deviceName(picker.selected)))
         if picker.failure and picker.failure ~= "" then
             y = self:detail(y, "info", pairing and _("What to try") or _("What happened"), picker.failure,
-                u(15) + u(42) + bottomInset(self.width))
+                u(15) + u(47) + bottomInset(self.width))
         end
         y = self:buttons(y, {
             { _("Choose another pair"), function() picker:chooseAnother() end },
@@ -474,7 +684,7 @@ end
 function Dialog:dismiss()
     if self.closed then return end
     self.closed = true
-    UIManager:close(self, "ui", self.dimen)
+    UIManager:close(self, closeRefresh(self.picker and self.picker.close_reason), self.dimen)
 end
 
 function Dialog:onCloseWidget()
@@ -492,13 +702,8 @@ end
 function Dialog:onTapDialog(_, ges)
     local pos = ges and ges.pos
     if not pos or not self.dimen then return true end
-    local x, y = pos.x - self.dimen.x, pos.y - self.dimen.y
-    for _, t in ipairs(self.targets) do
-        if t.enabled and x >= t.x and x < t.x + t.w and y >= t.y and y < t.y + t.h then
-            t.run()
-            return true
-        end
-    end
+    local t = self:targetAt(pos)
+    if t then t.run() end
     return true
 end
 
@@ -511,7 +716,7 @@ function Dialog:paintTo(bb, x, y)
     local p = palette
     local d = self.dimen
     x, y = d.x, d.y
-    local border = math.max(1, u(1.5))
+    local border = self.border or math.max(1, u(1.5))
     local radius = u(11)
     fillRound(bb, x, y, d.w, d.h, p.paper, radius)
     outline(bb, x, y, d.w, d.h, border, p.edge, radius)
@@ -526,6 +731,15 @@ function Dialog:paintTo(bb, x, y)
     for _, part in ipairs(self.parts) do
         part.widget:paintTo(bb, x + part.x, y + part.y)
     end
+    if Press then
+        for _, t in ipairs(self.targets) do
+            if Press.isDown(self, t) then
+                local s = t.tint
+                tintRounded(bb, x + s.x, y + s.y, s.w, s.h, s.r)
+            end
+        end
+    end
+    self.painted = true
 end
 
 return Dialog

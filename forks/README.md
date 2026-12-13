@@ -1,12 +1,12 @@
 # 🍴 Forks
 
-Fern changes three upstream projects. Two are here as folders with their full source, their own license and their upstream credited. They are plain folders, not submodules, and carry no history; the upstream links are the place to see where each started. The third, CREngine, is published as its two patches only.
+Fern changes three upstream projects. Two are here as folders with their full source, their own license and their upstream credited. They are plain folders, not submodules, and carry no history; the upstream links are the place to see where each started. The third, CREngine, is published as its three patches only.
 
 | Folder | Upstream | Based on | License | What Fern changes |
 |---|---|---|---|---|
-| [`audiobook.koplugin/`](audiobook.koplugin/) | [stradichenko/audiobook.koplugin](https://github.com/stradichenko/audiobook.koplugin) | v0.6.20 | AGPL-3.0 | Bluetooth audio through PulseAudio on the Libra Colour, sentence focus, double-tap to play, corner player, Return to narration, headphone picker, headphone buttons, Bluetooth power on entry and wake |
-| [`NickelMenu/`](NickelMenu/) | [nicoverbruggen/NickelMenu](https://github.com/nicoverbruggen/NickelMenu), a fork of [pgaskin/NickelMenu](https://github.com/pgaskin/NickelMenu) | fork-v1.5 | MIT | One opt-in option, `experimental:menu_main_15505_tap_item`: a tap on the Home tab runs a menu item, a long press opens the menu |
-| [`renderer/patches/`](../renderer/patches/) (patches only) | [koreader/crengine](https://github.com/koreader/crengine) | `b32a88ff` | GPL-2.0 | A page-break hint that keeps a narrated sentence on one page, and an ARM alignment fix. Apply them to upstream CREngine at that revision |
+| [`audiobook.koplugin/`](audiobook.koplugin/) | [stradichenko/audiobook.koplugin](https://github.com/stradichenko/audiobook.koplugin) | v0.6.20 | AGPL-3.0 | Bluetooth audio through PulseAudio on the Libra Colour, narration highlight, double-tap to play, bottom player, minified player, Return to narration, Choose headphones, headphone buttons, Bluetooth power on entry and wake |
+| [`NickelMenu/`](NickelMenu/) | [nicoverbruggen/NickelMenu](https://github.com/nicoverbruggen/NickelMenu), a fork of [pgaskin/NickelMenu](https://github.com/pgaskin/NickelMenu) | fork-v1.5 | MIT | One opt-in option, `experimental:menu_main_15505_tap_item`: a tap on the Fern tab runs a menu item, a long press opens the menu |
+| [`renderer/patches/`](../renderer/patches/) (patches only) | [koreader/crengine](https://github.com/koreader/crengine) | `b32a88ff` | GPL-2.0 | A page-break hint that keeps a narrated sentence on one page, an ARM alignment fix and sentence pagination fixes. Apply them to upstream CREngine at that revision |
 
 KOReader itself is not copied here. Fern's changes to it are user patches and source patches in [`patches/`](../patches/), applied to the official v2026.07.1 release.
 

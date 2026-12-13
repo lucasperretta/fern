@@ -2,7 +2,7 @@
 
 A short tour of what Fern adds, and where to find it. Everything KOReader does is still there; Fern changes how you reach it.
 
-**Contents:** [The panel](#-the-panel) · [Read-along](#-read-along) · [Headphone picker](#-headphone-picker) · [Sheets](#-sheets) · [Home](#-home) · [Status bar](#-status-bar) · [Theme & colors](#-theme--colors) · [Battery](#-battery-indicator) · [Fern tab and launch](#-fern-tab-and-launch) · [Page buttons](#-page-buttons)
+**Contents:** [The panel](#-the-panel) · [Read-along](#-read-along) · [Headphones](#-headphones) · [Sheets](#-sheets) · [Home](#-home) · [Status bar](#-status-bar) · [Theme & colors](#-theme--colors) · [Battery](#-battery-indicator) · [Fern tab and launch](#-fern-tab-and-launch) · [Page buttons](#-page-buttons)
 
 ## 📚 The panel
 
@@ -13,12 +13,14 @@ Tap the status bar at the top of the screen, on Home or in a book. One panel dro
 | Home | **Library** | Continue reading, recently opened, collections and favorites, annotations, reading statistics |
 | | **Settings** | Library, Screen, Theme & colors, Connections, Controls, Sleep & power, Audio, Documents, Language, Device, Lookup |
 | | **More** | Storyteller and other libraries, reading tools, maintenance, help, power options |
-| In a book | **Book** | The narration card, chapters, bookmarks and highlights, find, go to page, book details |
+| In a book | **Book** | Original narration, Chapters, Bookmarks & highlights, Find in book, Go to page, Book details |
 | | **Text** | Font, size, line spacing and margins with − and + buttons; every other text option one level down |
-| | **Audio** | Play, speed, sleep timer, chapters, headphones, narration settings |
+| | **Audio** | Play, Speed, Sleep timer, Chapters, Headphones, Narration settings |
 | | **More** | Settings, Storyteller, reading tools, exit |
 
 - **Exit** is at the bottom of the rail.
+- Tap **Fern** in the panel header or choose **Settings → About Fern** on Home for the version and credits.
+- The scroll bar at the edge of a popup or sheet shows how much more you can scroll.
 - The panel closes when you tap outside it or tap ✕.
 - Every KOReader setting has a place in the panel. Nothing was removed. A setting that Fern does not know, for example from a plugin you add, appears under **More**.
 - KOReader's bottom menu in a book is folded into **Text**.
@@ -29,31 +31,36 @@ Open a book that carries narration, such as a Storyteller EPUB. See [storyteller
 
 | Do this | And |
 |---|---|
-| **Double-tap a sentence** | Narration starts at that sentence. If no headphones are connected, the picker opens first |
+| **Double-tap a word** | Narration starts at the sentence containing the word. If audio needs a connection, **Choose headphones** opens first |
 | Listen | The sentence being read stays in full ink and the rest of the page dims. Pages turn with the narrator |
 | Turn pages yourself | Narration continues. A **Return to narration** control appears; tap it to jump back to the narrator's page |
-| Tap the corner player | Play or pause in its circle; **Return to narration**, the speed, **Back** and **Skip** in one pill beside it. It collapses to a small control so the page stays clear |
-| Press next or previous on your headphones | Skips forward or back by the player's Back and Skip seconds (15 or 30). Fast-forward and rewind do the same |
-| Put the Kobo to sleep and wake it | Bluetooth comes back and your headphones reconnect on their own |
+| Use the minified player | Tap Play/Pause or use the Speed button, Back and Skip. Tap the up-chevron button to open the bottom player |
+| Press next or previous on your headphones | **Headphone buttons** skips by sentence by default, or by 15 or 30 seconds. With sentences, back restarts the current sentence, or goes to the previous one in the first three seconds. Fast-forward and rewind keep the player's skip intervals. |
+| Use the bottom player | Tap the title for Chapters, drag the progress pill to seek, or adjust speed, Sleep timer and Volume |
+| Press the power button briefly while narration plays | The listening lock screen keeps narration playing with the light off, the cover visible and the bottom player open. Press again to return to the current sentence |
+| Tap the sun on the listening lock screen | Turn the frontlight on or off without changing the saved brightness or warmth |
+| Tap **Lock** | The touch controls dim. Press and hold **Hold to unlock** to use them again |
+
+In **Audio → Narration settings → General settings**, **Player opens as** offers **Bottom player**, **Minified player**, **No player** and **Last used**. With **No player**, the page buttons can still control audio. Use **Audio → Narration settings → Open the player** to bring up the bottom player. **Keep player space** reserves room for the minified player before playback and has no effect with **No player**.
 
 Good to know:
 
 - **Whole sentences.** With the style tweak *Keep narrated sentences on one page* on, a narrated sentence that would be cut by a page break moves to the next page. Turn it on once for all books ([first run](install.md#-first-run)). It needs Fern's renderer, which loads only on KOReader v2026.07.1.
 - **Bluetooth turns itself on** when a read-along book opens. Switch that off in the narration settings if you read those books silently.
-- **Speed, sleep timer and chapters** are in the **Audio** tab.
-- **Daytime narration refresh** is an optional trial that refreshes the page differently in bright light. It is off unless you enable it in the narration settings.
+- **Speed**, **Sleep timer** and **Chapters** are in the **Audio** tab.
+- **Daytime narration refresh trial** is an optional trial that refreshes the page differently in bright light. It is off unless you enable it in the narration settings.
 - Audio goes to Bluetooth headphones or speakers in stereo. The Kobo has no speaker.
 
-## 🎧 Headphone picker
+## 🎧 Headphones
 
-**Audio → Headphones** opens one window for everything Bluetooth.
+**Audio → Headphones** in a book and **Settings → Audio → Bluetooth** on Home open Bluetooth settings.
 
-- Devices you paired before are listed first. Tap one to connect.
-- To add headphones, put them in pairing mode and tap them when they appear. The list pages if there are many.
-- If a connection fails, the window says why and offers **Retry**. **Cancel** stops an attempt that is taking too long.
-- If you opened the picker by double-tapping a sentence, that sentence starts playing as soon as audio is ready.
+- Tap a paired device to connect or disconnect.
+- For a new device, tap Bluetooth in the status bar, choose **Pair new headphones…**, then tap **Pair** beside its name.
+- If a connection fails in **Choose headphones**, tap **Retry** or **Choose another pair**.
+- If double-tapping a word opened **Choose headphones**, narration starts at that sentence once audio is ready.
 
-If there is no sound: check that the headphones are not connected to your phone, open the picker, and reconnect. If the list stays empty, exit Fern and open it again from the **Fern** tab, which powers Bluetooth on first.
+If there is no sound, check whether the headphones are connected to another device, then reconnect from the Bluetooth popup.
 
 ## 📋 Sheets
 
@@ -65,7 +72,7 @@ A sheet is a short list of actions that opens beside what you touched.
 | Hold a word | **Selected word**: dictionary, highlight, add note, play narration from here |
 | Tap a highlight | **Saved highlight**: its text, add note, style, color, adjust selection |
 | Tap a note | **Saved note** |
-| Tap a link | **Link**: follow it, or other actions for it |
+| Tap a link | **Selected link**: follow it, or other actions for it |
 | Hold a book on Home | Open, add to collection, book details, select books, more |
 | Hold a Storyteller book | Download, book details |
 | Select several books | Add to collection, reading status, more |
@@ -74,19 +81,22 @@ A sheet is a short list of actions that opens beside what you touched.
 
 ## 🏠 Home
 
-Home is KOReader's file browser in cover view, restyled.
+Home shows folders, local books and Storyteller books in a cover grid.
 
-- **Covers** fill a clean grid, with no badges, frames or progress marks.
+- The download badge marks a book available from Storyteller.
+- **Settings → Library → Reading progress** has two optional controls. **Bar** draws progress under or inside the cover. **Percentage** shows the percentage or a check mark for a finished book.
 - **Layout.** Choose rows and columns separately for portrait and landscape under **Settings → Library → Cover grid layout**.
 - **Shelves and backgrounds.** Under **Settings → Library**, pick wooden or grayscale shelves or one of 72 paper patterns. On a shelf, each row of covers stands on a ledge.
-- **Storyteller.** Books on your server follow the books on the Kobo. **Sync**, **Search**, **Sort** and **Cloud** sit in the bar at the bottom.
-- **Folders** still work. Home is the folder KOReader calls the Home folder.
+- **Storyteller.** Books on your server follow the books on the Kobo. Use **Search** in the status bar. The Home footer has **Sort books**, **Cloud** and **Sync**.
+- Tap a folder to open the Home folder view over the grid. Go up from Home to use the file browser.
 
 ## 📶 Status bar
 
 The same bar shows on Home and above the panel in a book: clock, battery, Wi-Fi, Bluetooth and the light.
 
-Tap an item for its popup, such as Wi-Fi networks, Bluetooth headphones, or brightness and warmth. The bar reports state without turning anything on.
+Tap an item for its status popup, such as Wi-Fi networks, Bluetooth headphones, or brightness and warmth. The bar reports state without turning anything on.
+
+In the Bluetooth popup, the **⋯** next to a paired device offers **Rename…**. The new name shows everywhere in Fern, and only in Fern: Kobo Home and your other devices keep the original. Save an empty name, or tap **Reset to original name**, to go back. Forgetting the device keeps its name in Fern, so it comes back if you pair the same device again.
 
 ## 🎨 Theme & colors
 
@@ -135,4 +145,6 @@ If holding the tab does not open the list on your device, see [Rollback](install
 
 - A short press turns one page, as always.
 - **Hold** a page button for half a second and release to jump to the first or last page of the book.
-- While narration plays or is paused and its player is in front, the buttons control the audio instead (on by default, **Page buttons control audio** in the Audio tab): the upper button (the right one in landscape) raises the volume and its hold plays or pauses; the other lowers it and its hold steps to the next quick speed. Volume moves in ten even steps. Each change shows a volume indicator above the player (a rounded bar, a speaker icon and the level, up to 100%); it hides by itself after 2 s with one refresh that clears the page. Two selects under that switch change this: **Button press** can move to the next or previous sentence instead, and **Button hold** can change the volume, repeating while held. With the player hidden, they turn pages; use **Return to narration** to rejoin the narrator.
+- **Audio → Page buttons control audio** is on by default. While narration plays or is paused with the player in front, **Button press** defaults to **Sentence** and **Button hold** to **Volume**. Hold the upper button in portrait or the right button in landscape to raise the volume.
+- Volume changes in ten steps. The bottom player shows the level inline. The volume indicator above the minified player clears after two seconds.
+- Choose **Button press** or **Button hold** to assign another action, such as **Back to narration** or **Bookmark sentence**.

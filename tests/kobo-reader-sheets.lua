@@ -1,10 +1,11 @@
 -- Host test for patches/2-kobo-reader-sheets.lua (no KOReader frontend needed).
--- Usage: luajit tests/kobo-reader-sheets.lua patches/2-kobo-reader-sheets.lua
+-- run-host: {patches}/2-kobo-reader-sheets.lua {stock}
 -- The fake ReaderHighlight registers the stock v2026.07.1 factory keys with
 -- their stock enabled/visibility rules, plus the audiobook fork's 15/16, the
 -- QR clipboard plugin, the handmade TOC button and an unknown plugin action.
 -- Nothing here writes bookmarks or annotations: the annotation table is fake.
 local patch = assert(arg[1], "pass the reader sheets patch path")
+local stock = assert(arg[2], "pass the stock KOReader directory")
 local failures, checks = 0, 0
 local function check(cond, msg)
     checks = checks + 1
@@ -45,6 +46,8 @@ end
 -- read, as stock does with highlight_dialog_position = "center".
 local settings = {}
 G_reader_settings = {
+    has = function(_, k) return settings[k] ~= nil end,
+    saveSetting = function(_, k, v) settings[k] = v end,
     isTrue = function(_, k) return settings[k] == true end,
     nilOrTrue = function(_, k) return settings[k] ~= false end,
     readSetting = function(_, k, default)
@@ -110,11 +113,21 @@ function ReaderHighlight:showHighlightDialog(i) stock_calls[#stock_calls + 1] = 
 function ReaderHighlight:showHighlightNoteOrDialog(i) stock_calls[#stock_calls + 1] = "note:" .. tostring(i) end
 function ReaderHighlight:showChooseHighlightDialog() stock_calls[#stock_calls + 1] = "choose" end
 function ReaderHighlight:onHold() stock_calls[#stock_calls + 1] = "hold"; return true end
--- Stock onHoldRelease clears is_word_selection before showing the menu.
-function ReaderHighlight:onHoldRelease()
-    self.is_word_selection = false
-    self:onShowHighlightMenu()
-    return true
+local stock_highlight = assert(io.open(stock .. "/frontend/apps/reader/modules/readerhighlight.lua"))
+local stock_source = stock_highlight:read("*a")
+stock_highlight:close()
+local hold_release = assert(stock_source:match("(function ReaderHighlight:onHoldRelease%(%)\n.-\nend)"))
+local load_release = assert(loadstring(hold_release))
+setfenv(load_release, setmetatable({ ReaderHighlight = ReaderHighlight }, { __index = _G }))
+load_release()
+function ReaderHighlight:_resetHoldTimer()
+    self.long_hold_reached = false
+end
+function ReaderHighlight:lookupDictWord()
+    stock_calls[#stock_calls + 1] = "word dictionary"
+end
+function ReaderHighlight:addNote()
+    stock_calls[#stock_calls + 1] = "add note"
 end
 package.loaded["apps/reader/modules/readerhighlight"] = ReaderHighlight
 
@@ -238,12 +251,16 @@ local more = find(sheet.rows, "More actions").page
 eq(labels(more.rows), "Copy|Translate|Find in book|Extend selection|Read aloud with text-to-speech|Wikipedia|Text tools",
     "passage More")
 local tools = find(more.rows, "Text tools").page
-eq(labels(tools.rows), "Generate QR code|View HTML|Hello plugin", "text tools incl. unknown plugins")
+eq(labels(tools.rows), "Generate QR code|View HTML|Hello plugin|Plugin action", "text tools incl. unknown plugins")
 eq(#tools.rows, 4, "icon-only plugin row present")
-check(tools.intro and tools.intro:find("^Additional actions depend on"), "text tools intro")
+check(tools.intro == nil, "text tools: no intro (R17)")
 local iconic = tools.rows[4]
-eq(iconic.text, nil, "icon-only plugin shows its icon alone, as in stock")
+eq(iconic.text, "Plugin action", "an icon-only plugin row without a name is labeled Plugin action, its icon kept as the glyph")
 eq(iconic.native_icon, "appbar.pokeball", "icon-only plugin keeps its icon")
+eq(M.pluginLabel({ icon = "x", name = "Send to Pocket" }), "Send to Pocket", "a plugin's own name is the label")
+eq(M.pluginLabel({ icon = "x", help_text = "Counts the words in the selection.", label = "Word count" }), "Word count",
+    "a help text (often a paragraph) is never the label")
+eq(M.pluginLabel({ icon = "x", name = "  " }), "Plugin action", "Plugin action is the last resort")
 eq(iconic.allow_hold_when_disabled, true, "allow_hold_when_disabled kept")
 local hello = find(tools.rows, "Hello plugin")
 eq(hello.enabled_func(), false, "unknown plugin enabled_func kept")
@@ -294,11 +311,38 @@ eq(find(more.rows, "Copy"), nil, "Copy hidden without clipboard")
 clipboard = true
 
 -- ── Single word ─────────────────────────────────────────────────────────
+settings.default_highlight_action = "note"
+local before = #shown
+hl = newHighlight{ audiobook = narrated, text = "shore" }
+release(hl, true)
+eq(#shown, before + 1, "word hold opens the sheet with Add note set for passages")
+eq(hl.highlight_dialog and hl.highlight_dialog.kind, "word", "the word uses its word sheet")
+before = #shown
+release(newHighlight{ audiobook = narrated }, false)
+eq(#shown, before, "passage hold still uses its action")
+eq(stock_calls[#stock_calls], "add note", "passage hold still opens Add note")
+settings.highlight_action_on_single_word = nil
+M.wordMenuDefault(G_reader_settings)
+release(newHighlight{ text = "shore" }, true)
+eq(stock_calls[#stock_calls], "word dictionary", "re-enabling the dictionary keeps direct lookup")
+settings.highlight_action_on_single_word = false
+M.wordMenuDefault(G_reader_settings)
+release(newHighlight{ text = "shore" }, true)
+eq(stock_calls[#stock_calls], "word dictionary", "explicit single-word dictionary choice is kept")
+settings.highlight_action_on_single_word = true
+hl = newHighlight{ text = "shore" }
+hl.clear_id = 1
+release(hl, true)
+eq(#shown, before, "word hold is ignored while its selection is being cleared")
+settings.default_highlight_action = "ask"
 hl = newHighlight{ audiobook = narrated, text = "shore", hyph = true }
 release(hl, true)
 sheet = last()
 eq(sheet.kind, "word", "word kind")
 eq(labels(sheet.rows), "Dictionary|Highlight|Add note|Play narration from here|More actions", "word priority")
+eq(sheet.icon, nil, "the Selected word header has no glyph; the quoted word names it")
+eq(find(sheet.rows, "Dictionary").icon, "book", "Dictionary uses the open book; Translate keeps language (IC2)")
+eq(find(find(sheet.rows, "More actions").page.rows, "Translate").icon, "language", "Translate keeps language")
 more = find(sheet.rows, "More actions").page
 eq(labels(more.rows),
     "Copy|Translate|Find in book|Extend selection|Read aloud with text-to-speech|Wikipedia|Hyphenate|Text tools",
@@ -352,6 +396,7 @@ eq(labels(more.rows), "Details|Text selection actions|Extend|Delete highlight", 
 hl.hold_pos = nil -- a tap on a saved highlight has no pending hold
 local saved = find(more.rows, "Text selection actions").page()
 eq(saved.title, "Selection actions", "saved selection is a subpage")
+eq(saved.icon, "pen", "the saved-highlight selection header uses the highlight pen")
 eq(hl.highlight_dialog, sheet, "native onClose closes the highlight sheet")
 eq(labels(saved.rows), "Play narration from here|Highlight|Add note|Dictionary|More actions|Extend",
     "saved selection rows (savedSelection)")
@@ -399,6 +444,7 @@ sheet = last()
 eq(sheet.kind, "chooser", "chooser")
 eq(labels(sheet.rows), "The shore was closer than it had seemed from the hill.|shore", "chooser rows")
 eq(sheet.rows[2].icon, "sheet-note", "note glyph in chooser")
+eq(sheet.rows[1].icon, "pen", "highlight glyph in chooser is the pen, as the Highlight row")
 sheet.rows[2].callback()
 eq(closed[#closed], sheet, "chooser closes"); eq(last().kind, "note", "chooser opens note")
 
@@ -693,18 +739,33 @@ sheet = last()
 inside(sheet, "14-row chooser")
 clear(sheet, 815, 865, "chooser")
 check(target(sheet, "close") and target(sheet, "next_rows"), "title, × and pager visible")
+local function firstRow(sh)
+    for _, t in ipairs(sh.targets) do if type(t.id) == "number" then return t.id end end
+end
+local first_row = firstRow(sheet)
+-- The pager is the panel's: both arrows always enabled, paging wraps, and
+-- each arrow's target runs from its row end to the count (wider than a third).
+local prev0, next0 = target(sheet, "prev_rows"), target(sheet, "next_rows")
+check(prev0.enabled and next0.enabled, "both pager arrows enabled on the first page")
+local row_w = next0.rect.x + next0.rect.w - prev0.rect.x
+check(prev0.rect.w * 3 >= row_w and next0.rect.w * 3 >= row_w, "pager targets at least a third of the row")
+check(prev0.rect.x + prev0.rect.w <= next0.rect.x, "pager targets do not overlap (the count is between them)")
+check(prev0.chip and prev0.chip.w == u(28) and prev0.chip.h == u(32), "pager press is the panel's 28 x 32 chip")
 local seen, pages = {}, 0
 repeat
     pages = pages + 1
     for _, t in ipairs(sheet.targets) do if type(t.id) == "number" then seen[t.id] = true end end
-    local nxt = target(sheet, "next_rows")
-    if nxt.enabled then tap(sheet, "next_rows") end
+    tap(sheet, "next_rows")
     inside(sheet, "chooser page " .. pages)
-until not nxt.enabled or pages > 20
+until firstRow(sheet) == first_row or pages > 20
+check(pages > 1 and pages <= 20, "next on the last page wraps to the first")
 local count = 0
 for _ in pairs(seen) do count = count + 1 end
 eq(count, 14, "every highlight reachable across pages")
-eq(target(sheet, "prev_rows").enabled, true, "previous page available")
+tap(sheet, "prev_rows")
+check(firstRow(sheet) ~= first_row, "previous on the first page wraps to the last")
+tap(sheet, "next_rows")
+eq(firstRow(sheet), first_row, "next from the last page returns to the first")
 UIManager:close(sheet)
 
 -- 8. Press tint stays inside the rounded corners.

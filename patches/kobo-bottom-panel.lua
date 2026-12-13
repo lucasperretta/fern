@@ -52,7 +52,8 @@ local function showMore(chooser, status_popups, focus_id)
     -- The approved order leads with Select books and Folder actions. Only those two
     -- open further choices; the fallback popup keeps its previous chevrons.
     local plain, select_arrow, advanced_icon = nil, false, "arrow-right"
-    if Sheet then plain, select_arrow, advanced_icon = false, true, nil end
+    -- On the sheet every row has a glyph (Screen settings already has the sun).
+    if Sheet then plain, select_arrow, advanced_icon = false, true, "setting" end
     local FOLDERS = _("Folder actions")
     local more
     more = (Sheet or Popup):new{
@@ -63,10 +64,10 @@ local function showMore(chooser, status_popups, focus_id)
         closed = function()
             if manager._kobo_more_sheet == more then manager._kobo_more_sheet = nil end
         end,
-        header_icon = Sheet and "book" or "book-action-more",
+        header_icon = Sheet and "ellipsis" or "book-action-more",
         context = { ui = manager },
         build = function(p)
-            p:action(_("Select books"), "book-action-check", function()
+            p:action(_("Select books"), Sheet and "list-checks" or "book-action-check", function()
                 p:close()
                 manager:onToggleSelectMode()
             end, select_arrow)
@@ -109,6 +110,9 @@ local function showSort(controller)
     return controller:showSortMenu()
 end
 
+-- The Home badge: only a problem that needs the user (sign-in, permission, a server
+-- reply, bad data, or a network failure still there after the quiet retry). A first
+-- network failure ("unreachable") shows only in the Sync popup.
 local function isSyncFailure(status)
     return status == "login" or status == "error"
 end
@@ -137,7 +141,8 @@ local function showSync(controller)
                         close_due = nil
                         local latest, message, request = controller:catalogStatus()
                         if controller.sync_popup == p and latest == "ready" and request == completed then
-                            p:close()
+                            -- A timed close: "ui", never a flash.
+                            p:closeTimed()
                         end
                     end
                     UIManager:scheduleIn(0.7, close_due)
@@ -145,33 +150,35 @@ local function showSync(controller)
             else
                 cancelClose()
             end
-            p.header_icon = isSyncFailure(current) and "book-action-warning"
+            p.header_icon = (isSyncFailure(current) or current == "unreachable") and "book-action-warning"
                 or "book-action-sync"
         end,
         build = function(p)
             local current, message = controller:catalogStatus()
             if current == "refreshing" then
-                p:row(_("Refreshing Storyteller…"))
+                p:row(_("Syncing the Storyteller catalog…"))
             elseif current == "login" or current == "signed_out" then
                 if current == "login" then
-                    p:row(_("Login required"), message)
+                    p:row(_("Sign-in required"), message)
                 else
-                    p:row(_("Sign in to load the Storyteller catalog."))
+                    p:row(_("Sign in to sync the Storyteller catalog."))
                 end
                 p:action(_("How to sign in"), "book-action-info", function()
                     p.build = function(dialog)
-                        dialog:row(_("Open a local EPUB. Choose Tools → Storyteller sync → Login. Return to Home to refresh the catalog."))
+                        dialog:row(_("Open a book, then choose More › Storyteller › Account in the top panel. Return to Home to sync the catalog."))
                     end
                     p:refresh()
                 end)
             else
                 local label, action = _("Catalog status unknown"), _("Sync now")
                 if current == "offline" then
-                    label = _("Storyteller refresh unavailable")
+                    label = _("Storyteller Sync unavailable")
                 elseif current == "error" then
-                    label, action = _("Catalog refresh failed"), _("Retry catalog sync")
+                    label, action = _("Catalog sync failed"), _("Retry catalog sync")
+                elseif current == "unreachable" then
+                    label, action = _("Couldn’t reach Storyteller"), _("Retry catalog sync")
                 elseif current == "setup" then
-                    label, action = _("Could not start catalog refresh"), _("Retry catalog sync")
+                    label, action = _("Couldn’t start catalog sync"), _("Retry catalog sync")
                 elseif current == "ready" then
                     label, action = _("Catalog up to date"), _("Sync again")
                 end
@@ -237,25 +244,51 @@ function Panel.attach(chooser, options)
     local frame = chooser[1]
     local content = frame and frame[1]
     if not content then return false end
-    if not options.at_home then
+    -- Folders above Home (options.browser) keep Home's footer: Up in its place,
+    -- the page count in the middle, and the selection footer while selecting.
+    -- More, Sort, Cloud and Sync stay Home's own.
+    if not options.at_home and not options.browser then
         detach(chooser, content)
         return false
     end
 
     local manager, selected = chooser.ui, chooser.ui.selected_files
-    local controller = chooser._storyteller_home
+    local at_home = options.at_home and true or false
+    local selection_up = selected ~= nil and not at_home and chooser.path ~= "/"
+        and G_reader_settings:isFalse("show_parent_folder")
+    local controller = at_home and chooser._storyteller_home or nil
     local height, width = options.height, options.width
     local scale = math.min(Screen:getWidth(), Screen:getHeight()) / 420
     local function u(n) return math.floor(n * scale + 0.5) end
     local count = 0
     for _ in pairs(selected or {}) do count = count + 1 end
+    -- Above Home one page shows no count (the one pager's rule: no "1 / 1");
+    -- Home keeps its approved footer count.
+    local single = not options.at_home and (chooser.page_num or 1) <= 1
     local text = selected and (tostring(count) .. " " .. _("selected"))
-        or string.format("%d / %d", chooser.page or 1, math.max(1, chooser.page_num or 1))
+        or (single and "" or string.format("%d / %d", chooser.page or 1, math.max(1, chooser.page_num or 1)))
+
+    -- Above Home, Up names where it goes: the parent folder, or "Home".
+    local up_label
+    if not at_home and not selected then
+        local path = (chooser.path or "/"):gsub("/+$", "")
+        local parent = path:match("^(.*)/[^/]+$")
+        if parent then
+            local chrome = package.loaded.kobo_reader_chrome
+            local home = chrome and chrome.homePath and chrome.homePath()
+            if home and parent == home:gsub("/+$", "") then
+                up_label = _("Home")
+            else
+                up_label = parent == "" and "/" or parent:match("([^/]+)$")
+            end
+        end
+    end
 
     local current = chooser._kobo_bottom_panel
     if current and current.content == content and current.width == width and current.height == height
             and current.selecting == (selected ~= nil) and current.controller == controller
-            and current.label == text then
+            and current.label == text and current.at_home == at_home and current.up_label == up_label
+            and current.selection_up == selection_up then
         if current.sync_cloud then current.sync_cloud() end
         if current.update_warning then current.update_warning() end
         return true
@@ -285,11 +318,19 @@ function Panel.attach(chooser, options)
     end
     local middle = Center:new{
         overlap_align = "center", dimen = Geom:new{w = u(104), h = height},
-        Text:new{text = text, face = face, padding = 0},
+        -- "N selected" is bold, as Cancel and Actions beside it.
+        Text:new{text = text, face = face, padding = 0, bold = selected ~= nil},
     }
     local left, right, sync, update_warning, sync_cloud
     if selected then
         left = caption(_("Cancel"), "left", function() manager:onToggleSelectMode(true) end)
+        if selection_up then
+            left = Group:new{
+                overlap_align = "left",
+                left,
+                options.button("arrow_upward", function() chooser:onFolderUp() end, u(29)),
+            }
+        end
         right = caption("✓ " .. _("Actions"), "right", function() manager:onShowPlusMenu() end, true)
     else
         -- Icon ink widths differ. Size the hit areas for even visible gaps,
@@ -298,8 +339,25 @@ function Panel.attach(chooser, options)
             overlap_align = "left",
             Span:new{width = u(8)},
             options.button("arrow_upward", function() chooser:onFolderUp() end, u(29)),
-            options.button("more", function() showMore(chooser, options.status_popups) end, u(29)),
         }
+        if up_label then
+            -- The parent's name beside Up, in the footer's caption face; a tap
+            -- on it goes up too. It stops short of the page count.
+            local room = math.floor(width / 2) - u(52) - u(8) - u(29) - u(6)
+            if room > u(40) then
+                local name = Button:new{
+                    text = up_label, text_font_face = "cfont", text_font_size = 17, text_font_bold = false,
+                    max_width = room, height = height, padding = 0, margin = 0, bordersize = 0,
+                    show_parent = manager, callback = function() chooser:onFolderUp() end,
+                }
+                onBar(name)
+                left[#left + 1] = name
+            end
+        end
+        -- Above Home the title bar's + holds Folder actions, so More stays Home's.
+        if at_home then
+            left[#left + 1] = options.button("more", function() showMore(chooser, options.status_popups) end, u(29))
+        end
         if chooser.page_num > 1 and chooser.page_info_text then
             middle = caption(text, "center", function()
                 local page = chooser.page_info_text
@@ -340,6 +398,7 @@ function Panel.attach(chooser, options)
     end
     current = Bottom:new{dimen = chooser.inner_dimen:copy(), panel}
     current.content, current.width, current.height, current.label = content, width, height, text
+    current.at_home, current.up_label, current.selection_up = at_home, up_label, selection_up
     current.selecting, current.controller, current.sync_cloud = selected ~= nil, controller, sync_cloud
     if update_warning then
         current.status_changed = function()

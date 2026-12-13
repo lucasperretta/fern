@@ -4,3 +4,7 @@ Drawn by hand for the context sheets, not generated: chevron-left, sheet-more an
 (ink, green, muted) and their muted -off variants.
 soft/, rail/ and rail-active/ hold only the panel glyphs drawn in those gallery tones.
 fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.
+ink/menu.svg is Lucide "menu" (three lines), drawn by hand at the x.svg stroke for the
+stock title bars' left menu button (fern.menu); not generated.
+fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the pressed
+header pill and the About Fern logo; drawn by hand, not generated.

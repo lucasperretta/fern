@@ -13,6 +13,7 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath
+import shlex
 import shutil
 import stat
 import subprocess
@@ -1902,6 +1903,86 @@ class FatImageTest(unittest.TestCase):
                 self.assertFalse(os.path.lexists(self.fx.batch_dir), action)
                 self.attach()
         self.assertPristine()
+
+
+
+OLD_REV, NEW_REV = b"v2026.07.1\n", b"v2026.09\n"  # the old file is longer, so a missed truncate tears it
+
+
+class TornShippedGitRev(unittest.TestCase):
+    """A batch that ships git-rev (as a KOReader upgrade would) and whose write of it stops
+    partway: the new, shorter bytes are written but the file is not truncated, and the write
+    raises EIO. That is a torn file of the batch (UNKNOWN_LIVE), not a device identity change:
+    the auto-rollback failure and the printed next step say --force, and the printed rollback
+    command restores the device (bug hunt E19)."""
+
+    def setUp(self):
+        self.fx = Fixture()
+        self.initial = kbt.tree_snapshot(self.fx.vol)
+        write(self.fx.src / "koreader/git-rev", NEW_REV, 0o644)
+        self.fx.manifest["files"].append(dict(source="koreader/git-rev", dest=".adds/koreader/git-rev",
+                                              expect=sha(OLD_REV), sha256=sha(NEW_REV)))
+        self.fx.manifest["source_root"] = str(self.fx.src)
+        self.fx.write_manifest()
+        self.common = ["--volume", self.fx.vol, "--fake-volume"]
+        self.real_put_file = kbt.put_file
+        torn = []
+
+        def put_file(path, data, mode, times=None):
+            if path.name == "git-rev" and not torn:
+                torn.append(path)
+                with open(path, "r+b") as stream:  # write, then fail before truncate
+                    stream.write(data)
+                raise OSError(errno.EIO, "Input/output error", str(path))
+            return self.real_put_file(path, data, mode, times)
+        kbt.put_file = put_file
+
+    def tearDown(self):
+        kbt.put_file = self.real_put_file
+        self.fx.cleanup()
+
+    def main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = kbt.main([str(a) for a in args])
+        return code, out.getvalue(), err.getvalue()
+
+    def printed_rollback(self, err):
+        line = next(l for l in err.splitlines() if ".py rollback " in l)
+        words = shlex.split(line.strip())
+        return words[words.index("rollback"):]
+
+    def test_torn_shipped_git_rev_is_a_torn_file_not_an_identity_change(self):
+        code, _, err = self.main("install", self.fx.manifest_path, *self.common,
+                                 "--private-root", self.fx.private)
+        self.assertEqual(code, 1)
+        live = (self.fx.vol / ".adds/koreader/git-rev").read_bytes()
+        self.assertNotIn(live, (OLD_REV, NEW_REV), "the write should have left a torn git-rev")
+        receipt = json.loads((self.fx.batch_dir / "install-receipt.json").read_text())
+        self.assertIn(kbt.UNKNOWN_LIVE, receipt["auto_rollback"])
+        self.assertIn("--force", self.printed_rollback(err))
+
+        # 1. The batch's own torn write is not a firmware/KOReader update or a different device.
+        self.assertNotIn("identity changed", receipt["auto_rollback"],
+                         "auto-rollback blamed the batch's own torn git-rev on a device identity change")
+        # 2. The printed rollback command restores the device.
+        # The printed paths are relative to the working directory: the repo root.
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(PROJECT)
+        code, _, rb_err = self.main(*self.printed_rollback(err))
+        self.assertEqual(code, 0, "the printed rollback command failed:\n" + rb_err)
+        self.assertEqual((self.fx.vol / ".adds/koreader/git-rev").read_bytes(), OLD_REV)
+
+    def test_rollback_after_reconnect_names_the_torn_file(self):
+        """gone_steps says a plain rollback accepts files already restored, still installed or
+        missing. With a torn shipped git-rev it should at least name the torn file, not an
+        identity change."""
+        with self.assertRaises(kbt.InstallFailed):
+            kbt.install(self.fx.vol, self.fx.plan(), self.fx.batch_dir, auto_rollback=False)
+        with self.assertRaises(kbt.TransferError) as ctx:
+            kbt.rollback(self.fx.vol, self.fx.batch_dir)
+        self.assertIn(kbt.UNKNOWN_LIVE, str(ctx.exception),
+                      "plain rollback reported an identity change instead of the torn file")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 -- Exercise the real MediaSync auto-follow paths, delaying their paints until
 -- after Pause as occurs on a loaded e-ink screen. First argument: plugin dir.
+-- An auto turn paints its cue at once (one refresh with the page, R74); the
+-- delayed paint is the fallback for a view where the cue was not found yet,
+-- so the stale-callback cases below start with an unsettled view.
 local root=assert(arg[1]).."/"
 local noop=function() end
 local scheduled={}
@@ -13,7 +16,7 @@ package.loaded["ui/widget/infomessage"]={}
 package.loaded["ui/geometry"]={}
 package.loaded.audiobook_gettext=function(s) return s end
 local MS=dofile(root.."mediasync.lua")
-local function exercise(path, stale)
+local function exercise(path, stale, settled)
     scheduled={}
     local page,pos,clock,turns,paints=3,300,1,0,0
     local doc={getCurrentPage=function() return page end,getCurrentPos=function() return pos end}
@@ -23,7 +26,7 @@ local function exercise(path, stale)
     local plugin={ui={rolling={},document=doc,handleEvent=function(_,ev)
         assert(ev.name=="GotoViewRel");turn() end}}
     local engine={BACKENDS={ANDROID="android"},backend="kobo",getPosition=function() return clock end,pause=noop}
-    local hm={highlightSentence=function() paints=paints+1;return turns>0 end,clearHighlights=noop}
+    local hm={highlightSentence=function() paints=paints+1;return turns>0 and settled end,clearHighlights=noop}
     local ms=MS:new{plugin=plugin,media_engine=engine,highlight_manager=hm}
     ms._ensureSentenceHighlighted=noop
     ms._cacheResolvedXPointer=noop
@@ -41,6 +44,12 @@ local function exercise(path, stale)
         ms:_updateHighlightAtTime(clock)
     end
     assert(turns==1,path)
+    if settled then
+        -- Painted with the turn: nothing is left for a delayed paint.
+        assert(next(scheduled)==nil and paints==(path=="split" and 1 or 2),path..": painted later")
+        assert(ms._highlighted_sentence_idx==1,path..": not marked painted")
+        return
+    end
     ms:pause()
     assert(ms.state==ms.STATE.PAUSED)
     local before=paints
@@ -54,6 +63,7 @@ local function exercise(path, stale)
     elseif stale=="other book" then plugin.ui.document={}
     end
     local callback=assert(scheduled[path=="split" and 0.5 or 0.35])
+    settled=true
     callback()
     assert(paints-before==(stale and 0 or 1),path..":"..tostring(stale))
     assert(turns==1, "paused callback moved page")
@@ -67,9 +77,10 @@ local function exercise(path, stale)
     end
 end
 for _,path in ipairs({"cue jump","split"}) do
+    exercise(path,nil,true)
     exercise(path)
     for _,stale in ipairs({"cue","seek","other session","closed","manual","other page","other scroll","other book"}) do
         exercise(path,stale)
     end
 end
-print("Passed paused page-jump and wrapped-cue paints, 16 stale-callback guards, no paused auto-navigation.")
+print("Passed page-jump and wrapped-cue paints with the turn, paused fallback paints, 16 stale-callback guards, no paused auto-navigation.")

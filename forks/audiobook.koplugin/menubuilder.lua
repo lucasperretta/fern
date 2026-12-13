@@ -1062,7 +1062,7 @@ function MenuBuilder.buildPiperVoiceMenu(plugin)
         return a.name < b.name
     end)
 
-    for _, voice in ipairs(voices) do
+    for _i, voice in ipairs(voices) do
         local quality_label = ""
         if voice.quality then
             quality_label = string.format(" (%s · %d kHz)",
@@ -1311,7 +1311,7 @@ function MenuBuilder.buildSntJpDownloadMenu(plugin, Downloader)
         if id == "weights" then return fresh.weights end
         return fresh.dict
     end
-    for _, f in ipairs(files) do
+    for _i, f in ipairs(files) do
         table.insert(menu, {
             text_func = function()
                 return f.label .. (fileInstalled(f.id) and " ✓" or "")
@@ -2077,7 +2077,7 @@ function MenuBuilder._sanottsVoicePickerItems(plugin)
     local selected = plugin:getSetting("sanotts_voice", nil)
         or (plugin.tts_engine and plugin.tts_engine.sanotts_voice_name)
         or "kristin"
-    for _, voice in ipairs(voices) do
+    for _i, voice in ipairs(voices) do
         local name, label = voice.name, voice.label
         table.insert(items, {
             text = label,
@@ -2130,7 +2130,7 @@ function MenuBuilder._espeakVoicePickerItems(plugin)
     local current = 1
     local selected = plugin:getSetting("tts_voice", "en")
     local accents = MenuBuilder.huggingfaceLanguageChoices()
-    for _, choice in ipairs(accents) do
+    for _i, choice in ipairs(accents) do
         local espeak_id = _localePrefix(choice.id)
         if espeak_id == "en" then
             espeak_id = (choice.id == "en-US") and "en-us" or "en"

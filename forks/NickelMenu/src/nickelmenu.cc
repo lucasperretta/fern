@@ -1,15 +1,20 @@
 #include <QAction>
 #include <QApplication>
+#include <QByteArray>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QFile>
 #include <QLayout>
 #include <QMenu>
 #include <QMetaProperty>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QScopedValueRollback>
 #include <QString>
 #include <QTimer>
@@ -63,6 +68,15 @@ static QAction* (*AbstractNickelMenuController_createAction)(void*, QMenu* menu,
 // button, and should only be called from the main thread (or a signal handler).
 // Note that ConfirmationDialog uses Qt::RichText for the body.
 static void (*ConfirmationDialogFactory_showOKDialog)(QString const& title, QString const& body);
+#if NM_QT_MAJOR >= 6
+static QDialog *(*ConfirmationDialogFactory_getConfirmationDialog)(QWidget *parent);
+static void (*ConfirmationDialog_setTitle)(QDialog *, QString const&);
+static void (*ConfirmationDialog_setText)(QDialog *, QString const&);
+static void (*ConfirmationDialog_setAcceptButtonText)(QDialog *, QString const&);
+static void (*ConfirmationDialog_setRejectButtonText)(QDialog *, QString const&);
+static void (*ConfirmationDialog_setRejectButtonVisible)(QDialog *, bool);
+static void (*ConfirmationDialog_setRejectOnOutsideTap)(QDialog *, bool);
+#endif
 
 MainWindowController *(*MainWindowController_sharedInstance)();
 
@@ -156,6 +170,15 @@ static struct nh_dlsym NickelMenuDlsym[] = {
     {.name = "_ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_", .out = nh_symoutptr(AbstractNickelMenuController_createMenuTextItem), .desc = nullptr, .optional = true}, //libnickel 4.6 * _ZN28AbstractNickelMenuController18createMenuTextItemEP5QMenuRK7QStringbbS4_
     {.name = "_ZN22AbstractMenuController12createActionEP5QMenuP7QWidgetbbb",                .out = nh_symoutptr(AbstractNickelMenuController_createAction), .desc = nullptr, .optional = true},       //libnickel 4.6 * _ZN22AbstractMenuController12createActionEP5QMenuP7QWidgetbbb
     {.name = "_ZN25ConfirmationDialogFactory12showOKDialogERK7QStringS2_",                   .out = nh_symoutptr(ConfirmationDialogFactory_showOKDialog), .desc = nullptr, .optional = true},          //libnickel 4.6 * _ZN25ConfirmationDialogFactory12showOKDialogERK7QStringS2_
+#if NM_QT_MAJOR >= 6
+    {.name = "_ZN25ConfirmationDialogFactory21getConfirmationDialogEP7QWidget", .out = nh_symoutptr(ConfirmationDialogFactory_getConfirmationDialog), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN25ConfirmationDialogFactory21getConfirmationDialogEP7QWidget
+    {.name = "_ZN18ConfirmationDialog8setTitleERK7QString", .out = nh_symoutptr(ConfirmationDialog_setTitle), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN18ConfirmationDialog8setTitleERK7QString
+    {.name = "_ZN18ConfirmationDialog7setTextERK7QString", .out = nh_symoutptr(ConfirmationDialog_setText), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN18ConfirmationDialog7setTextERK7QString
+    {.name = "_ZN18ConfirmationDialog19setAcceptButtonTextERK7QString", .out = nh_symoutptr(ConfirmationDialog_setAcceptButtonText), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN18ConfirmationDialog19setAcceptButtonTextERK7QString
+    {.name = "_ZN18ConfirmationDialog19setRejectButtonTextERK7QString", .out = nh_symoutptr(ConfirmationDialog_setRejectButtonText), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN18ConfirmationDialog19setRejectButtonTextERK7QString
+    {.name = "_ZN18ConfirmationDialog22setRejectButtonVisibleEb", .out = nh_symoutptr(ConfirmationDialog_setRejectButtonVisible), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN18ConfirmationDialog22setRejectButtonVisibleEb
+    {.name = "_ZN18ConfirmationDialog21setRejectOnOutsideTapEb", .out = nh_symoutptr(ConfirmationDialog_setRejectOnOutsideTap), .desc = nullptr, .optional = true}, //libnickel 6.0 * _ZN18ConfirmationDialog21setRejectOnOutsideTapEb
+#endif
     {.name = "_ZN20MainWindowController14sharedInstanceEv",                                  .out = nh_symoutptr(MainWindowController_sharedInstance), .desc = nullptr, .optional = true},             //libnickel 4.6 * _ZN20MainWindowController14sharedInstanceEv
     {.name = "_ZN20MainWindowController5toastERK7QStringS2_i",                               .out = nh_symoutptr(MainWindowController_toast), .desc = nullptr, .optional = true},                      //libnickel 4.6 * _ZN20MainWindowController5toastERK7QStringS2_i
     {.name = "_ZN18LightMenuSeparatorC2EP7QWidget",                                          .out = nh_symoutptr(LightMenuSeparator_LightMenuSeparator), .desc = nullptr, .optional = true},           //libnickel 4.6 * _ZN18LightMenuSeparatorC2EP7QWidget
@@ -209,7 +232,8 @@ typedef char *(*nm_argtransform_t)(void *data, const char *arg);
 
 // nm_menu_item_do runs a nm_menu_item_t and must be called from the thread of a
 // signal handler. argtransform and argtransform_data are optional.
-static void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *argtransform_data);
+static void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *argtransform_data,
+                            QString *feedback = nullptr);
 
 // _nm_menu_inject handles the QMenu::aboutToShow signal and injects menu items.
 static void _nm_menu_inject(void *nmc, QMenu *menu, nm_menu_location_t loc, int at);
@@ -220,6 +244,93 @@ static void nm_show_dialog(QString const &title, QString const &body) {
     else
         NM_LOG("dialog unavailable: %s: %s", qPrintable(title), qPrintable(body));
 }
+
+static void nm_show_toast(const QString &text, int duration = 1500) {
+    if (MainWindowController_sharedInstance && MainWindowController_toast) {
+        if (auto *mwc = MainWindowController_sharedInstance()) {
+            MainWindowController_toast(mwc, text, QStringLiteral(""), duration);
+            return;
+        }
+    }
+    NM_LOG("toast unavailable: %s", qPrintable(text));
+}
+
+#if NM_QT_MAJOR >= 6
+NM_ACTION_(power_confirm) {
+    const bool restart = !strcmp(arg, "reboot");
+    NM_CHECK(nullptr, restart || !strcmp(arg, "shutdown"), "expected reboot or shutdown");
+    NM_CHECK(nullptr, ConfirmationDialogFactory_getConfirmationDialog && ConfirmationDialog_setTitle
+             && ConfirmationDialog_setText && ConfirmationDialog_setAcceptButtonText && ConfirmationDialog_setRejectButtonText
+             && ConfirmationDialog_setRejectButtonVisible && ConfirmationDialog_setRejectOnOutsideTap,
+             "native power confirmation is unavailable");
+
+    static QPointer<QDialog> pending;
+    if (pending)
+        return nm_action_result_silent();
+
+    auto *dialog = ConfirmationDialogFactory_getConfirmationDialog(nullptr);
+    NM_CHECK(nullptr, dialog, "could not create native power confirmation");
+    pending = dialog;
+
+    const QString question = restart ? QObject::tr("Restart the Kobo?") : QObject::tr("Power off the Kobo?");
+    ConfirmationDialog_setTitle(dialog, question);
+    ConfirmationDialog_setText(dialog, QString());
+    ConfirmationDialog_setAcceptButtonText(dialog, QObject::tr("Yes"));
+    ConfirmationDialog_setRejectButtonText(dialog, QObject::tr("No"));
+    ConfirmationDialog_setRejectButtonVisible(dialog, true);
+    ConfirmationDialog_setRejectOnOutsideTap(dialog, true);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setModal(true);
+    QObject::connect(dialog, &QDialog::accepted, qApp, [restart, question] {
+        nm_err_set(nullptr);
+        auto *result = NM_ACTION(power)(restart ? "reboot" : "shutdown");
+        if (const char *err = nm_err())
+            nm_show_dialog(question, QString::fromUtf8(err));
+        else if (result && result->type == NM_ACTION_RESULT_TYPE_TOAST)
+            nm_show_toast(QString::fromUtf8(result->msg));
+        nm_action_result_free(result);
+    }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+    dialog->show();
+    return nm_action_result_silent();
+}
+
+static const char *nm_ssh_control_path(const char *arg, bool &start) {
+    start = !strncmp(arg, "start:/", 7);
+    if (start)
+        return arg + 6;
+    if (!strncmp(arg, "stop:/", 6))
+        return arg + 5;
+    return nullptr;
+}
+
+static bool nm_ssh_control(const QString &path, const char *operation, int timeout, QByteArray &reply) {
+    QProcess process;
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.setWorkingDirectory(QStringLiteral("/"));
+    process.start(QStringLiteral("/bin/sh"), {path, QString::fromLatin1(operation)}, QIODevice::ReadOnly);
+    if (!process.waitForFinished(timeout) || process.exitStatus() != QProcess::NormalExit)
+        return false;
+    reply = process.readAllStandardOutput().trimmed().left(240);
+    return process.exitCode() == 0;
+}
+
+NM_ACTION_(fern_ssh) {
+    bool start;
+    const char *path = nm_ssh_control_path(arg, start);
+    NM_CHECK(nullptr, path, "expected start or stop followed by the control script path");
+
+    QByteArray reply;
+    if (!nm_ssh_control(QString::fromUtf8(path), start ? "start" : "stop", 9500, reply)) {
+        const QString message = reply.isEmpty() ? QObject::tr("SSH did not answer.")
+                                                : QString::fromUtf8(reply).simplified();
+        nm_err_set("%s", qPrintable(message));
+        return nullptr;
+    }
+    const QString message = start ? QObject::tr("SSH is on. Device info shows the address.")
+                                  : QObject::tr("SSH is off.");
+    return nm_action_result_toast("%s", qPrintable(message));
+}
+#endif
 
 static int nm_init() {
     // Each menu and output feature checks its own dependencies before use.
@@ -508,6 +619,19 @@ public:
     // at its own center in its window (see hits).
     bool tab_uncovered() const {
         return btn && btn->isVisible() && hits(btn->mapToGlobal(btn->rect().center()));
+    }
+
+    void reopen_after_ssh(const QString &feedback) {
+        // Rebuild after the tap finishes and the native popup gives up its grab.
+        QTimer::singleShot(0, this, [this, feedback] {
+            if (!tab_uncovered() || QApplication::activePopupWidget() || QApplication::activeModalWidget())
+                return;
+            const auto *active = QApplication::activeWindow();
+            if (active && active != btn->window())
+                return;
+            on_long();
+            if (!feedback.isEmpty()) nm_show_toast(feedback, 3000);
+        });
     }
 
 protected:
@@ -943,8 +1067,8 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
     }
     sh->setVisible(false);
 
-    // Fern: experimental:menu_main_15505_tap_item:<label> makes a tap on the tab
-    // run the main menu item with exactly that label, through the same
+    // On Kobo Home, the Fern tab uses experimental:menu_main_15505_tap_item:<label>.
+    // A tap runs the main menu item with that exact label through the same
     // nm_menu_item_do call the popup uses (so chain_success/chain_failure/
     // chain_always behave identically). A long press opens the popup instead.
     // Without the option, or if no main item has that label, a tap opens the
@@ -984,6 +1108,9 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
 
         NickelTouchMenu_NickelTouchMenu(menu, nullptr, 3);
 
+#if NM_QT_MAJOR >= 6
+        QHash<QString, QByteArray> ssh_states;
+#endif
         for (size_t i = 0; i < items_n; i++) {
             nm_menu_item_t *it = items[i];
             if (it->loc != NM_MENU_LOCATION(main))
@@ -1002,8 +1129,29 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
                 return;
             }
 
+            QString label = QString::fromUtf8(it->lbl);
+            bool ssh = false;
+#if NM_QT_MAJOR >= 6
+            ssh = it->action && it->action->act == NM_ACTION(fern_ssh);
+            if (ssh) {
+                bool start;
+                if (const char *path = nm_ssh_control_path(it->action->arg, start)) {
+                    const QString script = QString::fromUtf8(path);
+                    auto state = ssh_states.find(script);
+                    if (state == ssh_states.end()) {
+                        QByteArray reply;
+                        if (!nm_ssh_control(script, "ownership", 1000, reply)) reply.clear();
+                        state = ssh_states.insert(script, reply);
+                    }
+                    if (start && state.value() == "owned")
+                        label += QObject::tr(" · On");
+                    else if (!start && state.value() == "off")
+                        label += QObject::tr(" · Off");
+                }
+            }
+#endif
             MenuTextItem_MenuTextItem(mti, menu, false, true);
-            MenuTextItem_setText(mti, QString::fromUtf8(it->lbl));
+            MenuTextItem_setText(mti, label);
             MenuTextItem_registerForTapGestures(mti); // this only makes the MenuTextItem::tapped signal connect so it highlights on tap, doesn't apply to the QAction::triggered below (which needs another GestureReceiver somewhere)
 
             // based on _ZN22AbstractMenuController12createActionEP5QMenuP7QWidgetbbb
@@ -1031,11 +1179,13 @@ extern "C" __attribute__((visibility("default"))) void _nm_menu_hook2(MainNavVie
 
             // event handler
 
-            QObject::connect(ac, &QAction::triggered, [it](bool) {
+            QObject::connect(ac, &QAction::triggered, gesture, [it, gesture, ssh](bool) {
                 NM_LOG("item '%s' pressed...", it->lbl);
-                nm_menu_item_do(it, NULL, NULL);
+                QString feedback;
+                nm_menu_item_do(it, NULL, NULL, ssh ? &feedback : nullptr);
+                if (ssh) gesture->reopen_after_ssh(feedback);
                 NM_LOG("done");
-            }); // note: we're capturing by value, i.e. the pointer to the global variable, rather then the stack variable, so this is safe
+            });
         }
 
         NM_LOG("showing menu");
@@ -1415,7 +1565,26 @@ void _nm_menu_inject(void *nmc, QMenu *menu, nm_menu_location_t loc, int at) {
     menu->setProperty("nm_config_rev", rev_n);
 }
 
-void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *argtransform_data) {
+// Map the Home view's top-left corner onto the native portrait panel, as
+// KOReader's framebuffer rotation does. Qt Landscape starts at the top right.
+static int nm_fern_home_rotation() {
+    const auto *screen = QGuiApplication::primaryScreen();
+    if (screen) {
+        switch (screen->orientation()) {
+        case Qt::PortraitOrientation:          return 0;
+        case Qt::LandscapeOrientation:         return 3;
+        case Qt::InvertedPortraitOrientation:  return 2;
+        case Qt::InvertedLandscapeOrientation: return 1;
+        default: break;
+        }
+    }
+    return -1;
+}
+
+void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *argtransform_data, QString *feedback) {
+    // Snapshot Home before any action in this invocation can change it or wait.
+    const int home_rotation = it->loc == NM_MENU_LOCATION(main) ? nm_fern_home_rotation() : -1;
+    static const char rotation_prefix[] = "quiet:export FERN_HOME_ROTATION=@fern_home_rotation@; ";
     const char *err = NULL;
     bool success = true;
     int skip = 0;
@@ -1435,7 +1604,16 @@ void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *a
         }
 
         nm_action_result_t *res = NULL;
-        if (!argtransform) {
+        if (!argtransform && cur->act == NM_ACTION(cmd_spawn)
+                && !strncmp(cur->arg, rotation_prefix, sizeof(rotation_prefix) - 1)) {
+            if (home_rotation < 0) {
+                nm_err_set("Could not read the Kobo Home screen orientation.");
+            } else {
+                const QByteArray arg = "quiet:export FERN_HOME_ROTATION=" + QByteArray::number(home_rotation)
+                    + "; " + (cur->arg + sizeof(rotation_prefix) - 1);
+                res = cur->act(arg.constData());
+            }
+        } else if (!argtransform) {
             res = cur->act(cur->arg);
         } else {
             NM_LOG("...applying argtransform");
@@ -1460,7 +1638,6 @@ void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *a
 
         NM_LOG("...result: type=%d msg='%s', handling...", res->type, res->msg);
 
-        MainWindowController *mwc;
         switch (res->type) {
         case NM_ACTION_RESULT_TYPE_SILENT:
             break;
@@ -1468,16 +1645,10 @@ void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *a
             nm_show_dialog(QString::fromUtf8(it->lbl), QString::fromUtf8(res->msg));
             break;
         case NM_ACTION_RESULT_TYPE_TOAST:
-            if (!MainWindowController_sharedInstance || !MainWindowController_toast) {
-                NM_LOG("toast unavailable: %s", res->msg);
-                break;
-            }
-            mwc = MainWindowController_sharedInstance();
-            if (!mwc) {
-                NM_LOG("toast: could not get shared main window controller pointer");
-                break;
-            }
-            MainWindowController_toast(mwc, QString::fromUtf8(res->msg), QStringLiteral(""), 1500);
+            if (feedback)
+                *feedback = QString::fromUtf8(res->msg);
+            else
+                nm_show_toast(QString::fromUtf8(res->msg));
             break;
         case NM_ACTION_RESULT_TYPE_SKIP:
             skip = res->skip;
@@ -1494,7 +1665,10 @@ void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *a
 
     if (err) {
         NM_LOG("last action returned error %s", err);
-        nm_show_dialog(QString::fromUtf8(it->lbl), QString::fromUtf8(err));
+        if (feedback)
+            *feedback = QString::fromUtf8(err);
+        else
+            nm_show_dialog(QString::fromUtf8(it->lbl), QString::fromUtf8(err));
     }
 }
 

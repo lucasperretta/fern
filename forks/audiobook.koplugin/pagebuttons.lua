@@ -2,36 +2,42 @@
 Physical page buttons control narration audio while the player is in front.
 
 With the setting on (`page_buttons_audio`, on by default), while a narration
-session is playing or paused and its player (bar, corner player or full
-player) is the front window, a short press and a hold each do what their
+session is playing or paused and its player is the front window (including
+No player), a short press and a hold each do what their
 select says (PageButtons.selects, saved as `page_buttons_press` and
-`page_buttons_hold`). The defaults are the original behavior:
+`page_buttons_hold`; a saved choice is kept, and an unset one is the
+first of its list):
 
-    press   Volume (default)    the volume-up button raises the volume,
-                                the other lowers it
-            Sentence            the page-forward button moves to the next
+    press   Sentence (default)  the page-forward button moves to the next
                                 sentence, the page-back button to the
                                 previous one
-    hold    Play/pause and      the volume-up button plays or pauses, the
-            speed (default)     other steps to the next quick speed
-            Volume              one step after a short hold, then
+            Volume              the volume-up button raises the volume,
+                                the other lowers it
+    hold    Volume (default)    one step after a short hold, then
                                 repeating while the button stays down
+            Play/pause and      the volume-up button plays or pauses, the
+            speed               other steps to the next quick speed
+    both    Skip 15 s, Skip 30 s, Chapter: forward or back, in the
+            direction the button turns pages. Speed: the volume-up button
+            steps to the next faster quick speed, the other to the next
+            slower one (each wraps). Play/pause, Sleep timer (opens it),
+            Bookmark sentence and Back to narration: either button.
+            (Hold also offers Sentence.)
 
 Volume moves on a grid of 10 even steps (0, 10, ... 100 %): a level saved
 off the grid moves to the next grid value in the pressed direction. Every
-change goes through the player's own ♪ path (_applyVolume, applied through
-MediaSync:setVolume, which restarts the pipeline at the audible position),
-so the player's level display reacts to the buttons as it does to its own
-controls. A press at a limit still reaches that path (it clamps). The speed
-step is a tap on the speed button (_onSpeedTap: the next faster quick speed,
-wrapping past the fastest).
+change goes through the player's own ♪ path (_applyVolume, then
+MediaSync:setVolume), so the player's level display reacts to the buttons
+as it does to its own controls. On the Kobo PulseAudio path that is the
+device volume, applied at once with no restart. A press at a limit still
+reaches that path (it clamps).
 
 A sentence step moves to the start of the next or previous sentence, or of
 the next or previous highlighted group when e-ink cue grouping merges short
 cues (so every step shows on the page). It crosses into the neighboring
 audio part of the book; past the last sentence it does nothing, and before
 the first it restarts the first. Without sentence timing (a plain
-audiobook) the press skips back or forward as the corner player's Back and
+audiobook) the press skips back or forward as the minified player's Back and
 Skip controls do.
 
 Anything else (setting off, no session, text-to-speech, a menu or dialog in
@@ -61,7 +67,9 @@ button stays down; the release stops it. If the release timestamps say the
 press was short although the timer already ran (input dispatch can lag
 behind a repaint), the hold choice's undo puts the volume back and the
 press choice runs. A claimed press is never passed on, so a hold neither
-turns a page nor also runs the press choice.
+turns a page nor also runs the press choice. A press that closes a window
+marked claims_page_release (the Playback speed sheet) is claimed the same way: the
+window closes on the press, and its repeats and release go nowhere.
 
     local PageButtons = dofile(plugin_dir .. "pagebuttons.lua")
     PageButtons.install()                  -- once per process; later calls do nothing
@@ -79,9 +87,10 @@ local PageButtons = {
     KEY = "page_buttons_audio",
     -- Same threshold as patches/2-physical-page-hold.lua.
     HOLD_US = 550000,
-    -- Volume repeat while a button is held (Button hold: Volume). Shorter than the
-    -- player's 0.6 s apply delay, so a long hold restarts the audio once.
+    -- Volume repeat while a button is held (Button hold: Volume).
     REPEAT_S = 0.4,
+    -- A hold's first run this late waits once more for a queued release.
+    LATE_S = 0.1,
     -- 10 even steps from silent to full.
     VOLUME_STEP = 10,
 }
@@ -122,7 +131,7 @@ local function find(select, id)
     end
 end
 
---- The choice a select ("press" or "hold") has now: the saved one, else the
+--- The choice a select has now: the saved one, else the
 --- first (the default). A saved id that no longer exists reads as the
 --- default.
 function PageButtons.choice(store, name)
@@ -183,8 +192,7 @@ local function inSession(player)
     return ms.state == "playing" or ms.state == "paused"
 end
 
---- The narration player the page buttons drive now, or nil.
-function PageButtons.player()
+local function foregroundPlayer()
     local UIManager = require("ui/uimanager")
     local Device = require("device")
     if Device.screen_saver_mode then return end
@@ -198,11 +206,17 @@ function PageButtons.player()
                 local below = stack[i - 1] and stack[i - 1].widget
                 if not (isNarrationPlayer(below) and below._sync_overlay == w) then return end
             else
-                if inSession(w) and PageButtons.enabled(w.plugin) then return w end
+                if inSession(w) then return w end
                 return
             end
         end
     end
+end
+
+--- The narration player the page buttons drive now, or nil.
+function PageButtons.player()
+    local player = foregroundPlayer()
+    if player and PageButtons.enabled(player.plugin) then return player end
 end
 
 local function stamp(event)
@@ -291,7 +305,7 @@ function PageButtons.stepSentence(player, forward)
     if not ms then return end
     local data, engine = ms.timing_data, ms.media_engine
     if not (ms.overlay_mode and data and #data > 0 and engine) then
-        -- No sentence timing: skip as the corner player's Back / Skip do.
+        -- No sentence timing: skip as the minified player's Back / Skip do.
         local seconds = player._cornerSkipSeconds and player:_cornerSkipSeconds(forward and "forward" or "back")
         if forward then player:onSkipForward(seconds) else player:onSkipBack(seconds) end
         return
@@ -311,11 +325,11 @@ function PageButtons.stepSentence(player, forward)
             while i <= #data and group(i) == current do i = i + 1 end
         end
         if i <= #data then
-            ms:seekToTime(data[i].start_time)
+            ms:seekToTime(data[i].start_time, true)
             return
         end
         local path, timing = neighborPart(ms, 1)
-        if path and ms._seekToOverlayFileTime then ms:_seekToOverlayFileTime(path, timing[1].start_time) end
+        if path and ms._seekToOverlayFileTime then ms:_seekToOverlayFileTime(path, timing[1].start_time, true) end
         return
     end
     -- The first sentence of the current group, then the group before it.
@@ -325,24 +339,25 @@ function PageButtons.stepSentence(player, forward)
         local j = first - 1
         local previous = group(j)
         while j > 1 and group(j - 1) == previous do j = j - 1 end
-        ms:seekToTime(data[j].start_time)
+        ms:seekToTime(data[j].start_time, true)
         return
     end
     local path, timing = neighborPart(ms, -1)
     if path and ms._seekToOverlayFileTime then
-        ms:_seekToOverlayFileTime(path, lastGroupStart(ms, timing))
+        ms:_seekToOverlayFileTime(path, lastGroupStart(ms, timing), true)
     else
-        ms:seekToTime(data[1].start_time)
+        ms:seekToTime(data[1].start_time, true)
     end
 end
 
 -- ── The two selects ────────────────────────────────────────────────────
 -- What a short press and a hold do, each a list of choices in the order the
 -- selects show them; the first is the default. To add a choice, add one
--- entry here:
+-- entry here (to both selects: shared() below):
 --   id        saved in the select's key; never rename one
 --   text      its name in the select, also shown as the select's value
---   caption   one line on what it does, under its name in the Fern panel
+--   caption   optional: which button does what, under its name in the
+--             Fern panel, when the name does not say
 --   run(player, press)   does it; press.up: the volume-up button,
 --             press.forward: the page-forward button
 -- A hold choice may also set:
@@ -369,45 +384,167 @@ local function restoreVolume(player, press)
     end
 end
 
+local function hasSpeed(player)
+    return player._onSpeedTap and player._hasNarrationSpeed and player:_hasNarrationSpeed()
+end
+
+local function skip(seconds)
+    return function(player, press)
+        if press.forward then player:onSkipForward(seconds) else player:onSkipBack(seconds) end
+    end
+end
+
+--- Bookmarks the narrated sentence (MediaSync:bookmarkCurrentSentence).
+function PageButtons.bookmarkSentence(player)
+    local ms = player.plugin and player.plugin.media_sync
+    if ms and ms.bookmarkCurrentSentence then return ms:bookmarkCurrentSentence() end
+    return false
+end
+
+-- The one caption of every choice that follows the page direction.
+local FORWARD_BACK = _("Forward or back, as the button turns pages")
+-- The one caption of Volume, on press and on hold.
+local VOLUME = _("One button turns the volume up, the other down")
+
+-- Choices offered by both selects, after each select's own. Captions only
+-- where the name does not say which button does what. "Forward or back, as
+-- the button turns pages" is said once, under Sentence (the default and the
+-- first choice that follows the page direction); Skip and Chapter follow it
+-- too and don't repeat it (R17).
+local function shared()
+    return {
+        { id = "skip15", text = _("Skip 15 s"), run = skip(15) },
+        { id = "skip30", text = _("Skip 30 s"), run = skip(30) },
+        {
+            id = "chapter", text = _("Chapter"),
+            run = function(player, press)
+                if press.forward then player:onNextChapter() else player:onPrevChapter() end
+            end,
+        },
+        { id = "play_pause", text = _("Play/pause"), run = function(player) player:onPlayPause() end },
+        {
+            id = "speed", text = _("Speed"), caption = _("Volume-up button: faster. The other: slower"),
+            run = function(player, press)
+                if hasSpeed(player) then player:_onSpeedTap(press.up and 1 or -1) end
+            end,
+        },
+        { id = "sleep_timer", text = _("Sleep timer"), run = function(player) player:onSleepTimer() end },
+        { id = "bookmark", text = _("Bookmark sentence"), run = PageButtons.bookmarkSentence },
+        { id = "narration", text = _("Back to narration"), run = function(player) player:onRefocus() end },
+    }
+end
+
+local function sentence()
+    return {
+        id = "sentence", text = _("Sentence"),
+        caption = FORWARD_BACK,
+        run = function(player, press)
+            require("logger").info("Page buttons audio:", press.forward and "next" or "previous", "sentence")
+            PageButtons.stepSentence(player, press.forward)
+        end,
+    }
+end
+
+local function list(own)
+    for _i, choice in ipairs(shared()) do own[#own + 1] = choice end
+    return own
+end
+
+-- Headphones also work without a visible player. Untimed books keep the
+-- minified player's skip intervals when Sentence is selected.
+local function headphoneSkip(plugin, forward, seconds)
+    local ms = plugin.media_sync
+    if not seconds then
+        local key = forward and "corner_skip_forward" or "corner_skip_back"
+        seconds = plugin:getSetting(key, 15) == 30 and 30 or 15
+    end
+    if forward then ms:skipForward(seconds) else ms:skipBack(seconds) end
+end
+
+-- Follow the audible sentence, even when the highlight is a group or
+-- hasn't caught up with a seek. The same seek paths preserve pause.
+local function headphoneSentence(plugin, forward)
+    local ms = plugin.media_sync
+    local data = ms.timing_data
+    if not (ms.overlay_mode and data and #data > 0) then
+        return headphoneSkip(plugin, forward)
+    end
+    if not ms.media_engine then return end
+    local pos = audiblePosition(ms.media_engine)
+    -- Subtracting playback latency can put an exact cue boundary just
+    -- below its timestamp. Bias comparisons only, never the seek target.
+    local boundary = pos + 1e-9
+    local idx = ms:_findSentenceAtTime(boundary)
+    if not idx or not data[idx] then return end
+    local start = data[idx].start_time
+    if forward then
+        if boundary >= start then idx = idx + 1 end
+    elseif boundary < start + 3 then
+        idx = idx - 1
+    end
+    if not data[idx] then
+        local path, timing = neighborPart(ms, forward and 1 or -1)
+        if path then
+            -- A neighboring part may not have been sorted for playback yet.
+            local target = timing[1].start_time
+            for i = 2, #timing do
+                local t = timing[i].start_time
+                target = forward and math.min(target, t) or math.max(target, t)
+            end
+            return ms:_seekToOverlayFileTime(path, target, true)
+        end
+        if forward then return end
+        idx = 1
+    end
+    -- Reach even a cue within the engine's 0.6 s tolerance for redundant
+    -- seeks. Leave the Kindle restart guard and other controls alone.
+    local target = data[idx].start_time
+    ms:seekToTime(target, true, target ~= pos and require("device"):isKobo())
+end
+
 PageButtons.select_order = { "press", "hold" }
 PageButtons.selects = {
+    headphones = {
+        key = "headphone_buttons",
+        choices = {
+            { id = "sentence", text = _("Sentence"), run = headphoneSentence },
+            { id = "skip15", text = _("15 s back and forward"),
+                run = function(plugin, forward) headphoneSkip(plugin, forward, 15) end },
+            { id = "skip30", text = _("30 s back and forward"),
+                run = function(plugin, forward) headphoneSkip(plugin, forward, 30) end },
+        },
+    },
     press = {
         key = "page_buttons_press",
-        choices = {
+        choices = list{
+            sentence(),
             {
                 id = "volume", text = _("Volume"),
-                caption = _("One button turns the volume up, the other down"),
+                caption = VOLUME,
                 run = stepVolume,
-            },
-            {
-                id = "sentence", text = _("Sentence"),
-                caption = _("Next or previous, as the button turns pages"),
-                run = function(player, press)
-                    require("logger").info("Page buttons audio:", press.forward and "next" or "previous", "sentence")
-                    PageButtons.stepSentence(player, press.forward)
-                end,
             },
         },
     },
     hold = {
         key = "page_buttons_hold",
-        choices = {
+        choices = list{
+            {
+                id = "volume", text = _("Volume"),
+                caption = VOLUME,
+                repeats = true, run = stepVolume, undo = restoreVolume,
+            },
             {
                 id = "play_speed", text = _("Play/pause, speed"),
                 caption = _("Volume-up button: play or pause. The other: next speed"),
                 run = function(player, press)
                     if press.up then
                         player:onPlayPause()
-                    elseif player._onSpeedTap and player._hasNarrationSpeed and player:_hasNarrationSpeed() then
+                    elseif hasSpeed(player) then
                         player:_onSpeedTap(1)
                     end
                 end,
             },
-            {
-                id = "volume", text = _("Volume"),
-                caption = _("Keeps changing while you hold"),
-                repeats = true, run = stepVolume, undo = restoreVolume,
-            },
+            sentence(),
         },
     },
 }
@@ -443,8 +580,23 @@ local function startRepeat(id, press)
             UIManager:scheduleIn(PageButtons.REPEAT_S, tick)
         end
     end
-    press.timer = tick
-    UIManager:scheduleIn(PageButtons.HOLD_US / 1000000, tick)
+    -- A first run late by more than LATE_S (the UI was busy, e.g. a page
+    -- render) waits LATE_S more, so UIManager reads a release queued
+    -- meanwhile first and a short press never steps the volume. (A nextTick
+    -- would still run before input: stock reruns due tasks first.)
+    local has_time, time = pcall(require, "ui/time")
+    local due = has_time and time.now() + time.s(PageButtons.HOLD_US / 1000000)
+    local function first()
+        if due and time.now() - due > time.s(PageButtons.LATE_S) then
+            due = nil
+            press.timer = first
+            UIManager:scheduleIn(PageButtons.LATE_S, first)
+            return
+        end
+        tick()
+    end
+    press.timer = first
+    UIManager:scheduleIn(PageButtons.HOLD_US / 1000000, first)
 end
 
 local function release(press, held)
@@ -459,6 +611,17 @@ local function release(press, held)
     -- The timer ran late for a short press: take that back first.
     if press.steps > 0 and hold.undo then hold.undo(player, press) end
     press.on_press.run(player, press)
+end
+
+-- The window in front, or nil. Toasts and the shared Undo bar don't count:
+-- the Undo passes a page press on to the window beneath it.
+local function topWindow(UIManager)
+    local stack = UIManager._window_stack
+    if type(stack) ~= "table" then return nil end
+    for i = #stack, 1, -1 do
+        local w = stack[i].widget
+        if type(w) == "table" and not w.invisible and not w.toast and w.name ~= "kobo_undo" then return w end
+    end
 end
 
 function PageButtons.install()
@@ -477,12 +640,31 @@ function PageButtons.install()
             for _, pressed in pairs(key.modifiers or {}) do
                 if pressed then return handleInputEvent(self, event, ...) end
             end
-            local player = PageButtons.player()
-            if not player then return handleInputEvent(self, event, ...) end
+            local player = foregroundPlayer()
+            if player and not PageButtons.enabled(player.plugin) then
+                if player._minimized == false then player:onMinimize(true) end
+                player = nil
+            end
+            if not player then
+                -- A window that closes on a page press (the Playback speed sheet) takes
+                -- the whole press with it: its repeats and release are
+                -- swallowed, so a hold that closed it neither turns the page
+                -- nor steps the volume once the player is in front again.
+                local front = topWindow(self)
+                local result = handleInputEvent(self, event, ...)
+                if front and front.claims_page_release and front.closed then
+                    pending[id] = { claimed_only = true }
+                end
+                return result
+            end
+            local on_press = PageButtons.choice(player.plugin, "press")
+            local read_on = player.plugin.media_sync.state == "paused"
+                and (on_press.id == "sentence" or on_press.id == "volume")
             local press = {
                 player = player, down = stamp(event), up = PageButtons.isVolumeUp(name),
+                page_press = read_on and event or nil,
                 forward = name:find("Fwd", 1, true) ~= nil,
-                on_press = PageButtons.choice(player.plugin, "press"),
+                on_press = on_press,
                 on_hold = PageButtons.choice(player.plugin, "hold"),
                 volume = player.volume_pct or 100, steps = 0,
             }
@@ -492,6 +674,10 @@ function PageButtons.install()
         end
         local press = pending[id]
         if not press then return handleInputEvent(self, event, ...) end
+        if press.claimed_only then
+            if event.handler == "onKeyRelease" then pending[id] = nil end
+            return
+        end
         if event.handler == "onKeyRelease" then
             pending[id] = nil
             stopRepeat(press)
@@ -499,6 +685,12 @@ function PageButtons.install()
             if PageButtons.player() ~= press.player then return end
             local up = stamp(event)
             local held = press.down and up and up - press.down >= PageButtons.HOLD_US or false
+            if press.page_press and not held then
+                if press.steps > 0 and press.on_hold.undo then press.on_hold.undo(press.player, press) end
+                if press.player._minimized == false then press.player:onMinimize(true) end
+                handleInputEvent(self, press.page_press, ...)
+                return handleInputEvent(self, event, ...)
+            end
             local ok, err = pcall(release, press, held)
             if not ok then require("logger").warn("Page buttons audio failed:", err) end
         end

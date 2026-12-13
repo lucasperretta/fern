@@ -9,6 +9,11 @@ for word-level granularity. Produces JSON consumed by MediaSync.
 local logger = require("logger")
 local _ = require("audiobook_gettext")
 
+-- One shell word, single-quoted: the shell expands nothing in it (W1).
+local function shq(s)
+    return "'" .. (tostring(s):gsub("'", "'\\''")) .. "'"
+end
+
 local MediaAligner = {}
 
 function MediaAligner:new(o)
@@ -48,8 +53,8 @@ function MediaAligner:_detectSilences(audio_path)
     end
 
     local cmd = string.format(
-        'ffmpeg -i "%s" -af silencedetect=noise=-50dB:d=0.5 -f null - 2>&1',
-        audio_path:gsub('"', '\\"')
+        'ffmpeg -i %s -af silencedetect=noise=-50dB:d=0.5 -f null - 2>&1',
+        shq(audio_path)
     )
     local h = io.popen(cmd)
     if not h then return nil, "failed to run ffmpeg" end
@@ -169,8 +174,8 @@ function MediaAligner:_getEspeakPhonemes(text)
 
     -- Run espeak-ng with -x (phoneme output) and -X (trace)
     local cmd = string.format(
-        'espeak-ng -x -X -q "%s" 2>&1',
-        text:gsub('"', '\\"')
+        'espeak-ng -x -X -q %s 2>&1',
+        shq(text)
     )
     local h = io.popen(cmd)
     if not h then return nil, "failed to run espeak-ng" end
@@ -276,8 +281,8 @@ function MediaAligner:alignTextAudio(text, audio_path, output_path)
     local duration = nil
     if self:_commandExists("ffprobe") then
         local cmd = string.format(
-            'ffprobe -v error -show_entries format=duration -of csv=p=0 "%s" 2>/dev/null',
-            audio_path:gsub('"', '\\"')
+            'ffprobe -v error -show_entries format=duration -of csv=p=0 %s 2>/dev/null',
+            shq(audio_path)
         )
         local h = io.popen(cmd)
         if h then

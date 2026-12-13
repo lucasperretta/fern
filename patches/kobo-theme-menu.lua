@@ -73,6 +73,19 @@ local function altersOutside(name, before)
     return false
 end
 
+-- The shared Undo (KoboUndo.lua); nil when it did not load.
+local function undo()
+    local Undo = package.loaded.kobo_undo
+    if Undo then return Undo end
+    local ok, loaded = pcall(dofile, directory .. "KoboUndo.lua")
+    return ok and type(loaded) == "table" and loaded or nil
+end
+
+-- The panel while it is still on screen, else nil.
+local function shown(panel)
+    return panel and panel.show_parent and UIManager:isWidgetShown(panel.show_parent) and panel or nil
+end
+
 -- After a setting changed: rebuild the open pages and repaint. `outside` is
 -- true when the change alters something outside the panel (altersOutside);
 -- `updating` is true when the caller (a checkbox or radio row) updates the
@@ -631,14 +644,15 @@ local function palettePage(title, selected, pick, lead)
                     pick = function(id) pick(panel, id) end }
             end)
         end
-        rows[#rows + 1] = note(_("Tiles show the tint at the current intensity. The choice applies at once; Back keeps it."))
+        -- R17: no standing note; the tiles show their tint, and the choice shows at once.
         return rows
     end)
 end
 
 local function intensityPage()
     return page(_("Intensity"), function()
-        local rows = { note(_("Color e-ink shows about a third of a pastel’s color. Stronger levels make the tint visible on the Kaleido screen; text stays dark because the tint multiplies.")) }
+        -- R17: one line that states what the screen can't show (how the tint reads on the device).
+        local rows = { note(_("Stronger levels show more tint on color e-ink.")) }
         for _, level in ipairs(Theme.levels) do
             rows[#rows + 1] = widget(function(panel, width)
                 return Level:new{ panel = panel, width = width, level = level,
@@ -646,7 +660,6 @@ local function intensityPage()
                     pick = function(id) set(panel, "intensity", id) end }
             end)
         end
-        rows[#rows + 1] = note(_("In grayscale the press darkens 6, 10, 15 or 20 percent, following this level."))
         return rows
     end)
 end
@@ -696,10 +709,10 @@ local function nightPage(native)
     return page(_("Grayscale & night"), function()
         local rows = {
             label(_("Night mode")),
-            radio(_("Invert like the page"), _("Today’s behavior: pine icons turn rose, the sage press plum"),
+            radio(_("Invert like the page"), _("Pine icons turn rose, the sage press plum"),
                 function() return not Theme.get("night_hues") end,
                 function(panel) set(panel, "night_hues", false, true) end),
-            radio(_("Keep palette hues"), _("Colors are pre-shifted so they survive the inversion"),
+            radio(_("Keep palette hues"), _("Icons and presses keep their day colors"),
                 function() return Theme.get("night_hues") end,
                 function(panel) set(panel, "night_hues", true, true) end),
             captioned({
@@ -807,6 +820,13 @@ local function mainPage(native)
             end,
             kobo_stepper = {
                 value = levelName,
+                widest = (function()
+                    local widest = ""
+                    for _, level in ipairs(Theme.levels) do
+                        if #level.name > #widest then widest = level.name end
+                    end
+                    return widest
+                end)(),
                 step = function(direction)
                     local index = Theme.level[Theme.get("intensity")].index + (direction == "-" and -1 or 1)
                     local level = Theme.levels[index]
@@ -824,7 +844,7 @@ local function mainPage(native)
                 return Chips:new{ panel = panel, width = width, open = function() openPalettes(panel) end,
                     pick = function(id) set(panel, "palette", id) end }
             end),
-            label(_("Preview · tap a row")),
+            label(_("Preview")),
             widget(function(panel, width) return Specimen:new{ panel = panel, width = width } end),
             intensity,
             { text = _("Where colors apply"), kobo_icon = "tap", mandatory_func = scopeName,
@@ -836,7 +856,7 @@ local function mainPage(native)
             { text = _("Grayscale & night"), kobo_icon = "moon",
                 mandatory_func = function() return Theme.get("night_hues") and _("Keep hues") or _("Invert") end,
                 sub_item_table_func = function() return nightPage(native) end },
-            { text = _("Battery style"), kobo_icon = "power", mandatory_func = function() return batteryName("style") end,
+            { text = _("Battery style"), kobo_icon = "battery", mandatory_func = function() return batteryName("style") end,
                 sub_item_table_func = function() return batteryPage("style", _("Battery style")) end },
             { text = _("Number contrast"), kobo_icon = "contrast",
                 mandatory_func = function() return batteryName("contrast") end,
@@ -845,13 +865,29 @@ local function mainPage(native)
                 sub_item_table_func = function() return batteryPage("contrast", _("Number contrast")) end },
         }
         if not Theme.isDefault() then
-            rows[#rows + 1] = captioned({
+            -- No caption (R17): the reset acts at once and the Undo names it.
+            rows[#rows + 1] = {
                 text = _("Restore the default look"), kobo_icon = "refresh", keep_menu_open = true,
                 callback = function(panel)
                     local before = showsOutside()
-                    if Theme.reset() then sync(panel, altersOutside(nil, before)) end
+                    local saved = Theme.snapshot()
+                    if not Theme.reset() then return end
+                    sync(panel, altersOutside(nil, before))
+                    -- Reversible (U1): no question first, the shared Undo after.
+                    local Undo = undo()
+                    if Undo then
+                        Undo.show{ text = _("Default look restored"), undo = function()
+                            local was = showsOutside()
+                            if Theme.restore(saved) then
+                                sync(shown(panel), altersOutside(nil, was))
+                                if not shown(panel) and altersOutside(nil, was) then
+                                    UIManager:setDirty("all", "ui")
+                                end
+                            end
+                        end }
+                    end
                 end,
-            }, _("Sage, Medium, everywhere"), true)
+            }
         end
         return rows
     end)

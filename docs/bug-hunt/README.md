@@ -1,6 +1,6 @@
 # 🐞 Fern bug hunt findings
 
-Date: 2026-12-10 · code just after Fern 1.0.0 · Scope: Fern's own code (the KOReader patches and launcher, the audiobook plugin fork, the page layout renderer fork) · Status: findings only; nothing was fixed or installed.
+Date: 2026-12-10 · code just after Fern 0.1 · Scope: Fern's own code (the KOReader patches and launcher, the audiobook plugin fork, the page layout renderer fork) · Status: findings only; nothing was fixed or installed.
 
 ## 📊 Summary
 
@@ -36,7 +36,7 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
 ## 🧪 Reproduction tests and line numbers
 
 - Every entry names its reproduction test. The tests are kept in the maintainer's working copy for review and are not part of this pull request: several of them build the renderer fork from its full source tree, which the public repo ships only as patches. Each test fails on today's code and should pass once its bug is fixed.
-- Line numbers refer to the code when the hunt ran (just after Fern 1.0.0). Audiobook player paths are inside `forks/audiobook.koplugin/`; renderer paths such as `src/lvrend.cpp` are in the CREngine fork, which this repo carries as the patches under `renderer/patches/`; Storyteller sync line numbers refer to the modules built from the `patches/storyteller-*.patch` files.
+- Line numbers refer to the code when the hunt ran (just after Fern 0.1). Audiobook player paths are inside `forks/audiobook.koplugin/`; renderer paths such as `src/lvrend.cpp` are in the CREngine fork, which this repo carries as the patches under `renderer/patches/`; Storyteller sync line numbers refer to the modules built from the `patches/storyteller-*.patch` files.
 
 ## 📋 Ranked list
 
@@ -151,7 +151,7 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
   UIManager:show(ConfirmBox:new{ text = T(_("Update available: v%1 (installed: v%2)..."), ...
       ok_callback = function() Updater._performUpdate(plugin, release) end,
   ```
-  `_performUpdate` copies the upstream archive over the plugin folder. That overwrites `main.lua`, `mediaengine.lua`, `btui.lua` and the hash-pinned shipped `btmanager.lua`, then deletes the backup. The Libra Colour would then run upstream code without Fern's PulseAudio route and headphone picker, and Fern's install and rollback records would no longer describe the device. Fern's release build ships `updater.lua` unchanged (`release/build-release.py` copies the fork).
+  `_performUpdate` copies the upstream archive over the plugin folder. That overwrites `main.lua`, `mediaengine.lua`, `btui.lua` and the hash-pinned shipped `btmanager.lua`, then deletes the backup. The Libra Colour would then run upstream code without Fern's PulseAudio route and Choose headphones dialog, and Fern's install and rollback records would no longer describe the device. Fern's release build ships `updater.lua` unchanged (`release/build-release.py` copies the fork).
 - **Reproduction:** `tests/bug-hunt/audiobook-updater-upstream.lua <fork>`. Result: **fails** (exit 1). With the fetch replaced by a fake upstream release 0.6.21, the real `Updater.checkForUpdate` shows "Update available: v0.6.21 (installed: v0.6.20). Download and install?", and its OK callback calls `_performUpdate`.
 - **Suggested fix:** in the fork, hide the menu entry (and its help text) on Fern builds, or make the updater refuse when a Fern marker is present (for example a `fern = true` field in `_meta.lua`), or point it at Fern's own releases. **Risk:** low for hiding or refusing. Pointing it at Fern's releases is a design change and needs the maintainer.
 

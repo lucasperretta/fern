@@ -8,6 +8,8 @@ source_dir=/mnt/onboard/.adds/local-ssh
 state=/home/root/.local-ssh
 bin=$state/dropbear
 pidfile=$state/listener.pid
+# Written by Stop (Fern or Kobo Home), removed by Start: Fern's restart after a wake obeys it.
+stopped=$state/stopped
 hostkey=$state/settings/SSH/dropbear_ed25519_host_key
 digest=dd3144c3fa47194bfb8e761ac7ec030b12bf5b04e520e2acff38fa3672d154c8
 port=2222
@@ -130,6 +132,20 @@ start_server() {
     fail "SSH could not listen at $address:$port. Check the Kobo system log."
 }
 
+# Fern's restart after a wake or a reconnect: never after a Stop made anywhere,
+# and a listener left at an earlier address makes way for one at the current address.
+resume_server() {
+    if [ -e "$stopped" ]; then echo "SSH was stopped."; exit 3; fi
+    link=$(wifi_address) || fail "Connect the Kobo to Wi-Fi, then tap Start SSH."
+    address=${link#* }
+    listener=$(cat "$pidfile" 2>/dev/null || :)
+    if ! listening "$listener" "$address" && [ -n "$(all_pids)" ]; then stop_server >/dev/null; fi
+    start_server >/dev/null
+    # A Stop that came while this ran wins: it writes its marker before it waits for the lock.
+    if [ -e "$stopped" ]; then stop_server >/dev/null; echo "SSH was stopped."; exit 3; fi
+    echo "SSH is on at $address:$port."
+}
+
 status_server() {
     link=$(wifi_address) || return 1
     address=${link#* }
@@ -146,7 +162,8 @@ status_server() {
     echo "$address:$port $connection"
 }
 
-case "${1:-}" in start|stop|status|ownership) ;; *) fail "Use start, stop, status or ownership." ;; esac
+# pause: Fern's stop for sleep or a lost connection, which keeps the restart.
+case "${1:-}" in start|stop|pause|resume|status|ownership) ;; *) fail "Use start, stop, pause, resume, status or ownership." ;; esac
 [ "$(id -u)" = 0 ] || fail "These controls need the Kobo root account."
 case "$1" in
     status) status_server; exit ;;
@@ -158,6 +175,19 @@ esac
 mkdir -p "$state/settings/SSH"
 chmod 700 "$state" "$state/settings" "$state/settings/SSH"
 cd "$state"
+# A Stop counts from the moment it is asked: a restart in progress obeys the marker, and the
+# Stop waits for that control to end (Kobo Home shows its output for up to 9.5 s).
+if [ "$1" = stop ]; then : >"$stopped"; fi
 exec 9>"$state/control.lock"
-flock -n 9 || fail "Another SSH control is running. Try again."
-case "$1" in start) start_server ;; stop) stop_server ;; esac
+tries=0
+until flock -n 9; do
+    tries=$((tries + 1))
+    [ "$1" = stop ] && [ "$tries" -le 6 ] || fail "Another SSH control is running. Try again."
+    sleep 1
+done
+case "$1" in
+    start) rm -f "$stopped"; start_server ;;
+    stop) stop_server ;;
+    pause) stop_server ;;
+    resume) resume_server ;;
+esac

@@ -1,2 +1,17 @@
-menu_item :main :▶ Start SSH :cmd_output :9500 :exec /bin/sh /mnt/onboard/.adds/local-ssh/control.sh start
-menu_item :main :■ Stop SSH  :cmd_output :9500 :exec /bin/sh /mnt/onboard/.adds/local-ssh/control.sh stop
+# SSH in the list that opens when you hold the Fern tab on Kobo Home.
+# Installed at .adds/nm/local-ssh. Needs control.sh at .adds/local-ssh/control.sh.
+#
+# NickelMenu closes the list before any action runs, so an answer can't show
+# on the row. A success therefore answers with a short toast that needs no
+# tap (U9: no OK dialog to dismiss). Device info, in the same list, shows the
+# address. A failure shows control.sh's own reason in a dialog, because it
+# needs the reader ("Connect the Kobo to Wi-Fi, then tap Start SSH.").
+# cmd_output throws away the output of a command that exits non-zero, so the
+# reply goes to a file in /tmp and the failure step shows that file. A run
+# that times out leaves the file empty and shows the fallback line.
+menu_item :main :▶ Start SSH :cmd_output :9500 :quiet :exec /bin/sh /mnt/onboard/.adds/local-ssh/control.sh start >/tmp/local-ssh-reply 2>&1
+  chain_success :dbg_toast :SSH is on. Device info shows the address.
+  chain_failure :cmd_output :1000 :grep . /tmp/local-ssh-reply || echo "SSH did not answer in time. Device info shows whether it is on."
+menu_item :main :■ Stop SSH  :cmd_output :9500 :quiet :exec /bin/sh /mnt/onboard/.adds/local-ssh/control.sh stop >/tmp/local-ssh-reply 2>&1
+  chain_success :dbg_toast :SSH is off.
+  chain_failure :cmd_output :1000 :grep . /tmp/local-ssh-reply || echo "SSH did not answer in time. Device info shows whether it is on."

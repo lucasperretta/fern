@@ -13,8 +13,15 @@ local default_side_margin = 16
 local default_radius = 4
 local default_crop_tolerance = 12
 
+-- A read that never writes: readSetting(key, default) would save the default, which
+-- froze the built-in defaults and the portrait values into the landscape keys.
+-- Only the menu's own pickers save these settings.
 local function gridSetting(key, default)
-    return G_reader_settings:readSetting(key, default)
+    local value = G_reader_settings:readSetting(key)
+    if value == nil then
+        return default
+    end
+    return value
 end
 
 local function gridMenu(ui, bookinfo)
@@ -306,6 +313,7 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
         elseif not active and controller then
             BookActions.close(controller)
             controller:dispose()
+            if Tile.release then Tile.release() end
             self._storyteller_home, controller = nil, nil
         end
         if controller then controller:useCurrentAccount() end
@@ -394,6 +402,7 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
             local controller = chooser._storyteller_home
             BookActions.close(controller)
             controller:dispose()
+            if Tile.release then Tile.release() end
             chooser._storyteller_home = nil
         end
     end
@@ -401,6 +410,8 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
     local closeWidget, setupLayout = FileManager.onCloseWidget, FileManager.setupLayout
     function FileManager:onCloseWidget(...)
         disposeChooser(self)
+        -- Opening a book closes Home: its catalog request and retry end here (R80).
+        if Home.stopCatalog then Home.stopCatalog() end
         return closeWidget(self, ...)
     end
     function FileManager:setupLayout(...)
@@ -680,7 +691,12 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     local build = mosaic._updateItemsBuildUI
     function mosaic:_updateItemsBuildUI(...)
         local controller = self._storyteller_home
-        if controller then controller.cover_on_screen, controller.badges = {}, {} end
+        if controller then
+            controller.cover_on_screen, controller.badges = {}, {}
+            -- This build draws the page any held turn was waiting for.
+            self._fern_turn_pending = nil
+            if StorytellerTile and StorytellerTile.beginPage then StorytellerTile.beginPage(self.perpage) end
+        end
         local selected = build(self, ...)
         if isHomeGrid(self) and self.ui then
             local refreshUI = require("ui/uimanager")
@@ -734,6 +750,96 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
                 if ges.direction == "south" then return chooser:onPrevPage() end
             end
             return swipe(self, ges)
+        end
+    end
+
+    -- ── Merged Home page-button turns (R69) ──────────────────────────────
+    -- A Home page can take about a second to draw, and page-button presses
+    -- made meanwhile are read together once it is done. Stock turns and draws
+    -- a page for each of them. When the press being handled turns a Home page
+    -- and the next input read with it is another page-button press, the turn
+    -- only moves the page number; the last press of that run draws the final
+    -- page once, with a single turn's refresh. Before any other input (a tap,
+    -- a hold, a swipe) is handled, a waiting page is drawn first, so nothing
+    -- reaches the previous page's tiles. A lone press, swipes and every turn
+    -- off Home are the stock ones.
+    local ui_ok, UIManager = pcall(require, "ui/uimanager")
+    local Input = Device.input
+    if ui_ok and type(UIManager) == "table" and type(UIManager.handleInputEvent) == "function"
+            and type(Input) == "table" and type(Input.waitEvent) == "function" then
+        local PAGE_KEYS = { LPgBack = true, LPgFwd = true, RPgBack = true, RPgFwd = true }
+        local function isPageKey(event)
+            if type(event) ~= "table" or (event.handler ~= "onKeyPress" and event.handler ~= "onKeyRelease") then
+                return false
+            end
+            local key = event.args and event.args[1]
+            if type(key) ~= "table" or not PAGE_KEYS[key.key] then return false end
+            for _, pressed in pairs(key.modifiers or {}) do
+                if pressed then return false end
+            end
+            return true
+        end
+        local batch, batch_at, depth = nil, 0, 0
+        local waitEvent = Input.waitEvent
+        Input.waitEvent = function(input, ...)
+            local events = waitEvent(input, ...)
+            batch, batch_at = type(events) == "table" and events or nil, 0
+            return events
+        end
+        local gotoPage = FileChooser.onGotoPage
+        local held -- the chooser whose page waits to be drawn
+        local function drawHeld()
+            local chooser = held
+            held = nil
+            if chooser and chooser._fern_turn_pending then
+                chooser._fern_turn_pending = nil
+                if chooser._storyteller_home and isHomeGrid(chooser) then gotoPage(chooser, chooser.page) end
+            end
+        end
+        local handle = UIManager.handleInputEvent
+        local function handled(...)
+            depth = depth - 1
+            -- The page waits only while more page-button input follows in this batch.
+            if depth == 0 and held and not isPageKey(batch and batch[batch_at + 1]) then drawHeld() end
+            return ...
+        end
+        function UIManager:handleInputEvent(event, ...)
+            if held and not isPageKey(event) then drawHeld() end
+            if depth == 0 and batch then
+                local found
+                for i = batch_at + 1, #batch do
+                    if batch[i] == event then
+                        found = i
+                        break
+                    end
+                end
+                -- Input from elsewhere: no merging for the rest of this batch.
+                if found then batch_at = found else batch = nil end
+            end
+            depth = depth + 1
+            return handled(handle(self, event, ...))
+        end
+        -- A Home page-button press is being handled and another one is read with it.
+        local function morePresses()
+            return depth > 0 and batch ~= nil and batch_at > 0
+                and isPageKey(batch[batch_at]) and isPageKey(batch[batch_at + 1])
+        end
+        function FileChooser:onGotoPage(page, ...)
+            if not (self._storyteller_home and morePresses() and isHomeGrid(self)) then
+                return gotoPage(self, page, ...)
+            end
+            if held and held ~= self then drawHeld() end
+            self.prev_itemnumber = nil
+            self.page = page
+            if not self._fern_turn_pending then
+                local chooser, pending = self, {}
+                self._fern_turn_pending, held = pending, self
+                -- Only if the input handling above was cut short.
+                UIManager:nextTick(function()
+                    if chooser._fern_turn_pending == pending and held == chooser then drawHeld() end
+                end)
+            end
+            return true
         end
     end
 

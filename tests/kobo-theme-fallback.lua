@@ -129,7 +129,7 @@ for _, case in ipairs(CASES) do
             for key in pairs(got) do
                 check(want[key] ~= nil, ("%s, %s: resolved().%s is a real token"):format(message, when, key))
             end
-            for _, zone in ipairs({ "panel", "sheet", "popup", "status", "library" }) do
+            for _, zone in ipairs({ "panel", "sheet", "popup", "status", "library", "dial", "picker" }) do
                 local tinted, tint, opacity = Theme.press(zone)
                 local real_tinted, real_tint, real_opacity = Real.press(zone)
                 check(tinted == real_tinted and hex(tint) == hex(real_tint) and opacity == real_opacity,

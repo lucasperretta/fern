@@ -78,7 +78,20 @@ local function newBar(s)
     return p
 end
 
+-- Every case runs with the restart player, then with the live-speed player
+-- (setting live_speed_player): there an applied change while playing
+-- restarts nothing and is heard after about the engine's lead (1.5 s).
+local LIVE = false
+local LEAD = 1.5
+local function heardWithin(restart_within) return LIVE and restart_within + LEAD or restart_within end
+local function case(name, fn) R.case((LIVE and "live " or "") .. name, fn) end
+
 local function session(opts)
+    opts = opts or {}
+    if LIVE then
+        opts.settings = opts.settings or {}
+        opts.settings.live_speed_player = true
+    end
     local s = W.session(book, opts)
     s.bar_override = newBar(s)
     s:start()
@@ -104,7 +117,8 @@ if type(Player.requestSpeed) ~= "function" or type(Player.flushSpeed) ~= "functi
     return
 end
 
-R.case("D1. quick taps collapse into one restart", function()
+local function cases()
+case("D1. quick taps collapse into one restart", function()
     local s = session()
     s:run(4)
     local spawned = #s.streams
@@ -116,17 +130,21 @@ R.case("D1. quick taps collapse into one restart", function()
     end
     s:run(0.3)                                   -- 0.6 s after the last tap
     assert(#s.streams == spawned, "still waiting 0.6 s after the last tap")
-    s:expectSpeed(2.0, 0.8, "after the delay")
+    s:expectSpeed(2.0, heardWithin(0.8), "after the delay")
     s:run(6)
-    if #s.streams - spawned ~= 1 then
-        s.violate(string.format("%d pipeline restarts for four taps, want one", #s.streams - spawned))
+    local want = LIVE and 0 or 1
+    if #s.streams - spawned ~= want then
+        s.violate(string.format("%d pipeline restarts for four taps, want %d", #s.streams - spawned, want))
+    end
+    if LIVE and s.engine._speed_ctl.sent ~= 1 then
+        s.violate(string.format("%d live commands for four taps, want one", s.engine._speed_ctl.sent))
     end
     expectAgreed(s, 2.0, "after the delay")
     s:expectView("6 s later")
     s:assertSync("D1. quick taps collapse into one restart")
 end)
 
-R.case("D2. tap away and back: no restart", function()
+case("D2. tap away and back: no restart", function()
     local s = session()
     s:run(4)
     local spawned = #s.streams
@@ -139,7 +157,7 @@ R.case("D2. tap away and back: no restart", function()
     s:assertSync("D2. tap away and back: no restart")
 end)
 
-R.case("D3. change, then pause on the bar", function()
+case("D3. change, then pause on the bar", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -150,13 +168,13 @@ R.case("D3. change, then pause on the bar", function()
     expectAgreed(s, 1.5, "paused")
     s:expectView("paused")
     s.p:onPlayPause()
-    s:expectSpeed(1.5, 1.5, "after Play")
+    s:expectSpeed(1.5, heardWithin(1.5), "after Play")
     s:run(5)
     s:expectView("5 s after Play")
     s:assertSync("D3. change, then pause on the bar")
 end)
 
-R.case("D4. change, then pause from the headphones", function()
+case("D4. change, then pause from the headphones", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -166,12 +184,12 @@ R.case("D4. change, then pause from the headphones", function()
     expectAgreed(s, 1.5, "paused")
     s:expectView("paused")
     s.ms:resume()
-    s:expectSpeed(1.5, 1.5, "after Play")
+    s:expectSpeed(1.5, heardWithin(1.5), "after Play")
     s:run(5)
     s:assertSync("D4. change, then pause from the headphones")
 end)
 
-R.case("D5. change while paused, then Play on the bar", function()
+case("D5. change while paused, then Play on the bar", function()
     local s = session()
     s:run(6.4)
     s.p:onPlayPause()
@@ -198,7 +216,7 @@ local function expectStopped(s, heard, what)
     end
 end
 
-R.case("D6. change, then ✕", function()
+case("D6. change, then ✕", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -210,7 +228,7 @@ R.case("D6. change, then ✕", function()
     s:assertSync("D6. change, then ✕")
 end)
 
-R.case("D7. change, then close the book", function()
+case("D7. change, then close the book", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -222,7 +240,7 @@ R.case("D7. change, then close the book", function()
     s:assertSync("D7. change, then close the book")
 end)
 
-R.case("D8. change, then a book change", function()
+case("D8. change, then a book change", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -246,7 +264,7 @@ R.case("D8. change, then a book change", function()
     s:assertSync("D8. change, then a book change")
 end)
 
-R.case("D9. change just before the next audio part", function()
+case("D9. change just before the next audio part", function()
     local s = session()
     s.ms.playlist_files = {{path = "/b/one.mp4", name = "1"}, {path = "/b/two.mp4", name = "2"}}
     s.ms.current_playlist_idx = 1
@@ -261,7 +279,7 @@ R.case("D9. change just before the next audio part", function()
     s:assertSync("D9. change just before the next audio part")
 end)
 
-R.case("D11. the delayed apply, then pause on the bar at once", function()
+case("D11. the delayed apply, then pause on the bar at once", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -272,24 +290,24 @@ R.case("D11. the delayed apply, then pause on the bar at once", function()
     expectAgreed(s, 1.5, "paused")
     s:expectView("paused")
     s.p:onPlayPause()
-    s:expectSpeed(1.5, 1.5, "after Play")
+    s:expectSpeed(1.5, heardWithin(1.5), "after Play")
     s:run(4)
     s:assertSync("D11. the delayed apply, then pause on the bar at once")
 end)
 
-R.case("D10. change right at a sentence boundary", function()
+case("D10. change right at a sentence boundary", function()
     local s = session()
     s:runTo(cue("a4").start_time - 0.7)          -- applies exactly as a4 starts
     s.p:requestSpeed(1.25)
     s:run(0.7)
     s.paint_from = W.now()
-    s:expectSpeed(1.25, 1)
+    s:expectSpeed(1.25, heardWithin(1))
     s:run(5)
     s:expectView("5 s later")
     s:assertSync("D10. change right at a sentence boundary")
 end)
 
-R.case("D12. stopped: panel taps write the settings once, after they settle", function()
+case("D12. stopped: panel taps write the settings once, after they settle", function()
     local s = session()
     s:run(3)
     s.ms:stop()
@@ -323,7 +341,7 @@ R.case("D12. stopped: panel taps write the settings once, after they settle", fu
     assert(ok, err)
 end)
 
-R.case("D13. the bar's clock says what its time left covers", function()
+case("D13. the bar's clock says what its time left covers", function()
     local s = session()
     local seen = {}
     s.p.updateTimeDisplay = function(_, pos, dur, force, scope) seen[#seen + 1] = scope or "none" end
@@ -341,5 +359,12 @@ R.case("D13. the bar's clock says what its time left covers", function()
     assert(seen[#seen] == "none", "one part of several files: no scope")
     s.ms.playlist_files = nil
 end)
+
+end
+
+for _, live in ipairs{false, true} do
+    LIVE = live
+    cases()
+end
 
 R.finish()

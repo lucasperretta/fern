@@ -1,5 +1,5 @@
 --[[--
-Playback speed dial: a short floating sheet above the narration player.
+Playback speed: a short floating sheet above the narration player.
 
 The approved design is docs/menu-redesign/speed.html (states "Speed dial" and
 "Quick speeds"). The frame, heading and lines follow the Fern reader sheets
@@ -18,7 +18,7 @@ look (Sage at Medium).
                                         -- optional; nil: no time-left line
         bottom = function() return y end, -- optional: the sheet sits above this
                                         -- screen y (the player bar's or the
-                                        -- corner player's top edge)
+                                        -- minified player's top edge)
     }                                   -- shown at once (show = false: not)
     dial:setSpeed(v)                    -- the speed changed elsewhere: redraw,
                                         -- no on_change
@@ -40,12 +40,53 @@ local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local IconWidget = require("ui/widget/iconwidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
-local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local _ = require("audiobook_gettext")
 local T = require("ffi/util").template
 local Screen = Device.screen
+
+-- Stock TextWidget blits glyphs with colorblitFrom, which turns a color into
+-- its gray equivalent: the accent "Quick speeds" and "Edit" came out gray.
+-- On a color screen, colored text is blitted as RGB32, as the panel does
+-- (patches/KoboMenuPanel.lua). At night without "Keep palette hues" the text
+-- keeps the stock gray path, as at baseline and as the Home sheets paint it
+-- (2-kobo-home-sheets.lua M.palette): the inversion would turn colored text
+-- pink. Set by palette() at each build.
+local text_gray = false
+if type(TextWidget.extend) == "function" then
+    local RenderText -- loaded on the first colored paint
+    local StockText = TextWidget
+    TextWidget = StockText:extend{}
+    function TextWidget:paintTo(bb, x, y)
+        if text_gray or not BB.isColor8 or BB.isColor8(self.fgcolor) or not self.use_xtext
+                or not (Screen.isColorEnabled and Screen:isColorEnabled()) or not bb.colorblitFromRGB32 then
+            return StockText.paintTo(self, bb, x, y)
+        end
+        RenderText = RenderText or require("ui/rendertext")
+        self:updateSize()
+        if self._is_empty then return end
+        if not self._xshaping then
+            self._xshaping = self._xtext:shapeLine(self._shape_start, self._shape_end,
+                self._shape_idx_to_substitute_with_ellipsis)
+        end
+        local text_width = bb:getWidth() - x
+        if self.max_width and self.max_width < text_width then text_width = self.max_width end
+        local pen_x, baseline = 0, self.forced_baseline or self._baseline_h
+        for _, xglyph in ipairs(self._xshaping) do
+            if pen_x >= text_width then break end
+            local glyph_face = self.face.getFallbackFont(xglyph.font_num)
+            local glyph = RenderText:getGlyphByIndex(glyph_face, xglyph.glyph, self.bold)
+            bb:colorblitFromRGB32(glyph.bb, x + pen_x + glyph.l + xglyph.x_offset,
+                y + baseline - glyph.t - xglyph.y_offset, 0, 0,
+                glyph.bb:getWidth(), glyph.bb:getHeight(), self.fgcolor)
+            pen_x = pen_x + xglyph.x_advance
+        end
+    end
+end
+
+-- The panel's medium weight (Noto ships Regular and Bold only).
+local MEDIUM = Font.FORCE_SYNTHETIZED_BOLD or true
 
 local plugin_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local SpeedPrefs = package.loaded.audiobook_speedprefs or dofile(plugin_dir .. "speedprefs.lua")
@@ -62,6 +103,13 @@ end
 
 local function line_w(n)
     return math.max(1, u(n))
+end
+
+-- A line at the reader and Home sheets' weight: n units of their 500-unit
+-- base (KoboActionSheet.lua u), so the dial's outline and header rule are as
+-- heavy as every other sheet's (4 px and 3 px at 1264 px).
+local function sheet_line(n)
+    return math.max(1, math.floor(n * math.min(Screen:getWidth(), Screen:getHeight()) / 500 + 0.5))
 end
 
 local function rect(x, y, w, h)
@@ -104,10 +152,26 @@ local function mix(a, b, alpha)
         math.floor(a[3] * alpha + b[3] * (1 - alpha) + 0.5) }
 end
 
+-- WCAG contrast ratio of two sRGB triples (as in headphonedialog.lua).
+local function contrast(a, b)
+    local function lum(c)
+        local v = {}
+        for i = 1, 3 do
+            local x = c[i] / 255
+            v[i] = x <= 0.03928 and x / 12.92 or ((x + 0.055) / 1.055) ^ 2.4
+        end
+        return 0.2126 * v[1] + 0.7152 * v[2] + 0.0722 * v[3]
+    end
+    local la, lb = lum(a), lum(b)
+    if la < lb then la, lb = lb, la end
+    return (la + 0.05) / (lb + 0.05)
+end
+
 -- The default look of a fresh install (KoboThemeLoad.lua's fallback).
 local DEFAULT_TOKENS = {
     accent = 0x3c6252, icon = 0x3c6252, label = 0x3c6252, rail_glyph = 0x243f32, tint = 0xe1eadc,
     card = 0xf2f3e9, card_line = 0xa8b19f, step = 0xf3f4eb, step_line = 0x9ca793, paper = 0xfffdf6,
+    edge = 0x31382f, head_line = 0x8e9486,
 }
 
 local function palette()
@@ -116,21 +180,47 @@ local function palette()
     local ok, t = false, nil
     if Theme and Theme.resolved then ok, t = pcall(Theme.resolved) end
     if not ok or type(t) ~= "table" then t = {} end
+    text_gray = Screen.night_mode == true and not t.hues
+    local function show(c)
+        if rgb and Theme and Theme.display then
+            local shown_ok, shown = pcall(Theme.display, c)
+            if shown_ok and type(shown) == "table" then return shown end
+        end
+        return c
+    end
     local raw = {}
     for name, hex in pairs(DEFAULT_TOKENS) do
         local c = t[name]
         if type(c) ~= "table" then c = triple(hex) end
-        if rgb and Theme and Theme.display then
-            local shown_ok, shown = pcall(Theme.display, c)
-            if shown_ok and type(shown) == "table" then c = shown end
+        raw[name] = show(c)
+    end
+    -- The primary fill: the theme's one rule (KoboTheme.lua Theme.primaryFill,
+    -- shared with the Speed page and the picker, which also holds 5:1 as
+    -- painted at night with "Keep palette hues"). Without Fern's theme, the
+    -- same day rule here: the accent mixed toward ink in 5 % steps until white
+    -- text on it reaches 5:1. Fills darken only for that contrast.
+    do
+        local accent = type(t.accent) == "table" and t.accent or triple(DEFAULT_TOKENS.accent)
+        local c
+        if Theme and type(Theme.primaryFill) == "function" then
+            local fill_ok, got = pcall(Theme.primaryFill, accent)
+            if fill_ok and type(got) == "table" and #got == 3 then c = got end
         end
-        raw[name] = c
+        if not c then
+            local step = 0
+            c = accent
+            while step < 20 and contrast(triple(0xffffff), c) < 5 do
+                step = step + 1
+                c = mix(accent, triple(0x252a24), 1 - step * 0.05)
+            end
+        end
+        raw.primary = show(c)
     end
     raw.ink = triple(0x252a24)
     raw.muted = triple(0x525849)
-    raw.edge = triple(0x31382f)
+    -- Outline and header rule: the shared sheet tokens (above). The shadow
+    -- stays the sheets' fixed one.
     raw.shadow = triple(0xc9cbc2)
-    raw.head_line = triple(0x8e9486)
     raw.tick = triple(0x8d917f)
     raw.button_line = triple(0x77766c)
     raw.white = triple(0xffffff)
@@ -210,6 +300,50 @@ local function icon(name, size, tone)
     end
 end
 
+-- A white glyph through the theme's tinting, as the Speed page draws its
+-- badge ×; nil without Fern's theme (the drawn fallback is used).
+local function whiteIcon(name, size)
+    local Theme = theme()
+    if not (Theme and Theme.tintedIcon and Theme.WHITE) then return nil end
+    for _, dir in ipairs(iconDirs()) do
+        local file = dir .. "ink/" .. name .. ".svg"
+        if exists(file) then
+            local ok, widget = pcall(Theme.tintedIcon, file, size, Theme.WHITE)
+            if ok and widget then return widget end
+        end
+    end
+end
+
+-- ── Press feedback ───────────────────────────────────────────────────────
+-- The shared press (patches/KoboPressFeedback.lua) when Fern's patches are
+-- installed, beside the theme; else no press, as before. Its own zone,
+-- "dial", is tinted only when the press tint is set to "everywhere"
+-- (KoboTheme.lua Theme.pressScope), so by default the dial presses in the
+-- neutral gray: the sage press trial is not extended to it.
+local Press
+local function pressModule()
+    if Press ~= nil then return Press or nil end
+    Press = false
+    local Theme = theme()
+    if Theme and type(Theme.resolved) == "function" then
+        local dir = (debug.getinfo(Theme.resolved, "S").source or ""):match("^@(.*/)")
+        if dir and exists(dir .. "KoboPressFeedback.lua") then
+            local ok, mod = pcall(dofile, dir .. "KoboPressFeedback.lua")
+            if ok and type(mod) == "table" and mod.attach and mod.paint then
+                mod.zone = "dial"
+                Press = mod
+            end
+        end
+    end
+    return Press or nil
+end
+
+-- The shared rounded press (KoboPressFeedback.paintRounded), else a box.
+local function tintRounded(bb, x, y, w, h, r)
+    if r and r > 0 and Press.paintRounded then return Press.paintRounded(bb, x, y, w, h, r) end
+    Press.paint(bb, x, y, w, h)
+end
+
 -- ── Text ─────────────────────────────────────────────────────────────────
 local function duration(seconds)
     local minutes = math.max(1, math.floor(seconds / 60 + 0.5))
@@ -240,6 +374,10 @@ local SpeedDial = InputContainer:extend{
     -- Taps on − + stay taps: UIManager takes double tap from the topmost
     -- window that sets it, which was the read-along bar underneath.
     disable_double_tap = true,
+    -- A page press closes the dial; pagebuttons.lua then swallows that
+    -- press's repeats and release, so a hold doesn't also turn the page or
+    -- step the volume.
+    claims_page_release = true,
 }
 
 SpeedDial.HOLD_STEP = 0.1
@@ -253,8 +391,6 @@ end
 function SpeedDial:init()
     self.speed = SpeedPrefs.snap(self.speed) or 1
     self.editing = false
-    self.added = nil
-    self.message = nil
     self.parts, self.targets, self.sections = {}, {}, {}
     -- The whole screen, read at match time so it follows a rotation.
     local function full() return rect(0, 0, Screen:getWidth(), Screen:getHeight()) end
@@ -264,9 +400,21 @@ function SpeedDial:init()
         HoldDial = { GestureRange:new{ ges = "hold", range = full } },
     }
     if Device:hasKeys() then
-        self.key_events = { Close = { { Device.input.group.Back } } }
+        -- The page buttons close the sheet too (R18: never a dead key); the
+        -- next press reaches the player again.
+        local group = Device.input.group
+        self.key_events = { Close = { { group.Back }, { group.PgFwd }, { group.PgBack } } }
     end
     self:layout()
+    -- The shared press on − +, chips, Edit, the buttons and ×: drawn and
+    -- cleared with "ui" on the control's own area. The scale has none.
+    if pressModule() then
+        Press.attach(self, self, function(dial, pos)
+            if dial.closed or dial.closing or not dial.shown or not dial.painted or not pos then return end
+            local t = dial:targetAt(pos)
+            if t and t.tint_screen then return t, t.tint_screen:copy() end
+        end)
+    end
 end
 
 function SpeedDial:quick()
@@ -308,7 +456,7 @@ function SpeedDial:freeParts()
 end
 
 -- The status bar on top (patches/kobo-status-bar.lua) and what the sheet
--- must stay above at the bottom (the player bar or the corner player).
+-- must stay above at the bottom (the bottom player or the minified player).
 local function statusBarHeight()
     local chrome = package.loaded.kobo_reader_chrome
     local bar = chrome and chrome.StatusBar
@@ -316,7 +464,7 @@ local function statusBarHeight()
         local ok, h = pcall(bar.height)
         if ok and type(h) == "number" then return h end
     end
-    return math.floor(43 * math.min(Screen:getWidth(), Screen:getHeight()) / 420 + 0.5)
+    return math.floor(39 * math.min(Screen:getWidth(), Screen:getHeight()) / 420 + 0.5)
 end
 
 function SpeedDial:limits()
@@ -331,43 +479,50 @@ end
 function SpeedDial:header(y)
     local p = self.p
     local glyph = u(22)
-    local close = u(44)
+    -- About 10 mm, as the picker's and the status popups' ×: 52 units.
+    local close = u(52)
     local x = self.pad
     local lead = icon("speed", glyph, "green")
     local title_x = x + (lead and glyph + u(10) or 0)
     local title = TextWidget:new{ text = _("Playback speed"), face = face(u(25), "NotoSerif-Bold.ttf"),
-        fgcolor = p.ink, max_width = self.inner_w - (title_x - x) - close }
+        fgcolor = p.ink, max_width = self.inner_w - (title_x - x) - u(44) }
     local th = title:getSize().h
     local line_h = math.max(th, u(32))
     y = y + u(15)
     self:put(lead, x, y + math.floor((line_h - glyph) / 2))
     self:put(title, title_x, y + math.floor((line_h - th) / 2))
-    local close_x = self.width - self.pad - close + u(10)
+    local close_x = self.width - self.pad - close + u(14)
     local close_y = y + math.floor((line_h - close) / 2)
     local x_glyph = u(21)
-    self:put(icon("x", x_glyph, "ink"), close_x + math.floor((close - x_glyph) / 2),
-        close_y + math.floor((close - x_glyph) / 2))
-    self:target("close", close_x, close_y, close, close, function() self:close() end)
+    local gx, gy = close_x + math.floor((close - x_glyph) / 2), close_y + math.floor((close - x_glyph) / 2)
+    self:put(icon("x", x_glyph, "ink"), gx, gy)
+    -- The press shows as the panel's chip (the gallery's 28×32 rounded button
+    -- chip, radius 4, KoboMenuPanel.lua IconButtonArea), centered on the
+    -- glyph. The dial shares the panel's 568-unit base, so the two chips are
+    -- the same physical size. The hit area stays the whole 52 units.
+    local chip_w, chip_h = u(28), u(32)
+    self:target("close", close_x, close_y, close, close, function() self:close() end,
+        { tint = { x = gx + math.floor((x_glyph - chip_w) / 2), y = gy - math.floor((chip_h - x_glyph) / 2),
+            w = chip_w, h = chip_h, r = u(4) } })
     y = y + line_h + u(11)
-    self:shape{ kind = "rect", x = self.pad, y = y, w = self.inner_w, h = line_w(1), color = p.head_line }
-    return y + line_w(1)
+    -- Full width inside the outline, at the sheets' weight. The extra pixels
+    -- come out of the gap above, so nothing below moves.
+    local rule, base = math.max(sheet_line(1), line_w(1)), line_w(1)
+    self:shape{ kind = "rect", x = self.border, y = y + base - rule, w = self.width - 2 * self.border, h = rule,
+        color = p.head_line }
+    return y + base
 end
 
---- "25 min left in this chapter at 1.15× · 29 min at 1×". `func(speed)`
+--- "25 min left · 29 min at 1×": the speed is the large
+--- value right above, so the line doesn't repeat it (SM1). `func(speed)`
 --- returns seconds and what they cover ("chapter" or "book"); nil (no line)
 --- when it knows neither. Shared with the panel's Playback speed page.
 function SpeedDial.timeLeftLine(speed, func)
     if not func then return nil end
     local ok, seconds, scope = pcall(func, speed)
     if not ok or type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then return nil end
-    local text
-    if scope == "chapter" then
-        text = T(_("%1 left in this chapter at %2"), duration(seconds), fmt(speed))
-    elseif scope == "book" then
-        text = T(_("%1 left in this book at %2"), duration(seconds), fmt(speed))
-    else
-        return nil
-    end
+    if scope ~= "chapter" and scope ~= "book" then return nil end
+    local text = T(_("%1 left"), duration(seconds))
     if not SpeedPrefs.same(speed, 1) then
         local got, at_one = pcall(func, 1)
         if got and type(at_one) == "number" and at_one > 0 then
@@ -399,9 +554,13 @@ function SpeedDial:readout(y)
     local block_h = vs.h + (sub and u(6) + sub:getSize().h or 0)
     local label_h = 0
     local labels = {}
-    for i = 1, 2 do
-        labels[i] = TextWidget:new{ text = "0.05", face = face(u(11)), fgcolor = p.muted }
-        label_h = labels[i]:getSize().h
+    -- Under each button, only at an end stop: the disabled button says why
+    -- ("min" / "max"). The line's height is kept at every speed, so the
+    -- buttons never move.
+    for i, stop in ipairs({ at_low and _("min"), at_high and _("max") }) do
+        local label = TextWidget:new{ text = stop or _("min"), face = face(u(11)), fgcolor = p.muted }
+        label_h = label:getSize().h
+        if stop then labels[i] = label else label:free() end
     end
     local buttons_h = size + u(1) + label_h
     local h = math.max(block_h, buttons_h)
@@ -423,12 +582,15 @@ function SpeedDial:readout(y)
             self:shape{ kind = "rect", x = bx + math.floor((size - thick) / 2), y = cy + math.floor((size - bar) / 2),
                 w = thick, h = bar, color = glyph_color }
         end
-        local lw = labels[i]:getSize().w
-        self:put(labels[i], bx + math.floor((size - lw) / 2), cy + size + u(1))
+        if labels[i] then
+            local lw = labels[i]:getSize().w
+            self:put(labels[i], bx + math.floor((size - lw) / 2), cy + size + u(1))
+        end
         local direction = spec[2]
         self:target(spec[1], bx - u(6), cy - u(6), size + u(12), size + u(12) + label_h,
             function() self:step(direction * STEP) end,
-            { hold = function() self:step(direction * SpeedDial.HOLD_STEP) end, round = true, repeats = true })
+            { hold = function() self:step(direction * SpeedDial.HOLD_STEP) end, round = true, repeats = true,
+                tint = { x = bx, y = cy, w = size, h = size, r = math.floor(size / 2) } })
     end
     local vy = y + math.floor((h - block_h) / 2)
     self:put(value, self.pad + math.floor((self.inner_w - vs.w) / 2), vy)
@@ -481,8 +643,8 @@ function SpeedDial:scale(y)
         local bottom = major and 96 or half and 90 or 84
         self:shape{ kind = "rect", x = x - math.floor(w / 2), y = vy(top), w = w, h = vy(bottom) - vy(top),
             color = major and p.ink or p.tick }
-        if major or half then
-            local label = TextWidget:new{ text = fmt(LOW + i * STEP), face = face((half and 18 or 22) * k),
+        if major then
+            local label = TextWidget:new{ text = fmt(LOW + i * STEP), face = face(22 * k),
                 fgcolor = p.muted }
             local s = label:getSize()
             local lx = math.max(self.pad, math.min(self.pad + self.inner_w - s.w, x - math.floor(s.w / 2)))
@@ -511,212 +673,179 @@ end
 
 function SpeedDial:chips(y)
     local p = self.p
-    local y0 = y
     local quick = self:quick()
-    -- "Quick speeds" and the count.
-    y = y + u(14)
-    local label = TextWidget:new{ text = _("Quick speeds"), face = face(u(12)), bold = true, fgcolor = p.label }
-    local count = TextWidget:new{ text = T(_("%1 of %2"), #quick, SpeedPrefs.MAX_COUNT), face = face(u(12)),
-        fgcolor = p.muted }
-    local lh = math.max(label:getSize().h, count:getSize().h)
-    self:put(label, self.pad, y + lh - label:getSize().h)
-    self:put(count, self.pad + self.inner_w - count:getSize().w, y + lh - count:getSize().h)
-    y = y + lh
-    self:section("count", y0, y, tostring(#quick))
+    y = self:quickHead(y)
     local y1 = y
-    y = y + u(6)
+    y = y + u(2)
     -- The chips share the row with Edit / Done.
     local h = u(42)
     local gap = u(8)
-    local edit = TextWidget:new{ text = self.editing and _("Done") or _("Edit"), face = face(u(14)), bold = true,
-        fgcolor = p.accent }
+    local edit = TextWidget:new{ text = self.editing and _("Done") or _("Edit"), face = face(u(14)), bold = MEDIUM,
+        fgcolor = p.label }
     local edit_w = edit:getSize().w + 2 * u(8.5)
     local n = #quick
     local chip_w = math.floor((self.inner_w - edit_w - gap * n) / n)
     local removable = self.editing and n > SpeedPrefs.MIN_COUNT
+    -- One type size for every chip, as on the panel's Speed page: the widest
+    -- label decides, clear of the pill's rounded ends.
+    local chip_px
+    for _, px in ipairs({ 15.5, 14, 12.5, 11 }) do
+        chip_px = px
+        local widest = 0
+        for _, q in ipairs(quick) do
+            local probe = TextWidget:new{ text = fmt(q), face = face(u(px)), bold = MEDIUM }
+            widest = math.max(widest, probe:getSize().w)
+            probe:free()
+        end
+        if widest <= chip_w - 2 * u(5) then break end
+    end
     for i, q in ipairs(quick) do
         local x = self.pad + (i - 1) * (chip_w + gap)
         local on = SpeedPrefs.same(q, self.speed)
-        local added = self.added and SpeedPrefs.same(q, self.added)
-        if added then
-            local o = u(2) + line_w(2)
-            self:shape{ kind = "outline", x = x - o, y = y - o, w = chip_w + 2 * o, h = h + 2 * o,
-                r = math.floor(h / 2) + o, line = p.accent, bw = line_w(2), dashed = true }
-        end
         self:shape{ kind = "round", x = x, y = y, w = chip_w, h = h, r = math.floor(h / 2),
             fill = on and p.tint or p.step, line = on and p.accent or p.step_line, bw = on and line_w(2) or line_w(1) }
-        local text
-        for _, px in ipairs({ 15.5, 14, 12.5, 11 }) do
-            if text then text:free() end
-            text = TextWidget:new{ text = fmt(q), face = face(u(px)), bold = true,
-                fgcolor = on and p.rail_glyph or p.ink }
-            -- Clear of the pill's rounded ends: at eight chips "1.25×" steps
-            -- down a size rather than touch them.
-            if text:getSize().w <= chip_w - 2 * u(5) then break end
-        end
+        local text = TextWidget:new{ text = fmt(q), face = face(u(chip_px)), bold = MEDIUM,
+            fgcolor = on and p.rail_glyph or p.ink }
         local s = text:getSize()
         self:put(text, x + math.floor((chip_w - s.w) / 2), y + math.floor((h - s.h) / 2))
         if removable then
-            local d = u(20)
-            self:shape{ kind = "del", x = x + chip_w - d + u(4.5), y = y - u(6), w = d, h = d }
+            -- The Speed page's badge: an 18-unit ink disc 4 units past the
+            -- chip's end and 6 above it, holding the white 11-unit × glyph.
+            local d = u(18)
+            local bx, by = x + chip_w - d + u(4), y - u(6)
+            local cross = whiteIcon("x", u(11))
+            if cross then
+                self:shape{ kind = "round", x = bx, y = by, w = d, h = d, r = math.floor(d / 2), fill = p.ink }
+                local cs = cross:getSize()
+                self:put(cross, bx + math.floor((d - cs.w) / 2), by + math.floor((d - cs.h) / 2))
+            else
+                self:shape{ kind = "del", x = bx, y = by, w = d, h = d }
+            end
         end
         local value = q
         if self.editing then
-            self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:removeQuick(value) end, { round = true })
+            -- At the least the list keeps, a chip has no mark and no press:
+            -- nothing to remove, as on the panel's Speed page.
+            if removable then
+                self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:removeQuick(value) end,
+                    { round = true, tint = { x = x, y = y, w = chip_w, h = h, r = math.floor(h / 2) } })
+            end
         else
             self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:setSpeedFromDial(value) end,
-                { round = true })
+                { round = true, tint = { x = x, y = y, w = chip_w, h = h, r = math.floor(h / 2) } })
         end
     end
     local ex = self.pad + self.inner_w - edit_w
     local es = edit:getSize()
     self:put(edit, ex + math.floor((edit_w - es.w) / 2), y + math.floor((h - es.h) / 2))
-    self:target("edit", ex, y, edit_w, h, function() self:toggleEdit() end)
+    self:target("edit", ex, y, edit_w, h, function() self:toggleEdit() end,
+        { tint = { x = ex, y = y, w = edit_w, h = h, r = u(4) } })
     y = y + h
-    self:section("chips", y1, y, table.concat({ table.concat(quick, ","), fmt(self.speed), tostring(self.editing),
-        tostring(self.added) }, "|"))
+    self:section("chips", y1, y, table.concat({ table.concat(quick, ","), fmt(self.speed), tostring(self.editing) },
+        "|"))
     return y
 end
 
--- One or two buttons: Save (normal); Reset to defaults and Add (editing).
-function SpeedDial:actions(y)
+-- "Quick speeds", and on the same line, at its right, the list's actions as
+-- text buttons in the Edit's accent: "+ Add 1.15×" (normal), "↻ Reset to
+-- defaults" and "+ Add 1.15×" (editing). At a speed already in the list,
+-- Add is not drawn: its chip is selected and says it (R17). A full list
+-- says why Add is off. No band of its own below the chips, so nothing is
+-- left empty and the sheet keeps one height in every state (U5).
+function SpeedDial:quickHead(y)
     local p = self.p
     local y0 = y
-    y = y + u(15)
-    local h = u(45)
-    local gap = u(9)
+    local h = u(44)
+    y = y + u(4)
+    local label = TextWidget:new{ text = _("Quick speeds"), face = face(u(12)), bold = true,
+        fgcolor = p.label, max_width = math.floor(self.inner_w * 0.30) }
+    local ls = label:getSize()
     local quick = self:quick()
     local dup = SpeedPrefs.contains(self.store, self.speed)
     local full = #quick >= SpeedPrefs.MAX_COUNT
+    -- One wording in both modes: "Add 1.15×", or why it is off.
+    local add_text = full and _("Quick speeds are full") or T(_("Add %1"), fmt(self.speed))
     local specs = {}
     if self.editing then
-        specs[1] = { id = "reset", text = _("Reset to defaults"), glyph = "refresh", run = function() self:reset() end,
-            enabled = true }
-        specs[2] = { id = "save", primary = true, plus = true, enabled = not (dup or full),
-            text = dup and _("Already a quick speed") or full
-                and T(_("List is full (%1)"), SpeedPrefs.MAX_COUNT) or T(_("Add %1"), fmt(self.speed)),
-            run = function() self:save() end }
-    else
-        specs[1] = { id = "save", plus = true, enabled = not (dup or full),
-            text = dup and _("Already a quick speed") or full and _("Quick speeds are full")
-                or T(_("Save %1 as a quick speed"), fmt(self.speed)),
-            run = function() self:save() end }
+        specs[#specs + 1] = { id = "reset", text = _("Reset to defaults"), glyph = "refresh",
+            run = function() self:reset() end, enabled = not SpeedPrefs.isDefault(self.store) }
     end
-    local n = #specs
-    local w = math.floor((self.inner_w - gap * (n - 1)) / n)
+    specs[#specs + 1] = { id = "save", plus = true, primary = self.editing, enabled = not (dup or full),
+        text = add_text, run = function() self:save() end, hidden = dup }
+    local glyph_size, gap, pad = u(14), u(6), u(8)
+    local shown = 0
+    for _, spec in ipairs(specs) do if not spec.hidden then shown = shown + 1 end end
+    local room = self.inner_w - ls.w - shown * gap
+    local x = self.pad + self.inner_w
     local signature = {}
-    for i, spec in ipairs(specs) do
-        local x = self.pad + (i - 1) * (w + gap)
-        local bw = i == n and (self.inner_w - (i - 1) * (w + gap)) or w
-        local on = spec.enabled
-        local fill_c, line_c, ink
-        if spec.primary then
-            fill_c = on and p.accent or p.off_accent
-            line_c = fill_c
-            ink = p.white
+    for i = #specs, 1, -1 do
+        local spec = specs[i]
+        if spec.hidden then
+            signature[#signature + 1] = spec.id .. ":hidden"
         else
-            fill_c = p.white
-            line_c = on and p.button_line or p.off_line
-            ink = on and p.ink or p.off_ink
+            local on = spec.enabled
+            local ink = on and p.label or p.off_ink
+            local text = TextWidget:new{ text = spec.text, face = face(u(14)), bold = MEDIUM, fgcolor = ink,
+                max_width = math.max(1, math.floor(room / shown) - glyph_size - u(4) - 2 * pad) }
+            local ts = text:getSize()
+            local w = ts.w + glyph_size + u(4) + 2 * pad
+            x = x - w
+            self:shape{ kind = "round", x = x, y = y0 + u(4), w = w, h = h - u(8), r = u(4),
+                fill = p.white, line = p.button_line, bw = math.max(1, u(1)) }
+            local gx = x + pad
+            local cy = y0 + math.floor(h / 2)
+            local glyph = spec.glyph and icon(spec.glyph, glyph_size, on and "green" or "muted")
+            if glyph then
+                self:put(glyph, gx, cy - math.floor(glyph_size / 2))
+            elseif spec.plus then
+                local thick = math.max(2, u(1.8))
+                local bar = math.floor(glyph_size * 0.7)
+                local cx = gx + math.floor(glyph_size / 2)
+                self:shape{ kind = "rect", x = cx - math.floor(bar / 2), y = cy - math.floor(thick / 2), w = bar,
+                    h = thick, color = ink }
+                self:shape{ kind = "rect", x = cx - math.floor(thick / 2), y = cy - math.floor(bar / 2), w = thick,
+                    h = bar, color = ink }
+            end
+            self:put(text, gx + glyph_size + u(4), cy - math.floor(ts.h / 2))
+            -- An off button keeps its target (its run does nothing then) but
+            -- shows no press.
+            self:target(spec.id, x, y0, w, h, spec.run,
+                { tint = on and { x = x, y = y0 + u(4), w = w, h = h - u(8), r = u(4) } or nil })
+            signature[#signature + 1] = spec.id .. ":" .. spec.text .. ":" .. tostring(on)
+            x = x - gap
         end
-        self:shape{ kind = "round", x = x, y = y, w = bw, h = h, r = u(6), fill = fill_c, line = line_c,
-            bw = line_w(1) }
-        local glyph_size = u(16)
-        local glyph = spec.glyph and icon(spec.glyph, glyph_size, "ink")
-        local has_glyph = glyph or spec.plus
-        local label
-        for _, px in ipairs({ 15, 14, 13 }) do
-            if label then label:free() end
-            label = TextWidget:new{ text = spec.text, face = face(u(px)), fgcolor = ink,
-                max_width = bw - u(12) - (has_glyph and glyph_size + u(6) or 0) }
-            if not label.max_width or label:getSize().w < label.max_width then break end
-        end
-        local ls = label:getSize()
-        local total = ls.w + (has_glyph and glyph_size + u(6) or 0)
-        local gx = x + math.floor((bw - total) / 2)
-        if glyph then
-            self:put(glyph, gx, y + math.floor((h - glyph_size) / 2))
-        elseif spec.plus then
-            local thick = math.max(2, u(1.8))
-            local bar = math.floor(glyph_size * 0.62)
-            local cx, cy = gx + math.floor(glyph_size / 2), y + math.floor(h / 2)
-            self:shape{ kind = "rect", x = cx - math.floor(bar / 2), y = cy - math.floor(thick / 2), w = bar, h = thick,
-                color = ink }
-            self:shape{ kind = "rect", x = cx - math.floor(thick / 2), y = cy - math.floor(bar / 2), w = thick, h = bar,
-                color = ink }
-        end
-        self:put(label, gx + total - ls.w, y + math.floor((h - ls.h) / 2))
-        self:target(spec.id, x, y, bw, h, spec.run, { round = true })
-        signature[#signature + 1] = spec.id .. ":" .. spec.text .. ":" .. tostring(on)
     end
-    y = y + h
-    self:section("actions", y0, y, table.concat(signature, "|"))
+    self:put(label, self.pad, y0 + math.floor((h - ls.h) / 2))
+    y = y0 + h
+    self:section("count", y0, y, table.concat(signature, "|"))
     return y
 end
 
-function SpeedDial:hint(y)
-    local p = self.p
-    local y0 = y
-    y = y + u(12)
-    local size = u(15)
-    local glyph = icon("tap", size, "green")
-    local text_x = self.pad + (glyph and size + u(6) or 0)
-    local text = self.editing
-        and _("Tap a speed to remove it (at least two stay). Set a speed with the scale or − +, then Add. The list stays sorted.")
-        or _("On the player, tap the speed button to step through quick speeds; hold it to open this dial.")
-    local box = TextBoxWidget:new{ text = text, face = face(u(13)), width = self.inner_w - (text_x - self.pad),
-        fgcolor = p.muted, bgcolor = p.paper, line_height = 0.3 }
-    self:put(glyph, self.pad, y + u(1))
-    y = y + self:put(box, text_x, y).h
-    self:section("hint", y0, y, tostring(self.editing))
-    return y
-end
-
--- Not named "toast": UIManager treats any window with a truthy `toast` as a
--- toast, hands it events without stopping them and keeps it above all others.
--- A method of that name made every tap on the dial reach the player bar and
--- the page underneath too.
-function SpeedDial:messageBox(y)
-    local p = self.p
-    local y0 = y
-    y = y + u(11)
-    local px, py = u(11), u(8)
-    local box = TextBoxWidget:new{ text = self.message, face = face(u(13.5)), width = self.inner_w - 2 * px,
-        fgcolor = p.ink, bgcolor = p.card, line_height = 0.3 }
-    local h = box:getSize().h + 2 * py
-    self:shape{ kind = "round", x = self.pad, y = y, w = self.inner_w, h = h, r = u(6), fill = p.card,
-        line = p.card_line, bw = line_w(1) }
-    self:put(box, self.pad + px, y + py)
-    y = y + h
-    self:section("toast", y0, y, self.message)
-    return y
-end
-
-function SpeedDial:build(with_hint)
+-- No hint and no messages (R17, R18): the value, the chips and the Add on
+-- the "Quick speeds" line show every result; an Add that can't act says why.
+function SpeedDial:build()
     self:freeParts()
     self.p = palette()
     local sw = Screen:getWidth()
     self.width = math.min(sw - 2 * u(8), math.floor(sw * 0.94 + 0.5), u(534))
     self.pad = u(23)
     self.inner_w = self.width - 2 * self.pad
-    self.border = line_w(1.5)
+    -- The sheets' outline weight (KoboActionSheet.lua: 1.5 of its units);
+    -- never thinner than the dial's own 1.5 units.
+    self.border = math.max(sheet_line(1.5), line_w(1.5))
     local y = self:header(0)
     self:section("header", 0, y, "")
     y = self:readout(y)
     y = self:scale(y)
     y = self:chips(y)
-    y = self:actions(y)
-    if with_hint then y = self:hint(y) end
-    if self.message then y = self:messageBox(y) end
-    return y + u(18)
+    return y + u(22)
 end
 
--- Lay out and place the frame above `bottom`, centered across. When the
--- sheet does not fit (landscape), the hint goes first.
+-- Lay out and place the frame above `bottom`, centered across. Its height
+-- never changes while it is open (only edit mode's buttons change).
 function SpeedDial:layout()
     local top, bottom = self:limits()
-    local h = self:build(true)
-    if h > bottom - top then h = self:build(false) end
+    local h = self:build()
     self.height = h
     local x = math.floor((Screen:getWidth() - self.width) / 2)
     local y = math.max(top, bottom - h)
@@ -724,6 +853,8 @@ function SpeedDial:layout()
     self.dimen = self.frame
     for _, t in ipairs(self.targets) do
         t.screen = rect(x + t.x, y + t.y, t.w, t.h)
+        local tint = t.tint
+        if tint then t.tint_screen = rect(x + tint.x, y + tint.y, tint.w, tint.h) end
     end
 end
 
@@ -779,10 +910,6 @@ function SpeedDial:update()
 end
 
 -- ── Actions ──────────────────────────────────────────────────────────────
-function SpeedDial:notify(message)
-    self.message = message
-end
-
 function SpeedDial:changeSpeed(v)
     v = SpeedPrefs.snap(v)
     if not v or SpeedPrefs.same(v, self.speed) then return false end
@@ -791,25 +918,17 @@ function SpeedDial:changeSpeed(v)
     return true
 end
 
--- A speed set on the dial (− +, scale, chip): a message from an earlier
--- action is cleared with it.
+-- A speed set on the dial (− +, scale, chip).
 function SpeedDial:setSpeedFromDial(v)
     local changed = self:changeSpeed(v)
-    if changed then self.message = nil end
     self:update()
     return changed
 end
 
 function SpeedDial:step(delta)
-    local target = SpeedPrefs.snap(self.speed + delta)
-    if delta < 0 and self.speed <= LOW + 0.001 then
-        self:notify(T(_("%1 is the slowest speed."), fmt(LOW)))
-        return self:update()
-    elseif delta > 0 and self.speed >= HIGH - 0.001 then
-        self:notify(T(_("%1 is the fastest speed."), fmt(HIGH)))
-        return self:update()
-    end
-    self:setSpeedFromDial(target)
+    -- At an end stop the button is drawn off with "min" / "max" under it.
+    if (delta < 0 and self.speed <= LOW + 0.001) or (delta > 0 and self.speed >= HIGH - 0.001) then return end
+    self:setSpeedFromDial(SpeedPrefs.snap(self.speed + delta))
 end
 
 --- The speed changed elsewhere (the player's button): redraw, no on_change.
@@ -822,51 +941,48 @@ end
 
 function SpeedDial:toggleEdit()
     self.editing = not self.editing
-    self.added = nil
-    self.message = nil
     self:update()
 end
 
--- Tap order around a speed, with the wrap from the fastest to the slowest.
-local function neighbours(list, v)
-    for i, q in ipairs(list) do
-        if SpeedPrefs.same(q, v) then
-            return list[i - 1] or list[#list], list[i + 1] or list[1]
-        end
-    end
-end
-
+-- No message after a change: the chip appearing or leaving, and the Add
+-- button turning off, are the answer (Decision: no message after adding a
+-- speed). Remove and Reset act at once, then offer Fern's shared Undo
+-- (patches/KoboUndo.lua) when it is installed; without it they just act.
 function SpeedDial:save()
-    local ok, reason = SpeedPrefs.add(self.store, self.speed)
-    if ok then
-        self.added = self.speed
-        local before, after = neighbours(self:quick(), self.speed)
-        self:notify(T(_("Added %1 · the tap order is now %2 → %3 → %4"), fmt(self.speed), fmt(before),
-            fmt(self.speed), fmt(after)))
-    elseif reason == "duplicate" then
-        self:notify(T(_("%1 is already a quick speed."), fmt(self.speed)))
-    elseif reason == "full" then
-        self:notify(T(_("Quick speeds are full (%1). Tap Edit and remove one first."), SpeedPrefs.MAX_COUNT))
-    end
+    SpeedPrefs.add(self.store, self.speed)
     self:update()
+end
+
+--- The shared Undo for a change to the quick speeds: puts `before` back and
+--- redraws the dial if it is still open. Above the dial, so it covers no
+--- chip. No-op without Fern's Undo.
+function SpeedDial:offerUndo(text, before)
+    local Undo = package.loaded.kobo_undo
+    if not (Undo and Undo.show) then return end
+    local store = self.store
+    Undo.show{
+        text = text,
+        above = self.frame and self.frame.y or nil,
+        undo = function()
+            SpeedPrefs.restore(store, before)
+            if not self.closed then self:update() end
+        end,
+    }
 end
 
 function SpeedDial:removeQuick(v)
-    local ok, reason = SpeedPrefs.remove(self.store, v)
-    self.added = nil
-    if ok then
-        self:notify(T(_("Removed %1."), fmt(v)))
-    elseif reason == "minimum" then
-        self:notify(_("At least two quick speeds stay."))
-    end
+    local before = SpeedPrefs.list(self.store)
+    if not SpeedPrefs.remove(self.store, v) then return end
     self:update()
+    self:offerUndo(_("Speed removed"), before)
 end
 
 function SpeedDial:reset()
+    if SpeedPrefs.isDefault(self.store) then return end
+    local before = SpeedPrefs.list(self.store)
     SpeedPrefs.reset(self.store)
-    self.added = nil
-    self:notify(_("Quick speeds reset to the defaults."))
     self:update()
+    self:offerUndo(_("Speeds reset"), before)
 end
 
 -- ── Lifecycle ────────────────────────────────────────────────────────────
@@ -1045,9 +1161,10 @@ end
 -- ── Painting ─────────────────────────────────────────────────────────────
 local function del(bb, x, y, size, p)
     fillRound(bb, x, y, size, size, p.ink, math.floor(size / 2))
-    -- A white × from short diagonal strokes.
-    local arm = math.floor(size * 0.28)
-    local thick = math.max(1, math.floor(size / 9))
+    -- A white × from short diagonal strokes, about the 1.7-stroke 11-unit
+    -- glyph the Speed page uses (only without Fern's theme).
+    local arm = math.floor(size * 0.15 + 0.5)
+    local thick = math.max(1, math.floor(size / 24 + 0.5))
     local cx, cy = x + math.floor(size / 2), y + math.floor(size / 2)
     for i = -arm, arm do
         fill(bb, cx + i - math.floor(thick / 2), cy + i - math.floor(thick / 2), thick + 1, thick + 1, p.white)
@@ -1110,6 +1227,13 @@ function SpeedDial:paintTo(bb, x, y)
             if part.dashed then dashGaps(bb, px, py, part.w, part.h, part.r, part.bw, p.paper) end
         elseif part.kind == "del" then
             del(bb, px, py, part.w, p)
+        end
+    end
+    -- The pressed control's rounded tint, as on the reader sheets.
+    if Press then
+        for _, t in ipairs(self.targets) do
+            local s = t.tint_screen
+            if s and Press.isDown(self, t) then tintRounded(bb, s.x + x, s.y + y, s.w, s.h, t.tint.r) end
         end
     end
     self.painted = self:bounds()

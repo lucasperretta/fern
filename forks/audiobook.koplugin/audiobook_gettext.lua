@@ -464,4 +464,7 @@ if ok_core and core_gettext and core_gettext.current_lang then
     GetText.changeLang(core_gettext.current_lang)
 end
 
+local fern_brand = package.loaded.fern_brand_text
+if fern_brand then fern_brand.install(GetText) end
+
 return GetText

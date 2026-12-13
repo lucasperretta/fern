@@ -6,7 +6,48 @@ Base for every entry below: KOReader v2026.07.1 (kobov5), Audiobook Read-Along v
 
 Each release has a section headed with its version and date. How to release: [docs/development.md → Release package](docs/development.md#-release-package).
 
-## 1.0.0 (2026-12-09): first public release
+## 0.2.0 (2026-12-12)
+
+### 🎧 Read-along
+
+- The bottom player puts chapters, playback speed and the Kobo's volume within reach. Tap the title to open the chapter list, or minify the player and tap its up chevron to expand it again.
+- **Player opens as** lets you choose the bottom player, the minified player or the last view you used. **Keep player space** reserves room for the minified player if you want it.
+- Change speed and volume during playback. Choose separate actions for pressing and holding the page buttons, including sentence skips, volume and play/pause. Narration keeps playing when you rotate the Kobo.
+- Choose what your headphones' back and forward buttons do in **Headphone buttons**: skip by sentence, or by 15 or 30 seconds. With sentences, back restarts the current sentence, or goes to the previous one in the first three seconds.
+- While listening, press the power button briefly or close the sleep cover to lock the screen and turn off the frontlight. Tap the sun to turn it back on at your last brightness and warmth. The cover uses the same corner rounding as on Home. The player stays available. Tap **Lock** to guard against stray taps. Press and hold **Hold to unlock** to use the controls again. The Kobo can go to sleep after playback has been paused for a while.
+- Volume changes take effect without a pause. The player shows the new volume after you use the buttons on your headphones.
+- The narration highlight no longer refreshes through an open menu or dialog as it moves on the same page.
+
+### 📖 Reading and menus
+
+- The book card shows the title, author, cover and your reading progress while the book opens. Other long waits in the reader use a slim bar at the top edge.
+- Updated reading, folder and dialog screens bring common actions closer to where you tapped. Undo can recover a deleted highlight, note or bookmark.
+- Tap **Fern** in the panel header or open **About Fern** in Settings to see the Fern version, the KOReader base and project credits.
+
+### 🎧 Bluetooth
+
+- Bluetooth settings open inside the Fern panel. Pair new headphones there, or open a paired device's **⋯** menu to rename it in Fern. You can restore its original name from the same menu.
+- Pairing errors now show in the panel. Playback pauses when your headphones or speaker disconnect, and their media buttons work again after reconnecting.
+
+### 📚 Storyteller
+
+- If a download times out before any data arrives, Fern tries once more before showing an error.
+- **Sync on open and close** and **Automatically sync** are both on by default once you sign in. Fern checks the reading position on open first, then syncs when the Kobo wakes or Wi-Fi connects and saves your place every few page turns. It waits while you choose between positions.
+- Home refreshes the catalog when Wi-Fi connects and when the Kobo wakes to Home. The Sync badge appears when a problem persists or needs your attention.
+- If you had turned **Automatically sync** off before updating, turn it off once more in 0.2 to keep that choice.
+
+### 🎨 Home and themes
+
+- Turn on reading progress to see how far you've read on your Home covers. A small progress ring shows active downloads.
+- Scroll bars sit against the edge of Fern's popups, sheets and lists and follow the active theme. You can undo **Restore the default look** in **Theme & colors**.
+
+### 🔧 Fixes
+
+- Fixed issues with dictionary lookups, closing footnotes, menu search and pairing scans.
+- Improved Wi-Fi recovery after sleep and made USB connection prompts easier to reach.
+- Fern opens in the orientation you were using on Kobo Home.
+
+## 0.1.0 (2026-12-09): first public release
 
 Everything Fern is today. The sections after this one tell how it got here.
 

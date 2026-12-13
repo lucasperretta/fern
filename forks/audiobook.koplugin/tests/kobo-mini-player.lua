@@ -161,12 +161,25 @@ assert(btn.symbol=="play_arrow" and dirty[#dirty][1]=="ui" and p.alpha==0.4)
 assert(glyph.x==570 and glyph.y==770 and glyph.w==17 and glyph.h==17)
 p:setPlaying(true);assert(btn.symbol=="pause" and dirty[#dirty][2].h==glyph.h)
 local before_loading=#dirty
+-- Fern's loading bar (R72) follows the loading line: sliding without a
+-- count, filled from the count (the line's or the caller's), gone with it.
+local loading_bar={}
+package.loaded.fern_loading_bar={
+    set=function(key,value) loading_bar[#loading_bar+1]={"set",key,value} end,
+    stop=function(key) loading_bar[#loading_bar+1]={"stop",key} end,
+}
 p:setLoadingText("Loading")
 assert(btn.symbol=="hourglass" and #dirty==before_loading+1 and p.alpha==0.4)
+assert(loading_bar[1][1]=="set" and loading_bar[1][2]=="audiobook" and loading_bar[1][3]==nil)
 p:setLoadingText("Loading 2 / 8")
 assert(btn.symbol=="hourglass" and #dirty==before_loading+1, "Loading counts should not flash the corner")
+assert(loading_bar[2][1]=="set" and loading_bar[2][3]==0.25)
+p:setLoadingText("Loading 2 / 8",3,4)
+assert(loading_bar[3][3]==0.75)
 p:setLoadingText(nil)
 assert(btn.symbol=="pause" and #dirty==before_loading+2 and p.alpha==0.4)
+assert(loading_bar[4][1]=="stop" and loading_bar[4][2]=="audiobook" and #loading_bar==4)
+package.loaded.fern_loading_bar=nil
 before_loading=#dirty
 p:setReturnHint(true);assert(p._return_hint_active and #dirty==before_loading)
 p:setReturnHint(false);assert(not p._return_hint_active and #dirty==before_loading)
@@ -205,8 +218,14 @@ assert(gesture("double_tap",730,580) and jumps[2]==15 and #jumps==2)
 assert(gesture("tap",762,580) and #jumps==2 and #behind==3, "the gap before the circle passes through")
 assert(gesture("tap",688,580) and jumps[3]==-30, "the pill's rounded end belongs to its first segment")
 table.remove(jumps)
-assert(gesture("hold",710,580) and p._tiny)
-assert(gesture("hold_release",710,580) and not p._hold_on_bar)
+local chapters, timers = 0, 0
+p.onChapterList = function() chapters = chapters + 1 end
+p.onSleepTimer = function() timers = timers + 1 end
+assert(gesture("hold",710,580) and p._tiny and chapters == 1 and timers == 0)
+assert(gesture("hold_release",710,580) and not p._hold_on_bar and #jumps == 2)
+assert(gesture("hold",730,580) and p._tiny and chapters == 1 and timers == 1)
+assert(gesture("hold_release",730,580) and not p._hold_on_bar and #jumps == 2)
+p.onChapterList, p.onSleepTimer = nil, nil
 p:setLoadingText("Loading")
 assert(gesture("tap",710,580) and #jumps==2)
 p:setLoadingText(nil)
@@ -288,4 +307,63 @@ p:_swallowReturnTaps({x=0,y=0,w=1,h=1});p:_dropReturnSwallow()
 assert(#scheduled==0 and not p._return_swallow, "rotation and resize drop the guard")
 p:setReturnHint(false)
 p.on_refocus=hide_on_refocus
+
+if arg[2] then
+    -- Use stock TextWidget and its real paint/layout path. Only the font
+    -- metrics and glyph painter stand in for the Kobo's native libraries.
+    local frontend = arg[2] .. "/frontend/"
+    local function loadStock(name)
+        package.loaded[name] = dofile(frontend .. name .. ".lua")
+        return package.loaded[name]
+    end
+    G_reader_settings = { nilOrTrue = function() return false end }
+    package.loaded["device"].screen.getWidth = function() return 800 end
+    package.loaded["ui/size"].padding.small = 1
+    package.loaded["ui/bidi"] = { mirroredUILayout = function() return false end }
+    package.loaded.dbg = { guard = function() end }
+    package.loaded.util = {}
+    package.loaded["ui/font"] = { getAdjustedFace = function(_, face, bold) return face, bold end }
+    local painted = {}
+    package.loaded["ui/rendertext"] = {
+        sizeUtf8Text = function(_, _, _, _, text) return { x = #text * 6 } end,
+        renderUtf8Text = function(_, _, x, baseline, _, text, _, _, _, width)
+            painted[text] = { x = x, y = baseline - 9, w = width, h = 14 }
+        end,
+    }
+    loadStock("optmath")
+    loadStock("ui/widget/eventlistener")
+    loadStock("ui/widget/widget")
+    loadStock("ui/widget/container/widgetcontainer")
+    local Center = loadStock("ui/widget/container/centercontainer")
+    local VerticalGroup = loadStock("ui/widget/verticalgroup")
+    local TextWidget = loadStock("ui/widget/textwidget")
+    local face = { ftsize = { getHeightAndAscender = function() return 12, 8 end } }
+
+    p._tiny, p._minimized = false, true
+    p._mini_height, p.height = 44, 600
+    p:_applyMinimizedGeometry()
+    p._mini_title = TextWidget:new{ text = "Chapter", face = face }
+    p._mini_time = TextWidget:new{ text = "0:01 / 3:40", face = face }
+    p._mini_bar = Center:new{
+        dimen = Geom:new{ w = p.width, h = p._mini_height },
+        p:_keepMiniCenter(VerticalGroup:new{ align = "center", p._mini_title, p._mini_time }),
+    }
+    local opened = 0
+    p._restore = function() opened = opened + 1 end
+    local function tapText(text)
+        local d = assert(painted[text], text .. " was painted")
+        return gesture("tap", d.x + math.floor(d.w / 2), d.y + math.floor(d.h / 2))
+    end
+    p:paintTo({}, 0, 0)
+    assert(gesture("tap", 470, 580) and opened == 0, "empty classic bar space does not expand")
+    assert(tapText("Chapter") and opened == 1, "title expands in one tap")
+    assert(tapText("0:01 / 3:40") and opened == 2, "clock expands in one tap")
+    local classic_focus = focus
+    p._return_hint_active = true
+    p:_fitMiniTitle("Return to read-aloud")
+    p:paintTo({}, 0, 0)
+    assert(tapText("0:01 / 3:40") and opened == 3, "clock still expands with the return hint showing")
+    assert(tapText("Return to read-aloud") and focus == classic_focus + 1 and opened == 3,
+        "tapping the painted return title refocuses without opening the player")
+end
 print("SVG, state, dirty bounds, rotation, seek controls, outside gestures, restore, refocus, corner return to narration, pill and circle: passed.")

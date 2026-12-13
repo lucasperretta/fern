@@ -178,7 +178,7 @@ diff --git a/StorytellerSuspendSync.lua b/StorytellerSuspendSync.lua
 new file mode 100644
 --- /dev/null
 +++ b/StorytellerSuspendSync.lua
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,251 @@
 +-- Sleep with Wi-Fi off and a significant position change: behind the sleep
 +-- screen, turn Wi-Fi on quietly, make the close-time write, turn Wi-Fi off and
 +-- let the kernel suspend. Nothing here shows UI.
@@ -214,6 +214,12 @@ new file mode 100644
 +
 +function Radio.poweringOff()
 +    return NetworkMgr.quietWifi.cleanup ~= nil
++end
++
++-- Read only: someone other than background work (an action after a wake, or the
++-- wake restore) joined the quiet connection, so it is theirs to keep.
++function Radio.claimed()
++    return NetworkMgr.quietWifi.claimed == true
 +end
 +
 +-- Read only: changes when any caller cancels the quiet Wi-Fi work.
@@ -362,7 +368,9 @@ new file mode 100644
 +    end
 +    if not ok then
 +        logger.info("Storyteller book sync: no Wi-Fi for the sleep write:", reason)
-+        if reason == "timeout" or reason == "failed" then
++        -- Only an attempt that ran its course says the network is out of range: one
++        -- cancelled meanwhile (the user's Off or Wi-Fi tap after a wake) says nothing.
++        if (reason == "timeout" or reason == "failed") and Radio.generation() == job.generation then
 +            SuspendSync.backoff_until = os.time() + SuspendSync.BACKOFF
 +        end
 +    else
@@ -387,7 +395,7 @@ new file mode 100644
 +    end
 +    local keep_on = job.aborted and NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi")
 +    if job.brought_up and Radio.on() and not keep_on and Radio.generation() == job.generation
-+            and not NetworkMgr.pending_connection then
++            and not NetworkMgr.pending_connection and not Radio.claimed() then
 +        Radio.powerOff()
 +    end
 +    self:finish(job)

@@ -48,6 +48,9 @@ local DEFAULT = {
     rail_icon = 0x435845, rail_glyph = 0x243f32, tint = 0xe1eadc, rail_active = 0xe1eadc,
     rail = 0xf0f1e8, rail_line = 0xafb8a7, card = 0xf2f3e9, card_line = 0xa8b19f,
     step = 0xf3f4eb, step_line = 0x9ca793, paper = 0xfffdf6, shelf = 0xc3d5b9, highlight = 0xc3d5b9,
+    edge = 0x31382f, head_line = 0x8e9486, row_line = 0xc7cabd,
+    ink = 0x252a24, muted = 0x525849, disabled = 0x999999, shadow = 0xc9cbc2, pair = 0xf6f6ee, pair_line = 0x94938b,
+    quote = 0x4c4b47,
 }
 local looks = {}
 local function look(night)
@@ -81,8 +84,12 @@ function Fallback.color(c, rgb)
     return BB.Color8(Fallback.luma(c))
 end
 
--- The tint press everywhere, 10% gray without color.
-function Fallback.press() return true, look(false).tint, 0.10 end
+-- The tint press everywhere but the Playback speed sheet and the Choose headphones dialog,
+-- which are outside the press-tint trial (KoboTheme.pressScope); 10% gray
+-- without color.
+function Fallback.press(zone)
+    return zone ~= "dial" and zone ~= "picker", look(false).tint, 0.10
+end
 
 -- The default look uses the generated glyph sets, so nothing is tinted.
 local tone_set = { green = "green", check = "green", rail = "rail", ["rail-active"] = "rail-active" }

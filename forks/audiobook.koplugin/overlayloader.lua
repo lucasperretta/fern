@@ -4,20 +4,22 @@ Background parse of an EPUB's media overlays.
 The first play of a narrated book parses every SMIL file and content
 document (one unzip each): 10 s to several minutes on a Kobo. Doing that in
 KOReader's own process froze the reader behind a "Loading…" box. Here the
-parse runs in a forked child, which writes the parse cache that
-EpubMediaOverlay:loadFromEpub then reads in a fraction of a second. The
-child reports progress over a pipe; the parent polls it from UIManager, so
-pages keep turning while the book loads.
+parse runs in a forked child, which returns progress and timing over a
+pipe. The parent polls it from UIManager, so pages keep turning while the
+book loads. The parser can also save timing to disk for a later session.
 
 @module koplugin.audiobook.overlayloader
 --]]
 
 local logger = require("logger")
+local buffer = require("string.buffer")
 local UIManager = require("ui/uimanager")
 
 local OverlayLoader = {}
 
 local POLL_S = 0.5
+local TRANSFER_POLL_S = 0.005
+local READ_BUDGET = 256 * 1024
 
 local function ffiParts()
     local ok_u, ffiutil = pcall(require, "ffi/util")
@@ -40,7 +42,7 @@ end
 --- Start parsing in a child process.
 -- @param parser    EpubMediaOverlay instance (copied into the child by fork)
 -- @param on_progress function(current, total), called on the UI loop
--- @param on_done   function(ok, err), called once on the UI loop
+-- @param on_done   function(result, err), called once on the UI loop
 -- @return job table with :cancel(), or nil when a child cannot be started
 function OverlayLoader.start(parser, epub_path, plugin_dir, on_progress, on_done)
     local ffiutil, ffi = ffiParts()
@@ -50,14 +52,26 @@ function OverlayLoader.start(parser, epub_path, plugin_dir, on_progress, on_done
         local function send(line)
             pcall(ffiutil.writeToFD, wfd, line .. "\n")
         end
-        local ok, timing, err = pcall(parser.loadFromEpub, parser, epub_path,
+        local ok, timing, err, epub_fp = pcall(parser.loadFromEpub, parser, epub_path,
             plugin_dir, function(p)
                 if p and p.phase == "smil" and p.current and p.total then
                     send(string.format("p %d %d", p.current, p.total))
                 end
             end)
         if ok and timing then
-            send("ok " .. #timing)
+            local encoded, payload = pcall(buffer.encode, {
+                timing = timing,
+                chapter_titles = parser._chapter_titles,
+                spine_hrefs = parser._spine_hrefs,
+                cache_dir = parser._cache_dir,
+                epub_fp = epub_fp,
+            })
+            if encoded then
+                send("ok")
+                ffiutil.writeToFD(wfd, payload)
+            else
+                send("err could not encode timing")
+            end
         else
             send("err " .. tostring(ok and err or timing):gsub("\n", " "))
         end
@@ -69,9 +83,13 @@ function OverlayLoader.start(parser, epub_path, plugin_dir, on_progress, on_done
 
     local job = { pid = pid, done = false }
     local pending = ""
-    local result_ok, result_err = false, "no result"
+    local payload, result_err = nil, "no result"
 
-    local function handleLines(chunk)
+    local function handleChunk(chunk)
+        if payload then
+            payload:put(chunk)
+            return
+        end
         pending = pending .. chunk
         while true do
             local line, rest = pending:match("^([^\n]*)\n(.*)$")
@@ -82,29 +100,37 @@ function OverlayLoader.start(parser, epub_path, plugin_dir, on_progress, on_done
                 if on_progress then
                     pcall(on_progress, tonumber(cur), tonumber(total))
                 end
-            elseif line:match("^ok ") then
-                result_ok, result_err = true, nil
+            elseif line == "ok" then
+                -- Everything after the header is binary, including newlines.
+                payload = buffer.new()
+                payload:put(pending)
+                pending = ""
+                return
             elseif line:match("^err ") then
-                result_ok, result_err = false, line:sub(5)
+                result_err = line:sub(5)
             end
         end
     end
 
     local function readAvailable()
-        local n = ffiutil.getNonBlockingReadSize(fd)
-        if not n or n <= 0 then return end
-        local buf = ffi.new("char[?]", n)
-        local got = ffi.C.read(fd, buf, n)
-        if got and got > 0 then
-            handleLines(ffi.string(buf, got))
+        local remaining = READ_BUDGET
+        while remaining > 0 do
+            local available = ffiutil.getNonBlockingReadSize(fd)
+            if not available or available <= 0 then return end
+            local n = math.min(available, remaining)
+            local buf = ffi.new("char[?]", n)
+            local got = tonumber(ffi.C.read(fd, buf, n))
+            if got <= 0 then return end
+            handleChunk(ffi.string(buf, got))
+            remaining = remaining - got
         end
     end
 
-    local function finish(ok, err)
+    local function finish(result, err)
         if job.done then return end
         job.done = true
         UIManager:unschedule(job._tick)
-        if on_done then pcall(on_done, ok, err) end
+        if on_done then pcall(on_done, result, err) end
     end
 
     job._tick = function()
@@ -114,11 +140,21 @@ function OverlayLoader.start(parser, epub_path, plugin_dir, on_progress, on_done
             -- The child has exited: the rest of the pipe is ready, read to EOF.
             local ok_r, rest = pcall(ffiutil.readAllFromFD, fd)
             fd = nil
-            if ok_r and rest then handleLines(rest .. "\n") end
-            finish(result_ok, result_err)
+            if ok_r and rest then handleChunk(rest) end
+            if payload then
+                local ok, result = pcall(payload.decode, payload)
+                if ok and type(result) == "table" and type(result.timing) == "table"
+                        and #result.timing > 0 and #payload == 0 then
+                    finish(result)
+                else
+                    finish(nil, "could not decode timing")
+                end
+            else
+                finish(nil, result_err)
+            end
             return
         end
-        UIManager:scheduleIn(POLL_S, job._tick)
+        UIManager:scheduleIn(payload and TRANSFER_POLL_S or POLL_S, job._tick)
     end
 
     function job:cancel()

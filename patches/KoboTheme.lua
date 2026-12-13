@@ -98,7 +98,7 @@ Theme.quick = { "sage", "rose", "sky", "lavender", "butter", "oak", "terracotta"
 -- press darkening in percent when the press is not tinted.
 Theme.levels = {
     { id = "medium", name = _("Medium"), f = 1, sat = 1, gray = 10,
-        desc = _("Today’s sage strength. Gentle but visible.") },
+        desc = _("The original sage strength. Gentle but visible.") },
     { id = "strong", name = _("Strong"), f = 1.5, sat = 1.12, gray = 15,
         desc = _("Recommended for pastels on color e-ink.") },
     { id = "vivid", name = _("Vivid"), f = 2, sat = 1.25, gray = 20,
@@ -193,6 +193,13 @@ local SAGE_MEDIUM = {
     rail_icon = triple(0x435845),
 }
 
+-- A color as it shows at night with "Keep palette hues": turned, then
+-- inverted by the screen.
+local function painted(c)
+    local turned = Theme.rotate(c)
+    return { 255 - turned[1], 255 - turned[2], 255 - turned[3] }
+end
+
 -- Derived tokens of one palette at one intensity (theme-notes.md § Tokens).
 local token_cache = {}
 function Theme.tokens(palette_id, level_id)
@@ -219,9 +226,47 @@ function Theme.tokens(palette_id, level_id)
     if palette.id == "sage" and level.id == "medium" then
         for name, value in pairs(SAGE_MEDIUM) do tokens[name] = value end
     end
+    -- Accent text (card and section labels): the accent, mixed toward ink
+    -- just enough for 5:1 on paper and on a card. Fills, glyphs and
+    -- every palette that already passes (Sage at Strong among them) keep the
+    -- accent itself.
+    local text, step = tokens.accent, 0
+    while step < 20 and (Theme.contrast(text, PAPER) < 5 or Theme.contrast(text, tokens.card) < 5) do
+        step = step + 1
+        text = rounded(mix(tokens.accent, INK, step * 0.05))
+    end
+    tokens.text = text
+    -- The same 5:1 floor as painted at night with "Keep palette hues": the
+    -- turned hue after the inversion, on paper, a card and the wash. Only a
+    -- few light-blue and pink accents step further toward ink.
+    local function nightPasses(c)
+        local p = painted(c)
+        return Theme.contrast(p, painted(PAPER)) >= 5 and Theme.contrast(p, painted(tokens.card)) >= 5
+            and Theme.contrast(p, painted(tokens.wash)) >= 5
+    end
+    while step < 20 and not nightPasses(text) do
+        step = step + 1
+        text = rounded(mix(tokens.accent, INK, step * 0.05))
+    end
+    tokens.night_text = text
     token_cache[key] = tokens
     return tokens
 end
+
+-- The sheet frame and rules every floating sheet paints (the reader sheets,
+-- Home sheets, the Playback speed sheet and the Choose headphones dialog): one outline, one
+-- header rule and one row rule. Without color they turn into their grays.
+local EDGE, HEAD_LINE, ROW_LINE = triple(0x31382f), triple(0x8e9486), triple(0xc7cabd)
+-- The other fixed neutrals every Fern family paints with, in one place: the
+-- disabled gray, the sheets' soft offset shadow and the secondary button
+-- (gray fill, small corners, its outline). Panel, sheets, popups and the Undo
+-- read them from Theme.resolved() instead of their own literals.
+local DISABLED, SHADOW, PAIR, PAIR_LINE = triple(0x999999), triple(0xc9cbc2), triple(0xf6f6ee), triple(0x94938b)
+Theme.EDGE, Theme.HEAD_LINE, Theme.ROW_LINE = EDGE, HEAD_LINE, ROW_LINE
+Theme.DISABLED, Theme.SHADOW, Theme.PAIR, Theme.PAIR_LINE = DISABLED, SHADOW, PAIR, PAIR_LINE
+-- The reader sheets' quoted passage: a warm dark gray, a step lighter than ink.
+local QUOTE = triple(0x4c4b47)
+Theme.QUOTE = QUOTE
 
 -- Neutral paper grays used when soft surfaces are off.
 local NEUTRAL = {
@@ -386,6 +431,40 @@ function Theme.reset()
     return true
 end
 
+-- The stored look, for the Undo after "Restore the default look": every
+-- theme setting as stored (nil for an unset key), accents copied.
+function Theme.snapshot()
+    local saved = {}
+    for name in pairs(Theme.defaults) do
+        local value = Theme.get(name)
+        if type(value) == "table" then
+            local copy = {}
+            for k, v in pairs(value) do copy[k] = v end
+            value = copy
+        end
+        saved[name] = value
+    end
+    return saved
+end
+
+-- Put a snapshot back exactly. True when anything changed (one change
+-- notice, like a reset).
+function Theme.restore(saved)
+    if type(saved) ~= "table" then return false end
+    local any = false
+    for name, default in pairs(Theme.defaults) do
+        local value = saved[name]
+        if value == nil then value = default end
+        if not same(Theme.get(name), value) then
+            any = true
+            if same(value, default) then value = nil end
+            write(PREFIX .. name, value)
+        end
+    end
+    if any then changed(nil) end
+    return any
+end
+
 -- ── Resolved tokens ─────────────────────────────────────────────────────
 function Theme.night()
     local ok, Device = pcall(require, "device")
@@ -426,7 +505,7 @@ function Theme.resolved()
         rail_icon = accent.icons and strong(t.rail_icon) or INK,
         rail_glyph = accent.icons and strong(t.glyph) or INK,
         check = accent.checks and strong(t.accent) or INK,
-        label = accent.labels and strong(t.accent) or MUTED,
+        label = accent.labels and strong((night and Theme.get("night_hues")) and t.night_text or t.text) or MUTED,
         rail_mark = accent.rail and strong(t.accent) or INK,
         rail = surfaces and t.rail or NEUTRAL.rail,
         rail_active = surfaces and t.tint or NEUTRAL.rail_active,
@@ -437,12 +516,37 @@ function Theme.resolved()
         step_line = surfaces and t.step_line or NEUTRAL.step_line,
         paper = Theme.get("background") and t.wash or PAPER,
         shelf = t.shelf, highlight = t.highlight,
+        edge = EDGE, head_line = HEAD_LINE, row_line = ROW_LINE,
+        ink = INK, muted = MUTED, disabled = DISABLED, shadow = SHADOW, pair = PAIR, pair_line = PAIR_LINE,
+        quote = QUOTE,
     }
     if Theme.get("bars") then r.bar, r.bar_line = t.tint, t.rail_line end
     -- The generated green, rail and rail-active glyph sets are this exact look.
     r.exact = palette_id == "sage" and level_id == "medium" and not boost and not r.hues
     Theme._resolved = r
     return r
+end
+
+-- The primary fill (a filled button with white text: the Playback speed sheet, the
+-- Speed page and the Choose headphones dialog) for an accent triple: the accent mixed
+-- toward ink in 5 % steps until white text on it reaches 5:1. At night with
+-- "Keep palette hues" the fill as it shows after the inversion must reach
+-- 5:1 against the inverted white text too. Returns a day-space triple of
+-- whole numbers; the caller paints it through Theme.display like any token.
+function Theme.primaryFill(accent)
+    if type(accent) ~= "table" then accent = Theme.resolved().accent end
+    local ok, r = pcall(Theme.resolved)
+    local hues = ok and type(r) == "table" and r.hues
+    local function passes(c)
+        if Theme.contrast(WHITE, c) < 5 then return false end
+        return not hues or Theme.contrast(painted(c), painted(WHITE)) >= 5
+    end
+    local c, step = rounded(accent), 0
+    while step < 20 and not passes(c) do
+        step = step + 1
+        c = rounded(mix(accent, INK, step * 0.05))
+    end
+    return c
 end
 
 -- A token as painted: with "Keep palette hues" on, night mode gets the hue
@@ -466,7 +570,12 @@ end
 -- zone: panel, sheet, popup, status or library (KoboPressFeedback's `zone`).
 -- Returns whether the press is the color tint in that zone, the tint, and the
 -- gray press opacity (0..1) used otherwise and without color.
+-- The Playback speed sheet ("dial") and the Choose headphones dialog ("picker") are outside the
+-- press-tint trial: they press in the gray under every scope, "Everywhere"
+-- (the default) included, until the trial is decided.
+local OUTSIDE_TRIAL = { dial = true, picker = true }
 function Theme.pressScope(scope, zone)
+    if OUTSIDE_TRIAL[zone] then return false end
     if scope == "everywhere" then return true end
     if scope == "menus" then return zone == "panel" or zone == "sheet" or zone == "popup" end
     if scope == "panel" then return zone == "panel" end

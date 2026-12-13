@@ -12,6 +12,8 @@ return {
     status = Popups.status,
     advancedScreen = Popups.openAdvancedScreen,
     networkSettings = Popups.openNetworkSettings,
+    toggleWifiFromPanel = Popups.toggleWifiFromPanel,
+    wifiRowValue = Popups.wifiRowValue,
     open = function(action, host, on_status_changed)
         local open = openers[action]
         if not open then return end

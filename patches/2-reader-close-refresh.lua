@@ -16,8 +16,8 @@
 -- progress notices (narration starting, headphones connecting) close quietly; an
 -- untimed notice the reader taps away, and menus, sheets and dialogs that ask for a
 -- choice, still flash. A refresh left by a dialog that closed under the sleep screen
--- is dropped on wake, which stock already refreshes in full. The minimized narration
--- player stays on screen over the book and does not block the refresh.
+-- is dropped on wake, which stock already refreshes in full. The minified player
+-- stays on screen over the book and does not block the refresh.
 -- Sentence changes, seeks and page turns are not closes and never flash.
 --
 -- Delete this file to restore stock close refreshes.
@@ -36,7 +36,7 @@ local function isBook(window)
     return window.name == "ReaderUI" and window.document ~= nil and not window.tearing_down
 end
 
--- The audiobook plugin's narration bar (mini, corner or expanded player).
+-- The narration player window hosts both the minified player and bottom player.
 local function isNarrationPlayer(window)
     return window._plugin_chrome and window.ui_widget ~= nil
 end

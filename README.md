@@ -24,55 +24,76 @@
 
 ---
 
-Fern turns a Kobo Libra Colour into a read-along reader. Open a book from your [Storyteller](https://storyteller-platform.gitlab.io) server, put on your headphones, and the audiobook plays while the page follows the narrator, sentence by sentence. Your Storyteller library sits on the Home screen, books download with a tap, and your place stays in sync with your other devices.
+Fern is a KOReader fork for the Kobo Libra Colour, built for reading and listening with Storyteller. Open a book from your [Storyteller](https://storyteller-platform.gitlab.io) server, put on your headphones, and the audiobook plays while the page follows the narrator, sentence by sentence. Your Storyteller library sits on the Home screen, books download with a tap, and your place stays in sync with your other devices.
 
-Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets beside what you tapped, a library that looks like a shelf. It is not Storyteller-only: every EPUB and PDF still opens.
+Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets beside what you tapped, a library that looks like a shelf. You can also read EPUBs and PDFs without Storyteller.
 
 > [!NOTE]
 > **Works great with Storyteller.** Storyteller is a self-hosted platform that aligns an audiobook with its ebook. Fern is designed around the read-along EPUBs it produces. You bring your own server and your own books.
 
+## 📸 Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/reading-highlight.png" alt="Narration highlighting the current sentence" width="220">
+  <img src="docs/screenshots/player-bar.png" alt="Bottom player on a book page" width="220">
+  <img src="docs/screenshots/lock-screen.png" alt="Listening lock screen with playback controls" width="220">
+</p>
+
+[See all eight Kobo Libra Colour screenshots](docs/screenshots.md).
+
 ## ✨ Features
 
 **🎧 Read-along with Storyteller**
+
 - Audiobook plays while the page follows the narrator, sentence by sentence
 - Double-tap any sentence to start there; **Return to narration** brings you back after browsing
 - Narrated sentences never split across a page break
 - Your Storyteller library on Home: tap to download, resumable, verified
-- Reading position syncs on open and close, and asks when devices disagree
-- Headphone buttons skip back and forward; a small corner player stays out of the way
+- Reading position syncs when you open and close a book. **Automatically sync** is also on by default after you sign in
+- A bottom player with chapter, speed and volume controls, plus a minified player with an up-chevron button to open the bottom player
+- The listening lock screen opens with the frontlight off. Tap the sun to turn it on or off while you listen
 
 **🎧 Headphones**
-- One picker to choose, pair and reconnect; plays as soon as audio is ready
+
+- Pair, reconnect and rename headphones in the Bluetooth popup
 - Bluetooth turns on by itself for read-along books and after wake
 
 **📚 Menus made for e-ink**
+
 - One panel from the status bar, with a rail for Library, Settings, Book, Text, Audio and More
 - Short sheets beside a selection, word, link, highlight, note or book
 - Common values like font size, margins and speed adjust in place
+- The book card shows the title, author, cover and your reading progress while the book opens
 
 **🏠 Home**
+
 - Clean cover grid on wooden or grayscale shelves, or 72 paper patterns
-- Rows, columns and spacing per orientation
+- Rows, columns and spacing per orientation, with optional reading progress on covers
 - Status bar with clock, battery, Wi-Fi, Bluetooth and light, each one tap away
 
 **🎨 Theme & colors**
+
 - 28 palettes in three intensities, tuned for the Kaleido color screen
-- Tinted menus and bars, palette-matched shelves and highlights
+- Tinted menus and edge scroll bars, palette-matched shelves and highlights
 - E-ink contrast boost and a separate night palette
 
 **🔋 Battery**
+
 - Percentage inside the icon, or icon only
 - Red below 15%, green with a bolt while charging
 
-**🌿 Fern Home button**
+**🌿 Fern tab**
+
 - A Fern tab in the Kobo Home bar: tap to open, hold for the NickelMenu list
 - Opening Fern turns on Wi-Fi and Bluetooth and joins your network, so everything is ready on the first page
+
+Tap **Fern** in the panel header to open **About Fern** and see the version, KOReader base and credits.
 
 ## 📱 Compatibility
 
 **Compatible with Kobo Libra Colour (firmware 6.0.x; fully on 6.0.279225, see [compatibility](docs/compatibility.md)).**
 
-Other Kobos, plus Kindle, PocketBook, Android and Linux through KOReader, should run much of the interface, with fewer features. Device by device: [docs/compatibility.md](docs/compatibility.md).
+Other Kobos, plus Kindle, PocketBook, Android and Linux through KOReader, should run much of the interface, with fewer features. See the [device-by-device notes](docs/compatibility.md).
 
 ## 📦 Install
 
@@ -102,10 +123,15 @@ Before you start:
 
 1. Check that you have a Kobo Libra Colour on firmware 6.0.x.
 2. Back up `.adds/` and `.kobo/Kobo/Kobo eReader.conf` from the Kobo.
-3. Install stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
-4. Download `Fern-<version>-libra-colour.zip` from [Releases](https://github.com/lucasperretta/fern/releases), merge its `.adds` and `.kobo` folders into the Kobo's (never replace them; see [install by hand](docs/install.md#-install-by-hand)), and check them against `SHA256SUMS`.
-5. Eject, let the Kobo restart, and tap **Fern**.
-6. Connect [Storyteller](docs/storyteller.md).
+3. For a fresh install, follow the [install guide](docs/install.md#-install-by-hand) to set up stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
+4. Download `Fern-0.2.0-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
+5. Exit Fern (or KOReader on a fresh install). Connect your Kobo by USB and tap **Connect**. Merge the extracted `.adds/` and `.kobo/` folders into the Kobo's existing folders. Check the copied files against `SHA256SUMS` before ejecting.
+6. Eject safely, unplug and let the Kobo restart, then tap **Fern** on Kobo Home.
+7. To read along, connect [Storyteller](docs/storyteller.md).
+
+### 🔄 Update from Fern 0.1
+
+Back up first, then follow steps 4–6 to merge the 0.2 package into your existing Fern install. If you had turned **Automatically sync** off, turn it off again after updating to keep that choice.
 
 The full guide, with every file Fern installs, verification and first-run settings, is **[docs/install.md](docs/install.md)**.
 
@@ -127,7 +153,7 @@ Build the install package from a checkout:
 
 ```sh
 python3 -B release/build-release.py --tree . --version <version> --out dist \
-    --koreader-stock /path/to/koreader-v2026.07.1 --require-complete ...
+    --koreader-stock "$KOREADER_STOCK" --require-complete ...
 ```
 
 [docs/development.md](docs/development.md) covers the test requirements, the render harness, building the NickelMenu fork and the renderer, and the release package.
@@ -139,12 +165,12 @@ patches/            user patches: panel, sheets, Home, status bar, fixes
   kobo-menu-icons/  menu glyphs · kobo-popup-icons/ · storyteller-home/
   *.patch           changes to upstream files and plugins
 forks/
-  audiobook.koplugin/   read-along player, headphone picker (AGPL-3.0)
-  NickelMenu/           Fern Home tab: tap to open, hold for the menu (MIT)
+  audiobook.koplugin/   read-along player, Choose headphones dialog (AGPL-3.0)
+  NickelMenu/           Fern tab: tap to open, hold for the menu (MIT)
 nickelmenu/         Kobo Home entry, Fern tab config, Wi-Fi and Bluetooth helpers
 assets/ icons/      Home backgrounds, shelves, Lucide and Material icons
 styles/ settings/   style tweak and menu order
-renderer/           reproducible build of the EPUB renderer, plus the two CREngine patches (GPL-2.0)
+renderer/           reproducible build of the EPUB renderer, plus the CREngine patches (GPL-2.0)
 tests/              host tests and the menu render harness
 recovery/           reversible USB transfer tool with exact rollback
 release/            release package builder
@@ -158,10 +184,10 @@ Fern is a fork of [KOReader](https://github.com/koreader/koreader), licensed und
 | Part | Upstream | License |
 |---|---|---|
 | Reader | [koreader/koreader](https://github.com/koreader/koreader) v2026.07.1 | AGPL-3.0 |
-| Read-along plugin | [stradichenko/audiobook.koplugin](https://github.com/stradichenko/audiobook.koplugin) v0.6.20 | AGPL-3.0 |
-| Kobo Home tab | [nicoverbruggen/NickelMenu](https://github.com/nicoverbruggen/NickelMenu) fork-v1.5, a fork of [pgaskin/NickelMenu](https://github.com/pgaskin/NickelMenu) | MIT |
+| Audiobook Read-Along | [stradichenko/audiobook.koplugin](https://github.com/stradichenko/audiobook.koplugin) v0.6.20 | AGPL-3.0 |
+| Fern tab | [nicoverbruggen/NickelMenu](https://github.com/nicoverbruggen/NickelMenu) fork-v1.5, a fork of [pgaskin/NickelMenu](https://github.com/pgaskin/NickelMenu) | MIT |
 | EPUB renderer | [koreader/crengine](https://github.com/koreader/crengine) | GPL-2.0 |
-| Position sync | [Sirozha1337/storytellersync.koplugin](https://github.com/Sirozha1337/storytellersync.koplugin) 1.2.0 | MIT |
+| Storyteller Sync | [Sirozha1337/storytellersync.koplugin](https://github.com/Sirozha1337/storytellersync.koplugin) 1.2.0 | MIT |
 | Icons | [Lucide](https://lucide.dev) · [Material Symbols](https://github.com/google/material-design-icons) | ISC · Apache-2.0 |
 
 Full credits are in [NOTICE](NOTICE). Changes by release are in [CHANGELOG.md](CHANGELOG.md).
@@ -183,4 +209,4 @@ Fern is not affiliated with, endorsed by or supported by KOReader, Kobo or Rakut
 
 ---
 
-<p align="center"><sub>Questions and ideas: <a href="https://github.com/lucasperretta/fern/issues">issues</a> · <a href="CONTRIBUTING.md">contributing</a> · <a href="SAFETY.md">safety</a></sub></p>
+<p align="center"><sub><a href="../../issues">Issues</a> · <a href="CONTRIBUTING.md">contributing</a> · <a href="SAFETY.md">safety</a></sub></p>

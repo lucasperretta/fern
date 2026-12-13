@@ -96,7 +96,9 @@ class PowerTest(unittest.TestCase):
             self.cmd.run.reset_mock()
 
     def test_native_action_and_launch_anyway(self):
-        native, *wifi, launch = (ROOT/"koreader").read_text().splitlines()
+        # The Opening Fern message follows the launch; tests/launcher-opening.py covers it.
+        native, *wifi, launch, opening = (ROOT/"koreader").read_text().splitlines()
+        self.assertEqual(opening.strip(), "chain_success:dbg_toast:Opening Fern…")
         self.assertEqual(native.split(":")[-2:],["nickel_bluetooth","enable"])
         # Native Wi-Fi is requested after Bluetooth and before the helper chain, unless
         # Fern's Wi-Fi switch is off or the radio needs a restart (tests/wifi-radio.py).

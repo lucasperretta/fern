@@ -1,17 +1,17 @@
 # 📚 Kobo menu redesign
 
-The maintainer accepted the final look, and the panel shipped in Fern 1.0.0. This folder is its design reference: the design, its action inventory and its plan.
+The maintainer accepted the final look, and the panel shipped in Fern 0.1. This folder is its design reference: the design, its action inventory and its plan.
 
 ## 🗺️ Start here
 
-- Open [the interactive gallery](gallery.html) locally to try Home, an EPUB, a PDF, selection, cancel, Retry, and the headphone picker. Use [the full visual atlas](complete-preview.html) to browse, search or enlarge any of the 468 design sheets, including subscreens.
+- Open [the interactive gallery](gallery.html) locally to try Home, an EPUB, a PDF, selection, cancel, Retry, and the Choose headphones dialog. Use [the full visual atlas](complete-preview.html) to browse, search or enlarge any of the 468 design sheets, including subscreens.
 - [The full plan](FULL-PLAN.md) lists 447 nonempty destinations, conditional actions and native value editors. The counts differ because the atlas also shows worked examples and different states. [Context actions](actions-map.md) and [audio dialogs](audio-dialogs.md) specify the callbacks and state transitions behind those screens.
 - The lookup data is checked in. [Panel inventory](inventory.json) maps menu IDs to their source and destination. [Nested settings](nested.json), [additional native controls](supplement.json) and [format choices](format-choices.json) cover submenus and the 24 EPUB and 34 fixed-layout controls. [Context actions](actions.json) and [headphone states](headphones.json) complement that map. Generated names, counts, books and headphones in the preview are examples. Use live KOReader objects in the implementation.
 
 ## 🎨 Decisions to preserve
 
 - Large top-panel titles such as **Library** sit 4 px below the approved gallery baseline at the 568 px preview width (approved). The offset applies to the title text only, in the panel's design units; the left alignment and the approved header geometry (height, divider, controls and first row) stay. The maintainer declined a further title-spacing change on 2026-12-09.
-- The panel replaces KOReader's top menu at Home and in a book (maintainer decision, 2026-12-09). On Fern Home, either swipe edge opens the same opaque panel attached to the top status bar; in a book, either edge opens the book panel. A tap on those edges opens the panel too, as stock menus do, and so do the Menu key and the Show menu action. At Home an upward swipe from the bottom edge opens the panel rather than turning the library page; the maintainer prefers the menu there. Folders other than Home keep the stock file manager menu. If the panel cannot open, or `kobo_menu_panel_off` is set, the stock menus open instead. Menu search still walks the stock menu tree. Subpages navigate within the panel. Book, passage, download and headphone actions opened outside it use floating sheets.
+- The panel replaces KOReader's top menu at Home and in a book (maintainer decision, 2026-12-09). On Fern Home, either swipe edge opens the same opaque panel attached to the top status bar; in a book, either edge opens the book panel. A tap on those edges opens the panel too, as stock menus do, and so do the Menu key and the Show menu action. At Home an upward swipe from the bottom edge opens the panel rather than turning the library page; the maintainer prefers the menu there. Every other folder of the file browser opens the same panel, with the same tabs and openers, attached under that folder's header (Home, path, +), which stays visible above the status bar's divider; a tap on the header's Home or + closes the panel and reaches that control, and a tap elsewhere on the header just closes the panel (maintainer decision, 2026-12-11: no leftover KOReader menu). If the panel cannot open, or `kobo_menu_panel_off` is set, the stock menus open instead. Menu search still walks the stock menu tree. Subpages navigate within the panel. Book, passage, download and headphone actions opened outside it use floating sheets.
 - Use the final gallery as the visual reference. Keep serif headings, familiar row icons, muted evergreen, warm paper, and visible cover art and wood shelves. Use an icon with a small caption underneath on the narrow category rail. The category has a full-width tap target and a selection mark. Keep a small, labeled native **Exit** at the foot of the rail on every panel page. **×** dismisses the panel. **Home** stays in the reader status bar and invokes a single native book close.
 - Preserve the established 42 px status/footer control spacing and intentional control order. Home's first panel prioritizes continuing a book, reading history, collections, annotations and statistics. Sort, Cloud and Sync remain direct Home footer actions. In-book Find searches the open book. Status-bar Search goes to library search.
 - Keep commonly adjusted values inline. Group advanced controls by subject. Forward native visibility, enablement, hold actions, defaults, confirmations and plugin-provided children. The same action may have entry points in distinct contexts, such as book chapters and audio track chapters. Reuse its handler.
@@ -19,7 +19,9 @@ The maintainer accepted the final look, and the panel shipped in Fern 1.0.0. Thi
 - The text-selection menu opens next to the selected text, like stock KOReader, not at the mockups' fixed spot near the bottom (maintainer decision, 2026-12-09).
 - Respect the existing cover repaint, regional press feedback, rounded corners, and idle-reading refresh rules. Opening a review example is never grounds to change or write a real bookmark, download, network setting or headset state.
 
-The [compact-player addition](#-return-to-narration-acceptance) extends this design. The corner player's pill layout and the volume indicator are specified in [corner-player.md](corner-player.md). Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
+- The panel header carries a Fern pill that opens [About Fern](about.md), and About Fern is the last row of Settings at Home (twelve rows on one page) and of More › Settings in a book (maintainer decision, 2026-12-12).
+
+The [minified player addition](#-return-to-narration-acceptance) extends this design. The minified player's pill layout and the volume indicator are specified in [corner-player.md](corner-player.md). Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
 
 ## 🔧 Changing the panel
 
@@ -45,6 +47,7 @@ Shared contracts:
   - `patches/KoboMenuPanel.lua`: panel widget, rows, steppers and `M.build`.
   - `patches/kobo-menu-screens.lua`: per-tab content.
   - `patches/2-kobo-menu-panel.lua`: gesture hooks and status bar attachment.
+  - `patches/KoboAbout.lua`: the About Fern page and its Settings row, loaded by the panel; `fern-version.txt` beside it is the release's version stamp ([about.md](about.md)).
 - **Panel exports:**
   - `package.loaded.kobo_menu_panel.show(host, ui, menu_module)` and `.close(ui)` open and close the panel.
   - `package.loaded.kobo_reader_chrome` exposes the reader status bar and its single native close (`goHome`).

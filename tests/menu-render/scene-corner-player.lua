@@ -1,9 +1,11 @@
--- Render scene: the audiobook plugin's real corner player (the pill and its
--- play/pause circle) and the volume indicator, over a reading page, in
--- portrait and landscape, color, grayscale (an 8-bit buffer) and night.
--- The image packs only patches/, so stage the plugin's audiobookplayer.lua,
--- miniicon.lua, volumeindicator.lua, speedprefs.lua and icons/lucide-fine/ in
--- <patches>/audiobook/ and pass that copy as KOBO_PATCHES; run with
+-- Render scene: the audiobook plugin's real corner player (its open button,
+-- R79, drawn like the play circle since R85; the pill and its play/pause
+-- circle) and the volume indicator, over a reading page, in portrait and
+-- landscape, color, grayscale (an 8-bit buffer) and night. The image packs
+-- only patches/, so stage the plugin's audiobookplayer.lua, playerbar.lua,
+-- miniicon.lua, volumeindicator.lua, speedprefs.lua, icons/lucide-fine/ and
+-- icons/player-bar/ in <patches>/audiobook/ and pass that copy as
+-- KOBO_PATCHES; run with
 -- KOBO_RENDER_SCRIPT=scene-corner-player.lua and a private KOBO_RENDER_OUT.
 -- Each state is drawn the way UIManager draws it: the page, then the
 -- player's own paintTo (which blends a translucent corner and paints the
@@ -52,6 +54,7 @@ package.loaded.audiobook_gettext = function(s) return s end
 local Player = dofile("/patches/audiobook/audiobookplayer.lua")
 local SpeedPrefs = assert(Player.speedModule("speedprefs"), "speedprefs.lua staged")
 assert(Player.speedModule("volumeindicator"), "volumeindicator.lua staged")
+assert(Player.speedModule("playerbar"), "playerbar.lua staged (the open button needs the bar it opens)")
 step("player module")
 
 local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -131,7 +134,8 @@ local plugin = {
     setSetting = function(_, k, v) settings[k] = v end,
 }
 local function newPlayer(opts)
-    settings.corner_audio_player = opts.corner ~= false
+    -- "Player opens as" (R79): the corner unless a state asks for the bar.
+    settings.player_opens_as = opts.corner == false and "bottom" or "minified"
     settings.corner_player_opacity = opts.opacity or 100
     SpeedPrefs.setCornerShown(plugin, opts.speed ~= false)
     local p = Player:new{
@@ -154,19 +158,46 @@ local function geom(name, p)
     local parts = {}
     for _, seg in ipairs(layout and layout.segs or {}) do parts[#parts + 1] = seg.id .. "@" .. seg.x .. "+" .. seg.w end
     local r = p._volume_hud_rect
-    print(("KOBO_GEOM %s player %d,%d %dx%d pill %s circle %s segments %s indicator %s"):format(name,
-        p.dimen.x, p.dimen.y, p.dimen.w, p.dimen.h, layout and layout.pill_w or "-",
+    print(("KOBO_GEOM %s player %d,%d %dx%d open %s pill %s@%s circle %s segments %s indicator %s"):format(name,
+        p.dimen.x, p.dimen.y, p.dimen.w, p.dimen.h, layout and layout.open_w or "-",
+        layout and layout.pill_w or "-", layout and layout.pill_x or "-",
         layout and layout.play_x or "-", table.concat(parts, " "),
         r and ("%d,%d %dx%d"):format(r.x, r.y, r.w, r.h) or "-"))
 end
 
+-- The open button (R79), drawn like the play circle (R85): as large, and its
+-- inside (read just inside its left edge on the vertical middle, clear of
+-- the chevron) the same color as the play circle's at the same offset, so
+-- it is see-through exactly as much as the play circle (40 % shows the page).
+-- A stored night buffer is inverted back to the panel.
+local function checkOpen(name, p)
+    local layout = p:_cornerLayout()
+    if layout.open_w == 0 then print(("KOBO_BAD %s no open button"):format(name)); return end
+    local dx, py = math.floor(layout.open_w * 0.15), p.dimen.y + math.floor(p.dimen.h / 2)
+    local function rgb(x)
+        local c = screen.bb:getPixel(x, py):getColorRGB32()
+        local r, g, b = c.r, c.g, c.b
+        if screen.night_mode then r, g, b = 255 - r, 255 - g, 255 - b end
+        return r, g, b
+    end
+    local r, g, b = rgb(p.dimen.x + dx)
+    local pr, pg, pb = rgb(p.dimen.x + layout.play_x + dx)
+    print(("KOBO_GEOM %s open fill %d,%d,%d play fill %d,%d,%d size %d"):format(name, r, g, b, pr, pg, pb,
+        layout.open_w))
+    if layout.open_w ~= p._corner_button.width then print(("KOBO_BAD %s open button size"):format(name)) end
+    if math.abs(r - pr) > 2 or math.abs(g - pg) > 2 or math.abs(b - pb) > 2 then
+        print(("KOBO_BAD %s open button not drawn like the play circle"):format(name))
+    end
+end
+
 -- The play/pause circle's outline must be continuous: walk it a degree at a
 -- time, halfway through its thickness, and expect ink at every step.
-local function checkRing(name, p)
-    local btn, layout = p._corner_button, p:_cornerLayout()
+local function checkRing(name, p, open)
+    local layout = p:_cornerLayout()
+    local btn = open and p._corner_open or p._corner_button
     local d = math.min(btn.width, btn.height)
     local bw = math.max(1, btn.bordersize)
-    local cx = p.dimen.x + layout.play_x + btn.width / 2
+    local cx = p.dimen.x + (open and 0 or layout.play_x) + btn.width / 2
     local cy = p.dimen.y + btn.height / 2
     local mid = d / 2 - bw / 2
     local gaps = 0
@@ -176,6 +207,7 @@ local function checkRing(name, p)
         local py = math.floor(cy + mid * math.sin(a))
         if screen.bb:getPixel(px, py):getColor8().a > 0x80 then gaps = gaps + 1 end
     end
+    name = open and name .. " open" or name
     print(("KOBO_GEOM %s ring d=%d bw=%d gaps=%d"):format(name, d, bw, gaps))
     if gaps > 0 then print(("KOBO_BAD %s ring has %d gaps"):format(name, gaps)) end
 end
@@ -184,16 +216,10 @@ local function state(name, opts, crop)
     local good, why = pcall(function()
         local p = newPlayer(opts)
         if opts.bar then
-            p._tiny = false
+            -- The classic full-width bar (playback outside a book).
+            p._tiny, p._tall = false, false
             p:_applyMinimizedGeometry()
             p:refreshCornerOpacity()
-        end
-        if opts.full then
-            p._minimized = false
-            p.alpha = nil
-            p.dimen = Geom:new{ x = 0, y = 0, w = W, h = H }
-            -- Lay the player out once, as on screen, so the cover has a place.
-            p:paintTo(screen.bb, 0, 0)
         end
         if opts.indicator then
             p.volume_pct = opts.indicator
@@ -202,7 +228,11 @@ local function state(name, opts, crop)
         underlay()
         p:paintTo(screen.bb, 0, 0)
         geom(name, p)
-        if p._minimized and p._tiny and (opts.opacity or 100) == 100 then checkRing(name, p) end
+        if p._minimized and p._tiny and (opts.opacity or 100) == 100 then
+            checkRing(name, p)
+            if p:_cornerOpenWidth() > 0 then checkRing(name, p, true) end
+        end
+        if p._minimized and p._tiny then checkOpen(name, p) end
         emit(name)
         if crop then
             local pad = screen:scaleBySize(16)
@@ -230,10 +260,10 @@ local function states(suffix)
     state("volume-0" .. suffix, { indicator = 0, zoom_indicator = true })
     state("volume-50" .. suffix, { indicator = 50, zoom_indicator = true })
     state("volume-100" .. suffix, { indicator = 100, zoom_indicator = true })
-    -- Above a 40 % corner, above the full-width bar, over the full player.
+    -- Above a 40 % corner and above the full-width bar. (The full-screen
+    -- player is gone, R75; the taller bar shows no indicator.)
     state("volume-50-opacity40" .. suffix, { indicator = 50, opacity = 40 })
     state("volume-50-bar" .. suffix, { indicator = 50, corner = false, bar = true })
-    state("volume-50-full" .. suffix, { indicator = 50, full = true })
 end
 
 states("")
@@ -246,6 +276,7 @@ KOBO_COLOR = false
 screen.bb:free()
 screen.bb = BB.new(W, H, BB.TYPE_BB8)
 state("pill-gray", {}, true)
+state("pill-gray-opacity40", { opacity = 40 }, true)
 state("volume-50-gray", { indicator = 50, zoom_indicator = true })
 KOBO_COLOR = true
 screen.bb:free()
@@ -255,6 +286,7 @@ screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
 screen.night_mode = true
 screen.bb:setInverse(1)
 state("pill-night", {}, true)
+state("pill-night-opacity40", { opacity = 40 }, true)
 state("volume-50-night", { indicator = 50, zoom_indicator = true })
 state("volume-100-night-opacity40", { indicator = 100, opacity = 40 })
 screen.bb:setInverse(0)

@@ -41,7 +41,7 @@ jobs:
       id-token: write        # sign the provenance attestation
       attestations: write    # store it
     env:
-      BUILD_INPUTS_TAG: build-inputs-v2026.07.1
+      BUILD_INPUTS_TAG: build-inputs-v2026.07.1-2
       STORYTELLERSYNC_REPO: https://github.com/Sirozha1337/storytellersync.koplugin
       STORYTELLERSYNC_COMMIT: ef852ec05e04b62569a83805ba7f54a7a9246d90
       GH_TOKEN: ${{ github.token }}

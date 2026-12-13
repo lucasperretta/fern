@@ -1,6 +1,7 @@
 #!/bin/sh
 # Render scene-corner-player.lua: the audiobook plugin's real corner player
-# (the pill and its play/pause circle) and the volume indicator.
+# (its open button, the pill and its play/pause circle) and the volume
+# indicator.
 # Stages the plugin files the scene needs into a copy of patches/ (the image
 # packs only patches/), runs run.sh, and fails if any state did not draw.
 # Env: KOBO_RENDER_OUT (required: a private output folder), AUDIOBOOK_FORK
@@ -16,10 +17,10 @@ rm -rf "$stage"
 mkdir -p "$stage"
 cp -R "${KOBO_PATCHES:-$repo/patches}" "$stage/patches"
 mkdir -p "$stage/patches/audiobook/icons"
-for f in audiobookplayer.lua miniicon.lua volumeindicator.lua speedprefs.lua speeddial.lua; do
+for f in audiobookplayer.lua playerbar.lua miniicon.lua volumeindicator.lua speedprefs.lua speeddial.lua; do
     cp "$fork/$f" "$stage/patches/audiobook/"
 done
-cp -R "$fork/icons/lucide-fine" "$stage/patches/audiobook/icons/"
+cp -R "$fork/icons/lucide-fine" "$fork/icons/player-bar" "$stage/patches/audiobook/icons/"
 KOBO_PATCHES=$stage/patches KOBO_RENDER_SCRIPT=$here/scene-corner-player.lua sh "$here/run.sh"
 rm -rf "$stage" "$out/render.gz"
 if grep -a "^KOBO_BAD\|^KOBO_ERROR" "$out/render.log"; then exit 1; fi

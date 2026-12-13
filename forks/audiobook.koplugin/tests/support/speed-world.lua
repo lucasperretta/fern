@@ -119,6 +119,133 @@ function W.book(parts)
     return book
 end
 
+-- Live-speed streams (setting live_speed_player) ---------------------------------
+-- A stream keeps segments {t = output time, p = media position, s = speed};
+-- a restart-player stream has one. A live stream's decoder runs `lead`
+-- output seconds ahead of what is heard. An immediate command "Catempo -1
+-- tempo s" switches where the decoder is when ffmpeg takes it: at once, or
+-- `take_delay` seconds later (faults: ffmpeg busy, as the Kobo with
+-- Bluetooth was), and the probe reports that point `report_delay` seconds
+-- after (never with no_landing). A timed command "Catempo t tempo s" read
+-- before the decoder reaches media time start + t switches there exactly;
+-- one read later switches where the decoder is (a late landing).
+local function mediaAt(st, T)
+    local seg = st.segs[1]
+    for i = 2, #st.segs do
+        if st.segs[i].t <= T then seg = st.segs[i] else break end
+    end
+    return seg.p + (T - seg.t) * seg.s, seg.s
+end
+
+local function switchAt(st, T, s_new)
+    local p = mediaAt(st, T)
+    local last = st.segs[#st.segs]
+    if math.abs(last.p - p) < 1e-9 then
+        last.s = s_new
+    else
+        st.segs[#st.segs + 1] = {t = T, p = p, s = s_new}
+    end
+    return p
+end
+
+local function landQueued(st)
+    while st.queue[1] do
+        local q = st.queue[1]
+        if mediaAt(st, st.played + st.lead) < q.p - 1e-9 then return end
+        table.remove(st.queue, 1)
+        local last = st.segs[#st.segs]
+        if math.abs(last.p - q.p) < 1e-9 then
+            last.s = q.s
+        else
+            st.segs[#st.segs + 1] = {t = last.t + (q.p - last.p) / last.s, p = q.p, s = q.s}
+        end
+    end
+end
+
+-- Immediate commands ffmpeg takes now (their time has come).
+local function takeImmediate(st)
+    local pending = st.immediate
+    while pending and pending[1] and pending[1].at <= now() + 1e-9 do
+        local c = table.remove(pending, 1)
+        local p = switchAt(st, st.played + st.lead, c.s)
+        if c.rec then
+            st.reports[#st.reports + 1] = {rec = c.rec, pts = p - st.start, at = now() + (c.report_delay or 0)}
+        end
+    end
+end
+
+local function readCommand(st, line, rec, faults)
+    local t, s = line:match("^Catempo (%S+) tempo (%S+)\n$")
+    if t and tonumber(t) < 0 then
+        st.immediate = st.immediate or {}
+        st.immediate[#st.immediate + 1] = {s = tonumber(s), rec = type(rec) == "table" and rec or nil,
+            at = now() + (faults.take_delay or 0), report_delay = faults.report_delay}
+        takeImmediate(st)
+        return true
+    elseif t then
+        landQueued(st)
+        local p, s_new = st.start + tonumber(t), tonumber(s)
+        local decoder = st.played + st.lead
+        if mediaAt(st, decoder) <= p + 1e-9 then
+            local i = #st.queue + 1
+            while i > 1 and st.queue[i - 1].p > p do i = i - 1 end
+            table.insert(st.queue, i, {p = p, s = s_new})
+        else
+            st.late = (st.late or 0) + 1
+            st.segs[#st.segs + 1] = {t = decoder, p = mediaAt(st, decoder), s = s_new}
+        end
+        return true
+    end
+    local v = line:match("^cvolume %-1 volume (%S+)\n$")
+    if v then
+        st.volume = tonumber(v)
+        st.volume_changes = (st.volume_changes or 0) + 1
+        return true
+    end
+    return false
+end
+
+-- The control FIFO and ffmpeg's log, simulated. faults: write_fails (F2),
+-- ignores (ffmpeg reads nothing, F3), refuses (F4), refuses_after = n (F4
+-- from the command after the nth), take_delay and report_delay (seconds),
+-- no_landing (the probe never reports a landing).
+local function simControl(st, faults)
+    faults = faults or {}
+    st.reports = st.reports or {}
+    local ctl = {sent = 0, prompts = 0, sim = true, lines = {}, landed = {}}
+    function ctl:send(line, rec)
+        if faults.write_fails then return false end
+        self.sent = self.sent + 1
+        self.lines[#self.lines + 1] = line
+        local refused = faults.refuses_after and self.sent > faults.refuses_after
+        if not (faults.ignores or faults.refuses or refused) then
+            assert(readCommand(st, line, rec, faults), "the stream cannot read " .. line)
+        end
+        return true
+    end
+    function ctl:poll()
+        if faults.ignores then return end
+        self.prompts = self.sent
+        if faults.refuses and self.sent > 0 then self.failed = "queue" end
+        if faults.refuses_after and self.sent > faults.refuses_after then self.failed = "queue" end
+        takeImmediate(st)
+        if faults.no_landing then
+            -- ffmpeg replied (it took the change); the probe shows nothing after.
+            self.awaiting = #st.reports > 0 or nil
+            return
+        end
+        while st.reports[1] and st.reports[1].at <= now() + 1e-9 do
+            local r = table.remove(st.reports, 1)
+            r.rec.pts = r.pts
+            self.landed[#self.landed + 1] = r.rec
+        end
+    end
+    function ctl:pending() return #st.reports > 0 or (st.immediate ~= nil and #st.immediate > 0) end
+    function ctl:close() self.closed = true end
+    return ctl
+end
+W.mediaAt = mediaAt
+
 -- Cue i's page at content position pos (a spanning cue turns at its middle).
 local function cuePage(e, pos)
     if e.page_to and pos >= (e.start_time + e.end_time) / 2 then return e.page_to end
@@ -136,16 +263,21 @@ end
 
 -- A session: engine + sync + view for one book ----------------------------------
 -- opts: mode ("pulse" | "wall"), latency (wall only), speed (saved setting),
---       settings (plugin settings), start (part index), at (start position).
+--       settings (plugin settings), start (part index), at (start position),
+--       decoder_lead and faults (live-speed streams, see simControl).
+-- FERN_LIVE_SPEED=1 in the environment turns the live-speed player on for
+-- every session that does not set it, to run any world-based test with it.
 function W.session(book, opts)
     opts = opts or {}
     timers, timer_errors = {}, {}
     local mode = opts.mode or "pulse"
     local tmp = assert(W.tmp, "set W.tmp to a temporary directory")
     local settings = {playback_speed = opts.speed or 1.0}
+    if os.getenv("FERN_LIVE_SPEED") == "1" then settings.live_speed_player = true end
     for k, v in pairs(opts.settings or {}) do settings[k] = v end
 
-    local s = {book = book, mode = mode, settings = settings, streams = {}, events = {},
+    local s = {book = book, mode = mode, settings = settings, streams = {}, events = {}, controls = {},
+        faults = opts.faults,
         gotos = 0, page = 1, painted = nil, label = nil, violations = {}, paint_log = {}, mark_from = 1}
     local function violate(msg)
         if #s.violations < 40 then
@@ -212,14 +344,26 @@ function W.session(book, opts)
     end
     engine._playFfmpegPipe = function(self, gen)
         local offset = self._seek_offset or 0
-        local st = {file = self.current_path, start = offset, speed = self._playback_speed or 1, volume = self._volume or 1,
-            played = 0, played_ms = 0, gen = gen, spawned_at = now(), latency = 0}
+        -- The gain the real decode command carries (unity with device volume).
+        local gain = self._decodeGain and self:_decodeGain() or self._volume or 1
+        local st = {file = self.current_path, start = offset, speed = self._playback_speed or 1, volume = gain,
+            played = 0, played_ms = 0, gen = gen, spawned_at = now(), latency = 0, lead = 0, queue = {}}
+        st.segs = {{t = 0, p = offset, s = st.speed}}
         if mode == "pulse" then
             -- As _playFfmpegPipe's PulseAudio branch: clock from the stream time.
             st.clock = tmp .. "/pulse-time-" .. gen .. "-" .. #s.streams
-            self._pulse_clock = {path = st.clock, start = offset, last = offset, speed = self._playback_speed or 1}
+            self._pulse_clock = self._newPulseClock and self:_newPulseClock(st.clock, offset)
+                or {path = st.clock, start = offset, last = offset, speed = self._playback_speed or 1}
             os.remove(st.clock)
             self.position_latency_s = 0
+            -- The live-speed player: a control on the stream and a piecewise clock.
+            if self._liveSpeedEnabled and self:_liveSpeedEnabled() then
+                self:_startLiveClock(self._pulse_clock)
+                st.live, st.lead = true, opts.decoder_lead or 1.2
+                self._speed_ctl = simControl(st, s.faults)
+                self._speed_ctl.has_volume = self._volume_mode ~= "device"
+                s.controls[#s.controls + 1] = self._speed_ctl
+            end
         else
             self.position_latency_s = opts.latency or 1.7
             st.latency = self.position_latency_s
@@ -283,12 +427,14 @@ function W.session(book, opts)
         local st = engine._sim_stream
         if not (st and engine.is_playing and not engine.is_paused) then return end
         local dur = book.by_path[st.file].duration
-        local decode_before = st.start + st.played * st.speed
+        local decode_before = (mediaAt(st, st.played))
         if decode_before >= dur and not st.ended then return end
         -- Whole milliseconds, so the clock feed and the truth agree exactly.
         st.played_ms = st.played_ms + math.floor(dt * 1000 + 0.5)
         st.played = st.played_ms / 1000
-        local decode = math.min(dur, st.start + st.played * st.speed)
+        landQueued(st)
+        if st.immediate then takeImmediate(st) end
+        local decode = math.min(dur, (mediaAt(st, st.played)))
         if mode == "pulse" then
             local f = assert(io.open(st.clock, "a"))
             f:write(string.format("Time: %.3f sec; Latency: 0 usec.\r", st.played))
@@ -366,7 +512,10 @@ function W.session(book, opts)
     -- The speed the listener hears now (nil when nothing plays).
     function s:audibleSpeed()
         local st = engine._sim_stream
-        if st and engine.is_playing and not engine.is_paused then return st.speed end
+        if st and engine.is_playing and not engine.is_paused then
+            local _, speed = mediaAt(st, st.played)
+            return speed
+        end
         return nil
     end
 

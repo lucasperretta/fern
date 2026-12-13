@@ -8,6 +8,11 @@ Fallbacks: minimal Lua parsers for MP3 (ID3v2 CHAP) and OGG (VorbisComment).
 
 local logger = require("logger")
 
+-- One shell word, single-quoted: the shell expands nothing in it (W1).
+local function shq(s)
+    return "'" .. (tostring(s):gsub("'", "'\\''")) .. "'"
+end
+
 local MetadataParser = {}
 MetadataParser.__index = MetadataParser
 
@@ -54,7 +59,7 @@ end
 function MetadataParser:_md5(text)
     -- Simple hash for cache filenames. Not cryptographic, just needs to be
     -- consistent and low-collision for file paths.
-    local h = io.popen('echo -n ' .. text:gsub("'", "'\\''") .. " | md5sum 2>/dev/null | awk '{print $1}'")
+    local h = io.popen('echo -n ' .. shq(text) .. " | md5sum 2>/dev/null | awk '{print $1}'")
     if h then
         local hash = h:read("*l")
         h:close()
@@ -112,9 +117,9 @@ function MetadataParser:parseWithFfprobe(path)
     end
 
     local cmd = string.format(
-        '"%s" -v quiet -print_format json -show_chapters -show_format "%s" 2>/dev/null',
-        ffprobe_path:gsub('"', '\\"'),
-        path:gsub('"', '\\"')
+        '%s -v quiet -print_format json -show_chapters -show_format %s 2>/dev/null',
+        shq(ffprobe_path),
+        shq(path)
     )
     logger.warn("MetadataParser: running ffprobe cmd")
     local h = io.popen(cmd)
@@ -438,10 +443,10 @@ function MetadataParser:extractCoverArt(audio_path, plugin_dir)
     os.execute("mkdir -p '" .. cache_dir:gsub("'", "'\\''") .. "'")
 
     local cmd = string.format(
-        '"%s" -y -i "%s" -an -vcodec copy -f image2 -vframes 1 "%s" 2>/dev/null',
-        ffmpeg_path:gsub('"', '\\"'),
-        audio_path:gsub('"', '\\"'),
-        cache_path:gsub('"', '\\"')
+        '%s -y -i %s -an -vcodec copy -f image2 -vframes 1 %s 2>/dev/null',
+        shq(ffmpeg_path),
+        shq(audio_path),
+        shq(cache_path)
     )
     logger.dbg("MetadataParser: extracting cover art:", cmd)
     local rc = os.execute(cmd)

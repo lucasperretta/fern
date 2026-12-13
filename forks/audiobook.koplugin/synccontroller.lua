@@ -1986,8 +1986,8 @@ function SyncController:showPlaybackBar()
         self:hidePlaybackBar()
     end
 
-    -- TTS read-along reuses the AudiobookPlayer chrome in tts_mode (mini bar
-    -- with speed/sleep controls, full player with chapter list and scrubber).
+    -- Text-to-speech reuses AudiobookPlayer in tts_mode with the classic bar
+    -- or Large player bar and its own speed and Sleep timer controls.
     -- Same hotfix-load convention as MediaSync.
     local AudiobookPlayer
     do
@@ -2050,6 +2050,8 @@ function SyncController:showPlaybackBar()
         on_play_pause = function()
             if controller:isPlaying() then
                 controller:pause()
+                -- The reader's pause wins over a resume the last wake still owes.
+                if plugin and plugin.dropWakeResume then plugin:dropWakeResume() end
             elseif controller:isPaused() then
                 controller:resume()
             else
@@ -2075,6 +2077,7 @@ function SyncController:showPlaybackBar()
             controller:seekToProgress(pct)
         end,
         on_close = function()
+            if plugin and plugin.dropWakeResume then plugin:dropWakeResume() end
             controller:stop({ hide_bar = true })
         end,
         on_chapter_list = function()
@@ -2260,6 +2263,171 @@ function SyncController:updatePlaybackBar()
     -- Update play/pause state
     self.playback_bar:updatePlayState(self:isPlaying())
     self:_refreshTtsTimeUi()
+end
+
+-- Sentences are placed by document position, compared without whitespace
+-- (the page text and its parse differ there) and without control characters
+-- or hyphens (the parser drops them where a word wraps).
+local function positionKey(text)
+    return (tostring(text or ""):gsub("[%z\1-\32%-]", ""))
+end
+
+local function startsWith(s, prefix) return prefix ~= "" and s:sub(1, #prefix) == prefix end
+local function endsWith(s, suffix) return suffix ~= "" and s:sub(-#suffix) == suffix end
+
+-- Where each sentence (up to `upto`) starts in the page key, in order, and
+-- how much of it the page holds. A sentence that runs past the page's end
+-- (cut, or carried over from the next page) holds the page's rest. Stops at
+-- the first sentence not on the page.
+local function locateSentences(page, sentences, upto)
+    local starts, lens, from = {}, {}, 1
+    for i, sentence in ipairs(sentences) do
+        if upto and i > upto then break end
+        local key = positionKey(sentence.text)
+        if key == "" then break end
+        local at, len = page:find(key, from, true), #key
+        if not at then
+            local first = key:sub(1, 1)
+            local p = page:find(first, from, true)
+            while p do
+                local rest = page:sub(p)
+                if startsWith(key, rest) then at, len = p, #rest; break end
+                p = page:find(first, p + 1, true)
+            end
+            if at then starts[i], lens[i] = at, len end
+            break
+        end
+        starts[i], lens[i] = at, len
+        from = at + len
+    end
+    return starts, lens
+end
+
+--- The visible page's text and where it starts in the document: an
+--- xpointer (rolling) or the page number (paged). nil when unknown.
+function SyncController:_viewAnchor()
+    local plugin = self.plugin
+    local ui = plugin and plugin.ui
+    local doc = ui and ui.document
+    if not doc then return end
+    local ok, text, anchor = pcall(function()
+        if ui.rolling and doc.getTextFromPositions then
+            local Screen = require("device").screen
+            local res = doc:getTextFromPositions({ x = 0, y = 0 },
+                { x = Screen:getWidth(), y = Screen:getHeight() }, true)
+            if res then return res.text, res.pos0 end
+        elseif ui.paging and ui.getCurrentPage and plugin.getCurrentPageText then
+            return plugin:getCurrentPageText(), ui:getCurrentPage()
+        end
+    end)
+    if ok and type(text) == "string" and text ~= "" and anchor ~= nil then return text, anchor end
+end
+
+--- Characters (without whitespace) from the page start `from` to the page
+--- start `to`, negative when `to` comes first. nil when not comparable.
+function SyncController:_anchorDistance(from, to)
+    if from == to then return 0 end
+    if type(from) ~= "string" or type(to) ~= "string" then return end
+    local doc = self.plugin and self.plugin.ui and self.plugin.ui.document
+    if not (doc and doc.compareXPointers and doc.getTextFromXPointers) then return end
+    local ok, order = pcall(doc.compareXPointers, doc, from, to)
+    if not ok or type(order) ~= "number" then return end
+    if order == 0 then return 0 end
+    local a, b = from, to
+    if order < 0 then a, b = to, from end
+    local ok_text, between = pcall(doc.getTextFromXPointers, doc, a, b)
+    if not ok_text or type(between) ~= "string" then return end
+    local n = #positionKey(between)
+    return order > 0 and n or -n
+end
+
+--- Where the parse's own text starts in the page key: a full page's parse
+--- is the page, a "read from here" parse is the page from the selection on.
+--- Both run to the page's end. nil when no single place fits: the page
+--- holds that text twice, or not at all.
+local function parseOffset(page, source)
+    if source == "" then return end
+    if #source <= #page and page:sub(-#source) == source then return #page - #source end
+    local found, at = nil, page:find(source, 1, true)
+    while at do
+        if found then return end
+        found = at - 1
+        at = page:find(source, at + 1, true)
+    end
+    if found then return found end
+    -- The parse runs past the page's end (the view shrank): the longest
+    -- page tail that opens it.
+    for at = 1, #page do
+        if source:sub(1, #page - at + 1) == page:sub(at) then return at - 1 end
+    end
+end
+
+--- Where sentence `index` of the current parse is in the document, saved
+--- at sleep: the page's start, the sentence's place in that page's text and
+--- its text. The sentence is placed in the parse's own text, and the parse
+--- in the page, so a copy of it earlier on the page (above a "read from
+--- here" selection) is never taken for it. nil when the page does not show
+--- it or the parse has no single place on the page.
+function SyncController:_sentencePosition(index)
+    local parsed = self.parsed_data
+    local sentences = parsed and parsed.sentences
+    if not (sentences and index and sentences[index]) then return end
+    local text, anchor = self:_viewAnchor()
+    if not text then return end
+    local page = positionKey(text)
+    local source = parsed.text
+    if type(source) ~= "string" or source == "" then
+        local parts = {}
+        for i, sentence in ipairs(sentences) do parts[i] = tostring(sentence.text or "") end
+        source = table.concat(parts, " ")
+    end
+    source = positionKey(source)
+    local base = parseOffset(page, source)
+    if not base then return end
+    local starts = locateSentences(source, sentences, index)
+    if not starts[index] then return end
+    local at = base + starts[index]
+    if at > #page then return end
+    return { anchor = anchor, at = at, key = positionKey(sentences[index].text) }
+end
+
+--- Locate the pre-suspend sentence after relayout, by its document
+--- position (_sentencePosition), never by its text alone: a copy of the
+--- line elsewhere is not the one heard. A sentence of the new parse is a
+--- match only when it overlaps the place the saved one held, with the same
+--- text, starting where it started or ending where it ended (a page edge
+--- may cut either one). One exact match wins; otherwise one match within 2
+--- characters (the two text sources can differ that much). nil when the
+--- position is unknown, off the page or matches no single sentence;
+--- narration then stays paused.
+function SyncController:_findRelayoutSentence(position)
+    local new = self.parsed_data and self.parsed_data.sentences
+    if not (position and position.key ~= "" and new) then return end
+    local text, anchor = self:_viewAnchor()
+    if not text then return end
+    local shift = self:_anchorDistance(position.anchor, anchor)
+    if not shift then return end
+    local page = positionKey(text)
+    local starts, lens = locateSentences(page, new)
+    local key = position.key
+    local s = position.at - shift
+    local e = s + #key
+    local exact, near = {}, {}
+    for j, t in pairs(starts) do
+        local te = t + lens[j]
+        if t < e and te > s then
+            local held = page:sub(t, te - 1)
+            local ds = (startsWith(key, held) or startsWith(held, key)) and math.abs(t - s)
+            local de = (endsWith(key, held) or endsWith(held, key)) and math.abs(te - e)
+            if ds == 0 or de == 0 then
+                exact[#exact + 1] = j
+            elseif (ds and ds <= 2) or (de and de <= 2) then
+                near[#near + 1] = j
+            end
+        end
+    end
+    if #exact == 1 then return exact[1] end
+    if #exact == 0 and #near == 1 then return near[1] end
 end
 
 --[[--
@@ -2875,6 +3043,8 @@ Resume playback.
 --]]
 function SyncController:resume(auto)
     if self.state == self.STATE.PAUSED then
+        -- After sleep, the wake must restart the sentence once the menu closes.
+        if auto and self.plugin and self.plugin._wake_restart then return end
         -- If this is an auto-resume (overlay closed) but the user had
         -- explicitly paused, stay paused.
         if auto and self._user_paused then
@@ -3339,6 +3509,7 @@ function SyncController:nextSentence()
     if not self.parsed_data or self.state == self.STATE.STOPPED then
         return
     end
+    if self.plugin and self.plugin.dropWakeResume then self.plugin:dropWakeResume() end
 
     -- If we're mid-concat, advance reading index to the sentence currently
     -- being heard so readNextSentence skips past it.
@@ -3364,6 +3535,7 @@ function SyncController:prevSentence()
     if not self.parsed_data or self.state == self.STATE.STOPPED then
         return
     end
+    if self.plugin and self.plugin.dropWakeResume then self.plugin:dropWakeResume() end
 
     -- If mid-concat, figure out which sentence we're currently hearing
     local current_idx = self.reading_sentence_idx
@@ -3612,6 +3784,7 @@ function SyncController:seekToProgress(pct)
     if not self.parsed_data or not self.total_sentences or self.total_sentences < 1 then
         return
     end
+    if self.plugin and self.plugin.dropWakeResume then self.plugin:dropWakeResume() end
     pct = tonumber(pct) or 0
     if pct < 0 then pct = 0 end
     if pct > 1 then pct = 1 end
@@ -3637,8 +3810,10 @@ end
 
 function SyncController:_gotoTocEntry(entry)
     if not entry then return end
-    local ui = self.plugin and self.plugin.ui
+    local plugin = self.plugin
+    local ui = plugin and plugin.ui
     if not ui then return end
+    if plugin.dropWakeResume then plugin:dropWakeResume() end
     if entry.xpointer and ui.rolling then
         ui:handleEvent(Event:new("GotoXPointer", entry.xpointer))
     elseif entry.page and ui.document and ui.document.gotoPage then

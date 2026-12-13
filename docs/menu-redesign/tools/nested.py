@@ -9,7 +9,6 @@ parser.add_argument('stock', type=Path, help='Extracted pinned KOReader director
 STOCK=parser.parse_args().stock.resolve()
 if not (STOCK/'frontend/ui/elements/reader_menu_order.lua').is_file():
     parser.error('Expected the pinned KOReader tree')
-AUDIO=OUT.parents[1]/'forks/audiobook.koplugin'
 # Menus built in their own factories retain their registered parent.
 factories={'screen_rotation_menu_table':'screen_rotation','screen_dpi_menu_table':'screen_dpi','screen_eink_opt_menu_table':'screen_eink_opt','refresh_menu_table':'screen_eink_opt','waveform_level':'screen_eink_opt','screen_notification_menu_table':'screen_notification','screen_color_menu_table':'color_rendering','screensaver_menu':'screensaver','physical_buttons':'physical_buttons_setup','page_turns':'page_turns','menu_activate':'menu_activate','font_ui_fallbacks':'font_ui_fallbacks','page_overlap':'page_overlap','menu_keyboard_layout':'keyboard_layout','mass_storage':'mass_storage_settings','font_settings':'change_font'}
 token=re.compile(r'''--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]''',re.S)
@@ -65,21 +64,21 @@ def scan(p,root):
 for f in [*(STOCK/'frontend').rglob('*.lua'),*(STOCK/'plugins').glob('*.koplugin/*.lua')]:
     if f.parent.name=='elements' or f.stem in ('translator','manager','readertypography','readerfooter') or 'menu_items.' in f.read_text():scan(f,STOCK)
 # Explicit destinations for custom audiobook options assembled by several menu builders.
-def audio(dest,labels,src='main.lua',line=719):
+def audio(dest,labels,src='main.lua',line=823):
     for lab in labels.split('|'):
         out.append(dict(key='audiobook',path=[dest,lab],source='audiobook.koplugin/'+src,line=line))
 audio('Playback','Play aligned/enriched audiobook|Play unaligned audiobook|Start music playlist|Start text-to-speech from current page|Audiobookshelf')
-audio('Playback behavior','Keep playing when lid is closed|Pause reading when a menu opens',line=937)
-audio('Narration focus','Highlight style|Dim text outside narrated sentence|Daytime narration refresh trial|Auto-advance pages|Highlight sentences|Highlight words|Group short cues|Double tap a word to play its narration|Follow narration page|Overlay sync offset',line=992)
-audio('Player layout','Hide control bar while playing|Hide progress bar during read-along|Corner player opacity|Keep the audiobook bar|Lock KOReader page margins|Keep status bars during read-aloud|Large player bar|Arrange the bar’s buttons|Line-by-line view in the full-screen player',line=957)
-audio('Sleep timer','Off|15 min|30 min|45 min|60 min|1 hour|2 hours|3 hours|Custom duration|Put device to sleep when timer ends',line=1198)
+audio('Playback behavior','Keep playing when lid is closed|Pause reading when a menu opens',line=1026)
+audio('Narration focus','Highlight style|Surrounding text: N%|Daytime narration refresh trial|Auto-advance pages|Highlight sentences|Highlight words|Group short cues|Double tap a word to play its narration|Follow narration page|Overlay sync offset',line=1089)
+audio('Player layout','Hide control bar while playing|Hide progress bar during read-along|Corner player opacity|Keep the audiobook bar|Lock KOReader page margins|Keep status bars during read-aloud|Large player bar|Arrange the bar’s buttons|Line-by-line view in the full-screen player',line=1046)
+audio('Sleep timer','Off|15 min|30 min|45 min|60 min|1 hour|2 hours|3 hours|Custom duration|Put device to sleep when timer ends',line=1317)
 audio('Speech & voices','Engine|Voice|Language|Speech rate|Pitch|Volume|Word gap|Clause pause|Sentence pause|Paragraph pause|Download voices|Engine-specific settings','menubuilder.lua',58)
-audio('Session recorder','Start or stop recording|Video FPS|Video scale|Video quality|Include audio in video file|Save separate audio files|Maximum screenshot interval',line=804)
-audio('Maintenance','Generate bug report|Run device benchmark|Audiobook cache|Check for updates|About / Debug info',line=1385)
+audio('Session recorder','Start or stop recording|Video FPS|Video scale|Video quality|Include audio in video file|Save separate audio files|Maximum screenshot interval',line=893)
+audio('Maintenance','Generate bug report|Run device benchmark|Audiobook cache|Check for updates|About / Debug info',line=1514)
 audio('Audiobookshelf','Server settings|Sign in|Browse libraries|Search library|Downloaded items|Play downloaded item|Remove download|Manual position sync','absbrowse.lua',94)
 out=[row for row in out if row['key']!='ssh']
 for label in ('Start SSH','Stop SSH','SSH status'):
-    out.append(dict(key='ssh',path=[label],source='patches/2-local-ssh.lua',line=169))
+    out.append(dict(key='ssh',path=[label],source='patches/2-local-ssh.lua',line=296))
 seen=set();unique=[]
 for row in out:
     key=(row['key'],tuple(row['path']))

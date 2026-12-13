@@ -1,19 +1,51 @@
 # 📸 Screenshots
 
-There are none yet, on purpose.
+Fern 0.2 on a Kobo Libra Colour. [Back to the README](../README.md).
 
-Fern runs on an e-ink screen, and a picture here should show exactly what the Kobo shows: the real fonts, icons, status bar and colors at the Libra Colour's resolution. Renders made on a computer come close but do not match the device, so they are not published as screenshots.
+## 📖 Narration highlight
 
-Photographs and captures from a real Kobo Libra Colour will be added here.
+![Current narrated sentence in full ink on the reading page](screenshots/reading-highlight.png)
 
-## 📷 Want to help?
+The current sentence stays in full ink while the surrounding text dims.
 
-If you run Fern and can take clear photographs or screen captures of it, they are welcome. See [CONTRIBUTING.md](../CONTRIBUTING.md), and check before you send them that:
+## 🎧 Bottom player
 
-- they come from the device itself, unedited apart from cropping;
-- no book you do not have the rights to show is in the frame;
-- no personal detail is visible: account names, server addresses, network names, serial numbers.
+![Bottom player below the reading page](screenshots/player-bar.png)
 
-## 🎨 Design mock-ups
+The bottom player puts playback, chapters, speed and volume on the reading page.
 
-[`docs/menu-redesign/`](menu-redesign/) holds the browser pages used while designing Theme & colors ([theme.html](menu-redesign/theme.html)), the battery indicator ([battery.html](menu-redesign/battery.html)) and the headphone picker ([headphones.html](menu-redesign/headphones.html)). They are design mock-ups, not captures of the device, and the device is the reference where they differ.
+## ⬆️ Minified player
+
+![Minified player with its up-chevron button](screenshots/minified-player.png)
+
+Tap the up-chevron button to open the bottom player.
+
+## 🔒 Listening lock screen
+
+![Listening lock screen with the bottom player](screenshots/lock-screen.png)
+
+Narration keeps playing with the bottom player available. Tap the sun to turn the frontlight on or off.
+
+## 👆 Locked controls
+
+![Listening lock screen with dimmed playback controls and Hold to unlock](screenshots/lock-screen-controls-locked.png)
+
+The controls dim when locked. Press and hold **Hold to unlock** to use them again.
+
+## 📖 Reading progress
+
+![Reading progress on the book card](screenshots/loading-bar.png)
+
+The bar shows how far you’ve read in the book.
+
+## ⚙️ Player settings
+
+![Player settings with Player opens as and Keep player space](screenshots/player-settings.png)
+
+Choose how the player opens and whether to reserve space for it.
+
+## 🎨 Theme & colors
+
+![Fern's Theme & colors settings](screenshots/theme-colors.png)
+
+Choose a palette and where Fern uses its colors.

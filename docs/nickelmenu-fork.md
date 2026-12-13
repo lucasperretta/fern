@@ -1,4 +1,4 @@
-# 🏠 NickelMenu fork: Fern Home tab
+# 🏠 NickelMenu fork: Fern tab
 
 Current build: `fork-v1.5-fern.8-g810e704`; its library is pinned in `release/build-release.py`.
 
@@ -65,8 +65,8 @@ The version is `fork-v1.5-fern.<n>-g<commit>`: `<n>` counts the Fern changes on 
 
 | File | SHA-256 |
 |---|---|
-| `Kobo.tgz` (only member `imageformats/libnm.so`, root-owned, 0755) | `c7b1b78750b20ad2715a6e501566ce3882c1270413b6639a6e87c8f5d34a9257` |
-| `libnm.so` (pinned in `release/build-release.py`) | `5f6b0ed2d3846f999a8d0d7658f8543e1fb2b25595ae068e93048aeae4d9ae40` |
+| `Kobo.tgz` (only member `imageformats/libnm.so`, root-owned, 0755) | `8377510c9cdd10175afa5bd04e015a5b753c844f614bb0eb76d6370296014669` |
+| `libnm.so` (pinned in `release/build-release.py`) | `39b8e1bfa5f638658ddcfd372bbef8716dc6ce121db0d83d8385db0ebc12433e` |
 | `baseline-libnm.so` (the control build, not for install) | `8ae1b75f1e7f5e3b56659c9dd338318078d797e4591aa5e64065501019ac601a` |
 
 The previous build, `fork-v1.5-fern.7-g29a3b0f` (no one-shot open), stays in `private/nickelmenu-fern-build-second/`: `Kobo.tgz` `f725f186d30b0bf6ff367ba6a131da4229f5b6a9d3744e7c9e284fddcf6e6028`, `libnm.so` `4c6bedc7076ff11c29ed451fa88423dfeb099371694d2c88f2160a07d77e1861`. Earlier builds (`fern.4` to `fern.7`) and their hashes are in the maintainer's private records. To package one of them with `release/build-release.py`, pass `--nickelmenu-lib-sha256` with its library hash. Each build compiled with `-Werror` and the package checker passed paths, permissions, ARM hard-float and Qt6 dependencies. The Qt5 target was not built.

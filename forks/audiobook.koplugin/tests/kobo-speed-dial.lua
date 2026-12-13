@@ -1,8 +1,8 @@
 -- run-host: {fork}
 -- Loads the real speeddial.lua (and speedprefs.lua) with stub KOReader widgets
 -- and checks the Playback speed sheet's behavior: placement above the player,
--- − / + (hold 0.1), the scale, chips, Save, Edit/Done, Reset, the limit
--- messages, the time-left line, on_change for every change, partial refresh
+-- − / + (hold 0.1), the scale, chips, Add, Edit/Done, Reset, no messages
+-- and no hint (R17, R18), the time-left line, page buttons closing it, on_change for every change, partial refresh
 -- regions, and a clean close with no timers.
 -- Host only (LuaJIT); widget metrics are approximations, so this proves the
 -- sheet's logic, not its pixels. Pixels: the render scene (see the report).
@@ -116,6 +116,10 @@ local function target(dial, id)
     for _, t in ipairs(dial.targets) do if t.id == id then return t end end
     error("no target " .. id)
 end
+local function has_target(dial, id)
+    for _, t in ipairs(dial.targets) do if t.id == id then return true end end
+    return false
+end
 local function center(r) return { x = r.x + math.floor(r.w / 2), y = r.y + math.floor(r.h / 2) } end
 local function tap(dial, id) dirty = {}; return dial:onTapDial(nil, { pos = center(target(dial, id).screen) }) end
 local function hold(dial, id) dirty = {}; return dial:onHoldDial(nil, { pos = center(target(dial, id).screen) }) end
@@ -141,10 +145,13 @@ do -- open: shown at once, placed above the player, regional ui refresh
     assert(dial.frame.x == math.floor((W - dial.frame.w) / 2) and dial.frame.w <= u(534))
     assert(text(dial, "Playback speed"), "title")
     assert(text(dial, "1.1×"), "large value")
-    assert(text(dial, "7 of 8"), "count")
-    assert(text(dial, "Save 1.1× as a quick speed") == nil, "1.1× is quick already")
-    assert(text(dial, "Already a quick speed"), "Save is off for a quick speed")
-    assert(text(dial, "On the player, tap the speed button"), "hint")
+    assert(not text(dial, "of 8"), "no count")
+    assert(text(dial, "Add 1.1×") == nil, "1.1× is quick already")
+    assert(not text(dial, "Already a quick speed") and not has_target(dial, "save"),
+        "no Add at a quick speed: its chip says it (R17)")
+    assert(not text(dial, "On the player, tap the speed button"), "no hint")
+    assert(not text(dial, "0.05") and not text(dial, "min") and not text(dial, "max"), "no step captions")
+    assert(text(dial, "1.5×") and not text(dial, "1.25×") and not text(dial, "0.75×"), "scale labels on the halves only")
     assert(text(dial, "left in") == nil, "no time-left line without the length")
     pass("opens as a short sheet right above the player bar with one regional refresh")
 
@@ -166,7 +173,7 @@ do -- − and +: 0.05, hold 0.1, every change reported, partial refresh
     assert(#dirty == 1 and dirty[1].widget == dial and dirty[1].mode == "ui")
     local r = dirty[1].region
     assert(r.y >= dial.frame.y + header_end, "the header is not refreshed")
-    assert(r.y + r.h < dial.frame.y + dial.frame.h, "the hint is not refreshed")
+    assert(r.y + r.h < dial.frame.y + dial.frame.h, "the buttons are not refreshed")
     assert(r.h < dial.frame.h, "a part of the sheet only")
     tap(dial, "minus")
     assert(log.changes[2] == 1.1, "− steps 0.05")
@@ -183,19 +190,21 @@ do -- limits
     local dial, log = open{ speed = 0.55 }
     tap(dial, "minus")
     assert(log.changes[1] == 0.5)
+    local h = dial.frame.h
     tap(dial, "minus")
     assert(#log.changes == 1, "no change below 0.5")
-    assert(text(dial, "0.5× is the slowest speed."), "slowest message")
+    assert(text(dial, "min") and not text(dial, "slowest"), "min under the off button, no message")
+    assert(dial.frame.h == h, "the sheet keeps its height")
     hold(dial, "minus")
     assert(#log.changes == 1)
     dial, log = open{ speed = 2.95 }
     hold(dial, "plus")
     assert(log.changes[1] == 3, "hold near the top stops at 3×")
     tap(dial, "plus")
-    assert(#log.changes == 1 and text(dial, "3× is the fastest speed."), "fastest message")
+    assert(#log.changes == 1 and text(dial, "max") and not text(dial, "fastest"), "max, no message")
     tap(dial, "minus")
-    assert(log.changes[2] == 2.95 and not text(dial, "fastest"), "a change clears the message")
-    pass("0.5× and 3× limits with their messages")
+    assert(log.changes[2] == 2.95 and not text(dial, "max"), "max goes with the stop")
+    pass("0.5× and 3× limits: the button is off with min / max under it, no message")
 end
 
 do -- scale
@@ -235,20 +244,19 @@ end
 do -- save
     local s = store()
     local dial = open{ store = s, speed = 1.15 }
-    assert(text(dial, "Save 1.15× as a quick speed"))
+    assert(text(dial, "Add 1.15×"))
+    local h = dial.frame.h
     tap(dial, "save")
     assert(SpeedPrefs.contains(s, 1.15), "saved")
-    assert(text(dial, "8 of 8"), "count updated")
-    assert(text(dial, "Added 1.15× · the tap order is now 1.1× → 1.15× → 1.3×"), "toast")
-    assert(text(dial, "Already a quick speed"), "Save now off")
-    assert(dirty[1].region.y + dirty[1].region.h >= dial.frame.y + dial.frame.h - u(18), "grown sheet repainted")
+    assert(text(dial, "1.15×") and not text(dial, "Added"), "the chip is the answer, no message")
+    assert(not has_target(dial, "save") and not text(dial, "Already a quick speed"), "Add hidden: the chip says it")
+    assert(dial.frame.h == h, "the sheet keeps its height")
+    assert(dirty[1].region.y + dirty[1].region.h <= dial.frame.y + dial.frame.h, "repaint inside the sheet")
     tap(dial, "plus")
-    assert(not text(dial, "Added"), "message cleared by a change")
     assert(text(dial, "Quick speeds are full"), "full label")
     tap(dial, "save")
-    assert(text(dial, "Quick speeds are full (8). Tap Edit and remove one first."))
-    assert(#SpeedPrefs.list(s) == 8)
-    pass("Save adds the current speed sorted; duplicate and full are shown")
+    assert(#SpeedPrefs.list(s) == 8 and not text(dial, "remove one first"), "off: nothing happens")
+    pass("Add puts the current speed in the sorted chips with no message; hidden at a quick speed, full shows on the button")
 end
 
 do -- edit, remove, minimum, add, reset, done
@@ -256,30 +264,55 @@ do -- edit, remove, minimum, add, reset, done
     local dial, log = open{ store = s, speed = 1.25 }
     tap(dial, "edit")
     assert(dial.editing and text(dial, "Done") and text(dial, "Reset to defaults") and text(dial, "Add 1.25×"))
-    assert(text(dial, "Tap a speed to remove it"), "edit hint")
+    assert(not text(dial, "Tap a speed to remove it"), "no edit hint")
     local dels = 0
     for _, part in ipairs(dial.parts) do if part.kind == "del" then dels = dels + 1 end end
     assert(dels == 7, "every chip removable")
     tap(dial, "chip:1.3×")
-    assert(not SpeedPrefs.contains(s, 1.3) and text(dial, "Removed 1.3×."))
+    assert(not SpeedPrefs.contains(s, 1.3) and not text(dial, "Removed"))
     assert(#log.changes == 0, "removing never changes the speed")
     for _, v in ipairs({ "0.8×", "0.9×", "1×", "1.1×" }) do tap(dial, "chip:" .. v) end
     assert(#SpeedPrefs.list(s) == 2)
     dels = 0
     for _, part in ipairs(dial.parts) do if part.kind == "del" then dels = dels + 1 end end
     assert(dels == 0, "no remove marks at two")
-    tap(dial, "chip:2×")
-    assert(#SpeedPrefs.list(s) == 2 and text(dial, "At least two quick speeds stay."), "minimum")
+    assert(not pcall(target, dial, "chip:2×"), "at two, the chips are not removable targets")
+    assert(#SpeedPrefs.list(s) == 2 and not text(dial, "At least two"), "minimum, no message")
     tap(dial, "save")
-    assert(SpeedPrefs.contains(s, 1.25) and text(dial, "Added 1.25×"), "Add in edit mode")
+    assert(SpeedPrefs.contains(s, 1.25) and not text(dial, "Added"), "Add in edit mode")
     tap(dial, "reset")
-    assert(SpeedPrefs.isDefault(s) and text(dial, "Quick speeds reset to the defaults."))
+    assert(SpeedPrefs.isDefault(s) and not text(dial, "reset to the defaults"))
     tap(dial, "edit")
     assert(not dial.editing and text(dial, "Edit") and not text(dial, "Reset"))
-    assert(not text(dial, "reset to the defaults"), "Done clears the message")
     tap(dial, "chip:1.1×")
     assert(log.changes[1] == 1.1, "chips set speeds again after Done")
     pass("Edit: remove chips (two stay), Add, Reset to defaults, Done")
+end
+
+do -- Remove and Reset offer Fern's shared Undo when it is installed
+    local shown = {}
+    package.loaded.kobo_undo = { show = function(spec) shown[#shown + 1] = spec end }
+    local s = store()
+    local dial = open{ store = s, speed = 1 }
+    tap(dial, "edit")
+    tap(dial, "chip:1.3×")
+    assert(#shown == 1 and shown[1].text == "Speed removed", "one Undo after a remove")
+    assert(shown[1].above == dial.frame.y, "above the dial, covering no chip")
+    shown[1].undo()
+    assert(SpeedPrefs.isDefault(s) and text(dial, "1.3×"), "Undo puts the speed back and the chip shows")
+    tap(dial, "chip:0.8×")
+    tap(dial, "reset")
+    assert(#shown == 3 and shown[3].text == "Speeds reset" and SpeedPrefs.isDefault(s))
+    shown[3].undo()
+    assert(not SpeedPrefs.contains(s, 0.8) and #SpeedPrefs.list(s) == 6, "Undo of a reset puts the edited list back")
+    tap(dial, "plus") -- 1.05×, not a quick speed: Add shows again
+    tap(dial, "save") -- adding offers no Undo: the chip is the answer
+    assert(#shown == 3 and SpeedPrefs.contains(s, 1.05))
+    UI:close(dial)
+    shown[2].undo() -- after the dial closed: the list comes back, nothing repaints
+    assert(SpeedPrefs.contains(s, 0.8))
+    package.loaded.kobo_undo = nil
+    pass("remove and reset act at once, then the shared Undo restores the list")
 end
 
 do -- the list never exceeds 8 through the dial
@@ -289,7 +322,7 @@ do -- the list never exceeds 8 through the dial
     assert(#SpeedPrefs.list(s) == 8)
     tap(dial, "edit")
     tap(dial, "plus")
-    assert(text(dial, "List is full (8)"), "Add is off at 8")
+    assert(text(dial, "Quick speeds are full"), "Add is off at 8, one wording in both modes")
     tap(dial, "save")
     assert(#SpeedPrefs.list(s) == 8)
     pass("at eight quick speeds Add and Save are off")
@@ -312,13 +345,14 @@ end
 
 do -- time left
     local dial = open{ speed = 1.5, time_left_func = function(speed) return 3 * 3600 / speed, "book" end }
-    assert(text(dial, "2 h left in this book at 1.5× · 3 h at 1×"), "time-left line")
+    assert(text(dial, "2 h left · 3 h at 1×"), "time-left line")
     tap(dial, "minus")
-    assert(text(dial, "2 h 4 min left in this book at 1.45× · 3 h at 1×"), "follows the speed")
+    assert(text(dial, "2 h 4 min left · 3 h at 1×"), "follows the speed")
     dial = open{ speed = 1.15, time_left_func = function(speed) return 29 * 60 / speed, "chapter" end }
-    assert(text(dial, "25 min left in this chapter at 1.15× · 29 min at 1×"), "the design's chapter line")
+    assert(text(dial, "25 min left · 29 min at 1×") and not text(dial, "at 1.15×"),
+        "the chapter line, without repeating the speed above it")
     dial = open{ speed = 1, time_left_func = function() return 25 * 60, "chapter" end }
-    assert(text(dial, "25 min left in this chapter at 1×") and not text(dial, "at 1× ·"), "no comparison at 1×")
+    assert(text(dial, "25 min left") and not text(dial, "at 1×"), "no comparison at 1×")
     dial = open{ speed = 1.2, time_left_func = function() return 25 * 60 end }
     assert(not text(dial, "left in"), "a length without its scope: no line")
     dial = open{ speed = 1.2, time_left_func = function() return nil end }
@@ -326,7 +360,7 @@ do -- time left
     dial = open{ speed = 1.2, time_left_func = function() error("no length") end }
     assert(not text(dial, "left in"), "a failing length: no line")
     assert(SpeedDial.timeLeftLine(2, function(v) return 600 / v, "chapter" end)
-        == "5 min left in this chapter at 2× · 10 min at 1×", "shared line for the panel")
+        == "5 min left · 10 min at 1×", "shared line for the panel")
     pass("time left appears only when the length is known")
 end
 
@@ -404,7 +438,28 @@ do -- double tap on − / + steps twice; elsewhere it counts once
     pass("double tap: − / + step twice, a chip once, outside closes")
 end
 
-do -- the scale has no quick-speed marks (Lucas, Dec 9)
+do -- header rule and × chip match the other families
+    local dial = open{ speed = 1 }
+    local short = math.min(W, H)
+    local rule
+    for _, part in ipairs(dial.parts) do
+        if part.kind == "rect" and part.color == dial.p.head_line then rule = part end
+    end
+    assert(rule, "the header rule")
+    -- The reader and Home sheets' rule: one unit of their 500-unit base.
+    assert(rule.h == math.max(1, math.floor(short / 500 + 0.5)), "header rule at the sheets' weight")
+    assert(rule.w == dial.width - 2 * dial.border, "full width inside the outline")
+    -- The sheets' outline: 1.5 of their units (4 px at 1264 px), never thinner than before (3 px).
+    assert(dial.border == math.floor(1.5 * short / 500 + 0.5) and dial.border >= u(1.5), "the sheets' outline")
+    local close = target(dial, "close")
+    -- The panel's gallery chip: 28×32 units, radius 4, at the shared 568 base.
+    assert(close.tint.w == u(28) and close.tint.h == u(32) and close.tint.r == u(4), "the panel's chip")
+    assert(close.w == u(52) and close.h == u(52), "the × hit area is unchanged")
+    assert(close.tint.x >= close.x and close.tint.x + close.tint.w <= close.x + close.w, "chip inside the hit area")
+    pass("header rule at the sheets' weight; × chip the panel's size")
+end
+
+do -- the scale has no quick-speed marks (maintainer report, Dec 9)
     local dial = open{ speed = 1 }
     for _, part in ipairs(dial.parts) do
         assert(part.kind ~= "triangle", "no quick-speed triangles on the scale")
@@ -412,7 +467,7 @@ do -- the scale has no quick-speed marks (Lucas, Dec 9)
     pass("no quick-speed marks on the scale")
 end
 
-do -- landscape: drop the hint before overflowing
+do -- landscape: fits
     W, H = 1680, 1264
     local dial = open()
     local top = math.floor(43 * 1264 / 420 + 0.5) + u(8)
@@ -424,8 +479,108 @@ end
 
 do -- damaged stored list in the dial
     local dial = open{ store = store{ quick_speeds = "garbage" }, speed = 1 }
-    assert(text(dial, "7 of 8") and text(dial, "0.8×") and text(dial, "2×"))
+    assert(text(dial, "0.8×") and text(dial, "2×") and text(dial, "Quick speeds"))
     pass("a damaged stored list shows the defaults")
+end
+
+do -- with Fern's theme: the theme's primary fill, the dial's own press zone, gray text at night
+    -- A fresh copy of the dial, loaded beside a stub theme and press module in
+    -- a temporary folder (the dial finds the press module next to the theme).
+    local dir = os.tmpname()
+    os.remove(dir)
+    assert(os.execute("mkdir -p '" .. dir .. "'"))
+    local function write(name, body)
+        local f = assert(io.open(dir .. "/" .. name, "w"))
+        f:write(body)
+        f:close()
+    end
+    write("KoboTheme.lua", [[
+local state = _G.__speed_dial_theme
+local Theme = {}
+function Theme.resolved() return state.resolved end
+function Theme.primaryFill(accent)
+    state.asked = accent
+    if state.fail then error("no fill") end
+    return state.fill
+end
+return Theme
+]])
+    write("KoboPressFeedback.lua", [[
+local M = { attached = 0 }
+function M.attach() M.attached = M.attached + 1 end
+function M.paint() end
+function M.isDown() return false end
+_G.__speed_dial_press = M
+return M
+]])
+    local state = { resolved = {}, fill = { 1, 2, 3 } }
+    _G.__speed_dial_theme = state
+    package.loaded.kobo_theme = dofile(dir .. "/KoboTheme.lua")
+    local BBstub = package.loaded["ffi/blitbuffer"]
+    BBstub.isColor8 = function(c) return #c == 1 end
+    local stock_paints = 0
+    local stock_paint, stock_update = Text.paintTo, Text.updateSize
+    Text.paintTo = function() stock_paints = stock_paints + 1 end
+    Text.updateSize = function() end
+    package.loaded["ui/rendertext"] = { getGlyphByIndex = function() error("no glyphs expected") end }
+    local color_enabled = Screen.isColorEnabled
+    Screen.isColorEnabled = function() return true end
+    local Fresh = dofile(root .. "speeddial.lua")
+    local function openFresh()
+        return Fresh:new{ store = store(), speed = 1.1, on_change = function() end, on_close = function() end }
+    end
+    local bb = { getWidth = function() return W end, colorblitFromRGB32 = function() end }
+    local function paintsStock(dial)
+        local w = text(dial, "Quick speeds").widget
+        w.use_xtext, w._xshaping = true, {}
+        stock_paints = 0
+        w:paintTo(bb, 0, 0)
+        return stock_paints == 1
+    end
+
+    -- D2: the theme's one primary-fill rule, asked with the accent.
+    local dial = openFresh()
+    assert(state.asked and state.asked[1] == 0x3c and state.asked[2] == 0x62 and state.asked[3] == 0x52,
+        "the theme is asked with the accent")
+    local pr = dial.p.raw.primary
+    assert(pr[1] == 1 and pr[2] == 2 and pr[3] == 3, "the dial paints the theme's primary fill")
+    -- D3: the dial's own zone, so the press stays gray unless the tint is "everywhere".
+    local press = _G.__speed_dial_press
+    assert(press and press.zone == "dial" and press.attached >= 1, "the shared press in the dial's zone")
+    -- By day in color the label keeps its colored path.
+    assert(not paintsStock(dial), "colored label text by day")
+    dial:close()
+
+    -- The plugin's own rule when the theme's call fails: light accents still darken to 5:1.
+    state.fail, state.resolved = true, { accent = { 0xa8, 0xc8, 0x98 } }
+    dial = openFresh()
+    pr = dial.p.raw.primary
+    assert(pr[1] < 0xa8 and pr[2] < 0xc8 and pr[3] < 0x98, "fallback darkens a light accent")
+    dial:close()
+    state.fail, state.resolved = nil, {}
+
+    -- Night without "Keep palette hues": the stock gray text path, as at baseline.
+    Screen.night_mode = true
+    dial = openFresh()
+    assert(paintsStock(dial), "night without kept hues: gray text")
+    dial:close()
+    -- Night with kept hues: colored text (pre-shifted by the theme).
+    state.resolved = { hues = true }
+    dial = openFresh()
+    assert(not paintsStock(dial), "night with kept hues: colored text")
+    dial:close()
+
+    Screen.night_mode = nil
+    Screen.isColorEnabled = color_enabled
+    Text.paintTo, Text.updateSize = stock_paint, stock_update
+    BBstub.isColor8 = nil
+    package.loaded["ui/rendertext"] = nil
+    package.loaded.kobo_theme = nil
+    _G.__speed_dial_theme, _G.__speed_dial_press = nil, nil
+    os.remove(dir .. "/KoboTheme.lua")
+    os.remove(dir .. "/KoboPressFeedback.lua")
+    os.remove(dir)
+    pass("Fern's theme: one primary-fill rule, gray dial press zone, gray text at night without kept hues")
 end
 
 print(("%d checks passed"):format(passed))

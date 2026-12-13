@@ -3,7 +3,7 @@
 -- run the bookmark work against a file-backed fake server.
 -- Usage: luajit storyteller-suspend-sync.lua <plugin dir> <stock KOReader> <tmp dir>
 -- The plugin dir holds StorytellerBookSync.lua, StorytellerBookmarkJob.lua and
--- StorytellerSuspendSync.lua built from the three Storyteller Sync patches.
+-- StorytellerSuspendSync.lua built from the four Storyteller Sync patches.
 local plugin_dir, stock, tmp = assert(arg[1]), assert(arg[2]), assert(arg[3])
 local ffi = require("ffi")
 ffi.cdef[[
@@ -290,6 +290,136 @@ local function openBook(page, page_chapter)
     os.remove(LOG)
     return book
 end
+
+-- An offline manual check is retried once, with the panel already closed.
+reset(10, 1)
+local manual = openBook(10)
+local accepted = manual.session
+local panel_open = true
+manual:compareAsync(function() return panel_open end)
+assert(not manual.compare_job and #shown == 1 and position == 10,
+    "offline comparison reports the existing error without moving")
+UIManager:close(shown[1])
+panel_open = false
+connected = true
+setRemote(40, 2)
+-- Mirror the active book branch of StorytellerSync:_onNetworkConnected.
+local function reconnect(book)
+    if book.waiting_for_wifi and not Device.screen_saver_mode then book:open() end
+end
+reconnect(manual)
+runUntil(function() return #tasks == 0 and not manual.compare_job end, 2)
+assert(requests() == 1, "reconnecting after an offline manual check compares once")
+assert(#shown == 0 and not manual.dialog and position == 10 and manual.session == accepted,
+    "the closed panel's retry keeps both positions without a chooser or notice")
+reconnect(manual)
+runUntil(function() return #tasks == 0 end, 2)
+assert(requests() == 1, "duplicate network events do not repeat the comparison")
+
+-- When the positions match, the silent retry accepts the refreshed bookmark.
+connected = false
+manual:compareAsync(function() return false end)
+UIManager:close(shown[1])
+connected = true
+setRemote(10, 3)
+reconnect(manual)
+runUntil(function() return #tasks == 0 and not manual.compare_job end, 2)
+assert(requests() == 2 and #shown == 0 and manual.session.remote.timestamp == 3,
+    "a matching bookmark is accepted without a success notice")
+
+-- The reader can ask for a visible comparison while a silent retry is slow.
+connected = false
+manual:compareAsync()
+UIManager:close(shown[1])
+connected = true
+setRemote(40, 4)
+writeFile(HANG, "wait")
+reconnect(manual)
+runUntil(function() return requests() == 3 end, 2)
+local retry_job, retry_pid = manual.compare_job, children[#children]
+manual:compareAsync()
+local replaced = manual.compare_job and manual.compare_job ~= retry_job
+if not replaced then manual:cancelComparison() end
+runUntil(function() return not alive(retry_pid) end, 2)
+os.remove(HANG)
+assert(replaced, "a new manual check replaces a slow silent retry")
+runUntil(function() return not manual.compare_job end, 2)
+assert(requests() == 4 and #shown == 1 and manual.dialog == shown[1],
+    "the new manual check offers the choice")
+manual:dismiss()
+
+-- A failed manual check must also preserve a reconnect owed to an offline book open.
+connected = false
+manual:open()
+runUntil(function() return #tasks == 0 end, 2)
+assert(manual.waiting_for_wifi, "an offline book open still waits for Wi-Fi")
+manual:compareAsync()
+assert(manual.waiting_for_wifi, "a failed manual check preserves the book open's reconnect")
+UIManager:close(shown[1])
+connected = true
+setRemote(10, 1)
+reconnect(manual)
+runUntil(function() return #tasks == 0 end, 2)
+assert(not manual.waiting_for_wifi and #shown == 0, "the book open comparison still runs on connect")
+-- A slow manual comparison runs off the reader process. Cancel kills the
+-- exact child. A later comparison shows the choice without turning a page.
+os.remove(LOG)
+children = {}
+setRemote(40, 2)
+writeFile(HANG, "wait")
+assert(manual.compareAsync, "the panel needs a worker-backed comparison")
+manual:compareAsync()
+assert(manual.compare_job and #shown == 0 and position == 10, "the reader returns while the server is slow")
+runUntil(function() return requests() == 1 end, 2)
+manual:cancelComparison()
+runUntil(function() return not alive(children[1]) end, 2)
+assert(#shown == 0 and position == 10 and not manual.compare_job, "cancel leaves the page and shows no choice")
+os.remove(HANG)
+manual:compareAsync()
+runUntil(function() return not manual.compare_job end, 2)
+assert(#shown == 1 and shown[1].buttons and position == 10, "the comparison asks before moving")
+local chooser = shown[1]
+assert(chooser.dismissable and chooser.tap_close_callback, "outside taps and native close keys can exit the chooser")
+assert(chooser.buttons[2][1].id == "close", "Decide later is the chooser's visible close action")
+chooser.tap_close_callback()
+assert(manual.dialog == nil and position == 10, "native dismissal follows Decide later without moving")
+assert(#shown == 1, "the native close hook owns removal of the widget")
+UIManager:close(chooser)
+manual:compareAsync()
+runUntil(function() return not manual.compare_job end, 2)
+shown[1].buttons[2][1].callback()
+assert(manual.dialog == nil and #shown == 0 and position == 10, "visible Decide later closes the chooser without moving")
+
+-- KOReader reloads the open book by itself (ReaderUI:reloadDocument after a background
+-- re-layout, ui.reloading set during ReaderReady). That reload must not ask again.
+local function openWith(reloading)
+    local book = BookSync:new{
+        settings = { sync_on_book_boundaries = true },
+        ui = {
+            reloading = reloading,
+            document = {
+                getCurrentPage = function() return position end,
+                getPageCount = function() return 100 end,
+            },
+            doc_settings = { readSetting = function() return "book" end },
+        },
+        engine = { syncToRemoteLocator = function(_, value) position = value.page end },
+        isLoggedIn = function() return true end,
+    }
+    book:open()
+    runUntil(function() return #tasks == 0 and not book.compare_job end, 2)
+    return book
+end
+reset(40, 2)
+position, chapter, wifi_on, connected = 10, 1, true, true
+local reloaded = openWith(true)
+assert(requests() == 1 and #shown == 0 and position == 10 and not reloaded.dialog,
+    "a reload checks Storyteller but does not ask again")
+reloaded:close()
+local fresh = openWith(nil)
+assert(#shown == 1 and fresh.dialog == shown[1] and position == 10, "a new open still asks")
+fresh:dismiss()
+assert(#shown == 0)
 
 -- The stock order: the sleep screen is up, then Wi-Fi powers off (NetworkDisconnecting),
 -- then the Suspend event.

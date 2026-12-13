@@ -6,6 +6,8 @@ Read this before cutting a release or publishing to the public repo. Only the ma
 
 - Use semantic versioning.
 - Each release gets a tag, a CHANGELOG entry and a GitHub release with the ZIP from `release/build-release.py` and its SHA256SUMS.
+- **Screenshots.** For every release, retake on the reference device each picture in the README and `docs/screenshots.md` whose screen changed since the last release, and show the new ones to the maintainer before publishing.
+- **Pictures in the release notes.** Add a few pictures (two or three) of the release's most visible changes to the notes of the GitHub release itself, not to `CHANGELOG.md`. Link them from the tagged tree (`https://raw.githubusercontent.com/<owner>/<repo>/v<version>/<path>`) and add them to the draft's notes after the release workflow creates it, before publishing.
 - Follow the steps under "To release" in `docs/development.md` (public copy; in the working repo, `release/public/docs/development.md`), section *Release package*. They cover the CHANGELOG heading, the tag that drafts the release, and the device install of the draft ZIP that must pass before the draft is published.
 
 ## 🌍 Publishing

@@ -65,6 +65,8 @@ void nm_action_result_free(nm_action_result_t *res);
     X(nickel_orientation, 1, 1)   \
     X(nickel_screenshot,  1, 1)   \
     X(power,              1, 1)   \
+    X(power_confirm,      0, 1)   \
+    X(fern_ssh,           0, 1)   \
     X(skip,               1, 1)   \
     X(uninstall,          1, 1)
 

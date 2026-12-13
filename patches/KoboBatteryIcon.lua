@@ -423,6 +423,28 @@ local function paperAround(g, label, fill_w)
             end
         end
     end
+    -- The outline grows each digit pixel by its own coverage, so beside a
+    -- partly covered edge pixel (more ink than paper) it is only partly
+    -- paper, and a faint tinge of fill shows 2 px out on the diagonal. Any
+    -- pixel within `square` px (2 at the Libra's 54 px) of such a pixel, in
+    -- both directions, is paper: no fill touches a digit.
+    local square = max(1, round(HALO * g.k * 0.55))
+    local function inkNear(x, y)
+        local lx, ly = x - label.x, y - label.y
+        for dy = -square, square do
+            local sy = ly + dy
+            if sy >= 0 and sy < label.h then
+                for dx = -square, square do
+                    local sx = lx + dx
+                    if sx >= 0 and sx < label.w then
+                        local v = label[sy * label.w + sx]
+                        if v and v >= 0.5 then return true end
+                    end
+                end
+            end
+        end
+        return false
+    end
     return function(x, y)
         if x >= x0 and x < x1 and y >= y0 and y < y1 and not fill_at(x, y) then
             -- A pocket or a stray dot is paper. So is the soft edge of the
@@ -431,7 +453,9 @@ local function paperAround(g, label, fill_w)
             if not given(x, y) then return 1 end
             if not (fill_at(x - 1, y) or fill_at(x + 1, y) or fill_at(x, y - 1) or fill_at(x, y + 1)) then return 1 end
         end
-        return ring.at(x - label.x, y - label.y)
+        local value = ring.at(x - label.x, y - label.y)
+        if value < 1 and inkNear(x, y) then return 1 end
+        return value
     end
 end
 

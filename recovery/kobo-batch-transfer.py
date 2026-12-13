@@ -487,9 +487,11 @@ def check_identity(volume, planned, preimage, accept_change=False):
     recorded_rev = preimage.get("koreader_rev_sha256")
     if recorded_rev is not None:
         live_rev = rev_signature(volume)
-        # A batch may ship git-rev itself; its installed bytes are then expected too.
+        # A batch may ship git-rev itself. Then git-rev is one of its files, not an identity
+        # signal: any other bytes (a torn write) are the per-file checks' to report, as
+        # UNKNOWN_LIVE in rollback; .kobo/version and the serial and model still identify the Kobo.
         shipped = planned["desired"].get(str(GIT_REV), {}).get("sha256")
-        if live_rev not in (recorded_rev, shipped):
+        if shipped is None and live_rev != recorded_rev:
             change["koreader_git_rev"] = {"from_sha256": recorded_rev, "to_sha256": live_rev}
     if not change:
         return None

@@ -1,6 +1,6 @@
 --[[--
 Volume indicator: a rounded capsule with a speaker icon, a fill bar and the
-level, in the style of the phone volume indicator, drawn for e-ink.
+level ("vol 50%"). The bottom player displays the level inline.
 
 It is not a window. The narration player owns one and paints it from its own
 paintTo, so the page buttons still find the player in front (pagebuttons.lua)
@@ -27,6 +27,13 @@ local TextWidget = require("ui/widget/textwidget")
 local Widget = require("ui/widget/widget")
 local Screen = require("device").screen
 
+local _
+do
+    local ok, gettext = pcall(require, "audiobook_gettext")
+    if not ok then ok, gettext = pcall(require, "gettext") end
+    _ = ok and gettext or function(text) return text end
+end
+
 local icon_dir = (debug.getinfo(1, "S").source:match("^@(.*/)") or "./") .. "icons/lucide-fine/"
 
 local VolumeIndicator = {
@@ -49,10 +56,10 @@ function VolumeIndicator.symbol(pct)
     return "volume_up"
 end
 
---- The level as text, "0%" to "100%".
+--- The level as text, "vol 0%" to "vol 100%": the volume indicator readout.
 function VolumeIndicator.label(pct)
     pct = math.floor((tonumber(pct) or 0) + 0.5)
-    return string.format("%d%%", math.max(0, math.min(100, pct)))
+    return _("vol") .. string.format(" %d%%", math.max(0, math.min(100, pct)))
 end
 
 --- Width of the fill for `pct` on a track `w` wide and `h` high. A level
@@ -107,12 +114,20 @@ function Indicator:_build(pct)
     local face = Font:getFace("cfont", V.FONT_SIZE)
     -- The label box fits the widest label shown, so the capsule never
     -- changes size.
-    local label_w = 0
-    for _i, t in ipairs{ V.label(100), V.label(88) } do
-        local probe = TextWidget:new{ text = t, face = face, bold = true }
-        label_w = math.max(label_w, probe:getSize().w)
-        probe:free()
+    local function widest(texts)
+        local w = 0
+        for _i, t in ipairs(texts) do
+            local probe = TextWidget:new{ text = t, face = face, bold = true }
+            w = math.max(w, probe:getSize().w)
+            probe:free()
+        end
+        return w
     end
+    local label_w = widest{ V.label(100), V.label(88) }
+    -- "vol " is taken from the track, not added to the capsule: the capsule
+    -- keeps the width it had with the bare "100%" and covers no more text.
+    local bare_w = widest{ "100%", "88%" }
+    local track_w = math.max(s(V.TRACK_HEIGHT) * 4, s(V.TRACK_WIDTH) - math.max(0, label_w - bare_w))
     self.pct = pct
     self.icon_size = s(V.ICON)
     self.icon = ImageWidget:new{
@@ -123,7 +138,7 @@ function Indicator:_build(pct)
         dimen = Geom:new{ w = self.icon_size, h = self.icon_size },
         self.icon,
     }
-    self.track = Track:new{ width = s(V.TRACK_WIDTH), height = s(V.TRACK_HEIGHT), pct = pct }
+    self.track = Track:new{ width = track_w, height = s(V.TRACK_HEIGHT), pct = pct }
     self.text = TextWidget:new{ text = V.label(pct), face = face, bold = true }
     -- Right-aligned: the padding after the label matches the one before
     -- the icon, so the capsule stays balanced for every label.

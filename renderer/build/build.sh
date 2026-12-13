@@ -1,12 +1,15 @@
 #!/bin/sh
 set -eu
-if [ "$#" -ne 3 ]; then echo 'Usage: build.sh EMPTY_PRIVATE_WORKDIR PAGINATION.patch GLYPH_ALIGNMENT.patch' >&2; exit 2; fi
+if [ "$#" -ne 3 ] && [ "$#" -ne 4 ]; then echo 'Usage: build.sh EMPTY_PRIVATE_WORKDIR PAGINATION.patch GLYPH_ALIGNMENT.patch [PAGINATION_FIXES.patch]' >&2; exit 2; fi
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 workdir=$1
 mkdir -p "$workdir"
 workdir=$(CDPATH= cd -- "$workdir" && pwd)
 patchfile=$(CDPATH= cd -- "$(dirname -- "$2")" && pwd)/$(basename -- "$2")
 alignment=$(CDPATH= cd -- "$(dirname -- "$3")" && pwd)/$(basename -- "$3")
+# The optional third patch applies on top of the pagination patch, to the candidate only.
+fixes=
+if [ "$#" -eq 4 ]; then fixes=$(CDPATH= cd -- "$(dirname -- "$4")" && pwd)/$(basename -- "$4"); fi
 for f in prepare_cross.py fetch_pins.py abi.py kobo-cxx; do cp "$script_dir/$f" "$workdir/$f"; done
 chmod +x "$workdir/kobo-cxx"
 cd "$workdir"
@@ -29,14 +32,22 @@ checkout_pin https://github.com/koreader/koreader-base.git base 6e4bc81af4e04f78
 checkout_pin https://github.com/koreader/crengine.git crengine-stock b32a88ffbbf505cf2ea5208c1a49002d70d3609f
 if [ -n "$(git -C crengine-stock status --porcelain)" ]; then echo 'Clean pinned stock crengine tree required.' >&2; exit 2; fi
 # Reusing a completed work directory is safe only if it contains exactly the requested patches.
+# The fixes patch changes files the pagination patch also changes, so the expected change is the
+# patches applied in order to a scratch index, not their concatenation.
 for variant in aligned-stock aligned-candidate; do
   tree="crengine-$variant"
+  set -- "$alignment"
+  if [ "$variant" = aligned-candidate ]; then set -- "$@" "$patchfile"; [ -z "$fixes" ] || set -- "$@" "$fixes"; fi
   if [ ! -d "$tree" ]; then
     git clone -q --local crengine-stock "$tree"
-    git -C "$tree" apply "$alignment"
-    if [ "$variant" = aligned-candidate ]; then git -C "$tree" apply "$patchfile"; fi
+    for p in "$@"; do git -C "$tree" apply "$p"; done
   fi
-  expected=$( { cat "$alignment"; if [ "$variant" = aligned-candidate ]; then cat "$patchfile"; fi; } | git patch-id --stable | awk '{print $1}')
+  index="$workdir/$tree.expected-index"
+  rm -f "$index"
+  GIT_INDEX_FILE="$index" git -C "$tree" read-tree HEAD
+  for p in "$@"; do GIT_INDEX_FILE="$index" git -C "$tree" apply --cached "$p"; done
+  expected=$(GIT_INDEX_FILE="$index" git -C "$tree" diff --cached HEAD | git patch-id --stable | awk '{print $1}')
+  rm -f "$index"
   actual=$(git -C "$tree" diff HEAD | git patch-id --stable | awk '{print $1}')
   [ "$expected" = "$actual" ] || { echo "$tree differs from the requested source patches" >&2; exit 2; }
 done
@@ -48,4 +59,4 @@ for v in aligned-stock aligned-candidate; do
   "$KOBO_LLVM_BIN/llvm-strip" --strip-unneeded -o "dist/$v/libkoreader-cre.so" "build-$v/libkoreader-cre.so"
 done
 python3 abi.py dist/aligned-stock/libkoreader-cre.so dist/aligned-candidate/libkoreader-cre.so
-shasum -a 256 "$patchfile" "$alignment" dist/*/libkoreader-cre.so
+shasum -a 256 "$patchfile" "$alignment" ${fixes:+"$fixes"} dist/*/libkoreader-cre.so

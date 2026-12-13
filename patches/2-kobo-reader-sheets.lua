@@ -51,10 +51,14 @@ local M = {}
 local KNOWN = {
     ["01_select"] = { slot = "more", native = "Select", label = "Extend selection", arrow = true },
     -- Text tools order follows the approved sheet (actions.html, textTools).
-    ["02_highlight"] = { slot = "highlight", icon = "mark" },
-    ["03_copy"] = { slot = "more", icon = "copy", hide_disabled = true },
+    ["02_highlight"] = { slot = "highlight", icon = "pen" },
+    ["03_copy"] = { slot = "more", icon = "copy", hide_disabled = true,
+        quiet = "Selection copied to clipboard." },
     ["04_add_note"] = { slot = "note", icon = "sheet-note" },
     ["05_wikipedia"] = { slot = "more", arrow = true },
+    -- Dictionary and Translate each have their own glyph (IC2): the open
+    -- book for a lookup (as "Read full note" opens text to read), the two
+    -- scripts of "language" for Translate.
     ["06_dictionary"] = { slot = "dictionary", icon = "book", arrow = true },
     ["07_translate"] = { slot = "more", icon = "language", arrow = true },
     ["08_share_text"] = { slot = "tools" },
@@ -64,9 +68,9 @@ local KNOWN = {
     ["12_0_make_handmade_toc_item"] = { slot = "toc" },
     ["12_generate_qr_code"] = { slot = "tools" },
     ["12_search"] = { slot = "more", icon = "search", native = "Search", label = "Find in book" },
-    ["15_read_aloud"] = { slot = "voice", icon = "headphones", native = "Read aloud from here",
+    ["15_read_aloud"] = { slot = "voice", icon = "speech", native = "Read aloud from here",
         label = "Read aloud with text-to-speech" },
-    ["16_play_aligned"] = { slot = "narration", icon = "headphones", native = "Play aligned audiobook from here",
+    ["16_play_aligned"] = { slot = "narration", icon = "play", native = "Play aligned audiobook from here",
         label = "Play narration from here" },
 }
 M.KNOWN = KNOWN
@@ -96,6 +100,44 @@ function M.collect(hl, index)
     return list, by_key
 end
 
+-- The label for a plugin button that registers no text: the plugin's own
+-- name or label for the button, else "Plugin action", so no row on the sheet
+-- is a bare icon. A help text is often a paragraph, so it is not used.
+function M.pluginLabel(b)
+    for _, field in ipairs({ "name", "label" }) do
+        local value = b[field]
+        if type(value) == "string" and value:match("%S") then return value end
+    end
+    return _("Plugin action")
+end
+
+-- U2/U9 (panel-actions R2): Copy closes the sheet back to the page, where
+-- the selection stays marked until stock clears it; stock's top toast
+-- "Selection copied to clipboard." is a success popup and is dropped, as
+-- the shared dialogs drop setting toasts, while the reader hasn't chosen a
+-- notification level (Settings › Notifications). The copy itself is stock's.
+function M.quietly(text, callback)
+    return function(...)
+        local chosen = G_reader_settings and G_reader_settings.has
+            and G_reader_settings:has("notification_sources_to_show_mask")
+        if chosen or disabled() then return callback(...) end
+        local show = UIManager.show
+        UIManager.show = function(self, widget, ...)
+            if type(widget) == "table" and widget.text == text then return end
+            return show(self, widget, ...)
+        end
+        local out = { n = 0 }
+        local function keep(...)
+            out.n = select("#", ...)
+            for i = 1, out.n do out[i] = (select(i, ...)) end
+        end
+        keep(pcall(callback, ...))
+        UIManager.show = show
+        if not out[1] then error(out[2], 0) end
+        return unpack(out, 2, out.n)
+    end
+end
+
 -- A sheet row bound to a native button: same handler, hold and states.
 local function row(entry, overrides)
     local b, k = entry.button, entry.known or {}
@@ -108,9 +150,10 @@ local function row(entry, overrides)
         native_icon = not k.icon and b.icon or nil,
     }
     if k.label and not b.text_func and b.text == _(k.native) then r.text = _(k.label) end
-    -- An icon-only plugin button shows its icon alone, as in stock; only a
-    -- button with neither text nor icon falls back to its id.
-    if not r.text_func and (r.text == nil or r.text == "") and not r.native_icon then r.text = b.id or entry.key end
+    if k.quiet and r.callback then r.callback = M.quietly(_(k.quiet), r.callback) end
+    -- A plugin button without text keeps its icon as the row glyph and takes
+    -- a label (M.pluginLabel).
+    if not r.text_func and (r.text == nil or r.text == "") then r.text = M.pluginLabel(b) end
     for key, value in pairs(overrides or {}) do r[key] = value end
     return r
 end
@@ -190,7 +233,7 @@ function M.selectionModel(hl, index)
     local function put(r) if r then primary[#primary + 1] = r end end
     if link then put(take("11_follow_link")) end
     if word then
-        put(take("06_dictionary"))
+        put(M.returnAfterLookup(hl, take("06_dictionary")))
         put(take("02_highlight"))
         put(take("04_add_note"))
         if voice_key then put(take(voice_key)) end
@@ -230,14 +273,14 @@ function M.selectionModel(hl, index)
     end
     if #tools > 0 then
         keep({ id = "text_tools", text = _("Text tools"),
-            page = { title = _("Text tools"), icon = "tools", rows = tools,
-                intro = _("Additional actions depend on the selected text, book format and enabled plugins.") } })
+            -- No intro (R17: the rows show what is available; Q3).
+            page = { title = _("Text tools"), icon = "tools", rows = tools } })
     end
     if #more > 0 then
         -- Distinct from the level above: a saved item's selection subpage is
         -- itself titled "Selection actions".
         local more_title = (index and _("More actions")) or (word and _("Word actions")) or _("Selection actions")
-        put({ id = "more", text = _("More actions"), icon = "sheet-more",
+        put({ id = "more", text = _("More actions"), icon = "ellipsis",
             page = { title = more_title, rows = more } })
     end
     put(extend_row)
@@ -245,12 +288,21 @@ function M.selectionModel(hl, index)
     local kind = index and "saved" or (link and "link") or (word and "word") or "text"
     local titles = {
         text = { _("Selected passage"), "mark" },
-        word = { _("Selected word"), "book" },
+        -- No glyph: "mark" reads as a bookmark (panel 4); the quoted word
+        -- names the sheet.
+        word = { _("Selected word") },
         link = { _("Selected link"), "link" },
-        saved = { _("Selection actions"), "mark" },
+        saved = { _("Selection actions"), "pen" },
     }
-    -- The approved selection sheets show no quote: the page keeps the mark.
-    return { kind = kind, page = { title = titles[kind][1], icon = titles[kind][2], rows = primary } }
+    -- Passage and link sheets show no quote: the page keeps the mark. The word
+    -- sheet names its word on one line (WD1; actions.html context/word quotes
+    -- it), so the reader sees what a hold picked.
+    local page = { title = titles[kind][1], icon = titles[kind][2], rows = primary }
+    if kind == "word" and type(selected.text) == "string" then
+        local text = util.cleanupSelectedText and util.cleanupSelectedText(selected.text) or selected.text
+        if text ~= "" then page.quote, page.quote_lines = text, 1 end
+    end
+    return { kind = kind, page = page }
 end
 
 -- The band of screen the selection (or saved item) occupies, or nil when it
@@ -323,6 +375,25 @@ local function show(sheet)
     return sheet
 end
 
+-- Deleting acts at once and offers the shared Undo
+-- (2-fern-reading-annotations.lua); without it, as stock.
+function M.deleteHighlight(hl, index)
+    local annotations = package.loaded.fern_reading_annotations
+    if annotations then return annotations.deleteHighlight(hl, index) end
+    hl:deleteHighlight(index)
+end
+
+function M.deleteNote(hl, index)
+    local annotations = package.loaded.fern_reading_annotations
+    if annotations then return annotations.deleteNote(hl, index) end
+    local annotation = hl.ui.annotation.annotations[index]
+    annotation.note = nil
+    hl.ui:handleEvent(Event:new("AnnotationsModified",
+        { annotation, nb_highlights_added = 1, nb_notes_added = -1 }))
+    hl:writePdfAnnotation("content", annotation, "")
+    if hl.view.highlight.note_mark then UIManager:setDirty(hl.dialog, "ui") end
+end
+
 -- ── Selection (stock onShowHighlightMenu) ───────────────────────────────
 function M.showSelection(hl, index)
     if not hl.selected_text then return end
@@ -331,6 +402,7 @@ function M.showSelection(hl, index)
     local sheet
     sheet = Sheet:new{
         name = "kobo_selection_sheet", title = page.title, icon = page.icon, rows = page.rows, kind = model.kind,
+        quote = page.quote, quote_lines = page.quote_lines,
         anchor = function() return M.anchor(hl, index) end,
         tap_close_callback = function()
             if hl.hold_pos then hl:clear() end
@@ -378,12 +450,36 @@ function M.highlightModel(hl, index, sheet_ref)
     end
     local adjust = {
         title = _("Adjust selection"),
-        intro = _("Tap to adjust the boundary. Hold to move by character."),
+        -- The buttons say what a tap does; the hold is the hidden part.
+        intro = _("Hold to move by character."),
         pairs = {
             { boundary(_("Start earlier"), 0, -1), boundary(_("Start later"), 0, 1) },
             { boundary(_("End earlier"), 1, -1), boundary(_("End later"), 1, 1) },
         },
     }
+    -- Style and Color open as subpages of this sheet (← Back returns here),
+    -- built by 2-fern-reading-highlight-pickers.lua; without it, stock's
+    -- selector opens as before.
+    -- enabled is the state at open; enabled_func re-reads it when Back returns
+    -- here after a Style choice (Invert turns Color off, as stock).
+    local function picker(id, text, field, stock_method, enabled_func)
+        local pickers = package.loaded.fern_reading_highlight_pickers
+        local enabled = enabled_func and enabled_func()
+        -- The current choice as the row's value (LT3); the sheet shows
+        -- value_func once it draws row values (request R-S3).
+        local value_func = pickers and pickers.valueLabel
+            and function() return pickers.valueLabel(hl, item, field) end or nil
+        if pickers and pickers.model then
+            return { id = id, text = text, enabled = enabled, enabled_func = enabled_func, value_func = value_func,
+                page = function()
+                return pickers.model(hl, index, field, function()
+                    local s = sheet_ref(); if s then s:refresh() end
+                end)
+            end }
+        end
+        return { id = id, text = text, enabled = enabled, enabled_func = enabled_func,
+            callback = function() hl[stock_method](hl, index); close() end }
+    end
     local more_rows = {
         { id = "details", text = _("Details"), callback = function()
             hl.ui.bookmark:showBookmarkDetails(index); close() end },
@@ -415,7 +511,7 @@ function M.highlightModel(hl, index, sheet_ref)
             end }
     end
     more_rows[#more_rows + 1] = { id = "delete", text = _("Delete highlight"), icon = "trash", callback = function()
-        hl:deleteHighlight(index); close() end }
+        close(); M.deleteHighlight(hl, index) end }
     return {
         -- The quote repeats the highlight beside the sheet: it goes first when
         -- the page does not fit there.
@@ -425,12 +521,11 @@ function M.highlightModel(hl, index, sheet_ref)
         rows = {
             { id = "note", text = item.note and _("Edit note") or _("Add note"), icon = "sheet-note", callback = function()
                 hl:editNote(index); close() end },
-            { id = "style", text = C_("Highlight", "Style"), callback = function()
-                hl:editHighlightStyle(index); close() end },
-            { id = "color", text = C_("Highlight", "Color"), enabled = item.drawer ~= "invert",
-                callback = function() hl:editHighlightColor(index); close() end },
+            picker("style", C_("Highlight", "Style"), "drawer", "editHighlightStyle"),
+            picker("color", C_("Highlight", "Color"), "color", "editHighlightColor",
+                function() return item.drawer ~= "invert" end),
             { id = "adjust", text = _("Adjust selection"), page = adjust },
-            { id = "more", text = _("More actions"), icon = "sheet-more",
+            { id = "more", text = _("More actions"), icon = "ellipsis",
                 page = { title = _("Highlight actions"), rows = more_rows } },
         },
     }
@@ -499,19 +594,12 @@ function M.noteModel(hl, index, sheet_ref, original)
     local rows = {
         { id = "edit", text = _("Edit note"), icon = "sheet-note", callback = function()
             close(); hl:editNote(index) end },
-        { id = "highlight", text = _("Highlight actions"), icon = "mark", arrow = true, callback = function()
+        { id = "highlight", text = _("Highlight actions"), icon = "pen", arrow = true, callback = function()
             close(); hl:showHighlightDialog(index) end },
         { id = "delete_note", text = _("Delete note"), icon = "trash", callback = function()
-            close()
-            local annotation = hl.ui.annotation.annotations[index]
-            annotation.note = nil
-            hl.ui:handleEvent(Event:new("AnnotationsModified",
-                { annotation, nb_highlights_added = 1, nb_notes_added = -1 }))
-            hl:writePdfAnnotation("content", annotation, "")
-            if hl.view.highlight.note_mark then UIManager:setDirty(hl.dialog, "ui") end
-        end },
+            close(); M.deleteNote(hl, index) end },
         { id = "delete_highlight", text = _("Delete highlight"), icon = "trash", callback = function()
-            close(); hl:deleteHighlight(index) end },
+            close(); M.deleteHighlight(hl, index) end },
     }
     -- Always reachable: the stock note viewer renders Markdown/HTML and keeps
     -- in-note selection, copy and lookup.
@@ -541,7 +629,7 @@ function M.chooserModel(hl, highlights, sheet_ref)
     for i, index in ipairs(highlights) do
         local item = hl.ui.annotation.annotations[index]
         rows[i] = {
-            id = index, icon = item.note and "sheet-note" or "mark", text = item.text or "",
+            id = index, icon = item.note and "sheet-note" or "pen", text = item.text or "",
             callback = function()
                 local s = sheet_ref(); if s then UIManager:close(s) end
                 hl:showHighlightNoteOrDialog(index)
@@ -600,12 +688,35 @@ if stock_hold then
     end
 end
 
+-- Decision: a normal long-press on one word opens the Selected word sheet, whose first
+-- row is Dictionary. Turn off direct dictionary lookup once (Settings ›
+-- Long-press on text › Dictionary on single word selection). The reader can
+-- turn it back on at any time.
+function M.wordMenuDefault(settings)
+    if not (settings and settings.has and settings.saveSetting) then return end
+    if settings:has("kobo_word_menu_default") then return end
+    if not settings:has("highlight_action_on_single_word") then
+        settings:saveSetting("highlight_action_on_single_word", true)
+    end
+    settings:saveSetting("kobo_word_menu_default", true)
+end
+if not disabled() then pcall(M.wordMenuDefault, G_reader_settings) end
+
 -- Record stock's single-word signal for the selection the release will show.
 local stock_hold_release = ReaderHighlight.onHoldRelease
 if stock_hold_release then
     ReaderHighlight.onHoldRelease = function(self, ...)
         if not self.select_mode and self.is_word_selection and self.selected_text then
             self._kobo_word_selection = self.selected_text
+            -- The passage's action is independent of the Selected word sheet.
+            if not disabled() and not self.clear_id and G_reader_settings
+                    and G_reader_settings:isTrue("highlight_action_on_single_word")
+                    and type(self._resetHoldTimer) == "function" then
+                self:_resetHoldTimer(true)
+                self.is_word_selection = false
+                self:onShowHighlightMenu()
+                return true
+            end
         else
             self._kobo_word_selection = nil
         end
@@ -613,7 +724,111 @@ if stock_hold_release then
     end
 end
 
+-- Dictionary from the Selected word sheet (blocking 6, U1): × goes to the page, as
+-- stock; "Back to word" goes back to the Selected word sheet (WD1, CS2). The button
+-- takes the slot of stock's "Close", which only repeated ×, so the
+-- dictionary gains no button. The Back key does what "Back to word" does
+-- (U9: Back returns to where the reader came from); × and an outside tap
+-- close to the page. The gallery option kobo_dict_close_to_sheet (Q17) makes every
+-- close return to the sheet, as round 2's B7 did. The Selected word sheet comes back
+-- only when nothing else opened meanwhile (Search, Wikipedia, a saved
+-- highlight).
+function M.closeToSheet()
+    return G_reader_settings and G_reader_settings:isTrue("kobo_dict_close_to_sheet") or false
+end
+
+function M.returnAfterLookup(hl, r)
+    if not r or not r.callback then return r end
+    local run = r.callback
+    r.callback = function(...)
+        local before = {}
+        for n = 1, 64 do
+            local w = UIManager.getNthTopWidget and UIManager:getNthTopWidget(n)
+            if not w then break end
+            before[w] = true
+        end
+        M._word_return = { hl = hl, selected = hl.selected_text, before = before }
+        return run(...)
+    end
+    return r
+end
+
+-- Show the Selected word sheet again for the pending word (after the dictionary has
+-- closed). A new clear id drops stock's delayed clear, so the word stays
+-- marked and the page does not repaint in between.
+function M.reopenWordSheet(pending)
+    local hl = pending.hl
+    if not (hl.selected_text and hl.selected_text == pending.selected) or disabled() then return end
+    UIManager:nextTick(function()
+        if hl.selected_text ~= pending.selected or hl.highlight_dialog then return end
+        local top = UIManager.getTopmostVisibleWidget and UIManager:getTopmostVisibleWidget()
+        if not (top and pending.before[top]) then return end
+        hl:getClearId()
+        hl:onShowHighlightMenu()
+    end)
+end
+
+local ok_dql, DictQuickLookup = pcall(require, "ui/widget/dictquicklookup")
+if ok_dql and type(DictQuickLookup) == "table" and DictQuickLookup.onClose then
+    -- The first dictionary window opened from the Selected word sheet (not Wikipedia,
+    -- not a lookup inside the definition) trades "Close" for "Back to word".
+    local stock_pool = DictQuickLookup._getButtonPool
+    if stock_pool then
+        DictQuickLookup._getButtonPool = function(self, ...)
+            local pool = stock_pool(self, ...)
+            if self._fern_word_back == nil then
+                self._fern_word_back = M._word_return ~= nil and not self.is_wiki and not disabled()
+                    and #(DictQuickLookup.window_list or {}) == 0
+                    and M._word_return.hl == self.highlight
+            end
+            if self._fern_word_back and not M.closeToSheet() and type(pool) == "table" and pool.close then
+                local hold = pool.close.hold_callback
+                pool.close = {
+                    id = "close", text = _("Back to word"),
+                    callback = function()
+                        self._fern_back_requested = true
+                        self:onClose(true)
+                    end,
+                    hold_callback = hold,
+                }
+            end
+            return pool
+        end
+    end
+
+    -- The Back key on the word's own dictionary window: "Back to word".
+    -- Stock's other Back uses (leave find-in-definition, stop key selection)
+    -- run first and keep the window open, so the request is dropped then.
+    local stock_keys = DictQuickLookup.onCloseWithKeys
+    if stock_keys then
+        DictQuickLookup.onCloseWithKeys = function(self, no_clear, ...)
+            if self._fern_word_back and not M.closeToSheet() and not disabled() then
+                -- As the button: close without clearing, the word stays marked.
+                self._fern_back_requested = true
+                no_clear = true
+            end
+            local result = stock_keys(self, no_clear, ...)
+            self._fern_back_requested = nil
+            return result
+        end
+    end
+
+    local stock_close = DictQuickLookup.onClose
+    DictQuickLookup.onClose = function(self, no_clear, ...)
+        local back = self._fern_back_requested
+        self._fern_back_requested = nil
+        local result = stock_close(self, no_clear, ...)
+        local pending = M._word_return
+        if pending and #(DictQuickLookup.window_list or {}) == 0 then
+            M._word_return = nil
+            if back or M.closeToSheet() then M.reopenWordSheet(pending) end
+        end
+        return result
+    end
+end
+
 guarded("onShowHighlightMenu", function(self, index)
+    M._word_return = nil
     if not self.selected_text then return end
     M.showSelection(self, index)
 end)

@@ -38,7 +38,9 @@ class AppsEntryTest(unittest.TestCase):
     """The NickelMenu shell: tap, native and Bluetooth rows, and the unchanged launch chain."""
 
     def run_entry(self, tmp, uptime, probe_status, wifi_status, trace_dir=True):
-        command = (ROOT / "nickelmenu/koreader").read_text().splitlines()[-1].split("quiet:", 1)[1]
+        launch = [line for line in (ROOT / "nickelmenu/koreader").read_text().splitlines() if "cmd_spawn:" in line]
+        self.assertEqual(len(launch), 1)
+        command = launch[0].split("quiet:", 1)[1]
         trace = tmp / "trace-dir" / "wifi-launch.trace"
         for device, host in (("/usr/bin/python3 -I /mnt/onboard/.adds/kobo-launch/bluetooth.py", tmp / "probe"),
                              ("/usr/bin/python3 -I /mnt/onboard/.adds/kobo-launch/wifi.py", tmp / "wifi"),

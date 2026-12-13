@@ -12,13 +12,26 @@ def create(epub):
     html = ET.Element(f"{{{xhtml}}}html")
     head = ET.SubElement(html, f"{{{xhtml}}}head")
     ET.SubElement(head, f"{{{xhtml}}}title").text = "Renderer acceptance fixture"
-    ET.SubElement(head, f"{{{xhtml}}}style").text = "p { text-indent: 1em; } p.first {text-indent:0;} em {font-style:italic;} strong {font-weight:bold;}"
+    ET.SubElement(head, f"{{{xhtml}}}style").text = "p { text-indent: 1em; } p.first {text-indent:0;} em {font-style:italic;} strong {font-weight:bold;} aside { -cr-hint: footnote-inpage; }"
     body = ET.SubElement(html, f"{{{xhtml}}}body")
+    # An early in-page footnote: planning must stay on for every later paragraph. It has a page
+    # of its own, so the note is drawn at the same place in the stock and trial draw order.
+    intro = ET.SubElement(body, f"{{{xhtml}}}p", {"class": "first"})
+    intro.text = "Introduction with a note"
+    link = ET.SubElement(intro, f"{{{xhtml}}}a", {"href": "#note-1", f"{{{epubns}}}type": "noteref"})
+    link.text = "1"
+    link.tail = "."
+    note = ET.SubElement(body, f"{{{xhtml}}}aside", {"id": "note-1", f"{{{epubns}}}type": "footnote"})
+    ET.SubElement(note, f"{{{xhtml}}}p").text = "The note text."
     smil = ET.Element("smil", {"xmlns":"http://www.w3.org/ns/SMIL"})
     seq = ET.SubElement(ET.SubElement(smil, "body"), "seq")
     for i in range(171):
         if i % 19 == 0:
-            paragraph = ET.SubElement(body, f"{{{xhtml}}}p", {"class": "first"} if i == 0 else {})
+            if i:
+                # A heading kept with the paragraph whose first cue it introduces.
+                ET.SubElement(body, f"{{{xhtml}}}h2").text = f"Part {i // 19}"
+            paragraph = ET.SubElement(body, f"{{{xhtml}}}p",
+                                      {"class": "first", "style": "page-break-before: always"} if i == 0 else {})
         anchor = "oversized" if i == 119 else f"cue-{i}"
         span = ET.SubElement(paragraph, f"{{{xhtml}}}span", {"id": anchor, f"{{{epubns}}}type": "storyteller:sentence-span"})
         span.text = "One " + "short " * (1500 if i == 119 else (3 * i % 21))

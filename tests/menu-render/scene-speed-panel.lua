@@ -12,6 +12,12 @@
 -- "button-press-page-*" and "button-hold-page-*" show a select open (its page
 -- of choices), and the "-landscape" scenes lay the panel out on a landscape
 -- screen ("-page2": the Audio tab's second page there).
+-- Round 4 (R18 U9), through the plugin's own main.lua and mediasync.lua:
+-- "40-active-sleep-timer" (-night) the Sleep timer row tapped with a timer
+-- running: the picker over the panel, with Stop timer; "40-sleep-timer-
+-- stopped" after Stop timer: the row reads Off and the Undo shows the time
+-- left; "25-sleep-timer-over-panel" the picker with no timer; "20-audio-
+-- chapters" (-night) the chapter list over the panel.
 -- Run with KOBO_RENDER_SCRIPT=scene-speed-panel.lua, KOBO_RENDER_ICONS=<repo>/icons
 -- (the Status Bar's marks) and a private KOBO_RENDER_OUT.
 -- The image packs only patches/. To render with the plugin's own
@@ -206,13 +212,17 @@ function configurable:getValue(name) return self[name] end
 
 -- opts: state ("playing", "stopped"), speed, quick, corner, dim (the stored
 -- Surrounding text dim), buttons (false: page buttons control audio off),
--- press_choice and hold_choice (the page-button selects' saved choices).
+-- press_choice and hold_choice (the page-button selects' saved choices),
+-- timer (seconds left on a running sleep timer), real (the plugin's own
+-- main.lua sleep timer and mediasync.lua chapter list, staged in
+-- /patches/audiobook/, see `realPlugin` below).
+local realPlugin
 local function reader(opts)
     local store = { playback_speed = opts.speed or 1.1, quick_speeds = opts.quick,
         corner_speed_button = opts.corner, aligned_focus_dim = opts.dim, page_buttons_audio = opts.buttons,
         page_buttons_press = opts.press_choice, page_buttons_hold = opts.hold_choice }
     local plugin = { _init_ok = true, path = plugin_path, _hasMediaOverlays = function() return false end,
-        getSleepTimerRemaining = function() return 0 end }
+        getSleepTimerRemaining = function() return opts.timer or 0 end }
     function plugin:getSetting(key, default)
         if store[key] ~= nil then return store[key] end
         return default
@@ -225,14 +235,14 @@ local function reader(opts)
     function bar:requestSpeed(value) self.playback_speed = value end
     -- As the player's: the chapter's remainder (29 min 6 s at 1×).
     function bar:speedTimeLeftText(speed)
-        local function label(v) return (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")) .. "×" end
-        local text = string.format("%d min left in this chapter at %s", math.floor(1746 / speed / 60 + 0.5), label(speed))
+        local text = string.format("%d min left", math.floor(1746 / speed / 60 + 0.5))
         if math.abs(speed - 1) > 0.001 then text = text .. " · 29 min at 1×" end
         return text
     end
     plugin.media_sync = { state = opts.state or "playing", playback_bar = bar,
         getSpeed = function() return store.playback_speed end,
         setSpeed = function(_, value) store.playback_speed = value end }
+    if opts.real then realPlugin(plugin, bar, opts) end
     return {
         document = { configurable = configurable, file = "/cover.jpg" },
         config = { options = CreOptions },
@@ -258,6 +268,57 @@ local function orient(landscape)
     W, H = w, h
     screen.bb:free()
     screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
+end
+
+-- Round 4 (R18 U9): the Audio tab's Sleep timer and Chapters rows open over
+-- the panel through the plugin's real code: main.lua's sleep timer picker
+-- (with Stop timer while a timer runs) and its stop with the shared Undo, and
+-- mediasync.lua's chapter list (the Fern list rows, at least 9 mm tall). The
+-- Fern dialog and list restyles and the Undo are loaded for these shots
+-- only, after every other shot.
+local App, MediaSync, Undo
+local function loadReal()
+    if App then return end
+    -- As scene-dialogs-shared.lua loads them, in the device's name order.
+    dofile("/patches/KoboThemeLoad.lua")
+    for _, name in ipairs{ "2-kobo-theme", "2-fern-consistency-chrome", "2-fern-dialogs-lists",
+            "2-fern-dialogs-shared", "2-fern-dialogs-quiet" } do
+        local loaded, why = pcall(dofile, "/patches/" .. name .. ".lua")
+        step((loaded and "patch loaded " or "patch failed ") .. name .. (loaded and "" or (": " .. tostring(why))))
+    end
+    Undo = dofile("/patches/KoboUndo.lua")
+    package.loaded.kobo_undo = Undo
+    App = dofile("/patches/audiobook/main.lua")
+    -- Module locals Audiobook:init() sets; every function shares them.
+    local values = { UIManager = require("ui/uimanager"), T = require("ffi/util").template,
+        InfoMessage = require("ui/widget/infomessage"), Device = require("device") }
+    for _, fn in ipairs{ App._showSleepTimerDialog, App._stopSleepTimerWithUndo, App._cancelSleepTimer } do
+        for i = 1, 80 do
+            local name = debug.getupvalue(fn, i)
+            if not name then break end
+            if values[name] then debug.setupvalue(fn, i, values[name]) end
+        end
+    end
+    MediaSync = dofile("/patches/audiobook/mediasync.lua")
+end
+-- Chapter titles made up for the render (no book's own).
+local CHAPTERS = { "Low Tide", "The Pier", "Weed and Rope", "Gulls", "The Harbour Wall", "Lanterns",
+    "The Inlet", "Chapter Eight", "Stunted Pines", "The Old Road", "Coat Pockets", "Morning" }
+function realPlugin(plugin, bar, opts)
+    loadReal()
+    setmetatable(plugin, { __index = App })
+    plugin.getSleepTimerRemaining = nil
+    if opts.timer and opts.timer > 0 then plugin._sleep_timer_end = os.time() + opts.timer end
+    plugin._scheduleSleepTimerCheck = function() end
+    local engine = { getPosition = function() return 7 * 1500 + 600 end, getDuration = function() return 12 * 1500 end,
+        getSpeed = function() return plugin:getSetting("playback_speed", 1.1) end }
+    local ms = MediaSync:new{ media_engine = engine }
+    ms.plugin, ms.state, ms.playback_bar = plugin, "playing", bar
+    ms.chapters = {}
+    for i, title in ipairs(CHAPTERS) do ms.chapters[i] = { title = title, start_time = (i - 1) * 1500 + (i % 3) * 70 } end
+    local speed = plugin.media_sync
+    ms.getSpeed, ms.setSpeed = speed.getSpeed, speed.setSpeed
+    plugin.media_sync = ms
 end
 
 -- opts: the reader's, plus page (open Playback speed), select (open the row
@@ -316,6 +377,10 @@ local function panelScene(name, opts)
         panel:paintTo(screen.bb, 0, 0)
         panel._button_press = nil
     end
+    if opts.over then
+        -- What the row opens, painted over the panel as the window stack would.
+        for _, widget in ipairs(opts.over(panel, ui) or {}) do widget:paintTo(screen.bb, 0, 0) end
+    end
     screen.bb:setInverse(0)
     local d = panel.dimen
     print(string.format("KOBO_GEOM %s panel=%d,%d,%d,%d pages=%s/%s rows=%d", name, d.x, d.y, d.w, d.h,
@@ -325,7 +390,9 @@ local function panelScene(name, opts)
     panel:freeWidgets()
 end
 local function scene(name, opts)
-    local done, failure = pcall(panelScene, name, opts)
+    local done, failure = xpcall(panelScene, function(e)
+        return tostring(e) .. " | " .. debug.traceback("", 2):gsub("\n%s*", " < "):sub(1, 500)
+    end, name, opts)
     orient(false)
     screen.bb:setInverse(0)
     screen.night_mode = false
@@ -340,6 +407,8 @@ scene("speed-audio-tab-stopped", { state = "stopped" })
 scene("speed-audio-tab-gray", { color = false })
 scene("speed-audio-tab-night", { night = true })
 scene("audio-rows-normal-text", { dim = 0, buttons = false })
+-- A running timer: the Sleep timer row shows the time left without stopping it.
+scene("audio-rows-timer-running", { timer = 754 })
 scene("audio-rows-gray", { dim = 0, buttons = false, color = false })
 local SELECTS = { press_choice = "sentence", hold_choice = "volume" }
 local function with(base, extra)
@@ -374,6 +443,71 @@ scene("speed-page-edit", { page = true, edit = true, speed = 1.25, quick = FULL 
 scene("speed-page-edit-gray", { page = true, edit = true, speed = 1.25, quick = FULL, color = false })
 scene("speed-page-edit-night", { page = true, edit = true, speed = 1.25, quick = FULL, night = true })
 scene("speed-page-edit-two", { page = true, edit = true, speed = 1.4, quick = { 1, 1.5 } })
+
+-- ── Round 4: over the panel (R18 U9) ────────────────────────────────────
+local function rowItem(panel, text)
+    for _, item in ipairs(panel.item_table) do
+        if item.text == text then return item end
+    end
+    error("no " .. text .. " row")
+end
+-- Taps the row and returns the windows it opened (shown later, on top).
+local function tapRow(panel, text)
+    local UIManager = require("ui/uimanager")
+    local opened, show, schedule = {}, UIManager.show, UIManager.scheduleIn
+    UIManager.show = function(self, widget, ...)
+        opened[#opened + 1] = widget
+        return show(self, widget, ...)
+    end
+    -- The chapter list shows on the next tick: here, at once.
+    UIManager.scheduleIn = function(_, _delay, fn) fn() end
+    local done, why = xpcall(panel.onMenuSelect, function(e)
+        return tostring(e) .. " | " .. debug.traceback("", 2):gsub("\n%s*", " < "):sub(1, 900)
+    end, panel, rowItem(panel, text))
+    UIManager.show, UIManager.scheduleIn = show, schedule
+    assert(done, why)
+    assert(not panel.closed, text .. ": the panel stays open")
+    return opened
+end
+local function repaint(panel)
+    -- The row's new value (the picker asks the panel to redraw its rows when
+    -- it closes; here the panel is painted directly, not from the stack).
+    panel:updateItems()
+    underlay()
+    panel:paintTo(screen.bb, 0, 0)
+end
+-- 40 Active sleep timer: the Audio tab row shows the time left; a tap opens
+-- the picker over the panel, at the last value, with Stop timer.
+scene("40-active-sleep-timer", { real = true, timer = 23 * 60 + 40, over = function(panel)
+    return tapRow(panel, "Sleep timer")
+end })
+scene("40-active-sleep-timer-night", { real = true, timer = 23 * 60 + 40, night = true, over = function(panel)
+    return tapRow(panel, "Sleep timer")
+end })
+-- After Stop timer: the picker closes, the row reads Off, the Undo shows
+-- what stopped and the time left.
+scene("40-sleep-timer-stopped", { real = true, timer = 23 * 60 + 40, over = function(panel)
+    local picker = tapRow(panel, "Sleep timer")[1]
+    picker.extra_callback(picker)
+    repaint(panel)
+    local bar = assert(Undo.current(), "the Undo")
+    return { bar }
+end })
+-- No timer: the same picker without Stop timer.
+scene("25-sleep-timer-over-panel", { real = true, over = function(panel)
+    return tapRow(panel, "Sleep timer")
+end })
+-- 20 Audio chapters: the list over the panel, the current chapter checked.
+scene("20-audio-chapters", { real = true, over = function(panel, ui)
+    tapRow(panel, "Chapters")
+    local list = assert(ui.audiobook.media_sync._chapter_menu_window, "the chapter list")
+    return { list }
+end })
+scene("20-audio-chapters-night", { real = true, night = true, over = function(panel, ui)
+    tapRow(panel, "Chapters")
+    local list = assert(ui.audiobook.media_sync._chapter_menu_window, "the chapter list")
+    return { list }
+end })
 Theme.reset()
 end)
 print(ok and "KOBO_TEST_EXIT=0" or ("KOBO_ERROR " .. tostring(err)))

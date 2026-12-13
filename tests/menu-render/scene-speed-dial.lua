@@ -154,24 +154,32 @@ tapAt(dial, "plus")
 render("speed-dial-plus", dial, W, H)
 UIManager:close(dial)
 
--- Quick speeds: Edit with 1.25× just added (8 of 8, Add off), as in the design.
+-- Quick speeds: Edit with 1.25× just added (eight chips, Add off).
 dial = open{ store = store(nil), speed = 1.25, time_left_func = chapter_left }
 tapAt(dial, "edit")
 tapAt(dial, "save")
 render("speed-quick-edit", dial, W, H)
--- At two quick speeds: no remove marks and the minimum message.
+-- At two quick speeds: no remove marks, and the chips take no press (no
+-- message any more, so there is nothing to tap for).
 local two = store{ 1, 1.5 }
 UIManager:close(dial)
 dial = open{ store = two, speed = 1 }
 tapAt(dial, "edit")
-tapAt(dial, "chip:1.5×")
 render("speed-quick-minimum", dial, W, H)
 UIManager:close(dial)
 
--- Limits: at 3× with the fastest message, no time-left line.
+-- Limits: at 3×, + off with "max" under it, no time-left line.
 dial = open{ store = store(nil), speed = 3 }
 tapAt(dial, "plus")
 render("speed-dial-max", dial, W, H)
+UIManager:close(dial)
+-- The end stops with the time-left line known: "max" / "min" under the off
+-- button and the line under the value share the readout without touching.
+dial = open{ store = store(nil), speed = 3, time_left_func = chapter_left }
+render("speed-dial-max-time-left", dial, W, H)
+UIManager:close(dial)
+dial = open{ store = store(nil), speed = 0.5, time_left_func = chapter_left }
+render("speed-dial-min-time-left", dial, W, H)
 UIManager:close(dial)
 
 -- Opened from the corner player: the caller passes the corner's top edge.
@@ -190,11 +198,100 @@ KOBO_COLOR = true
 -- Night mode: the framebuffer inverts what the sheet paints.
 screen.night_mode = true
 dial = open{ store = store(nil), speed = 1.15, time_left_func = chapter_left }
+-- Paint inverted, then save with the inverse flag cleared, as the panel and
+-- Speed page scenes do: saving with the flag still set reads the pixels back
+-- through the inversion, which gave a day picture.
 screen.bb:setInverse(1)
-render("speed-dial-night", dial, W, H)
+underlay(W, H)
+dial:paintTo(screen.bb, 0, 0)
 screen.bb:setInverse(0)
+emit("speed-dial-night")
+step("rendered speed-dial-night")
 UIManager:close(dial)
 screen.night_mode = false
+
+-- The primary fill (Theme.primaryFill): Edit with two quick speeds, so "Add
+-- 1.15×" is the filled button, in Rose at Strong by day and at night with
+-- "Keep palette hues" (Rose is one of the fills that step darker there).
+do
+    local Theme = package.loaded.kobo_theme
+    if Theme and Theme.set and Theme.primaryFill then
+        Theme.set("palette", "rose")
+        local function edit(name, night)
+            screen.night_mode = night
+            Theme.set("night_hues", night)
+            dial = open{ store = store{ 1, 1.5 }, speed = 1.15, time_left_func = chapter_left }
+            tapAt(dial, "edit")
+            screen.bb:setInverse(night and 1 or 0)
+            underlay(W, H)
+            dial:paintTo(screen.bb, 0, 0)
+            screen.bb:setInverse(0)
+            emit(name)
+            step("rendered " .. name)
+            UIManager:close(dial)
+        end
+        edit("speed-dial-add-rose", false)
+        edit("speed-dial-add-rose-night-hues", true)
+        screen.night_mode = false
+        Theme.reset()
+    else
+        step("primary fill renders skipped: no theme primaryFill")
+    end
+end
+
+-- The corner player's speed button beside its real neighbors, at three
+-- speeds, cropped from the bottom right and enlarged 3×.
+local function emitCrop(name, x, y, w, h, factor)
+    local crop = BB.new(w, h, BB.TYPE_BBRGB32)
+    crop:blitFrom(screen.bb, 0, 0, x, y, w, h)
+    local big = crop:scale(w * factor, h * factor)
+    local path = "/tmp/" .. name .. ".png"
+    big:writePNG(path)
+    crop:free(); big:free()
+    local f = io.open(path, "rb"); local data = f:read("*a"); f:close()
+    os.remove(path)
+    print("KOBO_PNG_BEGIN " .. name)
+    local enc = b64(data)
+    for i = 1, #enc, 4000 do print(enc:sub(i, i + 3999)) end
+    print("KOBO_PNG_END " .. name)
+    step("rendered " .. name)
+end
+do
+    local Player = dofile("/patches/audiobook/audiobookplayer.lua")
+    local miniIcon = dofile("/patches/audiobook/miniicon.lua")
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local s = screen:scaleBySize(30)
+    local speed_w = screen:scaleBySize(Player.CORNER_SPEED_WIDTH or 40)
+    local font = Player.CORNER_SPEED_FONT or 12
+    local gap = screen:scaleBySize(4)
+    local inset = screen:scaleBySize(6)
+    print(("KOBO_GEOM corner-speed width %d font %d"):format(speed_w, font))
+    underlay(W, H, false)
+    screen.bb:paintRect(0, H - 4 * (s + 3 * inset), W, 4 * (s + 3 * inset), BB.COLOR_WHITE)
+    local right = W - inset
+    for i, label in ipairs({ "1×", "1.15×", "1.25×", "2.95×" }) do
+        local y = H - inset - s - (i - 1) * (s + 3 * inset)
+        local fake = setmetatable({ _speedText = function() return label end,
+            _getThemeBackground = function() return BB.COLOR_WHITE end }, { __index = Player })
+        local pill = Player._newSpeedPill(fake, speed_w, s, font, false)
+        local play = miniIcon("play_arrow", s, s, nil, true, BB.COLOR_WHITE, 21)
+        local border = require("ui/size").border.thin -- the player's own skip frame
+        local seek = FrameContainer:new{ padding = 0, bordersize = border, radius = screen:scaleBySize(6),
+            background = BB.COLOR_WHITE, HorizontalGroup:new{ allow_mirroring = false,
+                miniIcon("seek-back-15", s - border, s - 2 * border, nil, false, nil, 21),
+                miniIcon("seek-forward-15", s - border, s - 2 * border, nil, false, nil, 21) } }
+        local x = right - s
+        play:paintTo(screen.bb, x, y)
+        x = x - gap - 2 * s
+        seek:paintTo(screen.bb, x, y)
+        x = x - gap - speed_w
+        pill:paintTo(screen.bb, x, y)
+    end
+    local cw = speed_w + 3 * s + 2 * gap + 2 * inset + screen:scaleBySize(20)
+    local ch = 4 * (s + 3 * inset)
+    emitCrop("corner-speed", W - cw, H - ch, cw, ch, 3)
+end
 
 -- Rotation with the dial open above the corner player: the dial lays itself
 -- out again for the landscape screen, above the rebuilt corner.

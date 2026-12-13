@@ -183,8 +183,12 @@ assert(MARK_H == 54, "the Libra Colour's battery is 54 px tall")
 local probe = Battery:new{ height = MARK_H }
 local g, MARK_W = probe.geometry, probe.width
 local fill_left, fill_right, fill_top, fill_bottom = g.inset, g.inset + g.fill_w, g.inset, g.inset + g.fill_h
--- Rows where the fill's ends are straight.
-local straight_top, straight_bottom = fill_top + math.ceil(g.fill_r), fill_bottom - math.ceil(g.fill_r) - 1
+-- Rows where the fill's ends are straight: a row counts as curved only when
+-- more than half of it lies in the corner zone (the measured radius, 6.14 px
+-- at 54 px, rounds to 6), not when any sliver does (rounding up to 7 counted
+-- a row the curve leaves by about 0.01 px).
+local corner_rows = math.floor(g.fill_r + 0.5)
+local straight_top, straight_bottom = fill_top + corner_rows, fill_bottom - corner_rows - 1
 -- Right edge of the bolt that leads the number on the charger (10.5 on the preview's grid, 0.3 of stroke).
 local lead_bolt_right = (10.5 - 0.2) * g.kx + 0.3 * g.k
 
@@ -486,7 +490,8 @@ local fallback = BB.new(W, BAR_H * 2, BB.TYPE_BBRGB32)
 fallback:fill(BB.COLOR_WHITE)
 local paintText = TextWidget.paintTo
 TextWidget.paintTo = function(widget, ...)
-    if widget.bold then error("glyph render failed") end
+    -- Fail only the battery's own digits (the number is regular weight now).
+    if debug.traceback():find("KoboBatteryIcon", 1, true) then error("glyph render failed") end
     return paintText(widget, ...)
 end
 local status = bar(false)
@@ -520,6 +525,19 @@ step("checked a failing number")
 G_reader_settings:delSetting("kobo_battery_style")
 G_reader_settings:delSetting("kobo_battery_contrast")
 assert(Battery.settings() == "inside", "defaults")
+-- Every failure, counted by kind (the message after the case, numbers as N),
+-- since only the first 80 are printed one by one.
+do
+    local kinds, order = {}, {}
+    for _, message in ipairs(bad) do
+        local kind = (message:match(":%s*(.*)$") or message):gsub(",.*$", ""):gsub("%d+", "N")
+        if not kinds[kind] then kinds[kind] = 0; order[#order + 1] = kind end
+        kinds[kind] = kinds[kind] + 1
+    end
+    table.sort(order, function(x, y) return kinds[x] > kinds[y] end)
+    for _, kind in ipairs(order) do print(string.format("KOBO_BAD_KIND %d %s", kinds[kind], kind)) end
+    print("KOBO_BAD_TOTAL " .. #bad)
+end
 assert(#bad == 0, #bad .. " battery checks failed; first: " .. tostring(bad[1]))
 -- The harness prints KOBO_TEST_EXIT=0 for any script that ends, so runners look for this line.
 step("battery checks passed")

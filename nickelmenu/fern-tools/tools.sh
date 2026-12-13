@@ -112,7 +112,7 @@ safe_mode() {
     fi
     touch "$marker" 2>/dev/null || say 'Could not turn safe mode on.'
     sync
-    say 'Safe mode is ON. The next launch opens plain KOReader without Fern patches. Battery level, sleep, the SSH entry and read-along page layout can be wrong in this mode. Tap Fern safe mode again to turn it off.'
+    say 'Safe mode is ON. The next launch runs without Fern patches. Battery level, sleep, the SSH entry and read-along page layout can be wrong in this mode. Tap Fern safe mode again to turn it off.'
 }
 
 # Removes only the rendered-page cache. Books, settings and progress are elsewhere.

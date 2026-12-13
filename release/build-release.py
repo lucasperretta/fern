@@ -61,17 +61,19 @@ BTMANAGER_PATCHES = ["patches/audiobook-v0.6.20-manual-route-diagnostic.patch",
 BTMANAGER_SHA256 = "2f4ef9016bc569c84ea1bfc20f52810abb89fe7b3a28c3f7506be2bb268e2dd7"
 
 # Optional developer tools that stay out of the package (see docs/development.md).
-PATCHES_NOT_SHIPPED = {"2-local-ssh.lua"}
+PATCHES_NOT_SHIPPED = {"2-local-ssh.lua", "2-test-mode.lua", "9-test-mode-apply.lua"}
 # Shipped only together with the renderer module.
 RENDERER_LOADER = "1-storyteller-pagination.lua"
 RENDERER_STYLE = "Keep_narrated_sentences_on_one_page.css"
-RENDERER_SHA256 = "be7f0889cf2e8e7a62a0df6b8b3d8cffa93a38132d71b0c981f2abc588409dcb"
+RENDERER_SHA256 = "590d5e59225065bf458dcf80d02a6ec83cea06f96e6b71f11a2a38694b5c226a"
 # Kobo.tgz records its build time, so only the library inside it is pinned.
 NICKELMENU_MEMBER = "imageformats/libnm.so"
-NICKELMENU_LIB_SHA256 = "5f6b0ed2d3846f999a8d0d7658f8543e1fb2b25595ae068e93048aeae4d9ae40"
+NICKELMENU_LIB_SHA256 = "39b8e1bfa5f638658ddcfd372bbef8716dc6ce121db0d83d8385db0ebc12433e"
 
 # Stock KOReader v2026.07.1 (kobov5) files the core patches modify, with their hashes.
 CORE_STOCK = {
+    "frontend/apps/filemanager/filemanager.lua": "24c4deeba26888b820b064769607168732384a99d7e88b740bb136c68ac09f65",
+    "frontend/apps/reader/modules/readerview.lua": "73906107233da0e2e39bd2a56a99abd113e524e2e415b598b03583617fe172e1",
     "koreader.sh": "bb33c29c88ed982f2b7a8620ad0d3dbb42973693319be2b1961c70decde7c3b8",
     "nickel.sh": "08afdc4674714739a56a4ef9f36d92dd56ba7abdd32cf136f8b5bb791edd91df",
     "enable-wifi.sh": "ab70f30a7336da9190f08b3a35bb64b20b446c8703236539771a708db64afade",
@@ -87,6 +89,7 @@ CORE_STOCK = {
 CORE_NEW = ["frontend/ui/network/koboquietwifi.lua", "wmt-wifi-power.sh"]
 # (patch, directory it applies in, limit to these files or None), in install order.
 CORE_PATCHES = [
+    ("patches/koreader-v2026.07.1-fern-brand.patch", KOREADER, None),
     ("patches/koreader-v2026.07.1-monza-entry.patch", KOREADER, None),
     ("patches/koreader-v2026.07.1-monza-exit.patch", KOREADER, None),
     ("patches/koreader-v2026.07.1-monza-manual-wifi.patch", KOREADER, None),
@@ -96,7 +99,9 @@ CORE_PATCHES = [
     ("patches/koreader-v2026.07.1-wifi-radio-fault.patch", "", None),
     ("patches/koreader-v2026.07.1-wifi-auto-restart.patch", "", None),
     ("patches/koreader-v2026.07.1-radio-log-autosave.patch", "", None),
+    ("patches/koreader-v2026.07.1-wifi-fixes.patch", "", None),
     ("patches/koreader-v2026.07.1-monza-bt-handoff.patch", "", None),
+    ("patches/koreader-v2026.07.1-home-rotation.patch", KOREADER, None),
 ]
 
 # Storyteller Sync 1.2.0 at the pinned commit.
@@ -114,7 +119,8 @@ SYNC_STOCK = {
     "README.md": "2a5dcc983b6fc40701f96b5a094e8f17b71cd9dcf83bbe1e8ae44a7c924f9bee",
 }
 SYNC_PATCHES = ["patches/storyteller-book-sync.patch", "patches/storyteller-keep-kobo-responsive-v2.patch",
-                "patches/storyteller-suspend-sync.patch"]
+                "patches/storyteller-suspend-sync.patch", "patches/storyteller-session-fixes.patch",
+                "patches/storyteller-auto-sync-default.patch"]
 
 # Nothing matching these may be in the package, wherever it came from.
 NEVER_SHIP = [
@@ -201,8 +207,16 @@ def require_file(path, what):
 
 
 # --------------------------------------------------------------------------- components
-def add_fern(package, tree):
+# The release version, for About Fern (patches/KoboAbout.lua reads it). Built
+# here from --version, never kept in the tree: a development copy has none.
+VERSION_FILE = "fern-version.txt"
+
+
+def add_fern(package, tree, version):
     patches = tree / "patches"
+    if (patches / VERSION_FILE).exists():
+        die(f"patches/{VERSION_FILE} must not be in the tree; the build writes it from --version")
+    package.add(f"{KOREADER}/patches/{VERSION_FILE}", f"{version}\n".encode("ascii"), "fern")
     for path in sorted(patches.glob("*.lua")):
         if path.name in PATCHES_NOT_SHIPPED or path.name == RENDERER_LOADER:
             continue
@@ -218,7 +232,7 @@ def add_fern(package, tree):
     package.add_tree(f"{KOREADER}/assets/home-backgrounds", tree / "assets/home-backgrounds", "fern")
     for name in ("reader_menu_order.lua", "filemanager_menu_order.lua"):
         package.add_file(f"{KOREADER}/settings/{name}", require_file(tree / "settings" / name, "menu order"), "fern")
-    package.components["fern"] = "user patches, menu icons, Home modules, backgrounds, menu order"
+    package.components["fern"] = "user patches, menu icons, Home modules, backgrounds, menu order, version stamp"
 
 
 def add_launcher(package, tree):
@@ -488,7 +502,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="fern-release.") as work:
         package = Package(Path(work) / "package")
         package.root.mkdir()
-        add_fern(package, tree)
+        add_fern(package, tree, args.version)
         add_launcher(package, tree)
         fork_bt_sha = add_audiobook(package, tree, work)
         pins = {"KOReader": f"{KOREADER_VERSION} (kobov5)", "Audiobook Read-Along base": AUDIOBOOK_BASE,

@@ -96,6 +96,11 @@ ICONS = {
     "type": '<path d="M2 19 8 4l6 15M4 14h8m4-4q6-3 6 2v6m0-5q-6-2-6 3 0 3 6 1"/>',
     "headphones": '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
     "exit": '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+    "battery": '<path d="M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm18 4v2"/>',
+    "book-check": '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m9 9.5 2 2 4-4"/>',
+    "speech": '<path d="M8.8 20v-4.1l1.9.2a2.3 2.3 0 0 0 2.164-2.1V8.3A5.37 5.37 0 0 0 2 8.25c0 2.8.656 3.054 1 4.55a5.77 5.77 0 0 1 .029 2.758L2 20"/><path d="M19.8 17.8a7.5 7.5 0 0 0 .003-10.603"/><path d="M17 15a3.5 3.5 0 0 0-.025-4.975"/>',
+    "file-audio": '<path d="M17.5 22h.5a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M2 19a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 1 1-4 0v-1a2 2 0 1 1 4 0"/>',
+    "list-checks": '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
     "x": '<path d="m18 6-12 12M6 6l12 12"/>',
     "back": '<path d="m12 19-7-7 7-7m-7 7h14"/>',
     "arrow": '<path d="m9 18 6-6-6-6"/>',
@@ -151,6 +156,8 @@ ICONS = {
     "tap": '<path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V12m0-2.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.9-2.6L4.6 16a1.5 1.5 0 0 1 2.3-1.9L9 16"/>',
     "brush": '<path d="m9 12 8-8a2.8 2.8 0 1 1 4 4l-8 8M7 15c-1.7 0-3 1.3-3 3 0 1.3-2.5 1.5-2 2 1.1 1.1 2.5 2 4 2 2.2 0 4-1.8 4-4a3 3 0 0 0-3-3z"/>',
     "moon": '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    # The Fern frond (docs/brand/fern-inactive.svg): the About Fern row and the header pill.
+    "fern": '<path d="M7.5 22Q9.5 11 17 2.5M9.19 15.62Q6.47 14.41 4.6 12.09M9.19 15.62Q12.11 15.01 14.99 15.79M10.59 12.21Q8.36 10.95 6.94 8.8M10.59 12.21Q13.15 11.92 15.56 12.82M12.09 9.32Q10.39 8.16 9.41 6.36M12.09 9.32Q14.15 9.26 16.01 10.14M13.59 6.91Q12.38 5.95 11.74 4.55M13.59 6.91Q15.14 6.97 16.48 7.73M15.14 4.75Q14.42 4.1 14.07 3.19M15.14 4.75Q16.11 4.86 16.93 5.39"/>',
 }
 # Ink for text-weight glyphs, evergreen for row and active rail glyphs.
 COLORS = {"ink": "#252a24", "green": "#3c6252", "muted": "#757b6f"}
@@ -186,7 +193,9 @@ def write_icons():
         "Drawn by hand for the context sheets, not generated: chevron-left, sheet-more and sheet-note\n"
         "(ink, green, muted) and their muted -off variants.\n"
         "soft/, rail/ and rail-active/ hold only the panel glyphs drawn in those gallery tones.\n"
-        "fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.\n")
+        "fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.\n"
+        "fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the pressed\n"
+        "header pill and the About Fern logo; drawn by hand, not generated.\n")
     print(f"wrote {len(ICONS) * len(COLORS)} icons and {len(ICONS)} disabled variants")
 
 

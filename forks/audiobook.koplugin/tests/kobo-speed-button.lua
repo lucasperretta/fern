@@ -84,8 +84,10 @@ function SpeedDial:new(o)
 end
 Player.speed_modules.speeddial = SpeedDial
 
-assert(Player.BAR_ITEMS[8].id == "speed" and Player.BAR_ITEMS[8].label() == "Speed",
-    "large bar arrange list names Speed")
+local labels = {}
+for _, item in ipairs(Player.BAR_ITEMS) do labels[item.id] = item.label() end
+assert(labels.speed == "Speed", "large bar arrange list names Speed")
+assert(labels.back == "Back" and labels.forward == "Skip", "large bar can arrange the optional skip controls")
 
 local opts, calls = {}, {}
 local function log(what) calls[#calls + 1] = what end

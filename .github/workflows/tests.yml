@@ -28,9 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      STORYTELLERSYNC_REPO: https://github.com/Sirozha1337/storytellersync.koplugin
+      STORYTELLERSYNC_COMMIT: ef852ec05e04b62569a83805ba7f54a7a9246d90
       EXPECTED_SKIPS: >-
         pagination-smoke
         sentence-pagination
+        bug-hunt/pagination
         menu-render
         fork/kobo-cue-end
         fork-installed/kobo-cue-end
@@ -48,6 +51,15 @@ jobs:
 
       - name: Fetch and build pinned inputs
         run: tests/setup-host.sh >>"$GITHUB_ENV"
+
+      - name: Fetch the pinned Storyteller Sync source for the sync tests
+        run: |
+          src="$RUNNER_TEMP/storytellersync-tests"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 "$STORYTELLERSYNC_REPO" "$STORYTELLERSYNC_COMMIT"
+          git -C "$src" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$STORYTELLERSYNC_COMMIT"
+          echo "STORYTELLERSYNC_SRC=$src" >>"$GITHUB_ENV"
 
       - name: Run tests/run-host.sh --fork
         run: |

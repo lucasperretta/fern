@@ -151,10 +151,10 @@ do -- Scan and footer buttons: ≥44 px (568 scale) tap areas without changing w
     for _, t in ipairs(d.targets) do assert(t.h >= touch, "every target ≥ 44") end
     local back
     for _, s in ipairs(d.shapes) do if s.kind == "button" then back = s end end
-    assert(back.h == u(42))
-    assert(tap(d, back.x + 10, back.y + back.h), "just below the drawn Back button still hits")
+    assert(back.h == u(47), "footer buttons are drawn about 9.5 mm tall")
+    assert(tap(d, back.x + 10, back.y + back.h - 1), "the bottom of the drawn Back button hits")
     assert(p.state == "choose")
-    pass("Scan and footer tap areas reach 44 px; drawn sizes unchanged")
+    pass("Scan and footer tap areas reach 44 px; footer buttons about 9.5 mm")
 end
 
 do -- failed and power footers, lead spacing, plain clock
@@ -222,20 +222,44 @@ do -- paging: every device is reachable, order kept, one dialog
     assert(d.pages > 1, "14 devices need paging on a 1680 px screen")
     assert(d.dimen.y >= 0 and d.dimen.y + d.dimen.h <= H, "dialog stays on screen")
     local seen = {}
-    local prev = assert(partWith(d, "Previous"))
-    local count = #dirty
-    assert(tap(d, prev.x + 2, prev.y + 2) and d.page == 1 and #dirty == count, "Previous is inert on page 1")
+    -- The panel's pager (← N / M →): both arrows always, paging wraps at the ends.
+    local back = assert(partWith(d, "/back.svg"), "← on page 1")
+    assert(partWith(d, "1 / "))
+    assert(tap(d, back.x + 2, back.y + 2) and d.page == d.pages, "← on page 1 wraps to the last page")
+    local fwd = assert(partWith(d, "/skip.svg"))
+    assert(tap(d, fwd.x + 2, fwd.y + 2) and d.page == 1, "→ on the last page wraps to page 1")
+    -- Each arrow's target runs from its row end to the count: never smaller
+    -- than the old thirds-wide Previous / Next targets.
+    local third = math.floor(d.inner_w / 3)
+    local function targetAt(x, y)
+        for _, t in ipairs(d.targets) do
+            if x >= t.x and x < t.x + t.w and y >= t.y and y < t.y + t.h then return t end
+        end
+    end
+    local bt, ft = assert(targetAt(back.x + 2, back.y + 2)), assert(targetAt(fwd.x + 2, fwd.y + 2))
+    assert(bt.w >= third and ft.w >= third, "pager targets at least a third of the row wide")
+    assert(bt.x == d.pad and ft.x + ft.w == d.pad + d.inner_w, "pager targets reach the row ends")
+    assert(tap(d, d.pad + 2, back.y + 2) and d.page == d.pages, "the row's left end pages back")
+    assert(tap(d, d.pad + d.inner_w - 2, back.y + 2) and d.page == 1, "the row's right end pages forward")
+    -- The count is not a target: a tap on "N / M" does not page.
+    local count = assert(partWith(d, " / " .. d.pages))
+    local cw = count.widget:getSize().w
+    assert(bt.x + bt.w <= count.x and ft.x >= count.x + cw, "the targets stop at the count")
+    assert(not targetAt(count.x + math.floor(cw / 2), back.y + 2), "no target on the count")
+    tap(d, count.x + math.floor(cw / 2), back.y + 2)
+    assert(d.page == 1, "a tap on the count does not page")
     for page = 1, d.pages do
         assert(d.page == page)
         for _, dev in ipairs(d.visible_rows) do seen[#seen + 1] = dev.address end
         if page < d.pages then
-            local nxt = assert(partWith(d, "Next"))
+            local nxt = assert(partWith(d, "/skip.svg"))
             local before = #dirty
             assert(tap(d, nxt.x + 2, nxt.y + 2))
             assert(#dirty == before + 1 and dirty[#dirty].mode == "ui", "page change: one ui refresh")
         end
     end
     assert(#seen == #list)
+    assert(partWith(d, "/skip.svg") and partWith(d, "/back.svg"), "last page: both arrows, as on the panel")
     for i, address in ipairs(seen) do assert(address == p.devices[i].address, "order kept across pages") end
     -- A row on the last page selects the device shown there.
     local last = d.visible_rows[#d.visible_rows]
@@ -245,7 +269,7 @@ do -- paging: every device is reachable, order kept, one dialog
     pass("paging reaches every device in order; rows on later pages select the right device")
 
     p, d, log = make(list)
-    local nxt = assert(partWith(d, "Next"))
+    local nxt = assert(partWith(d, "/skip.svg"))
     tap(d, nxt.x + 2, nxt.y + 2)
     assert(d.page == 2)
     p:scan()
@@ -253,7 +277,7 @@ do -- paging: every device is reachable, order kept, one dialog
     assert(d.page == 1, "a refreshed list starts at page 1")
     assert(make(devices(3)) and true)
     local _, small = make(devices(3))
-    assert(small.pages == 1 and not partWith(small, "Next"), "no pager when everything fits")
+    assert(small.pages == 1 and not partWith(small, "/skip.svg"), "no pager when everything fits")
     pass("refreshed lists reset to page 1; no pager when all rows fit")
 end
 
@@ -266,12 +290,14 @@ do -- several pages: the dialog keeps one height, so Next never lands on Scan
         local p, d = make(devices(n))
         assert(d.pages == 3)
         local function snapshot()
-            local nxt, scan = assert(partWith(d, "Next")), assert(partWith(d, "Scan for"))
-            return { y = d.dimen.y, h = d.dimen.h, next_y = nxt.y, scan_y = scan.y }
+            local pager, scan = assert(partWith(d, " / " .. d.pages)), assert(partWith(d, "Scan for"))
+            return { y = d.dimen.y, h = d.dimen.h, pager_y = pager.y, scan_y = scan.y }
         end
         local first = snapshot()
+        local next_x, next_y
         for _ = 2, d.pages do
-            local nxt = assert(partWith(d, "Next"))
+            local nxt = assert(partWith(d, "/skip.svg"))
+            next_x, next_y = nxt.x, nxt.y
             local before = #dirty
             assert(tap(d, nxt.x + 2, nxt.y + 2))
             local now = snapshot()
@@ -281,10 +307,9 @@ do -- several pages: the dialog keeps one height, so Next never lands on Scan
             assert(dirty[#dirty].widget == d and #dirty == before + 1, "a same-size page refreshes only the dialog")
         end
         assert(#d.visible_rows == 1)
-        -- A second tap where Next was stays on the pager, never on Scan.
+        -- A second tap where → was stays on the pager (it wraps), never on Scan.
         local scans = #p.devices
-        local nxt = assert(partWith(d, "Next"))
-        assert(tap(d, nxt.x + 2, nxt.y + 2) and d.page == 3 and p.state == "choose" and #p.devices == scans)
+        assert(tap(d, next_x + 2, next_y + 2) and d.page == 1 and p.state == "choose" and #p.devices == scans)
         W, H = saved_w, saved_h
     end
     pass("paging keeps the dialog height, the pager and Scan in place on a short last page")
@@ -349,6 +374,33 @@ do -- refresh regions: ui only, union when shrinking, close region, no timers
     assert(e.region.y == d.dimen.y and e.region.h == d.dimen.h)
     p:cancel()
     assert(closes[#closes].mode == "ui" and closes[#closes].region == d.dimen, "close refreshes its own region")
+    -- Over the reading page the close flashes its own region, as the reader sheets do.
+    package.loaded["apps/reader/readerui"] = { instance = {} }
+    local _, over = make(devices(2))
+    over:dismiss()
+    assert(closes[#closes].mode == "flashui" and closes[#closes].region == over.dimen, "over the book: flashui")
+    -- A self-close (connected) hands over to playback: ui, no flash.
+    local _, auto = make(devices(2))
+    auto.picker.close_reason = "connected"
+    auto:dismiss()
+    assert(closes[#closes].mode == "ui", "a self-close over the book stays ui")
+    -- A picker closed with no reason reports and stores a cancel.
+    local _, bare = make(devices(2))
+    bare.picker:close()
+    assert(bare.picker.close_reason == "cancel", "close(nil) stores cancel")
+    -- With Fern's popups loaded, their over-reader rule decides.
+    local asked = 0
+    package.loaded.kobo_popup_rules = { overReader = function() asked = asked + 1; return false end }
+    local _, fern = make(devices(2))
+    fern:dismiss()
+    assert(asked == 1 and closes[#closes].mode == "ui", "the popups' rule decides when Fern is loaded")
+    package.loaded.kobo_popup_rules = nil
+    -- Over the top panel the panel repaints itself: ui.
+    package.loaded["apps/reader/readerui"] = { instance = { _kobo_panel = {} } }
+    local _, on_panel = make(devices(2))
+    on_panel:dismiss()
+    assert(closes[#closes].mode == "ui", "over the panel: ui")
+    package.loaded["apps/reader/readerui"] = nil
     for _, x in ipairs(dirty) do assert(x.mode == "ui", "only ui refreshes") end
     assert(scheduled == 0, "the dialog schedules no timers")
     pass("refresh regions: ui only, old∪new on shrink, own region on growth and close, no timers")
@@ -381,6 +433,69 @@ do -- the serif heading asks for the bundled Bold file, with fallbacks
     assert(name == "cfont" and bold == true, "falls back to the UI font, bold")
     Font.getFace = real
     pass("serif heading asks for fonts/noto Bold, then the bare Regular name with bold, then the UI font")
+end
+
+do -- the frame at the sheets' weight, painted inside; nothing below the rule moves
+    local sheet = function(n) return math.max(1, math.floor(n * math.min(W, H) / 500 + 0.5)) end
+    local _, d = make(devices(2))
+    assert(d.border == math.max(sheet(1.5), u(1.5)) and d.border == 4, "outline 4 px at 1264 px, as the sheets'")
+    local rule = d.shapes[1]
+    assert(rule.kind == "rule" and rule.h == math.max(sheet(1), u(1)) and rule.h == 3, "header rule 3 px, as the sheets'")
+    assert(rule.x == d.border and rule.w == d.width - 2 * d.border, "the rule runs full width inside the outline")
+    -- The rule grows upward into the gap: its bottom edge stays where the 2 px rule ended.
+    local lead = assert(partWith(d, "Select a pair"))
+    assert(rule.y + rule.h + u(12) == lead.y, "the lead keeps its place under the rule")
+    pass("picker outline and header rule at the sheets' weight; nothing below the rule moves")
+end
+
+do -- the power lead keeps the baseline voice of the other leads
+    local p, d = make(devices(2))
+    p.state = "power"
+    d:update()
+    assert(partWith(d, "Fern couldn’t turn on Bluetooth. Check Bluetooth in Kobo Home."), "baseline power lead")
+    pass("the power lead reads as the other leads (Fern couldn’t …)")
+end
+
+do -- the primary fill comes from the theme's one rule when Fern loaded it
+    local asked
+    package.loaded.kobo_theme = { resolved = function() return { accent = { 0x80, 0xA0, 0x90 } } end,
+        primaryFill = function(accent) asked = accent; return { 0x10, 0x20, 0x30 } end }
+    local list = devices(2)
+    local p, d, log = make(list)
+    p:select(list[1])
+    log.connects[1].report(false, "again")
+    assert(p.state == "failed")
+    local fill
+    for _, s in ipairs(d.shapes) do if s.kind == "button" and s.fill == s.line then fill = s.fill end end
+    local want = math.floor(0.299 * 0x10 + 0.587 * 0x20 + 0.114 * 0x30 + 0.5)
+    assert(asked and asked[1] == 0x80 and fill and fill[1] == want, "Retry is filled with Theme.primaryFill's color")
+    package.loaded.kobo_theme = nil
+    pass("the primary fill uses Theme.primaryFill when Fern's theme is loaded")
+end
+
+do -- R82: a Fern nickname (btnames.lua, by address) names the device everywhere in the picker
+    local saved = {}
+    G_reader_settings = {
+        readSetting = function(_, key) return saved[key] end,
+        saveSetting = function(_, key, value) saved[key] = value end,
+        delSetting = function(_, key) saved[key] = nil end,
+    }
+    saved.bluetooth_nicknames = { ["AA:00:00:00:00:02"] = "Desk speaker" }
+    local list = devices(2)
+    local p, d, log = make(list)
+    assert(partWith(d, "Desk speaker") and not partWith(d, "Headphones 02"), "the list row shows the nickname")
+    assert(partWith(d, "Headphones 01"), "a device without a nickname keeps its own name")
+    local texts = {}
+    for _, item in ipairs(p:itemTable()) do texts[#texts + 1] = item.text end
+    -- Sorted by the shown name: the nickname "Desk speaker" now comes first.
+    assert(texts[1] == "Desk speaker" and texts[2] == "Headphones 01", "the picker's item table: " .. table.concat(texts, ", "))
+    p:select(list[2])
+    assert(p.state == "connecting" and partWith(d, "Desk speaker"), "the connecting step names the nickname")
+    log.connects[1].report(false, "again", "pairing")
+    assert(p.state == "failed" and partWith(d, "Fern couldn’t pair with Desk speaker."), "the failure names the nickname")
+    assert(log.connects[1].dev.name == "Headphones 02", "the connect keeps the device's own name")
+    G_reader_settings = nil
+    pass("a Fern nickname names the device in the list, the connecting step and the failure")
 end
 
 do -- external teardown still invalidates the picker

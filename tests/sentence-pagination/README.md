@@ -16,7 +16,7 @@ python3 audit.py /tmp/sentence-stock/probe /tmp/sentence-trial/probe \
     --book "/path/to/book.epub"
 ```
 
-Omit `--book` to run just the generated fixture. The optional real-book test checks this edition's 13,656 SMIL entries, 13,648 distinct targets and 132 narratable spine documents. The synthetic fixture includes 171 cues, nested bold and italics, flush and indented openers, multiple sentences sharing lines, and one sentence intentionally taller than a page.
+Omit `--book` to run just the generated fixture. The optional real-book test checks this edition's 13,656 SMIL entries, 13,648 distinct targets and 132 narratable spine documents. The synthetic fixture includes 171 cues, nested bold and italics, flush and indented openers, multiple sentences sharing lines, one sentence intentionally taller than a page, a heading before each later paragraph, and an in-page footnote on its own first page (planning must stay on for every cue after it).
 
 ## ✅ What it checks
 

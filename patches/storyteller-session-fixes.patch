@@ -1,0 +1,259 @@
+diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
+--- a/StorytellerBookSync.lua
++++ b/StorytellerBookSync.lua
+@@ -51,10 +51,33 @@
+         and (locations.totalProgression == nil or type(locations.totalProgression) == "number")
+ end
+ 
++-- KOReader's JSON decoder turns a JSON null into a sentinel function. Read a
++-- null or missing field of the server locator as absent, so such a bookmark
++-- isn't mistaken for a failed check (and no function reaches a job's encoder).
++local function withoutNulls(locator)
++    if type(locator) ~= "table" then return end
++    local found, util = pcall(require, "json.util")
++    local null = found and type(util) == "table" and util.null or nil
++    if null ~= nil then
++        for key, value in pairs(locator) do
++            if value == null then locator[key] = nil end
++        end
++    end
++    local locations = locator.locations
++    if locations == nil then
++        locator.locations = {}
++    elseif type(locations) == "table" and null ~= nil then
++        for key, value in pairs(locations) do
++            if value == null then locations[key] = nil end
++        end
++    end
++end
++
+ function BookSync:readRemote(uuid)
+     local settings = self.plugin.settings
+     local checked_at = math.floor(socket.gettime() * 1000)
+     local ok, data, code = Api:getPosition(settings.server_url, settings.auth_token, uuid)
++    if ok and type(data) == "table" then withoutNulls(data.locator) end
+     if ok and type(data) == "table" and validLocator(data.locator) then
+         return { locator = data.locator, timestamp = data.timestamp, checked_at = checked_at }
+     elseif code == 404 then
+@@ -70,6 +93,33 @@
+             or Locator.locatorsEqual(previous.locator, current.locator))
+ end
+ 
++-- This Kobo's own sleep-time writes in the session whose result never came
++-- back (the child was killed after the server stored the write). A server
++-- bookmark equal to one of them is this Kobo's, not a change from elsewhere.
++local MAX_PENDING = 8
++
++local function ownWrite(pending, remote)
++    if not pending or not remote or not remote.locator then return end
++    for i = #pending, 1, -1 do
++        local write = pending[i]
++        if write.timestamp == remote.timestamp and Locator.locatorsEqual(write.locator, remote.locator) then
++            return write
++        end
++    end
++end
++
++-- The server bookmark matches the session's accepted one, or a lost write of
++-- this Kobo's; in the second case the session takes it as accepted.
++local function acceptedOrOwn(session, remote)
++    if unchanged(session.remote, remote) then return true end
++    local write = ownWrite(session.pending, remote)
++    if not write then return false end
++    session.remote = { locator = remote.locator, timestamp = remote.timestamp }
++    session.position = write.locator
++    session.pending = nil
++    return true
++end
++
+ function BookSync:writeLocal(uuid, position, observed)
+     local settings = self.plugin.settings
+     local ok, _, code = Api:updatePosition(
+@@ -94,7 +144,11 @@
+ end
+ 
+ function BookSync:compare(show_errors)
+-    if self.closed or self.dialog or self.keep_kobo_job or self.compare_job then return end
++    if self.closed or self.dialog or self.compare_job then return end
++    if self.keep_kobo_job then
++        if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
++        return
++    end
+     local uuid, local_position = self:context()
+     self.waiting_for_wifi = self.active and self.plugin:isLoggedIn() and not NetworkMgr:isConnected()
+     local remote = uuid and self:readRemote(uuid)
+@@ -164,9 +218,13 @@
+                 {
+                     text = _("Keep Kobo"),
+                     callback = function()
+-                        if closeDialog() and currentContext()
+-                                and Locator.locatorsEqual(self:localPosition(), local_position) then
++                        if not closeDialog() or not currentContext() then return end
++                        if Locator.locatorsEqual(self:localPosition(), local_position) then
+                             self:keepKobo(session, remote, currentContext)
++                        else
++                            -- The page moved meanwhile: accept the bookmark shown, so the
++                            -- close and sleep writes upload the newer page if it still holds.
++                            session.remote = remote
+                         end
+                     end,
+                 },
+@@ -174,9 +232,18 @@
+                     text = _("Use Storyteller"),
+                     callback = function()
+                         if not closeDialog() or not currentContext() then return end
++                        -- Compare with the page just before the jump: it may have
++                        -- moved (narration) while the dialog was open.
++                        local before = self:localPosition()
+                         plugin.engine:syncToRemoteLocator(remote.locator, xpath)
+-                        if matchesScreen() then
+-                            self.session.position = self:localPosition() or local_position
++                        -- A jump that moved the reader but can't be verified (a
++                        -- percentage fallback) still accepts the bookmark. A jump that
++                        -- didn't move it leaves the session alone, so reading on from
++                        -- the Kobo page doesn't overwrite the chosen bookmark.
++                        local landed = self:localPosition()
++                        if matchesScreen()
++                                or (landed and not Locator.locatorsEqual(landed, before)) then
++                            self.session.position = landed or local_position
+                             self.session.remote = remote
+                         end
+                     end,
+@@ -226,7 +293,12 @@
+             checkFailed(result.code)
+             return
+         end
+-        if not Locator.locatorsEqual(self:localPosition(), position) then return end
++        if not Locator.locatorsEqual(self:localPosition(), position) then
++            -- The page moved during the check: keep the checked bookmark as the
++            -- baseline, so the close and sleep writes upload the newer page.
++            if unchanged(remote, latest) then session.remote = latest end
++            return
++        end
+         if not unchanged(remote, latest) then
+             self:presentComparison(uuid, position, latest, true)
+             return
+@@ -247,6 +319,9 @@
+                     self:presentComparison(uuid, position, saved, true)
+                 end
+                 return
++            elseif write.ok and not saved then
++                -- Stored, but the read-back failed: the server holds what was sent.
++                session.remote = { locator = position, timestamp = latest.checked_at }
+             end
+             if write.ok then
+                 showNotice(_("Kobo position saved to Storyteller."))
+@@ -305,12 +380,23 @@
+ 
+ -- Runs in a child process: read, compare with the accepted bookmark, write,
+ -- then read back. The result holds no credentials.
++-- The write is recorded on the session as pending, with a timestamp taken
++-- here, before the child's read begins, so that a server bookmark left by a
++-- write whose result is lost is still recognized as this Kobo's own.
+ function BookSync:suspendWork(session, position)
+     local uuid, accepted = session.uuid, session.remote
++    -- The earlier lost writes, captured before this one is added.
++    local earlier = session.pending and { unpack(session.pending) }
++    local stamp = math.floor(socket.gettime() * 1000)
++    local pending = session.pending or {}
++    pending[#pending + 1] = { locator = position, timestamp = stamp }
++    if #pending > MAX_PENDING then table.remove(pending, 1) end
++    session.pending = pending
+     return function()
+         local latest, code = self:readRemote(uuid)
+         if not latest then return { code = code } end
+-        if not unchanged(accepted, latest) then return { changed = true } end
++        if not unchanged(accepted, latest) and not ownWrite(earlier, latest) then return { changed = true } end
++        latest.checked_at = stamp
+         local ok, write_code = self:writeLocal(uuid, position, latest)
+         local saved = ok and self:readRemote(uuid) or nil
+         return { ok = ok, code = write_code, checked_at = latest.checked_at, saved = saved }
+@@ -323,6 +409,7 @@
+     if type(result) ~= "table" or not result.ok or self.session ~= session then return false end
+     local saved = result.saved
+     session.position = position
++    session.pending = nil
+     if type(saved) == "table" and saved.timestamp == result.checked_at
+             and Locator.locatorsEqual(saved.locator, position) then
+         session.remote = saved
+@@ -375,10 +462,11 @@
+     if uuid ~= session.uuid or Locator.locatorsEqual(local_position, session.position) then return end
+ 
+     local remote = self:readRemote(uuid)
+-    if not unchanged(session.remote, remote) then
++    if not acceptedOrOwn(session, remote) then
+         -- CloseDocument runs during teardown. The next open will offer both positions.
+         return
+     end
++    if Locator.locatorsEqual(local_position, session.position) then return end
+     self:writeLocal(uuid, local_position, remote)
+ end
+ 
+diff --git a/StorytellerBookmarkJob.lua b/StorytellerBookmarkJob.lua
+--- a/StorytellerBookmarkJob.lua
++++ b/StorytellerBookmarkJob.lua
+@@ -19,7 +19,8 @@
+ local function stop(job)
+     if job.stopped then return end
+     job.stopped = true
+-    UIManager:unschedule(job.poll)
++    -- Job.run never schedules a poll; KOReader's debug guard rejects unschedule(nil).
++    if job.poll then UIManager:unschedule(job.poll) end
+     if not FFIUtil.isSubProcessDone(job.pid) then
+         ffi.C.kill(job.pid, 9)
+         reap(job)
+diff --git a/StorytellerApi.lua b/StorytellerApi.lua
+--- a/StorytellerApi.lua
++++ b/StorytellerApi.lua
+@@ -20,6 +20,22 @@
+ local AUTH_TIMEOUTS     = { 5, 15 }
+ local API_TIMEOUTS      = { 3, 10 }
+ 
++-- Logs may be shared: name the API path without the server, base path, query or ids.
++local function requestPath(url)
++    local path = tostring(url):match("^%a[%w+.%-]*://[^/]*(/.*)$") or ""
++    path = (path:match("(/api/.*)$") or "/<path>"):gsub("[?#].*$", "")
++    return (path:gsub("/([^/]+)", function(segment)
++        if #segment >= 8 and segment:match("^[%x%-]+$") then return "/<id>" end
++    end))
++end
++
++local function redact(text)
++    text = tostring(text):gsub("%a[%w+.%-]*://[^%s\"'<>]+", "<url>")
++    text = text:gsub("[Bb]earer%s+[^%s\"']+", "Bearer <redacted>")
++    text = text:gsub("%d+%.%d+%.%d+%.%d+", "<address>"):gsub("%c", " ")
++    return text:sub(1, 200)
++end
++
+ --- Helper to build full URLs correctly.
+ local function buildUrl(base, path)
+     return base:gsub("/+$", "") .. "/" .. path:gsub("^/+", "")
+@@ -55,12 +71,12 @@
+     if code == socketutil.TIMEOUT_CODE or
+        code == socketutil.SSL_HANDSHAKE_CODE or
+        code == socketutil.SINK_TIMEOUT_CODE then
+-        logger.warn("StorytellerApi: request interrupted:", code)
++        logger.warn("StorytellerApi: request interrupted:", method, requestPath(url), code)
+         return false, "Network timeout", nil
+     end
+ 
+     if resp_headers == nil then
+-        logger.warn("StorytellerApi: no HTTP headers:", status or code)
++        logger.warn("StorytellerApi: no HTTP headers:", method, requestPath(url), redact(status or code))
+         return false, "Network or server unavailable", nil
+     end
+ 
+@@ -87,6 +103,13 @@
+                 err_msg = err_msg .. ": " .. parsed.error_description
+             end
+         end
++        local reason = type(parsed) == "table" and parsed.error
++        -- Device sign-in polls answer 400 until the user approves; that is not a failure.
++        if reason ~= "authorization_pending" and reason ~= "slow_down" then
++            reason = type(reason) == "string" and reason:match("^[%w_%-%.]+$") and #reason <= 64 and reason
++            logger.warn("StorytellerApi: request failed:", method, requestPath(url), "HTTP", tostring(code),
++                reason or "")
++        end
+         return false, err_msg, code
+     end
+ 

@@ -888,6 +888,12 @@
           "label": "Home background",
           "source": "settings/filemanager_menu_order.lua",
           "condition": "When registered in this context"
+        },
+        {
+          "id": "library_reading_progress",
+          "label": "Reading progress",
+          "source": "settings/filemanager_menu_order.lua",
+          "condition": "When registered in this context"
         }
       ]
     },

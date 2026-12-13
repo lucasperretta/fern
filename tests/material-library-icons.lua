@@ -68,7 +68,7 @@ mods["ui/bidi"]={directory=function(s)return s end, wrap=function(s)return s end
     mirroredUILayout=function() return mirror end}
 mods.gettext=function(s)return s end
 local clock="19:42"
-mods.datetime={secondsToHour=function()return clock end, secondsToDateTime=function()return "date "..clock end}
+mods.datetime={secondsToHour=function()return clock end, secondsToDate=function()return "date" end}
 mods["ui/event"]={new=function(_,n)return {name=n} end}
 mods["ui/font"] = {
     FORCE_SYNTHETIZED_BOLD="synth-bold",
@@ -90,9 +90,10 @@ mods["ui/widget/overlapgroup"]=base:extend{init=function() end,paintTo=function(
 mods["ui/widget/container/centercontainer"]=base:extend{}
 mods["ui/widget/horizontalspan"]=base:extend{getSize=function(self)return {w=self.width,h=0} end}
 local rotation_lock, accelerometer_off, flushes = false, false, 0
+local hide_parent
 mods.device.hasGSensor = function() return true end
 G_reader_settings={
-    isFalse=function() return false end,
+    isFalse=function(_, key) return key == "show_parent_folder" and hide_parent == true end,
     readSetting=function() end,
     isTrue=function(_, key)
         return (key == "input_lock_gsensor" and rotation_lock)
@@ -289,7 +290,11 @@ for _,rtl in ipairs({false,true}) do
         local n=#popup_actions; tap(status, pair[1])
         assert(#popup_actions==n+1 and popup_actions[n+1].action==pair[2] and popup_actions[n+1].host==menu.ui)
     end
-    local n=#shown; tap(status, CLOCK); assert(#shown==n+1 and shown[n+1].text=="date "..clock)
+    local n=#shown
+    tap(status, CLOCK)
+    assert(#shown==n and s[9].label.text=="date", "the clock shows the date in the bar")
+    tap(status, 9)
+    assert(not s[9].label, "tapping the date clears it")
     tap(status, ROTATION); assert(rotation_lock and s[ROTATION].icon_name=="lock")
     tap(status, ROTATION); assert(not rotation_lock and s[ROTATION].icon_name=="lock-open")
     n=file_searches; tap(status, SEARCH); assert(file_searches==n+1, "Search opens the file search without Storyteller")
@@ -355,7 +360,8 @@ counter.page_info.getSize=function() return {w=100,h=75} end
 counter.page_info_text={}
 assert(counter:_recalculateDimen()==status_h)
 counter.path=home.."/Sub"
-assert(counter:_recalculateDimen()==75)
+-- Folders above Home keep Home's footer (kobo-bottom-panel.lua), so they reserve its height.
+assert(counter:_recalculateDimen()==status_h)
 counter.path=home
 assert(counter:_recalculateDimen()==status_h)
 counter.page_info_text={
@@ -369,6 +375,12 @@ assert(counter.page_info_text.text=="2 / 3" and counter.page_info_text.enabled)
 counter.page=1;counter.page_num=1
 counter:updatePageInfo()
 assert(counter.page_info_text.text=="1 / 1" and not counter.page_info_text.enabled)
+-- Above Home one page shows no count (the one pager: no "1 / 1").
+counter.path=home.."/Sub"
+pcall(counter.updatePageInfo,counter)
+assert(counter.page_info_text.text=="","above Home a single page shows no count")
+counter.path=home
+counter:updatePageInfo()
 counter.item_table={}
 counter:updatePageInfo()
 assert(counter.page_info_text.text=="No items")
@@ -568,12 +580,35 @@ for _, width in ipairs({1264, 1680}) do
         assert(shelf_bar._home_controls == status_bar and not shelf._kobo_bottom_panel.selecting)
         shelf.path = home .. "/Sub"
         shelf_bar:setSubTitle("")
-        assert(not shelf_bar._home_controls and not shelf._kobo_bottom_panel and not shelf._library_bottom_active)
+        assert(not shelf_bar._home_controls, "folders above Home keep the folder title bar")
+        -- Folders above Home keep Home's footer: Up and the page count; More, Sort, Cloud and Sync stay Home's.
+        local above = shelf._kobo_bottom_panel
+        assert(above and shelf._library_bottom_active and not above.at_home and not above.controller)
+        local above_icons = findIcons(above)
+        assert(above_icons["lucide-fine/arrow_upward"] and not above_icons["lucide-fine/more"]
+            and not above_icons["lucide-fine/refresh-cw"] and not above_icons["lucide-fine/cloud"]
+            and not above_icons["lucide-fine/cloud-off"] and not above_icons["lucide-fine/arrow-down-wide-narrow"])
+        local selected = {[shelf.path .. "/Sample.epub"] = true}
+        shelf.ui.selected_files = selected
+        shelf:updatePageInfo()
+        assert(not findIcons(shelf._kobo_bottom_panel)["lucide-fine/arrow_upward"],
+            "selection uses the visible parent row")
+        hide_parent = true
+        shelf.onFolderUp = function(self)
+            assert(self.ui.selected_files == selected, "going up preserves selection")
+            self.path = home
+        end
+        shelf:updatePageInfo()
+        local up = assert(findIcons(shelf._kobo_bottom_panel)["lucide-fine/arrow_upward"],
+            "selected files do not hide Up when the parent row is off")
+        up.callback()
+        assert(shelf.path == home and shelf.ui.selected_files == selected)
+        hide_parent = false
         assert(not status_bar.active and not next(queue))
     end
 end
 mirror = false
 assert(flushes - flushes_before == 8)
 assert(refreshes == 0 and searches == 4 and cloud_toggles == 4 and sorts == 4)
-print("Verified Storyteller Status Bar search overlay and rotation, bottom panel sort, cloud and Sync, selection and Home-only visibility.")
+print("Verified Storyteller Status Bar search overlay and rotation, bottom panel sort, cloud and Sync, selection, Home-only shortcuts and the footer above Home.")
 assert(#suspected==0, "suspected regressions:\n- "..table.concat(suspected, "\n- "))

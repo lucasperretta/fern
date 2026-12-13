@@ -1,18 +1,21 @@
 --[[--
-AudiobookPlayer -- Full-screen overlay widget for standalone audio playback.
-Designed for e-ink: large tap targets, minimal refreshes, no images.
+AudiobookPlayer -- the audio player docked at the bottom of the screen.
+Designed for e-ink: large tap targets, minimal refreshes.
 
-Layout:
-  [☰]         Title        [spd] [▼] [✕]
-  +---------------------------+
-  |       Cover art           |
-  +---------------------------+
-        Chapter / metadata
-           3:24 / 12:45
-  [======== progress bar =====]
-  [⏴30] [⏮] [⏸] [⏭] [30⏵]
+In a book, Player opens as offers Bottom player, Minified player,
+No player and Last used. The full-screen player is obsolete.
 
-Minimized: a small bottom bar with restore + play/pause + title
+Tap the minified player's up-chevron button or hold Play/Pause to open
+the bottom player. Both circles share the pill's opacity. With No player,
+Open the player shows the bottom player on demand. The down chevron
+returns to the minified player or to No player.
+
+The listening lock screen always shows the bottom player with no down
+chevron. Lock disables its touch controls. See setLockScreenMode and
+setControlsLocked.
+
+Outside a book, tapping the classic bar's title opens the bottom player.
+Text-to-speech keeps its classic bar or Large player bar.
 
 @module koplugin.audiobook.audiobookplayer
 --]]
@@ -26,11 +29,8 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
-local ImageWidget = require("ui/widget/imagewidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LineWidget = require("ui/widget/linewidget")
-local ProgressWidget = require("ui/widget/progresswidget")
-local RenderText = require("ui/rendertext")
 local Size = require("ui/size")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
@@ -41,6 +41,11 @@ local Screen = Device.screen
 local logger = require("logger")
 local _ = require("audiobook_gettext")
 local T = require("ffi/util").template
+
+-- One shell word, single-quoted: the shell expands nothing in it (W1).
+local function shq(s)
+    return "'" .. (tostring(s):gsub("'", "'\\''")) .. "'"
+end
 
 local plugin_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local miniIcon = dofile(plugin_dir .. "miniicon.lua")
@@ -142,10 +147,12 @@ local AudiobookPlayer = InputContainer:extend{
     -- Plugin chrome: the TTS PlaybackBar:_isOverlayActive must not treat this
     -- mini bar as a menu/dialog (and vice versa).
     _plugin_chrome = true,
-    -- Time display mode: "book" = position-in-book, "chapter" = position-in-chapter
-    _time_display_mode = "book",
     _current_chapter_start = 0,
     _current_chapter_end = 0,
+    -- The clock's scope, switched by a tap on the bottom player's times:
+    -- "book" (position in the file) or "chapter". Kept for this player, as
+    -- the obsolete full-screen player kept it.
+    _time_display_mode = "book",
     _sleep_timer_remaining = 0,
     _sleep_timer_active = false,
     -- Callbacks
@@ -170,6 +177,9 @@ local AudiobookPlayer = InputContainer:extend{
     show_loop = false,
     loop_active = false,
     on_volume = nil,
+    -- Optional function: true when a volume change is heard at once (device
+    -- volume, Android), so it applies without the delay.
+    volume_live = nil,
     volume_pct = 100,
     on_sleep_timer_set = nil,
     on_sleep_timer_cancel = nil,
@@ -179,27 +189,26 @@ local AudiobookPlayer = InputContainer:extend{
     tts_mode = false,
     on_tts_settings = nil,
     -- Optional player chrome.  large_mini_bar (off by default): a taller
-    -- mini bar with bigger tap targets
-    -- (_buildLargeMiniBar).  lines_mode (off by default): the full-screen
-    -- read-along player shows the narration line by line (previous /
-    -- current / next sentence, see setLines) in place of the cover, plus a
-    -- sync row.
+    -- classic bar with bigger tap targets (_buildLargeMiniBar), for
+    -- text-to-speech and for playback outside a book.
     large_mini_bar = false,
-    lines_mode = false,
-    -- TTS read-along only: hide_tts_progress_bar drops the scrubber row from
-    -- the full player (the widget still exists for the scrub/seek code).
-    show_progress = true,
+    -- Optional function returning the current chapter's number and the
+    -- chapter count ("8 of 31" on the bottom player's title row).
+    chapter_position = nil,
+    -- Optional event for the listening lock screen: called with true or false
+    -- when the bottom player's controls lock or unlock.
+    on_controls_lock = nil,
     -- Reference to the underlying ReaderUI or FileManager widget for event
     -- forwarding when minimized (since UIManager only dispatches to the top
     -- widget, we must manually forward events to the UI below).
     ui_widget = nil,
 }
 
---- The corner player's speed button: width (dp, before scaleBySize) and
+--- The minified player's Speed button: width (dp, before scaleBySize) and
 --- label size. Wide enough for "1.25×" with room each side.
 AudiobookPlayer.CORNER_SPEED_WIDTH = 46
 AudiobookPlayer.CORNER_SPEED_FONT = 13
---- The corner player's pill (dp): width of an icon segment (return, skip
+--- The minified player's pill (dp): width of an icon segment (return, skip
 --- back, skip forward), the padding inside each rounded end, the gap to the
 --- play/pause circle, and how far the dividers stop short of the pill's top
 --- and bottom edges.
@@ -210,6 +219,33 @@ AudiobookPlayer.CORNER_DIVIDER_INSET = 8
 --- The play/pause glyph in its circle, a little smaller than the pill's
 --- 21 dp icons so it sits with the same air inside the round frame.
 AudiobookPlayer.CORNER_PLAY_ICON = 18
+--- The corner's open button (R79): an up chevron in its own circle at the
+--- left, drawn as the play/pause circle is (R85: the same thin outline,
+--- theme background, ink glyph and size, blended with the rest of the
+--- corner at its opacity). Its glyph (dp).
+AudiobookPlayer.CORNER_OPEN_ICON = 18
+
+--- "Player opens as" (R79, setting `player_opens_as`): the form narration's
+--- player starts in, in a book. "bottom": the bottom player; "minified": the
+--- minified player; "none": nothing on screen (the page stays full); "last":
+--- the form it was last left in (`corner_audio_player`, true = minified).
+AudiobookPlayer.OPEN_FORMS = { bottom = true, minified = true, none = true, last = true }
+
+--- The setting, checked: an unknown value counts as the default, "bottom".
+function AudiobookPlayer.openSetting(plugin)
+    local mode = plugin and plugin.getSetting and plugin:getSetting("player_opens_as", "bottom")
+    if not AudiobookPlayer.OPEN_FORMS[mode] then mode = "bottom" end
+    return mode
+end
+
+--- The form to start in: "bottom", "minified" or "none" ("last" resolved).
+function AudiobookPlayer.openForm(plugin)
+    local mode = AudiobookPlayer.openSetting(plugin)
+    if mode == "last" then
+        return plugin:getSetting("corner_audio_player", false) and "minified" or "bottom"
+    end
+    return mode
+end
 
 --- Volume: the grid every change lands on (ten even steps from 0 to 100),
 --- how long after the last change the level applies (each apply restarts
@@ -220,10 +256,11 @@ AudiobookPlayer.VOLUME_APPLY_DELAY = 0.6
 AudiobookPlayer.VOLUME_INDICATOR_SECONDS = 2
 AudiobookPlayer.VOLUME_INDICATOR_GAP = 12
 
---- speedprefs.lua (quick speeds), speeddial.lua (the speed sheet) and
---- volumeindicator.lua, loaded on first use: a missing file only leaves the
---- narration speed button or the volume indicator out. Tests put stand-ins
---- in AudiobookPlayer.speed_modules.
+--- speedprefs.lua (quick speeds), speeddial.lua (the speed sheet),
+--- volumeindicator.lua and playerbar.lua (the bottom player), loaded on first
+--- use: a missing file only leaves the narration speed button, the volume
+--- indicator or the bottom player out. Tests put stand-ins in
+--- AudiobookPlayer.speed_modules.
 AudiobookPlayer.speed_modules = {}
 
 function AudiobookPlayer.speedModule(name)
@@ -234,59 +271,6 @@ function AudiobookPlayer.speedModule(name)
         mods[name] = ok and mod or false
     end
     return mods[name] or nil
-end
-
--- Read JPEG width/height from file headers without loading the image.
-local function _jpegDimensions(path)
-    local f = io.open(path, "rb")
-    if not f then return nil, nil end
-    local data = f:read(2)
-    if data ~= "\xff\xd8" then
-        f:close()
-        return nil, nil
-    end
-    while true do
-        local marker = f:read(2)
-        if not marker then break end
-        if marker:byte(1) ~= 0xFF then
-            f:close()
-            return nil, nil
-        end
-        local mtype = marker:byte(2)
-        while mtype == 0xFF do
-            local b = f:read(1)
-            if not b then f:close(); return nil, nil end
-            mtype = b:byte(1)
-        end
-        if mtype == 0xD9 then break end -- EOI
-        -- markers without payload
-        if mtype == 0xD8 or mtype == 0x01 then
-            -- continue
-        elseif mtype >= 0xD0 and mtype <= 0xD9 then
-            -- continue
-        else
-            local len_b = f:read(2)
-            if not len_b or #len_b < 2 then break end
-            local len = len_b:byte(1) * 256 + len_b:byte(2)
-            -- SOF0 / SOF1 / SOF2 contain dimensions
-            if mtype == 0xC0 or mtype == 0xC1 or mtype == 0xC2 then
-                local sof = f:read(5)
-                if sof and #sof == 5 then
-                    local h = sof:byte(2) * 256 + sof:byte(3)
-                    local w = sof:byte(4) * 256 + sof:byte(5)
-                    f:close()
-                    return w, h
-                end
-                break
-            else
-                if len > 2 then
-                    f:seek("cur", len - 2)
-                end
-            end
-        end
-    end
-    f:close()
-    return nil, nil
 end
 
 function AudiobookPlayer:_isEink()
@@ -310,496 +294,28 @@ function AudiobookPlayer:init()
     self.dimen = Geom:new{ w = self.width, h = self.height }
     self._minimized = false
     self.alpha = nil
-    -- Do not claim the whole screen / footer while the mini player is up —
+    -- Do not claim the whole screen / footer while playback controls are visible —
     -- otherwise ReaderFooter may skip updates ("lost" status bar).
     self.covers_fullscreen = false
     self.covers_footer = not self:_shouldSitAboveFooter()
     self._return_hint_active = false
-    self._tiny = self.start_minimized and not self.tts_mode and self.plugin
-        and self.plugin:getSetting("corner_audio_player", false)
+    -- Narration in a book starts in the form "Player opens as" asks for.
+    local form = self.start_minimized and not self.tts_mode and self.plugin
+        and AudiobookPlayer.openForm(self.plugin)
+    self._tiny = form == "minified"
+    -- No player: the window stays in the stack (page keys, the listening lock screen
+    -- and every caller find the player as before) but draws nothing, takes
+    -- no touch and asks for no refresh. expand() opens the bottom player.
+    self._none = form == "none" or nil
     self._rotation_mode = Screen:getRotationMode()
     self:setupUI()
 end
 
 function AudiobookPlayer:setupUI()
-    local button_size = Screen:scaleBySize(56)
     local spacing = Size.padding.large
-
-    -- ── Top row: chapter list | title | speed | minimize | close ──
-    self.chapter_list_button = Button:new{
-        text = "☰",
-        width = button_size,
-        height = button_size,
-        text_font_size = 20,
-        callback = function() self:onChapterList() end,
-        bordersize = 0,
-        show_parent = self,
-    }
-
-    self.sleep_timer_button = Button:new{
-        text = self:_formatSleepTimerText(self._sleep_timer_remaining, self._sleep_timer_active),
-        width = button_size,
-        height = button_size,
-        text_font_size = 20,
-        callback = function() self:onSleepTimer() end,
-        bordersize = 0,
-        show_parent = self,
-    }
-
-    self.speed_button = Button:new{
-        text = self:_speedText(),
-        width = button_size,
-        height = button_size,
-        text_font_size = 14,
-        callback = function() self:onSpeed() end,
-        bordersize = 0,
-        show_parent = self,
-    }
-
-    self.minimize_button = Button:new{
-        text = "▼",
-        width = button_size,
-        height = button_size,
-        text_font_size = 20,
-        callback = function() self:onMinimize() end,
-        bordersize = 0,
-        show_parent = self,
-    }
-
-    self.close_button = Button:new{
-        text = "✕",
-        width = button_size,
-        height = button_size,
-        text_font_size = 22,
-        callback = function() self:onClose() end,
-        bordersize = 0,
-        show_parent = self,
-    }
-
-    self.shuffle_button = Button:new{
-        text = "⇄",
-        width = button_size,
-        height = button_size,
-        text_font_size = 20,
-        callback = function() self:onShuffle() end,
-        bordersize = self.shuffle_active and Size.border.default or 0,
-        radius = Screen:scaleBySize(4),
-        show_parent = self,
-    }
-
-    self.loop_button = Button:new{
-        text = "⟳",
-        width = button_size,
-        height = button_size,
-        text_font_size = 20,
-        callback = function() self:onLoop() end,
-        bordersize = self.loop_active and Size.border.default or 0,
-        radius = Screen:scaleBySize(4),
-        show_parent = self,
-    }
-
-    -- Kindle AirPods: reconnect A2DP when the stream goes silent mid-play.
-    self.fix_audio_button = Button:new{
-        text = _("BT"),
-        width = button_size,
-        height = button_size,
-        text_font_size = 14,
-        callback = function() self:onFixAudio() end,
-        bordersize = 0,
-        show_parent = self,
-    }
-
-    -- Count visible buttons for title width calculation
-    local visible_buttons = 5 -- chapter_list, sleep_timer, speed, minimize, close
-    if self.show_shuffle then visible_buttons = visible_buttons + 1 end
-    if self.show_loop then visible_buttons = visible_buttons + 1 end
-    if self.show_fix_audio then visible_buttons = visible_buttons + 1 end
-    if self.tts_mode then visible_buttons = visible_buttons + 1 end
-    self.title_widget = TextWidget:new{
-        text = self.title or _("Audiobook"),
-        face = Font:getFace("cfont", 18),
-        max_width = self.width - button_size * visible_buttons - spacing * visible_buttons,
-        truncate_left = true,
-    }
-
-    -- Build top row left-to-right explicitly
-    local top_row_items = {
-        align = "center",
-        self.chapter_list_button,
-        HorizontalSpan:new{ width = spacing },
-        self.sleep_timer_button,
-        HorizontalSpan:new{ width = math.floor(spacing / 2) },
-    }
-    if self.show_shuffle then
-        table.insert(top_row_items, self.shuffle_button)
-        table.insert(top_row_items, HorizontalSpan:new{ width = math.floor(spacing / 2) })
-    end
-    if self.show_loop then
-        table.insert(top_row_items, self.loop_button)
-        table.insert(top_row_items, HorizontalSpan:new{ width = math.floor(spacing / 2) })
-    end
-    if self.show_fix_audio then
-        table.insert(top_row_items, self.fix_audio_button)
-        table.insert(top_row_items, HorizontalSpan:new{ width = math.floor(spacing / 2) })
-    end
-    table.insert(top_row_items, CenterContainer:new{
-        dimen = Geom:new{ w = self.title_widget:getSize().w, h = button_size },
-        self.title_widget,
-    })
-    table.insert(top_row_items, HorizontalSpan:new{ width = spacing })
-    table.insert(top_row_items, self.speed_button)
-    table.insert(top_row_items, HorizontalSpan:new{ width = math.floor(spacing / 2) })
-    if self.tts_mode then
-        self.settings_button = Button:new{
-            text = "⚙",
-            width = button_size,
-            height = button_size,
-            text_font_size = 20,
-            callback = function() self:onTtsSettings() end,
-            bordersize = 0,
-            show_parent = self,
-        }
-        table.insert(top_row_items, self.settings_button)
-        table.insert(top_row_items, HorizontalSpan:new{ width = math.floor(spacing / 2) })
-    end
-    table.insert(top_row_items, self.minimize_button)
-    table.insert(top_row_items, HorizontalSpan:new{ width = math.floor(spacing / 2) })
-    table.insert(top_row_items, self.close_button)
-    local top_row = HorizontalGroup:new(top_row_items)
-
-    -- ── Cover art placeholder ──
-    -- Compute cover frame size dynamically based on the actual image aspect ratio.
-    -- The frame is sized to match the image shape, capped at 45% of screen height.
-    local padding = Size.padding.small
-    local max_cover_h = math.floor(math.min(self.width, self.height) * 0.45)
-    local img_w, img_h = nil, nil
-    if self.cover_image_path then
-        img_w, img_h = _jpegDimensions(self.cover_image_path)
-    end
-    if img_w and img_h and img_w > 0 and img_h > 0 then
-        local avail_w = self.width - padding * 2
-        local scale = math.min(avail_w / img_w, max_cover_h / img_h)
-        self._cover_width = math.floor(img_w * scale)
-        self._cover_height = math.floor(img_h * scale)
-    else
-        -- Fallback: use a generous square-ish frame when no image is available
-        self._cover_width = math.floor(self.width * 0.6)
-        self._cover_height = math.min(self._cover_width, max_cover_h)
-    end
-    if self.lines_mode then
-        local is_wide = self.width > self.height
-        self._cover_width = self.width - spacing * 4
-        -- Portrait also carries the sync row, so leave it room.
-        self._cover_height = is_wide and max_cover_h or math.floor(self.height * 0.38)
-    else
-        self._line_slots = nil
-    end
-
-    -- ── Metadata under cover ──
-    self.chapter_widget = TextWidget:new{
-        text = self.chapter_title or "",
-        face = Font:getFace("cfont", 16),
-        max_width = self.width - spacing * 4,
-        truncate_left = true,
-    }
-
-    -- Multi-line filename: wrap into up to 2 lines so long filenames are readable.
-    self.output_widget = self:_buildOutputWidget(self.output_name or "")
-
-    -- ── Time display ──
-    self.time_widget = TextWidget:new{
-        text = self.current_time_str or "0:00 / 0:00",
-        face = Font:getFace("cfont", 18),
-        max_width = self.width - spacing * 4,
-    }
-
-    -- ── Progress bar ──
-    local bar_height = Screen:scaleBySize(5)
-    local bar_inset = math.max(Screen:scaleBySize(24), math.floor(self.width * 0.1))
-    self.progress_bar = ProgressWidget:new{
-        width = math.max(1, self.width - 2 * bar_inset),
-        height = bar_height,
-        percentage = self.progress / 100,
-        fillcolor = Blitbuffer.COLOR_BLACK,
-        bgcolor = Blitbuffer.COLOR_LIGHT_GRAY,
-        bordersize = 0,
-        margin_h = 0,
-        margin_v = 0,
-        radius = math.floor(bar_height / 2),
-    }
-
-    self._scrubber_touch_height = Screen:scaleBySize(40)
-    self._scrubber_dragging = false
-    self._scrubber_drag_pct = nil
-
-    -- ── Playback controls: all same size ──
-    self.skip_back_button = Button:new{
-        text = "⏴30",
-        width = button_size,
-        height = button_size,
-        text_font_size = 13,
-        callback = function() self:onSkipBack() end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-
-    self.prev_chapter_button = Button:new{
-        text = "⏮",
-        width = button_size,
-        height = button_size,
-        text_font_size = 18,
-        callback = function() self:onPrevChapter() end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-
-    self.play_pause_button = Button:new{
-        text = self.is_playing and "⏸" or "▶",
-        width = button_size,
-        height = button_size,
-        text_font_size = 28,
-        callback = function() self:onPlayPause() end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-
-    self.next_chapter_button = Button:new{
-        text = "⏭",
-        width = button_size,
-        height = button_size,
-        text_font_size = 18,
-        callback = function() self:onNextChapter() end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-
-    self.skip_forward_button = Button:new{
-        text = "30⏵",
-        width = button_size,
-        height = button_size,
-        text_font_size = 13,
-        callback = function() self:onSkipForward() end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-
-    -- ── Volume controls (used in both orientations) ──
-    self.volume_widget = TextWidget:new{
-        text = self:_volumeText(),
-        face = Font:getFace("cfont", 16),
-    }
-    self.vol_minus_button = Button:new{
-        text = "−",
-        width = button_size,
-        height = button_size,
-        text_font_size = 24,
-        callback = function() self:_applyVolume(-10) end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-    self.vol_plus_button = Button:new{
-        text = "+",
-        width = button_size,
-        height = button_size,
-        text_font_size = 24,
-        callback = function() self:_applyVolume(10) end,
-        bordersize = Size.border.thin,
-        radius = Screen:scaleBySize(6),
-        show_parent = self,
-    }
-
-    local is_landscape = self.width > self.height
-    -- Line-by-line view: sync adjusters, same job as the mini bar's − / +.
-    local sync_row
-    if self.lines_mode and self.on_sync_nudge and not is_landscape then
-        self.sync_widget = TextWidget:new{
-            text = self:_syncText(),
-            face = Font:getFace("cfont", 16),
-        }
-        local function syncButton(text, delta)
-            return Button:new{
-                text = text,
-                width = button_size,
-                height = button_size,
-                text_font_size = 24,
-                callback = function() self:_nudgeSync(delta) end,
-                bordersize = Size.border.thin,
-                radius = Screen:scaleBySize(6),
-                show_parent = self,
-            }
-        end
-        self.sync_minus_button = syncButton("−", -100)
-        self.sync_plus_button = syncButton("+", 100)
-        self._sync_label_box = CenterContainer:new{
-            dimen = Geom:new{ w = button_size * 3, h = button_size },
-            self.sync_widget,
-        }
-        sync_row = HorizontalGroup:new{
-            align = "center",
-            self.sync_minus_button,
-            HorizontalSpan:new{ width = spacing },
-            self._sync_label_box,
-            HorizontalSpan:new{ width = spacing },
-            self.sync_plus_button,
-        }
-    else
-        self.sync_widget, self.sync_minus_button, self.sync_plus_button = nil, nil, nil
-        self._sync_label_box = nil
-    end
-
-    local control_row, volume_row
-    if is_landscape then
-        -- Landscape: single row [-] [<30] [<<] [play] [>>] [30>] [+] [90%]
-        -- Transport/volume buttons are centered on the full screen width;
-        -- the percentage label sits at the right edge and does not shift the center.
-        local inner_span = math.floor(spacing / 2)
-        local button_group_w = button_size * 7
-            + inner_span * 2
-            + spacing * 6
-        local vol_w = self.volume_widget:getSize().w
-        local right_span = spacing
-        local left_span = math.max(0, math.floor((self.width - button_group_w) / 2))
-        local mid_span = math.max(0, self.width - left_span - button_group_w - vol_w - right_span)
-        control_row = HorizontalGroup:new{
-            align = "center",
-            HorizontalSpan:new{ width = left_span },
-            self.vol_minus_button,
-            HorizontalSpan:new{ width = inner_span },
-            self.skip_back_button,
-            HorizontalSpan:new{ width = spacing },
-            self.prev_chapter_button,
-            HorizontalSpan:new{ width = spacing * 2 },
-            self.play_pause_button,
-            HorizontalSpan:new{ width = spacing * 2 },
-            self.next_chapter_button,
-            HorizontalSpan:new{ width = spacing },
-            self.skip_forward_button,
-            HorizontalSpan:new{ width = inner_span },
-            self.vol_plus_button,
-            HorizontalSpan:new{ width = mid_span },
-            self.volume_widget,
-            HorizontalSpan:new{ width = right_span },
-        }
-    else
-        -- Portrait: separate transport and volume rows
-        control_row = HorizontalGroup:new{
-            align = "center",
-            HorizontalSpan:new{ width = spacing },
-            self.skip_back_button,
-            HorizontalSpan:new{ width = spacing },
-            self.prev_chapter_button,
-            HorizontalSpan:new{ width = spacing * 2 },
-            self.play_pause_button,
-            HorizontalSpan:new{ width = spacing * 2 },
-            self.next_chapter_button,
-            HorizontalSpan:new{ width = spacing },
-            self.skip_forward_button,
-            HorizontalSpan:new{ width = spacing },
-        }
-        volume_row = HorizontalGroup:new{
-            align = "center",
-            self.vol_minus_button,
-            HorizontalSpan:new{ width = spacing * 2 },
-            CenterContainer:new{
-                dimen = Geom:new{ w = button_size * 2, h = button_size },
-                self.volume_widget,
-            },
-            HorizontalSpan:new{ width = spacing * 2 },
-            self.vol_plus_button,
-        }
-    end
-
-    -- ── Assemble full layout ──
-    local cover_container = CenterContainer:new{ dimen = Geom:new{ w = self.width, h = 0 } }
-    local content = VerticalGroup:new{
-        align = "center",
-        VerticalSpan:new{ width = Size.padding.small },
-        top_row,
-        VerticalSpan:new{ width = self.height * 0.025 },
-        cover_container,
-        VerticalSpan:new{ width = self.height * 0.015 },
-        CenterContainer:new{
-            dimen = Geom:new{ w = self.width, h = self.chapter_widget:getSize().h },
-            self.chapter_widget,
-        },
-        VerticalSpan:new{ width = math.floor(self.height * 0.006) },
-        CenterContainer:new{
-            dimen = Geom:new{ w = self.width, h = self.output_widget:getSize().h },
-            self.output_widget,
-        },
-        VerticalSpan:new{ width = self.height * 0.015 },
-        CenterContainer:new{
-            dimen = Geom:new{ w = self.width, h = self.time_widget:getSize().h },
-            self.time_widget,
-        },
-    }
-    -- In TTS read-along the sentence highlight already shows position, so
-    -- hide_tts_progress_bar (show_progress = false) drops the scrubber row.
-    -- The widget always exists (scrub/seek code references it); it is simply
-    -- not in the visible tree, same convention as PlaybackBar.
-    if not (self.tts_mode and self.show_progress == false) then
-        table.insert(content, VerticalSpan:new{ width = spacing })
-        table.insert(content, CenterContainer:new{
-            dimen = Geom:new{ w = self.width, h = bar_height + self._scrubber_touch_height },
-            self.progress_bar,
-        })
-    end
-    table.insert(content, VerticalSpan:new{ width = self.height * 0.025 })
-    table.insert(content, CenterContainer:new{
-        dimen = Geom:new{ w = self.width, h = button_size },
-        control_row,
-    })
-    if not is_landscape then
-        table.insert(content,
-            VerticalSpan:new{ width = self.height * 0.02 })
-        table.insert(content,
-            CenterContainer:new{
-                dimen = Geom:new{ w = self.width, h = button_size },
-                volume_row,
-            })
-    end
-    if sync_row then
-        table.insert(content,
-            VerticalSpan:new{ width = self.height * 0.02 })
-        table.insert(content,
-            CenterContainer:new{
-                dimen = Geom:new{ w = self.width, h = button_size },
-                sync_row,
-            })
-    end
-    table.insert(content, VerticalSpan:new{ width = Size.padding.small })
-
-    -- Keep the scrubber and controls in frame on shorter displays by giving
-    -- cover art the height left after the controls and metadata.
-    local cover_room = self.height - math.ceil(content:getSize().h)
-    local minimum_cover = self.lines_mode and (2 * Size.padding.large + 4) or (2 * padding + 1)
-    self._cover_height = math.max(minimum_cover, math.min(cover_room, self._cover_height))
-    self.cover_frame = self.lines_mode and self:_buildLinesFrame() or self:_buildCoverFrame()
-    cover_container[1] = self.cover_frame
-    cover_container.dimen.h = self._cover_height
-    content:resetLayout()
-
-    -- Match the reader's configured background color so the player blends with
-    -- the user's theme instead of forcing pure white.
-    local bg_color = self:_getThemeBackground()
-    self[1] = FrameContainer:new{
-        width = self.width,
-        height = self.height,
-        background = bg_color,
-        bordersize = 0,
-        padding = 0,
-        content,
-    }
-
-    self.dimen = self[1]:getSize()
-    self.dimen.x = 0
-    self.dimen.y = 0
+    -- No full-screen layout any more (R75): the window is only the docked
+    -- bar it paints (paintTo).
+    self[1] = nil
 
     -- ── Mini-player bar (shown when minimized) ──
     self._mini_height = Screen:scaleBySize(44)
@@ -917,6 +433,17 @@ function AudiobookPlayer:setupUI()
         }
     end
 
+    local skip_group = {}
+    self._mini_back, self._mini_forward = nil, nil
+    if self:_showMiniSkips() then
+        self._mini_back = miniIcon("seek-back-" .. self:_cornerSkipSeconds("back"), mini_btn_size, mini_btn_size,
+            function() self:onSkipBack(self:_cornerSkipSeconds("back")) end)
+        self._mini_forward = miniIcon("seek-forward-" .. self:_cornerSkipSeconds("forward"), mini_btn_size, mini_btn_size,
+            function() self:onSkipForward(self:_cornerSkipSeconds("forward")) end)
+        center_max_width = math.max(0, center_max_width - (mini_btn_size + spacing) * 2)
+        skip_group = { self._mini_back, self._mini_forward }
+    end
+
     -- Create the centered title stack now that side buttons have reserved
     -- their full width, so the text cannot overlap the volume/sync buttons.
     -- TTS carries no time on the bar: read-along has no meaningful clock
@@ -974,6 +501,10 @@ function AudiobookPlayer:setupUI()
         self._mini_close,
         HorizontalSpan:new{ width = spacing },
     }
+    for i = #skip_group, 1, -1 do
+        table.insert(mini_row, 6, HorizontalSpan:new{ width = spacing })
+        table.insert(mini_row, 6, skip_group[i])
+    end
     self._mini_bar = FrameContainer:new{
         width = self.width,
         height = self._mini_height,
@@ -992,7 +523,7 @@ function AudiobookPlayer:setupUI()
     end
 
     if self.start_minimized and not self.tts_mode then
-        -- Corner player: play/pause alone in a circle at the right, the
+        -- Minified player: play/pause alone in a circle at the right, the
         -- other controls in one pill to its left, split by thin dividers
         -- (docs/menu-redesign/corner-player.md).
         local size = Screen:scaleBySize(30)
@@ -1002,6 +533,12 @@ function AudiobookPlayer:setupUI()
             size, size, nil, true, bg, AudiobookPlayer.CORNER_PLAY_ICON, math.floor(size / 2))
         self._corner_pad = Screen:scaleBySize(AudiobookPlayer.CORNER_PILL_PAD)
         self._corner_gap = Screen:scaleBySize(AudiobookPlayer.CORNER_GAP)
+        -- The open button: a circle like play/pause (laid out only while
+        -- the bottom player it opens is there, _cornerOpenWidth).
+        self._corner_open_size = size
+        if self._corner_open then self._corner_open:free() end
+        self._corner_open = miniIcon("expand_less", size, size, nil, true, bg,
+            AudiobookPlayer.CORNER_OPEN_ICON, math.floor(size / 2))
         if self._corner_pill then self._corner_pill:free() end
         self._corner_pill = FrameContainer:new{
             padding = 0, bordersize = Size.border.thin, radius = math.floor(size / 2),
@@ -1041,13 +578,16 @@ function AudiobookPlayer:setupUI()
         self:_readCornerSpeedShown()
     end
 
-    -- EPUB read-along mode: stay on the book page (highlights + page
-    -- follow are the UI) with only the mini bar for transport control,
-    -- instead of covering the text with the full-screen player.
-    if self.start_minimized then
-        self:_applyMinimizedGeometry()
-        self:_updateMiniWidgets()
-    end
+    -- The bottom player (narration). It opens at start unless the corner
+    -- player was chosen; without the corner (standalone playback, which
+    -- used to open the full-screen player) it opens too.
+    self:_buildTallBar()
+    if self._tall == nil then self._tall = not self._tiny end
+    if not self._tall_bar then self._tall = false end
+    -- Always docked at the bottom: the book (or the file browser) stays in
+    -- view and takes every gesture outside the player.
+    self:_applyMinimizedGeometry()
+    self:_updateMiniWidgets()
 
     -- TTS: seed the center line with the first context item.  The cycler
     -- itself starts in show(), once the widget is visible.
@@ -1062,7 +602,7 @@ function AudiobookPlayer:setupUI()
     end
 end
 
---- Bottom inset so the mini player can sit above KOReader's status/progress bar.
+--- Bottom inset so the player can sit above KOReader's status/progress bar.
 --- MediaSync also reflows page margins by this chrome height + mini bar so
 --- book text never renders underneath the player.
 function AudiobookPlayer:_statusBarInset()
@@ -1103,20 +643,242 @@ function AudiobookPlayer:_onMiniCornerAction()
     end
 end
 
-function AudiobookPlayer:_setTiny(tiny)
+--- Switch between the minified player and the bottom player or classic bar.
+--- Save the choice for Last used unless `no_save`.
+function AudiobookPlayer:_setTiny(tiny, no_save)
+    -- The bar opened from No player goes back to No player.
+    if tiny and self._none_open then return self:_toNone() end
     if not self._corner_button or self._tiny == tiny then return end
+    self:_changeForm(function()
+        self._tiny = tiny
+        if not tiny and self._tall_bar then self._tall = true end
+        if not no_save then self.plugin:setSetting("corner_audio_player", tiny, true) end
+    end)
+end
+
+--- Change the docked form (`change` sets _tiny/_tall), lay out again and
+--- repaint the old and new rectangles together, once, in "ui".
+function AudiobookPlayer:_changeForm(change)
     local previous = self.dimen:copy()
-    self._tiny = tiny
-    self.plugin:setSetting("corner_audio_player", tiny, true)
+    local hud = self:_dropVolumeIndicator()
+    if self._tall_bar then
+        self._tall_bar:cancelHold(true)
+        self._tall_bar._scrubbing, self._tall_bar._scrub_pct = nil, nil
+    end
+    change()
     self:_closeSyncOverlay()
     self:_applyMinimizedGeometry()
     self:_updateMiniWidgets()
-    local region = previous:combine(self.dimen)
+    if not (self.visible and not self.suppressed) then return end
+    -- No player's rectangle is empty: it adds nothing (stock combine would
+    -- stretch the region to its corner).
+    local region
+    if previous.w == 0 or previous.h == 0 then
+        region = self.dimen:copy()
+    elseif self.dimen.w == 0 or self.dimen.h == 0 then
+        region = previous
+    else
+        region = previous:combine(self.dimen)
+    end
+    if hud then region = region:combine(hud) end
     UIManager:setDirty("all", function() return "ui", region end)
+end
+
+-- ── The bottom player (playerbar.lua) ──────────────────────────────────────
+-- The bottom player serves the book and the listening lock screen.
+-- Text-to-speech uses its own controls. See the API in playerbar.lua.
+
+function AudiobookPlayer:_buildTallBar()
+    if self._tall_bar then
+        self._tall_bar:free()
+        self._tall_bar = nil
+    end
+    if self.tts_mode then return end
+    local PlayerBar = AudiobookPlayer.speedModule("playerbar")
+    if not (PlayerBar and PlayerBar.new) then return end
+    local ok, bar = pcall(PlayerBar.new, PlayerBar, {
+        player = self, width = self.width, lock_screen = self._lock_screen,
+        dirty = function(mode, rect) self:_tallDirty(mode, rect) end,
+    })
+    if ok then
+        self._tall_bar = bar
+    else
+        logger.warn("AudiobookPlayer: cannot build the player bar", bar)
+    end
+end
+
+--- True while the bottom player is the form on screen.
+function AudiobookPlayer:isExpanded()
+    return (self._minimized and not self._none and not self._tiny and self._tall
+        and self._tall_bar ~= nil) and true or false
+end
+
+--- True while the player is in the No player form (R79): nothing on screen.
+function AudiobookPlayer:isNoPlayer()
+    return self._none and true or false
+end
+
+--- Back to No player (from the bar it opened, or the setting changed).
+function AudiobookPlayer:_toNone()
+    if self._none then return true end
+    if not self._corner_button then return false end
+    self:_changeForm(function()
+        self._none, self._none_open = true, nil
+        self._tiny, self._tall = false, true
+    end)
+    return true
+end
+
+--- "Player opens as" changed while narration runs: show that form now.
+--- `form`: "bottom", "minified" or "none" ("last" keeps the current form).
+--- Narration in a book only, never on the listening lock screen. Nothing is saved.
+function AudiobookPlayer:applyOpenForm(form)
+    if self.tts_mode or not self._corner_button or self._lock_screen then return false end
+    if form == "none" then return self:_toNone() end
+    if form ~= "minified" and form ~= "bottom" then return false end
+    local tiny = form == "minified"
+    if not self._none and self._tiny == tiny and (tiny or self._tall) then
+        self._none_open = nil
+        return true
+    end
+    self:_changeForm(function()
+        self._none, self._none_open = nil, nil
+        self._tiny = tiny
+        if not tiny then self._tall = self._tall_bar ~= nil end
+    end)
+    return true
+end
+
+function AudiobookPlayer:getTallBar()
+    return self._tall_bar
+end
+
+--- The bottom player's screen rectangle while it shows, else nil.
+function AudiobookPlayer:tallBarRect()
+    return self:isExpanded() and self.dimen:copy() or nil
+end
+
+function AudiobookPlayer:_tallDirty(mode, rect)
+    if not (self.visible and not self.suppressed and self:isExpanded()) then return end
+    UIManager:setDirty(self, function() return mode, rect end)
+end
+
+--- Repaint one part of the bottom player (PlayerBar:refresh), here and in any
+--- bar another screen attached (attachTallBar).
+function AudiobookPlayer:_tallRefresh(part)
+    if self:isExpanded() then self._tall_bar:refresh(part) end
+    if self._tall_hosts then
+        for bar in pairs(self._tall_hosts) do bar:refresh(part) end
+    end
+end
+
+--- A PlayerBar another screen builds and shows for this player gets the
+--- same part refreshes as the player's own bar.
+function AudiobookPlayer:attachTallBar(bar)
+    self._tall_hosts = self._tall_hosts or {}
+    self._tall_hosts[bar] = true
+end
+
+function AudiobookPlayer:detachTallBar(bar)
+    if self._tall_hosts then self._tall_hosts[bar] = nil end
+end
+
+--- Open the bottom player (from the minified player or the classic bar).
+--- Without it (playerbar.lua missing) the minified player opens the classic bar.
+function AudiobookPlayer:expand()
+    if self:isExpanded() then return true end
+    if self._none then
+        -- No player: the bottom player on demand (the plugin menu's Open
+        -- the player); its ⌄ and the corner's form go back to No player.
+        -- Nothing is saved: the setting keeps No player.
+        -- Its controls open unlocked: a lock set on the bar before it went
+        -- (the setting changed, the listening lock screen's unlock) would leave the
+        -- way to pause two steps away from a screen that showed nothing.
+        if self._controls_locked then self:setControlsLocked(false) end
+        self:_changeForm(function()
+            self._none, self._none_open = nil, true
+            self._tiny, self._tall = false, self._tall_bar ~= nil
+        end)
+        return true
+    end
+    if self._tiny then
+        self:_setTiny(false, self._lock_screen)
+    elseif self._tall_bar then
+        self:_changeForm(function() self._tall = true end)
+    else
+        return false
+    end
+    return true
+end
+
+--- ⌄: back to the minified player, No player or the classic bar. Refused on
+--- the listening lock screen, where the bar stays open.
+function AudiobookPlayer:collapse()
+    if self._lock_screen or not self:isExpanded() then return false end
+    if self._none_open then
+        self:_toNone()
+    elseif self._corner_button then
+        self:_setTiny(true)
+    else
+        self:_changeForm(function() self._tall = false end)
+    end
+    return true
+end
+
+--- Lock-screen mode (R75 12.3): the bar opens and stays open, without ⌄;
+--- nothing else changes. Off puts back the form it had before, and the
+--- corner setting is never saved by it.
+function AudiobookPlayer:setLockScreenMode(on)
+    on = on and true or false
+    if (self._lock_screen or false) == on then return end
+    if on then
+        self._lock_form = { tiny = self._tiny, tall = self._tall,
+            none = self._none, none_open = self._none_open }
+    end
+    local form = not on and self._lock_form or nil
+    self._lock_screen = on
+    if self._tall_bar then self._tall_bar:setLockScreenMode(on) end
+    self:_changeForm(function()
+        if on then
+            -- No player too: the listening lock screen always shows the bottom player.
+            self._tiny, self._tall = false, true
+            self._none, self._none_open = nil, nil
+        elseif form then
+            self._tiny, self._tall = form.tiny, form.tall
+            self._none, self._none_open = form.none, form.none_open
+        end
+    end)
+    if not on then self._lock_form = nil end
+end
+
+function AudiobookPlayer:isLockScreenMode()
+    return self._lock_screen and true or false
+end
+
+--- The Lock chip: only the bar's controls lock; the page buttons and the
+--- speaker's buttons keep working. on_controls_lock(locked) is told.
+function AudiobookPlayer:setControlsLocked(on)
+    on = on and true or false
+    if (self._controls_locked or false) == on then return end
+    self._controls_locked = on
+    if self._tall_bar then
+        self._tall_bar:cancelHold(true)
+        self._tall_bar._scrubbing, self._tall_bar._scrub_pct = nil, nil
+    end
+    self:_tallRefresh("all")
+    if self.on_controls_lock then
+        local ok, err = pcall(self.on_controls_lock, on)
+        if not ok then logger.warn("AudiobookPlayer: on_controls_lock failed", err) end
+    end
+end
+
+function AudiobookPlayer:isControlsLocked()
+    return self._controls_locked and true or false
 end
 
 function AudiobookPlayer:onFooterChanged()
     if not (self.visible and self._minimized) then return end
+    if self._none then return self:_applyMinimizedGeometry() end
     local old = self.dimen:copy()
     self:_applyMinimizedGeometry()
     if old.y == self.dimen.y then return end
@@ -1135,6 +897,8 @@ function AudiobookPlayer:_cornerSkipSeconds(direction)
 end
 
 function AudiobookPlayer:refreshCornerSkipIcons()
+    if self._mini_back then self._mini_back:setSymbol("seek-back-" .. self:_cornerSkipSeconds("back")) end
+    if self._mini_forward then self._mini_forward:setSymbol("seek-forward-" .. self:_cornerSkipSeconds("forward")) end
     if not self._corner_seek then return end
     local icons = self._corner_seek[1]
     icons[1]:setSymbol("seek-back-" .. self:_cornerSkipSeconds("back"))
@@ -1158,13 +922,23 @@ function AudiobookPlayer:_cornerSpeedWidth()
     return self._corner_speed.width
 end
 
---- The corner player's layout, in pixels from its left edge: the pill's
---- segments in order (return, speed, back, forward; each only when shown),
---- the pill's width (0 without segments) and the play/pause circle's x.
---- The pill's end padding belongs to its first and last segments for taps.
+--- Width of the up-chevron button. Zero when the bottom player is unavailable.
+function AudiobookPlayer:_cornerOpenWidth()
+    if not (self._tiny and self._tall_bar and self._corner_open_size) then return 0 end
+    return self._corner_open_size
+end
+
+--- The minified player's layout, in pixels from its left edge: the up-chevron
+--- button's width (its bubble starts at 0), the pill's x, its segments in
+--- order (return, speed, back, forward; each only when shown, x from the
+--- corner's left edge), the pill's width (0 without segments) and the
+--- play/pause circle's x. The pill's end padding belongs to its first and
+--- last segments for taps.
 function AudiobookPlayer:_cornerLayout()
     local pad = self._corner_pad or 0
-    local segs, x = {}, pad
+    local open_w = self:_cornerOpenWidth()
+    local pill_x = open_w > 0 and open_w + (self._corner_gap or 0) or 0
+    local segs, x = {}, pill_x + pad
     local function add(id, w)
         segs[#segs + 1] = { id = id, x = x, w = w }
         x = x + w
@@ -1178,19 +952,20 @@ function AudiobookPlayer:_cornerLayout()
         add("back", half)
         add("forward", self._corner_seek_width - half)
     end
-    local pill_w = #segs > 0 and x + pad or 0
-    local play_x = pill_w > 0 and pill_w + (self._corner_gap or 0) or 0
-    return { segs = segs, pill_w = pill_w, play_x = play_x,
+    local pill_w = #segs > 0 and x + pad - pill_x or 0
+    local play_x = pill_w > 0 and pill_x + pill_w + (self._corner_gap or 0) or pill_x
+    return { segs = segs, open_w = open_w, pill_x = pill_x, pill_w = pill_w, play_x = play_x,
         w = play_x + self._corner_button.width }
 end
 
---- The corner control at screen x: "return", "speed", "back", "forward",
---- "play", or nil for the gap between the pill and the circle.
+--- The corner control at screen x: "open", "return", "speed", "back",
+--- "forward", "play", or nil for a gap between them.
 function AudiobookPlayer:_cornerHit(x)
     local layout = self:_cornerLayout()
     local off = x - self.dimen.x
     if off >= layout.play_x then return "play" end
-    if off >= layout.pill_w then return nil end
+    if layout.open_w > 0 and off < layout.open_w then return "open" end
+    if off < layout.pill_x or off >= layout.pill_x + layout.pill_w then return nil end
     local segs = layout.segs
     for i, seg in ipairs(segs) do
         if off < seg.x + seg.w or i == #segs then return seg.id end
@@ -1233,13 +1008,27 @@ end
 function AudiobookPlayer:_applyMinimizedGeometry()
     self._minimized = true
     self.covers_fullscreen = false
+    if self._none then
+        -- No player: an empty rectangle at the bottom right (the volume
+        -- indicator sits just above it, as above the corner).
+        self.covers_footer = false
+        self.alpha = nil
+        self.dimen.w, self.dimen.h = 0, 0
+        self.dimen.x, self.dimen.y = self.width, self.height - self:_statusBarInset()
+        return
+    end
     self.covers_footer = not self._tiny and not self:_shouldSitAboveFooter()
+    local tall = not self._tiny and self._tall and self._tall_bar
     local w = self._tiny and self:_cornerLayout().w or self.width
-    local h = self._tiny and self._corner_button.height or self._mini_height
+    local h = self._tiny and self._corner_button.height
+        or (tall and self._tall_bar:getSize().h) or self._mini_height
     self.dimen.w, self.dimen.h = w, h
     self:refreshCornerOpacity()
     local inset = self._tiny and Screen:scaleBySize(6) or 0
     self.dimen.x, self.dimen.y = self.width - w - inset, self.height - self:_statusBarInset() - h - inset
+    -- The bar hit-tests by the rectangle it was painted at; give it this one
+    -- now so a tap before the first paint finds it.
+    if tall then self._tall_bar.dimen = self.dimen:copy() end
 end
 
 -- Callback handlers
@@ -1275,56 +1064,28 @@ function AudiobookPlayer:onClose()
     if self._pending_speed then self:flushSpeed() end
 end
 
+--- Older callers' name for ⌄ (there is no full-screen player to leave).
 function AudiobookPlayer:onMinimize()
-    self._scrubber_dragging = false
-    self._scrubber_drag_pct = nil
-    self:_updateMiniWidgets()
-    -- Shrink dimen to only cover the mini bar area at the bottom
-    -- so touch events pass through to the rest of the screen.
-    self:_applyMinimizedGeometry()
-    logger.warn("AudiobookPlayer: minimized, dimen=",
-        self.dimen.x, self.dimen.y, self.dimen.w, self.dimen.h)
-    -- Full refresh to erase the full-screen player image and redraw only the
-    -- mini bar, avoiding a ghost of the full player controls on e-ink.
-    UIManager:setDirty("all", "full")
+    self:collapse()
     if self.on_minimize then self.on_minimize() end
 end
 
+--- The classic bar's title or clock: open the bottom player (it replaced the
+--- full-screen player). Text-to-speech has none.
 function AudiobookPlayer:_restore()
-    -- TTS read-along has no full-screen player: the mini bar is the whole UI.
     if self.tts_mode then return end
-    -- The nudge box is positioned relative to the mini bar; drop it instead
-    -- of leaving it floating over the expanded player.
-    self:_closeSyncOverlay()
-    self._minimized = false
-    self.alpha = nil
-    -- A hold in progress cannot outlive the bar it started on.
-    self._hold_on_bar = nil
-    self._scrubber_dragging = false
-    self._scrubber_drag_pct = nil
-    -- Full-screen player covers the book (and status bars) while expanded.
-    self.covers_fullscreen = true
-    self.covers_footer = true
-    -- Restore dimen to full screen so we receive all events again
-    self.dimen.w, self.dimen.h = self.width, self.height
-    self.dimen.x, self.dimen.y = 0, 0
-    UIManager:setDirty("all", "full")
+    self:expand()
 end
 
-function AudiobookPlayer:onChapterList()
+function AudiobookPlayer:onChapterList(opts)
     if not self.on_chapter_list then return end
     local cb = self.on_chapter_list
-    -- Boox crashes when a second top-level dialog is stacked on the fullscreen
-    -- player (covers_fullscreen + OpenGL).  Collapse to the mini bar first,
-    -- then open the chapter picker on the next tick.
-    if not self._minimized then
-        pcall(function() self:onMinimize() end)
-    end
+    -- Opened on the next tick, after the tap's own refresh.
     if self._chapter_list_action then UIManager:unschedule(self._chapter_list_action) end
     self._chapter_list_action = function()
         self._chapter_list_action = nil
         if not UIManager:isWidgetShown(self) then return end
-        local ok, err = pcall(cb)
+        local ok, err = pcall(cb, opts)
         if not ok then
             logger.err("AudiobookPlayer: chapter list failed:", err)
             local DL = package.loaded["audiobook_debuglog"]
@@ -1357,7 +1118,7 @@ function AudiobookPlayer:onSeek(pct)
 end
 
 function AudiobookPlayer:onSpeed()
-    -- Narration: the Playback speed dial. Text-to-speech keeps the dialog
+    -- Narration: the Playback speed sheet. Text-to-speech keeps the dialog
     -- below, which narration also falls back to if the dial cannot load.
     if not self.tts_mode then
         if self:_openSpeedDial() then return end
@@ -1436,7 +1197,8 @@ function AudiobookPlayer:onSpeed()
 
     self._speed_dialog = ButtonDialog:new{
         title = _("Playback speed"),
-        _plugin_chrome = true,
+        _plugin_chrome = not self.tts_mode,
+        tap_close_callback = function() player._speed_dialog = nil end,
         buttons = {
             {
                 {
@@ -1482,6 +1244,7 @@ function AudiobookPlayer:onSpeed()
             },
         },
     }
+    self._speed_dialog._plugin_chrome = true
     UIManager:show(self._speed_dialog)
 end
 
@@ -1592,13 +1355,16 @@ function AudiobookPlayer:cancelPendingSpeed()
 end
 
 --- Tap on a narration speed button: the next faster quick speed, wrapping
---- to the slowest. A double tap steps twice.
+--- to the slowest. A double tap steps twice; negative steps go slower
+--- (wrapping to the fastest).
 function AudiobookPlayer:_onSpeedTap(steps)
     local SpeedPrefs = AudiobookPlayer.speedModule("speedprefs")
     if not SpeedPrefs then return end
+    steps = steps or 1
+    local step = steps < 0 and (SpeedPrefs.prevQuick or SpeedPrefs.nextQuick) or SpeedPrefs.nextQuick
     local v = self.playback_speed or 1.0
-    for _i = 1, steps or 1 do
-        v = SpeedPrefs.nextQuick(self.plugin, v)
+    for _i = 1, math.abs(steps) do
+        v = step(self.plugin, v)
     end
     self:requestSpeed(v)
 end
@@ -1620,8 +1386,7 @@ function AudiobookPlayer:_openSpeedDial()
                 if player._speed_dial == dial then player._speed_dial = nil end
             end,
             time_left_func = function(speed) return player:_timeLeftAt(speed) end,
-            -- Above the bar or the corner player; the full-screen player
-            -- leaves the sheet its own place.
+            -- Above the docked player (minified player, classic bar or bottom player).
             bottom = function()
                 if player._minimized then return player.dimen.y end
             end,
@@ -1662,7 +1427,6 @@ end
 function AudiobookPlayer:_showSpeed()
     local text = self:_speedText()
     local pending = self._pending_speed ~= nil
-    if self.speed_button then self.speed_button:setText(text, self.speed_button.width) end
     for _i, b in pairs{ self._mini_speed, self._corner_speed } do
         b:setText(text, b.width)
         if b.setPending then b:setPending(pending) end
@@ -1681,13 +1445,15 @@ function AudiobookPlayer:_refreshSpeedButton()
         UIManager:setDirty(self, function() return "ui", self.dimen end)
         return
     end
+    if self:isExpanded() then
+        self:_tallRefresh("speed")
+        return
+    end
     local region
     if self._minimized and self._tiny then
         region = self:_cornerSpeedRect()
     elseif self._minimized then
         region = self._mini_speed and self._mini_speed.dimen
-    else
-        region = self.speed_button and self.speed_button.dimen
     end
     if region and region.w and region.w > 0 then
         self:_dirtyChrome(Geom:new{ x = region.x, y = region.y, w = region.w, h = region.h })
@@ -1706,11 +1472,10 @@ function AudiobookPlayer:setPlaying(is_playing)
     -- the mini-bar dirty region sometimes misses the first toggle.
     local changed = self.is_playing ~= (is_playing and true or false)
     self.is_playing = is_playing and true or false
-    local txt = self.is_playing and "⏸" or "▶"
-    if self.play_pause_button then
-        self.play_pause_button:setText(txt, self.play_pause_button.width)
-    end
     self:_updateMiniPlayIcon()
+    -- The bottom player: only its play pill.
+    if changed then self:_tallRefresh("play") end
+    if self:isExpanded() then return end
     if self._tiny and self._minimized then
         if changed then
             -- Both Material transport glyphs fit inside the central 16/24 of
@@ -1727,8 +1492,6 @@ function AudiobookPlayer:setPlaying(is_playing)
         end
     elseif self._minimized then
         self:_dirtyChrome(self._mini_play_pause and self._mini_play_pause.dimen)
-    else
-        self:_dirtyChrome(self.play_pause_button and self.play_pause_button.dimen)
     end
 end
 
@@ -1736,6 +1499,8 @@ end
 --- tick: that full-bar repaint every second is what made e-ink flash the
 --- entire chrome (and ghost a second bar over KOReader's footer).
 function AudiobookPlayer:_dirtyChrome(region)
+    -- No player: nothing on screen to refresh.
+    if self._none then return end
     local mode = self:_isEink() and not (self.alpha and self.alpha < 1) and "fast" or "ui"
     if not (region and region.w and region.h and region.w > 0 and region.h > 0) then
         if self._minimized then
@@ -1786,14 +1551,45 @@ function AudiobookPlayer:_miniTimeDirtyRegion()
     }
 end
 
+--- Fern's in-book loading bar (R72, package.loaded.fern_loading_bar) follows
+--- the loading line: determinate from `current` / `total` (or the line's own
+--- "12 / 73"), else sliding; it leaves with the line. Absent: nothing.
+function AudiobookPlayer:_syncLoadingBar(text, current, total)
+    local bar = package.loaded.fern_loading_bar
+    if type(bar) ~= "table" then return end
+    if text == nil then
+        pcall(bar.stop, "audiobook")
+        return
+    end
+    current, total = tonumber(current), tonumber(total)
+    if not (current and total) then
+        local c, t = tostring(text):match("(%d+)%s*/%s*(%d+)")
+        current, total = tonumber(c), tonumber(t)
+    end
+    local value = current and total and total > 0 and current / total or nil
+    pcall(bar.set, "audiobook", value)
+end
+
 --- Show a loading line (e.g. "Loading 12 / 73") where the clock sits, so
 --- the book stays readable while the audiobook loads. nil clears it.
-function AudiobookPlayer:setLoadingText(text)
+--- `current`, `total` (optional): how far the load is, for the loading bar.
+function AudiobookPlayer:setLoadingText(text, current, total)
+    self:_syncLoadingBar(text, current, total)
+    -- Kept so a rebuild (rotation) can put the loading bar back (R72).
+    self._loading_current, self._loading_total = current, total
     if text == self._loading_text then return end
     local loading_changed = (self._loading_text ~= nil) ~= (text ~= nil)
     self._loading_text = text
     self.current_time_str = text or ""
-    if self.time_widget then self.time_widget:setText(self.current_time_str) end
+    -- The bottom player: the loading line in the progress row, the hourglass
+    -- in the play pill when loading starts or ends.
+    self:_tallRefresh("loading")
+    if loading_changed then self:_tallRefresh("play") end
+    if self:isExpanded() then
+        if self._mini_time then self:_fitMiniTime(self.current_time_str) end
+        self:_updateMiniPlayIcon()
+        return
+    end
     if self._mini_time then
         -- The loading line is wider than the clock it replaces: fit it with
         -- the same helper so the large bar shrinks it instead of clipping.
@@ -1814,67 +1610,102 @@ function AudiobookPlayer:setLoadingText(text)
         return
     end
     -- The text changes width: repaint the whole bar, not the old clock rect.
+    if self._none then return end
     UIManager:setDirty(self, self:_isEink() and "fast" or "ui")
 end
 
---- @param scope string|nil  what current/total cover, for the speed dial's
+--- @param scope string|nil  what current/total cover, for the Playback speed sheet's
 ---   time left: "chapter" (read-along), "book" (one audio file), nil (one
 ---   part of several: no time left is shown)
 function AudiobookPlayer:updateTimeDisplay(current_sec, total_sec, force, scope)
     -- Pollers must not overwrite the loading line with 0:00 / 0:00.
     if self._loading_text then return end
-    -- Kept for the speed dial's time left (_timeLeftAt).
+    -- Kept for the Playback speed sheet's time left (_timeLeftAt).
     self._clock_pos, self._clock_dur, self._clock_scope = current_sec, total_sec, scope
-    local text
-    if self._time_display_mode == "chapter" and self._current_chapter_end > self._current_chapter_start then
-        local chapter_pos = math.max(0, current_sec - self._current_chapter_start)
-        local chapter_dur = self._current_chapter_end - self._current_chapter_start
-        text = self:_formatTime(chapter_pos) .. " / " .. self:_formatTime(chapter_dur)
-    else
-        text = self:_formatTime(current_sec) .. " / " .. self:_formatTime(total_sec)
-    end
+    local text = self:_clockText()
     if text == self.current_time_str and not force then return end
     self.current_time_str = text
-    self.time_widget:setText(text)
     if self._mini_time then
         self:_fitMiniTime(text)
     end
+    -- The bottom player: only its two clock labels.
+    self:_tallRefresh("time")
+    if self:isExpanded() then return end
     if self._tiny and self._minimized then return end
     if self._minimized then
         self:_dirtyChrome(self:_miniTimeDirtyRegion())
-    else
-        self:_dirtyChrome(self.time_widget and self.time_widget.dimen)
     end
 end
 
+--- The chapter's elapsed and length when the clock can show them: a clock
+--- over the whole file ("book" scope or a single part) with the current
+--- chapter's bounds around the position. Read-along's clock is already the
+--- chapter's. nil otherwise.
+function AudiobookPlayer:_chapterClock()
+    if self._clock_scope == "chapter" then return nil end
+    local start, stop = tonumber(self._current_chapter_start) or 0, tonumber(self._current_chapter_end) or 0
+    local pos = tonumber(self._clock_pos)
+    if not pos or stop <= start or pos < start or pos > stop + 1 then return nil end
+    return math.max(0, pos - start), stop - start
+end
+
+--- "elapsed / total" in the chosen scope (the book's when the chapter's
+--- can't be shown).
+function AudiobookPlayer:_clockText()
+    local pos, dur = tonumber(self._clock_pos) or 0, tonumber(self._clock_dur) or 0
+    if self._time_display_mode == "chapter" then
+        local cpos, cdur = self:_chapterClock()
+        if cpos then pos, dur = cpos, cdur end
+    end
+    return self:_formatTime(pos) .. " / " .. self:_formatTime(dur)
+end
+
+--- A tap on the bottom player's times: switch between the book's and the
+--- chapter's elapsed and total, where the chapter's can be shown. Only the
+--- two labels repaint ("ui"). Returns true when it switched.
+function AudiobookPlayer:toggleTimeDisplay()
+    if self._loading_text or not self._clock_pos then return false end
+    if not self:_chapterClock() then return false end
+    self._time_display_mode = self._time_display_mode == "chapter" and "book" or "chapter"
+    local text = self:_clockText()
+    if text == self.current_time_str then return true end
+    self.current_time_str = text
+    if self._mini_time then self:_fitMiniTime(text) end
+    if self:isExpanded() then self._tall_bar:refresh("time", "ui") end
+    if self._tall_hosts then
+        for bar in pairs(self._tall_hosts) do bar:refresh("time", "ui") end
+    end
+    return true
+end
+
 function AudiobookPlayer:updateProgress(progress, force)
-    -- Suppress poller updates while user is dragging the scrubber
-    if self._scrubber_dragging then return end
+    progress = tonumber(progress) or 0
+    -- Poller updates wait while the reader drags the bottom player's progress pill.
+    local bar = self._tall_bar
+    if bar and bar._scrubbing then return end
     if progress == self.progress and not force then return end
+    local old = self.progress
     self.progress = progress
-    self.progress_bar:setPercentage(progress / 100)
-    -- The mini chrome has no scrubber: the ticking clock IS the progress
-    -- display. Dirtying the whole bar here repainted all of it every 1%.
-    if self._minimized then return end
-    self:_dirtyChrome(self.progress_bar and self.progress_bar.dimen)
+    -- The small bars have no progress pill (the clock shows it). The
+    -- bottom player repaints its pill only when the fill moves by a pixel.
+    if bar and not force and bar:fillWidth(old) == bar:fillWidth(progress) then return end
+    self:_tallRefresh("progress")
 end
 
 function AudiobookPlayer:updateChapterTitle(title)
     if title and title ~= self.chapter_title then
         self.chapter_title = title
-        if self.chapter_widget then
-            self.chapter_widget:setText(title)
-        end
         -- Mini bar prefers chapter_title for read-aloud (see _updateMiniWidgets).
         if self._mini_title then
             self:_updateMiniWidgets()
         end
+        -- The bottom player: its title row (the title and "n of m").
+        self:_tallRefresh("title")
+        if self:isExpanded() then return end
         if self._tiny and self._minimized then return end
         if self._minimized then
             self:_dirtyChrome(self._mini_title and self._mini_title.dimen
                 or self:_miniTimeDirtyRegion())
-        else
-            self:_dirtyChrome(self.chapter_widget and self.chapter_widget.dimen)
         end
     end
 end
@@ -1901,24 +1732,62 @@ function AudiobookPlayer:updateSleepTimer(remaining_seconds, active)
     self._sleep_timer_remaining = remaining_seconds or 0
     local was_active = self._sleep_timer_active
     self._sleep_timer_active = active and self._sleep_timer_remaining > 0 or false
-    if self._sleep_timer_active == was_active or not self.sleep_timer_button then return end
+    -- The bottom player's sleep chip shows whole minutes left: repaint it when
+    -- the shown minute (or the running state) changes, not every tick.
+    local shown = self._sleep_timer_active and math.max(1, math.ceil(self._sleep_timer_remaining / 60)) or false
+    if shown == self._sleep_shown and self._sleep_timer_active == was_active then return end
+    self._sleep_shown = shown
+    self:_tallRefresh("sleep")
+end
 
-    local button = self.sleep_timer_button
-    button:setText(self:_formatSleepTimerText(self._sleep_timer_remaining, self._sleep_timer_active), button.width)
-    if not self._minimized and self.visible and not self.suppressed and UIManager:isWidgetShown(self) then
-        UIManager:setDirty(self, function()
-            return "ui", button.dimen or self.dimen
-        end)
+-- R18 U1: with Fern's shared Undo installed, a tap on the running timer
+-- stops it at once and the Undo puts it back with the same end time; the
+-- Undo's text carries the time left, which the button doesn't show.
+-- Without the Undo the question below stays (audio-dialogs.md).
+function AudiobookPlayer:_stopSleepTimerWithUndo()
+    local Undo = package.loaded.kobo_undo
+    local plugin = self.plugin
+    if not (Undo and Undo.show and plugin and plugin._resumeSleepTimer and plugin._sleep_timer_end) then
+        return false
     end
+    local end_time = plugin._sleep_timer_end
+    local remaining = math.max(0, end_time - os.time())
+    if self.on_sleep_timer_cancel then self.on_sleep_timer_cancel() end
+    self:updateSleepTimer(0, false)
+    local d = self.dimen
+    local Screen = require("device").screen
+    Undo.show{
+        text = T(_("Timer stopped · %1 left"), self:_formatSleepTimerLeft(remaining)),
+        -- Over a bar at the bottom, the Undo sits above it.
+        above = d and d.h and d.h < Screen:getHeight() / 2 and d.y or nil,
+        undo = function()
+            plugin:_resumeSleepTimer(end_time)
+        end,
+    }
+    return true
+end
+
+-- "12 min", "1 h 5 min"; under a minute, "1 min".
+function AudiobookPlayer:_formatSleepTimerLeft(remaining_seconds)
+    local m = math.max(1, math.ceil((remaining_seconds or 0) / 60))
+    if m >= 60 then
+        return T(_("%1 h %2 min"), math.floor(m / 60), m % 60)
+    end
+    return T(_("%1 min"), m)
 end
 
 function AudiobookPlayer:onSleepTimer()
+    if self._sleep_timer_active and self:_stopSleepTimerWithUndo() then
+        return
+    end
     if self._sleep_timer_active then
         local ConfirmBox = require("ui/widget/confirmbox")
         UIManager:show(ConfirmBox:new{
-            text = T(_("Sleep timer active.\nTime remaining: %1\n\nCancel the timer?"), self:_formatSleepTimerRemaining(self._sleep_timer_remaining)),
-            ok_text = _("Cancel"),
-            cancel_text = _("Keep"),
+            -- The time left is the one thing the timer button doesn't show.
+            text = T(_("Time remaining: %1\n\nStop the timer?"), self:_formatSleepTimerRemaining(self._sleep_timer_remaining)),
+            -- Named for what each button does: the confirm stops the timer.
+            ok_text = _("Stop timer"),
+            cancel_text = _("Keep timer"),
             ok_callback = function()
                 if self.on_sleep_timer_cancel then
                     self.on_sleep_timer_cancel()
@@ -1941,7 +1810,6 @@ function AudiobookPlayer:onSleepTimer()
             local SpinWidget = require("ui/widget/spinwidget")
             UIManager:show(SpinWidget:new{
                 title_text = _("Sleep timer"),
-                info_text = _("Select minutes."),
                 value = 15,
                 value_min = 1,
                 value_max = 180,
@@ -1980,193 +1848,31 @@ end
 
 function AudiobookPlayer:setTitle(title)
     self.title = title or _("Audiobook")
-    if self.title_widget then
-        self.title_widget:setText(self.title)
-        UIManager:setDirty(self, function()
-            return "ui", self.title_widget.dimen
-        end)
-    end
+    if not (self.chapter_title and self.chapter_title ~= "") then self:_tallRefresh("title") end
 end
 
+--- Playlist shuffle and loop: state only. Their switches live in the
+--- playlist (MediaSync:showPlaylist) since the full-screen player went.
 function AudiobookPlayer:setShuffleActive(active)
-    if self.shuffle_button then
-        self.shuffle_button.bordersize = active and Size.border.default or 0
-        self.shuffle_button:init()
-        UIManager:setDirty(self, function()
-            return "ui", self.shuffle_button.dimen
-        end)
-    end
+    self.shuffle_active = active and true or false
 end
 
 function AudiobookPlayer:setLoopActive(active)
-    if self.loop_button then
-        self.loop_button.bordersize = active and Size.border.default or 0
-        self.loop_button:init()
-        UIManager:setDirty(self, function()
-            return "ui", self.loop_button.dimen
-        end)
-    end
-end
-
-function AudiobookPlayer:_buildOutputWidget(name)
-    local max_w = self.width - Size.padding.small * 4
-    local face = Font:getFace("cfont", 12)
-    -- Simple word-wrap: split into up to 2 lines at word boundaries.
-    local lines = {}
-    if name and name ~= "" then
-        local words = {}
-        for w in name:gmatch("%S+") do
-            table.insert(words, w)
-        end
-        local line1, line2 = "", ""
-        for i, w in ipairs(words) do
-            local test = line1 .. (line1 ~= "" and " " or "") .. w
-            local tw = RenderText:sizeUtf8Text(0, max_w, face, test, true).x
-            if tw <= max_w then
-                line1 = test
-            else
-                -- remaining words go to line 2
-                line2 = table.concat(words, " ", i)
-                break
-            end
-        end
-        if line1 ~= "" then table.insert(lines, line1) end
-        if line2 ~= "" then
-            local tw = RenderText:sizeUtf8Text(0, max_w, face, line2, true).x
-            if tw > max_w then
-                -- Truncate with ellipsis if still too long
-                line2 = line2:sub(1, math.floor(#line2 * 0.8)) .. "…"
-            end
-            table.insert(lines, line2)
-        end
-    end
-    if #lines == 0 then
-        lines = { name or "" }
-    end
-    local widgets = {}
-    for _, line in ipairs(lines) do
-        table.insert(widgets, TextWidget:new{
-            text = line,
-            face = face,
-            max_width = max_w,
-        })
-    end
-    local vg = VerticalGroup:new{ align = "center" }
-    for _, w in ipairs(widgets) do
-        table.insert(vg, w)
-    end
-    return vg
+    self.loop_active = active and true or false
 end
 
 function AudiobookPlayer:updateOutputName(name)
     if name and name ~= self.output_name then
         self.output_name = name
-        self.output_widget = self:_buildOutputWidget(name)
-        if self._minimized then
-            self:_updateMiniWidgets()
+        self:_updateMiniWidgets()
+        if self:isExpanded() then
+            self:_tallRefresh("title")
+        elseif self._minimized and not self._tiny and not self._none then
             UIManager:setDirty(self, function()
                 return "ui", self.dimen
             end)
-        else
-            UIManager:setDirty(self, function()
-                return "ui", self.output_widget and self.output_widget.dimen or self.dimen
-            end)
         end
     end
-end
-
-function AudiobookPlayer:_buildCoverFrame()
-    local cover_height = self._cover_height or math.floor(math.min(self.width, self.height) * 0.32)
-    local cover_width = self._cover_width or math.floor(cover_height * 0.75)
-
-    -- Cache cover frames by path + dimensions so rotation does not re-decode and
-    -- re-scale the image every time.
-    local cache_key = string.format("%s|%dx%d", self.cover_image_path or "", cover_width, cover_height)
-    if self._cover_frame_cache and self._cover_frame_cache[cache_key] then
-        return self._cover_frame_cache[cache_key]
-    end
-
-    local frame
-    if self.cover_image_path then
-        local padding = Size.padding.small
-        local max_w = cover_width - padding * 2
-        local max_h = cover_height - padding * 2
-
-        -- Let ImageWidget auto-scale the image to fit inside max_w x max_h
-        -- without cropping.  scale_factor = 0 uses math.min so the entire
-        -- image is visible, centered with blank space on the shorter side.
-        local scale_factor = 0
-
-        local function try_image(path)
-            local widget = ImageWidget:new{
-                file = path,
-                width = max_w,
-                height = max_h,
-                scale_factor = scale_factor,
-            }
-            -- Force an early render so image-cache exhaustion is caught here
-            -- instead of during the widget paint cycle (which would crash).
-            widget:getSize()
-            return widget
-        end
-
-        local ok, image_widget = pcall(try_image, self.cover_image_path)
-
-        -- If the full-size cover exhausted KOReader's image cache, try a
-        -- small thumbnail generated by ffmpeg (fits in ~200 kB vs ~4 MB).
-        if not ok or not image_widget then
-            local thumb_path = self.cover_image_path .. ".thumb.jpg"
-            local ffmpeg_cmd = string.format(
-                '"plugins/audiobook.koplugin/bin/ffmpeg" -y -i "%s" -vf "scale=300:-1" -q:v 2 -f image2 -vframes 1 "%s" 2>/dev/null',
-                self.cover_image_path:gsub('"', '\\"'),
-                thumb_path:gsub('"', '\\"')
-            )
-            os.execute(ffmpeg_cmd)
-            local f = io.open(thumb_path, "r")
-            if f then
-                f:close()
-                ok, image_widget = pcall(try_image, thumb_path)
-            end
-        end
-
-        if ok and image_widget then
-            frame = FrameContainer:new{
-                width = cover_width,
-                height = cover_height,
-                background = self:_getThemeBackground(),
-                bordersize = 0,
-                padding = 0,
-                CenterContainer:new{
-                    dimen = Geom:new{ w = cover_width, h = cover_height },
-                    image_widget,
-                },
-            }
-        end
-    end
-
-    if not frame then
-        -- Fallback: placeholder inside a framed box that blends with the theme
-        local inner_widget = TextWidget:new{
-            text = "♪",
-            face = Font:getFace("cfont", 36),
-        }
-        frame = FrameContainer:new{
-            width = cover_width,
-            height = cover_height,
-            background = self:_getThemeBackground(),
-            bordersize = Size.border.thin,
-            radius = Screen:scaleBySize(4),
-            padding = 0,
-            CenterContainer:new{
-                dimen = Geom:new{ w = cover_width, h = cover_height },
-                inner_widget,
-            },
-        }
-    end
-
-    if not self._cover_frame_cache then self._cover_frame_cache = {} end
-    self._cover_frame_cache[cache_key] = frame
-    return frame
 end
 
 -- ── Arrangeable large bar ───────────────────────────────────────────
@@ -2178,6 +1884,8 @@ end
 AudiobookPlayer.BAR_ITEMS = {
     { id = "play",       label = function() return _("Play / pause") end },
     { id = "chapters",   label = function() return _("Chapters") end },
+    { id = "back",       label = function() return _("Back") end },
+    { id = "forward",    label = function() return _("Skip") end },
     { id = "vol_down",   label = function() return _("Volume down") end },
     { id = "vol_up",     label = function() return _("Volume up") end },
     { id = "title",      label = function() return _("— Title and time —") end },
@@ -2189,7 +1897,6 @@ AudiobookPlayer.BAR_ITEMS = {
 }
 
 --- The saved bar order (ids), with every known id present. Ids the saved
---- list lacks (buttons added in a later version) keep their default side.
 function AudiobookPlayer.barOrder(saved)
     local items = AudiobookPlayer.BAR_ITEMS
     local seq, seen, known = {}, {}, {}
@@ -2250,6 +1957,7 @@ function AudiobookPlayer:refreshLayout()
         return
     end
     self:_updateMiniWidgets()
+    if self._none then return end
     UIManager:setDirty(self, function() return "ui", self.dimen end)
 end
 
@@ -2258,6 +1966,16 @@ end
 --- drawn from the old place: a clock that started empty ran from the middle
 --- and was cut off under the buttons. Place the lines again on a change.
 function AudiobookPlayer:_keepMiniCenter(stack)
+    -- Stock TextWidget does not retain its painted position. Record the
+    -- tap bounds separately so the clock and title keep their refresh regions.
+    for _, widget in ipairs{ self._mini_title, self._mini_time } do
+        local paint = widget.paintTo
+        widget.paintTo = function(label, bb, x, y)
+            local size = label:getSize()
+            label._tap_dimen = Geom:new{ x = x, y = y, w = size.w, h = size.h }
+            paint(label, bb, x, y)
+        end
+    end
     self._mini_center_stack = stack
     return stack
 end
@@ -2362,6 +2080,12 @@ function AudiobookPlayer:_fitMiniTime(text)
     self:_miniTextChanged()
 end
 
+function AudiobookPlayer:_showMiniSkips()
+    local p = self.plugin
+    return not self.tts_mode and p and p.getSetting and p:getSetting("classic_player_skips", false)
+        and self.on_skip_back and self.on_skip_forward
+end
+
 --- Optional large mini bar (large_mini_bar).  Sized for fingers on e-ink:
 --- a tall strip, buttons that answer to their whole column
 --- (_isTapOnMiniButton), a wide outlined play/pause as the anchor, and a
@@ -2382,6 +2106,8 @@ function AudiobookPlayer:_buildLargeMiniBar()
     if self.on_chapter_list then n_buttons = n_buttons + 1 end
     if self.tts_mode or self.on_sync_nudge then n_buttons = n_buttons + 2 end
     if not self.tts_mode and self.on_volume then n_buttons = n_buttons + 2 end
+    local show_skips = self:_showMiniSkips()
+    if show_skips then n_buttons = n_buttons + 2 end
     local narration_speed = self:_hasNarrationSpeed()
     if narration_speed then n_buttons = n_buttons + 1 end
     local play_ratio = 1.5
@@ -2455,6 +2181,13 @@ function AudiobookPlayer:_buildLargeMiniBar()
     if self._mini_chapters then
         table.insert(left_buttons, self._mini_chapters)
     end
+    self._mini_back, self._mini_forward = nil, nil
+    if show_skips then
+        self._mini_back = iconButton("seek-back-" .. self:_cornerSkipSeconds("back"),
+            function() self:onSkipBack(self:_cornerSkipSeconds("back")) end)
+        self._mini_forward = iconButton("seek-forward-" .. self:_cornerSkipSeconds("forward"),
+            function() self:onSkipForward(self:_cornerSkipSeconds("forward")) end)
+    end
     if not self.tts_mode and self.on_volume then
         self._mini_vol_minus = iconButton("volume_down", function() self:_applyVolume(-10) end)
         self._mini_vol_plus = iconButton("volume_up", function() self:_applyVolume(10) end)
@@ -2466,9 +2199,15 @@ function AudiobookPlayer:_buildLargeMiniBar()
     -- side of the title each button sits on, and in what order. Only the
     -- buttons this bar carries take part.
     do
+        if show_skips then
+            table.insert(left_buttons, self._mini_back)
+            table.insert(left_buttons, self._mini_forward)
+        end
         local by_id = {
             play = self._mini_play_pause,
             chapters = self._mini_chapters,
+            back = self._mini_back,
+            forward = self._mini_forward,
             vol_down = self._mini_vol_minus,
             vol_up = self._mini_vol_plus,
             sync_minus = self._mini_sync_minus,
@@ -2606,127 +2345,25 @@ function AudiobookPlayer:_syncText(offset_ms)
     return string.format("Sync %+.1f s", offset_ms / 1000)
 end
 
---- Shift the read-along highlight timing by delta_ms.  Minimized: the new
---- value shows in an overlay above the bar.  Full screen (line-by-line
---- view): the label between the sync buttons updates in place.
+--- Shift the read-along highlight timing by delta_ms; the new value shows
+--- in an overlay above the bar.
 function AudiobookPlayer:_nudgeSync(delta_ms)
     if not self.on_sync_nudge then return end
     local v = self.on_sync_nudge(delta_ms)
     if not v then return end
-    if self.sync_widget then
-        self.sync_widget:setText(self:_syncText(v))
-    end
-    if self._minimized then
-        local ok, err = pcall(self._showSyncOverlay, self, v)
-        if not ok then logger.err("AudiobookPlayer: sync overlay failed:", err) end
-    elseif self._sync_label_box then
-        UIManager:setDirty(self, function()
-            return "fast", self._sync_label_box.dimen
-        end)
-    end
+    local ok, err = pcall(self._showSyncOverlay, self, v)
+    if not ok then logger.err("AudiobookPlayer: sync overlay failed:", err) end
 end
 
---- One wrapped, centered line of the line-by-line view.  Text taller than
---- its slot is cut with an ellipsis rather than spilling into its neighbours.
-function AudiobookPlayer:_makeLineWidget(i, text)
-    local spec = self._line_specs[i]
-    local function build(height)
-        return TextBoxWidget:new{
-            text = text or "",
-            face = Font:getFace("cfont", spec.size),
-            bold = spec.bold,
-            fgcolor = spec.color,
-            bgcolor = self:_getThemeBackground(),
-            width = self._cover_width,
-            alignment = "center",
-            height = height,
-            height_adjust = height and true or false,
-            height_overflow_show_ellipsis = height and true or false,
-        }
-    end
-    local w = build(nil)
-    if w:getSize().h > spec.h then
-        w:free()
-        w = build(spec.h)
-    end
-    return w
-end
-
---- Line-by-line view: the sentence being narrated, large and bold, with the
---- previous and next sentences in gray above and below it.
-function AudiobookPlayer:_buildLinesFrame()
-    local h = self._cover_height
-    local gap = Size.padding.large
-    local side_h = math.floor(h * 0.22)
-    self._line_specs = {
-        { size = 17, color = Blitbuffer.COLOR_DARK_GRAY, h = side_h },
-        { size = 26, bold = true, color = Blitbuffer.COLOR_BLACK, h = h - side_h * 2 - gap * 2 },
-        { size = 17, color = Blitbuffer.COLOR_DARK_GRAY, h = side_h },
-    }
-    local lines = self._lines or {}
-    self._line_slots = {}
-    local group = VerticalGroup:new{ align = "center" }
-    for i = 1, 3 do
-        self._line_slots[i] = CenterContainer:new{
-            dimen = Geom:new{ w = self._cover_width, h = self._line_specs[i].h },
-            self:_makeLineWidget(i, lines[i]),
-        }
-        if i > 1 then
-            table.insert(group, VerticalSpan:new{ width = gap })
-        end
-        table.insert(group, self._line_slots[i])
-    end
-    return FrameContainer:new{
-        background = self:_getThemeBackground(),
-        bordersize = 0,
-        padding = 0,
-        group,
-    }
-end
-
---- Show the narration's previous, current and next sentence (lines_mode).
+--- The line-by-line view went with the full-screen player (R75): the
+--- page shows the sentence. Kept so older callers do no harm.
 function AudiobookPlayer:setLines(prev, cur, nxt)
-    local lines = { prev or "", cur or "", nxt or "" }
-    local old = self._lines
-    if old and old[1] == lines[1] and old[2] == lines[2] and old[3] == lines[3] then return end
-    self._lines = lines
-    if not self._line_slots then return end
-    for i = 1, 3 do
-        if not old or old[i] ~= lines[i] then
-            local slot = self._line_slots[i]
-            local stale = slot[1]
-            slot[1] = self:_makeLineWidget(i, lines[i])
-            if stale and stale.free then stale:free() end
-        end
-    end
-    if self.visible and not self._minimized and not self.suppressed then
-        UIManager:setDirty(self, function()
-            return "ui", self.cover_frame and self.cover_frame.dimen or nil
-        end)
-    end
+    self._lines = { prev or "", cur or "", nxt or "" }
 end
 
+--- Keep the cover path for the listening lock screen.
 function AudiobookPlayer:setCoverImage(path)
     self.cover_image_path = path
-    self._cover_frame_cache = nil
-    -- Rebuild the cover frame widget
-    if self.cover_frame then
-        self.cover_frame = self:_buildCoverFrame()
-        -- Rebuild the main layout with the new cover frame
-        self:setupUI()
-        -- Restore other state
-        if self.chapter_title and self.chapter_title ~= "" then
-            self.chapter_widget:setText(self.chapter_title)
-        end
-        if self.output_name and self.output_name ~= "" then
-            self.output_widget = self:_buildOutputWidget(self.output_name)
-        end
-        self.time_widget:setText(self.current_time_str or "0:00 / 0:00")
-        self.progress_bar:setPercentage((self.progress or 0) / 100)
-        self.play_pause_button:setText(self.is_playing and "⏸" or "▶", self.play_pause_button.width)
-        self.speed_button:setText(self:_speedText(), self.speed_button.width)
-        UIManager:setDirty(self, "ui")
-    end
 end
 
 --- The speed in effect changed (MediaSync:setSpeed). It replaces a speed
@@ -2744,8 +2381,9 @@ function AudiobookPlayer:updateSpeed(speed)
     self:_showSpeed()
 end
 
+-- "vol 50%": the one volume format (AU1). ♪ stays the cover placeholder's.
 function AudiobookPlayer:_volumeText()
-    return string.format("♪ %d%%", self.volume_pct or 100)
+    return _("vol") .. string.format(" %d%%", self.volume_pct or 100)
 end
 
 --- The one entry point for a narration volume change: the page buttons
@@ -2754,9 +2392,10 @@ end
 --- (0, 10, ... 100: ten even steps; a level saved off the grid moves to the
 --- next grid value in the pressed direction), clamped to 0..100, and the volume
 --- indicator shows it every time, also at a limit where nothing changes.
---- Non-Android backends debounce the apply (each apply restarts the audio
---- pipeline): presses closer than VOLUME_APPLY_DELAY apart restart it once,
---- after the last one. Android applies live.
+--- Where a change restarts the audio pipeline (the decoder gain), presses
+--- closer than VOLUME_APPLY_DELAY apart apply once, after the last one.
+--- Where it is heard at once (volume_live: the Kobo device volume, Android),
+--- every press applies at once.
 -- @treturn number the new level
 function AudiobookPlayer:_applyVolume(delta)
     local step = AudiobookPlayer.VOLUME_STEP
@@ -2773,19 +2412,14 @@ function AudiobookPlayer:_applyVolume(delta)
     pct = math.max(0, math.min(100, pct))
     if pct ~= old then
         self.volume_pct = pct
-        if self.volume_widget then
-            self.volume_widget:setText(self:_volumeText())
-            if not self._minimized and self.visible and not self.suppressed then
-                UIManager:setDirty(self, function()
-                    return "ui", self.volume_widget.dimen
-                end)
-            end
-        end
+        -- The bottom player's volume chip shows the level.
+        self:_tallRefresh("volume")
     end
     self:showVolumeIndicator()
     if pct == old then return pct end
 
-    local live = Device.isAndroid and Device:isAndroid()
+    local live = (Device.isAndroid and Device:isAndroid())
+        or (self.volume_live and self.volume_live())
     if live then
         self:_cancelVolumeApply()
         if self.on_volume then self.on_volume(self.volume_pct) end
@@ -2826,30 +2460,18 @@ function AudiobookPlayer:updateVolume(pct, quiet)
     if not pct then return end
     local changed = pct ~= self.volume_pct
     self.volume_pct = pct
-    if self.volume_widget then
-        self.volume_widget:setText(self:_volumeText())
-        if not self._minimized and self.visible and not self.suppressed then
-            UIManager:setDirty(self, function()
-                return "ui", self.volume_widget.dimen
-            end)
-        end
-    end
+    if changed then self:_tallRefresh("volume") end
     if changed and not quiet then self:showVolumeIndicator() end
 end
 
---- Where the volume indicator goes: centered, just above the corner player
---- or the bar; on the full-screen player, centered on the cover (else in
---- the upper third).
+--- Where the volume indicator goes: centered, just above the minified player
+--- or the bar (else in the upper third).
 function AudiobookPlayer:_volumeIndicatorRect()
     local size = self._volume_hud:getSize()
     local x = math.floor((self.width - size.w) / 2)
     local y
-    local cover = not self._minimized and self.cover_frame and self.cover_frame.dimen
     if self._minimized then
         y = self.dimen.y - size.h - Screen:scaleBySize(AudiobookPlayer.VOLUME_INDICATOR_GAP)
-    elseif cover and cover.x and cover.w and cover.h and cover.w >= size.w and cover.h >= size.h then
-        x = cover.x + math.floor((cover.w - size.w) / 2)
-        y = cover.y + math.floor((cover.h - size.h) / 2)
     else
         y = math.floor(self.height * 0.3 - size.h / 2)
     end
@@ -2864,6 +2486,9 @@ end
 --- hidden or suppressed, or when the indicator cannot load.
 function AudiobookPlayer:showVolumeIndicator()
     if not self.visible or self.suppressed then return false end
+    -- The bottom player's volume chip already shows the level: no box over the
+    -- page (and no flash when it would hide).
+    if self:isExpanded() then return false end
     local VolumeIndicator = AudiobookPlayer.speedModule("volumeindicator")
     if not (VolumeIndicator and VolumeIndicator.new) then return false end
     local pct = tonumber(self.volume_pct) or 100
@@ -2913,9 +2538,9 @@ function AudiobookPlayer:_dropVolumeIndicator()
     return rect
 end
 
---- The open book the corner player sits on, when the book is the
---- full-screen window under it. Nil over the full-screen player, Home or
---- another full-screen window, and while a book closes.
+--- The open book the minified player sits on, when the book is the
+--- full-screen window under it. Nil over Home or another full-screen
+--- window, and while a book closes.
 function AudiobookPlayer:_bookUnder()
     if not self._minimized or type(UIManager.topdown_widgets_iter) ~= "function" then return nil end
     for window in UIManager:topdown_widgets_iter() do
@@ -2932,8 +2557,8 @@ end
 --- Hide the volume indicator with one flashing refresh that clears its
 --- ghost. In a book, the whole page gets a "full" refresh in the frame that
 --- repaints it, the same refresh as after a menu closes over the book
---- (2-reader-close-refresh.lua). Elsewhere (the full-screen player, Home)
---- only the indicator's box flashes. Each change while it shows keeps its
+--- (2-reader-close-refresh.lua). Elsewhere (Home, the listening lock screen) only
+--- the indicator's box flashes. Each change while it shows keeps its
 --- fast partial refresh; only the hide flashes, once, after the last change.
 -- @bool quiet drop it without a repaint (the screen is redrawn anyway)
 function AudiobookPlayer:hideVolumeIndicator(quiet)
@@ -3015,28 +2640,6 @@ function AudiobookPlayer:_getThemeBackground()
     return bg_color
 end
 
-function AudiobookPlayer:_xToPercentage(x, clamp)
-    if not self.progress_bar or not self.progress_bar.dimen then return nil end
-    local bar_left = self.progress_bar.dimen.x
-    local bar_width = self.progress_bar.dimen.w
-    if not bar_left or not bar_width or bar_width <= 0 then return nil end
-    local pct = (x - bar_left) / bar_width
-    if not clamp and (pct < 0 or pct > 1) then return nil end
-    return math.max(0, math.min(1, pct))
-end
-
-function AudiobookPlayer:_updateScrubberPreview(x)
-    local pct = self:_xToPercentage(x, self._scrubber_dragging)
-    if not pct then return false end
-    self._scrubber_drag_pct = pct
-    self.progress_bar:setPercentage(pct)
-    -- Use "fast" mode for drag updates: it refreshes the entire widget
-    -- region more thoroughly than "ui", which reduces ghosting on e-ink
-    -- screens during rapid scrubber movements.
-    UIManager:setDirty(self, "fast")
-    return true
-end
-
 function AudiobookPlayer:_updateMiniWidgets()
     -- Read-aloud: show the live SMIL chapter title. Fall back to output_name
     -- (track/book) when no chapter is known yet.
@@ -3052,7 +2655,7 @@ function AudiobookPlayer:_updateMiniWidgets()
         local ok, err = pcall(self._buildLargeMiniBar, self)
         self._rebuilding_mini = nil
         if not ok then logger.warn("AudiobookPlayer: bar rebuild failed:", err) end
-        if self._minimized then
+        if self._minimized and not self._none then
             UIManager:setDirty(self, function() return "ui", self.dimen end)
         end
     end
@@ -3172,7 +2775,7 @@ end
 
 --- Toggle Readest-style "return to read-aloud" cue on the mini bar.
 -- When active, tapping the mini bar (outside transport buttons) refocuses
--- instead of expanding the full player.
+-- instead of opening the bottom player.
 -- Keep the vacated Return to narration area for a moment after its tap.
 function AudiobookPlayer:_dropReturnSwallow()
     if self._clear_return_swallow then UIManager:unschedule(self._clear_return_swallow) end
@@ -3207,7 +2810,13 @@ function AudiobookPlayer:setReturnHint(active)
         end
         return
     end
-    if self._minimized and not self._tiny then
+    if self:isExpanded() then
+        -- Only ⌄ turns into the return target (in the title row).
+        self:_updateMiniWidgets()
+        self:_tallRefresh("title")
+        return
+    end
+    if self._minimized and not self._tiny and not self._none then
         self:_updateMiniWidgets()
         UIManager:setDirty(self, function()
             return "ui", self.dimen
@@ -3218,9 +2827,10 @@ end
 -- Show / hide
 function AudiobookPlayer:show()
     self.visible = true
-    -- If setupUI already minimized us (read-along mode), keep it minimized
-    -- and avoid a disruptive full-screen flash.
-    UIManager:show(self, self._minimized and "ui" or "full")
+    -- Shown again after a hide(): dock again (there is no full-screen form).
+    if not self._minimized then self:_applyMinimizedGeometry() end
+    -- No player: in the stack, nothing drawn, so nothing to refresh.
+    UIManager:show(self, not self._none and "ui" or nil)
     if self.tts_mode then
         self._tts_info_active = true
         self:_scheduleTtsInfo()
@@ -3232,6 +2842,7 @@ function AudiobookPlayer:hide()
     self._minimized = false
     self.alpha = nil
     self._hold_on_bar = nil
+    if self._tall_bar then self._tall_bar:cancelHold(true) end
     -- Stop the TTS context cycler so it does not keep a timer alive (and
     -- touch a widget that is being torn down).
     self._tts_info_active = false
@@ -3241,7 +2852,8 @@ function AudiobookPlayer:hide()
     self:flushSpeed()
     self:_closeSpeedDial()
     UIManager:close(self)
-    UIManager:setDirty("all", "full")
+    -- No player left nothing on screen to clear: no flash.
+    if not self._none then UIManager:setDirty("all", "full") end
 end
 
 function AudiobookPlayer:isVisible()
@@ -3354,6 +2966,14 @@ function AudiobookPlayer:handleEvent(event)
                 return true
             end
             if ges and ges.pos then
+                -- No player: every touch is the page's.
+                if self._none then return self:_dispatchGestureBelow(event) end
+                -- The bottom player takes what lands on it (and the rest of a
+                -- touch that began on it); the rest goes below.
+                if self:isExpanded() then
+                    if self._tall_bar:onGesture(ges) then return true end
+                    return self:_dispatchGestureBelow(event)
+                end
                 if self._tiny then
                     -- A tap on Return to narration hides it at once; a quick
                     -- second tap there must not fall through as a page turn.
@@ -3369,8 +2989,18 @@ function AudiobookPlayer:handleEvent(event)
                     end
                     local hit = self:_cornerHit(ges.pos.x)
                     if not hit then
-                        -- The gap between the pill and the circle.
+                        -- A gap between the bubble, the pill and the circle.
                         return self:_dispatchGestureBelow(event)
+                    end
+                    if hit == "open" then
+                        -- The up-chevron button: a tap or hold opens the bottom player.
+                        if ges.ges == "hold" then
+                            self._hold_on_bar = true
+                            self:expand()
+                        elseif ges.ges == "tap" or ges.ges == "double_tap" then
+                            self:expand()
+                        end
+                        return true
                     end
                     if hit == "return" then
                         if ges.ges == "hold" then
@@ -3378,7 +3008,7 @@ function AudiobookPlayer:handleEvent(event)
                         elseif ges.ges == "tap" or ges.ges == "double_tap" then
                             local d = self.dimen
                             -- Its whole old target, with the pill's end padding.
-                            local area = { x = d.x, y = d.y, h = d.h,
+                            local area = { x = d.x + self:_cornerLayout().pill_x, y = d.y, h = d.h,
                                 w = (self._corner_pad or 0) + self:_cornerReturnWidth() }
                             self:onRefocus()
                             -- Guard only when the return actually hid the control.
@@ -3398,6 +3028,7 @@ function AudiobookPlayer:handleEvent(event)
                     if hit == "back" or hit == "forward" then
                         if ges.ges == "hold" then
                             self._hold_on_bar = true
+                            if hit == "back" then self:onChapterList() else self:onSleepTimer() end
                         elseif not self._loading_text and (ges.ges == "tap" or ges.ges == "double_tap") then
                             if hit == "back" then
                                 self:onSkipBack(self:_cornerSkipSeconds("back"))
@@ -3407,7 +3038,7 @@ function AudiobookPlayer:handleEvent(event)
                         end
                     elseif ges.ges == "hold" then
                         self._hold_on_bar = true
-                        self:_setTiny(false)
+                        self:expand()
                     elseif ges.ges == "tap" or ges.ges == "double_tap" then
                         self:onPlayPause()
                     end
@@ -3446,6 +3077,12 @@ function AudiobookPlayer:handleEvent(event)
                             self._mini_chapters.callback()
                         end
                         return true
+                    end
+                    for _, button in ipairs{ self._mini_back, self._mini_forward } do
+                        if self:_isTapOnMiniButton(ges.pos, button) then
+                            if not self._loading_text then button.callback() end
+                            return true
+                        end
                     end
                     -- Tap on close button?
                     if self:_isTapOnMiniButton(ges.pos, self._mini_close) then
@@ -3516,18 +3153,13 @@ function AudiobookPlayer:handleEvent(event)
                         end
                         return true
                     end
-                    -- While browsing away from the narration page, a tap on
-                    -- the unused mini-bar area means "return to read-aloud"
-                    -- (same as ○), not "expand full player".
-                    if self._return_hint_active and self.on_refocus then
-                        logger.warn("ABP: return-hint bar tap -> refocus")
-                        self:onRefocus()
-                        return true
-                    end
-                    -- TTS has no full-screen player: a tap on empty bar space
-                    -- does nothing.  Audiobook / music expand to the player.
                     if not self.tts_mode then
-                        self:_restore()
+                        local title_tapped = self:_isTapOnWidget(ges.pos, self._mini_title)
+                        if title_tapped and self._return_hint_active then
+                            self:onRefocus()
+                        elseif title_tapped or self:_isTapOnWidget(ges.pos, self._mini_time) then
+                            self:_restore()
+                        end
                     end
                     return true
                 end
@@ -3547,162 +3179,6 @@ function AudiobookPlayer:handleEvent(event)
         end
         -- Non-gesture events pass through
         return false
-    end
-
-    local arg1 = event.args and event.args[1]
-    if event.handler == "onGesture" or (type(arg1) == "table" and arg1.ges) then
-        local ges = type(arg1) == "table" and arg1 or nil
-        if ges and self.plugin and self.plugin.session_recorder then
-            self.plugin.session_recorder:recordGesture(ges, "audiobookplayer")
-        end
-        if not ges then return false end
-
-        -- DEBUG: log every gesture we receive
-        logger.warn("ABP gesture:", ges.ges,
-            "pos=", ges.pos and (tostring(ges.pos.x) .. "," .. tostring(ges.pos.y)) or "nil",
-            "minimized=", self._minimized,
-            "dragging=", self._scrubber_dragging)
-
-        -- Let hold pass through unconditionally.
-        -- Swipe is treated as a release when we're in the middle of a drag.
-        if ges.ges == "hold" then
-            return false
-        end
-        if ges.ges == "swipe" and self._scrubber_dragging then
-            -- Gesture detector sometimes emits swipe instead of pan_release.
-            -- Treat it as a release and perform the seek.
-            logger.warn("ABP swipe while dragging -> seek")
-            self._scrubber_dragging = false
-            if self._scrubber_drag_pct and self.on_seek then
-                self:onSeek(self._scrubber_drag_pct)
-                self._scrubber_drag_pct = nil
-            end
-            return true
-        end
-
-        -- Pan / hold_pan on progress bar: visual drag preview
-        -- NOTE: hold_pan is what KOReader emits for press-and-drag on e-ink.
-        -- pan is what KOReader emits for quick drags (move > PAN_THRESHOLD while down).
-        if (ges.ges == "pan" or ges.ges == "hold_pan") and ges.pos then
-            if self.progress_bar and self.progress_bar.dimen then
-                local bar_y = self.progress_bar.dimen.y
-                local bar_h = self.progress_bar.dimen.h
-                local in_zone = ges.pos.y >= bar_y - self._scrubber_touch_height / 2
-                    and ges.pos.y <= bar_y + bar_h + self._scrubber_touch_height / 2
-                logger.warn("ABP pan/hold_pan bar_y=", bar_y, "bar_h=", bar_h,
-                    "touch_h=", self._scrubber_touch_height,
-                    "in_zone=", in_zone, "dragging=", self._scrubber_dragging)
-                if in_zone and self:_updateScrubberPreview(ges.pos.x) then
-                    self._scrubber_dragging = true
-                    return true
-                end
-            else
-                logger.warn("ABP pan/hold_pan NO progress_bar.dimen")
-            end
-        end
-
-        -- Pan release / hold release on progress bar: perform seek
-        if (ges.ges == "pan_release" or ges.ges == "hold_release")
-            and self._scrubber_dragging then
-            self._scrubber_dragging = false
-            if self._scrubber_drag_pct and self.on_seek then
-                self:onSeek(self._scrubber_drag_pct)
-                self._scrubber_drag_pct = nil
-            end
-            return true
-        end
-
-        -- Tap handling
-        -- Two quick presses of a sync button arrive as one double_tap.
-        if ges.ges == "double_tap" and ges.pos then
-            for _i, b in ipairs{ self.sync_minus_button, self.sync_plus_button } do
-                if self:_isTapOnWidget(ges.pos, b) then
-                    b.callback()
-                    b.callback()
-                    return true
-                end
-            end
-        end
-
-        if ges.ges == "tap" and ges.pos then
-            -- If we were dragging and got a tap instead of pan_release, complete the seek
-            -- only if the tap is on or near the progress bar.  Otherwise cancel the drag.
-            if self._scrubber_dragging then
-                local on_bar = false
-                if self.progress_bar and self.progress_bar.dimen then
-                    local bar_y = self.progress_bar.dimen.y
-                    local bar_h = self.progress_bar.dimen.h
-                    on_bar = ges.pos.y >= bar_y - self._scrubber_touch_height
-                        and ges.pos.y <= bar_y + bar_h + self._scrubber_touch_height
-                end
-                if on_bar then
-                    self._scrubber_dragging = false
-                    local pct = self:_xToPercentage(ges.pos.x, true)
-                    if pct and self.on_seek then
-                        self:onSeek(pct)
-                        self._scrubber_drag_pct = nil
-                    end
-                    return true
-                else
-                    -- Cancel the stale drag
-                    self._scrubber_dragging = false
-                    self._scrubber_drag_pct = nil
-                end
-            end
-
-            -- Check if tap is inside any button
-            local buttons = {
-                self.play_pause_button, self.skip_back_button, self.skip_forward_button,
-                self.prev_chapter_button, self.next_chapter_button,
-                self.speed_button, self.close_button, self.minimize_button,
-                self.chapter_list_button, self.sleep_timer_button,
-                self.vol_minus_button, self.vol_plus_button,
-                self.settings_button,
-            }
-            if self.sync_minus_button then
-                table.insert(buttons, self.sync_minus_button)
-                table.insert(buttons, self.sync_plus_button)
-            end
-            if self.show_shuffle and self.shuffle_button then
-                table.insert(buttons, self.shuffle_button)
-            end
-            if self.show_loop and self.loop_button then
-                table.insert(buttons, self.loop_button)
-            end
-            for _, btn in ipairs(buttons) do
-                if self:_isTapOnWidget(ges.pos, btn) then
-                    return InputContainer.handleEvent(self, event)
-                end
-            end
-
-            -- Check time widget tap (toggle book/chapter time display)
-            if self.time_widget and self.time_widget.dimen then
-                if self:_isTapOnWidget(ges.pos, self.time_widget) then
-                    self._time_display_mode = (self._time_display_mode == "book")
-                        and "chapter" or "book"
-                    -- Force a time refresh on next poller tick by clearing cached string
-                    self.current_time_str = nil
-                    return true
-                end
-            end
-
-            -- Check progress bar area (tap to seek)
-            if self.progress_bar and self.progress_bar.dimen then
-                local bar_y = self.progress_bar.dimen.y
-                local bar_h = self.progress_bar.dimen.h
-                if ges.pos.y >= bar_y - self._scrubber_touch_height / 2
-                    and ges.pos.y <= bar_y + bar_h + self._scrubber_touch_height / 2 then
-                    local pct = self:_xToPercentage(ges.pos.x)
-                    if pct then
-                        self:onSeek(pct)
-                        return true
-                    end
-                end
-            end
-
-            -- Tap outside any control: do nothing (only X closes)
-            return true
-        end
     end
 
     return InputContainer.handleEvent(self, event)
@@ -3745,64 +3221,23 @@ function AudiobookPlayer:_dispatchGestureBelow(event)
 end
 
 function AudiobookPlayer:_isTapOnWidget(pos, widget)
-    if not widget or not widget.dimen then return false end
-    local d = widget.dimen
+    local d = widget and (widget._tap_dimen or widget.dimen)
+    if not d or d.w <= 0 or d.h <= 0 then return false end
     return pos.x >= d.x and pos.x <= d.x + d.w
         and pos.y >= d.y and pos.y <= d.y + d.h
 end
 
 function AudiobookPlayer:_doRebuild(new_w, new_h)
-    -- Preserve state across the rebuild
-    local was_minimized = self._minimized
-    local was_playing = self.is_playing
-    local title = self.title
-    local chapter = self.chapter_title
-    local output = self.output_name
-    local progress = self.progress
-    local time_str = self.current_time_str
-    local speed = self.playback_speed
-    local cover_path = self.cover_image_path
-    -- Re-derive dimensions from the (potentially rotated) screen
+    -- The player's state lives in fields setupUI does not touch (title,
+    -- times, progress, speed, sleep, volume, the loading line, the form).
     self.width = new_w
     self.height = new_h
     self._rotation_mode = Screen:getRotationMode()
     -- Its rectangle belongs to the old geometry; reopen on the next nudge.
     self:_closeSyncOverlay()
-    -- Rebuild the UI tree with new dimensions
+    if self._tall_bar then self._tall_bar:cancelHold(true) end
     self:setupUI()
-    -- Restore state into the fresh widgets
-    self.is_playing = was_playing
-    self.title = title
-    self.chapter_title = chapter
-    self.output_name = output
-    self.progress = progress
-    self.current_time_str = time_str
-    self.playback_speed = speed
-    self.cover_image_path = cover_path
-    self.play_pause_button:setText(was_playing and "⏸" or "▶", self.play_pause_button.width)
-    if chapter and chapter ~= "" then self.chapter_widget:setText(chapter) end
-    if output and output ~= "" then self.output_widget = self:_buildOutputWidget(output) end
-    self.time_widget:setText(time_str or "0:00 / 0:00")
-    self.progress_bar:setPercentage((progress or 0) / 100)
-    self.speed_button:setText(self:_speedText(), self.speed_button.width)
-    if self.sleep_timer_button then
-        self.sleep_timer_button:setText(
-            self:_formatSleepTimerText(self._sleep_timer_remaining, self._sleep_timer_active),
-            self.sleep_timer_button.width)
-    end
-    self:_updateMiniWidgets()
-    -- Position at the correct coordinates for the new dimensions
     self.visible = true
-    if was_minimized then
-        self:_applyMinimizedGeometry()
-    else
-        self._minimized = false
-        self.alpha = nil
-        self.covers_fullscreen = true
-        self.covers_footer = true
-        self.dimen.h = self.height
-        self.dimen.y = 0
-    end
 end
 
 -- Handle rotation mode change.  On Kobo the framebuffer size is fixed
@@ -3838,13 +3273,24 @@ function AudiobookPlayer:onSetDimensions(size, rotation_mode)
     self:_doRebuild(new_w, new_h)
     -- Re-show at the correct position — this registers the new x,y with
     -- UIManager so paintTo receives the right coordinates.
-    UIManager:show(self, "ui")
-    UIManager:setDirty(self, "ui")
+    if self._none then
+        UIManager:show(self)
+    else
+        UIManager:show(self, "ui")
+        UIManager:setDirty(self, "ui")
+    end
+    -- The close above stopped the shared loading bar (onCloseWidget); a
+    -- loading line still shown puts it back at the same value (R72).
+    if self._loading_text ~= nil then
+        self:_syncLoadingBar(self._loading_text, self._loading_current, self._loading_total)
+    end
     return true
 end
 
 function AudiobookPlayer:onCloseWidget()
     self:_dropReturnSwallow()
+    -- The loading bar leaves with the loading line it follows.
+    if self._loading_text ~= nil then self:_syncLoadingBar(nil) end
     -- The indicator goes with the player: its box is repainted from the
     -- windows left below, without a flash of its own (the player's close
     -- owns the screen's refresh). A volume still waiting to apply still applies.
@@ -3983,14 +3429,16 @@ function AudiobookPlayer:_isOverlayActive()
     return false
 end
 
---- Paint the corner player at (x, y): the pill with its segments and
+--- Paint the minified player at (x, y): the pill with its segments and
 --- dividers, then the play/pause circle.
 function AudiobookPlayer:_paintCorner(bb, x, y)
     local layout = self:_cornerLayout()
+    -- The open button (R79), drawn like the play/pause circle (R85).
+    if layout.open_w > 0 and self._corner_open then self._corner_open:paintTo(bb, x, y) end
     if layout.pill_w > 0 then
         if self._corner_pill then
             self._corner_pill.width = layout.pill_w
-            self._corner_pill:paintTo(bb, x, y)
+            self._corner_pill:paintTo(bb, x + layout.pill_x, y)
         end
         for i, seg in ipairs(layout.segs) do
             if seg.id == "return" then
@@ -4015,12 +3463,14 @@ end
 function AudiobookPlayer:paintTo(bb, x, y)
     if not self.visible or self.suppressed then return end
     local x0, y0 = x or 0, y or 0
-    if self._minimized then
-        -- Draw only the mini player bar at bottom (optionally above status bar).
+    if self._minimized and not self._none then
+        -- Draw only the docked controls at the bottom (optionally above status bar).
         -- UIManager's window.y for this widget is always 0 (set when first shown),
         -- so we must add the bottom offset ourselves.
         x, y = x0 + self.dimen.x, y0 + self.dimen.y
-        if not self._tiny then
+        if self:isExpanded() then
+            self._tall_bar:paintTo(bb, x, y)
+        elseif not self._tiny then
             self._mini_bar:paintTo(bb, x, y)
         elseif self.alpha and self.alpha < 1 then
             -- Copy just the hit box so the rounded corners retain the actual page pixels.
@@ -4034,8 +3484,6 @@ function AudiobookPlayer:paintTo(bb, x, y)
         else
             self:_paintCorner(bb, x, y)
         end
-    elseif self[1] and self[1].paintTo then
-        self[1]:paintTo(bb, x0, y0)
     end
     -- The volume indicator, opaque over everything the player drew.
     local rect = self._volume_hud_rect

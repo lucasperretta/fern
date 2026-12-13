@@ -20,6 +20,8 @@ if not theme_ok then
     require("logger").warn("Kobo menu panel: Theme & colors unavailable:", ThemeMenu)
     ThemeMenu = nil
 end
+-- About Fern (last in Settings), loaded by the panel; absent without KoboAbout.lua.
+local About = Kobo.about
 
 local function modified(path)
     local stamp = path and lfs.attributes(path, "modification")
@@ -76,6 +78,22 @@ local function bookInfo(path)
     return info
 end
 
+-- The book's info when its cover is already decoded here, else nil (no
+-- database read, no decode).
+local function cachedBookInfo(path)
+    if not path then return nil end
+    for _, entry in ipairs(covers) do
+        if entry.path == path then
+            if entry.stamp == coverStamp(path) then return entry.info end
+            return nil
+        end
+    end
+end
+
+-- Shared with the book-opening card (2-book-opening-hourglass.lua), so a
+-- cover is decoded once and freed in one place.
+package.loaded.kobo_book_info = { get = bookInfo, cached = cachedBookInfo }
+
 -- Whether a book has media overlays. The plugin's check unzips the EPUB, so
 -- its answer is kept per file (and modification time).
 local overlays = {}
@@ -114,6 +132,8 @@ local function narration(ui)
     if not (plugin and plugin._init_ok and plugin._hasMediaOverlays) then return end
     if not hasOverlays(plugin, ui.document and ui.document.file) then return end
     local function state()
+        local job = plugin._overlay_job
+        if job and not job.prepare_only then return "loading", job end
         local ms = plugin.media_sync
         return ms and ms.state
     end
@@ -124,10 +144,14 @@ local function narration(ui)
     local card = setmetatable({
         label = _("Original narration"), title = props.display_title or props.title, cover = cover,
     }, { __index = function(_card, key)
-        local current = state()
-        if key == "glyph" then
+        local current, job = state()
+        if key == "action" then
+            return job or current
+        elseif key == "glyph" then
+            if job then return "x" end
             return current == "playing" and "pause" or "play"
         elseif key == "detail" then
+            if job then return _("Cancel loading") end
             local detail = current == "playing" and _("Playing") or current == "paused" and _("Paused")
                 or current == "loading" and _("Loading") or _("Ready")
             local ms = plugin.media_sync
@@ -140,15 +164,25 @@ local function narration(ui)
     end })
     return {
         kobo_card = card,
+        kobo_narration = true,
         keep_menu_open = true,
         callback = function(menu)
-            menu:closeMenu()
-            local current = state()
+            local current, job = state()
             if current == "playing" or current == "paused" then
+                -- R18 U9: Pause and Resume leave the panel where it is; the
+                -- card's glyph and "Playing"/"Paused" are the answer.
                 plugin:onMediaPlayPause()
+                menu:refreshNarrationCard()
+            elseif job then
+                plugin.media_sync:stop()
+                menu:refreshNarrationCard()
             elseif current ~= "loading" then
-                -- The plugin's own start path asks for headphones when needed.
-                plugin:startMediaPlayback()
+                plugin:startMediaPlayback{
+                    underneath = menu.show_parent,
+                    on_state_changed = function()
+                        menu:refreshNarrationCard()
+                    end,
+                }
             end
         end,
     }
@@ -273,8 +307,23 @@ local function tones()
     local p = kit.palette()
     local theme = package.loaded.kobo_theme
     local r = theme and theme.resolved and theme.resolved()
-    if not r then return p, p.mark, p.rail_active, p.ink end
-    return p, token(r.accent), token(r.tint), token(r.rail_glyph)
+    if not r then return p, p.mark, p.rail_active, p.ink, p.mark end
+    -- The primary fill, by the theme's one rule (shared with the Playback speed sheet
+    -- and the picker): the accent mixed toward ink in 5 % steps until white
+    -- text on it reaches 5:1, by day and as painted at night with kept hues.
+    -- Without that helper, the same day-only loop as before.
+    local primary
+    if theme.primaryFill then
+        primary = theme.primaryFill(r.accent)
+    else
+        local step = 0
+        primary = r.accent
+        while step < 20 and theme.contrast(theme.WHITE, primary) < 5 do
+            step = step + 1
+            primary = theme.mix(r.accent, theme.INK, step * 0.05)
+        end
+    end
+    return p, token(r.accent), token(r.tint), token(r.rail_glyph), token(theme.rounded(primary))
 end
 
 -- An ink glyph in white, for the filled button.
@@ -297,6 +346,8 @@ end
 local SpeedRow = Row:extend{}
 
 function SpeedRow:layoutStepper(right, ink)
+    -- A stepper beside the Speed row keeps its − value + in the same columns.
+    if self.item.kobo_chevron_column then return Row.layoutStepper(self, right - u(14) - u(8), ink) end
     if not self.item.kobo_chevron then return Row.layoutStepper(self, right, ink) end
     local size = u(14)
     local chevron = right - size
@@ -388,8 +439,7 @@ function Block:speedSync()
     return true
 end
 
--- A small accent caption above a group, and a muted paragraph (optionally
--- after a small glyph): the gallery's .label, .note and .hint.
+-- A small accent caption above a group: the gallery's .label.
 local Label = Block:extend{}
 
 function Label:init()
@@ -398,21 +448,10 @@ function Label:init()
         max_width = self.width }, 0, u(13))
 end
 
-local Note = Block:extend{}
-
-function Note:init()
-    local p = kit.palette()
-    local left = self.glyph and u(15) + u(6) or 0
-    local text = TextBoxWidget:new{ text = self.text, face = face(u(14)), width = self.width - left,
-        fgcolor = p.muted, bgcolor = p.paper, line_height = 0.2 }
-    self:setup(text:getSize().h + 2 * u(9))
-    if self.glyph then self:add(icon(self.glyph, u(15), "green"), 0, u(9) + u(2)) end
-    self:add(text, left, u(9))
-end
-
 -- The speed in large type between round − and + buttons. A tap steps 0.05, a
 -- hold 0.1. Under the value: the time left at this speed, or what a change
--- does while narration is stopped.
+-- does while narration is stopped. Under a button only "min" / "max" at an
+-- end stop (the space is kept, so nothing moves).
 local Readout = Block:extend{ enabled = true }
 
 function Readout:init()
@@ -455,13 +494,19 @@ function Readout:build()
     local top = self.pad + floor((self.content_h - block_h) / 2)
     self:add(value, floor((self.width - size.w) / 2), top)
     if note then self:add(note, floor((self.width - note:getSize().w) / 2), top + size.h) end
-    for _, zone in ipairs(self.zones) do
+    for _i, zone in ipairs(self.zones) do
         if zone.sign < 0 then zone.off = speed <= low + SAME_SPEED else zone.off = speed >= high - SAME_SPEED end
         local glyph = u(26)
         self:add(icon(zone.glyph, glyph, zone.off and "off" or "ink"), zone.x + floor((zone.w - glyph) / 2),
             zone.y + floor((zone.h - glyph) / 2))
-        local caption = TextWidget:new{ text = "0.05", face = face(u(11)), fgcolor = zone.off and p.disabled or p.muted }
-        self:add(caption, zone.x + floor((zone.w - caption:getSize().w) / 2), zone.y + zone.h + u(3))
+        -- Only at an end stop: the disabled button says why ("min" / "max")
+        -- in the same place, size and muted tone as on the Playback speed sheet. The
+        -- faded button and outline still show it is off.
+        local stop = zone.off and (zone.sign < 0 and _("min") or _("max"))
+        if stop then
+            local caption = TextWidget:new{ text = stop, face = face(u(11)), fgcolor = p.muted }
+            self:add(caption, zone.x + floor((zone.w - caption:getSize().w) / 2), zone.y + zone.h + u(3))
+        end
     end
 end
 
@@ -511,9 +556,9 @@ function Scale:init()
     self.low, self.high = self.model.limits()
     self.steps = floor((self.high - self.low) / SPEED_STEP + 0.5)
     local labels, tallest = {}, 0
-    for i = 0, self.steps, 5 do
+    for i = 0, self.steps, 10 do
         local widget = TextWidget:new{ text = speedText(self.low + i * SPEED_STEP),
-            face = face(i % 10 == 0 and u(10) or u(8.5)), fgcolor = p.muted }
+            face = face(u(10)), fgcolor = p.muted }
         local size = widget:getSize()
         local x = self.x0 + floor(i / self.steps * self.track_w + 0.5) - floor(size.w / 2)
         labels[#labels + 1] = { widget = widget, x = max(0, min(self.width - size.w, x)), h = size.h }
@@ -589,29 +634,6 @@ function Scale:onTapSelect(_, ges)
     return true
 end
 
--- "Quick speeds" and how many of the most there are.
-local QuickHead = Block:extend{}
-
-function QuickHead:init()
-    self:setup(u(30))
-    self:build()
-end
-
-function QuickHead:state()
-    return tostring(#self.model.quick())
-end
-
-function QuickHead:build()
-    local p = kit.palette()
-    self.signature = self:state()
-    local _least, most = self.model.counts()
-    self:add(TextWidget:new{ text = _("Quick speeds"), face = face(u(12)), bold = true, fgcolor = p.green,
-        max_width = floor(self.width * 0.6) }, 0, u(13))
-    local count = TextWidget:new{ text = T(_("%1 of %2"), #self.model.quick(), most), face = face(u(12)),
-        fgcolor = p.muted }
-    self:add(count, self.width - count:getSize().w, u(13))
-end
-
 -- The quick speeds as chips (a tap sets the speed) and Edit / Done. While
 -- editing, a tap removes the chip, down to the least the plugin keeps.
 local Chips = Block:extend{ enabled = true }
@@ -638,19 +660,21 @@ function Chips:build()
     local toggle_w = max(u(44), toggle:getSize().w + 2 * u(6))
     local count = max(1, #quick)
     local chip_w = floor((self.width - toggle_w - count * gap) / count)
-    -- The longest label decides the type size for all chips.
-    local px, widgets = u(15.5), nil
-    repeat
+    -- The longest label decides the type size for all chips, in the speed
+    -- dial's steps (down to 9 units, as at baseline, for large text), clear of
+    -- the pill's rounded ends by 5 units each side.
+    local widgets
+    for _, size in ipairs({ 15.5, 14, 12.5, 11, 10, 9 }) do
         for _, widget in ipairs(widgets or {}) do widget:free() end
         widgets = {}
         local widest = 0
         for i, value in ipairs(quick) do
-            widgets[i] = TextWidget:new{ text = speedText(value), face = face(px), bold = MEDIUM,
+            widgets[i] = TextWidget:new{ text = speedText(value), face = face(u(size)), bold = MEDIUM,
                 fgcolor = math.abs(value - speed) < SAME_SPEED and dark or p.ink }
             widest = max(widest, widgets[i]:getSize().w)
         end
-        px = px - 1
-    until widest <= chip_w - u(6) or px < u(9)
+        if widest <= chip_w - 2 * u(5) then break end
+    end
     self.zones = {}
     for i, value in ipairs(quick) do
         local x = (i - 1) * (chip_w + gap)
@@ -727,13 +751,18 @@ function Chips:onTapSelect(_, ges)
     return true
 end
 
--- Save the current speed as a quick speed; while editing, Reset to defaults
--- and Add. A button that would do nothing says why and is drawn disabled.
+-- "Quick speeds", and on the same line, at its right, the list's actions as
+-- text buttons in the Edit's accent: "+ Add 1.15×"; while editing, "↻ Reset
+-- to defaults" and "+ Add 1.15×". At a speed already in the list, Add is
+-- not drawn: its chip is selected and says it (R17). A full list still says
+-- why Add is off. No band of its own under the chips, so nothing is left
+-- empty and the rows below never move (U5). One line, 44 units tall: the
+-- buttons' touch height.
 local Actions = Block:extend{ enabled = true }
 
 function Actions:init()
-    self.top, self.button_h = u(13), u(45)
-    self:setup(self.top + self.button_h + u(8))
+    self.button_h = u(44)
+    self:setup(self.button_h)
     self:build()
 end
 
@@ -741,16 +770,14 @@ function Actions:buttons()
     local speed, quick = self.model.speed(), self.model.quick()
     local _least, most = self.model.counts()
     local known, full = self.model.isQuick(speed), #quick >= most
+    -- One wording in both modes, as on the Playback speed sheet.
+    local add = full and _("Quick speeds are full") or T(_("Add %1"), speedText(speed))
     if not self.model.editing() then
-        return { { id = "save", glyph = "plus", off = known or full,
-            text = known and _("Already a quick speed") or full and _("Quick speeds are full")
-                or T(_("Save %1 as a quick speed"), speedText(speed)) } }
+        return { { id = "save", glyph = "plus", off = known or full, hidden = known, text = add } }
     end
     return {
         { id = "reset", glyph = "refresh", off = self.model.isDefault(), text = _("Reset to defaults") },
-        { id = "save", glyph = "plus", primary = true, off = known or full,
-            text = known and _("Already a quick speed") or full and T(_("List is full (%1)"), most)
-                or T(_("Add %1"), speedText(speed)) },
+        { id = "save", glyph = "plus", primary = true, off = known or full, hidden = known, text = add },
     }
 end
 
@@ -758,6 +785,7 @@ function Actions:state()
     local parts = {}
     for _, button in ipairs(self:buttons()) do
         parts[#parts + 1] = button.id .. "\1" .. button.text .. "\1" .. tostring(button.off)
+            .. "\1" .. tostring(button.hidden)
     end
     return table.concat(parts, "\0")
 end
@@ -765,43 +793,55 @@ end
 function Actions:build()
     local p = kit.palette()
     self.signature = self:state()
+    local h = self.button_h
+    local label = TextWidget:new{ text = _("Quick speeds"), face = face(u(12)), bold = true, fgcolor = p.green,
+        max_width = floor(self.width * 0.30) }
     local buttons = self:buttons()
-    local gap = u(9)
-    local w = floor((self.width - (#buttons - 1) * gap) / #buttons)
-    local glyph = u(16)
+    local shown = 0
+    for _, button in ipairs(buttons) do if not button.hidden then shown = shown + 1 end end
+    local glyph, gap, pad = u(14), u(6), u(8)
+    local ls = label:getSize()
+    self:add(label, 0, floor((h - ls.h) / 2))
+    local room = self.width - ls.w - shown * gap
+    local x = self.width
     self.zones = {}
-    for i, button in ipairs(buttons) do
-        button.x, button.y, button.w, button.h = (i - 1) * (w + gap), self.top, w, self.button_h
-        self.zones[i] = button
-        local filled = button.primary and not button.off
-        local text = TextWidget:new{ text = button.text, face = face(u(15)),
-            fgcolor = button.off and p.disabled or filled and kit.color(0xFF, 0xFF, 0xFF) or p.ink,
-            max_width = w - glyph - u(6) - 2 * u(8) }
-        local size = text:getSize()
-        local left = button.x + floor((w - glyph - u(6) - size.w) / 2)
-        local mark = filled and whiteIcon(button.glyph, glyph) or icon(button.glyph, glyph, button.off and "off" or "ink")
-        self:add(mark, left, button.y + floor((button.h - glyph) / 2))
-        self:add(text, left + glyph + u(6), button.y + floor((button.h - size.h) / 2))
+    for i = #buttons, 1, -1 do
+        local button = buttons[i]
+        if button.hidden then
+            -- Off and out of reach: a tap there does nothing.
+            button.x, button.y, button.w, button.h = x, 0, 0, h
+        else
+            local text = TextWidget:new{ text = button.text, face = face(u(14)), bold = MEDIUM,
+                fgcolor = button.off and p.disabled or p.green,
+                max_width = math.max(1, floor(room / shown) - glyph - u(4) - 2 * pad) }
+            local size = text:getSize()
+            local w = size.w + glyph + u(4) + 2 * pad
+            x = x - w
+            button.x, button.y, button.w, button.h = x, 0, w, h
+            self:add(icon(button.glyph, glyph, button.off and "off" or "green"), x + pad, floor((h - glyph) / 2))
+            self:add(text, x + pad + glyph + u(4), floor((h - size.h) / 2))
+            x = x - gap
+        end
+        table.insert(self.zones, 1, button)
     end
 end
 
 function Actions:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
-    local p, accent = tones()
-    local r, line = u(6), max(1, u(1))
+    local palette = kit.palette()
+    local theme = package.loaded.kobo_theme
+    local white = token(theme.WHITE)
     for _, button in ipairs(self.zones) do
-        local bx, by = x + button.x, y + button.y
-        if button.primary and not button.off then
-            fillRound(bb, bx, by, button.w, button.h, accent, r)
-        else
-            fillRound(bb, bx, by, button.w, button.h, kit.color(0xFF, 0xFF, 0xFF), r)
-            outline(bb, bx, by, button.w, button.h, line, button.off and p.row_line or kit.color(0x77, 0x76, 0x6C), r)
+        if not button.hidden then
+            local left, top, height = x + button.x, y + u(4), button.h - u(8)
+            fillRound(bb, left, top, button.w, height, white, u(4))
+            outline(bb, left, top, button.w, height, math.max(1, u(1)), palette.head_line, u(4))
         end
     end
     self:paintParts(bb, x, y)
     self._painted = true
     for _, button in ipairs(self.zones) do
-        if Press.isDown(self.panel, button) then insetTint(bb, x + button.x, y + button.y, button.w, button.h, r) end
+        if Press.isDown(self.panel, button) then insetTint(bb, x + button.x, y + u(4), button.w, button.h - u(8), u(4)) end
     end
 end
 
@@ -841,14 +881,13 @@ end
 
 -- "Show on the corner player": the plugin's own setting, changed through the
 -- plugin's one handler for it (its General settings switch calls the same),
--- which also lays a corner player on screen out again. A plugin without that
+-- which also lays a minified player on screen out again. A plugin without that
 -- handler gets the same two steps from here.
 local function cornerSwitch(ui, prefs)
     local plugin = ui.audiobook
     local item
     item = {
         text = _("Show on the corner player"), kobo_icon = false,
-        kobo_caption = _("Off keeps the corner to skip and play"),
         checked_func = function() return prefs.cornerShown(plugin) and true or false end,
         callback = function(panel)
             local shown = not prefs.cornerShown(plugin)
@@ -907,15 +946,34 @@ local function speedPage(ui, prefs)
     function model.save(panel)
         if prefs.add(plugin, currentSpeed(ui)) then repaintSpeed(panel) end
     end
+    -- Remove and Reset act at once, then offer the shared Undo (R18 U1),
+    -- which puts the saved list back and repaints the same rows.
+    local function offerUndo(panel, text, before)
+        local Undo = package.loaded.kobo_undo
+        if not (Undo and Undo.show and prefs.restore) then return end
+        Undo.show{
+            text = text,
+            undo = function()
+                if prefs.restore(plugin, before) then repaintSpeed(panel) end
+            end,
+        }
+    end
     function model.remove(panel, value)
-        if prefs.remove(plugin, value) then repaintSpeed(panel) end
+        local before = prefs.list(plugin)
+        if prefs.remove(plugin, value) then
+            repaintSpeed(panel)
+            offerUndo(panel, _("Speed removed"), before)
+        end
     end
     function model.reset(panel)
         if model.isDefault() then return end
+        local before = prefs.list(plugin)
         prefs.reset(plugin)
         repaintSpeed(panel)
+        offerUndo(panel, _("Speeds reset"), before)
     end
-    -- Edit adds a row: the page is laid out again, as one panel update.
+    -- Edit changes the chips and the "Quick speeds" line's buttons: the page
+    -- is laid out again (same heights), as one panel update.
     function model.toggleEdit(panel)
         editing = not editing
         refill()
@@ -931,18 +989,17 @@ local function speedPage(ui, prefs)
             return class:new(spec)
         end }
     end
-    local dial = { block(Readout), block(Scale), block(QuickHead), block(Chips), block(Actions) }
-    local hint = block(Note, { glyph = "tap",
-        text = _("Tap a speed to remove it (at least two stay). Set a speed with the scale or − +, then Add. The list stays sorted.") })
+    -- No hints (R17): the × on each chip shows removal, and the player's
+    -- speed button answers its own tap and hold. "Speed button" stays as
+    -- the label that says what the switch shows.
+    local dial = { block(Readout), block(Scale), block(Actions), block(Chips) }
     local button = {
         block(Label, { text = _("Speed button") }),
-        block(Note, { text = _("On the player bar and the corner player: tap for the next quick speed, hold for the speed dial.") }),
         cornerSwitch(ui, prefs),
     }
     function refill()
         for i = #list, 1, -1 do list[i] = nil end
         for _, row in ipairs(dial) do list[#list + 1] = row end
-        if editing then list[#list + 1] = hint end
         for _, row in ipairs(button) do list[#list + 1] = row end
     end
     refill()
@@ -962,7 +1019,7 @@ local function speedRow(ui, get_panel)
         help_text_func = function()
             if ttsBar(ui) then return _("Start narration to use this control.") end
             if not speedTarget(ui) then return _("Playback speed needs the audiobook plugin.") end
-            return _("One speed for every book. While narration is stopped, a change is saved and used at the next start.")
+            return nil
         end,
         kobo_stepper = {
             value = function()
@@ -989,7 +1046,7 @@ local function speedRow(ui, get_panel)
         keep_menu_open = true,
     }
     if prefs then
-        item.kobo_caption = _("Tap for the speed dial and quick speeds")
+        -- No caption: the chevron says the name opens the page.
         item.kobo_chevron = true
         item.sub_item_table_func = function()
             if not speedTarget(ui) then return nil end
@@ -1024,7 +1081,7 @@ local function surroundingRow(ui, get_panel)
     local item
     item = {
         text = _("Surrounding text"), kobo_icon = "contrast", menu_item_id = "kobo_surrounding_text",
-        help_text = _("How visible the text around the narrated sentence is while listening. 100% keeps normal text, without dimming."),
+        kobo_chevron_column = speedPrefs(plugin) ~= nil,
         kobo_stepper = {
             value = function() return string.format("%d%%", FocusDim.visible(plugin)) end,
             step = function(direction)
@@ -1097,8 +1154,8 @@ local function pageButtonsRows(ui)
     local item
     item = {
         text = _("Page buttons control audio"), kobo_icon = "volume", menu_item_id = "kobo_page_buttons_audio",
-        kobo_caption = _("While the narration player is in front"),
-        help_text = _("While narration plays or is paused and its player is in front, the page buttons do what Button press and Button hold say. The volume-up button is the upper one (the right one in landscape), and volume moves in ten steps. Off, or without narration, the buttons turn pages as usual."),
+        kobo_caption = _("While the player is in front"),
+        help_text = _("The upper button (right in landscape) is volume up."),
         checked_func = on,
         callback = function() plugin:setSetting(key, not on()) end,
         keep_menu_open = true,
@@ -1109,14 +1166,15 @@ local function pageButtonsRows(ui)
     local PB = pageButtons(plugin)
     if not PB then return item end
     local press = selectRow(PB, plugin, "press", {
-        text = _("Button press"), kobo_icon = "tap", menu_item_id = "kobo_page_buttons_press",
-        help_text = _("What a short press of a page button does while the narration player is in front. Volume: the volume-up button turns it up, the other down. Sentence: narration moves to the next or previous sentence, in the direction the button turns pages."),
+        text = _("Button press"), kobo_icon = "page-button", menu_item_id = "kobo_page_buttons_press",
     }, on)
     local hold = selectRow(PB, plugin, "hold", {
-        text = _("Button hold"), kobo_icon = "timer", menu_item_id = "kobo_page_buttons_hold",
-        help_text = _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes after a short hold and keeps changing while you hold."),
+        text = _("Button hold"), kobo_icon = "page-button", menu_item_id = "kobo_page_buttons_hold",
     }, on)
-    return item, press, hold
+    local headphones = PB.selects.headphones and selectRow(PB, plugin, "headphones", {
+        text = _("Headphone buttons"), kobo_icon = "headphones", menu_item_id = "kobo_headphone_buttons",
+    })
+    return item, press, hold, headphones
 end
 
 local function audioRows(ui, get_panel)
@@ -1130,12 +1188,12 @@ local function audioRows(ui, get_panel)
             if bar then bar[method](bar) end
         end
     end
-    local buttons, button_press, button_hold = pageButtonsRows(ui)
+    local buttons, button_press, button_hold, headphones = pageButtonsRows(ui)
     local rows = {
         speedRow(ui, get_panel),
         surroundingRow(ui, get_panel) or false,
         {
-            text = _("Sleep timer"), kobo_icon = "clock", enabled_func = active, help_text = needs,
+            text = _("Sleep timer"), kobo_icon = "timer", enabled_func = active, help_text = needs,
             mandatory_func = function()
                 local plugin = ui.audiobook
                 local remaining = plugin and plugin.getSleepTimerRemaining and plugin:getSleepTimerRemaining() or 0
@@ -1144,17 +1202,45 @@ local function audioRows(ui, get_panel)
                 end
                 return _("Off")
             end,
-            callback = open("onSleepTimer"),
+            -- R18 U9: the picker opens over the panel and the row shows the
+            -- result when it closes (Set: the new time; Stop timer: "Off",
+            -- with the shared Undo). The chevron opens, as on every row.
+            callback = function(menu)
+                local plugin = ui.audiobook
+                if plugin and plugin._showSleepTimerDialog and plugin._stopSleepTimerWithUndo then
+                    plugin:_showSleepTimerDialog(menu)
+                else
+                    open("onSleepTimer")(menu)
+                end
+            end,
             keep_menu_open = true,
         },
         {
             text = _("Chapters"), kobo_icon = "pages", enabled_func = active, help_text = needs,
-            callback = open("onChapterList"),
+            -- R18 U9: the list opens over the panel; closing it without a
+            -- pick returns to this row, and a pick closes the panel too (the
+            -- page goes to the chapter).
+            callback = function(menu)
+                local plugin = ui.audiobook
+                local ms = plugin and plugin.media_sync
+                if ms and ms.showChapterList and player(ui) then
+                    local on_pick = function() menu:closeMenu() end
+                    local bar = player(ui)
+                    if bar._minimized == false and bar.onChapterList then
+                        bar:onChapterList{ on_pick = on_pick }
+                    else
+                        ms:showChapterList{ on_pick = on_pick }
+                    end
+                else
+                    open("onChapterList")(menu)
+                end
+            end,
             keep_menu_open = true,
         },
         buttons or false,
         button_press or false,
         button_hold or false,
+        headphones or false,
     }
     local list = {}
     for _i, row in ipairs(rows) do if row then list[#list + 1] = row end end
@@ -1228,8 +1314,8 @@ local function homeTabs(ui)
                 native("bookmark_browser", _("Browse annotations"), "mark"),
                 native("statistics", _("Reading statistics"), "stats"),
             }),
-            -- The gallery's ten rows and Theme & colors (after Screen), in order,
-            -- on one page. The native Document and Device menus open from the
+            -- The gallery's ten rows, Theme & colors (after Screen) and About
+            -- Fern (last), in order, on one page. The native Document and Device menus open from the
             -- matching rows.
             Kobo.tab("settings", _("Settings"), "setting", _("Settings"), {
                 group(_("Library"), "Settings › Library", "library"),
@@ -1245,6 +1331,7 @@ local function homeTabs(ui)
                 withExtras(_("Device"), "Settings › Device", "system", items,
                     { native("device", _("More device settings"), "setting") }),
                 group(_("Lookup & search"), "Settings › Lookup & search", "search"),
+                About and About.row() or nil,
             }),
             Kobo.tab("more", _("More"), "ellipsis", _("More options"), {
                 -- Gallery order and glyphs.
@@ -1255,20 +1342,29 @@ local function homeTabs(ui)
                 group(_("Power options"), "More › Power options", "power"),
             }),
         }
-        -- Eleven rows with Theme & colors: 7 design px more keep them on one page.
-        if ThemeMenu then tabs[2].kobo_stretch = 7 end
+        -- Ten gallery rows fit the panel. Eleven (Theme & colors or About Fern)
+        -- need 7 design px more; twelve (both) need 48 under the 117 px Home
+        -- status bar on the Libra Colour, so 52 keeps a few px to spare.
+        local extra = (ThemeMenu and 1 or 0) + (About and 1 or 0)
+        if extra > 0 then tabs[2].kobo_stretch = extra == 2 and 52 or 7 end
         return tabs
     end
 end
 
--- More › Settings in a book: the plan's rows with Theme & colors after Screen.
+-- More › Settings in a book: the plan's rows with Theme & colors after Screen,
+-- and About Fern last.
 local function settingsRow(native, group, items)
-    if not ThemeMenu or #items("More › Settings") == 0 then
+    if not (ThemeMenu or About) or #items("More › Settings") == 0 then
         return group(_("Settings"), "More › Settings", "setting")
     end
-    return Kobo.groupRow(_("Settings"), "setting", function()
-        return ThemeMenu.insert(items("More › Settings"), ThemeMenu.row(native), _("Screen"))
+    local row = Kobo.groupRow(_("Settings"), "setting", function()
+        local rows = items("More › Settings")
+        if ThemeMenu then rows = ThemeMenu.insert(rows, ThemeMenu.row(native), _("Screen")) end
+        if About then rows[#rows + 1] = About.row() end
+        return rows
     end)
+    row.kobo_destination = "More › Settings"
+    return row
 end
 
 -- Fixed-layout books (PDF, DjVu, comics) have no aligned narration: the
@@ -1277,12 +1373,31 @@ local function openAudioRow(ui)
     local plugin = ui.audiobook
     if not (plugin and plugin.openAudioFile) then return nil end
     return {
-        text = _("Open an audiobook file"), kobo_icon = "headphones",
+        text = _("Open an audiobook file"), kobo_icon = "file-audio",
         enabled_func = function() return (plugin._init_ok and plugin.media_sync ~= nil) or false end,
         keep_menu_open = true,
         callback = function(menu)
             menu:closeMenu()
             plugin:openAudioFile()
+        end,
+    }
+end
+
+-- Gallery QR7 (reading, approved): bookmark the page in one tap from the
+-- Book tab. Stock's own toggle (ReaderBookmark:onToggleBookmark, the
+-- dog-ear) runs; the panel stays and the row's ✓ shows the page's state (U9).
+local function bookmarkRow(ui)
+    local bookmark = ui.bookmark
+    if not (bookmark and bookmark.onToggleBookmark and bookmark.isPageBookmarked) then return nil end
+    return {
+        text = _("Bookmark this page"), kobo_icon = "mark",
+        checked_func = function() return bookmark:isPageBookmarked() and true or false end,
+        callback = function(menu)
+            local annotations = package.loaded.fern_reading_annotations
+            if annotations and annotations.togglePageBookmark then
+                return annotations.togglePageBookmark(bookmark, menu)
+            end
+            return bookmark:onToggleBookmark()
         end,
     }
 end
@@ -1305,6 +1420,7 @@ local function readerTabs(ui, get_panel)
                 narration(ui),
                 group(_("Chapters"), "Book › Chapters", "pages"),
                 group(_("Bookmarks & highlights"), "Book › Bookmarks & highlights", "mark"),
+                bookmarkRow(ui),
                 group(_("Find in book"), "Book › Find in book", "search"),
                 group(_("Go to page"), "Book › Go to page", "pages"),
                 group(_("Navigation tools"), "Book › Navigate", "skip"),

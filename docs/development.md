@@ -14,7 +14,7 @@ How to test, build and package Fern. No Kobo is needed for any of it.
 | `forks/` | The audiobook plugin, NickelMenu and CREngine forks ([forks/README.md](../forks/README.md)) |
 | `nickelmenu/` | The Kobo Home entry, the Fern tab config and icons, the Wi-Fi and Bluetooth launch helpers |
 | `icons/`, `assets/`, `source/` | Icon sets, Home backgrounds, and the scripts that generate the backgrounds |
-| `renderer/` | Reproducible build of the EPUB renderer module, and its two patches |
+| `renderer/` | Reproducible build of the EPUB renderer module, and its three patches |
 | `tests/` | Host tests and the render harness |
 | `recovery/kobo-batch-transfer.py` | Reversible USB transfers |
 | `release/build-release.py` | Builds the install package |
@@ -86,7 +86,7 @@ The change is one opt-in option, documented in `forks/NickelMenu/res/doc`. Witho
 `release/build-release.py` assembles `Fern-<version>-libra-colour.zip`, laid out exactly as the files sit on the Kobo, with `INSTALL.txt` and `SHA256SUMS`.
 
 ```sh
-python3 -B release/build-release.py --tree . --version 0.1.0 --out dist \
+python3 -B release/build-release.py --tree . --version 0.2.0 --out dist \
     --koreader-stock      /path/to/koreader \
     --storytellersync-src /path/to/storytellersync.koplugin \
     --nickelmenu-package  /path/to/Kobo.tgz \
@@ -118,10 +118,10 @@ To release:
 2. Push the tag `v<version>`. The release workflow (`.github/workflows/release.yml`) runs the tests, builds with `--require-complete`, writes `SHA256SUMS`, attests the ZIP's build provenance and creates a **draft** release with that section as its notes and the ZIP, its `.sha256` file and `SHA256SUMS` attached.
 3. Install the ZIP from the draft on a device by following [install.md](install.md) exactly as written. Publish the draft only after that.
 
-The workflow takes `Kobo.tgz` and `libkoreader-cre.so` from the repository's `build-inputs-v2026.07.1` release, a release that holds build inputs only. A maintainer creates it once per KOReader base, before the first release tag on that base, from builds whose hashes match the ones `build-release.py` pins: `RENDERER_SHA256` for the module, and `NICKELMENU_LIB_SHA256` for the `imageformats/libnm.so` inside `Kobo.tgz` (`tar -xOzf Kobo.tgz ./imageformats/libnm.so | shasum -a 256`). It is a pre-release, so it is never shown as the latest release:
+The workflow takes `Kobo.tgz` and `libkoreader-cre.so` from the repository's `build-inputs-v2026.07.1-2` release, a release that holds build inputs only. A maintainer creates it for each set of pinned inputs, before tagging the first release that uses them, from builds whose hashes match the ones `build-release.py` pins: `RENDERER_SHA256` for the module, and `NICKELMENU_LIB_SHA256` for the `imageformats/libnm.so` inside `Kobo.tgz` (`tar -xOzf Kobo.tgz ./imageformats/libnm.so | shasum -a 256`). It is a pre-release, so it is never shown as the latest release:
 
 ```sh
-gh release create build-inputs-v2026.07.1 --prerelease \
+gh release create build-inputs-v2026.07.1-2 --prerelease \
     --title "Build inputs for KOReader v2026.07.1" \
     --notes "Inputs for release.yml. Not an install package." \
     Kobo.tgz libkoreader-cre.so

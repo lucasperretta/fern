@@ -32,6 +32,8 @@ Page = { title, icon, quote | quote_func, quote_lines = 3, quote_min_lines, intr
          the sheet with ×, an outside tap or the Back key ("dismiss").
          quote_min_lines: how far the quote may shrink when the page does not
          fit beside the text (0 drops it); unset, the quote never shrinks.
+         quote_style = "body": the quote is body text to read (a definition,
+         a note), in the book's regular serif and ink, without quote marks.
 Row  = { text | text_func, icon (kobo-menu-icons name), native_icon (stock
          resources icon name, as ButtonDialog's `icon`), enabled | enabled_func,
          checked_func (appends ✓ like Button), callback, hold_callback,
@@ -40,7 +42,8 @@ Disabled rows draw muted/<icon>-off.svg (#999); add that variant for new glyphs.
 
 Like ButtonDialog the sheet is not modal: a window a row opens (dictionary,
 translation, View HTML) stacks above it and takes the gestures first.
-Pair buttons take { text | text_func, enabled | enabled_func, callback, hold_callback }.
+Pair buttons take { text | text_func, enabled | enabled_func, callback, hold_callback,
+         swatch = {r, g, b} (a color chip) | sample = "lighten" | "underscore" | "strikeout" | "invert" }.
 
 `anchor` returns a Geom-like band { x?, y, w?, h?, pad? } to keep clear (the
 selected text; `pad` is the spacing included at each end of it) and an
@@ -126,17 +129,19 @@ function Sheet.palette()
     end
     return {
         paper = token(t.paper),         -- #FFFDF6
-        ink = color(0x25, 0x2A, 0x24),
+        -- The fixed neutrals are the theme's shared tokens (KoboTheme), the
+        -- same ones the panel and the popups read.
+        ink = token(t.ink),             -- #252A24
         green = token(t.icon),          -- #3C6252
-        muted = color(0x52, 0x58, 0x49),
-        quote = color(0x4C, 0x4B, 0x47),
-        disabled = color(0x99, 0x99, 0x99),
-        edge = color(0x31, 0x38, 0x2F),
-        shadow = color(0xC9, 0xCB, 0xC2),
-        head_line = color(0x8E, 0x94, 0x86),
-        row_line = color(0xC7, 0xCA, 0xBD),
-        pair = color(0xF6, 0xF6, 0xEE),
-        pair_line = color(0x94, 0x93, 0x8B),
+        muted = token(t.muted),         -- #525849
+        quote = token(t.quote or { 0x4C, 0x4B, 0x47 }), -- #4C4B47
+        disabled = token(t.disabled),   -- #999999
+        edge = token(t.edge),           -- #31382F, shared by every sheet
+        shadow = token(t.shadow),       -- #C9CBC2
+        head_line = token(t.head_line), -- #8E9486
+        row_line = token(t.row_line),   -- #C7CABD
+        pair = token(t.pair),           -- #F6F6EE
+        pair_line = token(t.pair_line), -- #94938B
     }
 end
 
@@ -168,6 +173,9 @@ local function icon(name, size, tone)
         or (icon_dir .. tone .. "/" .. name .. ".svg")
     return IconWidget:new{ file = file, width = size, height = size, alpha = true }
 end
+-- For Fern frames built around stock widgets (the footnote sheet).
+-- (Not `icon` or `face`: a sheet reads its root page's `icon` from itself.)
+Sheet.fontFace, Sheet.glyphWidget = face, icon
 
 local function evaluate(spec)
     local text = spec.text
@@ -189,6 +197,13 @@ function Sheet:init()
     }
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
+        -- One exit rule (OW3, U3): a page press turns the sheet's row pages
+        -- when it has them, else closes it like ×, never trapping the keys.
+        local group = Device.input.group
+        if group.PgFwd and group.PgBack then
+            self.key_events.PageNext = { { group.PgFwd } }
+            self.key_events.PagePrev = { { group.PgBack } }
+        end
     end
     self.stack = { {
         title = self.title, icon = self.icon, quote = self.quote, quote_func = self.quote_func,
@@ -291,7 +306,7 @@ function Sheet:build(range, compact)
     local title_w = width - 2 * border - 2 * head_pad - button - u(10)
     local lead
     if #self.stack > 1 then
-        lead = { kind = "back", glyph = "chevron-left", tone = "ink" }
+        lead = { kind = "back", glyph = "back", tone = "ink" } -- the panel's Back arrow (←)
     elseif page.icon then
         lead = { kind = "topic", glyph = page.icon, tone = "green" }
     end
@@ -311,14 +326,20 @@ function Sheet:build(range, compact)
     if lead then
         local g = add(icon(lead.glyph, u(21), lead.tone), border + head_pad, y0 + math.floor((head_h - u(21)) / 2))
         if lead.kind == "back" then
+            -- The press shows as the panel's rounded button chip around the
+            -- glyph; the hit area stays the whole lead.
+            local gx, gy = border + head_pad, y0 + math.floor((head_h - u(21)) / 2)
             targets[#targets + 1] = { rect = rect(border, y0, head_pad + g.w + u(10), head_h), enabled = true,
-                run = function() self:back() end, id = "back" }
+                run = function() self:back() end, id = "back", round = u(5),
+                chip = rect(gx - u(5), gy - math.floor((u(32) - u(21)) / 2), u(21) + u(10), u(32)) }
         end
     end
     local close_x = width - border - head_pad - button + u(8)
-    add(icon("x", u(19), "ink"), close_x + math.floor((button - u(19)) / 2), y0 + math.floor((head_h - u(19)) / 2))
+    local cx, cy = close_x + math.floor((button - u(19)) / 2), y0 + math.floor((head_h - u(19)) / 2)
+    add(icon("x", u(19), "ink"), cx, cy)
     targets[#targets + 1] = { rect = rect(close_x - u(6), y0, width - border - close_x + u(6), head_h),
-        enabled = true, run = function() self:onClose() end, id = "close" }
+        enabled = true, run = function() self:onClose() end, id = "close", round = u(5),
+        chip = rect(cx - u(5), cy - math.floor((u(32) - u(19)) / 2), u(19) + u(10), u(32)) }
     local y = y0 + head_h
     line(border, y, width - 2 * border, math.max(1, u(1)), p.head_line)
     y = y + math.max(1, u(1))
@@ -334,9 +355,11 @@ function Sheet:build(range, compact)
     if compact and page.quote_min_lines then lines = math.min(lines, page.quote_min_lines) end
     if has_quote and lines > 0 then
         local size = u(15)
+        local body = page.quote_style == "body"
         local quote = TextBoxWidget:new{
-            text = "\u{201C}" .. quote_text .. "\u{201D}", face = face(size, "NotoSerif-Italic.ttf"),
-            width = body_w, fgcolor = p.quote, bgcolor = p.paper, line_height = 0.35,
+            text = body and quote_text or ("\u{201C}" .. quote_text .. "\u{201D}"),
+            face = face(size, body and "NotoSerif-Regular.ttf" or "NotoSerif-Italic.ttf"),
+            width = body_w, fgcolor = body and p.ink or p.quote, bgcolor = p.paper, line_height = 0.35,
             height = lines * math.floor(size * 1.5), height_adjust = true, height_overflow_show_ellipsis = true,
         }
         y = y + u(10)
@@ -356,11 +379,41 @@ function Sheet:build(range, compact)
         for i, spec in ipairs(pair) do
             local text, enabled = evaluate(spec)
             local bx = body_x + (i - 1) * (bw + gap)
-            local label = TextWidget:new{ text = text, face = face(u(15)), max_width = bw - u(8),
-                fgcolor = enabled and p.ink or p.disabled }
+            -- An optional `swatch` ({r, g, b}, day space) paints a small
+            -- rounded chip of that color before the label (CR4: a color
+            -- choice shows its color, the word stays the cue without color).
+            -- An optional `sample` (a highlight style: "lighten",
+            -- "underscore", "strikeout" or "invert") paints the same chip as
+            -- a sample of that style (R-S2).
+            local SAMPLES = { lighten = true, underscore = true, strikeout = true, invert = true }
+            local sample = not spec.swatch and SAMPLES[spec.sample] and spec.sample or nil
+            local chip = (spec.swatch or sample) and u(14) or 0
+            local chip_gap = (spec.swatch or sample) and u(6) or 0
+            local label = TextWidget:new{ text = text, face = face(u(15)),
+                max_width = bw - u(8) - chip - chip_gap, fgcolor = enabled and p.ink or p.disabled }
             local ls = label:getSize()
             parts[#parts + 1] = { box = true, x = bx, y = y, w = bw, h = bh }
-            add(label, bx + math.floor((bw - ls.w) / 2), y + math.floor((bh - ls.h) / 2))
+            local lx = bx + math.floor((bw - ls.w - chip - chip_gap) / 2)
+            if spec.swatch then
+                local c = spec.swatch
+                if rgb then c = Theme.display(c) end
+                parts[#parts + 1] = { swatch = color(c[1], c[2], c[3]), edge = p.pair_line,
+                    x = lx, y = y + math.floor((bh - chip) / 2), w = chip, h = chip, r = u(3) }
+                lx = lx + chip + chip_gap
+            elseif sample then
+                local cy = y + math.floor((bh - chip) / 2)
+                local mark = math.max(1, u(2))
+                local fills = { lighten = color(0xCC, 0xCC, 0xCC), invert = p.ink }
+                parts[#parts + 1] = { swatch = fills[sample] or p.paper, edge = p.pair_line,
+                    x = lx, y = cy, w = chip, h = chip, r = u(3) }
+                if sample == "underscore" then
+                    line(lx + u(3), cy + chip - u(3) - mark, chip - 2 * u(3), mark, p.ink)
+                elseif sample == "strikeout" then
+                    line(lx + u(3), cy + math.floor((chip - mark) / 2), chip - 2 * u(3), mark, p.ink)
+                end
+                lx = lx + chip + chip_gap
+            end
+            add(label, lx, y + math.floor((bh - ls.h) / 2))
             targets[#targets + 1] = { rect = rect(bx, y, bw, bh), enabled = enabled, round = u(5),
                 run = spec.callback, hold = spec.hold_callback, hold_disabled = spec.allow_hold_when_disabled,
                 id = spec.id or text }
@@ -371,6 +424,11 @@ function Sheet:build(range, compact)
     local rows = page.rows or {}
     local fixed, heights = y, {}
     local first, last = range and range.first or 1, range and range.last or #rows
+    -- Rows without a glyph keep the text edge of the iconed rows beside them.
+    local icon_column = false
+    for i = first, last do
+        if rows[i] and (rows[i].icon or rows[i].native_icon) then icon_column = true; break end
+    end
     for i = first, last do
         local spec = rows[i]
         local text, enabled = evaluate(spec)
@@ -381,12 +439,22 @@ function Sheet:build(range, compact)
         local has_page = spec.page ~= nil
         local arrow = has_page or spec.arrow
         if arrow then right = right - u(17) - u(6) end
+        -- The row's current value, right-aligned before the › (the panel's
+        -- trailing value: Style "Lighten", Color "Yellow"), muted, at most a
+        -- third of the row.
+        local value = spec.value_func and spec.value_func() or spec.value
+        local value_widget
+        if value ~= nil and value ~= "" then
+            value_widget = TextWidget:new{ text = tostring(value), face = face(u(14)),
+                fgcolor = enabled and p.muted or p.disabled, max_width = math.floor(body_w / 3) }
+            right = right - value_widget:getSize().w - u(8)
+        end
         local glyph = spec.icon and icon(spec.icon, u(18), tone)
         if not glyph and spec.native_icon then
             glyph = IconWidget:new{ icon = spec.native_icon, width = u(18), height = u(18),
                 alpha = true, dim = not enabled }
         end
-        local text_x = x + (glyph and (u(18) + gap) or 0)
+        local text_x = x + ((glyph or icon_column) and (u(18) + gap) or 0)
         local label = TextBoxWidget:new{
             text = text, face = face(u(15)), width = math.max(u(40), right - text_x),
             fgcolor = enabled and p.ink or p.disabled, bgcolor = p.paper, line_height = 0.2,
@@ -396,6 +464,9 @@ function Sheet:build(range, compact)
         local row_h = math.max(u(42), lh + u(16))
         if glyph then add(glyph, x, y + math.floor((row_h - u(18)) / 2)) end
         add(label, text_x, y + math.floor((row_h - lh) / 2))
+        if value_widget then
+            add(value_widget, right + u(8), y + math.floor((row_h - value_widget:getSize().h) / 2))
+        end
         if arrow then
             add(icon("arrow", u(17), "muted"), body_x + body_w - u(2) - u(17), y + math.floor((row_h - u(17)) / 2))
         end
@@ -415,25 +486,37 @@ function Sheet:build(range, compact)
         if i < last then line(body_x, y - math.max(1, u(1)), body_w, math.max(1, u(1)), p.row_line) end
     end
     if range then
-        -- Pager: previous and next row pages, with the position between them.
+        -- Pager: the panel's and the picker's ← N / M →: the count centered,
+        -- 18-unit arrows in 44-unit slots 40 units either side of the center,
+        -- both always shown; paging wraps at either end, as on the panel.
+        -- Each arrow's target runs from its row end to the count, so it is
+        -- wider than the old thirds and a tap on the count does nothing.
         local lw = math.max(1, u(1))
         line(body_x, y, body_w, lw, p.head_line)
         y = y + lw
         local fh = u(44)
-        local has_prev, has_next = range.index > 1, range.index < range.count
-        local status = TextWidget:new{ text = ("%d / %d"):format(range.index, range.count),
+        local count = range.count
+        local status = TextWidget:new{ text = ("%d / %d"):format(range.index, count),
             face = face(u(14)), fgcolor = p.muted }
         local ss = status:getSize()
-        add(status, body_x + math.floor((body_w - ss.w) / 2), y + math.floor((fh - ss.h) / 2))
-        local glyph = u(19)
-        add(icon("chevron-left", glyph, has_prev and "ink" or "off"), body_x + u(14), y + math.floor((fh - glyph) / 2))
-        add(icon("arrow", glyph, has_next and "ink" or "off"), body_x + body_w - u(14) - glyph,
-            y + math.floor((fh - glyph) / 2))
-        local tw = math.floor(body_w / 3)
-        targets[#targets + 1] = { rect = rect(body_x, y, tw, fh), enabled = has_prev, id = "prev_rows",
-            run = function() page._row_page = range.index - 1; self:relayout() end }
-        targets[#targets + 1] = { rect = rect(body_x + body_w - tw, y, tw, fh), enabled = has_next, id = "next_rows",
-            run = function() page._row_page = range.index + 1; self:relayout() end }
+        local cx = body_x + math.floor(body_w / 2)
+        local sx = cx - math.floor(ss.w / 2)
+        add(status, sx, y + math.floor((fh - ss.h) / 2))
+        local glyph, area = u(18), u(44)
+        local gy = y + math.floor((fh - glyph) / 2)
+        local function go(step)
+            return function() page._row_page = (range.index - 1 + step) % count + 1; self:relayout() end
+        end
+        for _, spec in ipairs({
+                { "back", cx - area - u(40), "prev_rows", body_x, sx - body_x, -1 },
+                { "skip", cx + u(40), "next_rows", sx + ss.w, body_x + body_w - sx - ss.w, 1 } }) do
+            local ax = spec[2]
+            add(icon(spec[1], glyph, "ink"), ax + math.floor((area - glyph) / 2), gy)
+            targets[#targets + 1] = { rect = rect(spec[4], y, spec[5], fh), enabled = true, id = spec[3],
+                run = go(spec[6]), round = u(4),
+                -- The panel's 28 × 32 rounded button chip around the glyph.
+                chip = rect(ax + math.floor((area - u(28)) / 2), y + math.floor((fh - u(32)) / 2), u(28), u(32)) }
+        end
         y = y + fh
     end
     local rows_end = y
@@ -442,7 +525,7 @@ function Sheet:build(range, compact)
     -- Press tint stays inside the rounded frame (the header targets touch it).
     local inset = border + math.ceil(u(11) * (1 - 1 / math.sqrt(2))) + 1
     for _, target in ipairs(targets) do
-        local r = target.rect
+        local r = target.chip or target.rect
         local x0, y0t = math.max(r.x, inset), math.max(r.y, inset)
         local x1, y1t = math.min(r.x + r.w, width - inset), math.min(r.y + r.h, y - inset)
         target.tint = rect(x0, y0t, math.max(0, x1 - x0), math.max(0, y1t - y0t))
@@ -683,44 +766,20 @@ function Sheet:bounds()
 end
 
 -- ── Painting ────────────────────────────────────────────────────────────
--- Offsets, in a square 2r wide, of the pixels a rounded rectangle of radius
--- r leaves untouched: the same corners blitbuffer rounds for the control.
-local outside_corner = {}
-local function outsideCorner(r)
-    local list = outside_corner[r]
-    if list then return list end
-    list = {}
-    local mask = BB.new(2 * r, 2 * r, BB.TYPE_BB8)
-    mask:fill(BB.Color8(0))
-    mask:paintRoundedRect(0, 0, 2 * r, 2 * r, BB.Color8(0xFF), r)
-    for my = 0, 2 * r - 1 do
-        for mx = 0, 2 * r - 1 do
-            if mask:getPixel(mx, my).a == 0 then list[#list + 1] = { mx, my } end
-        end
-    end
-    mask:free()
-    outside_corner[r] = list
-    return list
-end
+-- The rounded press (KoboPressFeedback.paintRounded).
+local tintRounded = Press.paintRounded
+-- Shared with the Playback speed sheet and the Choose headphones dialog (the plugin's sheets).
+Sheet.tintRounded = tintRounded
 
--- Press tint for a rounded control: tint its box, then put back the corner
--- pixels outside the rounding (in color the tint is a multiply, which has no
--- rounded form).
-local function tintRounded(bb, x, y, w, h, r)
-    r = math.min(r, math.floor(w / 2), math.floor(h / 2))
-    if r < 1 then return Press.paint(bb, x, y, w, h) end
-    local corners = BB.new(2 * r, 2 * r, bb:getType())
-    corners:setInverse(bb:getInverse())
-    for _, c in ipairs({ { 0, 0 }, { r, 0 }, { 0, r }, { r, r } }) do
-        corners:blitFrom(bb, c[1], c[2], x + (c[1] == 0 and 0 or w - r), y + (c[2] == 0 and 0 or h - r), r, r)
-    end
-    Press.paint(bb, x, y, w, h)
-    for _, o in ipairs(outsideCorner(r)) do
-        local px = x + (o[1] < r and o[1] or w - 2 * r + o[1])
-        local py = y + (o[2] < r and o[2] or h - 2 * r + o[2])
-        bb:setPixel(px, py, corners:getPixel(o[1], o[2]))
-    end
-    corners:free()
+-- The sheet's frame (shadow, paper, edge) for a Fern frame built around stock
+-- widgets; returns the palette.
+function Sheet.paintFrame(bb, x, y, w, h)
+    local p = Sheet.palette()
+    local radius = u(11)
+    fillRound(bb, x, y + u(2), w, h, p.shadow, radius)
+    fillRound(bb, x, y, w, h, p.paper, radius)
+    outline(bb, x, y, w, h, math.max(1, u(1.5)), p.edge, radius)
+    return p
 end
 
 function Sheet:paintTo(bb, x, y)
@@ -731,7 +790,10 @@ function Sheet:paintTo(bb, x, y)
     fillRound(bb, fx, fy, w, h, p.paper, radius)
     outline(bb, fx, fy, w, h, self.border, p.edge, radius)
     for _, part in ipairs(self.parts) do
-        if part.line then
+        if part.swatch then
+            fillRound(bb, fx + part.x, fy + part.y, part.w, part.h, part.swatch, part.r)
+            outline(bb, fx + part.x, fy + part.y, part.w, part.h, math.max(1, u(1)), part.edge, part.r)
+        elseif part.line then
             fill(bb, fx + part.x, fy + part.y, part.w, part.h, part.color)
         elseif part.box then
             fillRound(bb, fx + part.x, fy + part.y, part.w, part.h, p.pair, u(5))
@@ -824,6 +886,21 @@ function Sheet:onShow()
     self.visible = true
     UIManager:setDirty(self, "ui", self:bounds())
 end
+
+-- Page buttons: the row pages first (paged containers page), then close.
+function Sheet:pageKey(step)
+    if not self.visible then return true end
+    local range = self._plan and self._plan.range
+    if range and range.count and range.count > 1 then
+        local page = self:page()
+        page._row_page = (range.index - 1 + step) % range.count + 1
+        self:relayout()
+        return true
+    end
+    return self:onClose()
+end
+function Sheet:onPageNext() return self:pageKey(1) end
+function Sheet:onPagePrev() return self:pageKey(-1) end
 
 -- Outside tap, ×, Back key: like ButtonDialog:onClose.
 function Sheet:onClose()

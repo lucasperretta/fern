@@ -75,6 +75,14 @@ function MediaSync:new(o)
     return o
 end
 
+function MediaSync:_setState(state)
+    if self.state == state then return end
+    self.state = state
+    if self.plugin and self.plugin._refreshNarrationCard then
+        self.plugin:_refreshNarrationCard()
+    end
+end
+
 -- CRe dispatches PageUpdate inside each navigation call. Ignore only those
 -- updates; the next hardware turn may arrive before a delayed repaint.
 function MediaSync:_withAutoPageTurn(action, ...)
@@ -697,7 +705,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     end
 
     self._track_advance_pending = nil
-    self.state = self.STATE.LOADING
+    self:_setState(self.STATE.LOADING)
     self.timing_data = timing_data
     self.chapters = chapters or {}
     self.cover_path = cover_path
@@ -786,7 +794,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     -- Load and play audio
     if not self.media_engine:load(audio_path) then
         logger.err("MediaSync: failed to load audio", audio_path)
-        self.state = self.STATE.STOPPED
+        self:_setState(self.STATE.STOPPED)
         dropOldCue()
         local err = self.media_engine and self.media_engine.backend_error
         if err then
@@ -814,17 +822,21 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
         end)
     end
 
-    -- Apply the persisted volume BEFORE play() so the initial decode spawn
-    -- already carries the gain (setVolume is a no-op restart when not playing).
+    -- Record the persisted volume BEFORE play() so the initial decode spawn
+    -- already carries the gain. On the Kobo PulseAudio path the engine uses
+    -- the device volume instead, reads it at the spawn and reports it here.
     if self.plugin and self.plugin.getSetting then
         pcall(function()
-            self.media_engine:setVolume(self.plugin:getSetting("media_volume_pct", 100))
+            self.media_engine:setVolume(self.plugin:getSetting("media_volume_pct", 100), true)
         end)
+    end
+    if self.media_engine and self.media_engine.setVolumeListener then
+        self.media_engine:setVolumeListener(function(pct, why) self:_onDeviceVolume(pct, why) end)
     end
 
     -- Show playback bar in scrubber mode
     self:showPlaybackBar()
-    -- Reflow page so book text ends above the mini player (never covered).
+    -- Reflow page so book text ends above the minified player.
     self:_reserveMiniBarSpace()
     self:_refreshPlaybackTimeUi()
 
@@ -843,7 +855,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     -- Play then continues from _seek_offset instead of prompting.
     if opts.prepare_only then
         self._start_position = nil
-        self.state = self.STATE.STOPPED
+        self:_setState(self.STATE.STOPPED)
         self:_publishPlayState(false)
         logger.warn("MediaSync: prepared overlay session at", resume_pos)
         dropOldCue() -- nothing is painted until Play
@@ -859,7 +871,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
         engine._on_fail = function(err) self:_onPlaybackFail(gen, err) end
         engine.is_playing, engine.is_paused, engine._pulse_seek_paused = true, true, true
         self._start_position = nil
-        self.state = self.STATE.PAUSED
+        self:_setState(self.STATE.PAUSED)
         self:_publishPlayState(false)
         -- The time above was painted before the mark was set, and the old
         -- part's highlight is gone: show the new mark without starting audio.
@@ -882,7 +894,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
 
     if not ok then
         logger.err("MediaSync: media_engine:play() failed")
-        self.state = self.STATE.STOPPED
+        self:_setState(self.STATE.STOPPED)
         dropOldCue()
         return false
     end
@@ -892,7 +904,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     -- jumped back to where the session began.
     self.media_engine._paused_position = nil
 
-    self.state = self.STATE.PLAYING
+    self:_setState(self.STATE.PLAYING)
     self:_startSyncLoop(gen)
     self:_startPositionPoller(gen)
     -- Overlay pin / "play from here" reuse a bar left showing Play, and the
@@ -911,6 +923,10 @@ end
 -- a headset's play/pause button becomes a no-op.
 function MediaSync:_publishPlayState(playing)
     playing = playing and true or false
+    local engine = self.media_engine
+    if engine and engine.setDeviceVolumeIdle then
+        pcall(engine.setDeviceVolumeIdle, engine, not playing)
+    end
     if self.playback_bar and self.playback_bar.setPlaying then
         pcall(function() self.playback_bar:setPlaying(playing) end)
     end
@@ -969,7 +985,7 @@ function MediaSync:stop(keep_chapter_menu, opts)
         and self.plugin and self.plugin._saveCurrentAlignedProgress then
         pcall(function() self.plugin:_saveCurrentAlignedProgress() end)
     end
-    self.state = self.STATE.STOPPED
+    self:_setState(self.STATE.STOPPED)
     self._chain_generation = self._chain_generation + 1
     if not track_transition then self._paused_seek_away = nil end
 
@@ -988,6 +1004,10 @@ function MediaSync:stop(keep_chapter_menu, opts)
             -- Track transition: spare keepalive so AirPods A2DP stays armed.
             self.media_engine._kill_keepalive_on_stop = not track_transition
             self.media_engine:stop()
+            -- The session ends: no volume watcher until the next one.
+            if not track_transition and self.media_engine.closeDeviceVolume then
+                self.media_engine:closeDeviceVolume()
+            end
         end)
     end
     if self.highlight_manager then
@@ -1012,7 +1032,7 @@ function MediaSync:stop(keep_chapter_menu, opts)
     if not track_transition then
         local keep_bar = self:_shouldKeepOverlayBar() and not drop_chrome
         if keep_bar then
-            -- Leave the mini player and reserved margins in place so CRE
+            -- Leave the player and reserved margins in place so CRE
             -- does not reflow the book on the next play (Android ANR).
             self:_publishPlayState(false)
             -- A stopped session has no narration target to return to.
@@ -1082,6 +1102,10 @@ end
 --- Write the overlay inset into KOReader's own copt_b_page_margin so the
 --- next open typesets with it (no SetPageMargins, no CRE reflow). Default: off.
 function MediaSync:_shouldLockKoreaderMargins()
+    -- The plugin decides ("Keep player space" included, R79).
+    if self.plugin and self.plugin._shouldLockKoreaderMargins then
+        return self.plugin:_shouldLockKoreaderMargins() and true or false
+    end
     if not (self.plugin and self.plugin.getSetting) then return false end
     return self.plugin:getSetting("lock_koreader_page_margins", false)
         and self.plugin:getSetting("keep_media_overlay_bar", false)
@@ -1159,7 +1183,7 @@ function MediaSync:_footerReclaimsHeight()
     return footer and footer.reclaim_height and true or false
 end
 
---- Sit the mini player above KOReader's footer so neither covers book text.
+--- Position the player above KOReader's footer so neither covers book text.
 --- True when the user keeps status bars, or when Overlap status bar is off
 --- (the footer is a real page footer, not a temporary overlay).
 function MediaSync:_miniBarAboveFooter()
@@ -1193,7 +1217,7 @@ function MediaSync:_miniBarPixelHeight()
     return bar_h
 end
 
---- Bottom inset (unscaled units) that keeps CRE text above the mini player:
+--- Bottom inset (unscaled units) that keeps CRE text above the minified player:
 --- the bar height plus, when we sit above a reclaiming footer, the footer
 --- height ReaderTypeset will not add itself. The user's original bottom
 --- margin is deliberately not carried over (that empty band sat between the
@@ -1262,10 +1286,10 @@ function MediaSync:_persistLockedOverlayMargin()
 end
 
 --[[--
-Reserve the mini player's height in the document bottom margin so book text
+Reserve the minified player's height in the document bottom margin so book text
 reflows above it (same approach as SyncController:_reserveBarSpace for TTS).
 Never leave the mini bar covering readable text — including when the user
-keeps KOReader's status / progress bars visible under the mini player.
+keeps KOReader's status / progress bars visible under the minified player.
 
 Keep-bar + lock: persist copt_b_page_margin instead of SetPageMargins.
 Changing margins after the page is on screen partial-rerenders the current
@@ -1277,6 +1301,9 @@ function MediaSync:_reserveMiniBarSpace()
     -- Full-screen (non-overlay) player intentionally covers the book.
     if not self.overlay_mode then return end
     if not (self.plugin and self.plugin.ui and self.plugin.ui.rolling) then return end
+    -- No player: the page stays full; the bottom player opened on demand
+    -- lies over it, as it always does.
+    if self.plugin._noPlayer and self.plugin:_noPlayer() then return end
     -- One shared inset for the TTS bar and the Storyteller bar, owned by the
     -- plugin (see Audiobook:_ensureAudiobookChromeMargins).  Older plugin
     -- builds without the hook keep the inline path below.
@@ -1380,6 +1407,7 @@ function MediaSync:_releaseMiniBarSpace()
         if ds then
             ds:delSetting("audiobook_overlay_margin_locked")
             ds:delSetting("audiobook_overlay_orig_bottom")
+            ds:delSetting("audiobook_overlay_orig_inherited")
             ds:delSetting("audiobook_overlay_bottom")
             pcall(function() ds:flush() end)
         end
@@ -1416,7 +1444,7 @@ function MediaSync:pause(auto)
             self.media_engine._paused_position = pos
         end
     end
-    self.state = self.STATE.PAUSED
+    self:_setState(self.STATE.PAUSED)
     if self.media_engine then
         pcall(function() self.media_engine:pause() end)
         if is_android then
@@ -1491,11 +1519,11 @@ function MediaSync:resume(auto)
             self.media_engine._paused_position = resume_pos
         end
     end
-    self.state = self.STATE.PLAYING
+    self:_setState(self.STATE.PLAYING)
     if self.media_engine then
         local ok, resumed, reason = pcall(self.media_engine.resume, self.media_engine)
         if not ok or resumed == false or self.state ~= self.STATE.PLAYING then
-            if self.state == self.STATE.PLAYING then self.state = self.STATE.PAUSED end
+            if self.state == self.STATE.PLAYING then self:_setState(self.STATE.PAUSED) end
             if ok and reason == "no_pulse_sink" then waitForHeadphones() end
             return
         end
@@ -1522,6 +1550,35 @@ function MediaSync:resume(auto)
     self:_startSyncLoop(self._chain_generation)
     self:_startPositionPoller(self._chain_generation)
     logger.warn("MediaSync: resumed", auto and "(auto)" or "", "at", resume_pos)
+end
+
+--- After the page is laid out again (rotation) while narration plays or is
+--- paused. A reader who follows the narration keeps following: the cue is
+--- painted where it is now, turning to its page when the relayout moved it
+--- off the view (one page refresh, the cue in it). A reader who had browsed
+--- away stays where they are. Never stops, starts or seeks the audio.
+function MediaSync:resyncAfterRelayout()
+    local playing = self.state == self.STATE.PLAYING
+    if not (playing or self.state == self.STATE.PAUSED) or not self.media_engine then return end
+    local ok, pos = pcall(self.media_engine.getPosition, self.media_engine)
+    if not (ok and pos) then return end
+    if playing then
+        -- The heard position, as the sync loop's tick uses it.
+        local off = (self.plugin and self.plugin.getSetting
+            and self.plugin:getSetting("smil_sync_offset_ms", 0) or 0) / 1000
+        pos = math.max(0, pos - (self.media_engine.position_latency_s or 0) - off)
+    end
+    local following = self.overlay_mode and self.plugin and not self.plugin._readaloud_browsing_away
+    if following and self:_followCueAfterRelayout(self:_findSentenceAtTime(pos)) then return end
+    if not playing then
+        -- Not followed (page-follow off): Return to narration, as before.
+        if following then self:refreshCueForView() end
+        return
+    end
+    if self.overlay_mode and self:_findSentenceAtTime(pos) == self._current_sentence_idx then
+        self:refreshCueForView()
+    end
+    pcall(function() self:_updateHighlightAtTime(pos) end)
 end
 
 function MediaSync:isPlaying()
@@ -1569,14 +1626,19 @@ function MediaSync:flushPendingSettings()
     flush()
 end
 
+function MediaSync:_usesDeviceVolume()
+    local engine = self.media_engine
+    return engine and engine.usesDeviceVolume and engine:usesDeviceVolume() or false
+end
+
 function MediaSync:setVolume(pct)
     if self.media_engine then
         pcall(function() self.media_engine:setVolume(pct) end)
     end
-    -- Persist so the level carries across tracks and sessions. No flush:
-    -- volume buttons are tapped repeatedly and KOReader writes the settings
-    -- file on suspend and exit anyway.
-    if self.plugin and self.plugin.setSetting then
+    -- Persist so the level carries across tracks and sessions (the device
+    -- keeps its own). No flush: volume buttons are tapped repeatedly and
+    -- KOReader writes the settings file on suspend and exit anyway.
+    if self.plugin and self.plugin.setSetting and not self:_usesDeviceVolume() then
         self.plugin:setSetting("media_volume_pct", pct, true)
     end
     if self.playback_bar then
@@ -1585,20 +1647,95 @@ function MediaSync:setVolume(pct)
 end
 
 function MediaSync:getVolume()
+    if self:_usesDeviceVolume() then return self.media_engine:getVolume() end
     if self.plugin and self.plugin.getSetting then
         return self.plugin:getSetting("media_volume_pct", 100)
     end
     return self.media_engine and self.media_engine:getVolume() or 100
 end
 
+--- A device volume report updates the player. On fallback, save the
+--- decoder gain for the next part and show it: it can differ from the level
+--- asked for (applied to a fresh read), and the next press steps from the bar.
+function MediaSync:_onDeviceVolume(pct, why)
+    local bar = self.playback_bar
+    if why == "gain" then
+        if self.plugin and self.plugin.setSetting then
+            self.plugin:setSetting("media_volume_pct", pct, true)
+        end
+        if bar and bar.updateVolume and bar.volume_pct ~= pct then bar:updateVolume(pct) end
+        return
+    end
+    if not (bar and bar.updateVolume) or bar.volume_pct == pct then return end
+    -- A change of ours still on its way: its own read-back reports.
+    if why == "set" and bar._vol_apply_timer then return end
+    bar:updateVolume(pct, why == "start")
+end
+
+--- True when a volume change is heard at once (device volume, Android).
+function MediaSync:isVolumeLive()
+    local engine = self.media_engine
+    return engine and engine.isVolumeLive and engine:isVolumeLive() or false
+end
+
+--- Bookmarks the narrated sentence: a KOReader bookmark at its start, made
+--- as the reader's own bookmark toggle makes one (the page shows its mark).
+--- False without a sentence, when it cannot be placed, or when it already
+--- has one.
+function MediaSync:bookmarkCurrentSentence()
+    local ui = self.plugin and self.plugin.ui
+    local doc = ui and ui.document
+    local entry = self.overlay_mode and self.timing_data and self.timing_data[self._current_sentence_idx or 0]
+    if not (entry and entry.fragment_id and doc and doc.getNormalizedXPointer
+            and ui.annotation and ui.annotation.addItem) then
+        return false
+    end
+    local hm = self.highlight_manager
+    local id = (hm and hm._toCrengineId and hm:_toCrengineId(entry.fragment_id, entry.text_doc)) or entry.fragment_id
+    local ok, xp = pcall(doc.getNormalizedXPointer, doc, "#" .. id)
+    if not (ok and type(xp) == "string") then return false end
+    for _i, item in ipairs(ui.annotation.annotations or {}) do
+        if item.page == xp and not item.pos0 then return false end
+    end
+    local chapter = ui.toc and ui.toc.getTocTitleByPage and ui.toc:getTocTitleByPage(xp)
+    if chapter == "" then chapter = nil end
+    local text
+    if chapter then
+        local ok_g, gettext = pcall(require, "gettext")
+        local ok_u, util = pcall(require, "ffi/util")
+        if ok_g and ok_u and type(util) == "table" and util.template then
+            -- @translators In which chapter title (%1) a note is found.
+            text = util.template(gettext("in %1"), chapter)
+        end
+    end
+    local item = { page = xp, text = text, chapter = chapter }
+    local index = ui.annotation:addItem(item)
+    ui:handleEvent(Event:new("AnnotationsModified", { item, index_modified = index }))
+    -- The dog-ear now, as the reader's own toggle shows it (current page only).
+    local view = ui.view
+    if view and view.dogear and ui.bookmark and ui.bookmark.setDogearVisibility then
+        pcall(function()
+            local was = view.dogear_visible
+            ui.bookmark:setDogearVisibility()
+            if view.dogear_visible ~= was then
+                UIManager:setDirty(view.dialog, function() return "ui", view.dogear:getRefreshRegion() end)
+                if view.footer then view.footer:maybeUpdateFooter() end
+            end
+        end)
+    end
+    logger.info("MediaSync: bookmarked sentence", entry.fragment_id)
+    return true
+end
+
 -- ---------------------------------------------------------------------------
 -- Navigation
 -- ---------------------------------------------------------------------------
 
-function MediaSync:seekToTime(seconds)
+--- Sentence steps use the reader's normal highlight and page updates.
+function MediaSync:seekToTime(seconds, skip_full_refresh, force)
     if not self.media_engine then return end
     logger.warn("MediaSync: seekToTime", seconds)
-    self.media_engine:seek(seconds, "absolute")
+    self.media_engine:seek(seconds, "absolute", force)
     -- Force immediate UI update so the bar doesn't wait for the next poller tick
     if self.playback_bar then
         local dur = self.media_engine:getDuration() or 0
@@ -1615,7 +1752,7 @@ function MediaSync:seekToTime(seconds)
     self:_reconcilePausedMark(seconds)
     -- Full-screen refresh on e-ink to clear ghost trails when seeking
     -- backwards after the progress bar has filled.
-    UIManager:setDirty("all", "ui")
+    if not skip_full_refresh then UIManager:setDirty("all", "ui") end
 end
 
 --- A seek while paused moves the mark without a sync tick, and nothing else
@@ -1852,6 +1989,36 @@ function MediaSync:_uniqueOverlayChapters()
     return unique
 end
 
+--- The current chapter's number and the chapter count for the player
+--- bar's title row ("8 of 31"), counted as the chapter list counts them;
+--- nil when there is no list.
+function MediaSync:chapterPosition()
+    if self.overlay_mode then
+        local chapters = self.plugin and self.plugin._smil_overlay_chapters
+        if not chapters or #chapters == 0 then return nil end
+        local cur_key = overlayChapterKey((self:_resolveOverlayChapter()))
+        local seen, n, cur = {}, 0, nil
+        for _i, ch in ipairs(chapters) do
+            local key = overlayChapterKey(ch)
+            if key and not seen[key] then
+                seen[key] = true
+                n = n + 1
+                if key == cur_key then cur = n end
+            end
+        end
+        if n == 0 then return nil end
+        return cur or 1, n
+    end
+    if self.playlist_files and #self.playlist_files > 0 then
+        return self.current_playlist_idx or 1, #self.playlist_files
+    end
+    if self.chapters and #self.chapters > 0 then
+        local _ch, idx = self:getCurrentChapter()
+        if idx then return idx, #self.chapters end
+    end
+    return nil
+end
+
 --- Push the live chapter title into the player (full + mini bar).
 function MediaSync:_refreshPlaybackBarTitles()
     if not self.playback_bar then return end
@@ -1977,6 +2144,20 @@ function MediaSync:switchToPlaylistFile(index)
     end)
 end
 
+-- Whether the full bar shows this toggle's button now (its border is the
+-- state): the bar was built with it (`show_loop`/`show_shuffle`) and is in
+-- front, not minimized or hidden. The player builds both button objects
+-- even when they are left out of the row, so the object alone says nothing.
+local function barShows(bar, flag, button)
+    if not (bar and bar[flag] and bar[button] and not bar._minimized
+            and bar.visible ~= false and not bar.suppressed) then return false end
+    for widget in UIManager:topdown_widgets_iter() do
+        if widget == bar then return true end
+        if not widget.invisible and not widget.toast then return false end
+    end
+    return false
+end
+
 function MediaSync:toggleLoop()
     self.loop_enabled = not self.loop_enabled
     if self.playback_bar then
@@ -1984,10 +2165,14 @@ function MediaSync:toggleLoop()
             self.playback_bar:setLoopActive(self.loop_enabled)
         end)
     end
-    UIManager:show(InfoMessage:new{
-        text = self.loop_enabled and _("Loop enabled.") or _("Loop disabled."),
-        timeout = 1,
-    })
+    -- The bar's loop button shows the state (R18 OW2): the message stays
+    -- only when that button isn't on screen.
+    if not barShows(self.playback_bar, "show_loop", "loop_button") then
+        UIManager:show(InfoMessage:new{
+            text = self.loop_enabled and _("Loop enabled.") or _("Loop disabled."),
+            timeout = 1,
+        })
+    end
 end
 
 function MediaSync:shufflePlaylist()
@@ -2036,10 +2221,14 @@ function MediaSync:shufflePlaylist()
         end
     end
 
-    UIManager:show(InfoMessage:new{
-        text = self.is_shuffled and _("Playlist shuffled.") or _("Shuffle disabled."),
-        timeout = 1,
-    })
+    -- The bar's shuffle button shows the state (R18 OW2): the message stays
+    -- only when that button isn't on screen.
+    if not barShows(self.playback_bar, "show_shuffle", "shuffle_button") then
+        UIManager:show(InfoMessage:new{
+            text = self.is_shuffled and _("Playlist shuffled.") or _("Shuffle disabled."),
+            timeout = 1,
+        })
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -2261,9 +2450,17 @@ function MediaSync:_updateHighlightAtTime(pos)
                         if ms.highlight_manager then
                             ms.highlight_manager._line_cache = nil
                         end
+                        -- The new page goes out with its cue in one refresh.
+                        if ms:_paintCueWithTurn(target_idx) then
+                            ms._last_hl_idx = target_idx
+                            return
+                        end
+                        -- The cue was not found on the new view: retry once it settles.
                         local can_repaint = ms:_followRepaintGuard(ui.document, target_idx)
                         UIManager:scheduleIn(0.35, function()
                             if not can_repaint() then return end
+                            -- The sync loop found it meanwhile: it is on screen once.
+                            if ms:_cuePaintedOnView(target_idx) then return end
                             local retry_ok = false
                             pcall(function()
                                 retry_ok = ms.highlight_manager:highlightSentence(
@@ -2396,7 +2593,7 @@ function MediaSync:_ensureSentenceHighlighted(sentence, sent_idx)
     end
 end
 
--- Page text used to decide a mid-sentence turn. Crops the mini-player and
+-- Page text used to decide a mid-sentence turn. Crops the player and
 -- a partial last line so words the reader cannot see do not inflate the
 -- break fraction (that turned the page late).
 function MediaSync:_visiblePageText()
@@ -2524,6 +2721,134 @@ function MediaSync:_sentencePageBreakFraction(sentence)
     return brk
 end
 
+-- Narration has just moved the view (a jump or a one-page turn). CRe moved it
+-- synchronously, so the cue's boxes on the new page are known now. Painting
+-- the cue in the same pass merges its refresh with the reader's page refresh:
+-- the new page appears once, already highlighted, instead of unhighlighted
+-- first and highlighted in a second refresh. True when the cue was painted.
+function MediaSync:_paintCueWithTurn(sent_idx)
+    local hm = self.highlight_manager
+    local entry = self.timing_data and self.timing_data[sent_idx]
+    if not (hm and entry) then return false end
+    local sent_obj = self:_cueSentObj(sent_idx)
+    local ok = false
+    pcall(function()
+        ok = hm:highlightSentence(sent_obj, {sentences = {sent_obj}}) and true or false
+    end)
+    if not ok then return false end
+    self._highlighted_sentence_idx = self:_visualGroupOf(sent_idx)
+    self._hl_fail_count = 0
+    self._hl_retry_at = nil
+    if entry.fragment_id then
+        self:_cacheResolvedXPointer(entry.text_doc, entry.fragment_id)
+    end
+    logger.warn("MediaSync: page turn painted with its cue idx=", sent_idx)
+    return true
+end
+
+-- The cue (its visual group) is painted on the view now on screen.
+function MediaSync:_cuePaintedOnView(idx)
+    local hm = self.highlight_manager
+    return hm ~= nil and self._highlighted_sentence_idx == self:_visualGroupOf(idx)
+        and hm._boxesMatchCurrentView ~= nil and hm:_boxesMatchCurrentView()
+end
+
+--- The book was laid out again (font, margins, spacing) at the same place:
+--- in Scroll Mode stock sends DocumentRerendered without PageUpdate, and the
+--- painted cue's boxes belong to the old layout. Repaint the cue where it is
+--- now when it is still on the view; never navigate. When it is not, the
+--- sync loop's retry looks for it again.
+function MediaSync:revalidateCueAfterRelayout()
+    if not self.overlay_mode then return end
+    if self.state ~= self.STATE.PLAYING and self.state ~= self.STATE.PAUSED then return end
+    if self.plugin and self.plugin._readaloud_browsing_away then return end
+    local idx = self._current_sentence_idx
+    local key = idx and self:_visualGroupOf(idx)
+    if not key or self._highlighted_sentence_idx ~= key then return end
+    local hm = self.highlight_manager
+    local cue = self:_cueSentObj(idx)
+    if not (hm and cue and cue.fragment_id) then return end
+    -- A rotation: the view now starts at the old top line, and the cue may
+    -- be on another page. Follow it there within this relayout, so the
+    -- rotated screen's own repaint already shows it.
+    if self:inScreenRelayout() then
+        self:_followCueAfterRelayout(idx)
+        return
+    end
+    -- Already repainted for this layout (Page Mode: its PageUpdate did it).
+    if hm.boxesCurrent and hm:boxesCurrent() then return end
+    hm._line_cache = nil
+    local ok, visible = pcall(hm.highlightSentence, hm, cue, {sentences = {cue}}, true)
+    if ok and visible then
+        self._hl_fail_count, self._hl_retry_at = 0, nil
+        logger.warn("MediaSync: cue repainted after relayout idx=", idx)
+    else
+        self._highlighted_sentence_idx = nil
+    end
+end
+
+--- A rotation (or a window resize) lays the book out again for the new
+--- screen size, and ReaderRolling re-sends PageUpdate for the page that now
+--- holds the old top line. That view change is the layout's, not the
+--- reader's: it must not count as browsing away. Notes the screen size at
+--- each view change; true while the changes of a size change's own pass are
+--- handled (they are synchronous; the pass ends on the next tick).
+function MediaSync:inScreenRelayout()
+    local size = Screen:getWidth() .. "x" .. Screen:getHeight()
+    local last = self._view_size
+    self._view_size = size
+    if last and last ~= size and not self._screen_relayout then
+        self._screen_relayout = true
+        UIManager:nextTick(function() self._screen_relayout = nil end)
+    end
+    return self._screen_relayout == true
+end
+
+--- Keep following through a relayout (rotation): show the narrated cue in
+--- the new layout. Painted already for this layout: nothing to do. On the
+--- view: paint it there. Off the view: turn to its page and paint it in the
+--- turn's own refresh, as narration's page turns do (R74). With page-follow
+--- off the view stays. Never touches the audio. True when the cue is on the
+--- view, painted.
+function MediaSync:_followCueAfterRelayout(idx)
+    local entry = idx and self.timing_data and self.timing_data[idx]
+    local hm = self.highlight_manager
+    if not (entry and entry.fragment_id and hm and self.overlay_mode) then return false end
+    if idx ~= self._current_sentence_idx then
+        self._current_sentence_idx = idx
+        self._current_word_idx = 1
+        self._hl_fail_count, self._hl_retry_at = 0, nil
+    end
+    local key = self:_visualGroupOf(idx)
+    if self._highlighted_sentence_idx == key and hm.boxesCurrent and hm:boxesCurrent() then return true end
+    hm._line_cache = nil
+    local cue = self:_cueSentObj(idx)
+    local ok, visible = pcall(hm.highlightSentence, hm, cue, {sentences = {cue}}, true)
+    if ok and visible then
+        self._highlighted_sentence_idx = key
+        self._last_hl_idx = idx
+        self._hl_fail_count, self._hl_retry_at = 0, nil
+        return true
+    end
+    self._highlighted_sentence_idx = nil
+    local ui = self.plugin and self.plugin.ui
+    if not (ui and ui.rolling and ui.document) then return false end
+    if self.plugin.getSetting and not self.plugin:getSetting("media_follow_page_turn", true) then
+        return false
+    end
+    local jumped = false
+    pcall(function()
+        jumped = self:_withAutoPageTurn(self._gotoSmilFragment, self,
+            entry.text_doc, entry.fragment_id, true, entry.text)
+    end)
+    if not jumped then return false end
+    hm._line_cache = nil
+    if not self:_paintCueWithTurn(idx) then return false end
+    self._last_hl_idx = idx
+    logger.warn("MediaSync: followed the cue through a relayout idx=", idx)
+    return true
+end
+
 function MediaSync:_followSentenceAcrossPages(sentence, pos)
     if not sentence or not pos then return end
     if not self.plugin then return end
@@ -2577,14 +2902,24 @@ function MediaSync:_followSentenceAcrossPages(sentence, pos)
     if self.highlight_manager then
         self.highlight_manager._line_cache = nil
     end
-    -- Re-draw the sentence highlight after the page settles. A grouped cue
-    -- repaints its whole visual group, not just the entry at the turn.
+    -- The page shows the sentence's tail: highlight it in the turn's own
+    -- refresh, not on a page painted without it first. Not for Yellow
+    -- background at Surrounding text 100 %: its colour update stays on the
+    -- cue's strip, after the page, as before (a merged one dithers the page).
+    local hm = self.highlight_manager
+    local colour_strip = hm and hm.paintsColourStrip and hm:paintsColourStrip()
+    if not colour_strip and self:_paintCueWithTurn(sent_idx) then return end
+    -- Not found on the new view: re-draw the sentence highlight after the
+    -- page settles. A grouped cue repaints its whole visual group, not just
+    -- the entry at the turn.
     local ms = self
     local sent_idx_at_turn = sent_idx
     local sent_obj = self:_cueSentObj(sent_idx_at_turn)
     local can_repaint = ms:_followRepaintGuard(ui.document, sent_idx_at_turn)
     UIManager:scheduleIn(0.5, function()
         if not can_repaint() then return end
+        -- The sync loop found it meanwhile: it is on screen once.
+        if ms:_cuePaintedOnView(sent_idx_at_turn) then return end
         if ms.highlight_manager then
             local ok_hl = false
             pcall(function()
@@ -2981,8 +3316,8 @@ function MediaSync:showPlaybackBar()
             and self.plugin.ui.disable_double_tap == false),
         large_mini_bar = self.plugin and self.plugin.getSetting
             and self.plugin:getSetting("large_mini_bar", false) or nil,
-        lines_mode = self.overlay_mode and self.plugin and self.plugin.getSetting
-            and self.plugin:getSetting("player_line_view", false) or nil,
+        -- "8 of 31" on the player bar's title row.
+        chapter_position = function() return self:chapterPosition() end,
         on_sync_nudge = self.overlay_mode and function(delta_ms)
             local p = self.plugin
             if not (p and p.getSetting) then return nil end
@@ -2998,6 +3333,7 @@ function MediaSync:showPlaybackBar()
         loop_active = self.loop_enabled,
         volume_pct = self:getVolume(),
         on_volume = function(pct) self:setVolume(pct) end,
+        volume_live = function() return self:isVolumeLive() end,
         playback_speed = self:getSpeed(),
         ui_widget = self.plugin and self.plugin.ui,
         on_play_pause = function()
@@ -3025,7 +3361,7 @@ function MediaSync:showPlaybackBar()
                         self.media_engine._seek_offset or 0)
                     local gen = self._chain_generation + 1
                     self._chain_generation = gen
-                    self.state = self.STATE.PLAYING
+                    self:_setState(self.STATE.PLAYING)
                     local ok = self.media_engine:play(
                         function() self:_onPlaybackComplete(gen) end,
                         function(err) self:_onPlaybackFail(gen, err) end
@@ -3035,7 +3371,7 @@ function MediaSync:showPlaybackBar()
                         self:_startPositionPoller(gen)
                         self:_publishPlayState(true)
                     else
-                        self.state = self.STATE.STOPPED
+                        self:_setState(self.STATE.STOPPED)
                     end
                 end
                 if self.overlay_mode and self.plugin and self.plugin._startReaderAudiobook then
@@ -3078,8 +3414,8 @@ function MediaSync:showPlaybackBar()
         on_close = function()
             self:stop()
         end,
-        on_chapter_list = function()
-            self:showChapterList()
+        on_chapter_list = function(opts)
+            self:showChapterList(opts)
         end,
         on_speed = function(speed)
             self:setSpeed(speed)
@@ -3107,7 +3443,7 @@ function MediaSync:showPlaybackBar()
         -- and the Bluetooth menu — no overlay "BT" button.
         show_fix_audio = false,
         -- Sit above a visible KOReader footer even when the user did not
-        -- toggle "Keep status bars" — otherwise the mini player overlaps it
+        -- toggle "Keep status bars" — otherwise the player overlaps it
         -- and e-ink ghosts a second bar.
         keep_reader_status_bars = self:_miniBarAboveFooter(),
     }
@@ -3388,11 +3724,18 @@ function MediaSync:_showModalMenu(opts)
     local items = opts.items
     items.current = opts.current or 1
 
+    -- Rows at least 9 mm tall (touch target): as many per page as fit, with
+    -- about two rows' height left for the title and the pager.
+    local dpi = Screen.getDPI and Screen:getDPI() or 160
+    local row_min = math.ceil(dpi * 9 / 25.4)
+    local per_page = math.max(4, math.floor((menu_h - 2 * row_min) / row_min))
+
     local menu = Menu:new{
         title = opts.title,
         item_table = items,
         width = menu_w,
         height = menu_h,
+        items_per_page = per_page,
     }
     self._chapter_menu = menu
 
@@ -3471,7 +3814,7 @@ function MediaSync:_showModalMenuButtonDialog(opts)
         logger.err("MediaSync: ButtonDialog unavailable:", ButtonDialog)
         dlog("chapter: ButtonDialog missing:", tostring(ButtonDialog))
         UIManager:show(InfoMessage:new{
-            text = _("Could not open chapter list.") .. "\nButtonDialog missing",
+            text = _("Could not open chapter list."),
             timeout = 4,
         })
         return
@@ -3511,8 +3854,13 @@ function MediaSync:_showModalMenuButtonDialog(opts)
                 if #label > 80 then
                     label = label:sub(1, 77) .. "..."
                 end
+                -- The list's row: the length after the title, the one
+                -- check for the current row (as the Menu list).
+                if item.mandatory then
+                    label = label .. "  " .. item.mandatory
+                end
                 if i == current then
-                    label = "> " .. label
+                    label = label .. "  \u{2713}"
                 end
                 local cb = item.callback
                 table.insert(buttons, {{
@@ -3570,7 +3918,7 @@ function MediaSync:_showModalMenuButtonDialog(opts)
             dlog("chapter: ButtonDialog:new failed:", tostring(err))
             ms._chapter_menu_window = nil
             UIManager:show(InfoMessage:new{
-                text = _("Could not open chapter list.") .. "\n" .. tostring(err),
+                text = _("Could not open chapter list."),
                 timeout = 6,
             })
         end
@@ -3582,21 +3930,43 @@ function MediaSync:_showModalMenuButtonDialog(opts)
             logger.err("MediaSync: chapter picker failed:", err)
             dlog("chapter: show_page failed:", tostring(err))
             UIManager:show(InfoMessage:new{
-                text = _("Could not open chapter list.") .. "\n" .. tostring(err),
+                text = _("Could not open chapter list."),
                 timeout = 6,
             })
         end
     end)
 end
 
-function MediaSync:showChapterList()
+--- The length of embedded chapter `i`, "12:04", for the list's detail
+--- column: up to the next chapter, or to the end of the audio for the last
+--- one. nil when the end is not known.
+function MediaSync:_chapterLengthText(i)
+    local ch = self.chapters and self.chapters[i]
+    if not ch then return nil end
+    local start = tonumber(ch.start_time or ch.start) or 0
+    local next_ch = self.chapters[i + 1]
+    local stop = next_ch and tonumber(next_ch.start_time or next_ch.start)
+    if not stop and self.media_engine then
+        local ok, d = pcall(function() return self.media_engine:getDuration() end)
+        stop = ok and tonumber(d) or nil
+    end
+    if not stop or stop <= start then return nil end
+    return self:_formatTime(stop - start)
+end
+
+-- opts.on_pick (optional): runs when a chapter is picked, after the list
+-- closes and before the seek. The Audio tab passes it to close the panel the
+-- list opened over: going to the chapter is the point (R18 U9). Closing the
+-- list without a pick leaves the panel where it was.
+function MediaSync:showChapterList(opts)
+    local on_pick = opts and opts.on_pick
     dlog("chapter: showChapterList overlay=", tostring(self.overlay_mode),
         "smil_n=", tostring(self.plugin and self.plugin._smil_overlay_chapters and #self.plugin._smil_overlay_chapters or 0),
         "chapters_n=", tostring(self.chapters and #self.chapters or 0),
         "playlist_n=", tostring(self.playlist_files and #self.playlist_files or 0))
     if self.overlay_mode and self.plugin and self.plugin._smil_overlay_chapters
         and #self.plugin._smil_overlay_chapters > 0 then
-        self:showOverlayChapterList()
+        self:showOverlayChapterList(opts)
         return
     end
     if self.playlist_files and #self.playlist_files > 0 then
@@ -3614,11 +3984,14 @@ function MediaSync:showChapterList()
     local current_chapter, current_idx = self:getCurrentChapter()
     local items = {}
     for i, ch in ipairs(self.chapters) do
+        -- Fern list row: the title, and on the right, in the detail column,
+        -- the chapter's length (as the Storyteller list below).
         table.insert(items, {
-            text = (ch.title or _("Chapter") .. " " .. i)
-                .. "  (" .. self:_formatTime(ch.start_time) .. ")",
+            text = ch.title or (_("Chapter") .. " " .. i),
+            mandatory = self:_chapterLengthText(i),
             callback = function()
                 self:_closeModalMenu()
+                if on_pick then on_pick() end
                 self:seekToChapter(i)
             end,
         })
@@ -3628,7 +4001,8 @@ end
 
 --- Storyteller read-along: list every SMIL content-document chapter, not just
 --- the four embedded MP4 audio segments shown in the playlist menu.
-function MediaSync:showOverlayChapterList()
+function MediaSync:showOverlayChapterList(opts)
+    local on_pick = opts and opts.on_pick
     local chapters = self.plugin and self.plugin._smil_overlay_chapters
     if not chapters or #chapters == 0 then
         dlog("chapter: overlay list empty")
@@ -3669,14 +4043,23 @@ function MediaSync:showOverlayChapterList()
         local ch = u.ch
         local seek_idx = u.index
         table.insert(items, {
-            text = (ch.title or _("Chapter") .. " " .. i)
-                .. "  (" .. self:_formatTime(u.duration) .. ")",
+            text = ch.title or (_("Chapter") .. " " .. i),
+            mandatory = (tonumber(u.duration) or 0) > 0 and self:_formatTime(u.duration) or nil,
             callback = function()
                 self:_closeModalMenu()
+                if on_pick then on_pick() end
                 self:seekToOverlayChapter(seek_idx)
             end,
         })
     end
+    table.insert(items, {
+        text = _("From start"),
+        callback = function()
+            self:_closeModalMenu()
+            if on_pick then on_pick() end
+            self:seekToOverlayChapter(unique[1].index)
+        end,
+    })
     local ok, err = pcall(function()
         self:_showModalMenu{ title = _("Chapters"), items = items, current = current_idx }
     end)
@@ -3684,7 +4067,7 @@ function MediaSync:showOverlayChapterList()
         logger.err("MediaSync: showOverlayChapterList failed:", err)
         dlog("chapter: showOverlayChapterList failed:", tostring(err))
         UIManager:show(InfoMessage:new{
-            text = _("Could not open chapter list.") .. "\n" .. tostring(err),
+            text = _("Could not open chapter list."),
             timeout = 6,
         })
     end
@@ -3742,12 +4125,12 @@ function MediaSync:seekToOverlayProgress(pct)
     self:_seekToOverlayFileTime(chosen.path, chosen.time)
 end
 
-function MediaSync:_seekToOverlayFileTime(audio_path, local_time)
+function MediaSync:_seekToOverlayFileTime(audio_path, local_time, skip_full_refresh)
     local_time = tonumber(local_time) or 0
     local function after_audio_ready()
         -- Let the new part settle before seeking (Kindle A2DP bridge needs it).
         UIManager:scheduleIn(0.2, function()
-            self:seekToTime(local_time)
+            self:seekToTime(local_time, skip_full_refresh)
         end)
     end
     if audio_path and self.media_engine
@@ -3772,7 +4155,7 @@ function MediaSync:_seekToOverlayFileTime(audio_path, local_time)
         return
     end
     -- Same file: seek immediately, no settle delay.
-    self:seekToTime(local_time)
+    self:seekToTime(local_time, skip_full_refresh)
 end
 
 function MediaSync:showPlaylist()
@@ -3780,7 +4163,22 @@ function MediaSync:showPlaylist()
         return
     end
 
-    local items = {}
+    -- Shuffle and loop lead the list (they were buttons on the full-screen
+    -- player, gone in R75). A tap switches one and opens the list again.
+    local function toggle(fn)
+        return function()
+            self:_closeModalMenu()
+            fn(self)
+            self:showPlaylist()
+        end
+    end
+    local items = {
+        { text = _("Shuffle"), mandatory = self.is_shuffled and _("On") or _("Off"),
+          callback = toggle(self.shufflePlaylist) },
+        { text = _("Loop"), mandatory = self.loop_enabled and _("On") or _("Off"),
+          callback = toggle(self.toggleLoop) },
+    }
+    local leading = #items
     for i, f in ipairs(self.playlist_files) do
         table.insert(items, {
             text = f.name,
@@ -3793,7 +4191,7 @@ function MediaSync:showPlaylist()
     self:_showModalMenu{
         title = _("Playlist"),
         items = items,
-        current = self.current_playlist_idx or 1,
+        current = leading + (self.current_playlist_idx or 1),
     }
 end
 

@@ -34,17 +34,19 @@ To disconnect, use **Logout** in the same menu, and revoke the device in Storyte
 
 ## 📚 Library and downloads
 
-Go to Fern's Home. With cover view on (**Settings → Library → Display mode → Mosaic with cover images**), your Storyteller books appear after the books already on the Kobo.
+Go to Home. With cover view on (**Settings → Library → Display mode → Mosaic with cover images**), your Storyteller books appear after the books already on the Kobo.
 
 | Control | What it does |
 |---|---|
-| **Sync** | Fetches the current list of books and covers from the server |
+| **Sync** | Fetches the current list of books and covers from the server, and shows the sync status |
 | **Search** | Finds a title among local and Storyteller books |
-| **Sort** | Orders the shelf: last read, recently added, title, author or series order |
+| **Sort books** | Orders the shelf: last read, recently added, title, author or series order |
 | **Cloud** | Shows or hides books that are on the server but not on the Kobo |
 | **More** | Home's other actions |
 
-- A book that is on the server only has a small download mark on its cover. **Tap it** to download. Hold it for its sheet, with **Download book** and **Book details**.
+- Home also fetches the list on its own when you open it, and when Wi-Fi connects or the Kobo wakes while Home is on screen (not under History). Opening a book stops a fetch still running.
+- The Sync badge means something needs you: sign in again, a permission or server error, or a server that stayed unreachable after Fern tried again. A dropped or slow connection alone shows no mark; Fern tries once more a few seconds later, or when Wi-Fi next connects, without turning Wi-Fi on. Tap **Sync** to see the full status, including a network error Fern is still retrying.
+- A book that is on the server only has a download badge on its cover. **Tap it** to download. Hold it for its sheet, with **Download book** and **Book details**.
 - Two books can download at a time. Start the next one when one finishes.
 - Progress shows on the cover. Tap a downloading cover to cancel; Fern asks first, and canceling discards the partial file.
 - A download that was interrupted by sleep, a dropped connection or closing Fern resumes where it stopped. If the book changed on the server in the meantime, it starts over.
@@ -59,8 +61,10 @@ Read-along EPUBs are large because they contain the audio. Check free space befo
 In a book, **More → Storyteller → Reading position** has the sync settings.
 
 - **Sync on open and close** (on by default). Opening a book compares the Kobo's place with the server's; closing it sends yours.
-- If the two differ when you open a book, Fern asks: **Keep Kobo**, **Use Storyteller**, or **Decide later**. Nothing moves until you choose.
-- **Automatically sync** also sends your place every few page turns while you read. It is off by default and costs battery, because it keeps Wi-Fi busy.
+- If the two differ when you open a book, the position sheet above the page number says which one is ahead and by how much. Tap where to read from (**Stay at …**, **Jump ahead to …** or **Go back to …**), or **Decide later**. Nothing moves until you choose.
+  - When both are at about the same percentage, or Fern can't tell which way the Storyteller place lies, the sheet shows both places and the buttons read **Keep Kobo** and **Use Storyteller**.
+  - If a place has no usable percentage, the older **Choose a reading position** box appears instead, with the same three choices.
+- **Automatically sync** (on once you sign in, until you switch it off; Fern keeps your choice). Together with **Sync on open and close**, the opening check comes first; once you have chosen, or the places matched, Fern also saves your place every few page turns and checks again when the Kobo wakes and when Wi-Fi connects. If the server's place moved meanwhile, you get the same choice; your place is never sent over it. Nothing automatic runs while the choice is open. If the opening check couldn't reach the server, or you chose **Decide later**, nothing is sent until the two places have been compared. With **Sync on open and close** off, it syncs when a book opens, on wake and when Wi-Fi connects, and sends your place every few page turns. Either way it keeps Wi-Fi busier.
 - **Sync now**, **Push progress now** and **Pull progress now** do it by hand.
 
 Sync needs Wi-Fi. If the Kobo is offline when a book opens, Fern compares the two places once Wi-Fi is back. A place that could not be sent stays on the Kobo and is offered the next time the book opens.
@@ -101,7 +105,7 @@ KOReader stores these in plain text in `.adds/koreader/settings/opds.lua`.
 
 ## 📁 Without a server
 
-Fern works without Storyteller. Copy read-along EPUBs made by Storyteller, or any EPUB with media overlays, to the Kobo over USB and open them from Home. Narration, sentence focus, Return to narration and the headphone controls all work. Only the Home library, downloads and position sync need the server.
+Fern works without Storyteller. Copy read-along EPUBs made by Storyteller, or any EPUB with media overlays, to the Kobo over USB and open them from Home. Narration, narration highlight, Return to narration and the headphone controls all work. Only the Home library, downloads and position sync need the server.
 
 ## 🩺 Troubleshooting
 

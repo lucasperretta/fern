@@ -1,0 +1,29 @@
+--- a/koreader.sh
++++ b/koreader.sh
+@@ -98,7 +98,7 @@
+     if [ -f "${NEWUPDATE}" ]; then
+         # Clear screen to delete UI leftovers
+         ./fbink --cls
+-        ./fbink -q -y -7 -pmh "Updating KOReader"
++        ./fbink -q -y -7 -pmh "Updating Fern"
+         # Keep a copy of the old manifest for cleaning leftovers later.
+         cp "${KOREADER_DIR}/ota/package.index" /tmp/
+         # Setup the FBInk daemon
+@@ -128,7 +128,7 @@
+             # Cleanup leftovers from previous install.
+             (cd "${UNPACK_DIR}" && grep -xvFf "${KOREADER_DIR}/ota/package.index" /tmp/package.index | xargs -r rm -vf)
+             ./fbink -q -y -6 -pm "Update successful :)"
+-            ./fbink -q -y -5 -pm "KOReader will start momentarily . . ."
++            ./fbink -q -y -5 -pm "Fern will start momentarily . . ."
+ 
+             # Warn if the startup script has been updated...
+             if [ "$(md5sum "/tmp/koreader.sh" | cut -f1 -d' ')" != "$(md5sum "${KOREADER_DIR}/koreader.sh" | cut -f1 -d' ')" ]; then
+@@ -137,7 +137,7 @@
+         else
+             # Uh oh...
+             ./fbink -q -y -6 -pmh "Update failed :("
+-            ./fbink -q -y -5 -pm "KOReader may fail to function properly!"
++            ./fbink -q -y -5 -pm "Fern may fail to function properly!"
+         fi
+         rm -f /tmp/package.index "${NEWUPDATE}" # always purge newupdate to prevent update loops
+         unset CPOINTS FBINK_NAMED_PIPE

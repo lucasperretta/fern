@@ -65,9 +65,13 @@ function Audiobook:currentReadAlongBluetoothAction()
 end
 
 function Audiobook:_cancelBluetoothWork()
+    local disconnect = self._bt_disconnect_attempt
+    self._bt_disconnect_attempt = nil
+    if disconnect and disconnect.stop_query then disconnect.stop_query() end
     local attempt = self._bt_connect_attempt
     self._bt_connect_attempt = nil
-    -- The headphone picker leaves its waiting state when its attempt is withdrawn.
+    if type(attempt) == "table" and attempt.stop_pairing then attempt.stop_pairing() end
+    -- The Choose headphones dialog leaves its waiting state when its attempt is withdrawn.
     if type(attempt) == "table" and attempt.on_canceled then attempt.on_canceled() end
     if self.bt_manager then
         self.bt_manager:cancelReadAlongBluetooth()
@@ -84,7 +88,7 @@ function Audiobook:_closeHeadphonePicker(reason)
     return false
 end
 
---- Open the headphone picker without a queued sentence (manual entry).
+--- Open the Choose headphones dialog without a queued sentence (manual entry).
 -- Connecting returns to the reader; it never starts narration.
 function Audiobook:openHeadphonePicker()
     local bt = self.bt_manager
@@ -176,6 +180,16 @@ function Audiobook:init()
         MenuBuilder = try_dofile(_utils_dir .. "menubuilder.lua")
         Utils = try_dofile(_utils_dir .. "utils.lua")
         SessionRecorder = try_dofile(_utils_dir .. "sessionrecorder.lua")
+        -- Real sleep after a long pause on the listening lock screen. Loaded
+        -- once per run: its wake flag must outlive a reader reopen.
+        if not package.loaded["audiobook_pausedsleep"] then
+            package.loaded["audiobook_pausedsleep"] = try_dofile(_utils_dir .. "pausedsleep.lua")
+        end
+        -- The listening lock screen (power button and sleep cover while
+        -- narration plays). One per run: it holds the power hook.
+        if not package.loaded["audiobook_lockscreen"] then
+            package.loaded["audiobook_lockscreen"] = try_dofile(_utils_dir .. "lockscreen.lua")
+        end
         -- Page buttons control narration audio while the player is in front.
         local PageButtons = try_dofile(_utils_dir .. "pagebuttons.lua")
         if PageButtons then pcall(PageButtons.install) end
@@ -234,6 +248,9 @@ function Audiobook:init()
     -- Install SleepCover event override so we can prevent device suspend
     -- while audio is playing (when the user enables the setting).
     self:_installSleepCoverOverride()
+    -- A short power press while narration plays locks the screen instead.
+    local LockScreen = package.loaded["audiobook_lockscreen"]
+    if LockScreen then pcall(LockScreen.install, self) end
 
     -- If the user chose "Play aligned/enriched audiobook" from the browser,
     -- the FileManager plugin instance stored a pending request before ReaderUI
@@ -628,7 +645,7 @@ end
 
 --- Corner player: Speed button. The one handler for this switch, here in
 --- General settings and on the panel's Playback speed page: saves the
---- setting and lays an open corner player out again at once.
+--- setting and lays an open minified player out again at once.
 -- speedprefs.lua, loaded once: the menu asks on every repaint.
 local speed_prefs
 local function speedPrefs()
@@ -662,7 +679,7 @@ local function cornerSkipMenu(plugin, title, direction)
         end,
         sub_item_table_func = function()
             local choices = {}
-            for _, seconds in ipairs{ 15, 30 } do
+            for _i, seconds in ipairs{ 15, 30 } do
                 choices[#choices + 1] = {
                     text = T(_("%1 seconds"), seconds),
                     checked_func = function() return plugin:getSetting(key, 15) == seconds end,
@@ -684,19 +701,19 @@ local function cornerSkipMenu(plugin, title, direction)
     }
 end
 
--- A page-button select (pagebuttons.lua: "press" or "hold") as a radio
--- submenu, the same setting as the Fern panel's Audio › Button press / hold.
-local function pageButtonsMenu(plugin, title, name, help_text)
+-- Button choices shared with the Fern Audio panel.
+local function pageButtonsMenu(plugin, title, name)
     local PB = plugin._page_buttons
     -- Never nil: the row sits in the middle of a menu list.
     if not (PB and PB.selects and PB.selects[name]) then return { text = title, enabled = false } end
-    local function on() return plugin:getSetting("page_buttons_audio", true) ~= false end
+    local function on()
+        return name == "headphones" or plugin:getSetting("page_buttons_audio", true) ~= false
+    end
     return {
         text_func = function()
             return title .. " (" .. PB.choice(plugin, name).text .. ")"
         end,
         enabled_func = on,
-        help_text = help_text,
         sub_item_table_func = function()
             local choices = {}
             for _, choice in ipairs(PB.selects[name].choices) do
@@ -755,10 +772,12 @@ function Audiobook:addToMainMenu(menu_items)
         help_text_func = function() return BtUI.btMenuLabel(self) end,
         sub_item_table_func = function()
             local controls = BtUI.buildBluetoothMenu(self)
+            controls.kobo_title = _("Bluetooth")
             controls[#controls].separator = true
             local options = {
                 {
                     text = _("Headset media buttons"),
+                    kobo_icon = "play",
                     checked_func = function()
                         return self:getSetting("bt_media_control", true)
                     end,
@@ -774,6 +793,8 @@ function Audiobook:addToMainMenu(menu_items)
                 },
                 {
                     text = _("Reconnect BT on track change"),
+                    kobo_panel_label = _("Reconnect on track change"),
+                    mandatory = not (Device and Device.isKindle and Device:isKindle()) and _("Kindle only") or nil,
                     enabled_func = function()
                         return Device.isKindle and Device:isKindle()
                     end,
@@ -786,6 +807,12 @@ function Audiobook:addToMainMenu(menu_items)
                     help_text = _("Kindle + AirPods: when enabled, each playlist/Storyteller audio-file boundary runs a Bluetooth Disconnect→Connect cycle before the next file starts (~5–10 s gap). Off by default; the plugin still keeps a silent A2DP keepalive across the gap. Turn this on only if audio goes silent at chapter/chunk transitions."),
                 },
                 {
+                    kobo_icon = "timer",
+                    kobo_panel_label = _("Disconnect alert"),
+                    mandatory_func = function()
+                        local val = self:getSetting("bt_disconnect_check", 30)
+                        return val == 0 and _("Off") or T(_("%1 s"), val)
+                    end,
                     text_func = function()
                         local val = self:getSetting("bt_disconnect_check", 30)
                         if val == 0 then
@@ -821,13 +848,19 @@ function Audiobook:addToMainMenu(menu_items)
             },
             -- ── Media playback (audio files & EPUB overlays) ──
             {
-                text = _("Play aligned/enriched audiobook"),
+                -- While narration runs in this book: Open the player (R79),
+                -- the bottom player over the page; the way back from No player.
+                text_func = function()
+                    if self:_narrationPlayer() then return _("Open the player") end
+                    return _("Play aligned/enriched audiobook")
+                end,
                 enabled_func = function()
                     return (self._init_ok and self.media_sync ~= nil
                             and ((self.ui and self.ui.document) or self:_isFileManager())) or false
                 end,
                 callback = function(touchmenu_instance)
                     if touchmenu_instance then touchmenu_instance:closeMenu() end
+                    if self:openNarrationPlayer() then return end
                     self:startMediaPlayback()
                 end,
             },
@@ -1101,17 +1134,22 @@ function Audiobook:addToMainMenu(menu_items)
                             local FocusDim = dofile(PLUGIN_PATH .. "focusdim.lua")
                             return T(_("Surrounding text: %1"), FocusDim.label(self))
                         end,
-                        callback = function()
+                        -- R18 U9: the editor opens over the menu, and Set
+                        -- returns to it with the new value in this row.
+                        keep_menu_open = true,
+                        callback = function(touchmenu_instance)
                             local FocusDim = dofile(PLUGIN_PATH .. "focusdim.lua")
                             local SpinWidget = require("ui/widget/spinwidget")
                             UIManager:show(SpinWidget:new{
                                 title_text = _("Surrounding text"),
-                                info_text = _("How visible the text around the narrated sentence is while listening. 100% keeps normal text."),
+                                -- R17: only what 100 % means (K3); the title says the rest.
+                                info_text = _("100% keeps normal text."),
                                 value = FocusDim.visible(self),
                                 value_min = 0, value_max = 100, value_step = 5, value_hold_step = 10,
                                 unit = "%", ok_text = _("Set"),
                                 callback = function(spin)
                                     FocusDim.setVisible(self, spin.value)
+                                    if touchmenu_instance then touchmenu_instance:updateItems() end
                                 end,
                             })
                         end,
@@ -1131,13 +1169,54 @@ function Audiobook:addToMainMenu(menu_items)
                     },
                     {
                         text_func = function()
+                            local labels = {
+                                bottom = _("Bottom player"), minified = _("Minified player"),
+                                none = _("No player"), last = _("Last used"),
+                            }
+                            return T(_("Player opens as: %1"), labels[self:_playerOpensAs()])
+                        end,
+                        sub_item_table_func = function()
+                            local items = {}
+                            for _i, row in ipairs{
+                                { "bottom", _("Bottom player") }, { "minified", _("Minified player") },
+                                { "none", _("No player") }, { "last", _("Last used") },
+                            } do
+                                items[#items + 1] = {
+                                    text = row[2],
+                                    radio = true,
+                                    checked_func = function() return self:_playerOpensAs() == row[1] end,
+                                    callback = function()
+                                        local kept = self:_keepsPlayerSpace()
+                                        self:setSetting("player_opens_as", row[1])
+                                        self:_applyPlayerOpensAs(kept)
+                                    end,
+                                }
+                            end
+                            return items
+                        end,
+                        help_text = _("The player narration starts with. With No player, open it from Open the player in this menu."),
+                    },
+                    {
+                        text = _("Keep player space"),
+                        enabled_func = function() return not self:_noPlayer() end,
+                        checked_func = function() return self:_keepsPlayerSpace() end,
+                        callback = function()
+                            local kept = self:_keepsPlayerSpace()
+                            self:toggleSetting("keep_player_space", false)
+                            self:_applyPlayerSpaceChange(kept)
+                        end,
+                        help_text = _("Keeps the minified player's strip free at the bottom of read-along books, so Play and Stop don't re-lay out the page."),
+                    },
+                    {
+                        text_func = function()
                             return T(_("Corner player opacity: %1%"), self:getSetting("corner_player_opacity", 40))
                         end,
-                        callback = function()
+                        keep_menu_open = true,
+                        callback = function(touchmenu_instance)
                             local SpinWidget = require("ui/widget/spinwidget")
                             UIManager:show(SpinWidget:new{
+                                -- R17: no info text; the title says what it sets.
                                 title_text = _("Corner player opacity"),
-                                info_text = _("Opacity of the controls when the narration player is collapsed."),
                                 value = self:getSetting("corner_player_opacity", 40),
                                 value_min = 10, value_max = 100, value_step = 5, value_hold_step = 10,
                                 unit = "%", ok_text = _("Set"),
@@ -1148,9 +1227,17 @@ function Audiobook:addToMainMenu(menu_items)
                                         bar:refreshCornerOpacity()
                                         UIManager:setDirty("all", "ui", bar.dimen)
                                     end
+                                    if touchmenu_instance then touchmenu_instance:updateItems() end
                                 end,
                             })
                         end,
+                    },
+                    {
+                        -- MediaEngine "Live speed"; read at each start of the
+                        -- audio, so one stream never mixes the two players.
+                        text = _("Change speed without a pause"),
+                        checked_func = function() return self:getSetting("live_speed_player", false) == true end,
+                        callback = function() self:toggleSetting("live_speed_player", false) end,
                     },
                     cornerSkipMenu(self, _("Corner player: Back"), "back"),
                     cornerSkipMenu(self, _("Corner player: Skip"), "forward"),
@@ -1167,12 +1254,11 @@ function Audiobook:addToMainMenu(menu_items)
                         text = _("Page buttons control audio"),
                         checked_func = function() return self:getSetting("page_buttons_audio", true) ~= false end,
                         callback = function() self:toggleSetting("page_buttons_audio", true) end,
-                        help_text = _("While narration plays or is paused and its player is in front, the page buttons do what Page buttons: press and Page buttons: hold say. The volume-up button is the upper one (the right one in landscape), and volume moves in ten steps. Off, or without narration, the buttons turn pages as usual."),
+                        help_text = _("While the narration player is in front. The upper button (right in landscape) is volume up."),
                     },
-                    pageButtonsMenu(self, _("Page buttons: press"), "press",
-                        _("What a short press of a page button does while the narration player is in front. Volume: the volume-up button turns it up, the other down. Sentence: narration moves to the next or previous sentence, in the direction the button turns pages.")),
-                    pageButtonsMenu(self, _("Page buttons: hold"), "hold",
-                        _("What holding a page button does while the narration player is in front. Play/pause, speed: the volume-up button plays or pauses, the other steps to the next quick speed. Volume: the volume changes after a short hold and keeps changing while you hold.")),
+                    pageButtonsMenu(self, _("Page buttons: press"), "press"),
+                    pageButtonsMenu(self, _("Page buttons: hold"), "hold"),
+                    pageButtonsMenu(self, _("Headphone buttons"), "headphones"),
                     {
                         text = _("Auto-advance pages"),
                         enabled_func = function() return (self.ui and self.ui.document) or false end,
@@ -1416,7 +1502,7 @@ function Audiobook:addToMainMenu(menu_items)
                             local cur = self:getSetting("smil_sync_offset_ms", 0)
                             UIManager:show(SpinWidget:new{
                                 title_text = _("Overlay sync offset"),
-                                info_text = _("Positive values delay the highlight (use when the highlight runs ahead of the narration); negative values advance it."),
+                                info_text = _("+ delays the highlight"),
                                 value = cur / 1000,
                                 value_min = -60,
                                 value_max = 60,
@@ -1443,6 +1529,16 @@ function Audiobook:addToMainMenu(menu_items)
                         help_text = _("A taller player bar with bigger buttons that are easier to hit. Off by default. Applies the next time playback starts."),
                     },
                     {
+                        text = _("Back and Skip on the classic bar"),
+                        keep_menu_open = true,
+                        checked_func = function()
+                            return self:getSetting("classic_player_skips", false)
+                        end,
+                        callback = function()
+                            self:toggleSetting("classic_player_skips", false)
+                        end,
+                    },
+                    {
                         text = _("Arrange the bar's buttons"),
                         keep_menu_open = true,
                         enabled_func = function()
@@ -1452,16 +1548,6 @@ function Audiobook:addToMainMenu(menu_items)
                             self:_arrangeBarButtons()
                         end,
                         help_text = _("Tap an item, then move it with the arrows. Buttons above \"Title and time\" sit to its left, those below it to its right; ✕ stays at the end. Each bar shows only the buttons that apply to it. Large player bar only."),
-                    },
-                    {
-                        text = _("Line-by-line view in the full-screen player"),
-                        checked_func = function()
-                            return self:getSetting("player_line_view", false)
-                        end,
-                        callback = function()
-                            self:toggleSetting("player_line_view", false)
-                        end,
-                        help_text = _("EPUB read-along: the full-screen player shows the previous, current and next sentence in place of the cover, with sync adjusters below. Applies the next time playback starts."),
                     },
                 },
             },
@@ -1518,14 +1604,9 @@ function Audiobook:addToMainMenu(menu_items)
                 end,
                 keep_menu_open = true,
                 callback = function(touchmenu_instance)
-                    local summary = self:_cleanupCaches({ dry_run = false })
-                    if summary then
-                        UIManager:show(InfoMessage:new{
-                            text = T(_("Audiobook cache: freed %1 MB."),
-                                summary.freed_mb or 0),
-                            timeout = 3,
-                        })
-                    end
+                    -- R18 U2/U9: the row's new size is the answer; no
+                    -- "freed N MB" message over the menu.
+                    self:_cleanupCaches({ dry_run = false })
                     if touchmenu_instance then touchmenu_instance:updateItems() end
                 end,
                 help_text = _("Extracted audiobook audio is kept here so a book reopens quickly. Cleanup runs automatically for books unused for 60 days, when the caches exceed 2 GB in total, or when the card is low on space. The open book is never removed. Tap to clean up now."),
@@ -1612,6 +1693,15 @@ function Audiobook:addToMainMenu(menu_items)
             },
         },
     }
+    if package.loaded.kobo_theme then
+        local items = menu_items.audiobook.sub_item_table
+        for i, item in ipairs(items) do
+            if item.text == _("Check for updates") then
+                table.remove(items, i)
+                break
+            end
+        end
+    end
 end
 
 --- Legacy hook: dictionary popup "DictButtonsReady" event (KOReader <= 2026.03).
@@ -1801,7 +1891,7 @@ function Audiobook:startReadAlong(text, start_pos, anchor_xp)
         end
         local ConfirmBox = require("ui/widget/confirmbox")
         UIManager:show(ConfirmBox:new{
-            text = _("No audio output device found.\n\nTTS synthesis will run but audio may not play. Start anyway?"),
+            text = _("No audio output. Start anyway?"),
             ok_text = _("Start"),
             cancel_text = _("Cancel"),
             ok_callback = function()
@@ -1937,13 +2027,28 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
 
     local function showNotice(text)
         local notice
-        notice = InfoMessage:new{
-            text = text, icon = "lucide-fine/hourglass", dismissable = true,
-            honor_silent_mode = false,
-            dismiss_callback = function()
-                if self._audiobook_start_notice == notice then self._audiobook_start_notice = nil end
-            end,
-        }
+        local function cancel()
+            if self._audiobook_start_notice == notice then self._audiobook_start_notice = nil end
+        end
+        if package.loaded.kobo_theme then
+            local ButtonDialog = require("ui/widget/buttondialog")
+            notice = ButtonDialog:new{
+                title = text,
+                modal = true,
+                dismissable = true,
+                honor_silent_mode = false,
+                onCloseWidget = function(dialog)
+                    UIManager:setDirty(nil, "ui", dialog.movable.dimen)
+                end,
+                tap_close_callback = cancel,
+                buttons = {{ { text = _("Cancel"), callback = function() notice:onClose() end } }},
+            }
+        else
+            notice = InfoMessage:new{
+                text = text, icon = "lucide-fine/hourglass", dismissable = true,
+                honor_silent_mode = false, dismiss_callback = cancel,
+            }
+        end
         self._audiobook_start_notice = notice
         UIManager:show(notice)
         return notice
@@ -2072,7 +2177,8 @@ function Audiobook:_readerSessionActive(document)
     return doc_path ~= nil and self._smil_doc_path == doc_path
 end
 
-function Audiobook:startMediaPlayback()
+function Audiobook:startMediaPlayback(options)
+    options = options or {}
     if not self._init_ok or not self.media_sync then
         self:_showInitError()
         return
@@ -2082,7 +2188,19 @@ function Audiobook:startMediaPlayback()
     local doc_path = self.ui and self.ui.document and (self.ui.document.file_path or self.ui.document.file)
     if doc_path then
         -- Reader mode: keep existing auto-detection behavior.
-        self:_startReaderAudiobook(function() self:_startMediaPlaybackForDocument(doc_path) end)
+        self:_startReaderAudiobook(function()
+            local panel = options.underneath
+            if panel and UIManager:isWidgetShown(panel) then
+                -- Keep the newly opened bar below the panel that started it.
+                local modal = panel.modal
+                panel.modal = true
+                local ok, err = pcall(self._startMediaPlaybackForDocument, self, doc_path, options.on_state_changed)
+                panel.modal = modal
+                if not ok then error(err, 0) end
+            else
+                self:_startMediaPlaybackForDocument(doc_path, options.on_state_changed)
+            end
+        end)
         return
     end
 
@@ -2098,25 +2216,25 @@ function Audiobook:startMediaPlayback()
     })
 end
 
-function Audiobook:_startMediaPlaybackForDocument(doc_path)
+function Audiobook:_startMediaPlaybackForDocument(doc_path, on_state_changed)
     -- Try SMIL Media Overlays first
     if self:_hasMediaOverlays() then
-        self:_startSmilPlayback(doc_path, nil, true)
+        self:_startSmilPlayback(doc_path, nil, true, { on_state_changed = on_state_changed })
         return
     end
 
     -- No SMIL: try to auto-detect a matching audiobook file
-    local matching_audio = self:_findMatchingAudiobook(doc_path)
+    local settings = self.ui and self.ui.doc_settings
+    local remembered = settings and settings:readSetting("audiobook_matching_audio")
+    local matching_audio = self:_findMatchingAudiobook(doc_path, remembered)
     if matching_audio then
-        local ConfirmBox = require("ui/widget/confirmbox")
-        UIManager:show(ConfirmBox:new{
-            text = T(_("No embedded narration found for this book.\n\nFound matching audiobook:\n%1\n\nPlay it?"), matching_audio:match("([^/]+)$") or matching_audio),
-            ok_text = _("Play"),
-            cancel_text = _("Cancel"),
-            ok_callback = function()
-                self:_playAudioFile(matching_audio)
-            end,
-        })
+        if settings and matching_audio ~= remembered then
+            settings:saveSetting("audiobook_matching_audio", matching_audio)
+        end
+        -- The route check has already succeeded for this Play action.
+        local saved = self:_getSavedPosition(matching_audio)
+        self:_startAudioFile(matching_audio, nil, saved and saved > 30 and saved or 0)
+        if on_state_changed then on_state_changed() end
         return
     end
 
@@ -2129,7 +2247,7 @@ function Audiobook:_startMediaPlaybackForDocument(doc_path)
         return
     end
     UIManager:show(InfoMessage:new{
-        text = _("This book has no embedded narration.\n\nPlace an audiobook file with the same name in the same folder, or use Play unaligned audiobook to play a separate file."),
+        text = _("No narration in this book."),
         timeout = 5,
     })
 end
@@ -2406,10 +2524,6 @@ function Audiobook:_entryOnCurrentPage(parser, timing_data)
     return list[found]
 end
 
---- Parse this book's overlays in a child process when there is no stored
---- parse yet. Progress shows in the bar; pages keep turning. When it ends,
---- resume(moved, prepare_only) is called, moved = the reader left the page
---- they were on. Returns false when the caller should load in-process.
 --- Remove a book's overlay cache directory. Used before a background parse
 --- and when one is cancelled: a killed unzip can leave a partial audio file,
 --- and the extractor trusts any file that exists. Nothing is lost here: the
@@ -2424,13 +2538,37 @@ function Audiobook:_removeOverlayCacheFor(doc_path)
     logger.warn("Audiobook: cleared overlay cache", dir)
 end
 
+function Audiobook:_showOverlayLoadUnavailable(on_state_changed)
+    self:_closeAudiobookStartNotice()
+    if on_state_changed then on_state_changed() end
+    UIManager:show(InfoMessage:new{
+        text = _("Could not load the built-in audiobook. Try again."),
+        timeout = 4,
+    })
+end
+
+-- Let overlay jobs and media state changes settle before updating the card.
+function Audiobook:_refreshNarrationCard()
+    local panel = self.ui and self.ui._kobo_panel
+    if not (panel and panel.visible and panel.refreshNarrationCard) or self._narration_card_refresh == panel then return end
+    self._narration_card_refresh = panel
+    UIManager:nextTick(function()
+        if self._narration_card_refresh ~= panel then return end
+        self._narration_card_refresh = nil
+        if self.ui and self.ui._kobo_panel == panel then panel:refreshNarrationCard() end
+    end)
+end
+
+--- Parse overlays in a cancellable child process, then pass the result
+--- to the latest playback request for the book.
 function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
-    opts = opts or {}
     local plugin_dir = PLUGIN_PATH:sub(1, -2)
+    local fern = package.loaded.kobo_theme
     if not self.media_sync then return false end
-    if self._overlay_bg_no_cache == doc_path then return false end
-    if parser:hasTimingCache(doc_path, plugin_dir) then return false end
-    if not pcall(require, "string.buffer") then return false end -- no parse cache
+    if not fern and (self._overlay_bg_no_cache == doc_path or parser:hasTimingCache(doc_path, plugin_dir)) then
+        return false
+    end
+    if not pcall(require, "string.buffer") then return false end -- worker result format
     local ok_l, OverlayLoader = pcall(dofile, PLUGIN_PATH .. "overlayloader.lua")
     if not (ok_l and OverlayLoader and OverlayLoader.available()) then
         logger.warn("Audiobook: background load unavailable:", tostring(OverlayLoader))
@@ -2443,6 +2581,12 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
         if opts.replace_selection or (job.prepare_only and not opts.prepare_only) then
             job.prepare_only = false
             job.resume = resume
+            job.on_state_changed = opts.on_state_changed
+            self:_refreshNarrationCard()
+        end
+        if opts.on_state_changed then
+            opts.on_state_changed()
+            return true
         end
         UIManager:show(InfoMessage:new{
             text = _("Still loading. Playback starts when ready."),
@@ -2462,6 +2606,7 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
         doc_path = doc_path,
         prepare_only = opts.prepare_only and true or false,
         resume = resume,
+        on_state_changed = opts.on_state_changed,
         start_xp = self:_readerXPointer(),
         shown_bar = not (ms.playback_bar and ms.playback_bar:isVisible()),
     }
@@ -2493,14 +2638,15 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
             -- above already names the book.
             setText(T(_("Loading %1 / %2"), cur, total))
         end,
-        function(ok, err)
+        function(result, err)
             if self._overlay_job ~= job then return end
             self._overlay_job = nil
+            self:_refreshNarrationCard()
             if self:_openDocPath() ~= doc_path then
                 setText(nil)
                 return
             end
-            if not ok then
+            if not result then
                 local why = tostring(err or "no timing data")
                 logger.warn("Audiobook: no media overlays:", why)
                 dlog("overlay load failed:", why, "book=", doc_path:match("([^/]+)$") or "?")
@@ -2508,28 +2654,36 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
                     ok = false, stage = "loadFromEpub", error = why,
                     book = doc_path:match("([^/]+)$"),
                 })
-                -- Do not fork the same parse again this session, and do not
-                -- let a half-written extraction survive.
-                self._overlay_bg_no_cache = doc_path
+                -- Legacy installs may retry in-process. On Fern a retry
+                -- still uses the worker so the reader can cancel it.
+                if not fern then self._overlay_bg_no_cache = doc_path end
                 self:_removeOverlayCacheFor(doc_path)
                 dropBar()
+                if job.on_state_changed then job.on_state_changed() end
                 UIManager:show(InfoMessage:new{
                     text = _("This book has no built-in audiobook."),
                     timeout = 4,
                 })
                 return
             end
-            if not parser:hasTimingCache(doc_path, plugin_dir) then
-                -- Parsed but not stored: load in-process next time instead
-                -- of forking the same parse again.
-                self._overlay_bg_no_cache = doc_path
+            if result.epub_fp and not parser.sameFingerprint(
+                    result.epub_fp, parser:_epubFingerprint(doc_path)) then
+                dropBar()
+                self:_showOverlayLoadUnavailable(job.on_state_changed)
+                return
             end
+            parser._epub_path = doc_path
+            parser._cache_dir = result.cache_dir
+            parser._chapter_titles = result.chapter_titles
+            parser._spine_hrefs = result.spine_hrefs or {}
+            result.parser = parser
             setText(nil)
             local moved = job.start_xp ~= self:_readerXPointer()
-            local ok_r, r_err = pcall(job.resume, moved, job.prepare_only)
+            local ok_r, r_err = pcall(job.resume, moved, job.prepare_only, result)
             if not ok_r then
                 logger.warn("Audiobook: start after background load failed:", r_err)
                 dropBar()
+                if job.on_state_changed then job.on_state_changed() end
             end
         end)
     if not job.loader then
@@ -2537,7 +2691,46 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
         return false
     end
     self._overlay_job = job
+    self:_refreshNarrationCard()
+    if job.on_state_changed then job.on_state_changed() end
     return true
+end
+
+-- Both narration entry points open only a validated timing cache on the
+-- UI thread on Fern. A missing or unusable cache needs the cancellable worker.
+function Audiobook:_loadOverlayTiming(doc_path, parser, opts, resume)
+    local plugin_dir = PLUGIN_PATH:sub(1, -2)
+    local fern = package.loaded.kobo_theme
+    local job = self._overlay_job
+    -- A worker can publish the cache before its completion callback runs.
+    -- Let a second Play upgrade that job instead of starting playback twice.
+    if fern and not (job and job.doc_path == doc_path) then
+        local cached = parser:loadFromEpub(doc_path, plugin_dir, nil, true)
+        if cached then return cached end
+    end
+    if self:_loadOverlayInBackground(doc_path, parser, opts, resume) then return end
+    if fern then
+        self:_showOverlayLoadUnavailable(opts.on_state_changed)
+        return
+    end
+
+    local loading_msg
+    if not parser:hasTimingCache(doc_path, plugin_dir) then
+        self:_closeAudiobookStartNotice()
+        loading_msg = InfoMessage:new{
+            text = _("Loading the built-in audiobook…"),
+            timeout = 3600,
+        }
+        UIManager:show(loading_msg)
+        UIManager:forceRePaint()
+    end
+    local timing, err = parser:loadFromEpub(doc_path, plugin_dir,
+        loading_msg and self:_smilProgressUi(loading_msg) or nil)
+    if loading_msg then
+        UIManager:close(loading_msg)
+        UIManager:forceRePaint()
+    end
+    return timing, err or (not timing and "no timing data")
 end
 
 --- Stop a background overlay load (✕, stop, book closed).
@@ -2546,12 +2739,14 @@ function Audiobook:_cancelOverlayLoad(reason)
     local job = self._overlay_job
     if not job then return end
     self._overlay_job = nil
+    self:_refreshNarrationCard()
     if job.loader then pcall(job.loader.cancel, job.loader) end
     -- Drop the partial extraction now that the child is killed; the next
     -- play starts from a clean directory either way.
     self:_removeOverlayCacheFor(job.doc_path)
     local bar = self.media_sync and self.media_sync.playback_bar
     if bar and bar.setLoadingText then pcall(bar.setLoadingText, bar, nil) end
+    if job.on_state_changed then job.on_state_changed() end
 end
 
 --- @param opts table|nil  { prepare_only = true } arms the overlay (bar, SMIL,
@@ -2565,7 +2760,7 @@ local function sameEpubFp(a, b)
     return sa ~= nil and sa == sb and math.abs(tonumber(ta) - tonumber(tb)) <= 2
 end
 
-function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts)
+function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts, overlay)
     opts = opts or {}
     allow_resume = (allow_resume == true)
 
@@ -2595,7 +2790,9 @@ function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts)
 
     local parser = self._smil_parser
     local timing_data = self._smil_timing_data
-    if not (parser and timing_data and self._smil_doc_path == doc_path) then
+    if overlay then
+        parser, timing_data = overlay.parser, overlay.timing
+    elseif not (parser and timing_data and self._smil_doc_path == doc_path) then
         local ok, EpubMediaOverlay = pcall(dofile, PLUGIN_PATH .. "epubmediaoverlay.lua")
         if not ok or not EpubMediaOverlay then
             local why = tostring(EpubMediaOverlay)
@@ -2615,46 +2812,20 @@ function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts)
         end
 
         parser = EpubMediaOverlay:new()
-        local plugin_dir = PLUGIN_PATH:sub(1, -2)
-
-        -- First load of this book: parse in the background, show progress
-        -- in the bar, and come back here when it is done.
-        if self:_loadOverlayInBackground(doc_path, parser, opts,
-                function(moved, prepare_only)
-                    local again = { prepare_only = prepare_only }
+        local err
+        timing_data, err = self:_loadOverlayTiming(doc_path, parser, opts,
+                function(moved, prepare_only, loaded)
+                    local again = { prepare_only = prepare_only, on_state_changed = opts.on_state_changed }
                     if moved then
                         -- The reader turned pages while it loaded: start
                         -- (or arm) at the page they are on now, no prompt,
                         -- no jump back to where Play was pressed.
-                        self:_startSmilPlayback(doc_path, nil, false, again)
+                        self:_startSmilPlayback(doc_path, nil, false, again, loaded)
                     else
-                        self:_startSmilPlayback(doc_path, start_entry, allow_resume, again)
+                        self:_startSmilPlayback(doc_path, start_entry, allow_resume, again, loaded)
                     end
-                end) then
-            return
-        end
-
-        -- A cached parse loads in well under a second: no box for that.
-        local loading_msg
-        if not parser:hasTimingCache(doc_path, plugin_dir) then
-            self:_closeAudiobookStartNotice()
-            loading_msg = InfoMessage:new{
-                text = _("Loading the built-in audiobook…"),
-                timeout = 3600,
-            }
-            UIManager:show(loading_msg)
-            UIManager:forceRePaint()
-        end
-
-        local err
-        timing_data, err = parser:loadFromEpub(doc_path, plugin_dir,
-            loading_msg and self:_smilProgressUi(loading_msg) or nil)
-
-        if loading_msg then
-            UIManager:close(loading_msg)
-            UIManager:forceRePaint()
-        end
-
+                end)
+        if not timing_data and not err then return end
         if not timing_data then
             local why = tostring(err or "no timing data")
             logger.warn("Audiobook: no media overlays:", why)
@@ -2865,6 +3036,7 @@ function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts)
 
         local started = self.media_sync:start(first, by_file[first].timing,
             by_file[first].chapters, nil, playlist, first, start_position, opts)
+        if opts.on_state_changed then opts.on_state_changed() end
         if started and start_position then
             logger.warn("Audiobook: SMIL", opts.prepare_only and "prepared" or "playback started",
                 "at", start_position, "for", first:match("([^/]+)$"))
@@ -2935,7 +3107,7 @@ function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts)
         return
     end
 
-    -- When invoked from the main menu, offer to resume from the last saved position.
+    -- An explicit Play resumes from the last saved position.
     if allow_resume then
         self:_promptResumeAlignedPlayback(doc_path, timing_data, start_entry, function(chosen_entry)
             do_start(chosen_entry)
@@ -2945,22 +3117,26 @@ function Audiobook:_startSmilPlayback(doc_path, start_entry, allow_resume, opts)
     end
 end
 
-function Audiobook:_findMatchingAudiobook(doc_path)
+function Audiobook:_findMatchingAudiobook(doc_path, preferred)
     if not doc_path then return nil end
     local folder = doc_path:match("^(.*)/[^/]+$") or "."
     local basename = doc_path:match("([^/]+)%.[^./]+$") or ""
     if basename == "" then return nil end
 
     local audio_exts = { "m4b", "mp3", "m4a", "ogg", "opus", "flac", "wav" }
+    local first
     for _, ext in ipairs(audio_exts) do
         local candidate = folder .. "/" .. basename .. "." .. ext
-        local f = io.open(candidate, "r")
-        if f then
-            f:close()
-            return candidate
+        if not first or candidate == preferred then
+            local f = io.open(candidate, "r")
+            if f then
+                f:close()
+                if candidate == preferred then return candidate end
+                first = candidate
+            end
         end
     end
-    return nil
+    return first
 end
 
 function Audiobook:openAudioFile()
@@ -3064,7 +3240,7 @@ function Audiobook:_playAudioFile(file_path, playlist_files, start_position_over
         return
     end
 
-    -- Check for saved position and prompt to resume
+    -- Check for a saved position and offer to resume.
     local saved_pos, saved_time = self:_getSavedPosition(file_path)
     if saved_pos and saved_pos > 30 then
         local ConfirmBox = require("ui/widget/confirmbox")
@@ -3470,8 +3646,8 @@ function Audiobook:_promptResumeAlignedPlayback(doc_path, timing_data, default_s
         on_start_entry(default_start_entry)
         return
     end
-    local saved_pos, saved_time, saved_audio, saved_chapter = self:_getSavedAlignedPosition(doc_path)
-    -- Threshold: offer to resume only if we have more than 10 s of progress.
+    local saved_pos, _saved_time, saved_audio = self:_getSavedAlignedPosition(doc_path)
+    -- Resume when more than 10 s of progress is saved.
     if not saved_pos or saved_pos <= 10 then
         on_start_entry(default_start_entry)
         return
@@ -3479,68 +3655,8 @@ function Audiobook:_promptResumeAlignedPlayback(doc_path, timing_data, default_s
 
     local resume = self:_resumeEntryFromSave(doc_path, timing_data, self._smil_by_file)
 
-    if Device:isAndroid() then
-        -- Android: resume silently and say where we landed (no modal prompt).
-        if resume then
-            on_start_entry(resume)
-            UIManager:show(InfoMessage:new{
-                text = T(_("Resumed from %1"), self:_formatAudioTime(saved_pos)),
-                timeout = 2,
-            })
-        else
-            on_start_entry(default_start_entry)
-        end
-        return
-    end
-
-    local ConfirmBox = require("ui/widget/confirmbox")
-    local default_label = default_start_entry and _("Start from current page")
-        or _("Cancel")
-    local book_title = doc_path:match("([^/]+)%.[^./]+$") or doc_path:match("([^/]+)$") or _("Unknown book")
-    local lines = {
-        T(_("Continue listening from %1?"), self:_formatAudioTime(saved_pos)),
-        "",
-        T(_("Book: %1"), book_title),
-    }
-    if saved_chapter and saved_chapter ~= "" then
-        table.insert(lines, T(_("Chapter: %1"), saved_chapter))
-    end
-    table.insert(lines, "")
-    if saved_time then
-        table.insert(lines, T(_("Last played: %1"), os.date("%Y-%m-%d %H:%M", saved_time)))
-    end
-
-    local function from_start()
-        self:_clearAlignedPosition(doc_path)
-        if timing_data and timing_data[1] then
-            on_start_entry(timing_data[1])
-        else
-            on_start_entry(default_start_entry)
-        end
-    end
-
-    UIManager:show(ConfirmBox:new{
-        text = table.concat(lines, "\n"),
-        ok_text = _("Resume"),
-        cancel_text = default_label,
-        ok_callback = function()
-            on_start_entry(resume or {
-                audio_path = saved_audio,
-                start_time = saved_pos,
-            })
-        end,
-        cancel_callback = function()
-            if default_start_entry then
-                on_start_entry(default_start_entry)
-            end
-        end,
-        other_buttons = {{
-            {
-                text = _("From start"),
-                callback = from_start,
-            },
-        }},
-    })
+    on_start_entry(resume or (saved_audio and { audio_path = saved_audio, start_time = saved_pos })
+        or default_start_entry)
 end
 
 -- ---------------------------------------------------------------------------
@@ -3552,39 +3668,91 @@ function Audiobook:_startSleepTimer(minutes)
     self:_cancelSleepTimer()
     self._sleep_timer_minutes = minutes
     self._sleep_timer_end = os.time() + (minutes * 60)
-    local display
-    if minutes >= 60 then
-        local h = math.floor(minutes / 60)
-        local m = minutes % 60
-        if m == 0 then
-            display = T(_("%1 h"), h)
-        else
-            display = T(_("%1 h %2 min"), h, m)
-        end
-    else
-        display = T(_("%1 min"), minutes)
-    end
-    UIManager:show(InfoMessage:new{
-        text = T(_("Sleep timer set: %1"), display),
-        timeout = 2,
-    })
+    -- The picker opens at this value next time (R18: choices are kept).
+    self:setSetting("sleep_timer_last_minutes", minutes)
+    -- No "set" message: the Audio row, the bottom player's Sleep timer control
+    -- and the bars show the timer.
     self:_updateSleepTimerBars(minutes * 60, true)
     self:_scheduleSleepTimerCheck()
+end
+
+--- Put a stopped timer back with its earlier end time (the Undo after
+--- stopping it). The picker's remembered value is left alone. A time that
+--- has already passed starts nothing. Returns true when the timer runs.
+function Audiobook:_resumeSleepTimer(end_time)
+    local remaining = (tonumber(end_time) or 0) - os.time()
+    if remaining <= 0 then return false end
+    self:_cancelSleepTimer()
+    self._sleep_timer_end = end_time
+    self._sleep_timer_minutes = math.ceil(remaining / 60)
+    self:_updateSleepTimerBars(remaining, true)
+    self:_scheduleSleepTimerCheck()
+    return true
 end
 
 function Audiobook:_showCustomSleepTimerDialog(touchmenu_instance)
     self:_showSleepTimerDialog(touchmenu_instance)
 end
 
+--- Stop a running timer at once and offer the shared Undo, which puts the
+--- same end time back (R18 U1). `spec.after` runs after the stop and after
+--- the Undo (the Audio tab's row reads "Off", then the time left again);
+--- `spec.above` keeps the Undo above a bar at that screen y. Without Fern's
+--- Undo the timer just stops: Stop was the reader's own explicit choice.
+function Audiobook:_stopSleepTimerWithUndo(spec)
+    spec = spec or {}
+    local end_time = self._sleep_timer_end
+    if not end_time then return false end
+    local remaining = math.max(0, end_time - os.time())
+    self:_cancelSleepTimer()
+    if spec.after then spec.after() end
+    local Undo = package.loaded.kobo_undo
+    if Undo and Undo.show then
+        local m = math.max(1, math.ceil(remaining / 60))
+        local left = m >= 60 and T(_("%1 h %2 min"), math.floor(m / 60), m % 60) or T(_("%1 min"), m)
+        Undo.show{
+            text = T(_("Timer stopped · %1 left"), left),
+            above = spec.above,
+            undo = function()
+                self:_resumeSleepTimer(end_time)
+                if spec.after then spec.after() end
+            end,
+        }
+    end
+    return true
+end
+
+-- R18 U9: the panel row that opened the picker stays under it and redraws
+-- in place when the picker closes (or when the Undo puts the timer back),
+-- unless the panel has been closed meanwhile.
+local function refreshMenu(touchmenu_instance)
+    if not (touchmenu_instance and touchmenu_instance.updateItems) then return end
+    local top = touchmenu_instance.show_parent or touchmenu_instance
+    if UIManager:isWidgetShown(top) or UIManager:isWidgetShown(touchmenu_instance) then
+        touchmenu_instance:updateItems()
+    end
+end
+
 function Audiobook:_showSleepTimerDialog(touchmenu_instance, on_set_callback)
+    -- Opens at the last timer set (15 min the first time), on the picker's
+    -- 5-minute grid and within its 3 h 55 min.
+    local last = tonumber(self:getSetting("sleep_timer_last_minutes", 15)) or 15
+    last = math.max(5, math.min(3 * 60 + 55, math.floor(last / 5 + 0.5) * 5))
     -- Prefer DateTimeWidget because it shows hour + minute pickers at once.
     local ok_dt, DateTimeWidget = pcall(require, "ui/widget/datetimewidget")
     if ok_dt and DateTimeWidget then
+        -- While a timer runs, the picker can also stop it (the Audio tab's
+        -- row opens this picker; Set starts it again at the new length).
+        local running = self:getSleepTimerRemaining() > 0
         UIManager:show(DateTimeWidget:new{
+            extra_text = running and _("Stop timer") or nil,
+            extra_callback = running and function(picker)
+                UIManager:close(picker)
+                self:_stopSleepTimerWithUndo{ after = function() refreshMenu(touchmenu_instance) end }
+            end or nil,
             title_text = _("Sleep timer"),
-            info_text = _("Select hours and minutes."),
-            hour = 0,
-            min = 15,
+            hour = math.floor(last / 60),
+            min = last % 60,
             hour_min = 0,
             hour_max = 3,
             min_min = 0,
@@ -3605,12 +3773,13 @@ function Audiobook:_showSleepTimerDialog(touchmenu_instance, on_set_callback)
                 else
                     if on_set_callback then
                         on_set_callback(0)
+                    elseif running then
+                        return self:_stopSleepTimerWithUndo{ after = function() refreshMenu(touchmenu_instance) end }
                     else
-                        self:_cancelSleepTimer()
                         self:setSetting("sleep_timer_minutes", 0)
                     end
                 end
-                if touchmenu_instance then touchmenu_instance:updateItems() end
+                refreshMenu(touchmenu_instance)
             end,
         })
         return
@@ -3620,8 +3789,7 @@ function Audiobook:_showSleepTimerDialog(touchmenu_instance, on_set_callback)
     local SpinWidget = require("ui/widget/spinwidget")
     UIManager:show(SpinWidget:new{
         title_text = _("Sleep timer: hours"),
-        info_text = _("Select the number of hours."),
-        value = 0,
+        value = math.floor(last / 60),
         value_min = 0,
         value_max = 3,
         value_step = 1,
@@ -3630,8 +3798,7 @@ function Audiobook:_showSleepTimerDialog(touchmenu_instance, on_set_callback)
         callback = function(hours_spin)
             UIManager:show(SpinWidget:new{
                 title_text = _("Sleep timer: minutes"),
-                info_text = _("Select the number of minutes."),
-                value = 0,
+                value = last % 60,
                 value_min = 0,
                 value_max = 55,
                 value_step = 5,
@@ -3654,7 +3821,7 @@ function Audiobook:_showSleepTimerDialog(touchmenu_instance, on_set_callback)
                             self:setSetting("sleep_timer_minutes", 0)
                         end
                     end
-                    if touchmenu_instance then touchmenu_instance:updateItems() end
+                    refreshMenu(touchmenu_instance)
                 end,
             })
         end,
@@ -3697,10 +3864,17 @@ function Audiobook:_scheduleSleepTimerCheck()
         if remaining <= 0 then
             self:_cancelSleepTimer()
             self:stopReadAlong()
-            UIManager:show(InfoMessage:new{
-                text = _("Sleep timer: playback paused."),
-                timeout = 3,
-            })
+            -- R18 OW6: an ending timer is a status-bar sign ("Timer ended"),
+            -- not a popup over the page; the popup stays without Fern.
+            local Sign = package.loaded.kobo_status_sign
+            if Sign and Sign.show then
+                Sign.show{ kind = "timer" }
+            else
+                UIManager:show(InfoMessage:new{
+                    text = _("Sleep timer: playback paused."),
+                    timeout = 3,
+                })
+            end
             if self:getSetting("sleep_timer_suspend_device", false) then
                 -- The full sleep path: the Suspend event, the sleep screen and
                 -- the frontlight, as the power button. Device:suspend() is only
@@ -3977,15 +4151,15 @@ function Audiobook:startAlignedAudioFromSelection(selected_text)
     end, selected_text and selected_text.tapped_word)
 end
 
-function Audiobook:_startSmilPlaybackFromSelection(doc_path, selected_text, allow_resume)
+function Audiobook:_startSmilPlaybackFromSelection(doc_path, selected_text, allow_resume, overlay)
     allow_resume = (allow_resume ~= false)
     -- A new play-from-here ends any manual browsing-away state, or the
     -- highlight stays frozen for the whole new session. Only once it starts:
     -- a refused start keeps the reader's place and Return to narration.
-    local function startAt(entry, resume)
+    local function startAt(entry, resume, loaded)
         self._readaloud_browsing_away = false
         pcall(function() self:_hideReturnToReadAloudButton() end)
-        self:_startSmilPlayback(doc_path, entry, resume)
+        self:_startSmilPlayback(doc_path, entry, resume, nil, loaded)
     end
     local ok, EpubMediaOverlay = pcall(dofile, PLUGIN_PATH .. "epubmediaoverlay.lua")
     if not ok or not EpubMediaOverlay then
@@ -4029,37 +4203,23 @@ function Audiobook:_startSmilPlaybackFromSelection(doc_path, selected_text, allo
     end
     if not parser or not timing_data then
         parser = EpubMediaOverlay:new()
-        local plugin_dir = PLUGIN_PATH:sub(1, -2)
-        local opts = { replace_selection = selected_text and selected_text.tapped_word }
-        if self:_loadOverlayInBackground(doc_path, parser, opts,
-                function(moved)
-                    if moved and not (selected_text and selected_text.tapped_word) then
-                        -- Pages turned while it loaded: the page now on
-                        -- screen wins over the selection made before.
-                        startAt(nil, false)
-                    else
-                        self:_startSmilPlaybackFromSelection(doc_path, selected_text, allow_resume)
-                    end
-                end) then
-            return
-        end
-        local loading_msg
-        if not parser:hasTimingCache(doc_path, plugin_dir) then
-            self:_closeAudiobookStartNotice()
-            loading_msg = InfoMessage:new{
-                text = _("Loading the built-in audiobook…"),
-                timeout = 3600,
-            }
-            UIManager:show(loading_msg)
-            UIManager:forceRePaint()
-        end
         local err
-        timing_data, err = parser:loadFromEpub(doc_path, plugin_dir,
-            loading_msg and self:_smilProgressUi(loading_msg) or nil)
-        if loading_msg then
-            UIManager:close(loading_msg)
-            UIManager:forceRePaint()
+        if overlay then
+            parser, timing_data = overlay.parser, overlay.timing
+        else
+            local opts = { replace_selection = selected_text and selected_text.tapped_word }
+            timing_data, err = self:_loadOverlayTiming(doc_path, parser, opts,
+                    function(moved, _, loaded)
+                        if moved and not (selected_text and selected_text.tapped_word) then
+                            -- Pages turned while it loaded: the page now on
+                            -- screen wins over the selection made before.
+                            startAt(nil, false, loaded)
+                        else
+                            self:_startSmilPlaybackFromSelection(doc_path, selected_text, allow_resume, loaded)
+                        end
+                    end)
         end
+        if not timing_data and not err then return end
         if not timing_data then
             local why = tostring(err or "no timing data")
             logger.warn("Audiobook: no media overlays:", why)
@@ -4247,6 +4407,21 @@ function Audiobook:_killOrphanProcessesFromPreviousSession()
 
     local dominated = false
 
+    -- Kobo PulseAudio: a volume watcher (pactl subscribe) left by a crash.
+    -- Once per process, so a session of this process keeps its watcher.
+    if Device:isKobo() and not UIManager._audiobook_pactl_cleaned then
+        UIManager._audiobook_pactl_cleaned = true
+        local ok, DeviceVolume = pcall(dofile, PLUGIN_PATH .. "devicevolume.lua")
+        if ok and type(DeviceVolume) == "table" and DeviceVolume.CLEANUP then
+            os.execute(DeviceVolume.CLEANUP)
+        end
+        -- The audio worker group, control FIFOs and logs a crash left (E1).
+        local ok_engine, Engine = pcall(dofile, PLUGIN_PATH .. "mediaengine.lua")
+        if ok_engine and type(Engine) == "table" and Engine.cleanupPulseLeftovers then
+            pcall(Engine.cleanupPulseLeftovers)
+        end
+    end
+
     -- 0. Kill a stale audioout daemon.  It is normally reused across
     --    sessions, but a daemon left over from an older plugin version
     --    (updated binary, changed protocol) must not answer the new one.
@@ -4377,7 +4552,7 @@ end
 function Audiobook:stopReadAlong(opts)
     self._audiobook_pending_start = nil
     self:_closeAudiobookStartNotice()
-    self._bt_wake_request = nil
+    self:dropWakeResume()
     self._wake_readalong = nil
     self:_cancelRotationResume()
     opts = opts or {}
@@ -4454,6 +4629,8 @@ end
 --- it truthful is what makes the AirPods stem work.
 function Audiobook:notifyAudioPlaying()
     self._bt_wake_request = nil
+    local PausedSleep = package.loaded["audiobook_pausedsleep"]
+    if PausedSleep then pcall(PausedSleep.notePlayState, true) end
     self:_ensureBtMediaControl()
     if not BtMediaControl then return end
     pcall(function() BtMediaControl.sendPlaybackStatus("playing") end)
@@ -4462,12 +4639,21 @@ end
 --- Publish "paused" to the BT/MediaSession layer.
 function Audiobook:notifyAudioPaused()
     self._bt_wake_request = nil
+    local PausedSleep = package.loaded["audiobook_pausedsleep"]
+    if PausedSleep then pcall(PausedSleep.notePlayState, false) end
     if not BtMediaControl then return end
     pcall(function() BtMediaControl.sendPlaybackStatus("paused") end)
 end
 
-function Audiobook:pauseReadAlong()
+--- Drop the previous wake's resume, whether it waits for the headset's
+--- route or for the sentence restart.
+function Audiobook:dropWakeResume()
     self._bt_wake_request = nil
+    self._wake_restart = nil
+end
+
+function Audiobook:pauseReadAlong()
+    self:dropWakeResume()
     if not self._init_ok then return end
     -- Pause media playback if active
     if self.media_sync and self.media_sync.state ~= "stopped" then
@@ -4684,28 +4870,28 @@ function Audiobook:onMediaStop()
     return true
 end
 
-function Audiobook:onMediaNext()
-    if not self._init_ok then return true end
-    if self.media_sync and self.media_sync.state ~= "stopped" then
-        self.media_sync:nextChapter()
-        return true
-    end
-    if self.sync_controller and (self.sync_controller:isPlaying() or self.sync_controller:isPaused()) then
-        self.sync_controller:nextSentence()
+local function headphoneButton(plugin, forward)
+    if not plugin._init_ok then return true end
+    local ms, tts = plugin.media_sync, plugin.sync_controller
+    if ms and ms.state ~= "stopped" then
+        if ms.state ~= "playing" and ms.state ~= "paused" then return true end
+        if ms.playback_bar and ms.playback_bar._loading_text then return true end
+        local buttons = plugin._page_buttons
+        if buttons and buttons.selects and buttons.selects.headphones then
+            buttons.choice(plugin, "headphones").run(plugin, forward)
+        end
+    elseif tts and (tts:isPlaying() or tts:isPaused()) then
+        if forward then tts:nextSentence() else tts:prevSentence() end
     end
     return true
 end
 
+function Audiobook:onMediaNext()
+    return headphoneButton(self, true)
+end
+
 function Audiobook:onMediaPrev()
-    if not self._init_ok then return true end
-    if self.media_sync and self.media_sync.state ~= "stopped" then
-        self.media_sync:prevChapter()
-        return true
-    end
-    if self.sync_controller and (self.sync_controller:isPlaying() or self.sync_controller:isPaused()) then
-        self.sync_controller:prevSentence()
-    end
-    return true
+    return headphoneButton(self, false)
 end
 
 -- Page / view changes: SMIL overlay follow, and drop TTS underlines so
@@ -4773,6 +4959,14 @@ function Audiobook:_reportCurrentPageToStatistics()
     if page == self._stats_reported_page then return end
     self._stats_reported_page = page
     self:_reportPageToStatistics(page)
+end
+
+-- A relayout at the same place (font change in Scroll Mode) sends no
+-- PageUpdate: repaint the narrated cue in the new layout.
+function Audiobook:onDocumentRerendered()
+    if not self._init_ok or not self.media_sync then return end
+    local ok, err = pcall(self.media_sync.revalidateCueAfterRelayout, self.media_sync)
+    if not ok then logger.warn("Audiobook: cue relayout repaint failed:", err) end
 end
 
 function Audiobook:onPageUpdate(cur_page, prev_page)
@@ -4844,6 +5038,8 @@ end
 function Audiobook:_handlePageTurnFollow()
     if not self._init_ok then return end
     if not self.media_sync then return end
+    -- Noted on every view change, so a rotation is told from a page turn.
+    local relayout = self.media_sync.inScreenRelayout and self.media_sync:inScreenRelayout()
     if not self.media_sync.overlay_mode then return end
     if self.media_sync.state ~= self.media_sync.STATE.PLAYING
        and self.media_sync.state ~= self.media_sync.STATE.PAUSED then
@@ -4853,6 +5049,9 @@ function Audiobook:_handlePageTurnFollow()
     end
     -- Ignore page events caused by MediaSync's own auto-follow.
     if (self._media_sync_page_follow_count or 0) > 0 then return end
+    -- A rotation's relayout moved the view, not the reader: keep following.
+    -- The relayout (or the rotation's resync) brings the cue back on screen.
+    if relayout and not self._readaloud_browsing_away then return end
     if self._in_handle_page_turn_follow then return end
     self._in_handle_page_turn_follow = true
     local ok, err = pcall(self.media_sync.refreshCueForView, self.media_sync)
@@ -4960,6 +5159,7 @@ end
 function Audiobook:onShowReaderMenu()
     if not self._init_ok then return end
     if not self:_pauseOnMenu() then return end
+    self._reader_menu_open = true
     if self.sync_controller and self.sync_controller:isPlaying() then
         self._paused_by_menu = true
         self.sync_controller:pause()
@@ -4968,11 +5168,15 @@ end
 
 function Audiobook:onCloseReaderMenu()
     if not self._init_ok then return end
-    if self._paused_by_menu then
-        self._paused_by_menu = false
-        if self.sync_controller and self.sync_controller:isPaused() then
-            self.sync_controller:resume()
-        end
+    self._reader_menu_open = false
+    local paused_by_menu = self._paused_by_menu
+    self._paused_by_menu = false
+    local restart = self._wake_restart
+    if restart then
+        -- Suspend killed the audio process. The wake must start the sentence again.
+        if restart.after_menu then restart.after_menu() end
+    elseif paused_by_menu and self.sync_controller and self.sync_controller:isPaused() then
+        self.sync_controller:resume()
     end
 end
 
@@ -5002,6 +5206,10 @@ end
 -- leaves them holding audio hardware resources, which can crash the
 -- entire device on some Kobo models.
 function Audiobook:onSuspend()
+    -- The paused-sleep timers stop at any sleep; only their own keeps the
+    -- wake flag that sends the wake to the book page.
+    local PausedSleep = package.loaded["audiobook_pausedsleep"]
+    if PausedSleep then pcall(PausedSleep.onSuspend) end
     bluetooth_action = bluetooth_action + 1
     self._bt_suspended = true
     self._audiobook_pending_start = nil
@@ -5010,11 +5218,15 @@ function Audiobook:onSuspend()
         self:_cancelOverlayLoad("suspended")
     end
     self:_closeAudiobookStartNotice()
-    self._bt_wake_request = nil
+    -- The last wake may still owe a resume (its reconnect or the sentence
+    -- restart is pending): audio is paused, but it was playing. Carry that over.
+    local owed = self._bt_wake_request ~= nil or self._wake_restart ~= nil
+    local tts_sentence = owed and (self._wake_restart and self._wake_restart.sentence or self._suspend_tts_sentence)
+    self:dropWakeResume()
     self._wake_route, self._wake_readalong, self._suspend_readalong = nil, nil, nil
     self._paused_by_suspend = false
-    self._media_was_playing, self._suspend_was_playing, self._suspend_sentence_idx = nil, nil, nil
-    -- A rotation just before sleep paused playback and queued its resume.
+    self._media_was_playing, self._suspend_was_playing, self._suspend_tts_sentence = nil, nil, nil
+    -- A rotation just before sleep paused text-to-speech and queued its resume.
     -- Sleep wins: drop the resume, and remember that audio was playing.
     local rotation = self:_cancelRotationResume()
     self:_cancelBluetoothWork()
@@ -5037,7 +5249,7 @@ function Audiobook:onSuspend()
     end
     -- Handle media playback suspend
     if self.media_sync and (self.media_sync:isPlaying() or self.media_sync:isPaused()) then
-        self._media_was_playing = self.media_sync:isPlaying() or (rotation ~= nil and rotation.media)
+        self._media_was_playing = self.media_sync:isPlaying() or owed
         pcall(function()
             self.media_sync:pause()
             local engine = self.media_sync.media_engine
@@ -5047,8 +5259,24 @@ function Audiobook:onSuspend()
         logger.warn("Audiobook: Suspend — paused media playback")
     -- Handle TTS read-along suspend
     elseif self.sync_controller and (self.sync_controller:isPlaying() or self.sync_controller:isPaused()) then
-        self._suspend_sentence_idx = self.sync_controller.reading_sentence_idx
-        self._suspend_was_playing = self.sync_controller:isPlaying() or (rotation ~= nil and not rotation.media)
+        local controller = self.sync_controller
+        local document = self.ui and self.ui.document
+        local same_session = tts_sentence and tts_sentence.controller == controller
+            and tts_sentence.document == document and tts_sentence.generation == controller._chain_generation
+        if not same_session then
+            tts_sentence = {
+                controller = controller,
+                document = document,
+                parsed = controller.parsed_data,
+                generation = controller._chain_generation,
+                index = controller.reading_sentence_idx,
+                -- Where it is in the book, in case the page is laid out again.
+                position = controller._sentencePosition
+                    and controller:_sentencePosition(controller.reading_sentence_idx),
+            }
+        end
+        self._suspend_tts_sentence = tts_sentence
+        self._suspend_was_playing = controller:isPlaying() or rotation ~= nil or same_session
         pcall(function() self.tts_engine:forceKillAll() end)
         self.sync_controller.state = self.sync_controller.STATE.PAUSED
         self.sync_controller._user_paused = false
@@ -5060,7 +5288,7 @@ function Audiobook:onSuspend()
         end
         self._paused_by_suspend = true
         logger.warn("Audiobook: Suspend — killed audio processes, will resume from sentence",
-            self._suspend_sentence_idx)
+            tts_sentence.index)
     end
     -- After the audio is released, so PulseAudio drops its stream first.
     self:_powerOffBluetoothForSleep()
@@ -5193,6 +5421,7 @@ function Audiobook:_restoreBluetoothAfterSleep(how)
     end
     local function done(powered)
         self._bt_restore_pending = nil
+        if self._bt_refresh_settings then self:_bt_refresh_settings(true) end
         logger.warn("Audiobook: wake — Bluetooth back on after sleep:", powered and "ok" or "failed")
     end
     UIManager:scheduleIn(0.5, function()
@@ -5215,8 +5444,14 @@ function Audiobook:onNotCharging()
     self:_powerOffBluetoothForSleep()
 end
 
---- Cancel the resume a rotation queued after pausing playback. Returns it.
+--- Cancel what a rotation queued: the resume of a paused read-aloud
+--- (returned) and the narration highlight resync.
 function Audiobook:_cancelRotationResume()
+    local resync = self._rotation_resync
+    if resync then
+        self._rotation_resync = nil
+        if UIManager and UIManager.unschedule then UIManager:unschedule(resync) end
+    end
     local pending = self._rotation_resume
     if not pending then return nil end
     self._rotation_resume = nil
@@ -5226,7 +5461,7 @@ end
 
 --- Wake without the headphones: they did not come back after sleep, so
 --- read-along ends.
---- The position is saved and the mini player goes away. A Play, a stop, a
+--- The position is saved and the playback controls close. A Play, a stop, a
 --- book change or a newer sleep since the wake leaves the session alone.
 function Audiobook:_endReadAlongAfterWake()
     local document = self._wake_readalong
@@ -5237,7 +5472,7 @@ function Audiobook:_endReadAlongAfterWake()
     end
     if self.media_sync:isPlaying() then return false end
     self._paused_by_suspend = false
-    self._media_was_playing, self._suspend_was_playing, self._suspend_sentence_idx = nil, nil, nil
+    self._media_was_playing, self._suspend_was_playing, self._suspend_tts_sentence = nil, nil, nil
     logger.warn("Audiobook: wake without headphones, read-along off")
     self:stopReadAlong({ drop_chrome = true })
     UIManager:show(InfoMessage:new{
@@ -5248,6 +5483,7 @@ function Audiobook:_endReadAlongAfterWake()
 end
 
 function Audiobook:onResume()
+    local was_suspended = self._bt_suspended
     self._bt_suspended = nil
     local readalong = self._suspend_readalong
     self._suspend_readalong = nil
@@ -5255,9 +5491,6 @@ function Audiobook:onResume()
     local radio_off_failed = self._bt_off_failed_for_sleep
     self._bt_off_for_sleep, self._bt_off_failed_for_sleep = nil, nil
     if self.bt_manager then self.bt_manager:clearAudioDeviceCache() end
-    local refreshes = self._bt_menu_refreshes
-    self._bt_menu_refreshes = nil
-    for _, refresh in ipairs(refreshes or {}) do refresh() end
     if self._init_ok and self.bt_manager and self.bt_manager:supportsAutoReadAlongBluetooth() then
         if radio_off_failed then
             radio_off_for_sleep = self:_retryBluetoothOffAtWake(radio_off_failed)
@@ -5266,6 +5499,7 @@ function Audiobook:onResume()
                 return
             end
         end
+        if was_suspended and self._bt_refresh_settings then self:_bt_refresh_settings(true) end
         if not self:allowReadAlongBluetooth() then
             -- Bluetooth turned off by hand stays off. A Disconnect left the radio
             -- on, so it comes back on, still without a headset.
@@ -5359,27 +5593,55 @@ function Audiobook:_resumeAfterSuspend(request)
     end
 
     -- Resume TTS read-along
-    local sentence_idx = self._suspend_sentence_idx
+    local sentence = self._suspend_tts_sentence
     local was_playing = self._suspend_was_playing
-    self._suspend_sentence_idx = nil
+    self._suspend_tts_sentence = nil
     self._suspend_was_playing = nil
 
-    if was_playing and sentence_idx and self.sync_controller
-            and self.sync_controller.parsed_data then
-        UIManager:scheduleIn(1.5, function()
-            if request and self._bt_wake_request ~= request then return end
+    if was_playing and sentence and sentence.index and sentence.parsed then
+        local controller = sentence.controller
+        local restart = { sentence = sentence }
+        self._wake_restart = restart
+        local function restartSentence()
+            if self._wake_restart ~= restart then return end
+            if (request and self._bt_wake_request ~= request)
+                    or self.sync_controller ~= controller or not controller.parsed_data
+                    or controller._chain_generation ~= sentence.generation
+                    or (self.ui and self.ui.document) ~= sentence.document then
+                self._wake_restart = nil
+                if request and self._bt_wake_request == request then self._bt_wake_request = nil end
+                return
+            end
+            if self._reader_menu_open then
+                restart.after_menu = restartSentence
+                return
+            end
+            -- Native menus can open and close without sending reader menu events.
+            local bar = controller.playback_bar
+            if bar and bar._isOverlayActive and self:_pauseOnMenu() and bar:_isOverlayActive() then
+                UIManager:scheduleIn(0.3, restartSentence)
+                return
+            end
+            self._wake_restart = nil
             if request then self._bt_wake_request = nil end
-            self.sync_controller.reading_sentence_idx = sentence_idx - 1
-            self.sync_controller.state = self.sync_controller.STATE.PLAYING
-            if self.sync_controller.playback_bar then
-                self.sync_controller.playback_bar:updatePlayState(true)
+            local sentence_idx = sentence.index
+            if controller.parsed_data ~= sentence.parsed then
+                sentence_idx = controller:_findRelayoutSentence(sentence.position)
+                if not sentence_idx then return end
+            end
+            controller._highest_dispatched_idx = nil
+            controller.reading_sentence_idx = sentence_idx - 1
+            controller.state = controller.STATE.PLAYING
+            if bar then
+                bar:updatePlayState(true)
             end
             if self.tts_engine and self.tts_engine.backend == self.tts_engine.BACKENDS.PIPER then
-                self.sync_controller._piper_warmed_up = false
+                controller._piper_warmed_up = false
             end
             logger.warn("Audiobook: Resume — restarting from sentence", sentence_idx)
-            self.sync_controller:readNextSentence()
-        end)
+            controller:readNextSentence()
+        end
+        UIManager:scheduleIn(1.5, restartSentence)
     else
         if request then self._bt_wake_request = nil end
         if self.sync_controller and self.sync_controller._applyBarVisibility then
@@ -5388,9 +5650,153 @@ function Audiobook:_resumeAfterSuspend(request)
     end
 end
 
+--- "Player opens as" (R79): "bottom", "minified", "none" or "last".
+function Audiobook:_playerOpensAs()
+    local mode = self:getSetting("player_opens_as", "bottom")
+    if mode ~= "minified" and mode ~= "none" and mode ~= "last" then mode = "bottom" end
+    return mode
+end
+
+function Audiobook:_noPlayer()
+    return self:_playerOpensAs() == "none"
+end
+
+--- "Keep player space" (R79): read-along books keep the minified player's
+--- strip from their first layout (the locked inset below), so Play and Stop
+--- never change the margins. No effect with No player.
+function Audiobook:_keepsPlayerSpace()
+    return self:getSetting("keep_player_space", false) == true and not self:_noPlayer()
+end
+
 function Audiobook:_shouldLockKoreaderMargins()
+    -- No player: the page stays full, whatever locked the strip before
+    -- (the older "Lock Fern page margins" with "Keep the player" included).
+    if self:_noPlayer() then return false end
+    if self:_keepsPlayerSpace() then return true end
     return self:getSetting("lock_koreader_page_margins", false)
         and self:getSetting("keep_media_overlay_bar", false)
+end
+
+--- A read-along session's player in this book, else nil.
+function Audiobook:_narrationPlayer()
+    local ms = self.media_sync
+    local bar = ms and ms.overlay_mode and ms.playback_bar
+    if not (bar and bar.visible and not bar.tts_mode and bar.expand) then return nil end
+    if ms.state ~= "playing" and ms.state ~= "paused" then return nil end
+    return bar
+end
+
+--- Open the bottom player over the page: the menu's Open
+--- the player, the way back from No player.
+function Audiobook:openNarrationPlayer()
+    local bar = self:_narrationPlayer()
+    if not bar then return false end
+    return bar:expand()
+end
+
+--- "Player opens as" changed: show the new form now if narration runs.
+function Audiobook:_applyPlayerOpensAs(was_kept)
+    local bar = self:_narrationPlayer()
+    if bar and bar.applyOpenForm then
+        local mode = self:_playerOpensAs()
+        if mode ~= "last" then pcall(bar.applyOpenForm, bar, mode) end
+        -- Shown again from No player: reserve the strip as a Play does.
+        if mode ~= "none" and self.media_sync then
+            pcall(self.media_sync._reserveMiniBarSpace, self.media_sync)
+        end
+    end
+    if self:_noPlayer() then self:_givePageBackForNoPlayer() end
+    self:_applyPlayerSpaceChange(was_kept)
+end
+
+--- No player chosen in an open book: the page is full again now, in one
+--- layout, whether narration runs or not (the locked inset or this
+--- session's strip). Narration keeps playing; its cue is followed into the
+--- new layout, as after a rotation. The text-to-speech bar keeps its strip.
+function Audiobook:_givePageBackForNoPlayer()
+    local ui = self.ui
+    if not (ui and ui.document and ui.rolling) then return false end
+    local sc = self.sync_controller
+    if sc and sc.playback_bar and sc.playback_bar.visible then return false end
+    local ms = self.media_sync
+    local ds = ui.doc_settings
+    local locked = ds and ds:readSetting("audiobook_overlay_margin_locked")
+    if not (locked or self._audiobook_chrome_margins_applied or (ms and ms._bar_space_reserved)) then
+        return false
+    end
+    local narrating = self:_narrationPlayer() ~= nil
+    local tp = ui.typeset
+    if locked then
+        local orig = self:_lockedOriginalBottom(ds)
+        if orig and ms and ms._persistBottomMargin then
+            ms:_persistBottomMargin(orig)
+        elseif orig and tp and tp.unscaled_margins then
+            tp.unscaled_margins[4] = orig
+            ds:saveSetting("copt_b_page_margin", orig)
+        end
+        self:_clearLockedMarginMarks(ds)
+    end
+    self._audiobook_chrome_margins_applied = false
+    if ms then
+        ms._bar_space_reserved = false
+        ms._reserved_mini_bar_h = nil
+    end
+    -- Android lays out again only at the next open (a live layout there can
+    -- freeze the app); the margin above is already saved for it.
+    if Device:isAndroid() or not (tp and tp.unscaled_margins) then return true end
+    local Event = require("ui/event")
+    local keep_xp
+    if not narrating and ui.document.getXPointer then
+        pcall(function() keep_xp = ui.document:getXPointer() end)
+    end
+    ui:handleEvent(Event:new("SetPageMargins", tp.unscaled_margins))
+    UIManager:scheduleIn(0.5, function()
+        if not (self.ui == ui and ui.document and ui.rolling) then return end
+        if narrating and self.media_sync == ms and ms.resyncAfterRelayout then
+            pcall(ms.resyncAfterRelayout, ms)
+        elseif keep_xp then
+            pcall(function() ui:handleEvent(Event:new("GotoXPointer", keep_xp)) end)
+        end
+    end)
+    dlog("overlay-margin", "no-player-full-page", "bottom", tp.unscaled_margins[4], "narrating", narrating)
+    return true
+end
+
+--- "Keep player space" (or No player) changed in an open read-along book.
+--- On: the strip now, in one layout the user asked for; the next opens
+--- start with it. Off: the book's own margin back now, in one layout; while
+--- narration runs, Stop writes it back for the next open instead (no layout
+--- under the player, as the margin lock's own switch does).
+function Audiobook:_applyPlayerSpaceChange(was_kept)
+    local now = self:_keepsPlayerSpace()
+    if now == (was_kept and true or false) then return end
+    local ui = self.ui
+    if not (ui and ui.document and ui.rolling and ui.doc_settings) then return end
+    local smil = false
+    pcall(function() smil = self:_hasMediaOverlays() end)
+    if not smil then return end
+    if now then
+        self:onDocSettingsLoad(ui.doc_settings, ui.document)
+        local needed = tonumber(ui.doc_settings:readSetting("copt_b_page_margin"))
+        local tp = ui.typeset
+        local m = tp and tp.unscaled_margins
+        if needed and m and (math.abs((tonumber(m[4]) or 0) - needed) > 1
+                or self._audiobook_chrome_margins_applied) then
+            local Event = require("ui/event")
+            ui:handleEvent(Event:new("SetPageMargins", { m[1], m[2], m[3], needed }))
+        end
+        self._audiobook_chrome_margins_applied = true
+        if self.media_sync then self.media_sync._bar_space_reserved = true end
+    elseif not self:_narrationPlayer() and self.media_sync then
+        local locked = ui.doc_settings:readSetting("audiobook_overlay_margin_locked")
+        pcall(self.media_sync._releaseMiniBarSpace, self.media_sync)
+        -- The release writes the book's margin for the next open; show it now.
+        local tp = ui.typeset
+        if locked and tp and tp.unscaled_margins and not Device:isAndroid() then
+            local Event = require("ui/event")
+            ui:handleEvent(Event:new("SetPageMargins", tp.unscaled_margins))
+        end
+    end
 end
 
 function Audiobook:_audiobookMiniBarPixelHeight()
@@ -5547,16 +5953,22 @@ function Audiobook:_releaseAudiobookChromeMargins()
     local ui = self.ui
     if not ui then return end
     local ds = ui.doc_settings
-    local orig = ds and ds:readSetting("audiobook_overlay_orig_bottom")
+    local orig = ds and self:_lockedOriginalBottom(ds)
     if orig ~= nil and self.media_sync and self.media_sync._persistBottomMargin then
         self.media_sync:_persistBottomMargin(orig)
         if ds then
-            ds:delSetting("audiobook_overlay_margin_locked")
-            ds:delSetting("audiobook_overlay_orig_bottom")
-            ds:delSetting("audiobook_overlay_bottom")
+            self:_clearLockedMarginMarks(ds)
             pcall(function() ds:flush() end)
         end
         dlog("overlay-margin", "restored-settings", orig)
+        return
+    end
+    -- The live inset never reached the saved settings, so a closing book has
+    -- nothing to restore. Re-typesetting it would also restart ReaderRolling's
+    -- partial-rerendering timer after its CloseDocument tore it down: the timer
+    -- outlives the document and crashes the next book (readerrolling.lua:1758).
+    if self._document_closing or not ui.document then
+        dlog("overlay-margin", "skip-live-restore-on-close")
         return
     end
     local tp = ui.typeset
@@ -5613,14 +6025,28 @@ end
 -- Never SetPageMargins after the page is on screen (Android ANR).
 function Audiobook:onDocSettingsLoad(config, document)
     if not config then return end
-    if not self:_docWantsLockedOverlayMargins(config, document) then return end
+    if not self:_docWantsLockedOverlayMargins(config, document) then
+        self:_dropLockedOverlayMargins(config, document)
+        return
+    end
     local needed = tonumber(config:readSetting("audiobook_overlay_bottom"))
         or self:_defaultOverlayBottomUnscaled()
     if not needed or needed <= 0 then return end
     local copt = tonumber(config:readSetting("copt_b_page_margin"))
+    -- The book's own margin, for the restore: its saved one, or the default
+    -- it inherits (a book opened for the first time has no saved one; its
+    -- inset must still come off later). A book already locked keeps what
+    -- it has: its saved margin is the inset by now.
     if config:readSetting("audiobook_overlay_orig_bottom") == nil
-        and copt ~= nil and math.abs(copt - needed) > 1 then
-        config:saveSetting("audiobook_overlay_orig_bottom", copt)
+        and not config:readSetting("audiobook_overlay_margin_locked") then
+        if copt ~= nil then
+            config:saveSetting("audiobook_overlay_orig_bottom", copt)
+        else
+            local cfg = document and document.configurable
+            local inherited = cfg and tonumber(cfg.b_page_margin) or self:_defaultBottomMargin()
+            config:saveSetting("audiobook_overlay_orig_bottom", inherited)
+            config:saveSetting("audiobook_overlay_orig_inherited", true)
+        end
     end
     config:saveSetting("copt_b_page_margin", needed)
     config:saveSetting("audiobook_overlay_bottom", needed)
@@ -5631,6 +6057,63 @@ function Audiobook:onDocSettingsLoad(config, document)
     end
     pcall(function() config:flush() end)
     dlog("overlay-margin", "docsettings-copt", "needed", needed, "was", copt)
+end
+
+--- A book still carrying the locked inset after the setting that locked it
+--- was turned off ("Keep player space", No player, or the margin lock):
+--- its own bottom margin comes back before CRE typesets, so the page is full
+--- from the first layout and Stop never restores it live.
+function Audiobook:_dropLockedOverlayMargins(config, document)
+    if not config:readSetting("audiobook_overlay_margin_locked") then return end
+    local orig = self:_lockedOriginalBottom(config)
+    if orig then
+        config:saveSetting("copt_b_page_margin", orig)
+        local cfg = document and document.configurable
+        if cfg then cfg.b_page_margin = orig end
+    end
+    self:_clearLockedMarginMarks(config)
+    pcall(function() config:flush() end)
+    dlog("overlay-margin", "docsettings-unlock", "restored", orig)
+end
+
+--- KOReader's default bottom margin, the one a book without its own inherits.
+function Audiobook:_defaultBottomMargin()
+    local v
+    if G_reader_settings and G_reader_settings.readSetting then
+        v = G_reader_settings:readSetting("copt_b_page_margin")
+    end
+    if v == nil and G_defaults and G_defaults.readSetting then
+        local ok, d = pcall(G_defaults.readSetting, G_defaults, "DCREREADER_CONFIG_B_MARGIN_SIZES_LARGE")
+        if ok then v = d end
+    end
+    -- KOReader's own default (DCREREADER_CONFIG_B_MARGIN_SIZES_LARGE).
+    return tonumber(v) or 15
+end
+
+--- The bottom margin a book under the locked inset goes back to: its own
+--- saved one, or, for a book that inherited KOReader's default, that
+--- default (as it is now). A book locked before the original was kept
+--- (its saved margin is the inset itself) inherited it too. nil: nothing
+--- known to restore.
+function Audiobook:_lockedOriginalBottom(config)
+    local orig = tonumber(config:readSetting("audiobook_overlay_orig_bottom"))
+    local inherited = config:readSetting("audiobook_overlay_orig_inherited") and true or false
+    if orig == nil then
+        if not config:readSetting("audiobook_overlay_margin_locked") then return nil end
+        local copt = tonumber(config:readSetting("copt_b_page_margin"))
+        local inset = tonumber(config:readSetting("audiobook_overlay_bottom"))
+        if not (copt and inset and math.abs(copt - inset) <= 1) then return nil end
+        inherited = true
+    end
+    if inherited then return self:_defaultBottomMargin() end
+    return orig
+end
+
+function Audiobook:_clearLockedMarginMarks(config)
+    config:delSetting("audiobook_overlay_margin_locked")
+    config:delSetting("audiobook_overlay_orig_bottom")
+    config:delSetting("audiobook_overlay_orig_inherited")
+    config:delSetting("audiobook_overlay_bottom")
 end
 
 --- Pin the overlay mini-bar and restore the last sentence (highlighted,
@@ -5687,6 +6170,11 @@ end
 
 function Audiobook:onCloseDocument()
     self._bt_closed = true
+    -- A lock this reader holds ends first: light and automatic sleep back.
+    local LockScreen = package.loaded["audiobook_lockscreen"]
+    if LockScreen then pcall(LockScreen.uninstall, self) end
+    -- No reflow from here on: see _releaseAudiobookChromeMargins.
+    self._document_closing = true
     self:_closeHeadphonePicker("closed")
     self:_cancelBluetoothWork()
     logger.warn("Audiobook: onCloseDocument event received")
@@ -5710,6 +6198,9 @@ end
 -- without CloseDocument firing first, force-stop everything.
 function Audiobook:onCloseWidget()
     self._bt_closed = true
+    local LockScreen = package.loaded["audiobook_lockscreen"]
+    if LockScreen then pcall(LockScreen.uninstall, self) end
+    self._document_closing = true
     self:_closeHeadphonePicker("closed")
     self:_cancelBluetoothWork()
     logger.warn("Audiobook: onCloseWidget event received")
@@ -5800,6 +6291,12 @@ function Audiobook:_installSleepCoverOverride()
         if plugin.session_recorder then
             pcall(function() plugin.session_recorder:stop() end)
         end
+        -- Narration playing: the cover locks the screen (lockscreen.lua).
+        local LockScreen = package.loaded["audiobook_lockscreen"]
+        if LockScreen then
+            local ok, took = pcall(LockScreen.onCoverClosed, plugin)
+            if ok and took then return end
+        end
         -- Check if anything is actually playing (TTS or media file).
         -- A paused session must NOT block suspend: with nothing audible
         -- the device has no reason to stay awake.
@@ -5836,6 +6333,12 @@ function Audiobook:_installSleepCoverOverride()
     UIManager.event_handlers.SleepCoverOpened = function()
         if Device.is_cover_closed ~= nil then
             Device.is_cover_closed = false
+        end
+        -- Opening the sleep cover dismisses the listening lock screen.
+        local LockScreen = package.loaded["audiobook_lockscreen"]
+        if LockScreen then
+            local ok, took = pcall(LockScreen.onCoverOpened, plugin)
+            if ok and took then return end
         end
         if plugin._prevented_lid_suspend then
             -- We blocked suspend on close, so there's nothing to resume from
@@ -5899,25 +6402,24 @@ function Audiobook:onSetRotationMode()
         "visible=", media_bar and media_bar.visible or "N/A",
         "minimized=", media_bar and media_bar._minimized or "N/A")
     if media_bar and media_bar.visible then
-        local media_playing = self.media_sync:isPlaying()
-        if media_playing then
-            self.media_sync:pause()
-        end
+        -- Narration keeps playing: the audio runs in its own process and its
+        -- clock does not depend on the UI. Once the page is laid out again,
+        -- the highlight moves to the sentence's new boxes.
         logger.warn("Audiobook: calling media_bar:onSetDimensions(", cur_w, "x", cur_h, ")")
         media_bar:onSetDimensions({ w = cur_w, h = cur_h })
-        if media_playing then
+        -- Paused too: the view keeps showing the paused mark's sentence.
+        if self.media_sync:isPlaying()
+                or (self.media_sync.isPaused and self.media_sync:isPaused()) then
             self:_cancelRotationResume()
-            local pending = { media = true }
-            pending.run = function()
-                if self._rotation_resume ~= pending then return end
-                self._rotation_resume = nil
-                if self._bt_suspended or self._bt_closed then return end
-                if self.media_sync and self.media_sync:isPaused() then
-                    self.media_sync:resume()
-                end
+            local resync
+            resync = function()
+                if self._rotation_resync ~= resync then return end
+                self._rotation_resync = nil
+                if self._bt_suspended or self._bt_closed or not self.media_sync then return end
+                self.media_sync:resyncAfterRelayout()
             end
-            self._rotation_resume = pending
-            UIManager:scheduleIn(0.5, pending.run)
+            self._rotation_resync = resync
+            UIManager:scheduleIn(0.5, resync)
         end
         return
     end

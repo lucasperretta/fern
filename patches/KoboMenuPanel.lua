@@ -5,7 +5,8 @@ The panel is a TouchMenu subclass. Item selection, holds, checkmarks, radio
 rows, keep_menu_open, sub-menus, Back and closing all run through the stock
 TouchMenu methods, so every native callback receives a touchmenu instance and
 keeps its behavior. Only the layout differs: a narrow captioned rail on the
-left with Exit at its foot, a serif heading with Back and ×, and full-width rows.
+left with Exit at its foot, a serif heading with Back, the Fern pill (About Fern)
+and ×, and full-width rows.
 
 Destinations come from kobo-menu-plan.lua (generated from the design
 inventory). Native items are looked up by id in the host's live menu tree.
@@ -29,6 +30,8 @@ local TouchMenu = require("ui/widget/touchmenu")
 local UIManager = require("ui/uimanager")
 -- Plain label: stock Menu.getMenuText appends a sub-menu glyph the rows draw as a chevron.
 local function getMenuText(item)
+    -- A native label may include a state the panel draws in its own column.
+    if item.kobo_panel_label then return item.kobo_panel_label end
     local text = item.text
     if item.text_func then text = item.text_func() end
     return text or ""
@@ -141,9 +144,12 @@ local palette
 local function colors()
     -- Recomputed per update so a color-rendering toggle or a theme change takes effect.
     rgb = Screen.isColorEnabled and Screen:isColorEnabled() and true or false
-    -- The theme's tokens; its defaults (Sage, Medium) are the gallery's constants.
+    -- The theme's tokens; Sage at Medium reproduces the gallery's constants (the default is Strong).
     local t = Theme.resolved()
     keep_hues = rgb and t.hues and true or false
+    -- The panel's fixed neutrals (lines, edge, muted text) are warm grays and
+    -- invert with the rest of the screen at night, as on the other sheets.
+    local neutral = color
     palette = {
         paper = token(t.paper),
         rail = token(t.rail),
@@ -151,15 +157,19 @@ local function colors()
         rail_line = token(t.rail_line),
         green = token(t.label), -- card labels
         mark = token(t.rail_mark),
-        ink = color(0x25, 0x2A, 0x24),
-        muted = color(0x51, 0x59, 0x4C),
-        disabled = color(0x99, 0x99, 0x99),
-        row_line = color(0xC7, 0xCA, 0xBD),
-        head_line = color(0x74, 0x7D, 0x6E),
-        edge = color(0x35, 0x3E, 0x32),
+        ink = token(t.ink),
+        -- Ink, muted text (#525849), disabled gray, the row rule and the
+        -- outline are the theme's shared tokens, as on the sheets and popups.
+        muted = token(t.muted),
+        disabled = token(t.disabled),
+        row_line = neutral(t.row_line[1], t.row_line[2], t.row_line[3]),
+        -- Deliberately darker than the sheets' shared header rule (#8e9486):
+        -- the panel's header sits on the tinted rail and card (CR3).
+        head_line = neutral(0x74, 0x7D, 0x6E),
+        edge = neutral(t.edge[1], t.edge[2], t.edge[3]),
         card = token(t.card),
         card_line = token(t.card_line),
-        exit_line = color(0xA9, 0xB2, 0xA0),
+        exit_line = neutral(0xA9, 0xB2, 0xA0),
         step = token(t.step),
         step_line = token(t.step_line),
         sample = color(0x34, 0x3C, 0x2E),
@@ -223,8 +233,13 @@ end
 local semantic = {
     { "wifi", { "wi-fi", "wifi", "wireless", "network", "connection" } },
     { "system", { "proxy", "terminal", "ssh", "developer", "http" } },
-    { "power", { "power", "battery", "standby", "suspend", "shutdown" } },
-    { "refresh", { "restore", "reconnect", "sync", "refresh", "update" } },
+    { "battery", { "battery" } },
+    { "power", { "power", "standby", "suspend", "shutdown" } },
+    -- "Sync T/B Margins" links two margins; it is a margin row, not a sync.
+    { "margin", { "t/b margin" } },
+    -- Syncing (progress, Storyteller, the clock) is the footer Sync's glyph.
+    { "sync", { "sync" } },
+    { "refresh", { "restore", "reconnect", "refresh", "update" } },
     { "sun", { "brightness", "frontlight", "warmth", "light", "screen", "night" } },
     { "bt", { "bluetooth", "headphone" } },
     { "pages", { "page", "chapter", "table of contents" } },
@@ -241,7 +256,8 @@ local semantic = {
     { "trash", { "delete", "remove", "archive" } },
     { "account", { "sign in", "login", "account", "profile", "storyteller" } },
     { "copy", { "copy", "clipboard", "qr" } },
-    { "volume", { "volume", "speech", "speak", "audio", "narration", "audiobook" } },
+    { "speech", { "speech", "speak" } },
+    { "volume", { "volume", "audio", "narration", "audiobook" } },
     { "pen", { "highlight", "note", "annotation", "bookmark", "edit" } },
     { "link", { "link" } },
     { "stats", { "statistic" } },
@@ -251,6 +267,23 @@ local semantic = {
     { "info", { "about", "help", "version", "info", "detail", "status" } },
     { "setting", { "setting", "preference", "gesture", "control", "keyboard", "navigation" } },
 }
+
+-- The settings destinations' glyphs, as the gallery's groupIcons gives them
+-- and the Home Settings tab draws them. A destination reached as a child row
+-- (the book panel's More › Settings) uses the same glyph, not a keyword match.
+local group_glyphs = {
+    ["Library"] = "library",
+    ["Screen"] = "sun",
+    ["Connections"] = "wifi",
+    ["Controls"] = "phone",
+    ["Sleep & power"] = "sleep",
+    ["Audio"] = "headphones",
+    ["Documents"] = "book",
+    ["Language, time & units"] = "clock",
+    ["Device"] = "system",
+    ["Lookup & search"] = "search",
+}
+M.group_glyphs = group_glyphs
 
 local function semanticIcon(text)
     local lower = (text or ""):lower()
@@ -646,7 +679,13 @@ function Row:layoutStepper(right, ink)
     local top = math.floor((self.height - box_h) / 2)
     self.shown_value = tostring(stepper.value() or "")
     local value = TextWidget:new{ text = self.shown_value, face = face(u(15)), fgcolor = ink }
-    local value_w = math.max(u(26), value:getSize().w)
+    -- The value's slot is as wide as the widest value it is likely to show
+    -- ("100%", or the stepper's own `widest`), so − stays put as the value
+    -- changes and the − boxes of a page's steppers line up. The reserved width
+    -- keeps 3 units of side room, so at 1.6× text "100%" does not touch the boxes.
+    local widest = TextWidget:new{ text = stepper.widest or "100%", face = face(u(15)) }
+    local value_w = math.max(u(26), value:getSize().w, widest:getSize().w + u(3))
+    widest:free()
     right = right - box_w
     self.plus_box = { x = right, y = top, w = box_w, h = box_h }
     self:place(icon("plus", glyph, tone), right + math.floor((box_w - glyph) / 2))
@@ -681,10 +720,15 @@ function Row:init()
     local gap = u(13)
     local x = 0
     self.parts = {}
-    local text = getMenuText(item)
+    -- One rule for hold hints (TX1): no row tells the reader to hold. Stock's
+    -- "(long-press for help)" suffix goes; the row's help still opens on a
+    -- hold, as on every panel row.
+    local text = getMenuText(item):gsub("%s*%(" .. _("long-press for help"):gsub("%p", "%%%0") .. "%)%s*$", "")
     local glyph = rowGlyph(item, text)
     if glyph then
         x = x + self:place(icon(glyph, u(21), self.enabled and "green" or "off"), 0) + gap
+    elseif not self.enabled then
+        x = x + self:place(icon("minus", u(21), "off"), 0) + gap
     elseif self.indent then
         -- Rows without a glyph share the text column of the iconed rows beside them.
         x = u(21) + gap
@@ -719,6 +763,7 @@ function Row:init()
         self:place(icon("arrow", u(14), self.enabled and "soft" or "off"), right)
         right = right - u(3)
     end
+    if item._fern_sync_attach then item._fern_sync_attach(self.panel) end
     local detail = item.mandatory_func and item.mandatory_func() or item.mandatory
     if detail and detail ~= "" then
         local widget = TextWidget:new{ text = tostring(detail), face = face(u(14)),
@@ -833,12 +878,18 @@ end
 local Card = Row:extend{}
 
 function Card:init()
-    local p = palette
     rowGestures(self)
     self.enabled = true
     self.last = true
+    local card = self.item.kobo_card
+    self:buildParts(card.detail, card.glyph)
+end
+
+function Card:buildParts(detail, glyph_name)
+    local p = palette
     self.parts = {}
     local card = self.item.kobo_card
+    self.shown_detail, self.shown_glyph, self.shown_action = detail, glyph_name, card.action
     -- The gallery card: 10 px above, 3 px below, 11 px side padding, cover 0.65 wide.
     self.inset_top, self.inset_bottom = u(10), u(3)
     local box_h = self.height - self.inset_top - self.inset_bottom
@@ -853,12 +904,12 @@ function Card:init()
             framed = true, w = cover_w, h = cover_h }
     end
     x = x + cover_w + u(18)
-    local glyph_size = u(card.glyph and 24 or 22)
+    local glyph_size = u(glyph_name and 24 or 22)
     local text_w = self.width - x - pad - glyph_size - u(8)
     local lines = {
         TextWidget:new{ text = card.label, face = face(u(12)), bold = true, fgcolor = p.green, max_width = text_w },
         TextWidget:new{ text = card.title or "", face = face(u(23), true), fgcolor = p.ink, max_width = text_w },
-        TextWidget:new{ text = card.detail or "", face = face(u(13)), fgcolor = p.muted, max_width = text_w },
+        TextWidget:new{ text = detail or "", face = face(u(13)), fgcolor = p.muted, max_width = text_w },
     }
     -- Line centers measured on the gallery card, from the card's middle: the
     -- label 24.3 px above, the title 1.5 px and the detail 27.8 px below.
@@ -869,7 +920,7 @@ function Card:init()
         self.parts[#self.parts + 1] = { widget = line, x = x, y = math.floor(center - line:getSize().h / 2 + 0.5) }
     end
     -- The gallery's pine chevron / play mark: the theme's icon accent.
-    local glyph = icon(card.glyph or "arrow", glyph_size, "green")
+    local glyph = icon(glyph_name or "arrow", glyph_size, "green")
     self.parts[#self.parts + 1] = { widget = glyph, x = self.width - pad - glyph_size,
         y = self.inset_top + math.floor((box_h - glyph_size) / 2) }
 end
@@ -887,7 +938,29 @@ function Card:paintTo(bb, x, y)
         end
     end
     self._painted = true
+    self.painted_action = self.shown_action
     if Press.isDown(self.panel, self) then insetTint(bb, x, top, self.width, h, u(6)) end
+end
+
+function Card:onTapSelect(_, ges)
+    -- A load can finish between the Cancel label being painted and the tap.
+    if self.painted_action ~= self.item.kobo_card.action then return true end
+    return Row.onTapSelect(self, nil, ges)
+end
+
+function Card:refreshState()
+    local card = self.item.kobo_card
+    local detail, glyph = card.detail, card.glyph
+    if detail == self.shown_detail and glyph == self.shown_glyph then
+        -- The job can change while the label and icon stay the same.
+        self.shown_action = card.action
+        if self._painted then self.painted_action = self.shown_action end
+        return
+    end
+    self:free()
+    self:buildParts(detail, glyph)
+    if not self._painted then return end
+    UIManager:setDirty(self.panel.show_parent, "ui", self.dimen, card.cover and true or nil)
 end
 
 -- A card with a cover asks for a dithered refresh.
@@ -1034,20 +1107,87 @@ function IconButtonArea:init()
     self.glyph = icon(self.icon_name, u(self.glyph_size or 18), "ink")
 end
 
+-- A pager arrow's hit area can be wider than its 44 px slot (`slot_x` and
+-- `slot_w` place the slot inside it): the glyph, the chip and the press
+-- refresh stay on the slot.
 function IconButtonArea:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
+    local sx, sw = x + (self.slot_x or 0), self.slot_w or self.width
     local gs = self.glyph:getSize()
-    self.glyph:paintTo(bb, x + math.floor((self.width - gs.w) / 2), y + math.floor((self.height - gs.h) / 2))
+    self.glyph:paintTo(bb, sx + math.floor((sw - gs.w) / 2), y + math.floor((self.height - gs.h) / 2))
     self._painted = true
     if Press.isDown(self.panel, self) then
         -- The gallery's 28×32 rounded button chip; the hit area stays larger.
-        local cw, ch = math.min(self.width, u(28)), math.min(self.height, u(32))
-        insetTint(bb, x + math.floor((self.width - cw) / 2), y + math.floor((self.height - ch) / 2), cw, ch, u(4), 0)
+        local cw, ch = math.min(sw, u(28)), math.min(self.height, u(32))
+        insetTint(bb, sx + math.floor((sw - cw) / 2), y + math.floor((self.height - ch) / 2), cw, ch, u(4), 0)
     end
+end
+
+function IconButtonArea:pressTarget()
+    if not self.slot_w then return self, self.dimen:copy() end
+    return self, rect(self.dimen.x + self.slot_x, self.dimen.y, self.slot_w, self.dimen.h)
 end
 
 function IconButtonArea:free()
     self.glyph:free()
+end
+
+-- The Fern pill (approved 2026-12-12): the frond and a serif "Fern" left of ×,
+-- on every panel page except About Fern, which it opens. `solo` draws the
+-- frond alone, for a title that would not fit beside the full pill. Pressed,
+-- it takes the press tint and the solid frond. The target spans the header's
+-- height and at least 44 design px.
+local FernButton = RailButton:extend{}
+
+function FernButton:init()
+    self.pill_h = u(31)
+    self.glyph_size = u(20)
+    self.glyph = icon("fern", self.glyph_size, "green")
+    self.glyph_down = icon("fern-solid", self.glyph_size, "green")
+    local w = u(6) + self.glyph_size
+    if self.solo then
+        w = w + u(6)
+    else
+        local glyph = Theme.resolved().rail_glyph
+        self.caption = TextWidget:new{ text = "Fern", face = face(u(16), true), fgcolor = token(glyph) }
+        w = w + u(5) + self.caption:getSize().w + u(10)
+    end
+    self.pill_w = w
+    -- The pill's place inside the target: `right` is the pill's right edge.
+    self.width = math.max(u(44), w + u(8))
+    self.height = self.height or u(56.6)
+    self.pill_x = self.width - u(2) - w
+    self.pill_y = math.floor((self.height - self.pill_h) / 2)
+    self.dimen = rect(0, 0, self.width, self.height)
+    self.ges_events = { TapSelect = { GestureRange:new{ ges = "tap", range = self.dimen } } }
+end
+
+function FernButton:paintTo(bb, x, y)
+    self.dimen.x, self.dimen.y = x, y
+    local p = palette
+    local px, py, w, h = x + self.pill_x, y + self.pill_y, self.pill_w, self.pill_h
+    local r = math.floor(h / 2)
+    local down = Press.isDown(self.panel, self)
+    fillRound(bb, px, py, w, h, p.card, r)
+    outline(bb, px, py, w, h, math.max(1, u(1)), down and p.mark or p.card_line, r)
+    local glyph = down and self.glyph_down or self.glyph
+    glyph:paintTo(bb, px + u(6), py + math.floor((h - self.glyph_size) / 2))
+    if self.caption then
+        local cs = self.caption:getSize()
+        self.caption:paintTo(bb, px + u(6) + self.glyph_size + u(5), py + math.floor((h - cs.h) / 2) + u(1))
+    end
+    self._painted = true
+    if down then insetTint(bb, px, py, w, h, r) end
+end
+
+function FernButton:pressTarget()
+    return self, rect(self.dimen.x + self.pill_x, self.dimen.y + self.pill_y, self.pill_w, self.pill_h)
+end
+
+function FernButton:free()
+    self.glyph:free()
+    self.glyph_down:free()
+    if self.caption then self.caption:free() end
 end
 
 -- ── Panel ───────────────────────────────────────────────────────────────
@@ -1168,6 +1308,19 @@ function Panel:refreshSoon()
     UIManager:nextTick(self.queued)
 end
 
+function Panel:onFernSSHStatusChanged()
+    if self.item_table.fern_ssh then
+        self:refreshSoon()
+        return
+    end
+    for _, item in ipairs(self.item_table) do
+        if item.id == "ssh" then
+            self:refreshSoon()
+            return
+        end
+    end
+end
+
 -- A reader setting changed: rebuild the page on screen with the next refresh,
 -- and the pages under it when Back returns to them (stock needs_refresh).
 function Panel:configChanged()
@@ -1222,16 +1375,62 @@ function Panel:backToUpperMenu(no_close)
         if not no_close then self:closeMenu() end
         return
     end
+    -- About Fern opened from the header pill returns to the page it covered,
+    -- and that page's own Back still finds its row.
+    local leaving = self.item_table or {}
     self:setPage(rebuilt(table.remove(self.item_table_stack)))
+    if leaving.kobo_return_page then
+        self:updateItems(leaving.kobo_return_page)
+        self.parent_id = leaving.kobo_return_parent
+        return
+    end
     self:updateItems(1, self.parent_id)
     self.parent_id = nil
 end
 
+-- The header pill: About Fern as a subpage over the page on screen.
+function Panel:openAbout()
+    local about = M.about
+    if not about or self.closed or (self.item_table and self.item_table.kobo_about) then return end
+    local page, parent, depth = self.page or 1, self.parent_id, #self.item_table_stack
+    self:onMenuSelect(about.row())
+    if #self.item_table_stack > depth and self.item_table.kobo_about then
+        self.item_table.kobo_return_page, self.item_table.kobo_return_parent = page, parent
+    end
+end
+
+-- Stay where the reader was (U9): stock closes the panel after any plain
+-- action row (no check, no keep_menu_open). Rows that act in place and
+-- whose answer is not a new screen stay open instead; their own message, if
+-- any, opens over the panel and closing it returns here. Listed by their
+-- stock text (plugins' rows have no id). Fern's own rows set keep_menu_open
+-- themselves; rows that go somewhere (a book, a list, a settings screen)
+-- still close.
+Panel.STAYS = {
+    [_("Push progress from this device now")] = true, -- Progress sync (KOSync)
+    [_("Pull progress from other devices now")] = true,
+}
+
 function Panel:onMenuSelect(item, tap_on_checkmark)
+    if type(item) == "table" and not item.keep_menu_open and not (item.checked or item.checked_func)
+            and not (item.sub_item_table or item.sub_item_table_func)
+            and (item.kobo_stays or Panel.STAYS[getMenuText(item)]) then
+        item.keep_menu_open = true
+    end
     self.pending_title = getMenuText(item)
     local result = TouchMenu.onMenuSelect(self, item, tap_on_checkmark)
     self.pending_title = nil
     return result
+end
+
+function Panel:refreshNarrationCard()
+    if not self.visible or self.closed then return end
+    for _, widget in ipairs(self.widgets) do
+        if widget.item and widget.item.kobo_narration then
+            widget:refreshState()
+            return
+        end
+    end
 end
 
 function Panel:freeWidgets()
@@ -1338,6 +1537,8 @@ function Panel:updateItems(target_page, target_item_id)
     self.page_num = #pages
     self.page = math.max(1, math.min(target_page or self.page or 1, self.page_num))
     self.perpage = #pages[self.page]
+    -- Live menu watchers need the actual offset, even on a short last page.
+    self.kobo_first_row = self.perpage > 0 and pages[self.page][1].idx or nil
 
     -- Rail
     local rail_y, rail = 0, {}
@@ -1367,9 +1568,35 @@ function Panel:updateItems(target_page, target_item_id)
     local close = IconButtonArea:new{ panel = self, width = u(44), height = self.head_h, icon_name = "x",
         glyph_size = 19, callback = function() self:closeMenu() end }
     head[#head + 1] = { widget = close, x = self.width - self.pad_r - u(38), y = 0 }
+    -- The hit area reaches the panel's right edge; the glyph and its press
+    -- chip stay where they are (header geometry is fixed).
+    local reach = self.width - (self.width - self.pad_r - u(38) + close.width)
+    if reach > 0 then close.dimen.w = close.width + reach end
     self.widgets[#self.widgets + 1] = close
-    local title = TextWidget:new{ text = self:pageTitle(), face = face(u(27), true), fgcolor = palette.ink,
-        max_width = self.width - self.pad_r - u(40) - title_x }
+    local title_text = self:pageTitle()
+    local title_right = self.width - self.pad_r - u(40)
+    -- The Fern pill ends where the title used to (40 design px left of the
+    -- content edge); its target meets ×'s. A title that would not fit beside
+    -- the full pill gets the frond alone.
+    if M.about and not self.item_table.kobo_about then
+        local function pill(solo)
+            return FernButton:new{ panel = self, height = self.head_h, solo = solo,
+                callback = function() self:openAbout() end }
+        end
+        local fern = pill(false)
+        local natural = TextWidget:new{ text = title_text, face = face(u(27), true) }
+        if natural:getSize().w > title_right - fern.pill_w - u(8) - title_x then
+            fern:free()
+            fern = pill(true)
+        end
+        natural:free()
+        local fern_x = title_right + u(2) - fern.width
+        head[#head + 1] = { widget = fern, x = fern_x, y = 0 }
+        self.widgets[#self.widgets + 1] = fern
+        title_right = fern_x + fern.pill_x - u(8)
+    end
+    local title = TextWidget:new{ text = title_text, face = face(u(27), true), fgcolor = palette.ink,
+        max_width = title_right - title_x }
     -- Approved 2026-12-09: the title text sits 4 design px below the gallery's centered
     -- baseline. Centering the text box already lands it 0.9 px lower than the gallery
     -- (measured on the renders), so the box moves 3.1 px. Only the text moves; header
@@ -1400,17 +1627,28 @@ function Panel:updateItems(target_page, target_item_id)
     end
     for _, sample in pairs(samples) do sample:free() end
     if self.page_num > 1 then
-        local prev = IconButtonArea:new{ panel = self, width = u(44), height = self.pager_h, icon_name = "back",
-            callback = function() self:onPrevPage() end }
-        local next_ = IconButtonArea:new{ panel = self, width = u(44), height = self.pager_h, icon_name = "skip",
-            callback = function() self:onNextPage() end }
         local label = TextWidget:new{ text = string.format("%d / %d", self.page, self.page_num),
             face = face(u(14)), fgcolor = palette.muted }
         local cx = x0 + math.floor(self.content_w / 2)
-        rows[#rows + 1] = { widget = prev, x = cx - u(44) - u(40), y = y }
-        rows[#rows + 1] = { widget = label, x = cx - math.floor(label:getSize().w / 2),
+        local label_x, label_w = cx - math.floor(label:getSize().w / 2), label:getSize().w
+        -- The arrows sit in the gallery's 44 px slots, 40 px either side of
+        -- the center. Each one's target runs from its row end to the count,
+        -- as on the reader sheets and the picker; never narrower than the slot.
+        local prev_slot, next_slot = cx - u(40) - u(44), cx + u(40)
+        local prev_x = math.min(x0, prev_slot)
+        local prev_r = math.max(prev_slot + u(44), label_x)
+        local next_x = math.min(next_slot, label_x + label_w)
+        local next_r = math.max(x0 + self.content_w, next_slot + u(44))
+        local prev = IconButtonArea:new{ panel = self, width = prev_r - prev_x, height = self.pager_h,
+            slot_x = prev_slot - prev_x, slot_w = u(44), icon_name = "back",
+            callback = function() self:onPrevPage() end }
+        local next_ = IconButtonArea:new{ panel = self, width = next_r - next_x, height = self.pager_h,
+            slot_x = next_slot - next_x, slot_w = u(44), icon_name = "skip",
+            callback = function() self:onNextPage() end }
+        rows[#rows + 1] = { widget = prev, x = prev_x, y = y }
+        rows[#rows + 1] = { widget = label, x = label_x,
             y = y + math.floor((self.pager_h - label:getSize().h) / 2), plain = true }
-        rows[#rows + 1] = { widget = next_, x = cx + u(40), y = y }
+        rows[#rows + 1] = { widget = next_, x = next_x, y = y }
         self.widgets[#self.widgets + 1] = prev
         self.widgets[#self.widgets + 1] = next_
         y = y + self.pager_h
@@ -1554,9 +1792,9 @@ end
 -- Stock openMenu animates TouchMenu's tab bar and item widgets, which the
 -- panel does not have. Walk a search path ("tab.item.item…") through the
 -- panel instead: enter each sub-menu and show the page holding the last item.
-function Panel:openMenu(path)
+function Panel:openMenu(path, _, before_show)
     if self.closed then return end
-    if self.not_shown then UIManager:show(self.show_parent) end
+    if self.not_shown and not before_show then UIManager:show(self.show_parent) end
     local parts = {}
     for part in tostring(path or ""):gmatch("[^.]+") do parts[#parts + 1] = tonumber(part) end
     local tab = table.remove(parts, 1)
@@ -1568,7 +1806,7 @@ function Panel:openMenu(path)
         if #parts == 0 then
             item.menu_item_id = item.menu_item_id or tostring(item)
             self:updateItems(nil, item.menu_item_id)
-            return
+            return true
         end
         if item.enabled == false or (item.enabled_func and item.enabled_func() == false) then return end
         local depth = #self.item_table_stack
@@ -1635,6 +1873,35 @@ function M.build(host, ui, tab_item_table, extras)
         local item = by_id[id]
         if item then
             used[id] = true
+            if id == "network_wifi" and Device:isKobo() then
+                local chrome = package.loaded.kobo_reader_chrome
+                local popups = chrome and chrome.StatusPopups
+                if popups and popups.toggleWifiFromPanel then
+                    return setmetatable({
+                        callback = popups.toggleWifiFromPanel,
+                        mandatory_func = popups.wifiRowValue,
+                        check_callback_updates_menu = true,
+                        keep_menu_open = true,
+                    }, { __index = item })
+                end
+            end
+            -- More › Help & about › About opens the About Fern page (the
+            -- stock menus keep 2-fern-name.lua's dialog).
+            if id == "about" and M.about then
+                return setmetatable({ sub_item_table_func = M.about.page, menu_item_id = "kobo_native:about" },
+                    { __index = item })
+            end
+            if id == "frontlight" then
+                return setmetatable({ callback = function(menu)
+                    local chrome = package.loaded.kobo_reader_chrome
+                    if chrome and chrome.StatusPopups and chrome.StatusPopups.open then
+                        menu:closeMenu()
+                        chrome.StatusPopups.open("screen", ui)
+                    elseif item.callback then
+                        item.callback(menu)
+                    end
+                end }, { __index = item })
+            end
             local text = rawget(item, "text")
             if item.new and orphan and type(text) == "string" and text:sub(1, #orphan) == orphan then
                 item = setmetatable({ text = text:sub(#orphan + 1) }, { __index = item })
@@ -1683,7 +1950,10 @@ function M.build(host, ui, tab_item_table, extras)
         for _, child in ipairs(plan.order) do
             if child:sub(1, #prefix) == prefix and not child:sub(#prefix + 1):find(" › ", 1, true)
                 and #groupItems(child) > 0 then
-                rows[#rows + 1] = M.groupRow(child:sub(#prefix + 1), nil, function() return groupItems(child) end)
+                local leaf = child:sub(#prefix + 1)
+                local row = M.groupRow(leaf, group_glyphs[leaf], function() return groupItems(child) end)
+                row.kobo_destination = child
+                rows[#rows + 1] = row
             end
         end
         return rows
@@ -1697,7 +1967,9 @@ function M.build(host, ui, tab_item_table, extras)
             return setmetatable({ text = label, text_func = false, kobo_icon = glyph,
                 menu_item_id = "kobo_group:" .. name }, { __index = rows[1] })
         end
-        return M.groupRow(label, glyph, function() return groupItems(name) end)
+        local row = M.groupRow(label, glyph, function() return groupItems(name) end)
+        row.kobo_destination = name
+        return row
     end
     extras.native = nativeRow
     extras.group = group
@@ -1821,4 +2093,13 @@ M.kit = {
 }
 M.semanticIcon = semanticIcon
 M.findOption = findOption
+
+-- About Fern (KoboAbout.lua): the header pill, the Settings rows and the
+-- More › Help & about › About page. Without it the panel has none of them.
+local about_ok, About = pcall(function() return dofile(directory .. "KoboAbout.lua")(M) end)
+if about_ok and type(About) == "table" then
+    M.about = About
+else
+    require("logger").warn("Kobo menu panel: About Fern unavailable:", About)
+end
 return M

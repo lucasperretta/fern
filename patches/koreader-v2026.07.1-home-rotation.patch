@@ -1,0 +1,56 @@
+--- a/koreader.sh
++++ b/koreader.sh
+@@ -497,7 +497,7 @@
+     ./reader.lua "$@" >>crash.log 2>&1
+     RETURN_VALUE=$?
+     unset KOBO_APPS_WIFI_TRACE
+-    unset FERN_HOME_LAUNCH
++    unset FERN_HOME_LAUNCH FERN_HOME_ROTATION
+ 
+     # Did we crash?
+     if [ ${RETURN_VALUE} -ne 0 ] && [ ${RETURN_VALUE} -ne ${KO_RC_RESTART} ] && [ ${RETURN_VALUE} -ne ${KO_RC_USBMS} ] && [ ${RETURN_VALUE} -ne ${KO_RC_HALT} ]; then
+--- a/frontend/device/generic/device.lua
++++ b/frontend/device/generic/device.lua
+@@ -349,7 +349,14 @@
+     -- Ensure the proper rotation on startup.
+     -- We default to the rotation KOReader closed with.
+     -- If the rotation is not locked it will be overridden by a book or the FM when opened.
+-    local rotation_mode = G_reader_settings:readSetting("closed_rotation_mode")
++    local home_rotation = self:isKobo() and os.getenv("FERN_HOME_ROTATION")
++    if home_rotation and home_rotation:match("^[0-3]$") then
++        self.screen.fern_home_rotation_pending = true
++        logger.info("Fern: starting in Kobo Home rotation", home_rotation)
++    else
++        home_rotation = nil
++    end
++    local rotation_mode = tonumber(home_rotation) or G_reader_settings:readSetting("closed_rotation_mode")
+     if rotation_mode and rotation_mode ~= self.screen:getRotationMode() then
+         self.screen:setRotationMode(rotation_mode)
+     end
+--- a/frontend/apps/filemanager/filemanager.lua
++++ b/frontend/apps/filemanager/filemanager.lua
+@@ -61,6 +61,11 @@
+ end
+ 
+ function FileManager:setRotationMode()
++    -- The launcher already set the screen before this first view was built.
++    if Screen.fern_home_rotation_pending then
++        Screen.fern_home_rotation_pending = nil
++        return
++    end
+     local locked = G_reader_settings:isTrue("lock_rotation")
+     if not locked then
+         local mode = G_reader_settings:readSetting("fm_rotation_mode") or Screen.DEVICE_ROTATED_UPRIGHT
+--- a/frontend/apps/reader/modules/readerview.lua
++++ b/frontend/apps/reader/modules/readerview.lua
+@@ -965,7 +965,9 @@
+             config:delSetting("gamma")
+         end
+     end
+-    if G_reader_settings:nilOrFalse("lock_rotation") then
++    if Screen.fern_home_rotation_pending then
++        Screen.fern_home_rotation_pending = nil
++    elseif G_reader_settings:nilOrFalse("lock_rotation") then
+         local setting_name = self.ui.paging and "kopt_rotation_mode" or "copt_rotation_mode"
+         -- document.configurable.rotation_mode is not ready yet
+         local rotation_mode = config:readSetting(setting_name)

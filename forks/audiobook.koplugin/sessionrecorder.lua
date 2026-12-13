@@ -17,6 +17,11 @@ local logger = require("logger")
 local _ = require("audiobook_gettext")
 local T = require("ffi/util").template
 
+-- One shell word, single-quoted: the shell expands nothing in it (W1).
+local function shq(s)
+    return "'" .. (tostring(s):gsub("'", "'\\''")) .. "'"
+end
+
 -- These are loaded lazily inside init() to avoid failures at module load time.
 local Device, UIManager, InfoMessage, JSON, lfs
 
@@ -114,12 +119,12 @@ function SessionRecorder:_commandSuccess(status)
 end
 
 function SessionRecorder:_ensureDir(path)
-    local status = os.execute('mkdir -p "' .. path:gsub('"', '\\"') .. '" 2>/dev/null')
+    local status = os.execute('mkdir -p ' .. shq(path) .. ' 2>/dev/null')
     return self:_commandSuccess(status)
 end
 
 function SessionRecorder:_hashFile(path)
-    local handle = io.popen('md5sum "' .. path:gsub('"', '\\"') .. '" 2>/dev/null')
+    local handle = io.popen('md5sum ' .. shq(path) .. ' 2>/dev/null')
     if not handle then return nil end
     local out = handle:read("*l") or ""
     handle:close()
@@ -474,9 +479,9 @@ function SessionRecorder:registerAudioFile(src_path, role)
     local dest_path = self._session_dir .. "/audio/" .. dest_name
 
     -- Try a hard link first (cheap), fall back to copy.
-    local linked = self:_commandSuccess(os.execute('ln "' .. src_path:gsub('"', '\\"') .. '" "' .. dest_path:gsub('"', '\\"') .. '" 2>/dev/null'))
+    local linked = self:_commandSuccess(os.execute('ln ' .. shq(src_path) .. ' ' .. shq(dest_path) .. ' 2>/dev/null'))
     if not linked then
-        local copied = self:_commandSuccess(os.execute('cp "' .. src_path:gsub('"', '\\"') .. '" "' .. dest_path:gsub('"', '\\"') .. '" 2>/dev/null'))
+        local copied = self:_commandSuccess(os.execute('cp ' .. shq(src_path) .. ' ' .. shq(dest_path) .. ' 2>/dev/null'))
         if not copied then
             logger.warn("SessionRecorder: failed to copy audio file:", src_path)
             return false
@@ -627,7 +632,7 @@ function SessionRecorder:_startVideoCapture()
     -- Optionally mux ALSA audio into the same file.  All input options must
     -- come before the output file; ffmpeg rejects -vf after a second -i.
     local cmd_parts = {
-        string.format('"%s" -y', self._ffmpeg_path:gsub('"', '\\"')),
+        shq(self._ffmpeg_path) .. ' -y',
         string.format('-f fbdev -framerate %d -i /dev/fb0', fps),
     }
     if include_audio then
@@ -638,10 +643,10 @@ function SessionRecorder:_startVideoCapture()
     if include_audio then
         table.insert(cmd_parts, "-c:a aac -b:a 96k")
     end
-    table.insert(cmd_parts, string.format('"%s"', video_path:gsub('"', '\\"')))
+    table.insert(cmd_parts, shq(video_path))
 
     local cmd = table.concat(cmd_parts, " ")
-        .. string.format(' >/dev/null 2>&1 & echo $! > "%s"', pid_path:gsub('"', '\\"'))
+        .. ' >/dev/null 2>&1 & echo $! > ' .. shq(pid_path)
 
     logger.warn("SessionRecorder: video cmd:", cmd)
 
@@ -748,11 +753,11 @@ function SessionRecorder:_muxAudioIntoVideo()
     if not asize or asize == 0 then return end
 
     local cmd = string.format(
-        '"%s" -y -i "%s" -i "%s" -c:v copy -c:a aac -b:a 96k -shortest "%s" >/dev/null 2>&1',
-        self._ffmpeg_path:gsub('"', '\\"'),
-        video_path:gsub('"', '\\"'),
-        audio_path:gsub('"', '\\"'),
-        output_path:gsub('"', '\\"')
+        '%s -y -i %s -i %s -c:v copy -c:a aac -b:a 96k -shortest %s >/dev/null 2>&1',
+        shq(self._ffmpeg_path),
+        shq(video_path),
+        shq(audio_path),
+        shq(output_path)
     )
 
     local status = os.execute(cmd)

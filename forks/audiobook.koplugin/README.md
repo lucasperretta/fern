@@ -265,14 +265,16 @@ All settings are under **Tools > Audiobook Read-Along**:
 - **Voice settings** - TTS engine, voice, speech rate, pitch, volume, sentence/paragraph pauses (espeak-ng), sentence/paragraph gaps (Piper), word gap, clause pause. Includes **Quick start with espeak** (Piper-only) which plays the first sentence with espeak-ng while Piper loads, avoiding the ~3s cold start silence. **Android:** language and voice are chosen here (or from the overlay **⚙**); neural quality comes from the system engine (see [SherpaTTS](#high-quality-voices-on-android-sherpatts)).
 - **General settings**
   - **Audio output (PocketBook)** - ALSA device selection for PocketBook firmware quirks
-  - **Keep playing when lid is closed** - prevents device suspend so audio continues with the case closed
+  - **Keep playing when lid is closed** - prevents device suspend so audio continues with the case closed (text-to-speech; narration uses the lock screen below)
+  - **Listening lock screen (Kobo, no setting)** - while narration plays, a short power press or closing the cover locks instead of sleeping: light off, the cover, clock and battery, and the bottom player, whose controls keep working (page buttons and headset buttons too). Another short press or opening the cover unlocks; a long press still powers off. A real sleep follows 15 minutes paused, or 5 minutes paused with no headphones or speaker
+  - **Player opens as** - the player narration starts with in a book: Bottom player (default, the bar with every control), Minified player, No player (the page stays full; page buttons, headset buttons and the lock screen still control narration, and **Open the player** in this menu opens the bottom player, controls unlocked, whose ⌄ goes back to no player; choosing it during narration gives the page its full height at once) or Last used
+  - **Keep player space** - read-along books keep the minified player's strip free from their first layout, so Play and Stop never re-lay out the page (off by default; no effect with No player, which also overrides the older Lock Fern page margins; turning it off gives each book its own margin back, or KOReader's default for a book that had none)
   - **Hide control bar while playing** - experimental; hides the playback bar during TTS so the page is fully visible
   - **Highlight style** - background (default), invert (best for e-ink), underline, box
   - **Auto-advance pages** - turn pages automatically
   - **Highlight sentences** - draw highlight on the active sentence
   - **Highlight words** - draw a small inverted box on the spoken word inside the sentence highlight (EPUB read-along; the box position comes from real word timing and the rendered line map). Off by default: the per-word e-ink refreshes skip words or flash on slower devices, so sentence-only highlighting reads better there
-  - **Large player bar** - a taller player bar with bigger buttons that are easier to hit on e-ink (taps count anywhere in a button's column). Off by default
-  - **Line-by-line view in the full-screen player** - EPUB read-along: the full-screen player shows the previous, current and next sentence in place of the cover, with sync − / + below. Off by default
+  - **Large player bar** - a taller classic bar with bigger buttons that are easier to hit on e-ink (taps count anywhere in a button's column), for text-to-speech and playback outside a book. Narration uses the expanded player bar instead. Off by default
   - **Group short cues (e-ink)** - for Media Overlay read-aloud books, merge consecutive short phrases into one highlight that stays on screen at least half a second, so slow e-ink refreshes do not skip between words; audio is unaffected
 - **Generate bug report** - save a diagnostic report to share when reporting issues
 - **Run device benchmark** - run a TTS performance benchmark on this device

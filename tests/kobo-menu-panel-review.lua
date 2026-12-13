@@ -308,6 +308,14 @@ do
     UI:show(panel)
     local rows = {}
     for _, widget in ipairs(panel.widgets) do if widget.item then rows[widget.item] = widget end end
+    local function has_disabled_mark(row)
+        for _, part in ipairs(row.parts) do
+            if part.widget and tostring(part.widget.file):match("/muted/minus%-off%.svg$") then return true end
+        end
+        return false
+    end
+    check(has_disabled_mark(rows[allowed]) and has_disabled_mark(rows[plain]),
+        "disabled text-only rows have a visible mark beside the label")
     rows[allowed]._painted, rows[plain]._painted = true, true
     rows[allowed]:onHoldSelect()
     check(held == 1 and helped == 0, "hold on a disabled row that allows it runs its hold")
@@ -359,7 +367,7 @@ do
     check(note.height > 0 and note.enabled == false, "the note is a non-interactive paragraph")
     note:free()
     local open = panel.item_table[2]
-    check(open.kobo_icon == "headphones" and open.enabled_func(), "Open an audiobook file is enabled with the player")
+    check(open.kobo_icon == "file-audio" and open.enabled_func(), "Open an audiobook file is enabled with the player")
     panel:onMenuSelect(open)
     check(plugin.opened == 1 and reader._kobo_panel == nil, "it closes the panel and opens the plugin's file picker")
     -- An EPUB keeps the player rows.
@@ -440,6 +448,22 @@ do
         "the card chevron is the accent glyph, got " .. tostring(glyph and glyph.file))
     panel:closeMenu()
     env.screen.isColorEnabled = color
+end
+
+-- ── Syncing rows use the footer Sync's glyph, not refresh ───────────────
+do
+    for label, want in pairs{
+        ["Progress sync"] = "sync", ["Storyteller sync"] = "sync", ["Sync now"] = "sync",
+        ["Automatically sync"] = "sync", ["Sync on open and close"] = "sync", ["Pages before sync"] = "sync",
+        ["Synchronize clock"] = "sync",
+        -- Linked margins are a margin setting, not a sync.
+        ["Sync T/B Margins"] = "margin",
+        -- Refresh keeps its own words.
+        ["Reconnect"] = "refresh", ["Restore defaults"] = "refresh", ["Check for update"] = "refresh",
+    } do
+        local got = Kobo.semanticIcon(label)
+        check(got == want, label .. " glyph is " .. want .. ", got " .. tostring(got))
+    end
 end
 
 if failures > 0 then

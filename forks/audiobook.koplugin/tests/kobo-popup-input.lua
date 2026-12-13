@@ -1,6 +1,6 @@
 -- run-host: {fork} {stock}
 -- Popups over a read-along page: no gesture on a popup reaches the book, and
--- the speed dial follows a rotation (Lucas, Dec 9: "on some popups, like the
+-- the speed dial follows a rotation (maintainer report, Dec 9: "on some popups, like the
 -- Playback Speed, when touching buttons, it still changes the pages behind";
 -- "when rotating the screen, the position of the popup gets all messed up").
 --

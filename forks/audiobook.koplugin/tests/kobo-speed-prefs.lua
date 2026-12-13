@@ -166,6 +166,35 @@ do -- nextQuick
     pass("nextQuick: next faster, wrap to the slowest, from a non-quick speed")
 end
 
+do -- prevQuick
+    local s = store()
+    local order = {}
+    local v = 1.1
+    for _ = 1, 5 do v = SpeedPrefs.prevQuick(s, v); order[#order + 1] = v end
+    same(order, { 1, 0.9, 0.8, 2, 1.5 }, "cycle down")
+    assert(SpeedPrefs.prevQuick(s, 1.15) == 1.1, "non-quick start goes to the next slower")
+    assert(SpeedPrefs.prevQuick(s, 0.5) == 2, "below every quick speed wraps to the fastest")
+    assert(SpeedPrefs.prevQuick(s, nil) == 0.9, "missing current counts as 1×")
+    pass("prevQuick: next slower, wrap to the fastest")
+end
+
+do -- restore: the Undo after a remove or a reset
+    local s = store()
+    local before = SpeedPrefs.list(s)
+    SpeedPrefs.remove(s, 1.3)
+    assert(SpeedPrefs.restore(s, before) and SpeedPrefs.isDefault(s), "restored")
+    assert(s.data.quick_speeds == nil, "the defaults clear the stored list, as reset does")
+    local custom = store{ quick_speeds = { 1, 1.25, 2 } }
+    before = SpeedPrefs.list(custom)
+    SpeedPrefs.reset(custom)
+    assert(SpeedPrefs.restore(custom, before))
+    same(SpeedPrefs.list(custom), { 1, 1.25, 2 }, "custom list back after reset")
+    before[1] = nil
+    assert(not SpeedPrefs.restore(custom, { 1 }) and not SpeedPrefs.restore(custom, "x"), "a damaged list is refused")
+    same(SpeedPrefs.list(custom), { 1, 1.25, 2 }, "refused restore writes nothing")
+    pass("restore puts a saved list back; defaults clear the setting; damage refused")
+end
+
 do -- corner switch
     local s = store()
     assert(SpeedPrefs.cornerShown(s) == true, "default shown")

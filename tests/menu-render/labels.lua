@@ -106,6 +106,7 @@ return {
   ["language_support"] = "Language support",
   ["library_grid_layout"] = "Cover grid layout",
   ["library_home_background"] = "Home background",
+  ["library_reading_progress"] = "Reading progress",
   ["link"] = "Link / change linked book",
   ["long_press"] = "Long-press on text",
   ["mass_storage_actions"] = "Mass storage actions",

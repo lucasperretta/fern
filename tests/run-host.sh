@@ -17,15 +17,22 @@
 #                   either is missing.
 #   FERN_TEST_CACHE tests/setup-host.sh's cache folder [~/.cache/fern-test]
 #   AUDIOBOOK_FORK  audiobook plugin checkout [forks/audiobook.koplugin]
+#   STORYTELLERSYNC_SRC  pinned Storyteller Sync plugin source (commit ef852ec), for the StorytellerApi
+#                   logging, automatic sync and open/close-with-automatic-sync tests [unset: skip]
 #   KOBO_CRE_MODULE host-built CRengine Lua module (cre.so) for the pagination tests [unset: skip]
 #   KOBO_CRE_FONT, KOBO_CRE_FAMILY  font for those tests [stock Noto Sans Regular, "Noto Sans"]
 #   SENTENCE_STOCK_PROBE, SENTENCE_TRIAL_PROBE, SENTENCE_FONT_DIR
 #                   built probes and Bookerly font directory for tests/sentence-pagination [unset: skip]
+#   XXHASH_INCLUDE  folder holding xxhash.h, for the renderer regression tests in tests/bug-hunt
+#                   (pagination-*.sh, pass*-pagination-*.sh); they also need CMake and CRengine's
+#                   build libraries [skipped when CMake or xxhash.h is missing]
+#   PAGINATION_BUILD  reuse this folder for their stock and fork probes [a temporary folder]
 #
 # New tests are picked up automatically:
 #   tests/kobo-*.lua  gets the matching patch as arg[1]: patches/2-kobo-<name>.lua, else
 #                     patches/2-<name>.lua, dropping trailing -words from <name> until one exists.
 #   tests/*.py        runs with no arguments (except the known entries below).
+#   tests/bug-hunt/*.lua  runs only with a "-- run-host:" line (a reproduction whose bug is fixed).
 # Any Lua or Python test can instead declare its arguments in one comment line:
 #   -- run-host: {patches}/2-example.lua {stock} {tmp}      (Lua)
 #   # run-host: {repo}/nickelmenu                           (Python)
@@ -237,9 +244,10 @@ patch_files() { # patch file...
             if (keep) print
         }' "$1"
 }
-# The three Storyteller Sync patches build these plugin files; main.lua needs the pinned archive.
+# The four Storyteller Sync patches build these plugin files; main.lua needs the pinned archive.
 sleep_sync=$(newdir)
-if (for patch in storyteller-book-sync storyteller-keep-kobo-responsive-v2 storyteller-suspend-sync; do
+if (for patch in storyteller-book-sync storyteller-keep-kobo-responsive-v2 storyteller-suspend-sync \
+        storyteller-session-fixes; do
         patch_files "patches/$patch.patch" StorytellerBookSync.lua StorytellerBookmarkJob.lua \
             StorytellerSuspendSync.lua | (cd "$sleep_sync" && patch -s -F0 -p1) || exit 1
     done) >"$LOGS/storyteller-suspend-sync.patch.log" 2>&1; then
@@ -248,6 +256,46 @@ if (for patch in storyteller-book-sync storyteller-keep-kobo-responsive-v2 story
 else
     run storyteller-suspend-sync sh -c 'echo "could not build the Storyteller Sync files:"; cat "$1"; exit 1' sh \
         "$LOGS/storyteller-suspend-sync.patch.log"
+fi
+
+known storyteller-api-logging.lua
+# StorytellerApi.lua is upstream code: build it from the pinned plugin source and the patch.
+if [ -z "${STORYTELLERSYNC_SRC:-}" ] || [ ! -f "$STORYTELLERSYNC_SRC/StorytellerApi.lua" ]; then
+    skip storyteller-api-logging "needs the pinned Storyteller Sync source (set STORYTELLERSYNC_SRC)"
+else
+    api=$(newdir)
+    cp "$STORYTELLERSYNC_SRC/StorytellerApi.lua" "$api/"
+    if patch_files patches/storyteller-session-fixes.patch StorytellerApi.lua |
+            (cd "$api" && patch -s -F0 -p1) >"$LOGS/storyteller-api-logging.patch.log" 2>&1; then
+        lua storyteller-api-logging tests/storyteller-api-logging.lua "$api/StorytellerApi.lua"
+    else
+        run storyteller-api-logging sh -c 'echo "could not patch StorytellerApi.lua:"; cat "$1"; exit 1' sh \
+            "$LOGS/storyteller-api-logging.patch.log"
+    fi
+fi
+
+known storyteller-auto-sync.lua
+known storyteller-sync-together.lua
+# "Automatically sync" and "Sync on open and close": the plugin is upstream code, built from the
+# pinned plugin source and the five Storyteller Sync patches, in order.
+if [ -z "${STORYTELLERSYNC_SRC:-}" ] || [ ! -f "$STORYTELLERSYNC_SRC/main.lua" ]; then
+    skip storyteller-auto-sync "needs the pinned Storyteller Sync source (set STORYTELLERSYNC_SRC)"
+    skip storyteller-sync-together "needs the pinned Storyteller Sync source (set STORYTELLERSYNC_SRC)"
+else
+    storysync=$(newdir)
+    cp "$STORYTELLERSYNC_SRC"/*.lua "$storysync/"
+    if (for patch in storyteller-book-sync storyteller-keep-kobo-responsive-v2 storyteller-suspend-sync \
+            storyteller-session-fixes storyteller-auto-sync-default; do
+            patch -s -F0 -p1 -d "$storysync" <"patches/$patch.patch" || exit 1
+        done) >"$LOGS/storyteller-auto-sync.patch.log" 2>&1; then
+        lua storyteller-auto-sync tests/storyteller-auto-sync.lua "$storysync"
+        lua storyteller-sync-together tests/storyteller-sync-together.lua "$storysync"
+    else
+        for name in storyteller-auto-sync storyteller-sync-together; do
+            run "$name" sh -c 'echo "could not build the Storyteller Sync plugin:"; cat "$1"; exit 1' sh \
+                "$LOGS/storyteller-auto-sync.patch.log"
+        done
+    fi
 fi
 
 known storyteller-first-rotation.lua
@@ -290,6 +338,17 @@ for test in tests/*.lua; do
     esac
 done
 
+# ---- Fixed bug hunt reproductions -------------------------------------------
+
+# A reproduction in tests/bug-hunt/ becomes a regression test once its bug is fixed and it
+# declares its arguments with a "-- run-host:" line. The others still fail and are not run.
+for test in tests/bug-hunt/*.lua; do
+    declared=$(declaration "$test" "--")
+    [ -n "$declared" ] || continue
+    name=bug-hunt/$(basename "$test" .lua)
+    declared_args "$name" "$declared" && lua "$name" "$test" "${ARGS[@]}"
+done
+
 # ---- Python tests -----------------------------------------------------------
 
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
@@ -320,6 +379,41 @@ if [ -n "${SENTENCE_STOCK_PROBE:-}" ] && [ -n "${SENTENCE_TRIAL_PROBE:-}" ] && [
     fi
 else
     skip sentence-pagination "needs built probes (SENTENCE_STOCK_PROBE, SENTENCE_TRIAL_PROBE, SENTENCE_FONT_DIR); see its README"
+fi
+
+# Renderer regression tests from the bug hunt: build the stock and fork CRengine probes once
+# (the fork from its working tree), then run each comparison against them.
+pagination_tests=
+for test in tests/bug-hunt/pagination-*.sh tests/bug-hunt/pass*-pagination-*.sh; do
+    case $test in */pagination-build.sh|*/pagination-common.sh) continue ;; esac
+    [ -f "$test" ] && pagination_tests="$pagination_tests $test"
+done
+xxhash=${XXHASH_INCLUDE:-}
+if [ -z "$xxhash" ]; then
+    for dir in /opt/homebrew/include /usr/local/include /usr/include; do
+        [ -f "$dir/xxhash.h" ] && { xxhash=$dir; break; }
+    done
+fi
+if [ -z "$pagination_tests" ]; then
+    :
+elif [ ! -d "${CRENGINE_FORK:-$REPO/forks/crengine}/crengine" ]; then
+    skip bug-hunt/pagination "needs the CREngine checkout and history, absent from the public export"
+elif ! command -v cmake >/dev/null 2>&1; then
+    skip bug-hunt/pagination "needs CMake and CRengine's build libraries (see tests/bug-hunt/pagination-build.sh)"
+elif [ -z "$xxhash" ] || [ ! -f "$xxhash/xxhash.h" ]; then
+    skip bug-hunt/pagination "needs xxhash.h (set XXHASH_INCLUDE)"
+elif need_stock bug-hunt/pagination; then
+    pagination_build=${PAGINATION_BUILD:-$SCRATCH/pagination-build}
+    run bug-hunt/pagination-build env XXHASH_INCLUDE="$xxhash" tests/bug-hunt/pagination-build.sh "$pagination_build"
+    for test in $pagination_tests; do
+        name=bug-hunt/$(basename "$test" .sh)
+        if [ -x "$pagination_build/fork/probe" ] && [ -x "$pagination_build/stock/probe" ]; then
+            run "$name" env XXHASH_INCLUDE="$xxhash" PAGINATION_BUILD="$pagination_build" \
+                KOREADER_STOCK="$STOCK" bash "$test"
+        else
+            skip "$name" "the probe build failed"
+        fi
+    done
 fi
 
 if [ $RENDER -eq 0 ]; then

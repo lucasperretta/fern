@@ -14,9 +14,13 @@
 -- sentence (or highlighted group), across audio parts and while paused, and a
 -- hold changes the volume, repeating while the button stays down; paused steps
 -- with playback latency, an exact put-back of an off-grid level, and "previous"
--- into the part before landing on its last highlighted group. The sentence
--- mode cases set press Sentence and hold Volume; the last cases cover every
--- choice, the mixed pairs, the defaults, and saving a select.
+-- into the part before landing on its last highlighted group. Cases 1-13 run
+-- with the earlier defaults saved (press Volume, hold Play/pause, speed), as a
+-- reader who chose them keeps them; the sentence mode cases set press Sentence
+-- and hold Volume (today's defaults); the last cases cover every choice, the
+-- mixed pairs, the defaults with nothing saved, saving a select, the shared
+-- actions (skips, chapter, play/pause, speed, sleep timer, bookmark, back to
+-- narration) and the device volume (live steps, no restart).
 -- Arguments: the plugin checkout, the page-hold patch, the stock KOReader tree and
 -- an empty temporary directory.
 local fork = assert(arg[1], "pass the audiobook plugin dir"):gsub("/?$", "/")
@@ -72,6 +76,7 @@ end
 local normal = {}
 function UI:handleInputEvent(event)
     normal[#normal + 1] = event.handler .. ":" .. event.args[1].key
+    if self._on_stock then self._on_stock(event) end
 end
 function UI:topdown_widgets_iter()
     local stack, i = self._window_stack, #self._window_stack + 1
@@ -112,7 +117,13 @@ function reader:handleEvent(event) self.endpoint = event.name end
 
 local function newSession(settings, at, part, opts)
     opts = opts or {}
-    local s = W.session(book, { settings = settings or { media_volume_pct = 50 }, at = at, start = part,
+    settings = settings or { media_volume_pct = 50 }
+    if not opts.defaults then
+        -- The earlier defaults, saved.
+        if settings.page_buttons_press == nil then settings.page_buttons_press = "volume" end
+        if settings.page_buttons_hold == nil then settings.page_buttons_hold = "play_speed" end
+    end
+    local s = W.session(book, { settings = settings, at = at, start = part,
         mode = opts.mode, latency = opts.latency })
     local ms = s.ms
     local shown = {}
@@ -125,6 +136,7 @@ local function newSession(settings, at, part, opts)
         width = 600, height = 800, visible = true, _minimized = true, _tiny = false,
         plugin = s.app, ui_widget = reader, volume_pct = ms:getVolume(), playback_speed = 1.0,
         on_volume = function(pct) ms:setVolume(pct) end,
+        volume_live = function() return ms:isVolumeLive() end,
         on_speed = function(v) ms:setSpeed(v) end,
         on_play_pause = function()
             if ms.state == ms.STATE.PLAYING then ms:pause() elseif ms.state == ms.STATE.PAUSED then ms:resume() end
@@ -240,14 +252,14 @@ R.case("3. hold: top plays and pauses, no volume change, no page turn", function
     local mark = s:heard()
     s:run(2)
     assert(s:heard() == mark, "nothing plays while paused")
-    -- Paused still counts as a session: volume works and is used on resume.
     press(TOP[0], SHORT)
-    s:run(1) -- the player's 0.6 s apply delay
-    assert(s.player.volume_pct == 60 and s.ms:getVolume() == 60, "volume while paused")
-    assert(s:heard() == mark, "a volume change does not start playback")
+    assert(normal[1] == "onKeyPress:RPgBack" and normal[2] == "onKeyRelease:RPgBack",
+        "a short press while paused uses reader navigation")
+    assert(s.player.volume_pct == 50 and s:heard() == mark, "the press leaves narration paused at the mark")
+    normal = {}
     press(TOP[0], HOLD)
     assert(s.ms.state == "playing", "hold top resumes")
-    expectVolume(s, 0.6, "volume set while paused, heard after resume")
+    expectVolume(s, 0.5, "same volume after resume")
     noPageTurn(s, page, "play/pause holds")
     s:run(5)
     s:assertSync("after play/pause holds")
@@ -283,7 +295,6 @@ end)
 
 R.case("6. volume up in every rotation (upper in portrait, right in landscape), any inversion", function()
     local s = newSession({ media_volume_pct = 50 })
-    s.ms:pause()
     assert(UP[0] == 193 and UP[1] == 193 and UP[2] == 194 and UP[3] == 194, "volume-up codes per rotation")
     for _, inversion in ipairs({ "none", "input_invert_page_turn_keys", "input_invert_right_page_turn_keys" }) do
         flags = {}
@@ -300,9 +311,9 @@ R.case("6. volume up in every rotation (upper in portrait, right in landscape), 
                 ("%s, rotation %d: the other button is volume down"):format(inversion, mode))
             -- The volume-up button's hold is play/pause in every rotation.
             press(UP[mode], HOLD)
-            assert(s.ms.state == "playing", ("%s, rotation %d: hold on volume up plays"):format(inversion, mode))
+            assert(s.ms.state == "paused", ("%s, rotation %d: hold on volume up pauses"):format(inversion, mode))
             press(UP[mode], HOLD)
-            assert(s.ms.state == "paused", ("%s, rotation %d: and pauses"):format(inversion, mode))
+            assert(s.ms.state == "playing", ("%s, rotation %d: and resumes"):format(inversion, mode))
         end
     end
     flags, rotation = {}, 1
@@ -482,6 +493,33 @@ local function syncFromHere(s)
     s.max = { drift = 0, wrong = 0, blank = 0, page = 0 }
 end
 
+R.case("headphones: step to a nearby cue, pause, step back and resume", function()
+    local s = sentenceSession(50, startOf("a3") - 0.45)
+    local step = PageButtons.choice(s.app, "headphones").run
+    s:run(0.1)
+    assert(heardCue(s) == "a2")
+    step(s.app, true)
+    expectHeard(s, "a3", "next sentence just before its start")
+    s.ms:pause()
+    local mark = s:heard()
+    step(s.app, false)
+    s:run(0.3)
+    assert(s.ms.state == "paused" and s:heard() == mark, "no audio after a paused step")
+    s.ms:resume()
+    expectHeard(s, "a2", "resume at previous sentence")
+end)
+
+R.case("headphones: restart after three seconds, then step again in the restart gap", function()
+    local s = sentenceSession(50, startOf("a5") + 3.1)
+    local step = PageButtons.choice(s.app, "headphones").run
+    s:run(0.1)
+    assert(heardCue(s) == "a5")
+    step(s.app, false)
+    assert(math.abs(s.engine:getPosition() - startOf("a5")) < 0.05, "restart the current sentence")
+    step(s.app, false)
+    expectHeard(s, "a4", "another press before the highlight catches up")
+end)
+
 R.case("14. sentence mode: a press steps to the next or previous sentence, no volume, no page key", function()
     local s = sentenceSession(50, startOf("a2") + 1.0)
     s:run(0.5)
@@ -593,6 +631,22 @@ R.case("17. sentence mode: the release timestamps decide, whatever the timer did
     assert(s.player.volume_pct == 60, "a hold released before the timer ran: one step")
     s:run(1)
     assert(s.player.volume_pct == 60, "and no late step after it")
+    -- The UI was busy (a page render) past the threshold while the release
+    -- waited in the input queue: the late timer waits for input once more, so
+    -- the volume never steps.
+    clock_us = clock_us + 2000000
+    emit(194, "onKeyPress", clock_us)
+    local held
+    for _, p in pairs(PageButtons._pending) do held = p end
+    for _, t in ipairs(W.timers()) do
+        if t.fn == held.timer then t.due = t.due + 400 end
+    end
+    s:run(0.96)
+    assert(s.player.volume_pct == 60 and held.steps == 0, "a timer 0.4 s late does not step at once")
+    emit(194, "onKeyRelease", clock_us + SHORT)
+    s:run(0.5)
+    assert(s.player.volume_pct == 60 and held.steps == 0, "the queued release came first: no step, nothing to undo")
+    assert(next(PageButtons._pending) == nil, "the press is done")
 end)
 
 R.case("18. sentence mode across the book's audio parts, at its ends, and while paused", function()
@@ -617,7 +671,8 @@ R.case("18. sentence mode across the book's audio parts, at its ends, and while 
     s.ms:pause()
     s:run(0.3)
     local mark = s:heard()
-    press(194, SHORT)
+    s.settings.page_buttons_hold = "sentence"
+    press(194, HOLD)
     s:run(1)
     assert(s.ms.state == "paused" and s:heard() == mark, "still paused, nothing heard")
     assert(s.ms._current_sentence_idx == book.cue_by_id.a3.idx, "the mark is on the next sentence")
@@ -677,6 +732,16 @@ R.case("21. sentence mode needs the main switch; the volume mode is unchanged by
     assert(normal[1] == "onKeyPress:RPgFwd" and normal[2] == "onKeyRelease:RPgFwd", "switch off: page turn")
     press(194, HOLD)
     assert(reader.endpoint == "GoToEnd", "switch off: page-hold jump")
+    normal = {}
+    s.player._minimized = false
+    local collapsed = 0
+    s.player.onMinimize = function(self, no_flash)
+        assert(no_flash)
+        self._minimized = true
+        collapsed = collapsed + 1
+    end
+    press(194, SHORT)
+    assert(collapsed == 1 and #normal == 2, "a page press collapses the expanded player and turns one page")
     assert(s.player.volume_pct == 50, "no audio action")
     s.settings.page_buttons_audio = true
     s.settings.page_buttons_press = "volume"
@@ -697,14 +762,15 @@ R.case("22. sentence mode: paused steps with playback latency, an exact put-back
     s.ms:pause()
     s:run(0.3)
     assert(s.ms.state == "paused" and s.engine.position_latency_s == 2.7, "paused with latency")
-    press(194, SHORT)
+    s.settings.page_buttons_hold = "sentence"
+    press(194, HOLD)
     s:run(1)
     assert(s.ms._current_sentence_idx == book.cue_by_id.a4.idx,
         "paused next: the mark moves on to a4, got " .. tostring(s.ms._current_sentence_idx))
-    press(194, SHORT)
+    press(194, HOLD)
     s:run(1)
     assert(s.ms._current_sentence_idx == book.cue_by_id.a5.idx, "paused next again: a5")
-    press(193, SHORT)
+    press(193, HOLD)
     s:run(1)
     assert(s.ms._current_sentence_idx == book.cue_by_id.a4.idx, "paused previous: back to a4, not two back")
     assert(s.ms.state == "paused", "still paused")
@@ -755,26 +821,41 @@ R.case("23. the selects: defaults, a stale or unknown id, and saving one", funct
     function store:getSetting(k, d) if self.settings[k] == nil then return d end return self.settings[k] end
     function store:setSetting(k, v) self.settings[k] = v end
     local press_select, hold_select = PageButtons.selects.press, PageButtons.selects.hold
-    assert(press_select.choices[1].id == "volume" and hold_select.choices[1].id == "play_speed",
-        "the first choice is the original behavior")
-    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "play_speed",
+    assert(press_select.choices[1].id == "sentence" and hold_select.choices[1].id == "volume",
+        "the first choice is the default: press Sentence, hold Volume")
+    assert(PageButtons.choice(store, "press").id == "sentence" and PageButtons.choice(store, "hold").id == "volume",
         "nothing saved: the defaults")
-    for _, select in pairs(PageButtons.selects) do
+    local ids = {}
+    for name, select in pairs(PageButtons.selects) do
+        ids[name] = {}
         for _, choice in ipairs(select.choices) do
-            assert(type(choice.text) == "string" and type(choice.caption) == "string" and type(choice.run) == "function",
-                "every choice has a name, a caption and an action: " .. choice.id)
+            assert(type(choice.text) == "string" and type(choice.run) == "function"
+                and (choice.caption == nil or type(choice.caption) == "string"),
+                "every choice has a name and an action: " .. choice.id)
+            assert(not ids[name][choice.id], "ids are unique in a select: " .. choice.id)
+            ids[name][choice.id] = true
         end
     end
+    -- The earlier ids still read back (saved choices are kept), and both
+    -- selects offer the shared actions.
+    assert(ids.press.volume and ids.press.sentence and ids.hold.play_speed and ids.hold.volume, "earlier ids kept")
+    for _, id in ipairs{ "skip15", "skip30", "chapter", "play_pause", "speed", "sleep_timer", "bookmark", "narration" } do
+        assert(ids.press[id] and ids.hold[id], "both selects offer " .. id)
+    end
+    store.settings.page_buttons_press = "volume"
+    store.settings.page_buttons_hold = "play_speed"
+    assert(PageButtons.choice(store, "press").id == "volume" and PageButtons.choice(store, "hold").id == "play_speed",
+        "the earlier defaults, saved, are kept")
     store.settings.page_buttons_press = "gone"
-    assert(PageButtons.choice(store, "press").id == "volume", "an id that no longer exists reads as the default")
+    assert(PageButtons.choice(store, "press").id == "sentence", "an id that no longer exists reads as the default")
     store.settings = {}
-    assert(PageButtons.setChoice(store, "hold", "volume") == true, "saving a choice")
-    assert(store.settings.page_buttons_hold == "volume" and store.settings.page_buttons_press == nil,
+    assert(PageButtons.setChoice(store, "hold", "play_speed") == true, "saving a choice")
+    assert(store.settings.page_buttons_hold == "play_speed" and store.settings.page_buttons_press == nil,
         "saving one select leaves the other alone")
-    assert(PageButtons.choice(store, "hold").id == "volume" and PageButtons.choice(store, "press").id == "volume",
+    assert(PageButtons.choice(store, "hold").id == "play_speed" and PageButtons.choice(store, "press").id == "sentence",
         "the saved choice reads back; the other keeps its default")
     assert(PageButtons.setChoice(store, "press", "nope") == false and PageButtons.setChoice(store, "nope", "volume") == false
-        and store.settings.page_buttons_press == nil and store.settings.page_buttons_hold == "volume",
+        and store.settings.page_buttons_press == nil and store.settings.page_buttons_hold == "play_speed",
         "an unknown select or choice saves nothing")
 end)
 
@@ -828,6 +909,242 @@ R.case("24. every choice pair: press Sentence with the original holds, press Vol
     s.settings.page_buttons_press = "sentence"
     press(194, SHORT)
     assert(s.player.volume_pct == 70, "now a press is a sentence step, not volume")
+end)
+
+R.case("25. nothing saved: a press steps a sentence, a hold changes the volume", function()
+    local s = newSession({ media_volume_pct = 50 }, startOf("a2") + 1.0, nil, { defaults = true })
+    assert(s.settings.page_buttons_press == nil and s.settings.page_buttons_hold == nil, "nothing saved")
+    s:run(0.5)
+    press(194, SHORT)
+    expectHeard(s, "a3", "press: next sentence")
+    assert(s.player.volume_pct == 50, "a press is not volume")
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    s:run(0.6)
+    assert(s.player.volume_pct == 60, "a hold steps the volume at the threshold")
+    s:run(0.4)
+    assert(s.player.volume_pct == 70, "and repeats")
+    emit(UP[0], "onKeyRelease", clock_us + 1100000)
+    assert(s.ms.state == "playing", "a hold does not pause")
+    noPageTurn(s, s.page, "default press and hold")
+end)
+
+R.case("26. the shared actions on either select", function()
+    local s = newSession({ media_volume_pct = 50 }, startOf("a2") + 1.0)
+    s:run(0.5)
+    local calls = {}
+    local function spy(name)
+        s.player[name] = function(_, arg) calls[#calls + 1] = name .. (arg and (":" .. arg) or "") end
+    end
+    for _, name in ipairs{ "onSkipForward", "onSkipBack", "onNextChapter", "onPrevChapter", "onSleepTimer", "onRefocus" } do
+        spy(name)
+    end
+    local function last() return calls[#calls] end
+    for _, which in ipairs{ "press", "hold" } do
+        local key = "page_buttons_" .. which
+        local duration = which == "press" and SHORT or HOLD
+        s.settings[key] = "skip15"
+        press(194, duration)
+        assert(last() == "onSkipForward:15", which .. " Skip 15 s, page forward: forward, got " .. tostring(last()))
+        press(193, duration)
+        assert(last() == "onSkipBack:15", which .. " Skip 15 s, page back: back")
+        s.settings[key] = "skip30"
+        press(194, duration)
+        assert(last() == "onSkipForward:30", which .. " Skip 30 s")
+        s.settings[key] = "chapter"
+        press(194, duration)
+        assert(last() == "onNextChapter", which .. " Chapter: next")
+        press(193, duration)
+        assert(last() == "onPrevChapter", which .. " Chapter: previous")
+        s.settings[key] = "sleep_timer"
+        press(193, duration)
+        assert(last() == "onSleepTimer", which .. " Sleep timer opens it")
+        s.settings[key] = "narration"
+        press(194, duration)
+        assert(last() == "onRefocus", which .. " Back to narration")
+        s.settings[key] = "play_pause"
+        press(194, duration)
+        assert(s.ms.state == "paused", which .. " Play/pause: either button pauses")
+        press(193, duration)
+        assert(s.ms.state == "playing", which .. " Play/pause: either button resumes")
+        if which == "press" then
+            press(194, SHORT)
+            assert(s.ms.state == "paused", "play/pause pauses again for the custom press checks")
+            for _, choice in ipairs{
+                { "skip15", "onSkipForward:15" }, { "skip30", "onSkipForward:30" },
+                { "chapter", "onNextChapter" }, { "sleep_timer", "onSleepTimer" },
+                { "narration", "onRefocus" },
+            } do
+                s.settings[key] = choice[1]
+                local before = #calls
+                press(194, SHORT)
+                assert(#calls == before + 1 and last() == choice[2], "paused press runs " .. choice[1])
+            end
+            s.settings[key] = "speed"
+            local speed = s.player.playback_speed
+            press(UP[0], SHORT)
+            assert(s.player.playback_speed > speed and s.ms.state == "paused", "paused press changes speed")
+            s.settings[key] = "play_pause"
+            press(193, SHORT)
+            assert(s.ms.state == "playing", "play/pause resumes after the custom press checks")
+        end
+        s.settings[key] = "speed"
+        s.player:updateSpeed(1.0)
+        press(UP[0], duration)
+        assert(s.player.playback_speed == 1.1, which .. " Speed, volume-up button: faster")
+        press(other(UP[0]), duration)
+        press(other(UP[0]), duration)
+        assert(s.player.playback_speed == 0.9, which .. " Speed, the other: slower, got " .. s.player.playback_speed)
+        s.player:updateSpeed(0.8)
+        press(other(UP[0]), duration)
+        assert(s.player.playback_speed == 2, which .. " slower than the slowest wraps to the fastest")
+        s.settings[key] = which == "press" and "volume" or "play_speed"
+    end
+    assert(s.player.volume_pct == 50, "no volume change")
+    assert(#normal == 0 and reader.endpoint == nil, "custom actions do not turn the page")
+    s.ms:pause()
+    local mark = s.ms._current_sentence_idx
+    for _, choice in ipairs{ "sentence", "volume" } do
+        normal = {}
+        s.settings.page_buttons_press = choice
+        press(193, SHORT)
+        assert(#normal == 2 and normal[1] == "onKeyPress:RPgBack" and normal[2] == "onKeyRelease:RPgBack",
+            "paused " .. choice .. " press reads on")
+        assert(s.ms.state == "paused" and s.ms._current_sentence_idx == mark and s.player.volume_pct == 50,
+            "reading on keeps narration at its paused sentence and volume")
+    end
+    normal = {}
+
+    -- Bookmark sentence: one KOReader bookmark at the narrated sentence's start.
+    local ui = s.app.ui
+    local events = {}
+    ui.document.getNormalizedXPointer = function(_, xp) return "/body/DocFragment[2]/body/p[" .. xp:sub(2) .. "]" end
+    ui.annotation = { annotations = {} }
+    function ui.annotation:addItem(item) self.annotations[#self.annotations + 1] = item; return #self.annotations end
+    ui.toc = { getTocTitleByPage = function() return "" end }
+    local handle = ui.handleEvent
+    ui.handleEvent = function(self, ev) events[#events + 1] = ev.name; return handle(self, ev) end
+    s.settings.page_buttons_press = "bookmark"
+    local id = s.ms.timing_data[s.ms._current_sentence_idx].fragment_id
+    press(193, SHORT)
+    local item = ui.annotation.annotations[1]
+    assert(#ui.annotation.annotations == 1 and item.page == "/body/DocFragment[2]/body/p[" .. id .. "]"
+        and item.pos0 == nil, "a bookmark at the sentence")
+    assert(events[#events] == "AnnotationsModified", "the reader hears of it (its bookmark mark)")
+    press(194, SHORT)
+    assert(#ui.annotation.annotations == 1, "the same sentence is bookmarked once")
+    assert(s.ms.state == "paused", "a bookmark keeps narration paused")
+    noPageTurn(s, s.page, "bookmark")
+end)
+
+R.case("27. device volume: a hold steps live with no restart; the undo puts the device level back", function()
+    local s = newSession({ media_volume_pct = 30, page_buttons_press = "sentence", page_buttons_hold = "volume" })
+    -- The Kobo PulseAudio path: a device volume in place of the decoder gain.
+    local sets, device = {}, 40
+    local dv = { sink = "headset", closed = false }
+    function dv:set(pct, done)
+        sets[#sets + 1] = pct
+        UI:scheduleIn(0.1, function() device = pct; if done then done(true, device) end end)
+    end
+    -- Each step reads the sink first and is applied to that level.
+    function dv:read(done) UI:scheduleIn(0.1, function() if not self.closed then done(device) end end) end
+    function dv:close() self.closed = true end
+    s.engine._volume_mode, s.engine._device_volume = "device", dv
+    s.engine:_reportVolume(device, "start")
+    assert(s.player.volume_pct == 40, "the player shows the device level, not the saved one")
+    s:run(1)
+    local restarts = #s.streams
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    -- The hold threshold, then one read of the sink.
+    s:run(0.66)
+    assert(#sets == 1 and sets[1] == 50, "the first step reaches the device at once")
+    s:run(2.35)
+    emit(UP[0], "onKeyRelease", clock_us + 3000000)
+    assert(s.player.volume_pct == 100 and sets[#sets] == 100, "steps every 0.4 s up to the top, got " .. s.player.volume_pct)
+    s:run(0.5)
+    assert(device == 100 and #s.streams == restarts, "live: no pipeline restart")
+    assert(s.settings.media_volume_pct == 30, "the device keeps its level; the saved gain is untouched")
+    -- A short press the timer reached late: the device goes back to 100, then the sentence step.
+    clock_us = clock_us + 2000000
+    emit(other(UP[0]), "onKeyPress", clock_us)
+    s:run(0.7)
+    assert(sets[#sets] == 90, "the late timer stepped down")
+    emit(other(UP[0]), "onKeyRelease", clock_us + SHORT)
+    s:run(0.5)
+    assert(device == 100 and s.player.volume_pct == 100, "the undo restored the device level")
+    -- The headset changes its own volume: the player follows.
+    s.engine:_reportVolume(35, "device")
+    assert(s.player.volume_pct == 35, "a headset change shows on the player")
+    s.ms:stop()
+    assert(dv.closed and s.engine._device_volume == nil, "the session end closes the device volume")
+end)
+
+R.case("28. a hold that closes the speed dial neither turns the page nor steps the volume", function()
+    -- Defaults: a press steps a sentence, a hold changes the volume.
+    local s = newSession({ media_volume_pct = 50 }, startOf("a2") + 1.0, nil, { defaults = true })
+    s:run(0.5)
+    -- The dial closes on a page press (its key_events), as UIManager:close
+    -- would: it leaves the stack and marks itself closed.
+    local dial = { name = "SpeedDial", claims_page_release = true }
+    UI._window_stack = { { widget = reader }, { widget = s.player }, { widget = dial } }
+    UI._on_stock = function(event)
+        local top = UI._window_stack[#UI._window_stack]
+        if event.handler == "onKeyPress" and top and top.widget == dial then
+            table.remove(UI._window_stack)
+            dial.closed = true
+        end
+    end
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    s:run(0.6)
+    emit(UP[0], "onKeyRepeat", clock_us + 700000)
+    s:run(0.6)
+    emit(UP[0], "onKeyRelease", clock_us + 1300000)
+    UI._on_stock = nil
+    assert(dial.closed, "the press closed the dial")
+    assert(#normal == 1 and normal[1]:find("^onKeyPress:"), "only the press reached the dial: " .. table.concat(normal, " "))
+    assert(s.player.volume_pct == 50, "no volume step from the hold")
+    assert(next(PageButtons._pending) == nil, "the claim ends with the release")
+    normal = {}
+    noPageTurn(s, s.page, "after the dial closed")
+    -- The player is in front again: the next hold is the player's.
+    normal = {}
+    clock_us = clock_us + 2000000
+    emit(UP[0], "onKeyPress", clock_us)
+    s:run(0.6)
+    emit(UP[0], "onKeyRelease", clock_us + 700000)
+    assert(#normal == 0 and s.player.volume_pct == 60, "the next hold steps the volume")
+end)
+
+R.case("29. a tap on the running sleep timer stops it at once with the shared Undo", function()
+    local shown, cancels, resumed = {}, 0, nil
+    local plugin = { _sleep_timer_end = os.time() + 12 * 60 - 5,
+        _resumeSleepTimer = function(_, end_time) resumed = end_time end }
+    local bar = setmetatable({ plugin = plugin, _sleep_timer_active = true, _sleep_timer_remaining = 12 * 60 - 5,
+        on_sleep_timer_cancel = function() cancels = cancels + 1 end,
+        updateSleepTimer = function(self, _, active) self._sleep_timer_active = active end,
+        dimen = { x = 0, y = 1500, w = 1264, h = 100 } }, { __index = Player })
+    local old_undo = package.loaded.kobo_undo
+    package.loaded.kobo_undo = { show = function(spec) shown[#shown + 1] = spec end }
+    bar:onSleepTimer()
+    assert(cancels == 1 and not bar._sleep_timer_active, "stopped at once, no question")
+    -- (This world's template stub leaves %1 as is; the time left is checked on device.)
+    assert(#shown == 1 and shown[1].text:find("^Timer stopped · .* left$"), "Undo says what stopped and the time left: "
+        .. tostring(shown[1] and shown[1].text))
+    assert(shown[1].above == 1500, "above the bar at the bottom")
+    shown[1].undo()
+    assert(resumed == plugin._sleep_timer_end, "Undo puts the same end time back")
+    -- Without Fern's Undo the question stays.
+    package.loaded.kobo_undo = nil
+    bar._sleep_timer_active = true
+    local asked
+    local stock_show = UI.show
+    UI.show = function(_, w) asked = w end
+    bar:onSleepTimer()
+    UI.show = stock_show
+    package.loaded.kobo_undo = old_undo
+    assert(asked and asked.ok_text == "Stop timer" and cancels == 1, "without the Undo: the confirmation")
 end)
 
 R.finish()
