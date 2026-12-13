@@ -1,6 +1,18 @@
 # 📸 Screenshots
 
-Fern 0.2 on a Kobo Libra Colour. [Back to the README](../README.md).
+The two Home views were rendered at Kobo Libra Colour resolution using public-domain books. The other eight screenshots were captured on a Kobo Libra Colour running Fern 0.2. [Back to the README](../README.md).
+
+## 🏠 Home
+
+![Home with twelve book covers on three shelves](screenshots/home.png)
+
+The bars under the covers show how far you’ve read.
+
+## 📚 Library tab
+
+![The Library tab open on Home with Moby-Dick ready to resume](screenshots/home-library.png)
+
+Tap the status bar to continue reading, open a collection or browse your annotations.
 
 ## 📖 Narration highlight
 

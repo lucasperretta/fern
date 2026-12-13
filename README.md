@@ -34,12 +34,16 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 ## 📸 Screenshots
 
 <p align="center">
+  <img src="docs/screenshots/home.png" alt="Home with book covers and reading progress" width="220">
+  <img src="docs/screenshots/home-library.png" alt="Library tab open on Home" width="220">
   <img src="docs/screenshots/reading-highlight.png" alt="Narration highlighting the current sentence" width="220">
+  <br>
   <img src="docs/screenshots/player-bar.png" alt="Bottom player on a book page" width="220">
   <img src="docs/screenshots/lock-screen.png" alt="Listening lock screen with playback controls" width="220">
+  <img src="docs/screenshots/theme-colors.png" alt="Theme and color settings" width="220">
 </p>
 
-[See all eight Kobo Libra Colour screenshots](docs/screenshots.md).
+[See all ten screenshots](docs/screenshots.md).
 
 ## ✨ Features
 
