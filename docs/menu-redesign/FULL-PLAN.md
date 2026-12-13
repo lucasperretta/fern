@@ -149,7 +149,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → More → Help & about
 
-- Quickstart guide
 - Menu search
 - Report bug
 - System statistics
@@ -1278,7 +1277,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Reader panel → More → Help & about
 
-- Quickstart guide
 - Menu search
 - Report bug
 - System statistics

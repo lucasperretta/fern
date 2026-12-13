@@ -41,7 +41,6 @@ Line numbers are from the audit date and drift as the files change: search for t
 | **Terminal emulator** | Panel › More › Maintenance › Terminal | `plugins/terminal.koplugin/main.lua:499` | Power-user only: keep it or exclude it |
 | **Service and tool plugins:** OPDS, Cloud storage, News downloader, Wallabag, Calibre, Text editor, Profiles, Book shortcuts, Read timer, QR clipboard, Move to archive. Their lists have Fern rows; their own windows and pickers stay stock | Panel › More › Libraries & services, Reading tools, Maintenance | Each plugin's `main.lua`; groups in `patches/kobo-menu-plan.lua` | Exclude the ones Fern doesn't support; give the rest the shared list and sheet treatment |
 | **Advanced settings** and **Developer options:** a warning, raw setting names, a raw input | Home panel › More › Maintenance | `frontend/apps/filemanager/filemanagermenu.lua:528`, `:535` | Debug only: exclude them in `patches/kobo-menu-plan.lua` |
-| **Quickstart guide:** KOReader's own HTML guide, opened as a book | Panel › More › Help & about | Native item `quickstart_guide` (`patches/kobo-menu-plan.lua:38`, `:275`) | A short Fern guide, or drop the row |
 
 ## 💬 Small dialogs that are still stock inside
 
