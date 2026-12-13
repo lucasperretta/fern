@@ -641,7 +641,7 @@
          -- connection that can't come until a restart.
 --- a/.adds/koreader/frontend/ui/network/manager.lua
 +++ b/.adds/koreader/frontend/ui/network/manager.lua
-@@ -415,10 +415,22 @@
+@@ -415,11 +415,23 @@
  function NetworkMgr:enableWifi(wifi_cb, interactive)
      if interactive then
          self:setWifiTurnedOffByUser(false)
@@ -664,6 +664,7 @@
 +        quiet_wifi:cancel()
      end
      -- NOTE: Let the backend run the wifi_cb via a connectivity check once it's *actually* attempted a connection,
+     --       as it knows best when that actually happens (especially reconnectOrShowNetworkMenu), unlike us.
 @@ -1017,7 +1029,9 @@
              -- Notify TouchMenu to update item check state
              touchmenu_instance:updateItems()

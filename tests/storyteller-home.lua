@@ -188,13 +188,19 @@ ui.setDirty = function() end
 ui.scheduleIn = function() end
 ui.unschedule = function() end
 local ffi = require("ffi")
-local host_ffi_os = ffi.os
+local parent_checks = 0
 local fake_pid, kills = 17001, 0
 -- Use the controller's real dispatch, but never start or kill a real worker.
 env.require = function(name)
     if name == "ffi" then
-        return { os = host_ffi_os, cdef = function() end, C = {
+        return { os = "Linux", cast = ffi.cast, cdef = function() end, C = {
             getpid = function() return 1 end,
+            getppid = function() return 1 end,
+            prctl = function(option, signal, a, b, c)
+                assert(option == 1 and signal == 9 and a == 0 and b == 0 and c == 0)
+                parent_checks = parent_checks + 1
+                return 0
+            end,
             kill = function(pid, signal) assert(pid == fake_pid and signal == 9); kills = kills + 1 end,
         }}
     end
@@ -417,6 +423,7 @@ fake_transport.catalog = function() error("socket failure for https://fixture.in
 env.io.open = function() return nil end
 logged = {}
 runCatalog()
+assert(parent_checks == 1, "the simulated Linux worker checked its parent before the request")
 assert(loggedLine("catalog_job worker error: socket failure for <url>"), logged[1])
 for _, line in ipairs(logged) do assert(not line:find("fixture.invalid", 1, true), line) end
 -- Wi-Fi connecting and a wake refresh the catalog while Home is on screen (R80).

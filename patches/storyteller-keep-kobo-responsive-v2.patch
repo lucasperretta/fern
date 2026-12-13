@@ -229,8 +229,7 @@
 +                        if not closeDialog() or not currentContext() then return end
                          plugin.engine:syncToRemoteLocator(remote.locator, xpath)
                          if matchesScreen() then
-@@ -190,16 +286,106 @@
-             {
+@@ -191,15 +287,105 @@
                  {
                      text = _("Decide later"),
 -                    callback = closeDialog,
