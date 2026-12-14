@@ -122,6 +122,9 @@ local CONCEPT = {
     ["popup/book-action-more"] = "more actions", ["popup/book-action-plus"] = "add or more",
     ["popup/book-action-sync"] = "sync", ["popup/book-action-trash"] = "delete",
     ["popup/book-action-warning"] = "warning", ["popup/book-action-x"] = "close, dismiss or cancel",
+    ["popup/usb-data"] = "USB storage sharing",
+    ["popup/ssh-terminal"] = "SSH access",
+    ["popup/sync-warning"] = "sync failure",
     ["popup/opening-clock"] = "a book is opening", -- the corner of the Opening book card (2-book-opening-hourglass.lua)
 }
 
@@ -181,6 +184,9 @@ own("popup/book-action-x", { "Cancel download…" })
 -- The status-bar sign reuses the glyph of the thing (IC2): a failure adds
 -- the warning glyph as a badge on the sync arrows.
 own("popup/book-action-warning", { "Sync failed" })
+own("popup/usb-data", { "USB connected" })
+own("popup/ssh-terminal", { "SSH on" })
+own("popup/sync-warning", { "Sync failed" })
 own("refresh", { "Reset to defaults" })
 own("sheet-note", { "Edit note", "Add note" })
 own("skip", { "Navigation tools" })

@@ -106,7 +106,7 @@ local function exercise(reader)
     tick()
     assert(p.time.text == "5:21 PM" and p.date_x + p.date:getSize().w <= p.close_x)
     local clock = bar.slots[5]
-    assert(clock.label.text == "5:21" and clock.period.text == " PM")
+    assert(clock.label.text == "5:21" and clock.period.text == "PM")
     assert(clock.period.face.orig_size < clock.label.face.orig_size
         and clock.period_y + clock.period:getBaseline() == clock.label:getBaseline())
     assert(not p.time.truncated and not p.date.truncated, "full time and date fit")
