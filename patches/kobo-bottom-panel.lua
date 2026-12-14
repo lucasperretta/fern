@@ -18,26 +18,6 @@ local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lu
 local Panel = {}
 local Popup
 
--- The bar color while a colored panel paints, as given to the buffer.
-local under
-
--- A Button frame paints white: on a colored bar it takes the bar color for
--- the paint, then goes back to white for the stock press feedback.
-local function onBar(control)
-    local paint = control.paintTo
-    function control:paintTo(bb, x, y)
-        local c, frame = under, self.frame
-        if not c or not frame then return paint(self, bb, x, y) end
-        local background = frame.background
-        frame.background = (bb:getType() == BB.TYPE_BBRGB32 and not (c[1] == c[2] and c[2] == c[3]))
-            and BB.ColorRGB32(c[1], c[2], c[3], 0xFF) or BB.Color8(c[1])
-        local ok, err = pcall(paint, self, bb, x, y)
-        frame.background = background
-        if not ok then error(err, 0) end
-    end
-    return control
-end
-
 -- The approved Home sheets (2-kobo-home-sheets.lua), when that patch is installed.
 local function sheets()
     return package.loaded.kobo_home_sheets
@@ -51,9 +31,9 @@ local function showMore(chooser, status_popups, focus_id)
     Popup = Popup or dofile(directory .. "KoboPopup.lua")
     -- The approved order leads with Select books and Folder actions. Only those two
     -- open further choices; the fallback popup keeps its previous chevrons.
-    local plain, select_arrow, advanced_icon = nil, false, "arrow-right"
+    local plain, select_arrow = nil, false
     -- On the sheet every row has a glyph (Screen settings already has the sun).
-    if Sheet then plain, select_arrow, advanced_icon = false, true, "setting" end
+    if Sheet then plain, select_arrow = false, true end
     local FOLDERS = _("Folder actions")
     local more
     more = (Sheet or Popup):new{
@@ -79,7 +59,7 @@ local function showMore(chooser, status_popups, focus_id)
                     manager:onShowPlusMenu()
                 end
             end)
-            if status_popups and status_popups.advancedScreen then
+            if status_popups and status_popups.open then
                 p:action(_("Screen settings"), "sun", function()
                     p:close()
                     status_popups.open("screen", manager, function()
@@ -91,11 +71,6 @@ local function showMore(chooser, status_popups, focus_id)
             if status_popups and status_popups.networkSettings then
                 p:action(_("Network settings"), "wifi", function()
                     status_popups.networkSettings(p)
-                end, plain)
-            end
-            if status_popups and status_popups.advancedScreen then
-                p:action(_("Advanced screen settings"), advanced_icon, function()
-                    status_popups.advancedScreen(p)
                 end, plain)
             end
         end,
@@ -216,15 +191,39 @@ end
 local function markSync(button, scale, controller)
     local size = math.floor(13 * scale + 0.5)
     local warning = Icon:new{file = directory .. "kobo-popup-icons/book-action-warning.svg", width = size, height = size, alpha = true}
+    local center, radius = math.floor(size / 2), math.ceil(size / 2)
+    local diameter = 2 * radius + 1
+    local badge_x, badge_y
+    if button.image then
+        local paint_icon = button.image.paintTo
+        function button.image:paintTo(bb, x, y)
+            if not badge_x then return paint_icon(self, bb, x, y) end
+
+            -- Restore the Home background over the overlapping strokes before press feedback.
+            local left, top = badge_x + center - radius, badge_y + center - radius
+            local background = BB.new(diameter, diameter, bb:getType())
+            background:setInverse(bb:getInverse())
+            background:blitFrom(bb, 0, 0, left, top, diameter, diameter)
+            paint_icon(self, bb, x, y)
+            for row = 0, diameter - 1 do
+                local dy = row - radius
+                local half_width = math.floor(math.sqrt(radius * radius - dy * dy))
+                local start = radius - half_width
+                bb:blitFrom(background, left + start, top + row, start, row, 2 * half_width + 1, 1)
+            end
+            background:free()
+        end
+    end
     local paint, free = button.paintTo, button.free
     function button:paintTo(bb, x, y)
+        if not self.warning then return paint(self, bb, x, y) end
+
+        local left = x + self.padding_left + self.width - math.floor(size * 0.6)
+        local top = y + self.padding_top - math.floor(size * 0.3)
+        badge_x, badge_y = left, top
         paint(self, bb, x, y)
-        if self.warning then
-            local left = x + self.padding_left + self.width - math.floor(size * 0.6)
-            local top = y + self.padding_top - math.floor(size * 0.3)
-            bb:paintCircle(left + math.floor(size / 2), top + math.floor(size / 2), math.ceil(size / 2), BB.COLOR_WHITE)
-            warning:paintTo(bb, left, top)
-        end
+        badge_x, badge_y = nil, nil
+        warning:paintTo(bb, left, top)
     end
     function button:free()
         warning:free()
@@ -237,6 +236,41 @@ local function markSync(button, scale, controller)
             button.warning = marked
             if button.dimen.x and button.dimen.y then UIManager:setDirty(button.show_parent, "ui", button.dimen) end
         end
+    end
+end
+
+-- Keep the native page button and its full touch area. Only its label changes.
+local function styleHomeCount(button, page, pages, u)
+    local box = button.label_container
+    if not box or not box.dimen then return end
+    for size = 17, 11, -1 do
+        local face = Font:getFace("cfont", size)
+        local gap = u(4 * size / 17)
+        local current = Text:new{
+            text = tostring(page), face = face, padding = 0,
+            bold = true, fgcolor = BB.COLOR_GRAY_1,
+        }
+        local baseline = current.use_xtext and current:getBaseline() or nil
+        local height = baseline and current:getSize().h
+        local parts = Group:new{
+            current,
+            Span:new{width = gap},
+            Text:new{
+                text = _("of"), face = Font:getFace("cfont", math.floor(size * .84 + .5)),
+                padding = 0, fgcolor = BB.COLOR_GRAY_5, forced_baseline = baseline, forced_height = height,
+            },
+            Span:new{width = gap},
+            Text:new{text = tostring(pages), face = face, padding = 0, fgcolor = BB.COLOR_GRAY_4},
+        }
+        local dim = parts:getSize()
+        if dim.w <= box.dimen.w and dim.h <= box.dimen.h then
+            box[1]:free()
+            box[1], button.label_widget = parts, parts
+            -- Let Button invert the full frame on press, including all three text colors.
+            button.frame.radius = 0
+            return
+        end
+        parts:free()
     end
 end
 
@@ -262,11 +296,9 @@ function Panel.attach(chooser, options)
     local function u(n) return math.floor(n * scale + 0.5) end
     local count = 0
     for _ in pairs(selected or {}) do count = count + 1 end
-    -- Above Home one page shows no count (the one pager's rule: no "1 / 1");
-    -- Home keeps its approved footer count.
-    local single = not options.at_home and (chooser.page_num or 1) <= 1
+    local single = (chooser.page_num or 1) <= 1
     local text = selected and (tostring(count) .. " " .. _("selected"))
-        or (single and "" or string.format("%d / %d", chooser.page or 1, math.max(1, chooser.page_num or 1)))
+        or (single and "" or string.format("%d %s %d", chooser.page or 1, at_home and _("of") or "/", chooser.page_num))
 
     -- Above Home, Up names where it goes: the parent folder, or "Home".
     local up_label
@@ -295,6 +327,27 @@ function Panel.attach(chooser, options)
     end
     detach(chooser, content)
 
+    -- Button repaints its frame alone for press feedback. Restore just that
+    -- rectangle then. During a normal paint the footer already filled it.
+    local painting
+    local function onBar(control, primary)
+        local frame = control.frame
+        if not frame then return end
+        local paint = frame.paintTo
+        frame.background, frame.radius = nil, 0
+        function frame:paintTo(bb, x, y)
+            if not painting then
+                local layer = at_home and chooser._library_background
+                local w, h = self.dimen.w, self.dimen.h
+                local art = layer and layer.copy and not Screen.night_mode and layer:copy(bb, x, y, w, h)
+                if not art and not Theme.paintBar(bb, x, y, w, h) then
+                    bb:paintRect(x, y, w, h, BB.COLOR_WHITE)
+                end
+            end
+            paint(self, bb, x, y)
+            if primary then bb:invertRect(x + u(3), y + u(4), u(91), height - u(8)) end
+        end
+    end
     local face = Font:getFace("cfont", 17)
     local function caption(label, align, action, primary)
         local control = Button:new{
@@ -302,14 +355,7 @@ function Panel.attach(chooser, options)
             width = u(97), height = height, padding = 0, margin = 0, bordersize = 0,
             show_parent = manager, callback = action,
         }
-        onBar(control)
-        if primary then
-            local paint = control.paintTo
-            function control:paintTo(bb, x, y)
-                paint(self, bb, x, y)
-                bb:invertRect(x + u(3), y + u(4), u(91), height - u(8))
-            end
-        end
+        onBar(control, primary)
         return Center:new{
             overlap_align = align,
             dimen = Geom:new{w = u(97), h = height},
@@ -333,12 +379,17 @@ function Panel.attach(chooser, options)
         end
         right = caption("✓ " .. _("Actions"), "right", function() manager:onShowPlusMenu() end, true)
     else
-        -- Icon ink widths differ. Size the hit areas for even visible gaps,
-        -- with outer spans keeping the marks inset from the screen edges.
+        -- Scale the approved Home footer from the portrait short side, with
+        -- the two groups anchored to their outer edges in either orientation.
+        local function fromPortrait(px) return u(px * 420 / 1264) end
+        local target = u(40)
+        local glyph = at_home and fromPortrait(59) or nil
+        local up, more = fromPortrait(110), fromPortrait(244)
         left = Group:new{
             overlap_align = "left",
-            Span:new{width = u(8)},
-            options.button("arrow_upward", function() chooser:onFolderUp() end, u(29)),
+            Span:new{width = at_home and up - math.floor(target / 2) or u(8)},
+            options.button(at_home and "fern-up" or "arrow_upward",
+                function() chooser:onFolderUp() end, at_home and target or u(29), glyph),
         }
         if up_label then
             -- The parent's name beside Up, in the footer's caption face; a tap
@@ -356,43 +407,49 @@ function Panel.attach(chooser, options)
         end
         -- Above Home the title bar's + holds Folder actions, so More stays Home's.
         if at_home then
-            left[#left + 1] = options.button("more", function() showMore(chooser, options.status_popups) end, u(29))
+            left[#left + 1] = Span:new{width = more - up - target}
+            left[#left + 1] = options.button("more", function() showMore(chooser, options.status_popups) end, target, glyph)
         end
         if chooser.page_num > 1 and chooser.page_info_text then
             middle = caption(text, "center", function()
                 local page = chooser.page_info_text
                 if page and chooser.page_num > 1 then page:onInput(page.hold_input) end
             end)
+            if at_home then styleHomeCount(middle[1], chooser.page or 1, chooser.page_num, u) end
         end
         right = Group:new{overlap_align = "right"}
         if controller then
-            right[#right + 1] = options.button("arrow-down-wide-narrow", function() showSort(controller) end, u(30))
+            local sort, cloud_inset, sync_inset = fromPortrait(378), fromPortrait(244), fromPortrait(110)
+            right[#right + 1] = options.button("arrow-down-wide-narrow", function() showSort(controller) end, target, glyph)
+            right[#right + 1] = Span:new{width = sort - cloud_inset - target}
             local function cloudName()
                 return controller:serverBooksVisible() and "cloud" or "cloud-off"
             end
-            local cloud = options.button(cloudName(), function() controller:toggleServerBooks() end, u(34))
+            local cloud = options.button(cloudName(), function() controller:toggleServerBooks() end, target, glyph)
             sync_cloud = function()
                 local name = options.icon(cloudName())
                 if cloud.icon ~= name then cloud:setIcon(name) end
             end
             right[#right + 1] = cloud
-            sync = options.button("refresh-cw", function() showSync(controller) end, u(30))
+            right[#right + 1] = Span:new{width = cloud_inset - sync_inset - target}
+            sync = options.button("refresh-cw", function() showSync(controller) end, target, glyph)
             update_warning = markSync(sync, scale, controller)
             right[#right + 1] = sync
-            right[#right + 1] = Span:new{width = u(7)}
+            right[#right + 1] = Span:new{width = sync_inset - math.ceil(target / 2)}
         end
     end
 
     local panel = Overlap:new{dimen = Geom:new{w = width, h = height}, left, middle, right}
     function panel:paintTo(bb, x, y)
-        -- The palette color when Theme & colors asks for colored bars.
-        local c = Theme.paintBar(bb, x, y, width, height)
-        if not c then bb:paintRect(x, y, width, height, BB.COLOR_WHITE) end
-        under = c or nil -- false when the bars are plain
+        local background = at_home and package.loaded.kobo_home_background
+        local art = background and background.paintStrip and background.paintStrip(bb, x, y, width, height, true)
+        local c = not art and Theme.paintBar(bb, x, y, width, height)
+        if not art and not c then bb:paintRect(x, y, width, height, BB.COLOR_WHITE) end
+        painting = true
         local ok, err = pcall(Overlap.paintTo, self, bb, x, y)
-        under = nil
+        painting = nil
         if not ok then error(err, 0) end
-        if not (c and Theme.paintBarLine(bb, x, y, width, math.max(1, u(1)))) then
+        if not at_home and not (c and Theme.paintBarLine(bb, x, y, width, math.max(1, u(1)))) then
             bb:paintRect(x, y, width, math.max(1, u(1)), BB.COLOR_GRAY)
         end
     end

@@ -552,7 +552,15 @@ do
             -- Before the frame takes the popup corner (closeInfo finds the
             -- stock window frame by its corner).
             local network = self.text == _("Connecting to Wi-Fi…") and package.loaded["ui/network/manager"]
-            if network and network._abortWifiConnection then
+            if self.fern_wifi_scan and self.fern_cancel then
+                -- The scan owns its notice and closes it on cancellation.
+                -- A tap outside or a page button must stop the same work.
+                function self:onTapClose()
+                    self.fern_cancel()
+                    return true
+                end
+                self.onAnyKeyPressed = self.onTapClose
+            elseif network and network._abortWifiConnection then
                 self.fern_close = true
                 local cancel_wait = network.fern_wifi_wait_cancel
                 self.fern_cancel = function()
@@ -726,6 +734,21 @@ function M.closeMark(dialog)
     if frame and frame[1] and frame[1].resetLayout then frame[1]:resetLayout() end
 end
 
+function M.radioIcon(name)
+    local Frame = require("ui/widget/container/framecontainer")
+    local Icon = require("ui/widget/iconwidget")
+    local theme = package.loaded.kobo_theme
+    local rgb = Screen.isColorEnabled and Screen:isColorEnabled()
+    local colors = theme and theme.resolved()
+    return Frame:new{
+        radius = unit(8), padding = unit(6), bordersize = math.max(1, unit(1)),
+        background = colors and theme.color(colors.tint, rgb) or Blitbuffer.COLOR_LIGHT_GRAY,
+        color = colors and theme.color(colors.accent, rgb) or Blitbuffer.COLOR_BLACK,
+        Icon:new{ file = directory .. "kobo-popup-icons/" .. name .. ".svg",
+            width = unit(25), height = unit(25), alpha = true },
+    }
+end
+
 -- A message that waits for a tap has a visible exit. Caller-owned waits
 -- can opt out and supply their own Cancel action.
 function M.closeInfo(dialog)
@@ -747,11 +770,19 @@ function M.closeInfo(dialog)
     if dialog.fern_cancel then
         local Button = require("ui/widget/button")
         local cancel = Button:new{
-            text = _("Cancel"), min_width = size, bordersize = math.max(1, sheet(1)),
+            text = (dialog.fern_wifi_scan and "×  " or "") .. _("Cancel"),
+            min_width = size, bordersize = math.max(1, sheet(1)),
             callback = function() dialog:onTapClose() end,
         }
         size, gap = cancel:getSize().w, unit(4)
         makeButton = function() return cancel end
+        if dialog.fern_wifi_scan and group[3] == text then
+            -- Stock reserves an empty icon and a zero-width span.
+            local icon = M.radioIcon("wifi")
+            gap = unit(10)
+            group[1], group[2].width = icon, gap
+            text.width = unit(358) - icon:getSize().w - gap
+        end
     end
     group._fern_closed_mark = true
     text.width = math.max(1, text.width - size - gap)
@@ -761,7 +792,7 @@ function M.closeInfo(dialog)
     local h = text.line_height_px or (text.getLineHeight and text:getLineHeight()) or text:getSize().h
     group[#group + 1] = HorizontalSpan:new{ width = gap }
     group[#group + 1] = makeButton(h)
-    group.align = "top"
+    group.align = dialog.fern_wifi_scan and "center" or "top"
     if group.resetLayout then group:resetLayout() end
 end
 

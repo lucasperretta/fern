@@ -343,4 +343,34 @@ plugin.media_sync.state = "stopped"
 click(115)
 assert(#steps == 2, "no narration: nothing")
 
+-- Use the real Play callback with an already prepared, stopped track.
+do
+    local waiting
+    local ms = Sync:new{plugin = {
+        _startReaderAudiobook = function(_, start, queued)
+            assert(queued, "Play must remember the stopped track while headphones connect")
+            waiting = start
+        end,
+    }}
+    local noop = function() end
+    ms.overlay_mode = true
+    ms.media_engine = {current_path = "track.m4b", getVolume = function() return 75 end}
+    ms.getSpeed = function() return 1 end
+    ms._refreshLineView, ms._refreshPlaybackBarTitles, ms._reserveMiniBarSpace = noop, noop, noop
+    local loadFile = dofile
+    dofile = function(path)
+        if path:find("audiobookplayer", 1, true) then
+            return {new = function(_, options) options.show = noop; return options end}
+        end
+        return loadFile(path)
+    end
+    ms:showPlaybackBar()
+    dofile = loadFile
+    ms.playback_bar.on_play_pause()
+    assert(waiting and ms.state == ms.STATE.STOPPED)
+    ms._chain_generation = ms._chain_generation + 1
+    waiting()
+    assert(ms.state == ms.STATE.STOPPED, "a superseded track must stay stopped")
+end
+
 print("kobo-media-buttons: ok")

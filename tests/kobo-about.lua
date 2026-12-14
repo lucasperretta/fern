@@ -12,7 +12,7 @@ next to KoboAbout.lua as the release package puts it, without touching the repo.
 Covers: the pill on every tab at Home and in a book, the frond alone for a title
 that would not fit beside the full pill, none on About itself; its target beside
 ×; the pressed look; the pill opens About as a subpage and Back returns to the
-page it covered; Home Settings fits eleven rows under the real status bar;
+page it covered; Home Settings fits nine rows under the real status bar;
 About Fern follows Power options in both More tabs; More › Help › About
 opens the page; the version from fern-version.txt (none in a development
 tree), the unversioned KOReader credit; the other credits; and the panel
@@ -278,23 +278,22 @@ do
     check(fullRefreshes() == 2, "Back from About refreshes the page underneath")
     panel:openAbout()
     check(fullRefreshes() == 3, "reopening About refreshes it once again")
-    -- From page 2 of a subpage: Back lands on page 2 again, and that page's
-    -- own Back still finds its row.
+    -- From page 2 of a tab: Back lands on page 2 again.
     local _, reader = newReader()
     reader:switchMenuTab(4)
-    local settings = byText(reader.item_table, "Settings")
-    reader:onMenuSelect(settings)
-    check(reader.page_num == 2, "a book's More › Settings has two pages, got " .. tostring(reader.page_num))
+    check(reader:pageTitle() == "Settings", "a book's fourth tab is Settings, got " .. tostring(reader:pageTitle()))
+    check(reader.page_num == 1, "book Settings fits on one page")
+    reader.max_h = reader.head_h + 5 * reader.row_h + reader.pager_h
+    reader:updateItems()
+    check(reader.page_num == 2, "short panel has two Settings pages")
     reader:onNextPage()
     reader:openAbout()
-    check(reader.item_table.kobo_about, "the pill opens About over a subpage")
+    check(reader.item_table.kobo_about, "the pill opens About over the Settings tab")
     reader:openAbout()
-    check(#reader.item_table_stack == 2, "the pill never stacks About on About")
+    check(#reader.item_table_stack == 1, "the pill never stacks About on About")
     reader:onBack()
-    check(reader:pageTitle() == "Settings" and reader.page == 2, "Back returns to page 2 of Settings, got "
-        .. tostring(reader:pageTitle()) .. " p" .. tostring(reader.page))
-    reader:onBack()
-    check(#reader.item_table_stack == 0 and reader.page == 1, "Settings' own Back returns to More, page 1")
+    check(reader:pageTitle() == "Settings" and reader.page == 2 and #reader.item_table_stack == 0,
+        "Back returns to page 2 of Settings, got " .. tostring(reader:pageTitle()) .. " p" .. tostring(reader.page))
 end
 
 -- Only page boundaries flash. The list, choices and rebuilds inside them stay quiet.
@@ -329,13 +328,12 @@ do
     panel:closeMenu()
     check(fullRefreshes() == 1, "closing About directly refreshes the library")
     local _, reader = newReader()
-    reader:switchMenuTab(4)
     UI.dirty = {}
-    reader:onMenuSelect(byText(reader.item_table, "Settings"))
+    reader:switchMenuTab(4)
     reader:onNextPage()
     reader:onPrevPage()
     check(fullRefreshes() == 1, "reader Settings opens once and paging does not flash")
-    reader:onBack()
+    reader:switchMenuTab(1)
     check(fullRefreshes() == 2, "leaving reader Settings refreshes once")
 end
 
@@ -344,10 +342,9 @@ do
     local _, panel = newHome()
     panel:switchMenuTab(2)
     local list = labels(panel.item_table)
-    check(list == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · "
-        .. "Language, time & units · Device · Lookup & search", "Home Settings: " .. list)
-    check(panel.tab_item_table[2].kobo_stretch == 7, "Home Settings asks for 7 design px more")
-    check(panel.page_num == 1 and panel.perpage == 11, "all eleven Settings rows are on one page under a "
+    check(list == "Library · Screen · Connections · Audio · Theme & colors · Controls · Sleep & power · "
+        .. "Language, time & units · Advanced", "Home Settings: " .. list)
+    check(panel.page_num == 1 and panel.perpage == 9, "all nine Settings rows are on one page under a "
         .. BAR .. " px status bar: " .. tostring(panel.page_num) .. " pages, " .. tostring(panel.perpage) .. " rows")
     check(panel.top + panel.dimen.h <= H, "Settings stays on the screen")
 
@@ -374,18 +371,17 @@ do
     check(panel.page_num == 1, "Home More fits on one page")
 
     local _, withoutStory = newReader(nil, { storyteller_sync = true })
-    checkMore(withoutStory, 4)
+    checkMore(withoutStory, 5)
     check(withoutStory.page_num == 1, "book More fits on one page without Storyteller")
     local _, reader = newReader({ extra_plugin = { text = "Extra plugin" } })
-    checkMore(reader, 4, true)
-    reader:onMenuSelect(byText(reader.item_table, "Settings"))
+    checkMore(reader, 5, true)
+    reader:switchMenuTab(4)
     local rows = labels(reader.item_table)
-    check(rows:match(" · Status bar$") and not byText(reader.item_table, "About Fern"),
-        "a book's More › Settings ends with Status bar and has no About Fern: " .. rows)
+    check(rows:match(" · Advanced$") and not byText(reader.item_table, "About Fern"),
+        "a book's Settings tab ends with Advanced and has no About Fern: " .. rows)
 
     -- More › Help › About opens the same page, not the stock dialog.
-    reader:onBack()
-    reader:switchMenuTab(4)
+    reader:switchMenuTab(5)
     reader:onMenuSelect(byText(reader.item_table, "Help"))
     local about
     for _, item in ipairs(reader.item_table) do
@@ -497,7 +493,7 @@ do
     panel:switchMenuTab(2)
     local list = labels(panel.item_table)
     check(not list:find("About Fern", 1, true), "no About Fern row: " .. list)
-    check(panel.tab_item_table[2].kobo_stretch == 7, "eleven rows keep the 7 px stretch")
+    check(panel.page_num == 1, "Settings fits without About Fern")
     check(widgets(panel).pill == nil, "no pill")
     panel:switchMenuTab(3)
     check(not byText(panel.item_table, "About Fern"), "no About Fern row in More")

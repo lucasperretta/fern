@@ -5,10 +5,10 @@
 -- code-default 4 x 3: 286 x 429) and each cover's real Tile.paintBadge paints
 -- its badge from a stub controller's download state. Covers are drawn from
 -- flat colors, gradients and patterns with made-up titles: no real book art.
--- Pages: each state (idle, queued, progress, done), a mixed page in color,
+-- Pages: each state (available, queued, downloading, local), a mixed page in color,
 -- grayscale (an 8-bit screen) and night, the 4 x 3 size and three other Fern
--- palettes. It also checks that each progress step changes pixels only inside
--- the recorded badge box, and prints KOBO_BAD for any failure.
+-- palettes. It checks that a download percentage matches Reading progress
+-- and that progress repaints change pixels only within the recorded box.
 -- Run with KOBO_RENDER_SCRIPT=scene-home-badge.lua and a private KOBO_RENDER_OUT.
 io.stdout:setvbuf("line")
 local function step(msg) print("KOBO_STEP " .. msg) end
@@ -18,6 +18,8 @@ G_defaults = require("luadefaults"):open()
 G_reader_settings = require("luasettings"):open("/tmp/settings.reader.lua")
 KOBO_COLOR = true
 local BB = require("ffi/blitbuffer")
+local ffi = require("ffi")
+ffi.cdef "int memcmp(const void*, const void*, size_t);"
 local W, H = 1264, 1680
 local fakeDevice = { display_dpi = 300, model = "Kobo_monza" }
 local screen = require("ffi/framebuffer_dummy"):new{ device = fakeDevice, debug = function() end }
@@ -42,8 +44,8 @@ local Font = require("ui/font")
 local TextWidget = require("ui/widget/textwidget")
 local Theme = dofile("/patches/KoboTheme.lua")
 local Tile = dofile("/patches/storyteller-home/StorytellerHomeTile.lua")
+local Progress = dofile("/patches/2-fern-home-progress.lua")
 step("modules")
-step("scaleBySize(9) = " .. screen:scaleBySize(9) .. ", scaleBySize(3) = " .. screen:scaleBySize(3))
 
 local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local function b64(data)
@@ -176,9 +178,11 @@ local function page(name, label, grid_id)
     for i = 1, g.cols * g.rows do
         local col, row = (i - 1) % g.cols, math.floor((i - 1) / g.cols)
         local x, y = g.left + col * (g.w + g.gap), g.top + row * g.pitch
+        -- ImageWidget keeps a cover's colors at night. Copy those pixels
+        -- directly, then restore inversion for the ribbon painter.
+        if night then screen.bb:setInverse(0) end
         screen.bb:blitFrom(cover(i, g.w, g.h), x, y, 0, 0, g.w, g.h)
-        -- ImageWidget keeps a cover's own colors at night (original_in_nightmode).
-        if night then screen.bb:invertRect(x, y, g.w, g.h) end
+        if night then screen.bb:setInverse(1) end
         local uuid = "book-" .. i
         local item = {
             entry = { storyteller_book = { title = TITLES[i] }, storyteller_uuid = uuid,
@@ -192,7 +196,7 @@ local function page(name, label, grid_id)
         else
             expect(box and box.x >= x and box.y >= y and box.x + box.w <= x + g.w and box.y + box.h <= y + g.h,
                 name .. ": badge box inside cover " .. i)
-            expect(box and box.w <= 0.21 * g.w + 0.001, name .. ": badge at most 21 % of the cover width")
+            expect(box and box.w == box.h and box.y == y, name .. ": badge box starts at the top edge")
         end
     end
     if night then screen.bb:setInverse(0) end
@@ -206,14 +210,14 @@ end
 local MIXED = { [4] = true, [7] = "40%", [12] = "75%", [3] = "8%", [5] = "local", [14] = "local", [16] = "12M" }
 
 set(nil)
-page("home-badge-idle", "every remote book: idle")
+page("home-badge-available", "Available to download")
 set(true)
 page("home-badge-queued", "every book queued (no byte count yet)")
 set(nil)
 for i = 1, 20 do states["book-" .. i] = ((i - 1) * 5) .. "%" end
 page("home-badge-progress", "progress 0 % to 95 %, left to right, top to bottom")
 set(nil, MIXED)
-page("home-badge-mixed", "mixed: idle, queued (4, 16), 8 % (3), 40 % (7), 75 % (12), local (5, 14)")
+page("home-badge-mixed", "mixed: available, queued (4, 16), 8 % (3), 40 % (7), 75 % (12), local (5, 14)")
 set(nil, MIXED)
 states["book-7"] = "local"
 page("home-badge-done", "book 7 finished: the normal repaint draws it with no badge")
@@ -241,9 +245,9 @@ Theme.invalidate()
 
 -- The code-default 4 x 3 grid.
 set(nil, { [2] = true, [6] = "40%", [7] = "local", [11] = "75%" })
-page("home-badge-4x3", "code-default 4 x 3 grid: idle, queued (2), 40 % (6), 75 % (11), local (7)", "4x3")
+page("home-badge-4x3", "code-default 4 x 3 grid: available, queued (2), 40 % (6), 75 % (11), local (7)", "4x3")
 
--- Other Fern palettes: the fill follows the accent.
+-- Other Fern palettes: the ink follows the accent.
 for _, palette in ipairs({ "berry", "sky", "ochre" }) do
     Theme.set("palette", palette)
     set(nil, MIXED)
@@ -257,30 +261,32 @@ Theme.invalidate()
 for _, n in ipairs({ 2, 4, 7, 11 }) do
     local g = GRIDS["5x4"]
     local previous, previous_box
-    for _, s in ipairs({ "none", true, "0%", "1%", "40%", "41%", "99%" }) do
+    for _, s in ipairs({ "available", true, "0%", "1%", "40%", "41%", "99%" }) do
         local bb = BB.new(g.w, g.h, BB.TYPE_BBRGB32)
         bb:blitFrom(cover(n, g.w, g.h), 0, 0, 0, 0, g.w, g.h)
-        states = { ["book-" .. n] = s ~= "none" and s or nil }
+        states = { ["book-" .. n] = s ~= "available" and s or nil }
         boxes = {}
         Tile.paintBadge({ entry = { storyteller_book = {}, storyteller_uuid = "book-" .. n },
             _storyteller_frame = { dimen = { x = 0, y = 0, w = g.w, h = g.h } } }, controller, bb)
         local box = boxes["book-" .. n]
+        if s == "40%" then
+            local reading = BB.new(g.w, g.h, BB.TYPE_BBRGB32)
+            reading:blitFrom(cover(n, g.w, g.h), 0, 0, 0, 0, g.w, g.h)
+            Progress.paint(reading, { x = 0, y = 0, w = g.w, h = g.h }, { part = 0.4 })
+            expect(ffi.C.memcmp(bb.data, reading.data, bb.stride * bb.h) == 0,
+                "download and Reading progress percentages differ")
+            reading:free()
+        end
         if previous then
             expect(box.x == previous_box.x and box.y == previous_box.y and box.w == previous_box.w,
                 "the badge box does not move between states")
-            local outside, changed = 0, 0
-            for y = 0, g.h - 1 do
-                for x = 0, g.w - 1 do
-                    local a, b = bb:getPixel(x, y):getColorRGB32(), previous:getPixel(x, y):getColorRGB32()
-                    if a.r ~= b.r or a.g ~= b.g or a.b ~= b.b then
-                        changed = changed + 1
-                        if x < box.x or y < box.y or x >= box.x + box.w or y >= box.y + box.h then outside = outside + 1 end
-                    end
-                end
-            end
-            expect(outside == 0, ("cover %d, state %s: %d changed pixels outside the badge box"):format(n, tostring(s), outside))
-            step(("repaint cover %d to %s: %d pixels changed, %d outside the %dx%d box"):format(
-                n, tostring(s), changed, outside, box.w, box.h))
+            local repainted = previous:copy()
+            repainted:blitFrom(bb, box.x, box.y, box.x, box.y, box.w, box.h)
+            expect(ffi.C.memcmp(bb.data, repainted.data, bb.stride * bb.h) == 0,
+                ("cover %d, state %s changes pixels outside the badge box"):format(n, tostring(s)))
+            expect(ffi.C.memcmp(bb.data, previous.data, bb.stride * bb.h) ~= 0,
+                ("cover %d, state %s leaves the badge unchanged"):format(n, tostring(s)))
+            repainted:free()
             previous:free()
         end
         previous, previous_box = bb, box

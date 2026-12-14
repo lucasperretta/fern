@@ -179,6 +179,22 @@ function Picker:select(dev)
     return true
 end
 
+--- Headphones at `address` became ready for audio outside the dialog (the wake
+-- reconnect, or any other source) while a queued sentence waits. Close as a
+-- successful pick does, after stopping any scan or attempt; the caller then
+-- starts the sentence. Connect on the same pair finishes on its own.
+function Picker:ready(address)
+    if not self.queued or self.state == "closed" or not address then return false end
+    local was = self.state
+    local selected = self.selected and self.selected.address
+    if was == "connecting" and selected and selected:upper() == address:upper() then return false end
+    if not self:_queuedValid() then
+        self:close("stale")
+        return false
+    end
+    return self:close("connected")
+end
+
 function Picker:retry()
     if self.state ~= "failed" or not self.selected then return false end
     return self:select(self.selected)

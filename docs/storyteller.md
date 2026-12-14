@@ -34,7 +34,7 @@ To disconnect, use **Logout** in the same menu, and revoke the device in Storyte
 
 ## 📚 Library and downloads
 
-Go to Home. With cover view on (**Settings → Library → Display mode → Mosaic with cover images**), your Storyteller books appear after the books already on the Kobo.
+On Home, your Storyteller books appear after the books already on the Kobo.
 
 | Control | What it does |
 |---|---|
@@ -116,7 +116,7 @@ Fern works without Storyteller. Copy read-along EPUBs made by Storyteller, or an
 | **Login failed** right away | Wi-Fi is off, the address is wrong, or the certificate is not trusted. Open the address in a browser on the same network; it must load without a warning |
 | The code page opens at a strange address | Some servers report an internal address. Fern rewrites it to the address you entered; use the QR code on the Kobo |
 | The login times out | Approve within ten minutes of tapping **Login** |
-| Home shows no Storyteller books | Tap **Sync**. Check that **Cloud** is on and that Home is in cover view. A server older than 2.11.4 is not supported |
+| Home shows no Storyteller books | Tap **Sync**. Check that **Cloud** is on. A server older than 2.11.4 is not supported |
 | Covers are missing | They arrive after the list. Tap **Sync** again on a good connection |
 | **Two Storyteller downloads are already running** | Wait for one to finish, or cancel one |
 | A download fails or never finishes | Check Wi-Fi and free space, then tap the cover again. It resumes from where it stopped |

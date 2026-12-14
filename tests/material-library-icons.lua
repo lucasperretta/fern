@@ -50,7 +50,7 @@ function bb_class:getPixel() return {a=255} end
 function bb_class:getType() return 1 end
 function bb_class:setPixel() end
 function bb_class:blitFrom(source, x, y) self.blits = self.blits or {}; self.blits[#self.blits+1] = {source, x, y} end
-mods["ffi/blitbuffer"] = {COLOR_WHITE=255,COLOR_BLACK=0,TYPE_BB8=1,TYPE_BBRGB32=5,
+mods["ffi/blitbuffer"] = {COLOR_WHITE=255,COLOR_BLACK=0,COLOR_GRAY_4=68,COLOR_GRAY_5=85,TYPE_BB8=1,TYPE_BBRGB32=5,
     Color8=function(v) return v end,
     new=function(w,h) return setmetatable({w=w,h=h},bb_class) end}
 -- The patch resolves its helpers from <data>/patches/ and the Home path through realpath.
@@ -265,15 +265,32 @@ for _,rtl in ipairs({false,true}) do
     assert(not s[BATTERY].icon_name and not s[BATTERY].label)
     assert(s[WIFI].icon_name=="wifi-off" and s[BLUETOOTH].icon_name=="bluetooth-off")
     assert(s[CLOCK].label.text==clock and not s[CLOCK].icon)
-    assert(s[SCREEN].icon_name=="light_mode" and s[ROTATION].icon_name=="lock-open" and s[SEARCH].icon_name=="search")
-    assert(s[CLOCK].label.face.name=="cfont" and s[CLOCK].label.face.size==18, "the clock uses regular cfont 18")
-    assert(s[BATTERY].icon_size==StatusBar.pixels(18) and s[SEARCH].icon_size==StatusBar.pixels(21))
+    assert(s[SCREEN].icon_name=="fern-screen" and s[ROTATION].icon_name=="lock-open" and s[SEARCH].icon_name=="fern-search")
+    assert(s[CLOCK].label.face.name=="noto/NotoSerif-Bold.ttf" and px(s[CLOCK].label.face.size)==51,
+        "the clock uses a 51 px bold serif")
+    assert(s[BATTERY].icon_size==54 and s[SEARCH].icon_size==59)
     assert(mark.height==s[BATTERY].icon_size and mark.width > mark.height and mark.width <= StatusBar.pixels(62),
         "the battery keeps the old icon-and-label width budget")
     local marks={s[BATTERY].icon_x, s[BATTERY].icon_x+mark.width, s[WIFI].icon_x, s[BLUETOOTH].icon_x, s[CLOCK].label_x,
         s[SCREEN].icon_x, s[ROTATION].icon_x, s[SEARCH].icon_x}
     for i=2,#marks do assert(marks[i-1] < marks[i], "status marks keep their order") end
-    assert(s[BATTERY].icon_x==StatusBar.pixels(11) and s[SEARCH].icon_x+s[SEARCH].icon_size==bar.width-StatusBar.pixels(11))
+    local function checkCenters()
+        for i, inset in pairs({[BATTERY]=110,[WIFI]=266,[BLUETOOTH]=378,[SCREEN]=-378,[ROTATION]=-244,[SEARCH]=-110}) do
+            local slot = s[i]
+            local center = slot.icon_x + (slot.icon_ink.left + slot.icon_ink.right) / 2
+            local expected = inset > 0 and inset or bar.width + inset
+            assert(math.abs(center - expected) <= 1 and center >= slot.region.x and center < slot.region.x+slot.region.w)
+        end
+    end
+    checkCenters()
+    status.popups = { status = function() return {wifi="idle",bluetooth="idle"} end }
+    status:refreshRadios(false)
+    assert(s[WIFI].icon_name=="wifi-idle" and s[BLUETOOTH].icon_name=="bluetooth-idle")
+    checkCenters()
+    status.popups.status = function() return {wifi="connected",bluetooth="linked"} end
+    status:refreshRadios(false)
+    assert(s[WIFI].icon_name=="wifi" and s[BLUETOOTH].icon_name=="bluetooth")
+    checkCenters()
     assert(math.abs(2*s[CLOCK].label_x + s[CLOCK].label:getSize().w - bar.width) <= 1, "clock is centered")
     -- Touch regions tile each side group; the clock region stays clear of both groups.
     assert(s[BATTERY].region.x==0 and s[SEARCH].region.x+s[SEARCH].region.w==bar.width)
@@ -301,7 +318,7 @@ for _,rtl in ipairs({false,true}) do
     assert(status:onStatusHold(nil, {pos=slotCenter(status, BATTERY)}) and not status:onStatusHold(nil, {pos=slotCenter(status, SEARCH)}))
     assert(status.back_hold()=="folders")
     screen.night_mode=true; bar:paintTo(buffer(bar.width, status_h), 0, 0); assert(s[SCREEN].icon_name=="moon")
-    screen.night_mode=nil; bar:paintTo(buffer(bar.width, status_h), 0, 0); assert(s[SCREEN].icon_name=="light_mode")
+    screen.night_mode=nil; bar:paintTo(buffer(bar.width, status_h), 0, 0); assert(s[SCREEN].icon_name=="fern-screen")
     -- Folders keep the stock title row with Home and Add.
     menu.path=home.."/Sci-Fi"; bar:setSubTitle("☆ Old shortcut")
     assert(not bar._home_controls and not status.active and not next(queue), "leaving Home stops the Status Bar")
@@ -356,14 +373,19 @@ other:updatePageInfo()
 assert(other.custom_title_bar.left_button.icon=="home" and other.page_info_left_chev.icon=="chevron.left")
 assert(calls==7)
 local counter=build("filemanager", false)
+counter.title_bar=counter.custom_title_bar
+counter.title_bar.dimen.h=status_h-20
 counter.page_info.getSize=function() return {w=100,h=75} end
 counter.page_info_text={}
 assert(counter:_recalculateDimen()==status_h)
+assert(counter.title_bar.dimen.h==status_h,"reserve the full Home status bar before its first paint")
 counter.path=home.."/Sub"
 -- Folders above Home keep Home's footer (kobo-bottom-panel.lua), so they reserve its height.
 assert(counter:_recalculateDimen()==status_h)
+assert(counter.title_bar.dimen.h==counter.title_bar:getHeight())
 counter.path=home
 assert(counter:_recalculateDimen()==status_h)
+assert(counter.title_bar.dimen.h==status_h,"restore the status bar measurement on returning Home")
 counter.page_info_text={
     setText=function(self,t) self.text=t end,
     disableWithoutDimming=function(self) self.enabled=false end,
@@ -371,10 +393,10 @@ counter.page_info_text={
 counter.item_table={1,2,3}
 counter.page=2;counter.page_num=3
 counter:updatePageInfo()
-assert(counter.page_info_text.text=="2 / 3" and counter.page_info_text.enabled)
+assert(counter.page_info_text.text=="2 of 3" and counter.page_info_text.enabled)
 counter.page=1;counter.page_num=1
 counter:updatePageInfo()
-assert(counter.page_info_text.text=="1 / 1" and not counter.page_info_text.enabled)
+assert(counter.page_info_text.text=="" and not counter.page_info_text.enabled)
 -- Above Home one page shows no count (the one pager: no "1 / 1").
 counter.path=home.."/Sub"
 pcall(counter.updatePageInfo,counter)
@@ -409,6 +431,52 @@ mods.util.arrayReverse = function(g)
 end
 stock("ui/widget/overlapgroup")
 stock("ui/widget/container/centercontainer")
+-- Use the stock Button and HorizontalGroup for the Home footer as well.
+do
+    local panel = dofile(data .. "/patches/kobo-bottom-panel.lua")
+    local jumps = 0
+    local page = { hold_input = {}, onInput = function(self, input)
+        assert(input == self.hold_input)
+        jumps = jumps + 1
+    end }
+    for _, width in ipairs{1264, 1680} do
+        local shelf = { { {} }, ui = {}, page_info_text = page, page = 1, page_num = 1,
+            inner_dimen = { copy = function() return {w=width, h=1680} end } }
+        local options = {at_home=true, browser=true, width=width, height=117,
+            button=function(_, _, w) return base:new{width=w, height=117} end}
+        local function middle()
+            assert(panel.attach(shelf, options))
+            return shelf._kobo_bottom_panel[1][2][1]
+        end
+        local one = middle()
+        assert(one.text == "" and not one.callback, "one page has no count or tap")
+        shelf.page, shelf.page_num = 4, 18
+        local control = middle()
+        local parts = control.label_container[1]
+        assert(middle() == control and control.text == "4 of 18")
+        assert(parts[1].text == "4" and parts[1].bold and parts[3].text == "of" and parts[5].text == "18")
+        assert(parts[3].face.size < parts[1].face.size and parts[3].fgcolor == 85 and parts[5].fgcolor == 68)
+        assert(control.dimen.w == 292 and control.dimen.h == 117, "page jump keeps its touch area")
+        local ui, paints = mods["ui/uimanager"], {}
+        ui.widgetRepaint = function(_, frame) paints[#paints + 1] = frame.invert end
+        ui.forceRePaint, ui.yieldToEPDC = function() end, function() end
+        control.frame.dimen = control.dimen
+        control:onTapSelectButton()
+        assert(#paints == 2 and paints[1] and not paints[2], "press and release invert the whole label")
+        ui.widgetRepaint, ui.forceRePaint, ui.yieldToEPDC = nil, nil, nil
+        shelf.page, shelf.page_num = 128, 342
+        assert(middle().label_container[1][1].text == "128")
+        options.at_home = false
+        assert(middle().text == "128 / 342", "folders keep their separator")
+        options.at_home = true
+        shelf.page, shelf.page_num = 1, 1
+        assert(middle().text == "")
+        control.callback()
+        shelf.ui.selected_files = {book=true}
+        assert(middle().text == "1 selected")
+    end
+    assert(jumps == 2, "one jump per tap and none after filtering to a single page")
+end
 -- Use the stock groups' paint and measurement methods, capturing child positions.
 function base:paintTo(_,x,y) self.last_x,self.last_y=x,y end
 local main = build("filemanager",false)
@@ -436,8 +504,9 @@ tick(); assert(#dirty==n, "an unchanged minute repaints nothing")
 clock="19:43"; tick()
 local last=dirty[#dirty]
 assert(slots[CLOCK].label.text==clock and #dirty==n+1 and last[1]==main.ui and last[2]=="ui")
-assert(last[3].x==slots[CLOCK].region.x and last[3].w==slots[CLOCK].region.w and last[3].h==status_h-1,
-    "a clock tick repaints only the clock region")
+local clock_ink = slots[CLOCK].ink_region
+assert(last[3].x==clock_ink.x and last[3].y==clock_ink.y and last[3].w==clock_ink.w and last[3].h==clock_ink.h
+    and clock_ink.h < status_h-1, "a clock tick repaints only the clock ink")
 level=98; tick(); last=dirty[#dirty]
 assert(battery("normal", "98") and last[3].x==0 and last[3].w==slots[BATTERY].region.w and last[3].h==status_h-1,
     "a level change repaints only the battery region")
@@ -517,11 +586,17 @@ local function findIcons(widget, found)
     for _, child in ipairs(widget) do findIcons(child, found) end
     return found
 end
+-- Exercise the full Search mask with the stock blitter, including its
+-- pure Lua path when native acceleration is unavailable.
+package.path = reader .. "/?.lua;" .. package.path
+mods["ffi/util"].idiv = function(a,b) return math.floor(a/b) end
+local BB = dofile(reader .. "/ffi/blitbuffer.lua")
 local flushes_before = flushes
 for _, width in ipairs({1264, 1680}) do
     screen.getWidth = function() return width end
+    screen.getHeight = function() return width == 1264 and 1680 or 1264 end
     local bar_h = StatusBar.height()
-    assert(bar_h == (width == 1264 and 117 or 156), "the Status Bar scales with the shorter screen side")
+    assert(bar_h == 117, "rotation keeps the status bar height")
     for _, rtl in ipairs({false, true}) do
         mirror = rtl
         server_visible, search, controller.search_open = true, nil, nil
@@ -541,7 +616,15 @@ for _, width in ipairs({1264, 1680}) do
         shelf._storyteller_home = controller
         shelf:updatePageInfo()
         assert(shelf_bar._home_controls == status_bar, "Storyteller keeps the same Home Status Bar")
+        local strips = 0
+        mods.kobo_home_background = {paintStrip = function(bb,x,y,w,h,bottom)
+            assert(x==0 and y==0 and w==width and h==bar_h and bottom==false)
+            strips = strips + 1
+            bb:fill(BB.Color8(174))
+            return true
+        end}
         shelf_bar:paintTo(buffer(width, bar_h), 0, 0)
+        assert(strips==1)
         assert(status_bar.width == width and status_bar.slots[SEARCH].region.x + status_bar.slots[SEARCH].region.w == width)
         -- Rotation lives in the Status Bar.
         tap(status_bar, ROTATION)
@@ -554,18 +637,56 @@ for _, width in ipairs({1264, 1680}) do
         assert(controller.search_open and overlay[1] == search and content[#content] == overlay)
         assert(search.dimen.w == width and search.dimen.h == bar_h)
         assert(overlay.dimen.w == width and overlay.dimen.h == bar_h)
-        overlay:paintTo(buffer(width, bar_h), 0, 0)
+        local mock = mods["ffi/blitbuffer"]
+        local new, white, black = mock.new, mock.COLOR_WHITE, mock.COLOR_BLACK
+        mock.new, mock.COLOR_WHITE, mock.COLOR_BLACK = BB.new, BB.COLOR_WHITE, BB.COLOR_BLACK
+        function search:paintTo(bb,x,y)
+            self.last_x,self.last_y=x,y
+            bb:fill(BB.COLOR_WHITE)
+            bb:paintRect(10,12,40,18,BB.COLOR_BLACK)
+        end
+        local search_bar = BB.new(width, bar_h, rtl and BB.TYPE_BB8 or BB.TYPE_BBRGB32)
+        overlay:paintTo(search_bar, 0, 0)
+        assert(strips==2 and search_bar:getPixel(10,12):getColor8().a==0)
+        assert(search_bar:getPixel(width-1,bar_h-1):getColor8().a==174, "Search leaves the paper visible")
+        local mask = assert(overlay.mask)
+        overlay:paintTo(search_bar, 0, 0)
+        assert(mask == overlay.mask, "typing reuses the mask")
+        search_bar:free()
+        mock.new, mock.COLOR_WHITE, mock.COLOR_BLACK = new, white, black
+        mods.kobo_home_background = nil
         assert(search.last_x == 0 and search.last_y == 0)
         shelf:updatePageInfo()
         assert(shelf._library_search_overlay == overlay, "repeated updates keep the open search")
         tap(status_bar, SEARCH)
         assert(not controller.search_open)
         shelf:updatePageInfo()
-        assert(not shelf._library_search_overlay and content[#content] ~= overlay)
+        assert(not shelf._library_search_overlay and content[#content] ~= overlay and not overlay.mask)
         -- Sort, cloud and Sync sit in the bottom panel.
         local footer = findIcons(shelf._kobo_bottom_panel)
         local sort, cloud = footer["lucide-fine/arrow-down-wide-narrow"], footer["lucide-fine/cloud"]
         assert(sort and cloud and footer["lucide-fine/refresh-cw"] and footer["lucide-fine/more"])
+        -- Measure the actual icon buttons with stock group layout in both directions.
+        local panel = shelf._kobo_bottom_panel[1]
+        for i, insets in pairs({[1]={110,244}, [3]={378,244,110}}) do
+            local group = setmetatable(panel[i], groups)
+            local w = group:getSize().w
+            local x = ((i==1) ~= rtl) and 0 or width-w
+            group:paintTo(buffer(width,bar_h), x, 0)
+            local n = 0
+            for _,button in ipairs(group) do
+                if button.icon then
+                    n = n + 1
+                    local center = button.last_x + (rtl and button.padding_right or button.padding_left) + button.width/2
+                    local inset = insets[n]
+                    assert(math.abs(center - (x==0 and inset or width-inset))<=1, button.icon)
+                    assert(button.width == 59 and button.height == 59, button.icon)
+                    assert(button.dimen.w>=StatusBar.pixels(39) and button.dimen.h==bar_h and button.image.alpha)
+                    assert(button.last_x >= x and button.last_x + button.dimen.w <= x+w)
+                end
+            end
+            assert(n==#insets and w < (width-292)/2, "buttons stay clear of the page count")
+        end
         sort.callback()
         cloud.callback()
         assert(not server_visible)

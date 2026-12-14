@@ -25,7 +25,7 @@ loud note, when its input is not given, and the ZIP is then named "-incomplete":
     renderer         --cre-module          libkoreader-cre.so built from forks/crengine
 
 The audiobook fork's btmanager.lua is never shipped. The package carries the
-pinned build instead: the fork file plus the two route patches, accepted only
+pinned build instead: the fork file plus the three btmanager patches, accepted only
 when it reproduces the recorded SHA-256.
 
 Standard library only; needs the `patch` command. Writes only under --out and a
@@ -57,8 +57,9 @@ SYNC_PLUGIN = f"{KOREADER}/plugins/storytellersync.koplugin"
 
 # The btmanager.lua that ships: fork file + these patches, in order, pinned by hash.
 BTMANAGER_PATCHES = ["patches/audiobook-v0.6.20-manual-route-diagnostic.patch",
-                     "patches/audiobook-v0.6.20-monza-pulse-query.patch"]
-BTMANAGER_SHA256 = "2f4ef9016bc569c84ea1bfc20f52810abb89fe7b3a28c3f7506be2bb268e2dd7"
+                     "patches/audiobook-v0.6.20-monza-pulse-query.patch",
+                     "patches/audiobook-v0.6.20-airpods-in-use.patch"]
+BTMANAGER_SHA256 = "0474d0972ed9fc9dc4d3d161a0d43a64106ae04cb767ac1f872a8aecad1c0613"
 
 # Optional developer tools that stay out of the package (see docs/development.md).
 PATCHES_NOT_SHIPPED = {"2-local-ssh.lua", "2-test-mode.lua", "9-test-mode-apply.lua"}
@@ -68,7 +69,7 @@ RENDERER_STYLE = "Keep_narrated_sentences_on_one_page.css"
 RENDERER_SHA256 = "590d5e59225065bf458dcf80d02a6ec83cea06f96e6b71f11a2a38694b5c226a"
 # Kobo.tgz records its build time, so only the library inside it is pinned.
 NICKELMENU_MEMBER = "imageformats/libnm.so"
-NICKELMENU_LIB_SHA256 = "39b8e1bfa5f638658ddcfd372bbef8716dc6ce121db0d83d8385db0ebc12433e"
+NICKELMENU_LIB_SHA256 = "24dda9f28219c5921c5407a84cde637f7a0b28fe575376cb1febcc7d0ddcc5ce"
 
 # Stock KOReader v2026.07.1 (kobov5) files the core patches modify, with their hashes.
 CORE_STOCK = {

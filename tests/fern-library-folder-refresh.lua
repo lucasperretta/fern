@@ -33,6 +33,7 @@ local Screen = {
 }
 G_reader_settings = { -- luacheck: ignore
     isTrue = function() return false end, isFalse = function() return false end,
+    nilOrTrue = function() return true end,
     readSetting = function(_, _k, default) return default end,
 }
 mods.device = { screen = Screen, input = {}, hasKeys = function() return false end, _UIManagerReady = noop }

@@ -22,9 +22,9 @@ local battery_loaded, Battery = pcall(dofile, directory .. "KoboBatteryIcon.lua"
 if not battery_loaded or type(Battery) ~= "table" or type(Battery.new) ~= "function" then Battery = nil end
 local Screen = Device.screen
 local StatusBar = InputContainer:extend{}
-local wifi_icons = { connected = "wifi", joining = "wifi-pending", idle = "wifi-idle", off = "wifi-off" }
-local bluetooth_icons = { ready = "bluetooth-ready", routing = "bluetooth-pending",
-    linked = "bluetooth-pending", idle = "bluetooth", off = "bluetooth-off", unavailable = "bluetooth-off" }
+local wifi_icons = { connected = "wifi", joining = "wifi-idle", idle = "wifi-idle", off = "wifi-off" }
+local bluetooth_icons = { ready = "bluetooth", linked = "bluetooth", connected = "bluetooth",
+    routing = "bluetooth-idle", idle = "bluetooth-idle", off = "bluetooth-off", unavailable = "bluetooth-off" }
 local BACK, BATTERY, WIFI, BLUETOOTH, CLOCK, SCREEN, ROTATION, SEARCH, SIGN = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local icon_bounds = {}
 
@@ -166,9 +166,15 @@ function StatusBar.height()
     return StatusBar.pixels(39)
 end
 
--- The bar's bottom divider, one design unit tall like the footer's
--- (kobo-bottom-panel.lua): the palette's line under colored bars, else gray.
--- The Home search overlay paints it too, so opening Search keeps the line.
+local function referencePixels(n)
+    return StatusBar.pixels(n * 420 / 1264)
+end
+
+function StatusBar.iconSize()
+    return referencePixels(59)
+end
+
+-- The folder panel has its own divider.
 function StatusBar.paintDivider(bb, x, y, width, height)
     local line = math.max(1, StatusBar.pixels(1))
     if not Theme.paintBarLine(bb, x, y + height - line, width, line) then
@@ -193,26 +199,7 @@ local function toggleRotation()
     G_reader_settings:flush()
 end
 
--- Icon viewboxes and font advances include different amounts of blank space.
--- Measure once from the same renderer used to paint the bar.
-local function inkBounds(widget)
-    local size = widget:getSize()
-    if size.w == 0 then return { left = 0, right = 0 } end
-    local bb = Blitbuffer.new(size.w, size.h)
-    bb:fill(Blitbuffer.COLOR_WHITE)
-    widget:paintTo(bb, 0, 0)
-    local left, right = size.w, 0
-    for y = 0, size.h - 1 do
-        for x = 0, size.w - 1 do
-            if (x < left or x >= right) and bb:getPixel(x, y).a < 160 then
-                left, right = math.min(left, x), math.max(right, x + 1)
-            end
-        end
-    end
-    bb:free()
-    if left >= right then return { left = 0, right = size.w } end
-    return { left = left, right = right }
-end
+local inkBounds = Press.inkBounds
 
 local function setIcon(slot, name)
     if slot.icon_name == name then return false end
@@ -223,30 +210,6 @@ local function setIcon(slot, name)
     local key = name .. ":" .. size
     if not icon_bounds[key] then icon_bounds[key] = inkBounds(slot.icon) end
     slot.icon_ink = icon_bounds[key]
-    return true
-end
-
--- Every Wi-Fi mark takes the width of the widest one, centered in it, so a
--- state change redraws only the Wi-Fi slot and never moves the Bluetooth mark.
-local function wifiWidth(size)
-    local key = "wifi-slot:" .. size
-    if not icon_bounds[key] then
-        local probe, widest = { icon_size = size }, 0
-        for _, name in pairs(wifi_icons) do
-            setIcon(probe, name)
-            widest = math.max(widest, probe.icon_ink.right - probe.icon_ink.left)
-        end
-        probe.icon:free()
-        icon_bounds[key] = widest
-    end
-    return icon_bounds[key]
-end
-
-local function setWifiIcon(slot, name)
-    if not setIcon(slot, name) then return false end
-    local ink, width = slot.icon_ink, wifiWidth(slot.icon_size)
-    local left = ink.left - math.floor((width - (ink.right - ink.left)) / 2)
-    slot.icon_ink = { left = left, right = left + width }
     return true
 end
 
@@ -270,52 +233,116 @@ local function setLabel(slot, text, max_width, size)
     return true
 end
 
+local function setClock(slot, time, show_period)
+    if slot.time == time and slot.show_period == show_period then return false end
+    if slot.label then slot.label:free() end
+    if slot.period then slot.period:free() end
+    local digits, period
+    if show_period then digits, period = time:match("^(%d%d?:%d%d)(%D.*)$") end
+    local limit = referencePixels(show_period and 216 or 168)
+    local scale = Screen:scaleBySize(1000) / 1000
+    local size = referencePixels(51)
+    local label, suffix
+    repeat
+        if size == 8 then digits, period = nil, nil end
+        label = TextWidget:new{
+            text = digits or time, padding = 0, bold = true,
+            face = Font:getFace("noto/NotoSerif-Bold.ttf", (size - 0.5) / scale),
+            max_width = size == 8 and limit or nil,
+        }
+        if period then
+            local suffix_size = math.floor(size * 0.68 + 0.5)
+            suffix = TextWidget:new{
+                text = period, padding = 0,
+                face = Font:getFace("cfont", (suffix_size - 0.5) / scale),
+            }
+        end
+        if label:getSize().w + (suffix and suffix:getSize().w or 0) <= limit or size <= 8 then break end
+        label:free()
+        if suffix then
+            suffix:free()
+            suffix = nil
+        end
+        size = size - 1
+    until false
+    local ink = inkBounds(label)
+    -- Keep the approved alignment. The actual refresh also includes the
+    -- faint antialiased edges and ink extending past the font's advance.
+    local refresh_ink = inkBounds(label, 255, math.ceil(label:getSize().h / 2))
+    if suffix then
+        local offset_x = label:getSize().w
+        local offset_y = label:getBaseline() - suffix:getBaseline()
+        local suffix_ink = inkBounds(suffix)
+        ink.right = offset_x + suffix_ink.right
+        ink.top = math.min(ink.top, offset_y + suffix_ink.top)
+        ink.bottom = math.max(ink.bottom, offset_y + suffix_ink.bottom)
+        local suffix_refresh = inkBounds(suffix, 255, math.ceil(suffix:getSize().h / 2))
+        refresh_ink.left = math.min(refresh_ink.left, offset_x + suffix_refresh.left)
+        refresh_ink.right = math.max(refresh_ink.right, offset_x + suffix_refresh.right)
+        refresh_ink.top = math.min(refresh_ink.top, offset_y + suffix_refresh.top)
+        refresh_ink.bottom = math.max(refresh_ink.bottom, offset_y + suffix_refresh.bottom)
+        slot.period_x, slot.period_y = offset_x, offset_y
+    end
+    slot.label, slot.period, slot.label_ink = label, suffix, ink
+    slot.refresh_ink = refresh_ink
+    slot.time, slot.show_period = time, show_period
+    return true
+end
+
+local function union(a, b)
+    if not a then return b end
+    local x, y = math.min(a.x, b.x), math.min(a.y, b.y)
+    return { x = x, y = y, w = math.max(a.x + a.w, b.x + b.w) - x,
+        h = math.max(a.y + a.h, b.y + b.h) - y }
+end
+
 function StatusBar:layout(changed)
     local slots = self.slots
-    local inset, gap = self.pixels(11), self.pixels(14)
-    local function place(slot, left)
-        local icon, label = slot.icon_ink, slot.label_ink
-        slot.icon_x = icon and left - icon.left
-        local after_icon = icon and left + icon.right - icon.left or left
-        slot.label_x = label and after_icon - label.left
-        return label and after_icon + label.right - label.left or after_icon
+    -- Measure the approved centers from the nearer edge. Landscape gains space
+    -- beside the clock. A change of radio state never moves a neighbor.
+    local px = self.pixels
+    local reference = referencePixels
+    local centers = {
+        reference(68), reference(self.reader and 231 or 110), reference(self.reader and 365 or 266),
+        reference(self.reader and 456 or 378), math.floor(self.width / 2),
+        self.width - reference(378), self.width - reference(244), self.width - reference(110),
+    }
+    local function center(slot, x)
+        local ink = slot.icon_ink or slot.label_ink
+        local start = math.floor(x - (ink.left + ink.right) / 2)
+        if slot.icon then slot.icon_x = start else slot.label_x = start end
     end
-    local left, right = {}, {}
-    local edge = inset
-    for i = self.first_slot, BLUETOOTH do
-        left[i], right[i] = edge, place(slots[i], edge)
-        edge = right[i] + gap
-    end
-    edge = self.width - inset
-    for i = SEARCH, SCREEN, -1 do
-        local icon = slots[i].icon_ink
-        left[i], right[i] = edge - (icon.right - icon.left), edge
-        place(slots[i], left[i])
-        edge = left[i] - gap
-    end
-    local clock = slots[CLOCK].label_ink
-    place(slots[CLOCK], math.floor((self.width - (clock.right - clock.left)) / 2))
-    -- The sign starts a gap right of the clock's touch area and never reaches
-    -- the Screen mark's: it takes only the blank space between them.
+    for i = self.first_slot, SEARCH do center(slots[i], centers[i]) end
     local sign = slots[SIGN]
-    local clock_end = math.floor((self.width - self.clock_width) / 2) + self.clock_width
-    local sign_from, sign_to = clock_end + math.floor(gap / 2), left[SCREEN] - gap
+    -- Keep the clock's usual touch target and leave the sign any room the time doesn't use.
+    local clock = slots[CLOCK]
+    local clock_ink = clock.label_ink
+    clock.label_y = math.floor((self.dimen.h - clock_ink.top - clock_ink.bottom) / 2)
+    local previous_ink, refresh_ink = clock.ink_region, clock.refresh_ink
+    clock.ink_region = { x = clock.label_x + refresh_ink.left, y = clock.label_y + refresh_ink.top,
+        w = refresh_ink.right - refresh_ink.left, h = refresh_ink.bottom - refresh_ink.top }
+    local clock_redraw = changed and changed[CLOCK] and union(previous_ink, clock.ink_region)
+    local clock_width = math.max(px(56), clock_ink.right - clock_ink.left + px(1))
+    local clock_left = math.floor((self.width - clock_width) / 2)
+    local clock_end = clock_left + clock_width
+    local screen_start = centers[SCREEN] - px(11)
+    local sign_from, sign_to = clock_end + px(0.5), screen_start - px(0.5)
     self.sign_room = math.max(0, sign_to - sign_from)
     -- A sign made before the first layout (or before a rotation) is sized
     -- again for the room it really has.
     if sign.key and sign.built_room ~= self.sign_room then
         sign.key = nil
-        self:updateSign({})
+        self:updateSign(changed or {})
     end
     sign.icon_x, sign.label_x = nil, nil
-    if sign.icon or sign.label then
-        local x = sign_from
-        if sign.icon then
-            sign.icon_x = x - sign.icon_ink.left
-            x = x + sign.icon_ink.right - sign.icon_ink.left + self.pixels(4)
-        end
-        if sign.label and x + sign.label_ink.right - sign.label_ink.left <= sign_to then
-            sign.label_x = x - sign.label_ink.left
+    if sign.stacked and sign.icon and sign.label then
+        local middle = math.floor((sign_from + sign_to) / 2)
+        sign.icon_x = middle - math.floor(sign.icon_size / 2)
+        sign.label_x = middle - math.floor((sign.label_ink.left + sign.label_ink.right) / 2)
+    else
+        if sign.icon then sign.icon_x = sign_from end
+        if sign.label then
+            sign.label_x = sign_from + (sign.icon and sign.icon_size + px(4) or 0) - sign.label_ink.left
         end
     end
 
@@ -331,50 +358,54 @@ function StatusBar:layout(changed)
         local slot = slots[i]
         local previous = slot.region
         local moved = previous.x ~= from or previous.w ~= to - from
-        local canceled = moved and Press.isDown(self, slot)
-        if canceled then Press.cancel(self) end
         local redraw = changed and (changed[i] or moved)
-        if redraw or canceled then
-            local x = redraw and math.min(previous.x, from) or previous.x
-            local ending = previous.x + previous.w
-            if redraw then ending = math.max(ending, to) end
-            spans[#spans + 1] = { x, ending }
+        if (moved or redraw) and Press.isDown(self, slot) then
+            local press_region = Press.cancel(self)
+            spans[#spans + 1] = { x = press_region.x - self.dimen.x, y = press_region.y - self.dimen.y,
+                w = press_region.w, h = press_region.h }
+        end
+        if i ~= CLOCK and redraw and (previous.w > 0 or to > from) then
+            local x = math.min(previous.x, from)
+            local rect = { x = x, y = 0, w = math.max(previous.x + previous.w, to) - x, h = previous.h }
+            if i == SIGN and clock_redraw then
+                rect, clock_redraw = union(clock_redraw, rect), nil
+            end
+            spans[#spans + 1] = rect
         end
         previous.x, previous.w = from, to - from
     end
-    local touch_padding, min_touch = math.floor(gap / 2), self.pixels(24)
-    edge = 0
+    local edge = 0
     for i = self.first_slot, BLUETOOTH do
-        local ending = math.max(right[i] + touch_padding, edge + min_touch)
-        if i < BLUETOOTH then ending = math.min(ending, left[i + 1] - 2) end
+        local ending = i == BLUETOOTH and centers[i] + px(18) or midpoint(centers[i], centers[i + 1])
+        -- The battery indicator is twice as wide as the neighboring icons.
+        if i == BACK then ending = ending - px(5) end
+        if i == BATTERY then ending = ending + px(5) end
         region(i, edge, ending)
         edge = ending
     end
-    local clock_left = math.floor((self.width - self.clock_width) / 2)
-    region(CLOCK, clock_left, clock_left + self.clock_width)
-    -- An empty sign has no touch area, so taps there stay blank, as before.
-    local shown_sign = sign.icon or sign.label
-    region(SIGN, clock_end, shown_sign and left[SCREEN] - touch_padding or clock_end)
-    edge = left[SCREEN] - touch_padding
+    region(CLOCK, clock_left, clock_end)
+    -- An empty sign has no touch area.
+    region(SIGN, clock_end, (sign.icon or sign.label) and screen_start or clock_end)
+    if clock_redraw then spans[#spans + 1] = clock_redraw end
+    edge = screen_start
     for i = SCREEN, SEARCH do
-        local ending = i == SEARCH and self.width or midpoint(right[i], left[i + 1])
+        local ending = i == SEARCH and self.width or midpoint(centers[i], centers[i + 1])
         region(i, edge, ending)
         edge = ending
     end
-    table.sort(spans, function(a, b) return a[1] < b[1] end)
+    table.sort(spans, function(a, b) return a.x < b.x end)
     local merged = {}
     for _, span in ipairs(spans) do
         local last = merged[#merged]
-        if last and span[1] <= last[2] + 1 then
-            last[2] = math.max(last[2], span[2])
+        if last and span.x <= last.x + last.w + 1 then
+            merged[#merged] = union(last, span)
         else
-            merged[#merged + 1] = { span[1], span[2] }
+            merged[#merged + 1] = span
         end
     end
     for _, span in ipairs(merged) do
         UIManager:setDirty(self.show_parent, "ui", Geom:new{
-            x = self.dimen.x + span[1], y = self.dimen.y, w = span[2] - span[1],
-            h = slots[CLOCK].region.h,
+            x = self.dimen.x + span.x, y = self.dimen.y + span.y, w = span.w, h = span.h,
         })
     end
 end
@@ -382,13 +413,12 @@ end
 function StatusBar:init()
     self.dimen = Geom:new{w = self.width, h = self.height()}
     self.power = Device:getPowerDevice()
-    self.clock_width = math.min(self.pixels(62), self.width - 2 * self.pixels(188))
     self.first_slot = self.reader and BACK or BATTERY
     self.slots = {}
     for i = BACK, SIGN do
         self.slots[i] = {
             region = Geom:new{x = 0, y = 0, w = 0, h = self.dimen.h - 1},
-            icon_size = i ~= CLOCK and self.pixels((i == BATTERY or i == SIGN) and 18 or 21) or nil,
+            icon_size = (i == BATTERY or i == SIGN) and self.pixels(18) or self.iconSize(),
         }
     end
     -- The battery is painted at its slot size with the percentage inside
@@ -418,6 +448,16 @@ function StatusBar:init()
         function() self.host:handleEvent(Event:new("ShowBatteryStatistics")) end,
         function() open("wifi") end, function() open("bluetooth") end,
         function()
+            if not self:isShown() or self.clock_popup then return end
+            -- The calendar is optional. Keep the date sign on partial installs.
+            local ok, popup = pcall(function()
+                local Clock = dofile(directory .. "KoboClockPopup.lua")
+                return Clock.open(self.dimen.y + self.dimen.h, function() self.clock_popup = nil end)
+            end)
+            if ok and popup then
+                self.clock_popup = popup
+                return
+            end
             self.date_sign = { text = datetime.secondsToDate(nil, false) }
             self:signChanged()
         end,
@@ -445,8 +485,7 @@ function StatusBar:init()
     }
     for i, action in ipairs(actions) do self.slots[i].action = action end
     Sign.bars[self] = true
-    if self.reader then setIcon(self.slots[BACK], "home") end
-    setIcon(self.slots[SEARCH], "search")
+    setIcon(self.slots[SEARCH], "fern-search")
     self.poll = function()
         self.scheduled = false
         if self:isShown() then
@@ -459,11 +498,11 @@ function StatusBar:init()
     Press.attach(self, self.show_parent, function(bar, pos)
         local slot = pos and bar:isShown() and bar:slotAt(pos)
         if slot and (slot ~= bar.slots[ROTATION] or Device:hasGSensor()) then
-            local region = slot.region:copy()
-            region.x, region.y = bar.dimen.x + region.x, bar.dimen.y
+            local region = bar:pressChip(slot, slot.region.h)
+            region.x, region.y = bar.dimen.x + region.x, bar.dimen.y + region.y
             return slot, region
         end
-    end)
+    end, false, true)
     -- The Kobo can report the old charging state for a few seconds after a
     -- plug or unplug event: read the battery again shortly after.
     self.charge_recheck = function()
@@ -528,7 +567,7 @@ function StatusBar:schedule()
 end
 
 function StatusBar:cancelUpdates()
-    Press.cancel(self)
+    Press.cancel(self, true)
     UIManager:unschedule(self.poll)
     UIManager:unschedule(self.radio_update)
     UIManager:unschedule(self.charge_recheck)
@@ -537,6 +576,7 @@ function StatusBar:cancelUpdates()
 end
 
 function StatusBar:stop()
+    if self.clock_popup then self.clock_popup:handOff() end
     Sign.bars[self] = nil
     self.active, self.suspended = false, false
     self:cancelUpdates()
@@ -550,7 +590,7 @@ function StatusBar:updateRadios(changed)
     self.bluetooth_request = self.bluetooth and self.bluetooth._restore_request
     local states = self.popups.status(self.host) or {}
     local wifi = Network.pending_connectivity_check and "joining" or states.wifi
-    changed[WIFI] = setWifiIcon(self.slots[WIFI], wifi_icons[wifi] or "wifi-off")
+    changed[WIFI] = setIcon(self.slots[WIFI], wifi_icons[wifi] or "wifi-off")
     changed[BLUETOOTH] = setIcon(self.slots[BLUETOOTH], bluetooth_icons[states.bluetooth] or "bluetooth-off")
 end
 
@@ -592,8 +632,15 @@ function StatusBar:updateSign(changed, ticking)
             slot.icon_ink = icon_bounds[bounds_key]
         end
         slot.built_room = self.sign_room
-        local room = (self.sign_room or self.pixels(60)) - (slot.icon and slot.icon_size + self.pixels(4) or 0)
-        if room > 0 then setLabel(slot, sign.text, room, self:signFontSize(room)) end
+        -- Keep the glyph and the word legible in the narrower portrait gap.
+        local room = self.sign_room or self.pixels(60)
+        local beside = room - slot.icon_size - self.pixels(4)
+        slot.stacked = slot.icon and beside < self.pixels(40)
+        if slot.icon and not slot.stacked then room = beside end
+        if room > 0 then
+            local size = self:signFontSize(room)
+            setLabel(slot, sign.text, room, slot.stacked and math.min(size, 11) or size)
+        end
     end
     changed[SIGN] = true
     return true
@@ -645,10 +692,12 @@ function StatusBar:refresh(dirty, ticking)
     else
         changed[BATTERY] = setLabel(slots[BATTERY], self.power:getCapacity() .. "%", self.pixels(62))
     end
-    -- The clock reads one step larger than the battery percentage.
-    changed[CLOCK] = setLabel(slots[CLOCK],
-        datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock")), self.clock_width, 18)
-    changed[SCREEN] = setIcon(slots[SCREEN], Screen.night_mode and "moon" or "light_mode")
+    local now = os.time()
+    local show_period = G_reader_settings:isTrue("twelve_hour_clock")
+    local time = datetime.secondsToHour(now, show_period)
+    changed[CLOCK] = setClock(slots[CLOCK], time, show_period)
+    if self.clock_popup then self.clock_popup:updateClock(now, time) end
+    changed[SCREEN] = setIcon(slots[SCREEN], Screen.night_mode and "moon" or "fern-screen")
     changed[ROTATION] = setIcon(slots[ROTATION], rotationLocked() and "lock" or "lock-open")
     if changed[BATTERY] or changed[WIFI] or changed[BLUETOOTH] or changed[CLOCK]
             or changed[SCREEN] or changed[ROTATION] or changed[SIGN] then
@@ -657,7 +706,11 @@ function StatusBar:refresh(dirty, ticking)
 end
 
 function StatusBar:paintTo(bb, x, y)
+    if self.dimen.x ~= x or self.dimen.y ~= y then Press.cancel(self, true) end
     self.dimen.x, self.dimen.y = x, y
+    local panel = self.host and self.host._kobo_panel
+    local attached = panel and panel.visible and (not self.reader or panel.show_parent == self.show_parent)
+    local back_changed = self.reader and setIcon(self.slots[BACK], attached and "fern-return" or "home")
     -- Draw current state on the first paint after mounting. Passive changes
     -- after that are refreshed through the matching event or minute tick.
     if not self.active then
@@ -671,15 +724,16 @@ function StatusBar:paintTo(bb, x, y)
         observe(self.network_picker, {"onCloseWidget"}, self)
         self:syncBluetooth()
         self:refresh(false)
+        back_changed = false
     elseif not self.suspended and self:syncBluetooth() then
         -- This paint may serve only part of the bar (a press, the battery):
         -- queue the refresh of every mark that changed or moved.
         self:refreshRadios(true)
     end
-    local screen_changed = setIcon(self.slots[SCREEN], Screen.night_mode and "moon" or "light_mode")
+    local screen_changed = setIcon(self.slots[SCREEN], Screen.night_mode and "moon" or "fern-screen")
     local rotation_changed = setIcon(self.slots[ROTATION], rotationLocked() and "lock" or "lock-open")
-    if screen_changed or rotation_changed then
-        self:layout({ [SCREEN] = screen_changed, [ROTATION] = rotation_changed })
+    if back_changed or screen_changed or rotation_changed then
+        self:layout({ [BACK] = back_changed, [SCREEN] = screen_changed, [ROTATION] = rotation_changed })
     end
     -- A changed battery setting shows on this paint, without a power read. The
     -- paint may serve a smaller region, so queue the battery's own refresh.
@@ -694,24 +748,33 @@ function StatusBar:paintTo(bb, x, y)
             and self.slots[SIGN].key and self:isShown() then
         Sign.current.seen_at = os.time()
     end
-    -- The bar takes the palette tint, in the reader and at Home, when Theme &
-    -- colors asks for colored bars. Otherwise it stays white.
-    -- The footer's divider (kobo-bottom-panel.lua): one design unit tall on
-    -- both paths, so the top and bottom bars share one line.
-    if not Theme.paintBar(bb, x, y, self.width, self.dimen.h) then
-        bb:paintRect(x, y, self.width, self.dimen.h, Blitbuffer.COLOR_WHITE)
+    if attached then
+        local theme = Theme.resolved()
+        local rgb = Screen.isColorEnabled and Screen:isColorEnabled()
+        local paint = rgb and bb.paintRectRGB32 or bb.paintRect
+        local line = panel.rail_line_w
+        local divider = Theme.color(theme.rail_line, rgb)
+        paint(bb, x, y, self.width, self.dimen.h, Theme.color(theme.rail, rgb))
+        paint(bb, x, y + self.dimen.h - line, self.width, line, divider)
+        if self.reader then
+            paint(bb, x + panel.rail_w - line, y, line, self.dimen.h, divider)
+        end
+    else
+        -- Partial refreshes must also restore the Home background below the ink.
+        local background = not self.reader and package.loaded.kobo_home_background
+        if not (background and background.paintStrip and background.paintStrip(bb, x, y, self.width, self.dimen.h, false))
+                and not Theme.paintBar(bb, x, y, self.width, self.dimen.h) then
+            bb:paintRect(x, y, self.width, self.dimen.h, Blitbuffer.COLOR_WHITE)
+        end
     end
-    StatusBar.paintDivider(bb, x, y, self.width, self.dimen.h)
-    -- The press stops above the divider, so the line never tints. The tap
-    -- area is the whole slot, as before.
-    local line = math.max(1, StatusBar.pixels(1))
-    for _, slot in ipairs(self.slots) do
+    for i, slot in ipairs(self.slots) do
         local region = slot.region
         local icon = slot.icon
         local label = slot.label
         local label_size = label and label:getSize()
+        local stacked = slot.stacked and icon and label
         if icon and slot.icon_x then
-            local iy = y + math.floor((region.h - slot.icon_size) / 2)
+            local iy = y + math.floor((self.dimen.h - slot.icon_size - (stacked and label_size.h or 0)) / 2)
             icon:paintTo(bb, x + slot.icon_x, iy)
             local badge = slot.badge
             if badge then
@@ -720,8 +783,7 @@ function StatusBar:paintTo(bb, x, y)
                 local b = slot.badge_size
                 local bx, by = x + slot.icon_x + slot.icon_size - b, iy + slot.icon_size - b
                 local pad = math.max(1, math.floor(b / 8))
-                -- The knock-out takes the bar's own fill (white or the palette
-                -- tint), read beside the glyph.
+                -- Sample the background beside the glyph.
                 -- getPixel already returns the day value on an inverted
                 -- buffer, and paintRoundedRect inverts it back on paint.
                 local fill = bb:getPixel(x + region.x + 1, y + 1)
@@ -730,20 +792,27 @@ function StatusBar:paintTo(bb, x, y)
             end
         end
         if label and slot.label_x then
-            label:paintTo(bb, x + slot.label_x, y + math.floor((region.h - label_size.h) / 2))
+            local ly = y + math.floor((region.h - label_size.h + (stacked and slot.icon_size or 0)) / 2)
+            if i == CLOCK then
+                ly = y + slot.label_y
+                if slot.period then slot.period:paintTo(bb, x + slot.label_x + slot.period_x, ly + slot.period_y) end
+            end
+            label:paintTo(bb, x + slot.label_x, ly)
         end
-        if Press.isDown(self, slot) then
-            local c = self:pressChip(slot, math.max(1, region.h - line))
-            Press.paintRounded(bb, x + c.x, y + c.y, c.w, c.h, self.pixels(5))
+        local chip = Press.region(self, slot)
+        if chip then
+            Press.paintRounded(bb, chip.x, chip.y, chip.w, chip.h, self.pixels(5))
         end
     end
 end
 
--- The press is the panel's rounded button chip around the mark (its glyph
--- and word, 5 units wider on each side, 30 tall), not the whole touch area;
--- it stays inside the slot. The tap area and the refreshed region are the
--- whole slot, as before.
+-- Icons have the same padding as the Home footer. Their rounded background
+-- follows visible ink and can extend past the touch target.
 function StatusBar:pressChip(slot, height)
+    if slot.icon and not slot.label and slot ~= self.slots[BATTERY] and slot ~= self.slots[SIGN] then
+        local y = math.floor((self.dimen.h - slot.icon_size) / 2)
+        return Geom:new(Press.iconRegion(slot.icon_ink, slot.icon_x, y, 0, height, self.pixels))
+    end
     local region = slot.region
     local l, r
     if slot.icon and slot.icon_x then l, r = slot.icon_x + slot.icon_ink.left, slot.icon_x + slot.icon_ink.right end
@@ -801,6 +870,7 @@ end
 
 StatusBar.onNetworkConnected = StatusBar.onNetworkConnecting
 StatusBar.onNetworkDisconnected = StatusBar.onNetworkConnecting
+StatusBar.onFernBluetoothPowerChanged = StatusBar.onNetworkConnecting
 
 function StatusBar:onSuspend()
     if self.active then
@@ -828,6 +898,7 @@ function StatusBar:free()
     for _, slot in ipairs(self.slots) do
         if slot.icon then slot.icon:free() end
         if slot.label then slot.label:free() end
+        if slot.period then slot.period:free() end
     end
 end
 

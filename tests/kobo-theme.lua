@@ -901,7 +901,7 @@ do
         palette = function() return {} end,
     }, { __index = function() return function() end end })
     local Menu = dofile(patches .. "kobo-theme-menu.lua")({ kit = kit, Row = Base:extend{} })
-    local row = Menu.row()
+    local row = Menu.row(function() error("Theme & colors opened a native setting twice") end)
     local function find(list, text)
         for _, item in ipairs(list) do
             if item.text == text then return item end
@@ -912,6 +912,12 @@ do
     local apply = find(main, "Where colors apply").sub_item_table_func()
     local extras = find(main, "More color").sub_item_table_func()
     local night = find(main, "Grayscale & night").sub_item_table_func()
+    for _, item in ipairs(main) do
+        check(item.text ~= "Accent color", "Where colors apply is the sole accent editor")
+    end
+    for _, item in ipairs(night) do
+        check(item.text ~= "Color rendering", "Screen is the sole color rendering editor")
+    end
     local soft = find(find(main, "Number contrast").sub_item_table_func(), "Soft fill")
     local split = find(find(main, "Number contrast").sub_item_table_func(), "Split color")
     local intensity = find(main, "Intensity")

@@ -4,8 +4,8 @@ The maintainer accepted the final look, and the panel shipped in Fern 0.1. This 
 
 ## 🗺️ Start here
 
-- Open [the interactive gallery](gallery.html) locally to try Home, an EPUB, a PDF, selection, cancel, Retry, and the Choose headphones dialog. Use [the full visual atlas](complete-preview.html) to browse, search or enlarge any of the 468 design sheets, including subscreens.
-- [The full plan](FULL-PLAN.md) lists 447 nonempty destinations, conditional actions and native value editors. The counts differ because the atlas also shows worked examples and different states. [Context actions](actions-map.md) and [audio dialogs](audio-dialogs.md) specify the callbacks and state transitions behind those screens.
+- Open [the interactive gallery](gallery.html) locally to try Home, an EPUB, a PDF, selection, cancel, Retry, and the Choose a device dialog. Use [the full visual atlas](complete-preview.html) to browse, search or enlarge any of the 468 design sheets, including subscreens.
+- [The full plan](FULL-PLAN.md) lists 446 nonempty destinations, conditional actions and native value editors. The counts differ because the atlas also shows worked examples and different states. [Context actions](actions-map.md) and [audio dialogs](audio-dialogs.md) specify the callbacks and state transitions behind those screens.
 - The lookup data is checked in. [Panel inventory](inventory.json) maps menu IDs to their source and destination. [Nested settings](nested.json), [additional native controls](supplement.json) and [format choices](format-choices.json) cover submenus and the 24 EPUB and 34 fixed-layout controls. [Context actions](actions.json) and [headphone states](headphones.json) complement that map. Generated names, counts, books and headphones in the preview are examples. Use live KOReader objects in the implementation.
 
 ## 🎨 Decisions to preserve
@@ -19,7 +19,8 @@ The maintainer accepted the final look, and the panel shipped in Fern 0.1. This 
 - The text-selection menu opens next to the selected text, like stock KOReader, not at the mockups' fixed spot near the bottom (maintainer decision, 2026-12-09).
 - Respect the existing cover repaint, regional press feedback, rounded corners, and idle-reading refresh rules. Opening a review example is never grounds to change or write a real bookmark, download, network setting or headset state.
 
-- The panel header carries a Fern pill that opens [About Fern](about.md), and About Fern is the last row of Settings at Home (twelve rows on one page) and of More › Settings in a book (maintainer decision, 2026-12-12).
+- The panel header carries a Fern pill that opens [About Fern](about.md), and About Fern is the last row of Settings at Home (twelve rows on one page) (maintainer decision, 2026-12-12).
+- In a book, Settings is its own rail tab just above More (Book, Text, Audio, Settings, More), as at Home. Both Settings tabs use the gear icon (maintainer decision, 2026-12-13). The design gallery and atlas still show the earlier rail.
 
 The [minified player addition](#-return-to-narration-acceptance) extends this design. The minified player's pill layout and the volume indicator are specified in [corner-player.md](corner-player.md). Reuse the existing return-to-narration action and test disappearance on both manual and automatic page convergence.
 

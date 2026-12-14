@@ -153,6 +153,9 @@ assert(look("inside", "split", 72).key == look("inside", "split", 72.3).key, "th
 -- ── Fill width ──────────────────────────────────────────────────────────
 local H = 60
 local g = Battery.geometry(H)
+local reference = Battery.geometry(54)
+assert(reference.w == 118 and reference.body_w == 109 and reference.stroke == 5 and reference.inset == 9)
+assert(reference.fill_w == 91 and reference.fill_h == 36 and reference.nub_h == 18)
 assert(g.h == H and g.w > g.body_w and g.body_w > 1.9 * H, "a wide body with a terminal nub")
 assert(Battery.fillWidth(g, 0) == 0, "0% has no fill")
 assert(Battery.fillWidth(g, 0.01) == g.fill_min and g.fill_min >= 2, "any level above 0 shows a sliver")
@@ -748,15 +751,15 @@ for _, reader in ipairs({ false, true }) do
     for fn in pairs(scheduled) do scheduled[fn] = nil end
     level = 72
 end
--- Digits are regular weight in the Status Bar's own family, like the clock.
+-- Both sets of digits use the bundled bold serif.
 local digits = 0
 for _, widget in ipairs(text_widgets) do
-    assert(widget.face.name == "cfont", "one font family in the bar")
+    assert(widget.face.name == "noto/NotoSerif-Bold.ttf")
     if #widget.text == 1 then
         assert(not widget.bold and widget.padding == 0)
         digits = digits + 1
     else
-        assert(widget.text == "19:42" and not widget.bold)
+        assert(widget.text == "19:42" and widget.bold)
     end
 end
 assert(digits > 0)

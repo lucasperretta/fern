@@ -74,7 +74,6 @@ local BOLT_STROKE = 0.3 -- half of the 0.6 stroke that rounds the bolt
 local TEXT_CENTER, TEXT_CENTER_LEAD = 18, 21.6
 local TEXT_LEFT, TEXT_LEFT_LEAD, TEXT_RIGHT = 4.2, 11.6, 31.8
 local FONT_SHORT, FONT_LONG = 10.4, 9.4 -- one or two characters, three characters
-local TRACKING = -0.3
 local HALO = 1.2 -- half of the 2.4 outline stroke
 local CLOSE = 0.9 -- Outlined number: pockets of fill narrower than twice this become paper
 
@@ -172,10 +171,10 @@ end
 local function geometry(height)
     local k = height / GRID_H
     local g = { h = height, k = k }
-    g.stroke = max(2, round(1.3 * k)) -- the line weight of the other Status Bar icons
+    g.stroke = max(2, round(1.63 * k))
     g.body_w = round(35.6 * k)
-    g.radius = 5 * k
-    g.inset = g.stroke + max(1, round(1.5 * k))
+    g.radius = 4.73 * k
+    g.inset = g.stroke + max(1, round(1.3 * k))
     g.fill_w, g.fill_h = g.body_w - 2 * g.inset, height - 2 * g.inset
     g.fill_r = 2 * k
     g.fill_min = max(2, round(1.6 * k))
@@ -183,7 +182,7 @@ local function geometry(height)
     g.nub_w = max(2, round(2.6 * k))
     g.nub_h = round(6 * k)
     if (height - g.nub_h) % 2 == 1 then g.nub_h = g.nub_h + 1 end
-    g.nub_r = 1.2 * k
+    g.nub_r = 0.98 * k
     g.w = g.nub_x + g.nub_w
     g.kx = g.body_w / 35.6
     return g
@@ -227,15 +226,15 @@ local function polygonDistance(points, px, py)
 end
 
 -- ── Text ────────────────────────────────────────────────────────────────
--- Regular sans in the Status Bar's family (cfont), at an exact pixel size.
+-- Use the same bold serif as the clock, at the battery indicator's pixel size.
 local function face(pixel_size)
     local unit = Screen:scaleBySize(1000) / 1000
-    return Font:getFace("cfont", max(1, (pixel_size - 0.5) / unit))
+    return Font:getFace("noto/NotoSerif-Bold.ttf", max(1, (pixel_size - 0.5) / unit))
 end
 
 -- Coverage of `text` in a strip as tall as the font's line. The strip starts
 -- `pad` pixels before the first advance, so overhanging ink is kept.
-local function textMask(text, pixel_size, tracking)
+local function textMask(text, pixel_size)
     local font = face(pixel_size)
     local pad = 4
     local widgets, pen, height = {}, 0, 0
@@ -243,10 +242,10 @@ local function textMask(text, pixel_size, tracking)
         local widget = TextWidget:new{ text = char, face = font, padding = 0 }
         local size = widget:getSize()
         widgets[#widgets + 1] = { widget = widget, x = pen }
-        pen = pen + size.w + tracking
+        pen = pen + size.w
         height = max(height, size.h)
     end
-    local advance = max(1, round(pen - tracking))
+    local advance = max(1, round(pen))
     local w = advance + 2 * pad
     local mask = { w = w, h = height, pad = pad, advance = advance, left = w, right = 0, top = height, bottom = 0 }
     if height > 0 then
@@ -282,7 +281,7 @@ local digit_lines = {}
 local function digitLine(pixel_size)
     local line = digit_lines[pixel_size]
     if not line then
-        local mask = textMask("0", pixel_size, 0)
+        local mask = textMask("0", pixel_size)
         line = { top = mask.top, bottom = mask.bottom }
         digit_lines[pixel_size] = line
     end
@@ -296,9 +295,8 @@ local function placeLabel(g, look)
     local left = ((lead and TEXT_LEFT_LEAD or TEXT_LEFT) - 0.2) * g.kx
     local right = (TEXT_RIGHT - 0.2) * g.kx
     local size = max(6, round((#look.label >= 3 and FONT_LONG or FONT_SHORT) * g.k))
-    local tracking = round(TRACKING * g.k)
     while true do
-        local mask = textMask(look.label, size, tracking)
+        local mask = textMask(look.label, size)
         local line = digitLine(size)
         mask.x = round(center - mask.advance / 2) - mask.pad
         mask.y = round(g.h / 2 - (line.top + line.bottom) / 2)
@@ -492,6 +490,7 @@ local function compose(g, look, fill_tone, rgb)
     -- Where the fill passes under them, split digits and the bolt turn to paper.
     local split_digits = look.digits == "split"
     local split_bolt = look.contrast ~= "soft"
+    local fill_shape_w = split_digits and g.fill_w or fill_w
 
     local label = look.label and placeLabel(g, look)
     local paper = label and fill_w > 0 and look.digits == "outline" and paperAround(g, label, fill_w)
@@ -519,7 +518,8 @@ local function compose(g, look, fill_tone, rgb)
             local px = x + 0.5
             -- Color multiplied by its coverage, and the coverage.
             local r, gr, b, a = 0, 0, 0, 0
-            local filled = fill_w > 0 and roundRect(px, py, g.inset, g.inset, fill_w, g.fill_h, g.fill_r) or 0
+            local filled = px < g.inset + fill_w
+                and roundRect(px, py, g.inset, g.inset, fill_shape_w, g.fill_h, g.fill_r) or 0
             if filled > 0 then
                 a = paper and filled * (1 - paper(x, y)) or filled
                 r, gr, b = fill_tone[1] * a, fill_tone[2] * a, fill_tone[3] * a

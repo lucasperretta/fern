@@ -327,6 +327,36 @@ assert(state.resumes == 0 and state.stops == 0 and playback.state == "paused")
 assert(Media._evdev_active and state.opens == 2, "buttons work after wake while paused")
 resultLine("paused at sleep: route restored, stays paused")
 
+-- 2b. The saved AirPods play on another device at wake (airpodsstate.lua says
+-- "busy"): no Connect, the radio stays on, and read-along ends with the usual
+-- notice, as when the headphones can't be reached (the maintainer's choice).
+-- Play, explicit, takes them later (tests/kobo-airpods-in-use.lua).
+for _, was_paused in ipairs({ false, true }) do
+    setup({ paused = was_paused })
+    local gates = 0
+    bind(bt.cancelReadAlongBluetooth, "airpods_state", {
+        gate = function(request)
+            gates = gates + 1
+            request.airpods = "busy"
+            return "busy"
+        end,
+        cancel = noop, skip = noop,
+    })
+    plugin:onSuspend()
+    kernelSleep()
+    plugin:onResume()
+    advance(30)
+    assert(gates == 1 and #state.commands == 0, "no Connect while the headphones are in use elsewhere")
+    assert(state.powered and state.power_ons == 1, "the radio is back on")
+    assert(state.resumes == 0 and state.stops == 1, "read-along off, nothing resumed")
+    assert(visible ~= nil, "the usual notice")
+    assert(plugin._wake_readalong == nil and plugin._bt_wake_request == nil and bt._restore_request == nil)
+    assert(plugin._media_was_playing == nil, "no resume owed later")
+    assert(hasLog("left alone: headphones in use elsewhere"))
+    resultLine("AirPods in use elsewhere at wake" .. (was_paused and " (paused)" or " (playing)")
+        .. ": no Connect, read-along off")
+end
+
 -- 3. Charging: MTK skips the kernel sleep, the radio and link stay.
 setup({ charging = true })
 plugin:onSuspend()
@@ -422,9 +452,11 @@ resultLine("no native PulseAudio, sleep again at once: back on at the next wake"
 -- power-on meets the hold at the next wake.
 setup({ auto = false, paused = true })
 plugin:onSuspend()
+assert(not plugin:bluetoothTurnedOffByUser(), "sleep is not an explicit Off")
 kernelSleep()
 plugin:onResume()
 plugin:holdReadAlongBluetooth(true, "off")
+assert(plugin:bluetoothTurnedOffByUser(), "Home recognizes an explicit Off")
 advance(0.2)
 plugin:onSuspend()
 advance(20)
@@ -436,6 +468,7 @@ resultLine("off by hand before the wake's power-on: stays off after the next wak
 -- 4c. The saved headset disconnected in Fern: the radio stays up with the
 -- reconnect held. Off for sleep, and back on at wake, still with no Connect.
 setup({ hold = "disconnect", paused = true })
+assert(not plugin:bluetoothTurnedOffByUser(), "Disconnect keeps the normal Home action")
 plugin:onSuspend()
 assert(state.power_offs == 1 and not state.powered, "radio off for sleep")
 kernelSleep()

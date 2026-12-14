@@ -53,8 +53,6 @@ local function build(host, kind)
         kobo_unknown = { text = "Unfamiliar plugin action" },
         kobo_hinted = { text = "Hinted plugin action", sorting_hint = "more_tools" },
     }
-    -- CoverBrowser also registers its display mode in the reader, outside the reader order.
-    if host == "reader" then extra.filemanager_display_mode = { text = "Display mode" } end
     local tree, by_id, calls = env.tree(prefix, skip, extra)
     -- Native conditions and holds that the panel must forward unchanged.
     local held = function() end
@@ -197,16 +195,14 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
     end
     if host == "reader" then
         local dictionaries = 0
-        for _, row in ipairs(case.tabs[4]) do
+        for _, row in ipairs(case.tabs[5]) do
             if env.text(row) == "Dictionaries & translation" then dictionaries = dictionaries + 1 end
         end
         check(dictionaries == 1, label .. ": More lists Dictionaries & translation once")
     end
 
-    if host == "reader" then
-        local mode = reached.filemanager_display_mode and reached.filemanager_display_mode[1].path or ""
-        check(mode == "More › Settings › Library › Display mode", label .. ": reader display mode at " .. mode)
-    end
+    check(not reached.filemanager_display_mode, label .. ": Library must not offer Display mode")
+    check(host ~= "reader" or not Plan.reader.groups["Settings › Library"], label .. ": no empty Library submenu")
     -- 3. Native conditions and holds are forwarded.
     if reached.history then
         local row = reached.history[1].item
@@ -280,9 +276,7 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         check(screens.Library == "Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics"
             or screens.Library == "open_last_document · Recently opened · Collections & favorites · Browse annotations · Reading statistics",
             "home Library: " .. tostring(screens.Library))
-        -- The gallery's ten Settings rows and Theme & colors; native
-        -- Document and Device menus sit inside their rows.
-        check(screens.Settings == "Library · Screen · Theme & colors · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search",
+        check(screens.Settings == "Library · Screen · Connections · Audio · Theme & colors · Controls · Sleep & power · Language, time & units · Advanced",
             "home Settings: " .. screens.Settings)
         check(screens.More:match("^Reading tools · Libraries & services · Maintenance · Plugins · Help · Power options · About Fern$"),
             "home More: " .. screens.More)
@@ -305,18 +299,16 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         end
         -- Gallery: a fixed-layout book's Audio tab has the narration note instead of
         -- the player rows (no audiobook plugin here, so no "Open an audiobook file").
-        check(screens.Audio == (kind == "kopt" and "(note) · Headphones · Narration settings"
-            or "Speed · Sleep timer · Chapters · Headphones · Narration settings"),
+        check(screens.Audio == (kind == "kopt" and "(note) · Devices · Narration settings"
+            or "Speed · Sleep timer · Chapters · Devices · Narration settings"),
             label .. " Audio: " .. screens.Audio)
-        check(screens.More == "Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins · Help · Power options · About Fern · Storyteller",
+        check(screens.More == "Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins · Help · Power options · About Fern · Storyteller",
             label .. " More: " .. screens.More)
-        -- More › Settings: the plan's destinations with Theme & colors after Screen.
-        -- The native Document and Device menus have every child placed, so they
-        -- add no rows of their own (no "Document preferences", one "Device").
-        local settings = case.tabs[4][1]
-        local settings_rows = settings and settings.sub_item_table_func and firstRows(settings.sub_item_table_func()) or ""
-        check(settings_rows == "Connections · Controls · Device · Documents · Language, time & units · Library · Lookup & search · Reading navigation · Screen · Theme & colors · Selection & highlights · Sleep & power · Status bar",
-            label .. " More › Settings: " .. settings_rows)
+        check(case.tabs[4].kobo_key == "settings" and case.tabs[5].kobo_key == "more",
+            label .. ": Settings is the rail tab just above More")
+        local settings_rows = firstRows(case.tabs[4])
+        check(settings_rows == "Screen · Reading · Connections · Theme & colors · Controls · Sleep & power · Language, time & units · Advanced",
+            label .. " Settings: " .. settings_rows)
         if kind == "cre" then
             check(screens.Text == "Font · Size · Line spacing · Margins · More text options", "cre Text: " .. screens.Text)
         else
@@ -329,7 +321,7 @@ for _, spec in ipairs{ { "home" }, { "reader", "cre" }, { "reader", "kopt" } } d
         end
         -- Storyteller opens its native submenu directly.
         local story
-        for _, row in ipairs(case.tabs[4]) do if env.text(row) == "Storyteller" then story = row end end
+        for _, row in ipairs(case.tabs[5]) do if env.text(row) == "Storyteller" then story = row end end
         check(story and env.native(story) and env.native(story).id == "storyteller_sync",
             label .. ": Storyteller row is not the native storyteller_sync item")
     end
@@ -391,7 +383,7 @@ do
     check(cre_options.embedded_fonts and not kopt_options.embedded_fonts, "embedded fonts only in EPUB")
 end
 
--- One settings destination, one glyph: the book panel's More › Settings rows
+-- One settings destination, one glyph: the book panel's Settings rows
 -- use the Home Settings tab's glyphs (the gallery's groupIcons).
 do
     local function glyphs(case, parent)
@@ -406,18 +398,18 @@ do
         return out
     end
     local home = glyphs(build("home"), { "Settings" })
-    local book = glyphs(build("reader", "cre"), { "More", "Settings" })
+    local book = glyphs(build("reader", "cre"), { "Settings" })
     local shared = 0
     for name, glyph in pairs(Kobo.group_glyphs) do
         if book[name] ~= nil then
             shared = shared + 1
-            check(book[name] == glyph, "More › Settings › " .. name .. " uses " .. glyph .. ", got " .. tostring(book[name]))
+            check(book[name] == glyph, "book Settings › " .. name .. " uses " .. glyph .. ", got " .. tostring(book[name]))
             if home[name] ~= nil then
-                check(home[name] == book[name], name .. ": the same glyph in Home Settings and the book's More › Settings")
+                check(home[name] == book[name], name .. ": the same glyph in Home Settings and the book's Settings")
             end
         end
     end
-    check(shared >= 8, "the book's More › Settings shows the shared destinations, got " .. shared)
+    check(shared >= 7, "the book's Settings shows the shared destinations, got " .. shared)
 end
 
 -- M.tab keeps rows after an absent one.

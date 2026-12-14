@@ -142,6 +142,38 @@ local function rounded(c)
     return { clamp(c[1]), clamp(c[2]), clamp(c[3]) }
 end
 
+local hardcover_paper = triple(0xfaf7ed)
+local shelf_warmth = triple(0xfaebd3)
+local shelf_woods = {
+    honey = { 0xd2af82, 0x97673e, 0xf5d5a1, 0x634227, 0x40220e },
+    ash = { 0xd8c8ad, 0xae9675, 0xeadcc2, 0x7d684e, 0x5c4b34 },
+    oak = { 0xc5a67e, 0x957350, 0xe5c69a, 0x634b33, 0x4b3421 },
+    walnut = { 0xae8f73, 0x785c4a, 0xc9ad8f, 0x513e32, 0x37291f },
+}
+
+function Theme.hardcoverPaper(paper)
+    if not paper then return hardcover_paper end
+    return {
+        clamp(paper[1] + hardcover_paper[1] - PAPER[1]),
+        clamp(paper[2] + hardcover_paper[2] - PAPER[2]),
+        clamp(paper[3] + hardcover_paper[3] - PAPER[3]),
+    }
+end
+
+function Theme.shelfWood(id, row)
+    local colors, drift = {}, (row - 1) % 3
+    for i, value in ipairs(shelf_woods[id] or shelf_woods.oak) do
+        local color = triple(value)
+        if drift == 1 then
+            color = rounded(mix(color, shelf_warmth, 0.056))
+        elseif drift == 2 then
+            color = rounded(mix(color, { 0, 0, 0 }, 0.0384))
+        end
+        colors[i] = color
+    end
+    return colors
+end
+
 local function saturate(c, k)
     local m = (c[1] + c[2] + c[3]) / 3
     return { m + (c[1] - m) * k, m + (c[2] - m) * k, m + (c[3] - m) * k }

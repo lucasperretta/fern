@@ -20,6 +20,10 @@
 --   the book-info time, and uncached covers skipped after a decode over
 --   100 ms.
 -- - Saved progress is drawn once and protected until loading ends.
+-- - The still clock (kobo-popup-icons/opening-clock.svg, Lucide "clock" in the
+--   muted token): 36 px, right edge at the content's right edge, centred on
+--   the "Opening" row, 11 px above the title, painted in the card's one
+--   paint; a missing or failing icon leaves the card as it was.
 -- Widgets are stand-ins; geometry, the blitbuffer colors and the theme are real.
 local patches = assert(arg[1], "usage: luajit tests/book-opening-card.lua patches stock")
 local stock = assert(arg[2], "usage: luajit tests/book-opening-card.lua patches stock")
@@ -51,6 +55,7 @@ G_reader_settings = { -- luacheck: ignore
     delSetting = function(_, key) store[key] = nil end,
     isTrue = function(_, key) return store[key] == true end,
     isFalse = function(_, key) return store[key] == false end,
+    nilOrTrue = function(_, key) return store[key] ~= false end,
     has = function(_, key) return store[key] ~= nil end,
 }
 local screen = { w = 1264, h = 1680, night_mode = false, color = true }
@@ -82,7 +87,7 @@ local Base = {}
 Base.__index = Base
 function Base:extend(o) o = o or {}; o.__index = o; return setmetatable(o, self) end
 function Base:new(o) o = setmetatable(o or {}, self); if o.init then o:init() end; return o end
-function Base:getSize() return self.size end
+function Base:getSize() return self.dimen or self.size end
 function Base:paintTo(bb, x, y) self.painted_at = { x = x, y = y } end
 local freed = 0
 function Base:free() freed = freed + 1 end
@@ -124,7 +129,20 @@ function Image:init()
     self.size = { w = math.floor(iw * scale + 0.5), h = math.floor(ih * scale + 0.5) }
 end
 mods["ui/widget/imagewidget"] = Image
-mods["ui/widget/iconwidget"] = { width = 64 }
+local icons, icon_failure = {}, nil
+local Icon = Base:extend{ width = 64 }
+function Icon:init()
+    if icon_failure then error(icon_failure) end
+    icons[#icons + 1] = self
+    self.size = { w = self.width, h = self.height }
+end
+mods["ui/widget/iconwidget"] = Icon
+mods["libs/libkoreader-lfs"] = { attributes = function(path, what)
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    f:close()
+    return what == "mode" and "file" or { mode = "file" }
+end }
 mods["ui/rendertext"] = { sizeUtf8Text = function(_, _, _, face, text) return { x = textWidth(text, face) } end }
 
 local notices = {}
@@ -189,13 +207,18 @@ mods.kobo_popup = {
 local popup_shared = mods.kobo_popup
 
 -- Book info: the panel's cover cache stand-in.
-local function cover(w, h) return { w = w or 600, h = h or 900, free = noop } end
+local function cover(w, h)
+    return { w = w or 600, h = h or 900, free = noop,
+        getWidth = function(self) return self.w end, getHeight = function(self) return self.h end }
+end
 local BOOKS = {
     ["/books/Tidewater Lanterns.epub"] = { title = "Tidewater Lanterns", authors = "Ada Example", has_cover = true,
         cover_bb = cover() },
     ["/books/long.epub"] = { title = "The Life and Opinions of a Made-Up Gentleman, Told at Length",
         authors = "R. Sample\nM. Placeholder", has_cover = true, cover_bb = cover() },
     ["/books/no author.epub"] = { title = "The Glass Orchard", has_cover = true, cover_bb = cover() },
+    ["/books/storyteller.epub"] = { title = "Harbor of Small Bells", authors = "Ada Example", has_cover = true,
+        cover_bb = cover(), _fern_storyteller_cover = true },
     ["/books/no cover.epub"] = { title = "Notes on Small Weather", authors = "M. Placeholder", has_cover = false },
     ["/books/empty title.epub"] = { title = "  ", authors = "J. Fixture", has_cover = false },
 }
@@ -229,6 +252,7 @@ assert(mods.fern_opening_card == Card and Card.build, "the patch registers packa
 local function reset()
     UI.shown, UI.dirty, UI.scheduled, UI.closed, UI.repaints = {}, {}, {}, {}, 0
     notices, images, shadows, logs, targets, opened = {}, {}, {}, {}, {}, {}
+    icons, icon_failure = {}, nil
     screen.w, screen.h, screen.night_mode, screen.color = 1264, 1680, false, true
     store = {}
     Theme.invalidate()
@@ -253,6 +277,7 @@ end
 -- ── Layout ──────────────────────────────────────────────────────────────
 section("layout: cover, one-line title, author", function()
     reset()
+    store.library_hardcover = false
     local card = open("/books/Tidewater Lanterns.epub")
     eq(card.name, "fern_opening_card", "the card takes the stock notice's place")
     eq(#notices, 0, "no stock notice is built")
@@ -284,6 +309,52 @@ section("layout: cover, one-line title, author", function()
     eq(#shadows, 1, "the popup family's shadow")
 end)
 
+section("Hardcover fits inside Opening for wide and narrow covers", function()
+    local path = "/books/Tidewater Lanterns.epub"
+    local book = BOOKS[path]
+    local original = book.cover_bb
+    for _, dimensions in ipairs{ { 600, 900 }, { 900, 600 }, { 400, 900 } } do
+        reset()
+        local source = cover(unpack(dimensions))
+        book.cover_bb = source
+        local card = open(path)
+        local widget = card.parts[1].widget
+        local image = widget[1]
+        eq(card.parts[2].x, 212, "same text column with Hardcover")
+        eq(card.box.h, 286, "same card height with Hardcover")
+        eq(card.dithered, true, "same cover refresh")
+        check(image.image == source and not image.image_disposable, "the cache still owns the cover")
+        check(math.abs(image.width - image.height * source.w / source.h) <= 1,
+            "the face keeps the cover aspect ratio to pixel precision")
+
+        local slot_w, slot_h = 132, 181
+        local bb = BB.new(slot_w + 2, slot_h + 2, BB.TYPE_BBRGB32)
+        local backdrop, artwork = BB.ColorRGB32(0, 255, 0, 255), BB.ColorRGB32(127, 127, 127, 255)
+        bb:paintRectRGB32(0, 0, slot_w + 2, slot_h + 2, backdrop)
+        function image:paintTo(target, x, y)
+            self.painted_at = { x = x, y = y }
+            target:paintRectRGB32(x, y, self.width, self.height, artwork)
+        end
+        widget:paintTo(bb, 1, 1)
+        local x, y = image.painted_at.x, image.painted_at.y
+        local right, bottom = x + image.width - 1, y + image.height - 1
+        check(bb:getPixel(x + math.floor(image.width / 2), y - 1) ~= backdrop, "binding above the face")
+        check(bb:getPixel(right + 1, y + math.floor(image.height / 2)) ~= backdrop, "binding right of the face")
+        check(bb:getPixel(x, y).r < artwork.r, "spine is painted over the face")
+        eq(bb:getPixel(right, bottom), artwork, "lower-right corner stays square")
+        local inside = true
+        for col = 0, slot_w + 1 do
+            inside = inside and bb:getPixel(col, 0) == backdrop and bb:getPixel(col, slot_h + 1) == backdrop
+        end
+        for row = 0, slot_h + 1 do
+            inside = inside and bb:getPixel(0, row) == backdrop and bb:getPixel(slot_w + 1, row) == backdrop
+        end
+        check(inside, "the entire binding fits inside its slot")
+        bb:free()
+    end
+    book.cover_bb = original
+end)
+
 section("layout: two-line title, multiple authors", function()
     reset()
     local card = open("/books/long.epub")
@@ -303,7 +374,68 @@ section("layout: landscape and a smaller screen", function()
     screen.w, screen.h = 632, 840
     card = open("/books/Tidewater Lanterns.epub")
     eq(card.box.w, 480, "half the screen: half the card")
-    eq(images[1].width, 66, "and half the cover slot")
+    eq(card.parts[1].widget:getSize().w, 66, "and half the cover slot")
+end)
+
+-- ── The clock ───────────────────────────────────────────────────────────
+section("clock: glyph, size, place, one paint", function()
+    local f = assert(io.open(Card.CLOCK_ICON, "rb"), "the clock glyph ships in kobo-popup-icons")
+    local svg = f:read("*a"); f:close()
+    check(svg:find('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', 1, true), "Lucide clock")
+    check(svg:find('stroke="#525849"', 1, true), "drawn in the muted token")
+    check(svg:find('stroke-width="1.7"', 1, true) and svg:find('stroke-linecap="round"', 1, true)
+        and svg:find('stroke-linejoin="round"', 1, true), "the icon set's weight, round caps and joins")
+    reset()
+    local card = open("/books/Tidewater Lanterns.epub")
+    local clock = card.clock
+    check(clock, "the card has the clock")
+    eq(#icons, 1, "one icon")
+    eq(clock.widget.file, Card.CLOCK_ICON, "from opening-clock.svg")
+    eq(clock.widget.width, 36, "36 px wide"); eq(clock.widget.height, 36, "and tall")
+    eq(clock.widget.alpha, true, "drawn over the card's fill")
+    eq(clock.x + 36, 960 - 4 - 44, "right edge at the content's right edge")
+    eq(clock.y + 18, 4 + 40 + 15, "centred on the Opening row")
+    eq(card.parts[3].y - (clock.y + 36), 11, "11 px above the title")
+    eq(card.parts[2].widget.width, 960 - 4 - 44 - 212 - 36 - 14, "the label row reserves the clock's width")
+    eq(card.parts[3].widget.width, 960 - 4 - 44 - 212, "the title keeps the full column")
+    eq(card.box.h, 286, "the card's height is unchanged")
+    eq(clock.widget.painted_at.x, 152 + clock.x, "painted in the card's paint, x")
+    eq(clock.widget.painted_at.y, 697 + clock.y, "and y")
+    eq(#UI.dirty, 1, "no extra refresh")
+    local before = freed
+    runTasks()
+    check(freed > before and card.clock == nil, "closing frees it")
+    -- Without a cover the clock keeps its corner.
+    reset()
+    card = open("/books/no cover.epub")
+    eq(card.clock.x, 960 - 4 - 44 - 36, "no cover: same corner")
+    reset()
+    screen.w, screen.h = 632, 840
+    card = open("/books/Tidewater Lanterns.epub")
+    eq(card.clock.widget.width, 18, "half the screen: half the clock")
+    eq(card.clock.x + 18, 480 - card.style.border - 22, "still at the right edge")
+end)
+
+section("clock: missing or failing icon", function()
+    reset()
+    local want = open("/books/Tidewater Lanterns.epub")
+    local path = Card.CLOCK_ICON
+    reset()
+    Card.CLOCK_ICON = path .. ".missing"
+    local card = open("/books/Tidewater Lanterns.epub")
+    Card.CLOCK_ICON = path
+    eq(card.clock, nil, "missing file: no clock")
+    eq(#icons, 0, "and no icon widget (no checkerboard)")
+    eq(card.parts[2].widget.width, 960 - 4 - 44 - 212, "the label gets the full column back")
+    eq(card.box.h, want.box.h, "the same height"); eq(#card.parts, #want.parts, "the same parts")
+    eq(card.name, "fern_opening_card", "still the card")
+    reset()
+    icon_failure = "svg broke"
+    card = open("/books/Tidewater Lanterns.epub")
+    eq(card.clock, nil, "failing icon: no clock")
+    eq(card.name, "fern_opening_card", "still the card, no error")
+    check(hasLog("no clock icon"), "the failure is logged")
+    check(not hasLog("falling back"), "not the hourglass fallback")
 end)
 
 -- ── Fallbacks ───────────────────────────────────────────────────────────
@@ -354,6 +486,16 @@ section("fallback: the hourglass when the card can't be built", function()
     eq(shown.text, "Opening book…", "with the earlier hourglass text")
     eq(shown.icon, "lucide-fine/hourglass", "and icon")
     check(hasLog("falling back"), "the fallback is logged")
+end)
+
+section("fallback: the cover cannot be resized", function()
+    reset()
+    local getSize = Image.getSize
+    Image.getSize = function() error("cover resize failed") end
+    local ok, shown = pcall(open, "/books/Tidewater Lanterns.epub")
+    Image.getSize = getSize
+    check(ok and shown == notices[1], "a resize failure shows the stock notice")
+    check(hasLog("cover resize failed"), "the resize failure is logged")
 end)
 
 -- ── Stock's lifecycle ───────────────────────────────────────────────────
@@ -456,19 +598,24 @@ section("cover decode: cache first, logged, bounded", function()
     open("/books/Tidewater Lanterns.epub")
     eq(decodes, 1, "the second open uses the cached cover")
     check(hasLog("cover cached"), "logged as cached")
-    -- A slow decode: later uncached covers are skipped.
+    -- A slow first Storyteller cover (fitted and saved once) keeps the bound open.
     decode_ms = 150
+    open("/books/storyteller.epub")
+    eq(decodes, 2, "the Storyteller cover is shown")
+    check(not hasLog("uncached covers skipped"), "its one-time fitting does not trip the bound")
+    decodes = 1
+    -- A slow decode: later uncached covers are skipped.
     open("/books/long.epub")
     eq(decodes, 2, "the slow decode still shows its cover")
     check(hasLog("uncached covers skipped"), "the bound is logged")
     local card = open("/books/no author.epub")
     eq(decodes, 2, "after a slow decode, an uncached cover is not decoded")
     eq(no_cover_reads, 1, "title and author come without the cover")
-    eq(#images, 3, "so this card has no cover")
+    eq(#images, 4, "so this card has no cover")
     eq(card.parts[2].widget.text, "The Glass Orchard", "but the title from the database")
     check(hasLog("cover skipped"), "logged as skipped")
     open("/books/Tidewater Lanterns.epub")
-    eq(#images, 4, "a cached cover still shows after the bound")
+    eq(#images, 5, "a cached cover still shows after the bound")
 end)
 
 section("saved reading progress is independent of the cover cache", function()

@@ -78,7 +78,6 @@ local toggles = { reverse_sorting = true, sort_mixed = true, charging_led = true
     a_type_to_search = true, button_press_does_hotkeys = true, autodim = false }
 local radios = { start_with = { "File browser", "History", "Favorites" },
     sort_by = { "Name", "Last read date", "Size" },
-    filemanager_display_mode = { "Cover grid", "List", "Classic" },
     back_to_exit = { "Always", "Ask", "Disable" },
     document_end_action = { "Ask", "Go to beginning", "Close" },
     change_font = { "Bookerly", "Noto Serif", "Noto Sans" },

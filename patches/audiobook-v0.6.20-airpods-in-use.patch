@@ -1,0 +1,95 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -1660,6 +1660,22 @@
+         return true, true
+     end
+     return busy, false
++end
++
++-- Automatic reconnects leave saved AirPods alone while another device uses them.
++-- Without airpodsstate.lua, or on any error, reconnect as before.
++local airpods_state
++local function airPodsGate(request, path, resume)
++    if airpods_state == nil then
++        local dir = (debug.getinfo(1, "S").source or ""):match("^@(.*/)[^/]*$") or "./"
++        local ok, module = pcall(dofile, dir .. "airpodsstate.lua")
++        airpods_state = ok and type(module) == "table" and module or false
++    end
++    if not airpods_state then return "go" end
++    local ok, gate = pcall(airpods_state.gate, request, function()
++        return (get_property(path, DEVICE_IFACE, "Modalias", 400))
++    end, resume)
++    return ok and gate or "go"
+ end
+ 
+ -- Cancel only a request issued by this plugin. Never tear down a usable route
+@@ -1667,6 +1683,7 @@
+ function BTManager:cancelReadAlongBluetooth()
+     local request = self._restore_request
+     self._restore_request = nil
++    if request and request.listen and airpods_state then pcall(airpods_state.cancel, request) end
+     self:clearAudioDeviceCache()
+     if request and request.owns_link and not self:readAlongPulseSink(request.addr, true) then
+         self:disconnect(request.addr)
+@@ -1675,13 +1692,16 @@
+ 
+ -- Automatic reconnect uses ordinary Connect for the saved device.
+ -- Only explicit device selection may request the A2DP profile directly.
+-function BTManager:restoreReadAlongBluetooth(plugin, on_ready, manual, reconnect_saved)
++-- A queued Play supplies its validity check so Cancel can withdraw it before Connect.
++function BTManager:restoreReadAlongBluetooth(plugin, on_ready, manual, reconnect_saved, explicit)
+     local addr = manual and manual.address or plugin:getSetting("bt_device_addr")
+     if addr and (type(addr) ~= "string" or not addr:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$")) then
+         if on_ready then on_ready(false) end
+         return false
+     end
+-    local request = { addr = addr, manual = manual, reconnect_saved = reconnect_saved, callbacks = {} }
++    local request = { addr = addr, manual = manual, reconnect_saved = reconnect_saved, explicit = explicit,
++        callbacks = {} }
+     local function allowed(active)
+         if active.manual then return plugin:allowReadAlongBluetooth(active.manual.action) end
++        if not active.sent and type(active.explicit) == "function" and not active.explicit() then return false end
+         return self:autoReadAlongBluetoothEnabled(plugin) and plugin:allowReadAlongBluetooth()
+@@ -1695,6 +1715,8 @@
+     if pending and pending.addr == addr then
+         if manual then pending.manual = manual end
+         if reconnect_saved then pending.reconnect_saved = true end
++        if explicit then pending.explicit = explicit end
++        if (manual or explicit) and pending.listen and airpods_state then pcall(airpods_state.skip, pending) end
+         if on_ready then table.insert(pending.callbacks, on_ready) end
+         return true
+     elseif pending and pending.manual and not manual then
+@@ -1714,7 +1736,13 @@
+             self:cancelReadAlongBluetooth()
+             if reason then logger.warn("BTManager: reconnect:", reason) end
+         end
+-        for _, callback in ipairs(request.callbacks) do callback(ok, reason) end
++        -- Remember the saved pair only for the next explicit Play.
++        local busy = not ok and request.airpods == "busy" and not (request.manual or request.sent)
++        -- A canceled Play may have stopped the listen before a result.
++        local canceled = not ok and not request.sent and not request.manual
++            and type(request.explicit) == "function" and not request.explicit()
++        self._airpods_busy_addr = (busy or canceled) and addr or nil
++        for _, callback in ipairs(request.callbacks) do callback(ok, reason, busy) end
+     end
+     local UIManager = require("ui/uimanager")
+     local time = require("ui/time")
+@@ -1772,6 +1800,18 @@
+                     request.sent = true
+                     requestConnection(path, true, capture)
+                 elseif found and result:match("boolean false") then
++                    -- Play from Home can be waiting before startup reconnects.
++                    local play = plugin._audiobook_pending_start
++                    if play and play.valid and play.valid() then request.explicit = play.valid end
++                    local listened_from = now
++                    local gate = airPodsGate(request, path, function()
++                        -- The listen does not count against the connection deadline.
++                        deadline = deadline + (time.now() - listened_from)
++                        UIManager:scheduleIn(0.1, check)
++                    end)
++                    if gate == "wait" then return end
++                    -- In use elsewhere: no Connect, radio stays on, no message.
++                    if gate == "busy" then return finish(false) end
+                     local disconnected = true
+                     local profiles = request.manual and get_property(path, DEVICE_IFACE, "UUIDs", 400)
+                     local prefer_media = profiles and profiles:find(A2DP_SINK_UUID, 1, true)

@@ -35,6 +35,43 @@ local function tintFor(bb)
     return tint_color, opacity
 end
 
+-- Measure the marks made by the same widget that paints on screen.
+-- Text can have bearings beyond its measured advance or line height.
+function Press.inkBounds(widget, threshold, margin)
+    local size = widget:getSize()
+    local w, h = size.w, size.h
+    if w == 0 or h == 0 then return { left = 0, right = w, top = 0, bottom = h } end
+    margin = margin or 0
+    threshold = threshold or 160
+    local bb = BB.new(w + 2 * margin, h + 2 * margin, BB.TYPE_BB8)
+    bb:fill(BB.COLOR_WHITE)
+    widget:paintTo(bb, margin, margin)
+    local left, right, top, bottom = w + margin, -margin, h + margin, -margin
+    for y = -margin, h + margin - 1 do
+        for x = -margin, w + margin - 1 do
+            if bb:getPixel(x + margin, y + margin).a < threshold then
+                left, right = math.min(left, x), math.max(right, x + 1)
+                top, bottom = math.min(top, y), math.max(bottom, y + 1)
+            end
+        end
+    end
+    bb:free()
+    if left >= right then left, right, top, bottom = 0, w, 0, h end
+    return { left = left, right = right, top = top, bottom = bottom }
+end
+
+function Press.iconRegion(ink, x, y, top, height, pixels)
+    local padding = pixels(5)
+    local h = math.min(height, pixels(30))
+    local centered_y = y + math.floor((ink.top + ink.bottom - h) / 2)
+    return {
+        x = x + ink.left - padding,
+        y = math.max(top, math.min(centered_y, top + height - h)),
+        w = ink.right - ink.left + 2 * padding,
+        h = h,
+    }
+end
+
 function Press.paint(bb, x, y, w, h)
     local tint, opacity = tintFor(bb)
     if tint then
@@ -127,11 +164,13 @@ function Press.paintFrame(bb, frame, x, y)
     mask:free()
 end
 
-function Press.cancel(widget)
+function Press.cancel(widget, repaint)
     local press = widget._button_press
     if not press then return end
     widget._button_press = nil
     UIManager:unschedule(press.expire)
+    if repaint then press.repaint(press.region) end
+    return press.region
 end
 
 function Press.isDown(widget, target)
@@ -139,22 +178,27 @@ function Press.isDown(widget, target)
     return press and press.down and press.target == target
 end
 
+function Press.region(widget, target)
+    if Press.isDown(widget, target) then return widget._button_press.region end
+end
+
 -- Observe gestures on opted-in controls. Only the existing handlers decide
 -- whether a gesture activates a control or is passed to another widget.
-function Press.attach(widget, owner, hit, repaint_background)
+function Press.attach(widget, owner, hit, repaint_background, repaint_on_cancel)
     local handle = widget.handleEvent
     local dirty_widget = repaint_background and "all" or owner
-    local function reset(press)
-        if widget._button_press ~= press then return end
-        Press.cancel(widget)
+    local function repaint(region)
         if UIManager:isWidgetShown(owner) then
-            UIManager:setDirty(dirty_widget, "ui", press.region)
+            UIManager:setDirty(dirty_widget, "ui", region)
         end
+    end
+    local function reset(press)
+        if widget._button_press == press then Press.cancel(widget, true) end
     end
 
     function widget:handleEvent(event)
         if event.handler == "onCloseWidget" or event.handler == "onSuspend" then
-            Press.cancel(self)
+            Press.cancel(self, repaint_on_cancel)
         end
         if event.handler ~= "onGesture" then return handle(self, event) end
         local gesture = event.args[1]
@@ -168,7 +212,7 @@ function Press.attach(widget, owner, hit, repaint_background)
             if can_press and press and press.target == target then return handle(self, event) end
             if press then reset(press) end
             if can_press then
-                press = { target = target, region = region, down = true }
+                press = { target = target, region = region, down = true, repaint = repaint }
                 self._button_press = press
                 -- A second window or a system gesture can take the release.
                 press.expire = function() reset(press) end
@@ -187,27 +231,49 @@ function Press.attach(widget, owner, hit, repaint_background)
     end
 end
 
+local function iconPixels(units)
+    local screen = Device.screen
+    return math.floor(units * math.min(screen:getWidth(), screen:getHeight()) / 420 + 0.5)
+end
+
 function Press.icon(class, spec)
+    local Geom = require("ui/geometry")
     local button = class:new(spec)
     local paint, free = button.paintTo, button.free
     function button:paintTo(bb, x, y)
+        local region = Press.region(self, self)
+        local glyph = self.image.dimen
+        local previous_x, previous_y = glyph and glyph.x, glyph and glyph.y
         paint(self, bb, x, y)
-        self._button_painted = true
-        if Press.isDown(self, self) then
-            Press.paint(bb, x, y, self.dimen.w, self.dimen.h)
+        self._button_painted = not self.skip_paint
+        if region then
+            glyph = self.image.dimen
+            if self.skip_paint or not glyph or glyph.x ~= previous_x or glyph.y ~= previous_y then
+                Press.cancel(self, true)
+            else
+                Press.paintRounded(bb, region.x, region.y, region.w, region.h, iconPixels(5))
+            end
         end
     end
     function button:free(...)
-        Press.cancel(self)
-        self._button_painted = nil
+        Press.cancel(self, true)
+        self._button_painted, self._button_ink = nil, nil
         return free(self, ...)
     end
     Press.attach(button, button.show_parent, function(self, pos)
         local bounds = self.dimen
-        if self._button_painted and self.enabled and self.callback and pos and bounds:contains(pos) then
-            return self, bounds:copy()
+        local image = self.image
+        local glyph = image.dimen
+        if self._button_painted and glyph and self.enabled and self.callback and pos and bounds:contains(pos) then
+            if not self._button_ink then
+                image.dimen = nil
+                self._button_ink = Press.inkBounds(image)
+                image.dimen = glyph
+            end
+            return self, Geom:new(Press.iconRegion(self._button_ink, glyph.x, glyph.y,
+                bounds.y, bounds.h, iconPixels))
         end
-    end)
+    end, false, true)
     return button
 end
 

@@ -234,7 +234,7 @@ end
 
 -- One lock with the quiet bring-up; `after_wake` runs once the user woke the Kobo, or
 -- with nil the Kobo stays asleep.
-local function case(name, saved, after_wake)
+local function case(name, saved, after_wake, fail_sleep)
     settings = { wifi_enable_action = "turn_on" }
     for key, value in pairs(saved or {}) do settings[key] = value end
     radio, associated, written = false, false, false
@@ -244,6 +244,7 @@ local function case(name, saved, after_wake)
     NetworkMgr.wifi_was_on = settings.wifi_was_on or false
     local quiet = QuietWifi.new(NetworkMgr, function()
         -- The worker: power the radio, then associate after 1 s.
+        if fail_sleep and Device.screen_saver_mode then return false end
         radio = true
         C.usleep(1000000)
         associated = true
@@ -263,7 +264,7 @@ local function case(name, saved, after_wake)
         sync:onResume()
         after_wake(quiet)
     end
-    runUntil(function() return sync.job == nil and quiet.connection == nil end, 8)
+    runUntil(function() return sync.job == nil and not quiet.connection and not quiet.cleanup end, 8)
     print(name .. ": events " .. table.concat(broadcasts, ", "))
 end
 
@@ -293,6 +294,16 @@ check(radio, "auto_restore_wifi keeps Wi-Fi on after the wake (radio on: " .. to
 case("asleep", nil, nil)
 check(written, "asleep: the position was written")
 check(not radio, "asleep: Wi-Fi is off after the write (radio on: " .. tostring(radio) .. ")")
+
+-- 5. The short sleep worker fails after wake. The restore owns one full attempt.
+local calls = 0
+case("wake during a failing sleep sync", { auto_restore_wifi = true, wifi_was_on = true }, function(quiet)
+    quiet:restore({ wake = false }) -- the kernel never slept
+    NetworkMgr:runWhenConnected(function() calls = calls + 1 end)
+end, true)
+check(radio and calls == 1 and not written, "the restore recovers the action once without resuming the sleep write")
+check(table.concat(broadcasts, ",") == "NetworkConnecting,NetworkDisconnected,NetworkConnecting,NetworkConnected",
+    "the failed sleep worker powers off before one full restore")
 
 for _, pid in ipairs(children) do C.kill(pid, 9); C.waitpid(pid, ffi.new("int[1]"), 0) end
 os.remove(link_file)

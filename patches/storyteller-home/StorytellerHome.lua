@@ -334,6 +334,8 @@ local function refreshAfterEvent()
     if view and onScreen(view) then view:refresh(false) end
 end
 
+local requestFullCovers -- defined with the full-size covers below
+
 local function watchNetworkEvent(name, invalidate, refresh)
     local original = NetworkListener[name]
     NetworkListener[name] = function(self, ...)
@@ -345,6 +347,7 @@ local function watchNetworkEvent(name, invalidate, refresh)
             radio_update_pending = true
             UIManager:nextTick(updateCatalogConnection)
         end
+        if name == "onNetworkConnected" then requestFullCovers() end
         if refresh and active_view and not event_refresh_pending then
             event_refresh_pending = true
             UIManager:nextTick(refreshAfterEvent)
@@ -451,7 +454,13 @@ end
 
 local function readIdentity(item, bookinfo)
     local settings, info
-    if DocSettings:hasSidecarFile(item.path) then settings = DocSettings:open(item.path) end
+    local reader = package.loaded["apps/reader/readerui"]
+    local ui = type(reader) == "table" and reader.instance
+    if ui and ui.document and (ui.document.file or ui.document.file_path) == item.path and ui.doc_settings then
+        settings = ui.doc_settings
+    elseif DocSettings:hasSidecarFile(item.path) then
+        settings = DocSettings:open(item.path)
+    end
     if bookinfo then info = bookinfo:getBookInfo(item.path, false) end
     return settings and settings:readSetting("storyteller_book_uuid"),
         info and info.title, info and info.authors, info and info.series, info and info.series_index
@@ -577,6 +586,174 @@ function Home:updateVisibleCovers()
     end
 end
 
+-- Full-size covers. The grid's covers are small (s=352). Large screens (sleep
+-- screen, Book details, Book cover, listening lock screen) draw a linked
+-- book's cover through FernStorytellerCover.render, which prefers a full-size
+-- copy: the server's original, kept as covers/full/<cover_hash>.<ext> only for
+-- books on the Kobo. Those are the downloads (a downloads.json record whose
+-- file is here) and the books FernStorytellerCover has drawn, linked by their
+-- sidecar or a download: it leaves covers/full/<cover_hash>.want holding the
+-- book's path. Copies are fetched in the background after the small covers,
+-- when a download finishes, when Wi-Fi connects, when a book opens and when a
+-- new marker appears, only on Wi-Fi already connected. The refresh removes
+-- copies and markers no book still uses.
+local function fullCoverFile(state, hash)
+    if type(hash) ~= "string" then return end
+    for _, ext in ipairs(extensions) do
+        local name = hash .. "." .. ext
+        if lfs.attributes(state.dir .. "covers/full/" .. name, "mode") == "file" then return name end
+    end
+end
+
+local function validCoverHash(hash)
+    return type(hash) == "string" and #hash == 64 and hash:match("^%x+$") and hash
+end
+
+local function fullCoverNames(state)
+    local listed, iterate, handle = pcall(lfs.dir, state.dir .. "covers/full/")
+    local names = {}
+    if not listed or type(iterate) ~= "function" then return names end
+    for name in iterate, handle do names[#names + 1] = name end
+    return names
+end
+
+local function readMarker(path)
+    local file = io.open(path, "rb")
+    if not file then return end
+    local content = file:read("*a")
+    file:close()
+    return type(content) == "string" and content ~= "" and content or nil
+end
+
+-- cover_hash → true for each book on the Kobo: downloads still here (the
+-- catalog's cover when it lists the book, else the record's, as
+-- FernStorytellerCover does), and markers whose book is still here and whose
+-- hash the catalog still lists. With stale, also the markers to remove.
+local function wantedFullCovers(state, stale)
+    local by_uuid, listed, wanted = {}, {}, {}
+    for _, book in ipairs(state.books) do
+        if type(book) == "table" then
+            if book.uuid then by_uuid[book.uuid] = book end
+            local hash = validCoverHash(book.cover_hash)
+            if hash then listed[hash] = true end
+        end
+    end
+    for uuid, download in pairs(state.downloads) do
+        if type(download) == "table" and type(download.path) == "string"
+                and lfs.attributes(download.path, "mode") == "file" then
+            local book = by_uuid[uuid] or download.book
+            local hash = type(book) == "table" and validCoverHash(book.cover_hash)
+            -- Book link takes precedence over the original download record.
+            -- Recheck before pruning or fetching, as for USB books below.
+            if stale or not fullCoverFile(state, hash) then
+                local ok, linked = pcall(readIdentity, download)
+                if ok and linked and linked ~= uuid then
+                    hash = by_uuid[linked] and validCoverHash(by_uuid[linked].cover_hash)
+                end
+            end
+            if hash then wanted[hash] = true end
+        end
+    end
+    local folder = state.dir .. "covers/full/"
+    for _, name in ipairs(fullCoverNames(state)) do
+        local hash = name:match("^(%x+)%.want$")
+        if hash and #hash == 64 then
+            local book_path = readMarker(folder .. name)
+            local current = listed[hash] and book_path and lfs.attributes(book_path, "mode") == "file"
+            if current and (stale or not fullCoverFile(state, hash)) then
+                -- A USB book can be linked to another edition while both
+                -- covers are still in the catalog. Keep the copy on read errors.
+                local ok, uuid = pcall(readIdentity, {path = book_path})
+                if ok and uuid then current = by_uuid[uuid] and by_uuid[uuid].cover_hash == hash end
+            end
+            if current then
+                wanted[hash] = true
+            elseif stale then
+                stale[#stale + 1] = folder .. name
+            end
+        end
+    end
+    return wanted
+end
+
+-- Covers the server answered for with something unusable (too large, not an
+-- image, an HTTP error) are not asked again until Fern restarts. Three
+-- failures in a row end the batch, as for the small covers.
+local function startFullCovers(state)
+    if state.covers_job or not NetworkMgr:isConnected() then return end
+    if state.full_covers_job then
+        state.full_covers_again = true
+        return
+    end
+    state.full_covers_again = nil
+    state.full_covers_refused = state.full_covers_refused or {}
+    local queue = {}
+    for hash in pairs(wantedFullCovers(state)) do
+        if not state.full_covers_refused[hash] and not fullCoverFile(state, hash) then
+            queue[#queue + 1] = { cover_hash = hash }
+        end
+    end
+    if #queue == 0 then return end
+    table.sort(queue, function(a, b) return a.cover_hash < b.cover_hash end)
+    local folder = state.dir .. "covers/full/"
+    util.makePath(folder)
+    local partial = folder .. ".download"
+    startJob(state, "full_covers_job", partial, function()
+        local failed_in_a_row, refused = 0, {}
+        for _, book in ipairs(queue) do
+            local ok, details, failure = Transport.cover(state.settings, book, nil, partial, true)
+            if ok and os.rename(partial, folder .. book.cover_hash .. "." .. details.extension) then
+                failed_in_a_row = 0
+            else
+                if not ok and failure == "error" then refused[#refused + 1] = book.cover_hash end
+                failed_in_a_row = failed_in_a_row + 1
+                if failed_in_a_row >= 3 then break end
+            end
+        end
+        return { refused = refused }
+    end, nil, function(result)
+        for _, hash in ipairs(result and result.refused or {}) do
+            if validCoverHash(hash) then state.full_covers_refused[hash] = true end
+        end
+        if state.full_covers_again then startFullCovers(state) end
+    end)
+end
+
+-- Remove full-size copies and markers no book on the Kobo still uses (a book
+-- deleted or removed, a changed cover_hash). Only <64 hex digits>.<image
+-- extension> and <64 hex digits>.want files in covers/full/ are touched, and
+-- never while a fetch runs.
+local function pruneFullCovers(state)
+    if state.full_covers_job then return end
+    local folder = state.dir .. "covers/full/"
+    local stale = {}
+    local wanted, image = wantedFullCovers(state, stale), {}
+    for _, ext in ipairs(extensions) do image[ext] = true end
+    for _, name in ipairs(fullCoverNames(state)) do
+        local hash, ext = name:match("^(%x+)%.(%l+)$")
+        if hash and #hash == 64 and image[ext] and not wanted[hash] then
+            stale[#stale + 1] = folder .. name
+        end
+    end
+    for i = 1, #stale do os.remove(stale[i]) end
+end
+
+-- Outside Home too (a book open for days): the current account's fetch, on
+-- connected Wi-Fi only, one tick later so no caller waits.
+local full_covers_tick
+function requestFullCovers()
+    if full_covers_tick then return end
+    full_covers_tick = true
+    UIManager:nextTick(function()
+        full_covers_tick = nil
+        if not NetworkMgr:isConnected() then return end
+        local state = accountState()
+        if state then startFullCovers(state) end
+    end)
+end
+-- FernStorytellerCover calls this after it leaves a new marker.
+package.loaded.storyteller_home_full_covers = requestFullCovers
+
 local function startCovers(state)
     if state.covers_job or not NetworkMgr:isConnected() then return end
     local queue, seen = {}, {}
@@ -589,7 +766,7 @@ local function startCovers(state)
     local view = currentView(state)
     if view then for book in pairs(view.cover_on_screen) do add(book) end end
     for _, book in ipairs(state.books) do add(book) end
-    if #queue == 0 then return end
+    if #queue == 0 then return startFullCovers(state) end
     local partial = state.dir .. "covers/.download"
     local batch = state.books
     local function repaint()
@@ -612,7 +789,7 @@ local function startCovers(state)
         return {}
     end, repaint, function()
         repaint()
-        if state.books ~= batch then startCovers(state) end
+        if state.books ~= batch then startCovers(state) else startFullCovers(state) end
     end)
 end
 
@@ -647,6 +824,8 @@ function Home.stopCatalog()
         if job.kind == "catalog_job" then stopJob(job, false) end
     end
     for _, state in pairs(states) do state.retry = nil end
+    -- A book opens: fetch any full-size copy it still lacks while Wi-Fi is up.
+    requestFullCovers()
 end
 
 function Home:refresh(manual, reconnect, on_request, retry)
@@ -732,6 +911,7 @@ function Home:refresh(manual, reconnect, on_request, retry)
             state.books = result.books
             if view then view:rebuild(false) end
         end
+        pruneFullCovers(state)
         startCovers(state)
     end)
     if started then
@@ -924,6 +1104,7 @@ function Home:startDownload(uuid, account)
         end
         if view then view:rebuild(false) end
         notifyBook(state, uuid)
+        startFullCovers(state)
     end)
     if started then
         state.download_errors[uuid] = nil

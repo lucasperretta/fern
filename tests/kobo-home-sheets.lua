@@ -96,6 +96,7 @@ mods["ui/geometry"] = geom
 mods["ui/gesturerange"] = class()
 mods["ui/widget/focusmanager"] = input:extend{}
 mods["ui/widget/container/inputcontainer"] = input
+mods["ui/widget/container/widgetcontainer"] = class()
 for _, name in ipairs({ "ui/widget/container/framecontainer", "ui/widget/container/centercontainer",
         "ui/widget/container/scrollablecontainer", "ui/widget/horizontalgroup", "ui/widget/verticalgroup",
         "ui/widget/horizontalspan", "ui/widget/verticalspan", "ui/widget/iconwidget", "ui/widget/imagewidget",
@@ -149,12 +150,13 @@ mods["apps/filemanager/filemanagerutil"] = {
 -- Settings: the theme at Medium, the Sage look whose glyphs come from the
 -- generated icon sets. The default (Strong) tints glyphs at run time, which
 -- needs widgets these stubs do not provide; these checks are not about color.
+local hardcover_enabled = true
 G_reader_settings = {
     readSetting = function(_, key)
         if key == "kobo_theme_intensity" then return "medium" end
     end,
     isTrue = function() return false end,
-    nilOrTrue = function() return true end,
+    nilOrTrue = function(_, key) return key ~= "library_hardcover" or hardcover_enabled end,
 }
 
 -- Record every sheet row so order, labels, glyphs and states can be checked.
@@ -195,6 +197,46 @@ local function tap(label)
     local row = find(label)
     assert(row.enabled, label .. " is disabled")
     row.button:onActivate()
+end
+
+-- A wide cover fits in the same header slot with Hardcover on or off.
+do
+    local source = { getWidth = function() return 90 end, getHeight = function() return 45 end }
+    local function coverSlot()
+        local sheet = Sheet:new{ title = "Example book", header_book = true, header_cover = source,
+            build = function(p) p:action("More actions", nil, function() end) end }
+        return sheet, sheet.frame[1][1][2]
+    end
+    local sheet, slot = coverSlot()
+    local w, h = sheet:u(31), sheet:u(47)
+    local widget, image = slot[1], slot[1][1]
+    assert(widget.dimen.w == w and widget.dimen.h == h and image.image == source)
+    assert(image.width + widget.depth <= w and image.height + widget.rise <= h)
+    assert(math.abs(image.width - 2 * image.height) <= 1, "wide header cover keeps its aspect ratio")
+    hardcover_enabled = false
+    sheet, slot = coverSlot()
+    assert(slot.dimen.w == w and slot.dimen.h == h and slot[1].image == source,
+        "turning Hardcover off shows the flat cover in the same slot")
+    hardcover_enabled = true
+end
+
+-- The fallback book popup reserves its own slot for the same binding.
+do
+    local Popup = dofile(patches .. "/KoboPopup.lua")
+    local source = { getWidth = function() return 90 end, getHeight = function() return 45 end }
+    local function coverSlot()
+        local popup = Popup:new{ title = "Example book", header_book = true, header_cover = source,
+            build = function() end }
+        return popup.frame[1][1][2], popup:u(44), popup:u(60)
+    end
+    local slot, w, h = coverSlot()
+    local cover = slot[1]
+    assert(cover.dimen.w == w and cover.dimen.h == h and cover[1].image == source)
+    assert(cover[1].width + cover.depth <= w and cover[1].height + cover.rise <= h)
+    hardcover_enabled = false
+    slot = coverSlot()
+    assert(slot.dimen.w == w and slot.dimen.h == h and slot[1].image == source)
+    hardcover_enabled = true
 end
 
 -- ── Footer Sort: six choices, current checked, tap applies once ─────────
@@ -566,6 +608,99 @@ assert(labels() == "Download book | Book details", "failed download offers Downl
 sheet:close()
 job, failure = nil, nil
 
+-- Reset the affected book's position through the sheet. Use a copy at every
+-- open so the only persisted writes happen when the sidecar is flushed.
+do
+    local path, other_path = local_entry.path, "/Books/Unrelated.pdf"
+    local BookList = mods["ui/widget/booklist"]
+    local original_doc = BookList.getDocSettings
+    local annotations = { { text = "Keep this highlight" }, { pos0 = 7 } }
+    local original = {
+        summary = { status = "complete", rating = 4, note = "Keep me" }, annotations = annotations,
+        last_xpointer = "/body/p.7", last_percent = 0.66, last_page = 70, percent_finished = 1,
+        font_size = 24, storyteller_book_uuid = "keep-link", narration_position = 908,
+    }
+    local other = { last_page = 9, percent_finished = 0.5 }
+    local function copy(table_)
+        local values = {}
+        for key, value in pairs(table_) do values[key] = value end
+        return values
+    end
+    local disk = { [path] = original, [other_path] = other }
+    local fail, readback_mismatch, writes, refreshes = nil, nil, 0, 0
+    local refreshed
+    function BookList.getDocSettings(file)
+        local values = copy(disk[file])
+        return {
+            source_candidate = "existing sidecar",
+            readSetting = function(_, key) return values[key] end,
+            saveSetting = function(_, key, value) values[key] = value end,
+            delSetting = function(_, key) values[key] = nil end,
+            flush = function(_, data, no_custom_metadata)
+                assert(data == nil and no_custom_metadata and file == path)
+                writes = writes + 1
+                if fail then return end
+                if not readback_mismatch then disk[file] = values end
+                return "sidecar folder"
+            end,
+        }
+    end
+    function BookList.setBookInfoCache(file, doc)
+        assert(file == path and doc:readSetting("percent_finished") == 0)
+        refreshed = doc
+    end
+    local original_refresh = chooser.refreshPath
+    chooser.refreshPath = function() refreshes = refreshes + 1 end
+    local function confirmReset()
+        assert(Actions.open(chooser, local_entry, controller))
+        sheet = top()
+        tap("More actions"); tap("Reading status"); tap("Reset reading progress…")
+        assert(sheet.title == "Reset reading progress?")
+        assert(labels() == "Keep progress | Reset reading progress", labels())
+    end
+    confirmReset()
+    tap("Keep progress")
+    assert(sheet.title == "Reading status" and writes == 0 and refreshed == nil)
+    sheet:close()
+
+    confirmReset()
+    files[path] = nil
+    tap("Reset reading progress")
+    assert(writes == 0 and refreshed == nil and not labels():find("Reset reading progress", 1, true))
+    sheet:close()
+    files[path] = "opened"
+
+    confirmReset()
+    fail = true
+    tap("Reset reading progress")
+    assert(sheet.title == "Reset reading progress?" and writes == 1 and not refreshed and refreshes == 0)
+    assert(disk[path] == original, "a write failure keeps the prior progress")
+    fail, readback_mismatch = false, true
+    tap("Reset reading progress")
+    assert(sheet.title == "Reset reading progress?" and writes == 2 and not refreshed and refreshes == 0,
+        "unverified progress never updates Home")
+
+    readback_mismatch = false
+    disk[path].font_size = 25
+    tap("Reset reading progress")
+    assert(top() == nil and writes == 3 and refreshed and refreshes == 1)
+    local updated = disk[path]
+    assert(updated.last_xpointer == nil and updated.last_page == nil and updated.last_percent == nil
+        and updated.percent_finished == 0)
+    assert(updated.summary.status == "reading" and updated.summary.rating == 4 and updated.summary.note == "Keep me")
+    assert(updated.annotations == annotations and updated.font_size == 25
+        and updated.storyteller_book_uuid == "keep-link" and updated.narration_position == 908)
+    assert(disk[other_path] == other and other.last_page == 9)
+
+    assert(Actions.open(chooser, local_entry, controller))
+    sheet = top()
+    tap("More actions"); tap("Reading status")
+    assert(not labels():find("Reset reading progress…", 1, true), "a book at the beginning has nothing to reset")
+    sheet:close()
+    chooser.refreshPath = original_refresh
+    BookList.getDocSettings, BookList.setBookInfoCache = original_doc, nil
+end
+
 -- Without the sheets patch the previous KoboPopup flow, with Back rows, is unchanged.
 package.loaded.kobo_home_sheets = nil
 assert(Actions.open(chooser, local_entry, controller))
@@ -611,8 +746,9 @@ local content = {}
 local panel_chooser = { [1] = { [1] = content }, ui = panel_manager, _storyteller_home = home, page = 1, page_num = 1,
     inner_dimen = geom:new{ w = 1264, h = 1680 }, custom_title_bar = {} }
 panel_manager.file_chooser = panel_chooser
-local status_popups = { advancedScreen = function(p) p:close() end, networkSettings = function(p) p:close() end,
-    open = function() end }
+local screen_popup
+local status_popups = { networkSettings = function(p) p:close() end,
+    open = function(name, ui) screen_popup = name == "screen" and ui == panel_manager end }
 assert(Panel.attach(panel_chooser, { at_home = true, height = 90, width = 1264, status_popups = status_popups,
     icon = function(n) return n end,
     button = function(name, cb) local b = mods["ui/widget/button"]:new{ icon = name, dimen = {} }
@@ -621,10 +757,13 @@ panel_chooser._kobo_bottom_panel = content[#content]
 buttons.more()
 sheet = top()
 assert(sheet.kobo_sheet and sheet.title == "More")
-assert(labels() == "Select books | Folder actions | Screen settings | Network settings | Advanced screen settings", labels())
+assert(labels() == "Select books | Folder actions | Screen settings | Network settings", labels())
 assert(find("Select books").arrow and find("Folder actions").arrow and not find("Screen settings").arrow)
-assert(find("Screen settings").icon == "sun" and find("Advanced screen settings").icon == "setting",
-    "every More row has its own glyph")
+assert(find("Screen settings").icon == "sun" and find("Network settings").icon == "wifi",
+    "screen and network shortcuts have their own glyphs")
+tap("Screen settings")
+assert(screen_popup and not panel_manager._kobo_more_sheet, "Screen settings closes More and opens its popup")
+buttons.more()
 tap("Folder actions")
 sheet = top()
 assert(sheet.title == "Folder actions" and sheet.back and panel_manager.plus_dialog == sheet)

@@ -6,7 +6,7 @@ A short tour of what Fern adds, and where to find it. Everything KOReader does i
 
 ## 📚 The panel
 
-Tap the status bar at the top of the screen, on Home or in a book. One panel drops down. The rail on its left switches category.
+On Home or in a book, swipe down from the top edge to open the panel. Use the tabs on the left to switch categories.
 
 | Where | Rail | What is there |
 |---|---|---|
@@ -16,9 +16,10 @@ Tap the status bar at the top of the screen, on Home or in a book. One panel dro
 | In a book | **Book** | Original narration, Chapters, Bookmarks & highlights, Find in book, Go to page, Book details |
 | | **Text** | Font, size, line spacing and margins with − and + buttons; every other text option one level down |
 | | **Audio** | Play, Speed, Sleep timer, Chapters, Headphones, Narration settings |
-| | **More** | Settings, Storyteller, reading tools, exit |
+| | **Settings** | Screen, Theme & colors, connections, controls, sleep and power, and more |
+| | **More** | Storyteller, reading tools, exit |
 
-- **Exit** is at the bottom of the rail.
+- The status bar matches the rail’s fill and separator while the panel is open. In a book, the return arrow leads to Home. The three-dot icon opens **More**. **Exit** is at the bottom of the rail.
 - Tap **Fern** in the panel header or choose **More → About Fern** for the version and credits.
 - The scroll bar at the edge of a popup or sheet shows how much more you can scroll.
 - The panel closes when you tap outside it or tap ✕.
@@ -31,7 +32,7 @@ Open a book that carries narration, such as a Storyteller EPUB. See [storyteller
 
 | Do this | And |
 |---|---|
-| **Double-tap a word** | Narration starts at the sentence containing the word. If audio needs a connection, **Choose headphones** opens first |
+| **Double-tap a word** | Narration starts at the sentence containing the word. If audio needs a connection, **Choose a device** opens first |
 | Listen | The sentence being read stays in full ink and the rest of the page dims. Pages turn with the narrator |
 | Turn pages yourself | Narration continues. A **Return to narration** control appears; tap it to jump back to the narrator's page |
 | Use the minified player | Tap Play/Pause or use the Speed button, Back and Skip. Tap the up-chevron button to open the bottom player |
@@ -48,6 +49,7 @@ Good to know:
 - **Whole sentences.** With the style tweak *Keep narrated sentences on one page* on, a narrated sentence that would be cut by a page break moves to the next page. Turn it on once for all books ([first run](install.md#-first-run)). It needs Fern's renderer, which loads only on KOReader v2026.07.1.
 - **Bluetooth turns itself on** when a read-along book opens. Switch that off in the narration settings if you read those books silently.
 - **Speed**, **Sleep timer** and **Chapters** are in the **Audio** tab.
+- **Audio → Dim text** defaults to **All around**. Choose **Only ahead** to leave text you’ve already heard at full contrast. **Surrounding text** still controls how much the other text fades.
 - **Daytime narration refresh trial** is an optional trial that refreshes the page differently in bright light. It is off unless you enable it in the narration settings.
 - Audio goes to Bluetooth headphones or speakers in stereo. The Kobo has no speaker.
 
@@ -57,8 +59,9 @@ Good to know:
 
 - Tap a paired device to connect or disconnect.
 - For a new device, tap Bluetooth in the status bar, choose **Pair new headphones…**, then tap **Pair** beside its name.
-- If a connection fails in **Choose headphones**, tap **Retry** or **Choose another pair**.
-- If double-tapping a word opened **Choose headphones**, narration starts at that sentence once audio is ready.
+- If a connection fails in **Choose a device**, tap **Retry** or **Choose another pair**.
+- If Play or a double-tap opened **Choose a device**, the dialog closes and narration starts once any headphones are ready, even during a scan or pairing. Cancel to stop waiting.
+- Fern leaves saved AirPods alone when it detects playback or a call on another device. If that happens on wake, the player closes. Paused or free AirPods can reconnect automatically. Use **Play** or **Connect** to take them.
 
 If there is no sound, check whether the headphones are connected to another device, then reconnect from the Bluetooth popup.
 
@@ -83,18 +86,24 @@ A sheet is a short list of actions that opens beside what you touched.
 
 Home shows folders, local books and Storyteller books in a cover grid.
 
-- The download badge marks a book available from Storyteller.
-- **Settings → Library → Reading progress** has two optional controls. **Bar** draws progress under or inside the cover. **Percentage** shows the percentage or a check mark for a finished book.
-- **Layout.** Choose rows and columns separately for portrait and landscape under **Settings → Library → Cover grid layout**.
-- **Shelves and backgrounds.** Under **Settings → Library**, pick wooden or grayscale shelves or one of 72 paper patterns. On a shelf, each row of covers stands on a ledge.
+- The ivory download badge marks Storyteller books that are available, queued or downloading. During download it shows the percentage.
+- **Settings → Library → Reading progress** is on by default and shows an ivory ribbon with the percentage on local books. Books with no saved reading progress show **To read** on two lines. A check inside a seal marks finished books.
+- **Settings → Library → Cover grid layout** sets rows and columns for each orientation. Portrait defaults to 4 × 3 and landscape to 5 × 2. The same dimensions apply in the file browser, and its other settings remain available there. Two more options are on by default.
+  - **Show current book** gives the last book you opened its own row on the first page if the book is on Home. Its cover stays uncropped. The title and author each get up to two lines, with an ellipsis when needed. The book appears only once, and later pages have the usual number of rows.
+  - **Hardcover** adds depth to book covers and Home ledges. Turn it off for flat covers and the original ledges. The Sleep screen keeps its original cover display.
+- Under **Settings → Library**, **Show shelves** is on by default and puts ledges below regular rows of covers. **Shelf style** offers Wood (the default) and Grayscale, both with inset ends. It also has **Wood color**, **Grain visibility**, and **Shelf angle** controls. **Home background** starts at Wood and can be changed independently to a plain surface, grain or one of 72 paper patterns.
 - **Storyteller.** Books on your server follow the books on the Kobo. Use **Search** in the status bar. The Home footer has **Sort books**, **Cloud** and **Sync**.
 - Tap a folder to open the Home folder view over the grid. Go up from Home to use the file browser.
 
 ## 📶 Status bar
 
-The same bar shows on Home and above the panel in a book: clock, battery, Wi-Fi, Bluetooth and the light.
+Home and the panel in a book share the same status bar. On Home, the background extends to every edge behind the status bar and Home footer. Both use matching Round controls without dividers. Orbit shows rotation, with a tilted reader when rotation is automatic. Tiles opens More in the Home footer. The compact battery indicator keeps its charge colors.
 
-Tap an item for its status popup, such as Wi-Fi networks, Bluetooth headphones, or brightness and warmth. The bar reports state without turning anything on.
+Wi-Fi and Bluetooth icons are black when connected, gray when on but disconnected or connecting, and crossed out when off or unavailable. The Wi-Fi icon shows connection state only. Fern does not estimate signal strength.
+
+Tap the clock to see the time, date and current month with today highlighted. Tap **×** or outside the clock popup to close it. For 24-hour time, turn off **Settings → Language, time & units → Time and date → 12-hour clock**. AM/PM is the default for new installs. Updates keep the existing time format.
+
+Tap the Wi-Fi, Bluetooth or light icon for its controls. If you switched Wi-Fi or Bluetooth off in Fern, the first tap on Home turns it on. Tap again to open its controls.
 
 In the Bluetooth popup, the **⋯** next to a paired device offers **Rename…**. The new name shows everywhere in Fern, and only in Fern: Kobo Home and your other devices keep the original. Save an empty name, or tap **Reset to original name**, to go back. Forgetting the device keeps its name in Fern, so it comes back if you pair the same device again.
 
@@ -137,7 +146,7 @@ Kobo Home has a **Fern** tab.
 - **Hold** for about a second opens the NickelMenu list, with any other entries you have.
 - After a tap, more taps are ignored for ten seconds, so an impatient second tap does not start Fern twice.
 - **Exit** in the panel returns to Kobo Home.
-- After sleep, Wi-Fi comes back without dialogs, if you set the three options in the [first-run list](install.md#-first-run).
+- With the [first-run settings](install.md#-first-run), Fern tries to reconnect quietly after sleep. When both radios need to start, Bluetooth gets the first six seconds. If a wake scan finishes with no networks, Fern can hold Bluetooth off for one Wi-Fi retry and restore it afterward. It does this only if Bluetooth is idle, no device is connected and no headphone or audio work is underway.
 
 If holding the tab does not open the list on your device, see [Rollback](install.md#-rollback).
 

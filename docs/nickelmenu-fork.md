@@ -1,13 +1,19 @@
 # 🏠 NickelMenu fork: Fern tab
 
-Current build: `fork-v1.5-fern.8-g810e704`; its library is pinned in `release/build-release.py`.
+The current package uses `fork-v1.5-fern.12-g8f5387e-dirty`. The build includes one change to the dispatcher on top of the previous build. The library is pinned in `release/build-release.py`.
+
+## 🔔 Bluetooth at launch
+
+Fern still requests Bluetooth power first. The dispatcher hides “Bluetooth is already enabled.” only for the first Bluetooth enable action in the Fern entry on Kobo Home. It keeps the action result, the remaining launch steps, feedback requested by a caller, errors and every other notice. The Fern tab, the NickelMenu entry and the one-shot open share this path. Run `tests/nickelmenu-launch-notice.py` to check the dispatcher.
+
+The library in this package has SHA-256 `24dda9f28219c5921c5407a84cde637f7a0b28fe575376cb1febcc7d0ddcc5ce`. The previous package below remains the rollback for this change.
 
 The Kobo Home bottom bar keeps NickelMenu's tab, labelled **Fern** with its own icon, as the second tab, right after the first stock tab (Home). A tap opens Fern through the existing launcher entry, with its Wi-Fi and Bluetooth chain. A long press opens the usual NickelMenu list (SSH, the [Fern tools](../nickelmenu/fern-tools/README.md) and the other entries).
 
 ## 🧬 Base and change
 
 - **Base.** Nico Verbruggen's Qt6 NickelMenu fork, tag `fork-v1.5` (commit `3463076`), the base of the installed Fern build. Upstream: <https://github.com/nicoverbruggen/NickelMenu> (remote `upstream`; nothing pushed).
-- **Checkout.** `forks/NickelMenu`, branch `fern/home-tap-launch`, eight changes on top of the tag: the feature, two rounds of review fixes, a long-press hit test that accepts an ancestor of the tab, the tab-position option, restoring the tab's colors after a long press, `second` and numbered positions (`29a3b0f`), and the one-shot open after a Fern restart (`810e704`). The `fern.8` build was made from `810e704`, exported with `git archive`. NickelHook submodule unchanged at `03abed0`.
+- **Checkout.** `forks/NickelMenu`, branch `fern/home-tap-launch`, eight changes on top of the tag: the feature, two rounds of review fixes, a long-press hit test that accepts an ancestor of the tab, the tab-position option, restoring the tab's colors after a long press, `second` and numbered positions (`29a3b0f`), the one-shot open after a Fern restart (`810e704`), passing Kobo Home's rotation to Fern (`2edbecb`), and opening Fern even when that rotation can't be read (`8f5387e`). The `fern.12` build was made from `8f5387e`, exported with `git archive`. NickelHook submodule unchanged at `03abed0`.
 - **Code.** `src/nickelmenu.cc` and the option list in `res/doc`. Stock fork-v1.5 only connects the tab's `tapped()` signal, which always opens the popup, and always adds the tab last. The patch adds three opt-in settings:
 
   `experimental:menu_main_15505_tap_item:<label>`
@@ -61,15 +67,15 @@ The version is `fork-v1.5-fern.<n>-g<commit>`: `<n>` counts the Fern changes on 
 
 **Reproducibility.** Only `libnm.so` is reproducible. `Kobo.tgz` embeds the build time as the modification time of its tar member, so its hash changes on every build; compare the library inside it instead.
 
-**Artifacts** (git-ignored, `private/nickelmenu-fern-build-open-once/`, with `SHA256SUMS`, `build.log` and `baseline-build.log`), build `fork-v1.5-fern.8-g810e704`:
+**Artifacts** (git-ignored, `private/nickelmenu-fern-build-rotation-fallback/`, with `SHA256SUMS`, `build.log` and `baseline-build.log`), build `fork-v1.5-fern.12-g8f5387e`:
 
 | File | SHA-256 |
 |---|---|
-| `Kobo.tgz` (only member `imageformats/libnm.so`, root-owned, 0755) | `8377510c9cdd10175afa5bd04e015a5b753c844f614bb0eb76d6370296014669` |
-| `libnm.so` (pinned in `release/build-release.py`) | `39b8e1bfa5f638658ddcfd372bbef8716dc6ce121db0d83d8385db0ebc12433e` |
+| `Kobo.tgz` (only member `imageformats/libnm.so`, root-owned, 0755) | `3f7fde5e4b8b9f7fccdb10f48b2e54ae70aedb9fd2079e16d15fef6813f97729` |
+| `libnm.so` (pinned in `release/build-release.py`) | `ff6a58c713c417bff4a2afe36c14cbbea2037e0ee93faf6e1ebd63ecdafe15f7` |
 | `baseline-libnm.so` (the control build, not for install) | `8ae1b75f1e7f5e3b56659c9dd338318078d797e4591aa5e64065501019ac601a` |
 
-The previous build, `fork-v1.5-fern.7-g29a3b0f` (no one-shot open), stays in `private/nickelmenu-fern-build-second/`: `Kobo.tgz` `f725f186d30b0bf6ff367ba6a131da4229f5b6a9d3744e7c9e284fddcf6e6028`, `libnm.so` `4c6bedc7076ff11c29ed451fa88423dfeb099371694d2c88f2160a07d77e1861`. Earlier builds (`fern.4` to `fern.7`) and their hashes are in the maintainer's private records. To package one of them with `release/build-release.py`, pass `--nickelmenu-lib-sha256` with its library hash. Each build compiled with `-Werror` and the package checker passed paths, permissions, ARM hard-float and Qt6 dependencies. The Qt5 target was not built.
+The previous build, the one in Fern 0.2 (it refused to open Fern when Kobo Home's rotation couldn't be read), is kept for rollback in the same folder as `rollback-fern-0.2-Kobo.tgz`: `Kobo.tgz` `8377510c9cdd10175afa5bd04e015a5b753c844f614bb0eb76d6370296014669`, `libnm.so` `39b8e1bfa5f638658ddcfd372bbef8716dc6ce121db0d83d8385db0ebc12433e`. Earlier builds (`fern.4` to `fern.8`) and their hashes are in the maintainer's private records. To package one of them with `release/build-release.py`, pass `--nickelmenu-lib-sha256` with its library hash. Each build compiled with `-Werror` and the package checker passed paths, permissions, ARM hard-float and Qt6 dependencies. The Qt5 target was not built.
 
 Then clean up as [Builds and cleanup](../AGENTS.md#-builds-and-cleanup) in AGENTS.md says.
 
@@ -87,7 +93,7 @@ Copy the archived stock package `recovery/Kobo-readalong-recovery/packages/Nicke
 
 After restarting with the package and config installed:
 
-1. **Version.** Before anything else, open a second USB or SSH session after the restart and confirm `.adds/.nm.initialized` reads `NickelMenu fork-v1.5-fern.8-g810e704`. Any other string means the package was not consumed, or NickelMenu could not rewrite `.adds/nm/doc` and its marker, which looks the same. Either way, stop: the rest of the test would exercise the old build.
+1. **Version.** Open a second USB or SSH session after the restart. Confirm that `.adds/.nm.initialized` contains `NickelMenu ` followed by the version of the package installed. If the marker differs, check whether the updater consumed the package and whether NickelMenu could rewrite `.adds/nm/doc` and its marker before continuing.
 2. **Label, icon and order.** The Home bar shows **Fern** as its second tab, right after Home, and the stock tabs keep their order and labels around it. The log has `Added button at position 2, at layout index <n>.`
 3. **Long press.** From Home, hold **Fern** for about one second. The NickelMenu list appears while you hold, above **Fern**, starting at its left edge, and fully on screen. **Fern** may darken while you press, but once the list is open it is drawn normally again (light background, dark icon and label). The log has `restoring the NickelMenu tab colors (long press)`.
 4. **Lift after long press.** Lift your finger. The list stays open, Fern does not start, and **Fern** is not dark.

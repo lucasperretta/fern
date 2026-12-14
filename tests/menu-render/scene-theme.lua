@@ -394,7 +394,7 @@ if part("pages") then
     scene("theme-page-number-contrast", panelScene, "home", 2, themePath("Number contrast"))
     scene("theme-page-main-rose-strong", panelScene, "home", 2, THEME,
         { look = { palette = "rose", intensity = "strong" } })
-    scene("theme-page-main-teal-vivid", panelScene, "reader", 4, { "Settings", "Theme & colors" },
+    scene("theme-page-main-teal-vivid", panelScene, "reader", 4, { "Theme & colors" },
         { look = { palette = "teal", intensity = "vivid", background = true, bars = true } })
     scene("theme-page-palettes-oak", panelScene, "home", 2, themePath(openPalettes),
         { look = { palette = "oak" }, shelf = "shelf-wood" })

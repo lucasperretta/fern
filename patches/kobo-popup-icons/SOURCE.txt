@@ -1,3 +1,5 @@
 Lucide icons, ISC license. The thin-line variants follow the approved Kobo design gallery.
 The settings glyph is from the Kobo audiobook plugin's Lucide icon set.
 https://lucide.dev/
+opening-clock is Lucide "clock", drawn in the muted token (#525849) for the book-opening card
+(2-book-opening-hourglass.lua); the menu set's clock.svg is Lucide "history".

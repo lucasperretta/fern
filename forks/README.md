@@ -12,7 +12,7 @@ KOReader itself is not copied here. Fern's changes to it are user patches and so
 
 ## 📌 A note on `btmanager.lua`
 
-`audiobook.koplugin/btmanager.lua` in this folder is the fork's development copy. Release packages do not ship it. They ship a pinned build: this file plus `patches/audiobook-v0.6.20-manual-route-diagnostic.patch` and `patches/audiobook-v0.6.20-monza-pulse-query.patch`, accepted only when the result matches a recorded SHA-256. `release/build-release.py` enforces this, and `tests/installed-btmanager.sh` rebuilds the same file for the test suite.
+`audiobook.koplugin/btmanager.lua` in this folder is the fork's development copy. Release packages do not ship it. They ship a pinned build: this file at a recorded earlier commit (`packaging/btmanager-base.lua`) plus `patches/audiobook-v0.6.20-manual-route-diagnostic.patch`, `patches/audiobook-v0.6.20-monza-pulse-query.patch` and `patches/audiobook-v0.6.20-airpods-in-use.patch`, accepted only when the result matches a recorded SHA-256. `release/build-release.py` enforces this, and `tests/installed-btmanager.sh` rebuilds the same file for the test suite.
 
 ## 🔁 Sending changes upstream
 

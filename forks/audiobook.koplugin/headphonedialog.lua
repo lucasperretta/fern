@@ -1,5 +1,5 @@
 --[[--
-Choose headphones: one opaque rounded dialog over the reading page.
+Choose a device: one opaque rounded dialog over the reading page.
 
 Renders the state of a headphonepicker.lua controller in the approved Kobo
 redesign language (docs/menu-redesign/headphones.html): serif heading with a
@@ -551,7 +551,7 @@ function Dialog:scanButton(y, enabled)
     local p = palette
     y = y + u(9)
     local h = u(40)
-    local label = TextWidget:new{ text = _("Scan for headphones"), face = face(u(15)),
+    local label = TextWidget:new{ text = _("Scan for devices"), face = face(u(15)),
         fgcolor = enabled and p.scan_ink or p.muted }
     local glyph = u(16)
     local lw = label:getSize().w
@@ -603,7 +603,7 @@ function Dialog:layout()
     -- painted inside the frame, and no content is placed from it.
     self.border = math.max(sheet_line(1.5), u(1.5), 1)
     self.lead_end = nil
-    -- A new device list (scan, Choose another pair) starts on its first page.
+    -- A new device list (scan, Choose another device) starts on its first page.
     if self.listed ~= picker.devices then
         self.listed = picker.devices
         self.page = 1
@@ -614,11 +614,11 @@ function Dialog:layout()
     if state == "pairing" then
         -- bt:pair blocks KOReader's UI thread, so this state offers no button
         -- it could not honour; Cancel returns once pairing hands back control.
-        y = self:header(_("Pairing headphones"))
+        y = self:header(_("Pairing device"))
         y = self:detail(y, "bt", deviceName(picker.selected),
-            _("Pairing these headphones… The reader can’t respond to taps until pairing finishes."))
+            _("Fern can’t respond until pairing finishes."))
     elseif state == "connecting" then
-        y = self:header(_("Connecting headphones"))
+        y = self:header(_("Connecting to device"))
         y = self:detail(y, "clock-plain", deviceName(picker.selected), _("Checking the stereo audio connection…"))
         y = self:buttons(y, { { _("Cancel"), function() picker:cancel() end } })
     elseif state == "failed" then
@@ -632,25 +632,25 @@ function Dialog:layout()
                 u(15) + u(47) + bottomInset(self.width))
         end
         y = self:buttons(y, {
-            { _("Choose another pair"), function() picker:chooseAnother() end },
+            { _("Choose another device"), function() picker:chooseAnother() end },
             { _("Retry"), function() picker:retry() end, true },
         })
     elseif state == "scanning" then
-        y = self:header(_("Scan for headphones"))
-        y = self:lead(y, _("Looking for nearby headphones. Put a new pair in pairing mode to make it visible."))
+        y = self:header(_("Searching for devices"))
+        y = self:lead(y, _("Searching…"))
         y = self:buttons(y, { { _("Back"), function() picker:back() end } })
     elseif state == "power" then
         y = self:header(_("Bluetooth unavailable"))
         y = self:lead(y, _("Fern couldn’t turn on Bluetooth. Check Bluetooth in Kobo Home."))
         y = self:buttons(y, { { _("Close"), function() picker:cancel() end } })
     else
-        y = self:header(_("Choose headphones"))
+        y = self:header(_("Choose a device"))
         local lead = picker.scan_failure
-            or (picker.queued and _("Select a pair to play this sentence.")
-                or _("Connect a pair, then tap Play when you’re ready."))
+            or (picker.queued and _("Select a device to play this sentence.")
+                or _("Connect a device…"))
         y = self:lead(y, lead)
         if #picker.devices == 0 then
-            y = self:detail(y, "bt", _("No headphones found"), _("Put the headphones in pairing mode and scan again."))
+            y = self:detail(y, "bt", _("No devices found"), _("Put the device in pairing mode and scan again."))
         else
             y = self:rows(y, picker.devices)
         end

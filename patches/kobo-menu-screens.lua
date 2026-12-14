@@ -41,6 +41,11 @@ local function coverStamp(path)
             parts[#parts + 1] = file and (file .. "@" .. tostring(modified(file))) or "-"
         end
     end)
+    -- The Storyteller cover the card shows instead (2-fern-storyteller-covers.lua),
+    -- which can arrive after the card was first drawn.
+    local Cover = package.loaded.fern_storyteller_cover
+    local cover = Cover and Cover.pathFor(path)
+    parts[#parts + 1] = cover and (cover .. "@" .. tostring(modified(cover))) or "-"
     return table.concat(parts, "\0")
 end
 
@@ -1116,6 +1121,37 @@ local function pageButtons(plugin)
     return button_modules[path] or nil
 end
 
+local function captionedRow(item)
+    item.kobo_widget = function(panel, width)
+        return SpeedRow:new{ panel = panel, item = item, width = width, height = panel.row_h }
+    end
+    return item
+end
+
+function Kobo.sleepCropRows(crop, book)
+    local function choice(mode, label)
+        return {
+            text = label, radio = true, kobo_icon = "book",
+            checked_func = function() return crop.mode() == mode end,
+            callback = function() crop.setMode(mode) end,
+        }
+    end
+    local rows = {
+        Kobo.noteRow(_("Book cover cropping")),
+        choice("home", _("Match Home")),
+        choice("always", _("Always crop")),
+        choice("never", _("Never crop")),
+    }
+    if book then
+        rows[#rows + 1] = {
+            text = _("Always crop this book"), kobo_icon = "book",
+            checked_func = function() return crop.forced(book) end,
+            callback = function() crop.setForced(book, not crop.forced(book)) end,
+        }
+    end
+    return rows
+end
+
 -- A select row: its value is the current choice, and it opens a page of
 -- that select's choices (as Theme & colors › Battery style does), each a
 -- radio row with a caption saying what it does.
@@ -1123,16 +1159,11 @@ local function selectRow(PB, plugin, name, row, enabled)
     local function choices()
         local page = { kobo_title = row.text }
         for _i, choice in ipairs(PB.selects[name].choices) do
-            local item
-            item = {
+            page[#page + 1] = captionedRow{
                 text = choice.text, radio = true, kobo_caption = choice.caption,
                 checked_func = function() return PB.choice(plugin, name).id == choice.id end,
                 callback = function() PB.setChoice(plugin, name, choice.id) end,
             }
-            item.kobo_widget = function(panel, width)
-                return SpeedRow:new{ panel = panel, item = item, width = width, height = panel.row_h }
-            end
-            page[#page + 1] = item
         end
         return page
     end
@@ -1189,9 +1220,14 @@ local function audioRows(ui, get_panel)
         end
     end
     local buttons, button_press, button_hold, headphones = pageButtonsRows(ui)
+    local focus = focusDim(ui.audiobook)
+    local dim = focus and focus.selects and focus.selects.mode and selectRow(focus, ui.audiobook, "mode", {
+        text = _("Dim text"), kobo_icon = "contrast", menu_item_id = "kobo_focus_mode",
+    })
     local rows = {
         speedRow(ui, get_panel),
         surroundingRow(ui, get_panel) or false,
+        dim or false,
         {
             text = _("Sleep timer"), kobo_icon = "timer", enabled_func = active, help_text = needs,
             mandatory_func = function()
@@ -1288,20 +1324,19 @@ end
 
 -- A gallery row that also holds native rows the gallery does not list on its
 -- own: the destination's rows, then the extras. One row opens directly.
-local function withExtras(label, name, glyph, items, extras)
-    local kept = {}
-    for _, row in ipairs(extras) do if row then kept[#kept + 1] = row end end
-    local function rows()
-        local list = items(name)
-        for _, row in ipairs(kept) do list[#list + 1] = row end
-        return list
-    end
-    local count = #rows()
-    if count == 0 then return nil end
-    if count == 1 then
-        return setmetatable({ text = label, text_func = false, kobo_icon = glyph }, { __index = rows()[1] })
-    end
-    return Kobo.groupRow(label, glyph, rows)
+local function settingsRows(native, group, home)
+    return {
+        home and group(_("Library"), "Settings › Library", "library"),
+        group(_("Screen"), "Settings › Screen", "sun"),
+        not home and group(_("Reading"), "Settings › Reading", "book"),
+        group(_("Connections"), "Settings › Connections", "wifi"),
+        home and group(_("Audio"), "Settings › Audio", "headphones"),
+        ThemeMenu and ThemeMenu.row(native),
+        group(_("Controls"), "Settings › Controls", "phone"),
+        group(_("Sleep & power"), "Settings › Sleep & power", "sleep"),
+        group(_("Language, time & units"), "Settings › Language, time & units", "clock"),
+        group(_("Advanced"), "Settings › Advanced", "setting"),
+    }
 end
 
 local function homeTabs(ui)
@@ -1314,24 +1349,7 @@ local function homeTabs(ui)
                 native("bookmark_browser", _("Browse annotations"), "mark"),
                 native("statistics", _("Reading statistics"), "stats"),
             }),
-            -- The gallery's ten rows and Theme & colors (after Screen), in order,
-            -- on one page. The native Document and Device menus open from the
-            -- matching rows.
-            Kobo.tab("settings", _("Settings"), "setting", _("Settings"), {
-                group(_("Library"), "Settings › Library", "library"),
-                group(_("Screen"), "Settings › Screen", "sun"),
-                ThemeMenu and ThemeMenu.row(native) or nil,
-                group(_("Connections"), "Settings › Connections", "wifi"),
-                group(_("Controls"), "Settings › Controls", "phone"),
-                group(_("Sleep & power"), "Settings › Sleep & power", "sleep"),
-                group(_("Audio"), "Settings › Audio", "headphones"),
-                withExtras(_("Documents"), "Settings › Documents", "book", items,
-                    { native("document", _("Document preferences"), "setting") }),
-                group(_("Language, time & units"), "Settings › Language, time & units", "clock"),
-                withExtras(_("Device"), "Settings › Device", "system", items,
-                    { native("device", _("More device settings"), "setting") }),
-                group(_("Lookup & search"), "Settings › Lookup & search", "search"),
-            }),
+            Kobo.tab("settings", _("Settings"), "gear", _("Settings"), settingsRows(native, group, true)),
             Kobo.tab("more", _("More"), "ellipsis", _("More options"), {
                 -- Gallery order and glyphs.
                 group(_("Reading tools"), "More › Reading tools", "book"),
@@ -1342,22 +1360,8 @@ local function homeTabs(ui)
                 About and About.row() or nil,
             }),
         }
-        -- Eleven rows with Theme & colors: 7 design px more keep them on one page.
-        if ThemeMenu then tabs[2].kobo_stretch = 7 end
         return tabs
     end
-end
-
--- More › Settings in a book: the plan's rows with Theme & colors after Screen.
-local function settingsRow(native, group, items)
-    if not ThemeMenu or #items("More › Settings") == 0 then
-        return group(_("Settings"), "More › Settings", "setting")
-    end
-    local row = Kobo.groupRow(_("Settings"), "setting", function()
-        return ThemeMenu.insert(items("More › Settings"), ThemeMenu.row(native), _("Screen"))
-    end)
-    row.kobo_destination = "More › Settings"
-    return row
 end
 
 -- Fixed-layout books (PDF, DjVu, comics) have no aligned narration: the
@@ -1406,8 +1410,16 @@ local function readerTabs(ui, get_panel)
         else
             audio = audioRows(ui, get_panel)
         end
-        audio[#audio + 1] = native("audiobook_bluetooth", _("Headphones"), "headphones")
-        audio[#audio + 1] = native("audiobook", _("Narration settings"), "setting")
+        audio[#audio + 1] = native("bluetooth_settings_shortcut", _("Devices"), "headphones")
+        local narration_settings = native("audiobook", _("Narration settings"), "setting")
+        if kind == "kopt" and audio[2] and narration_settings and narration_settings.sub_item_table then
+            local choices = {}
+            for _, choice in ipairs(narration_settings.sub_item_table) do
+                if not choice.fern_unaligned_audiobook then choices[#choices + 1] = choice end
+            end
+            narration_settings = setmetatable({ sub_item_table = choices }, { __index = narration_settings })
+        end
+        audio[#audio + 1] = narration_settings
         return {
             Kobo.tab("book", _("Book"), "book", _("This book"), {
                 narration(ui),
@@ -1421,8 +1433,8 @@ local function readerTabs(ui, get_panel)
             }),
             Kobo.tab("text", _("Text"), "type", _("Text & layout"), textRows(ui, native, group, kind, items)),
             Kobo.tab("audio", _("Audio"), "headphones", _("Audiobook"), audio),
+            Kobo.tab("settings", _("Settings"), "gear", _("Settings"), settingsRows(native, group, false)),
             Kobo.tab("more", _("More"), "ellipsis", _("More options"), {
-                settingsRow(native, group, items),
                 group(_("Library"), "More › Library", "library"),
                 group(_("Dictionaries & translation"), "More › Reading tools › Dictionaries & translation", "language"),
                 group(_("Reading tools"), "More › Reading tools", "book"),

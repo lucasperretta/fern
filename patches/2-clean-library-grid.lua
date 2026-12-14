@@ -10,8 +10,12 @@ local T = require("ffi/util").template
 
 local default_gap = 8
 local default_side_margin = 16
-local default_radius = 4
 local default_crop_tolerance = 12
+local home_cover_scale = 0.96
+local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_binding, Hardcover = pcall(dofile, patch_dir .. "FernHardcover.lua")
+if not has_binding or type(Hardcover) ~= "table" or not (Hardcover.depth and Hardcover.front
+        and Hardcover.back and Hardcover.ledge) then Hardcover = nil end
 
 -- A read that never writes: readSetting(key, default) would save the default, which
 -- froze the built-in defaults and the portrait values into the landscape keys.
@@ -24,74 +28,225 @@ local function gridSetting(key, default)
     return value
 end
 
-local function gridMenu(ui, bookinfo)
-    local function dimensions(axis, label, minimum, maximum, default, orientation)
-        local setting = "nb_" .. axis .. "_" .. orientation
-        return {
-            text_func = function() return T(label, ui.file_chooser[setting]) .. "  ›" end,
-            callback = function()
-                local chooser = ui.file_chooser
-                local SpinWidget = require("ui/widget/spinwidget")
-                require("ui/uimanager"):show(SpinWidget:new{
-                    title_text = T(label, chooser[setting]),
-                    value = chooser[setting],
-                    value_min = minimum,
-                    value_max = maximum,
-                    default_value = default,
-                    precision = "%d",
-                    callback = function(picker)
-                        local chooser = ui.file_chooser
-                        bookinfo:saveSetting(setting, picker.value)
-                        chooser[setting], FileChooser[setting] = picker.value, picker.value
-                        chooser:updateItems()
-                    end,
-                })
-            end,
-        }
+local function gridPanelPage(Kobo, layouts, switches)
+    local kit = Kobo.kit
+    local u, rect, fill, fillRound, outline = kit.u, kit.rect, kit.fill, kit.fillRound, kit.outline
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    local floor, max, min = math.floor, math.max, math.min
+    local landscape = Screen:getWidth() > Screen:getHeight()
+    local Preview = InputContainer:extend{}
+
+    function Preview:init()
+        kit.rowGestures(self)
+        local p = kit.palette()
+        self.labels = {}
+        for i, label in ipairs{ _("Portrait"), _("Landscape") } do
+            self.labels[i] = kit.TextWidget:new{
+                text = label, face = kit.face(u(15)), fgcolor = p.ink,
+                bold = (i == 2) == landscape and kit.MEDIUM or nil,
+                max_width = floor(self.width / 2) - u(14),
+            }
+        end
     end
-    local function appearance(key, label, default, maximum, orientation)
-        local setting = orientation == "landscape" and (key .. "_landscape") or key
-        local function value() return gridSetting(setting, gridSetting(key, default)) end
-        return {
-            text_func = function() return T(label, value()) .. "  ›" end,
-            callback = function()
-                local SpinWidget = require("ui/widget/spinwidget")
-                require("ui/uimanager"):show(SpinWidget:new{
-                    title_text = T(label, value()),
-                    value = value(),
-                    value_min = 0,
-                    value_max = maximum,
-                    default_value = default,
-                    precision = "%d",
-                    callback = function(picker)
-                        G_reader_settings:saveSetting(setting, picker.value)
-                        ui.file_chooser:updateItems()
-                    end,
-                })
+
+    function Preview:paintTo(bb, x, y)
+        self.dimen.x, self.dimen.y = x, y
+        self._painted = true
+        local p = kit.palette()
+        local half, control_h = floor(self.width / 2), u(44)
+        local inset, border = u(3), max(1, u(1))
+        for i, label in ipairs(self.labels) do
+            local left = x + (i - 1) * half + inset
+            local width, height = half - 2 * inset, control_h - 2 * inset
+            local active = (i == 2) == landscape
+            fillRound(bb, left, y + inset, width, height, active and p.rail_active or p.paper, u(5))
+            outline(bb, left, y + inset, width, height, border, active and p.mark or p.rail_line, u(5))
+            if kit.Press.isDown(self.panel, label) then
+                kit.Press.paintRounded(bb, left, y + inset, width, height, u(5))
+            end
+            local size = label:getSize()
+            label:paintTo(bb, left + floor((width - size.w) / 2), y + floor((control_h - size.h) / 2))
+        end
+
+        local grid = layouts[landscape and 2 or 1]
+        local cols, rows = grid[1].value(), grid[2].value()
+        local gap = max(1, u(1 + grid[3].value() / 8))
+        local margin = u(5 + grid[4].value() / 4)
+        local tolerance = grid[5].value()
+        local top, preview_h = y + control_h + inset, self.height - control_h - 2 * inset
+        fillRound(bb, x, top, self.width, preview_h, p.rail, u(5))
+        local grid_w = min(self.width, u(landscape and 202 or 158))
+        margin = min(margin, floor((grid_w - 1) / 2))
+        local inside = grid_w - 2 * margin
+        fill(bb, x + floor((self.width - inside) / 2), top + border, inside, preview_h - 2 * border, p.card)
+        local w = max(1, min(
+            floor((grid_w - 2 * margin - (cols - 1) * gap) / cols),
+            floor((preview_h - 2 * border - (rows - 1) * gap) / (rows * 1.35))))
+        local h = max(1, floor(w * 1.35))
+        local origin_x = x + floor((self.width - cols * w - (cols - 1) * gap) / 2)
+        local origin_y = top + floor((preview_h - rows * h - (rows - 1) * gap) / 2)
+        local tones = { p.mark, p.muted, p.head_line }
+        for row = 0, rows - 1 do
+            for col = 0, cols - 1 do
+                -- Vary the sample aspect ratios to show fitting and cropping.
+                local source = (row * cols + col) % 3
+                local trim = source * 8
+                local draw_w = trim <= tolerance and w or max(1, floor(w * (100 - trim) / 100))
+                local bx = origin_x + col * (w + gap) + floor((w - draw_w) / 2)
+                fill(bb, bx, origin_y + row * (h + gap), draw_w, h, tones[source + 1])
+            end
+        end
+    end
+
+    function Preview:pressTarget(pos)
+        local x, y = pos.x - self.dimen.x, pos.y - self.dimen.y
+        if x < 0 or x >= self.width or y < 0 or y >= u(44) then return end
+        local half, inset = floor(self.width / 2), u(3)
+        local index = x < half and 1 or 2
+        return self.labels[index], rect(self.dimen.x + (index - 1) * half + inset,
+            self.dimen.y + inset, half - 2 * inset, u(44) - 2 * inset)
+    end
+
+    function Preview:onTapSelect(_, ges)
+        if not self._painted or not ges or not ges.pos then return true end
+        local target = self:pressTarget(ges.pos)
+        if target then
+            local chosen = target == self.labels[2]
+            if landscape ~= chosen then
+                landscape = chosen
+                self.panel:configChanged()
+            end
+        end
+        return true
+    end
+
+    function Preview:free()
+        for _, label in ipairs(self.labels) do label:free() end
+    end
+
+    local function page()
+        local entries = { kobo_title = _("Cover grid layout"), refresh_func = page }
+        entries[1] = {
+            kobo_widget = function(panel, width)
+                return Preview:new{ panel = panel, width = width, height = u(44 + 65) }
             end,
+            ignored_by_menu_search = true,
+        }
+        for _, option in ipairs(layouts[landscape and 2 or 1]) do
+            local row = { text = option.label, kobo_icon = option.icon, keep_menu_open = true,
+                callback = option.open }
+            row.kobo_widget = function(panel, width)
+                row.kobo_stepper = {
+                    value = function() return option.value() .. option.unit end,
+                    widest = option.maximum .. option.unit,
+                    step = function(direction)
+                        -- The preview and Home both change when a value is applied.
+                        panel.refresh_row = nil
+                        local value = option.value()
+                        local step = direction == "-" and -option.step or option.step
+                        local next_value = max(option.minimum, min(option.maximum, value + step))
+                        if next_value ~= value then option.apply(next_value, panel) end
+                    end,
+                }
+                return Kobo.Row:new{ panel = panel, item = row, width = width, height = panel.row_h }
+            end
+            entries[#entries + 1] = row
+        end
+        for _, switch in ipairs(switches) do entries[#entries + 1] = switch end
+        return entries
+    end
+    return page()
+end
+
+local function gridMenu(ui, bookinfo)
+    local function setting(label, stock_label, icon, step, unit, minimum, maximum, default, value, save)
+        local function title() return T(stock_label, value()) end
+        local function apply(next_value, panel)
+            save(next_value, panel)
+            ui.file_chooser:updateItems()
+            if panel and not panel.closed then
+                panel.refresh_row = nil
+                panel:configChanged()
+            end
+        end
+        local function open(panel)
+            local SpinWidget = require("ui/widget/spinwidget")
+            require("ui/uimanager"):show(SpinWidget:new{
+                title_text = title(), value = value(), value_min = minimum, value_max = maximum,
+                default_value = default, precision = "%d",
+                callback = function(picker) apply(picker.value, panel) end,
+            })
+        end
+        return {
+            label = label, icon = icon, step = step, unit = unit, minimum = minimum, maximum = maximum,
+            value = value, apply = apply, open = open,
+            native = { text_func = function() return title() .. "  ›" end, callback = function() open() end },
         }
     end
     local function layout(orientation, columns, rows)
+        local function dimensions(axis, label, stock_label, icon, default)
+            local key = "nb_" .. axis .. "_" .. orientation
+            return setting(label, stock_label, icon, 1, "", 2, 8, default,
+                function() return ui.file_chooser[key] or default end,
+                function(value)
+                    bookinfo:saveSetting(key, value)
+                    ui.file_chooser[key], FileChooser[key] = value, value
+                end)
+        end
+        local function appearance(key, label, stock_label, icon, step, unit, default, maximum)
+            local landscape_name = key .. "_landscape"
+            local name = orientation == "landscape" and landscape_name or key
+            return setting(label, stock_label, icon, step, unit, 0, maximum, default,
+                function() return gridSetting(name, gridSetting(key, default)) end,
+                function(value, panel)
+                    -- Preserve the old value in the other orientation if it still inherits this one.
+                    if panel and name == key and gridSetting(landscape_name) == nil then
+                        local previous = gridSetting(key, default)
+                        if value ~= previous then G_reader_settings:saveSetting(landscape_name, previous) end
+                    end
+                    G_reader_settings:saveSetting(name, value)
+                end)
+        end
         return {
-            dimensions("cols", _("Books per row (%1)"), 3, 8, columns, orientation),
-            dimensions("rows", _("Rows per page (%1)"), 2, 8, rows, orientation),
-            appearance("library_grid_gap", _("Cover spacing (%1)"), default_gap, 24, orientation),
-            appearance("library_grid_radius", _("Corner rounding (%1)"), default_radius, 18, orientation),
-            appearance("library_grid_side_margin", _("Side margins (%1)"), default_side_margin, 48, orientation),
-            appearance("library_grid_crop_tolerance", _("Cover crop tolerance (%1%)"), default_crop_tolerance, 30, orientation),
+            dimensions("cols", _("Columns"), _("Books per row (%1)"), "columns", columns),
+            dimensions("rows", _("Rows"), _("Rows per page (%1)"), "pages", rows),
+            appearance("library_grid_gap", _("Cover spacing"), _("Cover spacing (%1)"), "spacing", 2, "", default_gap, 24),
+            appearance("library_grid_side_margin", _("Side margins"), _("Side margins (%1)"), "margin", 2, "", default_side_margin, 48),
+            appearance("library_grid_crop_tolerance", _("Crop tolerance"), _("Cover crop tolerance (%1%)"), "book", 1, "%", default_crop_tolerance, 30),
         }
+    end
+    local function toggle(label, icon, key, redraw)
+        return {
+            text = label, kobo_icon = icon,
+            checked_func = function() return G_reader_settings:nilOrTrue(key) end,
+            callback = function()
+                G_reader_settings:flipNilOrTrue(key)
+                if redraw then ui.file_chooser:updateItems() end
+            end,
+        }
+    end
+    local layouts = { layout("portrait", 4, 3), layout("landscape", 5, 2) }
+    local swipe = toggle(_("Swipe vertically to turn pages"), "tap", "library_grid_vertical_swipe", false)
+    local current = toggle(_("Show current book"), "book", "library_show_current_book", true)
+    local hardcover = Hardcover and toggle(_("Hardcover"), "book", "library_hardcover", true)
+    local function stockRows(layout_rows)
+        local rows = {}
+        for _, option in ipairs(layout_rows) do rows[#rows + 1] = option.native end
+        return rows
     end
 
     return {
-        text = _("Grid layout"),
+        text = _("Cover grid layout"),
+        kobo_panel_sub_item_table_func = function(Kobo)
+            local switches = { current }
+            if hardcover then switches[#switches + 1] = hardcover end
+            switches[#switches + 1] = swipe
+            return gridPanelPage(Kobo, layouts, switches)
+        end,
         sub_item_table = {
-            { text = _("Portrait"), sub_item_table = layout("portrait", 4, 3) },
-            { text = _("Landscape"), sub_item_table = layout("landscape", 5, 2) },
-            {
-                text = _("Swipe vertically to turn pages"),
-                checked_func = function() return G_reader_settings:nilOrTrue("library_grid_vertical_swipe") end,
-                callback = function() G_reader_settings:flipNilOrTrue("library_grid_vertical_swipe") end,
-            },
+            { text = _("Portrait"), sub_item_table = stockRows(layouts[1]) },
+            { text = _("Landscape"), sub_item_table = stockRows(layouts[2]) },
+            swipe, current, hardcover or nil,
         },
     }
 end
@@ -104,7 +259,7 @@ local function orientedGridSetting(key, default)
     return saved
 end
 
-local function fitCover(cover, width, height)
+local function fitCover(cover, width, height, depth_x, depth_y, cover_scale)
     local size = cover:getSize()
     local scale = math.max(width / size.w, height / size.h)
     local scaled_width = math.max(width, math.floor(size.w * scale + 0.5))
@@ -113,7 +268,13 @@ local function fitCover(cover, width, height)
     local tolerance = tonumber(orientedGridSetting("library_grid_crop_tolerance", default_crop_tolerance))
         or default_crop_tolerance
     local retained = 1 - math.max(0, math.min(30, tolerance)) / 100
-    if width / scaled_width < retained or height / scaled_height < retained then return size end
+    if width / scaled_width < retained or height / scaled_height < retained then
+        if not depth_x and cover_scale == 1 then return size end
+        -- Keep unusually wide or tall covers proportional, with space for the binding.
+        scale = math.min(cover_scale - (depth_x or 0) / size.w, cover_scale - (depth_y or 0) / size.h)
+        width, height = math.max(1, math.floor(size.w * scale)), math.max(1, math.floor(size.h * scale))
+        scaled_width, scaled_height = width, height
+    end
     if scaled_width ~= size.w or scaled_height ~= size.h then
         local RenderImage = require("ui/renderimage")
         cover._bb = RenderImage:scaleBlitBuffer(cover._bb, scaled_width, scaled_height, cover._bb_disposable)
@@ -126,22 +287,155 @@ local function fitCover(cover, width, height)
 end
 
 local background_setting = "library_home_background"
+local default_shelf_material = "shelf-wood"
+local shelf_angles = { flatter = 25, current = 32, deeper = 39 }
+local shelf_face, shelf_shadow, shelf_slope = 20, 11, 13
+local wood_setting, grain_setting, angle_setting =
+    "library_shelf_wood_color", "library_shelf_grain", "library_shelf_angle"
 local background_dir = require("datastorage"):getDataDir() .. "/assets/home-backgrounds/"
 local logger = require("logger")
 local catalog_ok, background_catalog = pcall(dofile, background_dir .. "catalog.lua")
 if not catalog_ok then background_catalog = {} end
 
+local function shelfAsset(key)
+    if type(key) ~= "string" then return end
+    local panel = key:gsub("%-roomy$", "")
+    local ledge = panel:gsub("%-grain$", ""):gsub("%-white$", "")
+    if ledge == "shelf-mono" or ledge == "shelf-wood" then return panel, ledge end
+end
+
+-- Read earlier combined choices without rewriting them. A background change
+-- remembers both parts before replacing the old preset.
+local function shelves()
+    local key = gridSetting(background_setting, default_shelf_material)
+    local _, previous_material = shelfAsset(key)
+    local _, saved_material = shelfAsset(gridSetting("library_shelf_style", nil))
+    return gridSetting("library_show_shelves", previous_material ~= nil),
+        saved_material or previous_material or default_shelf_material
+end
+
+-- "Shelves follow the palette" (Settings › Theme & colors): the shelf panel and
+-- ledge to draw for the chosen shelf, and the tone to multiply them with.
+-- Wood palettes show the wood shelf as it is; every other palette tones the
+-- grayscale shelf. Off (the default) the chosen shelf is drawn untouched.
+local function shelfTheme(panel, ledge)
+    local ok, theme = pcall(function()
+        return package.loaded.kobo_theme or dofile(patch_dir .. "KoboTheme.lua")
+    end)
+    if not ok or not theme or not theme.get("shelves") then return panel, ledge end
+    local tokens = theme.resolved()
+    local base = tokens.wood and "shelf-wood" or "shelf-mono"
+    local themed = base .. panel:sub(#ledge + 1)
+    local tone = not tokens.wood and tokens.shelf or nil
+    if tone and not (Screen.isColorEnabled and Screen:isColorEnabled()) then
+        local gray = theme.luma(tone)
+        tone = { gray, gray, gray }
+    end
+    return themed, base, tone, true
+end
+
+local function refreshGrid(ui)
+    ui.file_chooser:updateItems()
+    require("ui/uimanager"):setDirty(ui, "full")
+end
+
+local function shelfControls(ui, items)
+    items.library_show_shelves = {
+        text = _("Show shelves"),
+        checked_func = function() return (shelves()) end,
+        callback = function()
+            G_reader_settings:saveSetting("library_show_shelves", not shelves())
+            refreshGrid(ui)
+        end,
+    }
+    local labels = {}
+    local function style(key, label)
+        labels[key] = label
+        return {
+            text = label, radio = true,
+            checked_func = function() local _, current = shelves(); return key == current end,
+            callback = function()
+                G_reader_settings:saveSetting("library_shelf_style", key)
+                refreshGrid(ui)
+            end,
+        }
+    end
+    local function picker(text, icon, key, default, enabled, choices)
+        local entries, names = {}, {}
+        local function current()
+            local value = gridSetting(key, default)
+            return names[value] and value or default
+        end
+        for i, choice in ipairs(choices) do
+            local value, label = choice[1], choice[2]
+            names[value] = label
+            entries[i] = {
+                text = label, radio = true,
+                checked_func = function() return current() == value end,
+                callback = function()
+                    G_reader_settings:saveSetting(key, value)
+                    refreshGrid(ui)
+                end,
+            }
+        end
+        return {
+            text = text, kobo_icon = icon, enabled_func = enabled,
+            mandatory_func = function() return names[current()] end,
+            sub_item_table = entries,
+        }
+    end
+    local function wood()
+        local enabled, material = shelves()
+        if not enabled then return false end
+        local _, effective = shelfTheme(material, material)
+        return effective == "shelf-wood"
+    end
+    local function angled()
+        return shelves() and Hardcover and G_reader_settings:nilOrTrue("library_hardcover")
+    end
+    items.library_shelf_style = {
+        text = _("Shelf style"),
+        enabled_func = function() return (shelves()) end,
+        mandatory_func = function() local _, current = shelves(); return labels[current] end,
+        sub_item_table = {
+            style("shelf-wood", _("Wood")), style("shelf-mono", _("Grayscale")),
+            picker(_("Wood color"), "palette", wood_setting, "oak", wood, {
+                { "honey", _("Current wood") }, { "ash", _("Pale ash") },
+                { "oak", _("Muted oak") }, { "walnut", _("Soft walnut") },
+            }),
+            picker(_("Grain visibility"), "layers", grain_setting, "clear", wood, {
+                { "faint", _("Faint") }, { "light", _("Light") }, { "clear", _("Clear") },
+            }),
+            picker(_("Shelf angle"), "book", angle_setting, "deeper", angled, {
+                { "flatter", _("Flatter") }, { "current", _("Current") }, { "deeper", _("Deeper") },
+            }),
+        },
+    }
+end
+
 local function homeBackgroundMenu(ui)
     local translate = _
+    local labels = {}
+    local function selected()
+        local saved = gridSetting(background_setting, default_shelf_material)
+        return shelfAsset(saved) or saved
+    end
     local function choice(key, label)
+        labels[key] = translate(label)
         return {
-            text = _(label),
+            text = labels[key],
             radio = true,
-            checked_func = function() return gridSetting(background_setting, "off") == key end,
+            checked_func = function() return selected() == key end,
             callback = function()
+                local enabled, style = shelves()
+                if gridSetting("library_show_shelves", nil) == nil then
+                    G_reader_settings:saveSetting("library_show_shelves", enabled)
+                end
+                if not shelfAsset(gridSetting("library_shelf_style", nil)) then
+                    G_reader_settings:saveSetting("library_shelf_style", style)
+                end
                 G_reader_settings:saveSetting(background_setting, key)
-                ui.file_chooser:updateItems()
-                require("ui/uimanager"):setDirty(ui, "full")
+                refreshGrid(ui)
             end,
         }
     end
@@ -169,69 +463,53 @@ local function homeBackgroundMenu(ui)
             entries[#entries + 1] = {text = translate(group[1]), sub_item_table = styles}
         end
     end
-    if installed("shelf-mono") and installed("shelf-wood") then
-        local shelves = {
-            choice("shelf-mono", "Grayscale shelves"),
-            choice("shelf-mono-roomy", "Grayscale shelves · inset ledges"),
-            choice("shelf-wood", "Wood shelves"),
-            choice("shelf-wood-roomy", "Wood shelves · inset ledges"),
-        }
-        if installed("shelf-mono-grain") then
-            table.insert(shelves, choice("shelf-mono-grain", "Grayscale shelves · grain"))
-            table.insert(shelves, choice("shelf-mono-grain-roomy", "Grayscale grain · inset ledges"))
-        end
-        if installed("shelf-wood-white") then
-            table.insert(shelves, choice("shelf-wood-white-roomy", "Wood shelves · white"))
-        end
-        if installed("shelf-wood-grain") then
-            table.insert(shelves, choice("shelf-wood-grain", "Wood shelves · grain"))
-            table.insert(shelves, choice("shelf-wood-grain-roomy", "Wood grain · inset ledges"))
-        end
-        entries[#entries + 1] = { text = _("Shelves"), sub_item_table = shelves }
+    local surfaces = {}
+    for _, surface in ipairs{
+        { "shelf-wood", "Wood" }, { "shelf-wood-grain", "Wood grain" },
+        { "shelf-mono", "Grayscale" }, { "shelf-mono-grain", "Grayscale grain" },
+        { "shelf-wood-white", "White" },
+    } do
+        if installed(surface[1]) then surfaces[#surfaces + 1] = choice(surface[1], surface[2]) end
     end
-    return {text = _("Home background"), sub_item_table = entries}
+    if #surfaces > 0 then
+        entries[#entries + 1] = { text = _("Solid colors & grain"), sub_item_table = surfaces }
+    end
+    return {
+        text = _("Home background"),
+        mandatory_func = function() return labels[selected()] end,
+        sub_item_table = entries,
+    }
 end
 
 local function clearBackground(chooser)
     local layer = chooser._library_background
     if not layer then return end
     if layer.image then layer.image:free() end
-    if layer.ledge then layer.ledge:free() end
+    if layer.wood then
+        for _, board in ipairs(layer.wood) do board.image:free() end
+    elseif layer.ledge then
+        layer.ledge:free()
+    end
     chooser._library_background = nil
 end
 
 local function copyBackground(layer, bb, x, y, width, height)
+    if not layer.x or not layer.image then return end
     local left, top = x - layer.x, y - layer.y
     if left < 0 or top < 0 or left + width > layer.w or top + height > layer.h then return end
     bb:blitFrom(layer.image, x, y, left, top, width, height)
     return true
 end
 
-local function roundCover(cover, radius, chooser)
-    if radius == 0 then return end
-    local paint = cover.paintTo
-    function cover:paintTo(bb, x, y)
-        paint(self, bb, x, y)
-        local size = self:getSize()
-        local r = math.min(radius, math.floor(math.min(size.w, size.h) / 2))
-        local layer = chooser._library_background
-        local function corner(left, top, width)
-            if layer and layer.image and not Screen.night_mode
-                    and copyBackground(layer, bb, left, top, width, 1) then return end
-            bb:paintRect(left, top, width, 1, Blitbuffer.COLOR_WHITE)
+-- Menu infers every row's column count from the first row. Translate
+-- its one-column focus coordinates only while it updates the page.
+local moveFocusTo = FileChooser.moveFocusTo
+if moveFocusTo then
+    function FileChooser:moveFocusTo(x, y, ...)
+        if self._fern_focus_current and y > 1 then
+            x, y = (y - 2) % self.nb_cols + 1, math.floor((y - 2) / self.nb_cols) + 2
         end
-        for row = 0, r - 1 do
-            local dy = r - row - 0.5
-            local inset = math.floor(r - math.sqrt(r * r - dy * dy) + 0.5)
-            if inset > 0 then
-                local right = x + size.w - inset
-                local bottom = y + size.h - row - 1
-                corner(x, y + row, inset)
-                corner(right, y + row, inset)
-                corner(x, bottom, inset)
-                corner(right, bottom, inset)
-            end
-        end
+        return moveFocusTo(self, x, y, ...)
     end
 end
 
@@ -240,6 +518,7 @@ end
 local original_page_info = FileChooser.updatePageInfo
 function FileChooser:updatePageInfo(...)
     original_page_info(self, ...)
+    self._fern_focus_current = nil
     if self.name ~= "filemanager" or self.onReturn or not self.return_button then return end
     local can_ascend = G_reader_settings:isFalse("show_parent_folder") and self.path ~= "/"
         and not (G_reader_settings:isTrue("lock_home_folder") and self.path == G_reader_settings:readSetting("home_dir"))
@@ -266,6 +545,62 @@ local function isHomeGrid(chooser)
     if not isLibraryGrid(chooser) or not chooser.path then return false end
     local home = require("apps/filemanager/filemanagerutil").getHomeFolder()
     return chooser.path:gsub("/+$", "") == home:gsub("/+$", "")
+end
+
+local loaded, FernCurrentBook = pcall(dofile, patch_dir .. "FernCurrentBook.lua")
+if not loaded or type(FernCurrentBook) ~= "table" or type(FernCurrentBook.paint) ~= "function" then
+    FernCurrentBook = nil
+end
+
+local function currentIndex(chooser)
+    if not FernCurrentBook or not isHomeGrid(chooser) or chooser.ui and chooser.ui.selected_files
+            or not G_reader_settings:nilOrTrue("library_show_current_book") then return end
+    local home = chooser._storyteller_home
+    if home and (home.search_open or home.search or (home.query or "") ~= "") then return end
+    local path = G_reader_settings:readSetting("lastfile")
+    if type(path) ~= "string" or path == "" then return end
+    for i, entry in ipairs(chooser.item_table) do
+        if entry.path == path and entry.is_file and (not entry.storyteller_book or entry.storyteller_local)
+                and require("libs/libkoreader-lfs").attributes(path, "mode") == "file" then
+            return i
+        end
+    end
+end
+
+-- CoverBrowser saves a position in a rectangular grid. Keep it before
+-- switchItemTable limits it to the book count (page two can start at slot
+-- 13 with only ten books). An explicit focus still takes precedence.
+local switchItemTable = FileChooser.switchItemTable
+if FernCurrentBook and switchItemTable then
+    function FileChooser:switchItemTable(title, items, number, ...)
+        if items and number and number > 0 then self._fern_saved_slot = number end
+        local result = switchItemTable(self, title, items, number, ...)
+        self._fern_saved_slot = nil
+        return result
+    end
+end
+
+local function currentPage(chooser, page)
+    local current = currentIndex(chooser)
+    -- Leave stock paging alone unless the current book was or is shown.
+    if not current and not chooser._fern_current_index then return end
+    chooser._fern_current_index = current
+    local cols, capacity = chooser.nb_cols, chooser.perpage
+    local count = #chooser.item_table
+    if current then
+        count = count + cols - 1
+        local focus = chooser.itemnumber
+        if focus and focus > 0 then
+            local slot = focus == current and 1 or focus + cols - (focus > current and 1 or 0)
+            page = math.ceil(slot / capacity)
+        elseif chooser._fern_saved_slot then
+            page = math.ceil(chooser._fern_saved_slot / capacity)
+        end
+    end
+    chooser.page_num = math.ceil(count / capacity)
+    chooser.page = math.min(page, math.max(1, chooser.page_num))
+    chooser._fern_current_entry = current and chooser.page == 1 and chooser.item_table[current] or nil
+    return current
 end
 
 local function setupStorytellerHome(BookInfoManager, CoverBrowser)
@@ -492,37 +827,6 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
     return Tile
 end
 
-local function shelfAsset(key)
-    if type(key) ~= "string" then return end
-    local panel = key:gsub("%-roomy$", "")
-    local ledge = panel:gsub("%-grain$", ""):gsub("%-white$", "")
-    if ledge == "shelf-mono" or ledge == "shelf-wood" then return panel, ledge end
-end
-
--- "Shelves follow the palette" (Settings › Theme & colors): the shelf panel and
--- ledge to draw for the chosen shelf, and the tone to multiply them with.
--- Wood palettes show the wood shelf as it is; every other palette tones the
--- grayscale shelf. Off (the default) the chosen shelf is drawn untouched.
-local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
-local function shelfTheme(panel, ledge)
-    local ok, theme = pcall(function()
-        return package.loaded.kobo_theme or dofile(patch_dir .. "KoboTheme.lua")
-    end)
-    if not ok or not theme or not theme.get("shelves") then return panel, ledge end
-    local tokens = theme.resolved()
-    local base = tokens.wood and "shelf-wood" or "shelf-mono"
-    local themed = base .. panel:sub(#ledge + 1)
-    if require("libs/libkoreader-lfs").attributes(background_dir .. themed .. ".jpg", "mode") ~= "file" then
-        themed = base
-    end
-    local tone = not tokens.wood and tokens.shelf or nil
-    if tone and not (Screen.isColorEnabled and Screen:isColorEnabled()) then
-        local gray = theme.luma(tone)
-        tone = { gray, gray, gray }
-    end
-    return themed, base, tone
-end
-
 -- A copy of `source` in 32 bpp multiplied by the tone; frees `source`.
 local function toned(source, tone)
     if not source or not tone then return source end
@@ -558,61 +862,135 @@ local function renderBackground(renderer, path, width, height)
     return result
 end
 
-local function paintLibraryBackground(chooser, bb, x, y)
-    local key = gridSetting(background_setting, "off")
-    if key == "off" or Screen.night_mode or not isHomeGrid(chooser) then
+-- The status bar paints first. All three parts of Home share one centered
+-- crop, even when only one of the bars is being repainted.
+local function homeLayer(chooser)
+    local key = gridSetting(background_setting, default_shelf_material)
+    local enabled, style = shelves()
+    if (key == "off" and not enabled) or Screen.night_mode or not isHomeGrid(chooser) then
         clearBackground(chooser)
         return
     end
 
-    local width, height = chooser.inner_dimen.w, chooser.inner_dimen.h - chooser.others_height
+    local width, height = chooser.inner_dimen.w, chooser.inner_dimen.h
     if width <= 0 or height <= 0 then return end
     local ledge_height, ledge_inset
-    local shelf, shelf_ledge = shelfAsset(key)
-    local tone
+    local shelf, base = shelfAsset(key)
+    local tone, themed
     if shelf then
-        shelf, shelf_ledge, tone = shelfTheme(shelf, shelf_ledge)
-        ledge_height = chooser._library_shelf_ledge_height or 0
-        if ledge_height == 0 then return end
-        local preferred_inset = Screen:scaleBySize(key:match("%-roomy$") and 17 or 4)
-        local available_inset = math.max(0, chooser._library_grid_left - Screen:scaleBySize(3))
+        shelf, base, tone, themed = shelfTheme(shelf, base)
+    elseif key == "off" then
+        shelf = "shelf-wood-white"
+    elseif type(key) == "string" and key:match("^[mc][1-9]%-[1-4]$") then
+        shelf = key
+    end
+    local shelf_ledge, ledge_tone, wood, grain
+    local geometry = chooser._library_shelf_geometry
+    if enabled and (chooser._library_shelf_ledge_height or 0) > 0 then
+        local _, material, tint = shelfTheme(style, style)
+        shelf_ledge, ledge_tone = material, tint
+        ledge_height = chooser._library_shelf_ledge_height
+        local preferred_inset = Screen:scaleBySize(17)
+        -- The sloping ends take space out of the back edge. Leave a lip
+        -- even beside the last page of the rightmost book.
+        local lip = Screen:scaleBySize(3)
+        if geometry then lip = lip + math.floor(geometry.scale * shelf_slope + 0.5) end
+        local available_inset = math.max(0, chooser._library_grid_left - lip)
         ledge_inset = math.min(preferred_inset, available_inset)
-    elseif type(key) ~= "string" or not key:match("^[mc][1-9]%-[1-4]$") then
-        clearBackground(chooser)
-        return
+        if shelf_ledge == "shelf-wood" then
+            wood = gridSetting(wood_setting, "oak")
+            grain = gridSetting(grain_setting, "clear")
+        end
     end
 
-    -- The drawn shelf and its tone are part of the cached layer's identity, so
-    -- a palette change repaints the shelves on the next Home paint.
-    local look = (shelf or key) .. (tone and ("/" .. table.concat(tone, ",")) or "")
+    local look = table.concat({ shelf or "", shelf_ledge or "", table.concat(tone or {}, ","),
+        table.concat(ledge_tone or {}, ","), wood or "", grain or "",
+        geometry and geometry.top or "", chooser.nb_rows or 1 }, "/")
     local layer = chooser._library_background
     if not layer or layer.key ~= key or layer.look ~= look or layer.w ~= width or layer.h ~= height
             or layer.ledge_height ~= ledge_height or layer.ledge_inset ~= ledge_inset then
         clearBackground(chooser)
-        layer = { key = key, look = look, w = width, h = height, ledge_height = ledge_height, ledge_inset = ledge_inset }
+        layer = { key = key, look = look, w = width, h = height, ledge_height = ledge_height,
+            ledge_inset = ledge_inset, copy = copyBackground }
         chooser._library_background = layer
+        if themed and require("libs/libkoreader-lfs").attributes(background_dir .. shelf .. ".jpg", "mode") ~= "file" then
+            shelf = base
+        end
         local renderer = require("ui/renderimage")
-        local ok, image = pcall(renderBackground, renderer, background_dir .. (shelf or key) .. ".jpg", width, height)
-        if ok then layer.image = toned(image, tone) else logger.warn("Home background:", image) end
-        if layer.image and ledge_height then
-            local ledge_ok, ledge = pcall(renderer.renderImageFile, renderer,
-                background_dir .. shelf_ledge .. "-ledge.png", false, width - 2 * ledge_inset, ledge_height)
-            if ledge_ok then layer.ledge = toned(ledge, tone) else logger.warn("Home shelf:", ledge) end
-            if not layer.ledge then
-                layer.image:free()
-                layer.image = nil
+        if shelf then
+            local ok, image = pcall(renderBackground, renderer, background_dir .. shelf .. ".jpg", width, height)
+            if ok then layer.image = toned(image, tone) else logger.warn("Home background:", image) end
+        end
+        if ledge_height then
+            local ledge_width = width - 2 * ledge_inset
+            local theme = package.loaded.kobo_theme
+            if wood and theme and theme.shelfWood and Hardcover and Hardcover.wood then
+                layer.wood = {}
+                local top = geometry and geometry.top or math.floor(ledge_height * 0.6)
+                for row = 1, chooser.nb_rows or 1 do
+                    local colors = theme.shelfWood(wood, row)
+                    local image = Hardcover.wood(ledge_width, ledge_height, top, colors, grain, row)
+                    layer.wood[row] = { image = image, colors = colors }
+                end
+                layer.ledge = layer.wood[1].image
+            else
+                local ledge_ok, ledge = pcall(renderer.renderImageFile, renderer,
+                    background_dir .. shelf_ledge .. "-ledge.png", false, ledge_width, ledge_height)
+                if ledge_ok then layer.ledge = toned(ledge, ledge_tone) else logger.warn("Home shelf:", ledge) end
             end
         end
     end
-    if not layer.image then return end
-    layer.x, layer.y = x, y
-    bb:blitFrom(layer.image, x, y, 0, 0, width, height)
+    if layer.image or layer.ledge then return layer end
+end
+
+local function paintStrip(bb, x, y, w, h, bottom)
+    local manager = package.loaded["apps/filemanager/filemanager"]
+    local chooser = manager and manager.instance and manager.instance.file_chooser
+    local size = chooser and chooser.inner_dimen
+    if not size or w ~= size.w or h <= 0 or h > size.h then return false end
+    local layer = homeLayer(chooser)
+    if not layer or not layer.image then return false end
+    bb:blitFrom(layer.image, x, y, 0, bottom and layer.h - h or 0, w, h)
+    return true
+end
+package.loaded.kobo_home_background = { paintStrip = paintStrip }
+
+local function paintLibraryBackground(chooser, bb, x, y)
+    local layer = homeLayer(chooser)
+    if not layer then return end
+    -- An empty, mirrored grid has zero width and starts at the right edge.
+    -- Anchor its background to the full-width header in either direction.
+    local title = not chooser.no_title and chooser.title_bar and chooser.title_bar.dimen
+    local top = title and title.h or 0
+    x = title and title.x or x
+    local footer = chooser._kobo_bottom_panel
+    local bottom = footer and footer.height or chooser.page_info and chooser.page_info:getSize().h or 0
+    local width, height = layer.w, layer.h - top - bottom
+    if height <= 0 then return end
+    layer.x, layer.y = x, y - top
+    layer:copy(bb, x, y, width, height)
     if layer.ledge then
-        for row = 1, chooser.nb_rows do
-            local top = chooser._library_grid_top + row * chooser.item_height + (row - 1) * chooser._library_row_gap
+        local ledge_inset, ledge_height = layer.ledge_inset, layer.ledge_height
+        local last, origin = chooser.nb_rows, chooser._library_grid_top
+        if chooser._fern_current_entry then
+            last = math.min(last, 1 + math.ceil((#chooser.item_table - 1) / chooser.nb_cols))
+            origin = (chooser._fern_current_top or origin)
+                + (chooser._fern_current_height or chooser.item_height) - chooser.item_height
+        end
+        origin = origin - (chooser._library_shelf_seat or 0)
+        local first = chooser._fern_current_entry and 2 or 1
+        for row = first, last do
+            local top = origin + row * chooser.item_height + (row - 1) * chooser._library_row_gap
             if top >= 0 and top < height then
-                bb:pmulalphablitFrom(layer.ledge, x + ledge_inset, y + top, 0, 0,
-                    width - 2 * ledge_inset, math.min(ledge_height, height - top))
+                local w, h = width - 2 * ledge_inset, math.min(ledge_height, height - top)
+                local board = layer.wood and layer.wood[row - first + 1]
+                local source = board and board.image or layer.ledge
+                if chooser._fern_hardcover then
+                    chooser._fern_hardcover.ledge(bb, x + ledge_inset, y + top, w, h, source,
+                        chooser._library_shelf_geometry, board and board.colors)
+                else
+                    bb:pmulalphablitFrom(source, x + ledge_inset, y + top, 0, 0, w, h)
+                end
             end
         end
     end
@@ -621,9 +999,78 @@ end
 -- The shelf painter, for the render harness (tests/menu-render/scene-theme.lua).
 package.loaded.kobo_library_shelves = { paint = paintLibraryBackground }
 
+-- The file browser always uses covers. Keep stock list controls together for
+-- History, Collections and other screens that still use lists.
+local function relocateListSettings(menu_items, chooser)
+    local sections = menu_items.filebrowser_settings and menu_items.filebrowser_settings.sub_item_table
+    local list_pages = {}
+    local function matches(row, label)
+        if not row or type(row.text_func) ~= "function" or type(row.callback) ~= "function" then return false end
+        local ok, actual = pcall(row.text_func)
+        return ok and actual == label
+    end
+    local function shrinkRow(row)
+        return row and row.text == _("Shrink item font size to fit more text")
+            and type(row.checked_func) == "function" and type(row.callback) == "function"
+    end
+    local function moveRows(label, rows, count)
+        local moved = {}
+        for i = 1, count do moved[i] = table.remove(rows, 1) end
+        list_pages[#list_pages + 1] = { text = label, sub_item_table = moved }
+    end
+    for _index, section in ipairs(sections or {}) do
+        local rows = section.sub_item_table
+        if rows and section.text == _("Mosaic and detailed list settings") then
+            local portrait = T(_("Items per page in portrait mosaic mode: %1 × %2"),
+                chooser.nb_cols_portrait, chooser.nb_rows_portrait)
+            local landscape = T(_("Items per page in landscape mosaic mode: %1 × %2"),
+                chooser.nb_cols_landscape, chooser.nb_rows_landscape)
+            if matches(rows[1], portrait) and matches(rows[2], landscape) then
+                table.remove(rows, 2)
+                table.remove(rows, 1)
+                if matches(rows[1], T(_("Items per page in portrait list mode: %1"), chooser.files_per_page or 10))
+                        and shrinkRow(rows[2]) then
+                    moveRows(_("Detailed list"), rows, 2)
+                end
+            end
+        elseif rows and section.text == _("Classic mode settings") and FileChooser.getItemFontSize then
+            local count = G_reader_settings:readSetting("items_per_page") or FileChooser.items_per_page_default
+            local font = FileChooser.font_size or FileChooser.getItemFontSize(count)
+            if matches(rows[1], T(_("Items per page: %1"), count))
+                    and matches(rows[2], T(_("Item font size: %1"), font)) and shrinkRow(rows[3]) then
+                moveRows(_("Classic list"), rows, 3)
+            end
+        end
+    end
+    if #list_pages > 0 then
+        menu_items.library_list_settings = {
+            text = _("List settings"), sorting_hint = "filemanager_settings", sub_item_table = list_pages,
+            kobo_icon = "list",
+        }
+    end
+end
+
+local function coverSize(width, height, scale)
+    local h = math.max(1, math.floor(height * scale))
+    return math.min(width, math.max(1, math.floor(h * 2 / 3))), h
+end
+
 local installed = false
 userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     if installed then return end
+    -- The hook receives the class after init. Use the live instance before
+    -- Home builds its chooser. The file-manager setter skips an unchanged
+    -- mode and leaves History and Collections alone even in unified mode.
+    if coverbrowser and coverbrowser.setupFileManagerDisplayMode then
+        local browser = require("pluginloader"):getPluginInstance("coverbrowser")
+        browser:setupFileManagerDisplayMode("mosaic_image")
+        -- Keep old gesture assignments readable without offering or running them.
+        local dispatcher = require("dispatcher")
+        dispatcher:removeAction("set_display_mode")
+        dispatcher:registerAction("set_display_mode", {
+            category = "none", title = _("Cover grid (automatic)"), condition = false,
+        })
+    end
     local mosaic = require("mosaicmenu")
     local item = userpatch.getUpValue(mosaic._updateItemsBuildUI, "MosaicMenuItem")
     if not item then return end
@@ -637,23 +1084,33 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     if not BookInfoManager:getSetting("nb_cols_portrait") then FileChooser.nb_cols_portrait = 4 end
     if not BookInfoManager:getSetting("nb_rows_portrait") then FileChooser.nb_rows_portrait = 3 end
     if not BookInfoManager:getSetting("nb_cols_landscape") then FileChooser.nb_cols_landscape = 5 end
+    if not BookInfoManager:getSetting("nb_rows_landscape") then FileChooser.nb_rows_landscape = 2 end
 
     if coverbrowser then
         local addToMainMenu = coverbrowser.addToMainMenu
         function coverbrowser:addToMainMenu(menu_items)
             addToMainMenu(self, menu_items)
+            menu_items.filemanager_display_mode = nil -- also keeps it out of Menu search
             local chooser = self.ui.file_chooser
             if chooser then
-                if catalog_ok then menu_items.library_home_background = homeBackgroundMenu(self.ui) end
+                if catalog_ok then
+                    menu_items.library_home_background = homeBackgroundMenu(self.ui)
+                    shelfControls(self.ui, menu_items)
+                end
                 menu_items.library_grid_layout = gridMenu(self.ui, BookInfoManager)
+                relocateListSettings(menu_items, chooser)
             end
         end
     end
 
     local recalc = mosaic._recalculateDimen
     function mosaic:_recalculateDimen(...)
+        local page = self.page
         recalc(self, ...)
         if not isLibraryGrid(self) then return end
+        currentPage(self, page)
+        local home = isHomeGrid(self)
+        self._fern_hardcover = G_reader_settings:nilOrTrue("library_hardcover") and Hardcover or nil
         local gap = Screen:scaleBySize(orientedGridSetting("library_grid_gap", default_gap))
         local margin = Screen:scaleBySize(orientedGridSetting("library_grid_side_margin", default_side_margin))
         local bar_clearance = Screen:scaleBySize(12)
@@ -664,24 +1121,51 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         gap = math.max(0, gap)
         self.item_margin = gap
         local rows = self.nb_rows
-        local ledge_height
-        local key = gridSetting(background_setting, "off")
-        if isHomeGrid(self) and shelfAsset(key) then
-            -- Leave one ledge height of open space above every following row.
-            local available = math.floor((height - 2 * bar_clearance - rows) / (2 * rows - 1))
-            ledge_height = math.max(0, math.min(Screen:scaleBySize(12), gap + 2, available))
+        local unit = math.min(Screen:getWidth(), Screen:getHeight()) / 1264
+        local ledge_height, depth = 0, 0
+        self._library_shelf_geometry = nil
+        if home and shelves() then
+            local reference_depth = shelf_angles[gridSetting(angle_setting, "deeper")] or shelf_angles.deeper
+            local reference_height = self._fern_hardcover and reference_depth + shelf_face + shelf_shadow
+                or shelf_angles.current
+            local available = math.floor((height - 2 * bar_clearance - (rows - 1) * gap - rows) / rows)
+            ledge_height = math.max(0, math.min(available, math.floor(reference_height * unit + 0.5)))
+            if self._fern_hardcover and ledge_height > 0 then
+                local scale = ledge_height / reference_height
+                depth = math.max(1, math.floor(reference_depth * scale + 0.5))
+                self._library_shelf_geometry = {
+                    top = depth, base = math.floor((reference_depth + shelf_face) * scale + 0.5),
+                    height = ledge_height, scale = scale,
+                }
+                margin = math.max(margin, math.floor(shelf_slope * scale + 0.5)
+                    + Screen:scaleBySize(3))
+            end
         end
-        self._library_shelf_ledge_height = ledge_height
-        local row_gap = ledge_height and 2 * ledge_height or gap
-        local bottom_ledge = ledge_height or 0
-        self._library_row_gap = row_gap
+        self._library_shelf_ledge_height = ledge_height > 0 and ledge_height or nil
         self.item_width = math.max(1, math.floor((width - 2 * margin - (self.nb_cols - 1) * gap) / self.nb_cols))
-        local max_height = math.floor((height - 2 * bar_clearance - (rows - 1) * row_gap - bottom_ledge) / rows)
+        local reserved = ledge_height - math.floor(depth / 2)
+        local max_height = math.floor((height - 2 * bar_clearance - (rows - 1) * gap) / rows) - reserved
         self.item_height = math.max(1, math.min(max_height, math.floor(self.item_width * 3 / 2)))
+        if home then self.item_width = math.max(1, math.floor(self.item_width * home_cover_scale)) end
+        local rise = 0
+        if depth > 0 then
+            local cover_w, cover_h = coverSize(self.item_width, self.item_height, home_cover_scale)
+            local _, cover_rise = self._fern_hardcover.depth(cover_w, cover_h)
+            rise = math.min(depth, cover_rise)
+        end
+        -- The center of the binding depth rests at the center of the shelf top.
+        local seat = math.floor((depth + rise) / 2 + 0.5)
+        local tail = ledge_height - seat
+        self._library_shelf_seat, self._library_shelf_tail = seat, tail
+        self._library_row_gap = tail + gap
         self.item_dimen.w, self.item_dimen.h = self.item_width, self.item_height
         self._library_grid_left = math.floor((width - self.nb_cols * self.item_width - (self.nb_cols - 1) * gap) / 2)
-        self._library_grid_top = math.max(0,
-            math.floor((height - rows * self.item_height - (rows - 1) * row_gap - bottom_ledge) / 2))
+        local free = height - rows * self.item_height - (rows - 1) * self._library_row_gap - tail
+        self._library_grid_top = math.max(0, math.floor(free / 2))
+        self._fern_current_left = math.min(math.floor(52 * unit + 0.5), math.floor((width - 1) / 2))
+        self._fern_current_height = math.max(1,
+            math.min(math.floor(402 * unit + 0.5), self.item_height + free - 2 * bar_clearance))
+        self._fern_current_top = math.max(0, math.floor((free + self.item_height - self._fern_current_height) / 2))
     end
     -- The plugin copies methods into FileChooser before registered user patches run.
     if FileChooser._recalculateDimen == recalc then
@@ -689,6 +1173,47 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     end
 
     local build = mosaic._updateItemsBuildUI
+    -- Ask the stock builder for one wide item, then for the regular rows.
+    -- Only the visible entries need a new index. Keep the sorted table and
+    -- original entries for taps, holds, selection and subsequent refreshes.
+    local function buildCurrentPage(self, current)
+        local items, capacity, cols = self.item_table, self.perpage, self.nb_cols
+        local offset = (self.page - 1) * capacity
+        local first = self.page == 1
+        local focus = self.itemnumber
+        if first then
+            local width, height = self.item_width, self.item_height
+            self.item_width = self.inner_dimen.w - 2 * self._fern_current_left
+            self.item_height = self._fern_current_height
+            self.item_dimen.w, self.item_dimen.h = self.item_width, self.item_height
+            self.item_table, self.perpage = { items[current] }, 1
+            build(self)
+            items[current].idx = current
+            self.item_width, self.item_height = width, height
+            self.item_dimen.w, self.item_dimen.h = width, height
+            self.item_table, self.perpage = items, capacity
+            if #items == 1 or capacity == cols then return focus == current and 1 or nil end
+            table.remove(self.item_group) -- use the next row's leading space
+        end
+        local visible, selected = {}, nil
+        local start = first and 0 or offset - cols
+        for i = 1, first and capacity - cols or capacity do
+            local index = start + i
+            if index >= current then index = index + 1 end
+            if not items[index] then break end
+            visible[offset + i] = items[index]
+            if index == focus then selected = first and i + 1 or i end
+        end
+        self.item_table = visible
+        build(self)
+        self.item_table = items
+        for slot, entry in pairs(visible) do
+            local index = first and slot or slot - cols
+            entry.idx = index >= current and index + 1 or index
+        end
+        return first and focus == current and 1 or selected
+    end
+
     function mosaic:_updateItemsBuildUI(...)
         local controller = self._storyteller_home
         if controller then
@@ -697,7 +1222,15 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             self._fern_turn_pending = nil
             if StorytellerTile and StorytellerTile.beginPage then StorytellerTile.beginPage(self.perpage) end
         end
-        local selected = build(self, ...)
+        -- Page turns and Select books can skip the dimension calculation.
+        local current = isLibraryGrid(self) and currentPage(self, self.page)
+        local selected
+        if current then
+            selected = buildCurrentPage(self, current)
+            self._fern_focus_current = self._fern_current_entry and selected
+        else
+            selected = build(self, ...)
+        end
         if isHomeGrid(self) and self.ui then
             local refreshUI = require("ui/uimanager")
             if refreshUI:isWidgetShown(self.ui) then
@@ -723,14 +1256,14 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         end
         if isLibraryGrid(self) and #self.item_group > 1 then
             -- A fixed origin keeps the grid steady across short final pages.
-            self.item_group[1].width = self._library_grid_top
+            self.item_group[1].width = self._fern_current_entry and self._fern_current_top or self._library_grid_top
             if self._library_shelf_ledge_height then
-                self.item_group[#self.item_group].width = self._library_shelf_ledge_height
+                self.item_group[#self.item_group].width = self._library_shelf_tail
             end
             for i = 2, #self.item_group - 1, 2 do
                 if i > 2 then self.item_group[i - 1].width = self._library_row_gap end
                 local row = self.item_group[i][1]
-                row[1].width = self._library_grid_left
+                row[1].width = i == 2 and self._fern_current_entry and self._fern_current_left or self._library_grid_left
                 row:resetLayout()
             end
         end
@@ -848,24 +1381,53 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     function item:update(...)
         local controller = self.menu._storyteller_home
         self._storyteller_frame = nil
+        self._fern_ribbon_rise = nil
         if not (StorytellerTile and controller and StorytellerTile.update(self, controller, FakeCover)) then
             update(self, ...)
+            -- A late thumbnail can be the first successful index of a local
+            -- book. Get the matching metadata now, never during paint.
+            if self.menu._fern_current_entry == self.entry and self.filepath and self.bookinfo_found then
+                local info = BookInfoManager:getBookInfo(self.filepath, false)
+                self._fern_current_info = info and { title = info.title, authors = info.authors,
+                    ignore_meta = info.ignore_meta } or nil
+            end
         end
         if not isLibraryGrid(self.menu) then return end
         -- Stock onFocus changes the underline color. Its thickness and reserved space
         -- stay zero in this browser, including after focus and thumbnail refresh.
         local underline = self._underline_container
         underline.linesize, underline.padding, underline.dimen.h = 0, 0, self.height
+        if self.menu._fern_current_entry == self.entry then return end
         local container = underline[1]
         local frame = self.is_directory and container or container[1]
         if not frame or not frame.bordersize then return end
         frame.bordersize = 0
         if getmetatable(frame[1]) == ImageWidget then
             local cover = frame[1]
-            local cover_width = math.min(self.width, math.max(1, math.floor(self.height * 2 / 3)))
-            local size = fitCover(cover, cover_width, self.height)
-            roundCover(cover, Screen:scaleBySize(orientedGridSetting("library_grid_radius", default_radius)), self.menu)
+            local home = isHomeGrid(self.menu)
+            local scale = home and home_cover_scale or 1
+            local cover_width, cover_height = coverSize(self.width, self.height, scale)
+            local binding = self.menu._fern_hardcover
+            local dx, dy
+            if binding then dx, dy = binding.depth(cover_width, cover_height) end
+            self._fern_ribbon_rise = dx and dx > 0 and dy or nil
+            local size = fitCover(cover, cover_width - (dx or 0), cover_height - (dy or 0), dx, dy, scale)
             frame.width, frame.height = size.w, size.h
+            if binding then
+                local draw = cover.paintTo
+                local w, h = size.w, size.h
+                local menu = self.menu
+                function cover:paintTo(bb, x, y)
+                    binding.back(bb, x, y, w, h, dx, dy)
+                    draw(self, bb, x, y)
+                    binding.front(bb, x, y, w, h, dx, dy)
+                    local layer = menu._library_background
+                    if layer and layer.ledge and binding.contact then
+                        binding.contact(bb, x, y + h, w, layer.ledge_height,
+                            menu._library_shelf_geometry, menu._library_shelf_seat)
+                    end
+                end
+            end
             -- Shelf ledges follow row bottoms. Taller and shorter covers sit on the same ledge.
             container.ignore = "height"
             local paint, chooser = container.paintTo, self.menu
@@ -873,8 +1435,10 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
                 local layer = chooser._library_background
                 if layer and layer.ledge and not Screen.night_mode then
                     y = y + self.dimen.h - self[1]:getSize().h
+                elseif binding then
+                    y = y + dy + math.floor((self.dimen.h - size.h - dy) / 2)
                 end
-                return paint(self, bb, x, y)
+                return paint(self, bb, x - math.floor((dx or 0) / 2), y)
             end
         end
     end
@@ -882,6 +1446,19 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     local paint = item.paintTo
     function item:paintTo(bb, x, y)
         if isLibraryGrid(self.menu) then
+            self._fern_current_painted = nil
+            if FernCurrentBook and self.menu._fern_current_entry == self.entry then
+                -- The gesture ranges share dimen. Late thumbnail refreshes
+                -- use the underline's bounds even when it was never painted.
+                self.dimen.x, self.dimen.y = x, y
+                self[1].dimen.x, self[1].dimen.y = x, y
+                local ok, painted = pcall(FernCurrentBook.paint, self, bb, x, y)
+                if ok and painted == true then
+                    self._fern_current_painted = true
+                    return
+                end
+                self._fern_current_painted = nil
+            end
             -- The base painter draws the image/label and native multi-select dimming.
             local result = InputContainer.paintTo(self, bb, x, y)
             if StorytellerTile and self.menu._storyteller_home then

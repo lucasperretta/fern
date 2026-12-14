@@ -43,6 +43,7 @@ local _ = require("gettext")
 local Screen = Device.screen
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
 local Popup = dofile(directory .. "KoboPopup.lua")
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "sheet"
@@ -499,9 +500,14 @@ function Sheet:rebuild()
         title_width = title_width - self:u(48)
     elseif self.header_cover or self.header_icon then
         local slot_width = self:u(self.header_book and 31 or 21)
-        local leading = self.header_cover and Image:new{ image = self.header_cover, image_disposable = false }
-            or self:icon(self.header_icon, 21)
         local slot_height = self:u(self.header_book and 47 or 21)
+        local leading
+        if self.header_cover then
+            leading = has_hardcover and hardcoverCover(self.header_cover, slot_width, slot_height)
+                or Image:new{ image = self.header_cover, image_disposable = false }
+        else
+            leading = self:icon(self.header_icon, 21)
+        end
         header[#header + 1] = Center:new{ dimen = rect(0, 0, slot_width, slot_height), leading }
         header[#header + 1] = HSpace:new{ width = self:u(10) }
         title_width = title_width - slot_width - self:u(10)

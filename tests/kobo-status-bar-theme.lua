@@ -132,9 +132,9 @@ assert(sign.canShow(), "the reader menu can offer the USB sign")
 shown_window = nil
 assert(not sign.canShow(), "reading with the menu closed has no reachable USB sign")
 reader_status:free()
--- The plain divider is the footer's COLOR_GRAY (one design unit), shared by both bars.
+-- The folder header retains its own divider.
 local WHITE, DIVIDER = { 255, 255, 255 }, { 0xaa, 0xaa, 0xaa }
--- A point of the bar's background (the blank space beside the clock) and one of its divider.
+-- Probe the blank space beside the clock through the last row.
 local probe_x, last = 500, height - 1
 
 local function paint(reader)
@@ -143,16 +143,15 @@ local function paint(reader)
     status:paintTo(canvas, 0, 0)
     status:free()
 end
-local function expect(reader, background, line, message)
+local function expect(reader, background, message)
     paint(reader)
     assert(is(canvas, probe_x, 4, background) and is(canvas, 3, height - 1 - math.max(1, StatusBar.pixels(1)), background)
         and is(canvas, 1260, 2, background), message .. ": background")
-    assert(is(canvas, probe_x, last, line) and is(canvas, 0, last, line) and is(canvas, 1263, last, line),
-        message .. ": divider")
+    assert(is(canvas, probe_x, last, background) and is(canvas, 0, last, background) and is(canvas, 1263, last, background),
+        message .. ": unexpected divider")
 end
 
--- The Home search overlay paints the bar's own divider (2-material-library-icons.lua),
--- so opening Search keeps the line's weight and color.
+-- Keep the separate divider helper for the folder panel.
 local function expectDivider(line, message)
     canvas:fill(BB.COLOR_WHITE)
     StatusBar.paintDivider(canvas, 0, 0, 1264, height)
@@ -161,44 +160,77 @@ local function expectDivider(line, message)
         and is(canvas, probe_x, top - 1, WHITE), message)
 end
 
--- Defaults: white with the gray divider, in the reader and at Home.
-expect(true, WHITE, DIVIDER, "default look, reader")
-expect(false, WHITE, DIVIDER, "default look, Home")
-expectDivider(DIVIDER, "search overlay: the plain divider")
+-- Plain paper to the edge in a book and at Home.
+expect(true, WHITE, "default look, reader")
+expect(false, WHITE, "default look, Home")
+expectDivider(DIVIDER, "folder panel: the plain divider")
 
 -- A palette alone changes nothing: the bars are a separate switch.
 Theme.set("palette", "rose")
 Theme.set("intensity", "strong")
-expect(true, WHITE, DIVIDER, "palette without colored bars")
+expect(true, WHITE, "palette without colored bars")
 
--- Colored bars: the bar takes the palette's bar and line colors, at Home too.
+-- Without the Home background, both bars use the palette.
 Theme.set("bars", true)
 local look = Theme.resolved()
 local bar, line = Theme.display(look.bar), Theme.display(look.bar_line)
 assert(not (bar[1] == 255 and bar[2] == 255 and bar[3] == 255), "the rose bar is not white")
-expect(true, bar, line, "colored bars, reader")
-expect(false, bar, line, "colored bars, Home")
-expectDivider(line, "search overlay: the colored bars divider")
+expect(true, bar, "colored bars, reader")
+expect(false, bar, "colored bars, Home")
+expectDivider(line, "folder panel: the colored bars divider")
+
+-- Home restores its background on every paint. Books keep the theme even
+-- when the Home module is also loaded. A missing strip falls back to the theme.
+local calls = 0
+package.loaded.kobo_home_background = { paintStrip = function(bb, x, y, w, h, bottom)
+    assert(x == 0 and y == 0 and w == 1264 and h == height and bottom == false)
+    calls = calls + 1
+    bb:paintRect(x, y, w, h, BB.Color8(0xcc))
+    return true
+end }
+expect(false, { 204, 204, 204 }, "Home background")
+expect(true, bar, "stock book menu")
+assert(calls == 1)
+for _, reader in ipairs{ false, true } do
+    local attached = newBar(StatusBar, reader)
+    local rail, rule = Theme.display(look.rail), Theme.display(look.rail_line)
+    attached.host._kobo_panel = { visible = true, show_parent = attached.show_parent, rail_w = 136, rail_line_w = 2 }
+    attached:paintTo(canvas, 0, 0)
+    assert(is(canvas, probe_x, 4, rail) and is(canvas, probe_x, last - 2, rail),
+        "the open panel uses the rail fill through the whole status bar")
+    assert(is(canvas, 0, last - 1, rule) and is(canvas, 1263, last, rule),
+        "the open panel has a two-pixel full-width separator")
+    assert(is(canvas, 134, 4, reader and rule or rail), "the book divider joins the rail")
+    assert(attached.slots[1].icon_name == (reader and "fern-return" or nil))
+    attached.host._kobo_panel = nil
+    attached:paintTo(canvas, 0, 0)
+    assert(is(canvas, probe_x, last, reader and bar or { 204, 204, 204 }),
+        "the closed panel restores the ordinary status bar")
+    assert(attached.slots[1].icon_name == (reader and "home" or nil))
+    attached:free()
+end
+assert(calls == 2, "only the closed Home status bar paints the Home background")
+package.loaded.kobo_home_background.paintStrip = function() return false end
+expect(false, bar, "strip unavailable")
+package.loaded.kobo_home_background = nil
 
 -- A new palette shows on the next paint, with no restart.
 Theme.set("palette", "teal")
 local teal = Theme.display(Theme.resolved().bar)
 assert(teal[1] ~= bar[1] or teal[2] ~= bar[2] or teal[3] ~= bar[3])
-expect(true, teal, Theme.display(Theme.resolved().bar_line), "live palette change")
+expect(true, teal, "live palette change")
 
 -- With color rendering off the bar takes the tint's gray.
 screen.color = false
 local gray = Theme.luma(Theme.resolved().bar)
-local gray_line = Theme.luma(Theme.resolved().bar_line)
-expect(true, { gray, gray, gray }, { gray_line, gray_line, gray_line }, "grayscale")
+expect(true, { gray, gray, gray }, "grayscale")
 screen.color = true
 
 -- Night without "Keep palette hues": gray too, so inversion cannot change the hue.
 screen.night_mode = true
 Theme.invalidate()
 gray = Theme.luma(Theme.resolved().bar)
-gray_line = Theme.luma(Theme.resolved().bar_line)
-expect(true, { gray, gray, gray }, { gray_line, gray_line, gray_line }, "night")
+expect(true, { gray, gray, gray }, "night")
 screen.night_mode = false
 Theme.invalidate()
 
@@ -217,7 +249,7 @@ do
 end
 
 Theme.reset()
-expect(true, WHITE, DIVIDER, "restored defaults")
+expect(true, WHITE, "restored defaults")
 
 -- ── Without the battery mark ────────────────────────────────────────────
 -- A copy of the bar beside a battery file that fails: the bar loads anyway
@@ -280,7 +312,7 @@ fallback("battery mark that is no widget", true)
 
 -- ── Without the theme ───────────────────────────────────────────────────
 -- A copy of the bar beside a theme file that is missing or fails: the bar
--- loads anyway and paints the default look (white, gray divider) with its
+-- loads anyway and paints the default look (white) with its
 -- marks, in the reader and at Home.
 copy("KoboBatteryIcon.lua")
 local real_theme = package.loaded.kobo_theme
@@ -310,7 +342,7 @@ for _, case in ipairs({
         local status = newBar(Bar, reader)
         status:paintTo(canvas, 0, 0)
         assert(is(canvas, probe_x, 4, WHITE) and is(canvas, 1260, 2, WHITE), where .. ": white background")
-        assert(is(canvas, probe_x, last, DIVIDER), where .. ": gray divider")
+        assert(is(canvas, probe_x, last, WHITE), where .. ": white to the edge")
         local dark = 0
         for x = 0, 1263 do
             local r, g, b = rgb(canvas, x, math.floor(height / 2))

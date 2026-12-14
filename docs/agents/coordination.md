@@ -19,6 +19,7 @@ Paste this block into every brief as it is:
 - Never read from or write to a Kobo, over USB or SSH, and never touch a mounted Kobo volume (/Volumes, /media, /run/media or a drive letter).
 - Run tests/run-host.sh with the pinned LuaJIT and stock KOReader tree given through LUAJIT and KOREADER_STOCK (both from tests/setup-host.sh), and, when anything visible changed, the render harness (tests/menu-render/README.md) with a private output folder.
 - Report findings with file:line, a concrete scenario and a severity.
+- Use GLOSSARY.md terms in everything you write, and run python3 tests/glossary-check.py on your report and any text you add.
 ```
 
 ## 🔎 Blind review

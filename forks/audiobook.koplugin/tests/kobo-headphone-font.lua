@@ -1,7 +1,6 @@
 -- run-host: {fork} {stock}
 -- The headphone dialog's serif heading must draw with the real Noto Serif Bold
--- file, never with synthesized bold (lighter and narrower: "Choose headphones"
--- measured 585 px instead of 617 px in the VM render).
+-- file. The rendered heading is lighter and narrower with synthesized bold.
 --
 -- This loads the pinned stock KOReader frontend/ui/font.lua, so the face the
 -- heading ends up with is decided by stock's own rules: getFace's file lookup
@@ -111,8 +110,8 @@ local Dialog = dofile(root .. "headphonedialog.lua")
 local Picker = dofile(root .. "headphonepicker.lua")
 
 local HEADINGS = {
-    choose = "Choose headphones", scanning = "Scan for headphones", pairing = "Pairing headphones",
-    connecting = "Connecting headphones", failed = "Stereo audio unavailable", power = "Bluetooth unavailable",
+    choose = "Choose a device", scanning = "Searching for devices", pairing = "Pairing device",
+    connecting = "Connecting to device", failed = "Stereo audio unavailable", power = "Bluetooth unavailable",
 }
 local device = { name = "AirPods Max", address = "AA:00:00:00:00:01", paired = true }
 
@@ -174,7 +173,7 @@ do -- the heading needs no font list scan; body text keeps the UI font
     assert(serif == 1, "the dialog opens one serif face, got " .. serif)
     for _, part in ipairs(dialog.parts) do
         local w = part.widget
-        if w.text and w.text ~= "Choose headphones" then
+        if w.text and w.text ~= "Choose a device" then
             assert(not w.face.ftsize.path:find("Serif", 1, true), "body text is not serif: " .. w.text)
         end
     end

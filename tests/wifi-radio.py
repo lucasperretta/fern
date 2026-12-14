@@ -644,7 +644,11 @@ int fork(void);
 void _exit(int status);
 static const int WNOHANG = 1;
 static const int EINTR = 4;
+static const int PROT_READ = 1, PROT_WRITE = 2, MAP_SHARED = 1;
+void *mmap(void *, size_t, int, int, int, int64_t);
+int munmap(void *, size_t);
 ]]
+ffi.cdef("static const int MAP_ANONYMOUS = " .. (ffi.os == "OSX" and "4096" or "32") .. ";")
 local C = ffi.C
 local out = {}
 local function note(s) out[#out + 1] = s end
@@ -655,6 +659,7 @@ local connected = false
 local worker_exit = 1      -- exit status of background workers (real forked children)
 local settings = { wifi_was_on = not (auto and has.wifioff), wifi_enable_action = "turn_on",
                    auto_restore_wifi = scenario == "startup-fault" or scenario == "background-fault" or auto }
+if has.explicitoff then settings.fern_wifi_user_off = true end
 G_reader_settings = {
     readSetting = function(_, k) return settings[k] end,
     isTrue = function(_, k) return settings[k] == true end,
@@ -947,6 +952,340 @@ elseif scenario == "tap-fault" then
     note("wifi_was_on " .. tostring(settings.wifi_was_on))
     nm:enableWifi(nil, true)
     note("wifi_was_on " .. tostring(settings.wifi_was_on))
+elseif scenario == "ordered-wake" then
+    nm = dofile(core .. "/frontend/ui/network/manager.lua")
+    settings.auto_restore_wifi = true
+    local q = nm.quietWifi
+    local cycles, starts, callbacks, failures, restores = 0, 0, 0, 0, 0
+    local action, powered, manual_off, worker = 0, true, false, nil
+    local radio = {
+        hasNativePulse = function() return not has.no_pulse end,
+        supportsAutoReadAlongBluetooth = function() return true end,
+        isPowered = function() assert(worker); return powered and not has.unpowered end,
+        powerOff = function()
+            assert(worker == "bluetooth" and manual_off)
+            powered = false
+            return true
+        end, powerOnReadAlong = function() end,
+        powerOn = function(_, wait)
+            assert(worker == "bluetooth" and (not manual_off or has.on_after) and wait)
+            restores = restores + 1
+            powered = not has.restore_failed
+            return powered
+        end,
+    }
+    local player = {
+        bt_manager = radio, _init_ok = true, _bt_off_for_sleep = "native",
+        allowReadAlongBluetooth = function() return not (manual_off or has.held or has.disconnect and action > 0) end,
+        bluetoothTurnedOffByUser = function() return manual_off end,
+        currentReadAlongBluetoothAction = function() return action end,
+        _powerOffRadio = function()
+            assert(worker == "connection" and not wifi_on and not connected and powered and starts == 1)
+            powered = false
+            cycles = cycles + 1
+            if has.throw_off then error("driver error") end
+            return not has.failed_off, "native"
+        end,
+        _restoreBluetoothAfterSleep = function(_, how)
+            assert(not worker and how == "native" and has.restore_fork_failed)
+            restores = restores + 1
+            powered = true
+        end,
+    }
+    package.loaded["apps/filemanager/filemanager"] = { instance = { audiobook = player } }
+    local log = package.loaded["logger"]
+    log.info = function(...) note(table.concat({...}, " ")) end
+    log.warn = log.info
+    local fs = package.loaded["libs/libkoreader-lfs"]
+    local attributes = fs.attributes
+    fs.attributes = function(path, what)
+        if path == "/sys/class/bluetooth/hci0" then return powered and "directory" or nil end
+        if path == "/tmp/fern-wifi-off-failed" then return has.marker and "file" or nil end
+        return attributes(path, what)
+    end
+    local open = io.open
+    io.open = function(path, mode)
+        if path == "/sys/class/net/wlan0" or path == "/tmp/fern-wifi-off-failed" or path == "/sys/class/bluetooth/hci0" then
+            if has.stat_error then return nil, "unknown", 5 end
+            if fs.attributes(path) then return {close = function() end} end
+            return nil, "absent", 2
+        end
+        return open(path, mode)
+    end
+    os.execute = function(command)
+        assert(worker and command == "test -c /dev/wmtBluetooth")
+        return has.no_driver and 1 or 0
+    end
+    local link_probes = 0
+    io.popen = function(command)
+        -- Both workers have a deadline. The Kobo has no external timeout utility.
+        assert((worker == "cleanup" or worker == "connection") and command == "/usr/bin/hcitool con 2>&1 && echo checked")
+        if worker == "connection" then
+            link_probes = link_probes + 1
+            if has.final_picker and link_probes == 2 then player._headphone_picker = {} end
+        end
+        if has.no_pipe then return end
+        local state = (has.link or has.late_link and worker == "connection") and "Connections:\n private-name\nchecked\n"
+            or has.warning and "warning\nConnections:\nchecked\n"
+            or has.unknown and "Connections:\n" or "Connections:\nchecked\n"
+        return { read = function() return state end, close = function() return not has.bad_close end }
+    end
+    package.loaded["ffi/util"].usleep = function(us)
+        assert(worker == "connection")
+        if us == 25000 then
+            if has.missed_check then return end
+            if has.during_picker then player._headphone_picker = {} end
+            if has.during_connect then player._bt_connect_attempt = {} end
+            q.connection.confirmIdle()
+            return
+        end
+        now = now + us/1000000
+    end
+    q:sleeping()
+    assert(not q:woke())
+    local before = now
+    q:waitForBluetooth()
+    assert(now == before)
+    q:sleeping()
+    kernel_slept = kernel_slept + 90
+    assert(q:woke())
+    player._bt_off_for_sleep = nil
+    for k in pairs(has) do
+        if k:sub(1, 1) == "_" then
+            if k == "_restore_request" or k == "_readalong_power" then radio[k] = {} else player[k] = {} end
+        end
+    end
+    if has.no_restore then radio.powerOnReadAlong = nil end
+    if has.speech then player.tts_engine = { isSpeaking = function() return true end } end
+    if has.playing or has.paused or has.uncertain_audio then
+        player.media_engine = {
+            isPlaying = function() if has.uncertain_audio then error("unknown") end; return has.playing == true end,
+            isPaused = function() return has.paused == true end,
+        }
+    end
+    function nm:turnOffWifi()
+        assert(worker == "cleanup")
+        wifi_on, connected = has.still_on == true, false
+        if has.unknown_wifi then wifi_on = nil end
+        if has.no_status then return end
+        return has.shutdown_failed and 2 or 0
+    end
+    function q:start(kind, seconds, work_fn, done)
+        assert(not self[kind] and not worker)
+        if kind == "cleanup" then assert(seconds <= 15) end
+        if kind == "bluetooth" then
+            assert(seconds <= 20)
+            if has.restore_fork_failed then return false end
+        elseif kind == "connection" and starts > 0 and has.refused then return false end
+        self[kind] = { callbacks = {}, seen = {}, work = work_fn, done = done }
+        return true
+    end
+    function q:connect(check, wake)
+        starts = starts + 1
+        assert(worker == "connection" and starts <= 2)
+        wifi_on = true
+        if starts == 1 then
+            assert(check and wake and powered and now - before == 6)
+            return false, not has.not_empty
+        end
+        assert(not check and not wake and restores == 0)
+        if cycles == 1 then
+            assert(now - before == 8 and not powered)
+        else
+            assert(now - before == 6 and powered)
+        end
+        if has.failed or has.second_empty then return false, has.second_empty end
+        connected = not has.lost_lease
+        return true
+    end
+    local function run(kind)
+        local job = assert(q[kind])
+        worker = kind
+        local ok, success, empty = pcall(job.work)
+        worker = nil
+        if not ok then error(success) end
+        return function()
+            assert(q[kind] == job)
+            q[kind] = nil
+            job.done(job.callbacks, ok and success == true, ok and empty == true)
+        end
+    end
+    local function complete(kind) run(kind)() end
+    local function success() callbacks = callbacks + 1 end
+    q:restore({ wake = true })
+    q:request(success, { on_failure = function() failures = failures + 1 end })
+    complete("connection")
+    local cleaned = run("cleanup")
+    if has.late_picker then player._headphone_picker = {} end
+    if has.late_play then player._audiobook_start_notice = {} end
+    if has.late_action then action = action + 1 end
+    if has.wifi_off then settings.fern_wifi_user_off = true end
+    if has.queued then q:request(function() callbacks = callbacks + 2 end) end
+    cleaned()
+    assert(cycles == 0 and callbacks == 0)
+    if has.no_retry then
+        assert(not q.connection and not q.recovery and failures == 1 and starts == 1)
+    else
+        local connected_result = run("connection")
+        assert(restores == 0 and callbacks == 0)
+        local protected = has.late_link or has.during_picker or has.during_connect or has.missed_check or has.final_picker
+        if protected then
+            assert(cycles == 0 and powered and starts == 2)
+        elseif has.skip then
+            assert(cycles == 0 and not q.recovery)
+        else
+            assert(cycles == 1 and q.recovery and player._bt_restore_pending == "native")
+        end
+        if has.off then manual_off, action = true, action + 1 end
+        if has.disconnect then action = action + 1 end
+        if has.play then radio._readalong_power = {} end
+        local function openBook()
+            player._bt_closed = true
+            local new_radio = {}
+            for k, v in pairs(radio) do if type(v) == "function" then new_radio[k] = v end end
+            radio = new_radio
+            local next_player = {bt_manager = radio, bluetoothTurnedOffByUser = player.bluetoothTurnedOffByUser}
+            package.loaded["apps/reader/readerui"] = { instance = { audiobook = next_player } }
+            return next_player
+        end
+        if has.new_book then
+            openBook()
+            has.join = true
+        end
+        if has.cancel_restore then radio._restore_request = {} end
+        if has.timeout then
+            now = now + 40
+            drain()
+            assert(q.connection and q.recovery and not q.bluetooth)
+            now = now + 25
+            -- A worker killed and reaped at its deadline reports failure.
+            local job = q.connection
+            connected_result = function()
+                q.connection = nil
+                job.done(job.callbacks, false, false)
+            end
+        end
+        if has.cancel or has.sleep or has.exit then
+            -- The child has already been reaped but its result has not been delivered.
+            q.connection = nil
+            q.suspended, q.exiting = has.sleep, has.exit
+            q:cancel()
+            if has.sleep then
+                assert(player._bt_restore_pending == "native")
+                -- The network listener may run before the player's suspend handler.
+                q:sleeping()
+                kernel_slept = kernel_slept + 90
+                assert(q:woke() and q.radio_ready_at == now + 6)
+            end
+            assert(callbacks == 0 and failures == 0)
+        else
+            connected_result()
+            if has.cancel_restore then radio._restore_request = nil end
+            if has.failed or has.second_empty or has.lost_lease or has.timeout then
+                assert(not nm.lease_ssid and failures == 1 and callbacks == 0)
+                complete("cleanup")
+            else
+                assert(nm.lease_ssid == "test" and callbacks == (has.queued and 3 or 1) and failures == 0)
+            end
+        end
+        if has.off_during_power then
+            local returned = run("bluetooth")
+            manual_off, action = true, action + 1
+            local on = function()
+                local current = action
+                table.insert(radio._readalong_power, {
+                    active = function() return action == current end,
+                    done = function(ok) if ok then manual_off = false end end,
+                })
+            end
+            if has.on_before then on() end
+            if has.stale then action = action + 1 end
+            returned()
+            if has.on_after then on() end
+            if q.bluetooth then complete("bluetooth") end
+            if q.bluetooth then complete("bluetooth") end
+            assert(powered == ((has.on_before or has.on_after) and not has.stale or false))
+            assert(manual_off ~= powered and not radio._readalong_power and not player._bt_restore_pending)
+        elseif has.change_at_restore then
+            local old = radio
+            local live = openBook()
+            if q.joinBluetoothPower then q:joinBluetoothPower(radio) end
+            assert(old._readalong_power and radio._readalong_power == old._readalong_power)
+            live._bt_suspended = has.player_first
+            -- Let the real stop() reap a child belonging to this test.
+            q.bluetooth.pid = C.fork()
+            if q.bluetooth.pid == 0 then C._exit(0) end
+            assert(q.bluetooth.pid > 0)
+            q.suspended = true
+            q:sleeping()
+            q:cancel()
+            assert(not player._bt_restore_pending and not old._readalong_power and not radio._readalong_power)
+            assert((has.player_first and live._bt_off_for_sleep or live._bt_restore_pending) == "native")
+            kernel_slept = kernel_slept + 90
+            assert(q:woke() and q.radio_ready_at == now + 6)
+        elseif protected then
+            if q.bluetooth then complete("bluetooth") end
+            assert(not radio._readalong_power and restores == 0 and powered)
+        elseif has.play or has.off or has.sleep or has.exit or has.skip then
+            assert(not q.bluetooth and restores == 0)
+        else
+            local joined = 0
+            local old = radio
+            if has.join_after_switch then
+                openBook()
+                if q.joinBluetoothPower then q:joinBluetoothPower(radio) end
+                assert(old._readalong_power and radio._readalong_power == old._readalong_power)
+                has.join = true
+            end
+            if has.join then
+                table.insert(radio._readalong_power, {active = function() return true end,
+                    done = function(ok) if ok then joined = joined + 1 end end})
+                table.insert(radio._readalong_power, {active = function() return false end,
+                    done = function() joined = joined + 100 end})
+            end
+            if q.bluetooth then
+                local owner = player
+                if player._bt_closed then owner = package.loaded["apps/reader/readerui"].instance.audiobook end
+                local refreshed
+                function owner:_bt_refresh_settings(waking) refreshed = self == owner and waking end
+                complete("bluetooth")
+                assert(refreshed)
+            end
+            assert(restores == 1 and powered == not has.restore_failed)
+            assert(joined == (has.join and 1 or 0) and not player._bt_restore_pending
+                and not radio._readalong_power and not old._readalong_power)
+        end
+    end
+    assert(not q.connection and not q.cleanup and not q.recovery and not q.bluetooth and not q.restarting)
+    assert(not scheduled[1] and settings.wifi_was_on and settings.auto_restore_wifi)
+    note("ordered wake passed")
+elseif scenario == "lease-switch" then
+    nm = dofile(core .. "/frontend/ui/network/manager.lua")
+    wifi_on, connected = true, true
+    nm.lease_ssid = "previous"
+    nm.quietWifi.manual_callbacks = { expected_ssid = "previous", callbacks = {} }
+    nm:connectivityCheck(1, function() error("stale lease accepted") end)
+    assert(nm.lease_ssid == "previous" and #scheduled == 1)
+    nm.lease_ssid, nm.quietWifi.manual_callbacks.expected_ssid = "test", "test"
+    nm:connectivityCheck(2, function() note("matched") end)
+elseif scenario == "native-scan" then
+    nm = dofile(core .. "/frontend/ui/network/manager.lua")
+    local ready, cancel = function() end, function() end
+    function nm:fernScan(callback, interactive, choose, cancel_wait, keep_choice)
+        assert(callback == ready)
+        assert((keep_choice == true) == (cancel_wait ~= nil))
+        if cancel_wait then assert(cancel_wait == cancel) end
+        note(cancel_wait and "wait" or choose and "hold" or interactive and "gesture" or "prompt")
+        self.wifi_toggle_long_press = nil
+        return true
+    end
+    nm:enableWifi(ready, true)
+    nm:toggleWifiOn(ready)
+    nm.fern_wifi_wait_cancel = cancel
+    nm:turnOnWifiAndWaitForConnection(ready)
+    nm.quietWifi.connection, nm.pending_connection = {}, true
+    nm:toggleWifiOn(ready, true, true)
+    assert(nm.quietWifi.connection and nm.pending_connection)
 elseif scenario == "user-choice" then
     nm = dofile(core .. "/frontend/ui/network/manager.lua")
     enable_result = "nonetwork"
@@ -1222,6 +1561,53 @@ class QuietWifiFaultTest(LuaHarness):
         self.assertIn(NOTICE, rows)
         self.assertEqual(rows[-1], "wifi_was_on true")
 
+    def test_bluetooth_first_after_real_sleep_and_one_empty_scan_retry(self):
+        self.assertIn("ordered wake passed", self.run_lua("ordered-wake"))
+
+    def test_empty_wake_protects_headphones_and_audio(self):
+        for state in ("_headphone_picker", "_bt_scan", "_bt_connect_attempt", "_bt_disconnect_attempt",
+                      "_bt_wake_request", "_wake_route", "_bt_restore_pending", "_bt_pending_scan_power",
+                      "_bt_settings_scan", "_bt_quick_scan", "_bt_closed", "_bt_suspended", "_wake_restart",
+                      "_audiobook_pending_start", "_audiobook_start_notice", "_pending_aligned_start",
+                      "_restore_request", "_readalong_power", "playing", "paused", "uncertain_audio",
+                      "no_restore", "no_pulse", "no_driver", "unpowered", "held", "link", "unknown",
+                      "bad_close", "no_pipe", "warning", "late_picker", "late_action", "late_play", "marker",
+                      "shutdown_failed", "no_status", "speech", "stat_error"):
+            with self.subTest(state=state):
+                rows = self.run_lua("ordered-wake", options="skip," + state)
+                self.assertIn("ordered wake passed", rows)
+                self.assertNotIn("private-name", " ".join(rows))
+                self.assertIn("without Bluetooth cycle", " ".join(rows))
+
+    def test_empty_wake_rechecks_wifi_choice_and_availability(self):
+        for state in ("not_empty", "refused", "still_on", "unknown_wifi", "wifi_off"):
+            with self.subTest(state=state):
+                self.assertIn("ordered wake passed", self.run_lua("ordered-wake", options="no_retry," + state))
+
+    def test_empty_wake_bluetooth_restore_and_handoff(self):
+        for state in ("queued", "failed", "second_empty", "lost_lease", "failed_off", "throw_off", "cancel",
+                      "off", "play", "join", "disconnect", "sleep", "exit", "timeout", "restore_fork_failed",
+                      "restore_failed", "new_book", "cancel_restore", "late_link",
+                      "change_at_restore", "change_at_restore,player_first",
+                      "during_picker", "during_connect", "missed_check", "join_after_switch", "final_picker",
+                      "off_during_power", "off_during_power,on_before", "off_during_power,on_after",
+                      "off_during_power,on_before,stale"):
+            with self.subTest(state=state):
+                rows = self.run_lua("ordered-wake", options=state)
+                self.assertIn("ordered wake passed", rows)
+                if state in ("join_after_switch", "restore_failed"):
+                    self.assertEqual(rows.count("event FernBluetoothPowerChanged"), 1)
+                self.assertNotIn("reboot", " ".join(rows))
+
+    def test_lease_switch(self):
+        self.assertIn("matched", self.run_lua("lease-switch"))
+
+    def test_native_scan_routes(self):
+        rows = self.run_lua("native-scan")
+        self.assertEqual([r for r in rows if r in ("gesture", "prompt", "wait", "hold")],
+                         ["gesture", "prompt", "wait", "hold"])
+        self.assertNotIn("enable attempt", rows)
+
     def test_launcher_follows_only_explicit_choices(self):
         # Regression: a failed On away from home must not keep Wi-Fi off at later launches.
         seen = {}
@@ -1231,13 +1617,13 @@ class QuietWifiFaultTest(LuaHarness):
                 seen[label] = wifi.kept_off()
 
         rows = self.run_lua("user-choice", checkpoint)
-        self.assertIn("checkpoint failed-on false nil", rows)   # stock still clears wifi_was_on
+        self.assertIn("checkpoint failed-on true nil", rows)    # retry on the next wake
         self.assertIn("checkpoint user-off false true", rows)
         self.assertIn("connectFor true nil", rows)
         self.assertIn("worker", rows)  # a real background bring-up, not an early return
         self.assertIn("checkpoint background false true", rows)  # background work changes nothing
-        self.assertIn("checkpoint user-on false nil", rows)
-        self.assertIn("checkpoint popup-on false nil", rows)     # the popup's On is explicit too
+        self.assertIn("checkpoint user-on true nil", rows)
+        self.assertIn("checkpoint popup-on true nil", rows)     # the popup's On is explicit too
         self.assertEqual(seen, {"failed-on": False, "user-off": True, "background": True,
                                 "user-on": False, "user-off-again": True, "popup-on": False})
         # The popup's failure row tells the user to restart.
@@ -1344,6 +1730,11 @@ class AutoRestartTest(LuaHarness):
                 self.assertMessageOnly(rows)
         # Narration paused at the sleep doesn't resume: it doesn't hold the restart.
         self.assertRestarted(self.auto("home,wifioff,wake,wakepaused"))
+
+    def test_explicit_off_beats_a_previous_temporary_connection(self):
+        rows = self.auto("home,known,explicitoff,wake")
+        self.assertIn("woke", rows)
+        self.assertFalse(any(row.startswith(("worker", "reboot", "show ")) for row in rows), rows)
 
     def test_no_wake_restart_once_the_kobo_was_used(self):
         # 11.5 Y1: a page turn after the wake, before the restart runs, used to reboot the

@@ -1,29 +1,29 @@
 # 🎧 Reader audio dialogs
 
-The double-tap action is the fork's aligned playback action. It carries the selected sentence and book through the route check. If usable stereo is already present, playback starts directly. The **Choose headphones** dialog receives a callback when resuming the specific start is permitted. On the generic reader entry it can instead ask the user to connect, then tap Play. A management reconnect has no queued sentence.
+The double-tap action is the fork's aligned playback action. It carries the selected sentence and book through the route check. If usable stereo is already present, playback starts directly. Play and double-tap keep the requested start while **Choose a device** is open. Opening the dialog to manage headphones never queues narration.
 
 | Situation | Behavior |
 | --- | --- |
 | Double-tap without a usable stereo route | One opaque rounded dialog over the same reading page with the shared status bar. Paired and discovered headphones use their existing names. Tapping a row starts that exact connection. Scan is a separate secondary action. |
-| Waiting for the selected route | Reuse the dialog for one short status line and Cancel. No countdown animation or polling added by the design. Cancel, a newer request, book close, Bluetooth Off or suspend invalidates the outstanding sentence before a late result can start it. |
-| Stereo confirmed | Dismiss immediately and start the exact queued sentence once. Generic/manual entry connects and returns to the reader; explicit Play starts narration. |
-| Connection failure | The same dialog shows the observed failure ("Stereo audio unavailable", or "Pairing didn't finish" when pairing was refused) with Retry and Choose another pair. The selected sentence is kept for a new, explicit retry only while its original book/action is valid. |
+| Waiting for the selected route | Reuse the dialog for one short status line and Cancel. Check for a ready stereo output once a second while a start is pending. Cancel, a newer request, book close, Bluetooth Off or suspend invalidates the outstanding sentence before a late result can start it. |
+| Stereo confirmed | If any headphones become ready, stop any other scan or pairing, dismiss the dialog and start the requested narration once. A manual connection without a waiting start returns to the reader. |
+| Connection failure | The same dialog shows the observed failure ("Stereo audio unavailable", or "Pairing didn't finish" when pairing was refused) with Retry and Choose another pair. The sentence stays queued while the request is valid. A late stereo connection can still start it. |
 | No known device; discovery; radio power failure | Show Scan, then return to discovered devices, or report failed power-on with Kobo Home guidance. Disable repeated scans while an attempt is active. Distinguish pairing, link, and usable stereo. Device management, held Disconnect/Forget and confirmed unpair stay in Bluetooth settings. |
 | Narration speed | See [Narration speed](#-narration-speed). |
 | Page buttons while listening | See [Page buttons control audio](#-page-buttons-control-audio). |
-| Surrounding text | See [Surrounding text](#-surrounding-text). |
+| Surrounding text and Dim text | See [Surrounding text](#-surrounding-text). |
 | Existing player controls | Keep the minified player and bottom player usable directly. Text-to-speech keeps its speed popup with 0.05 and 0.1 increments, five presets and 0.25–2× bounds. Sleep timer retains hours/minutes and the active-timer cancellation. Chapters opens the audio track list. Saved-position prompts retain Resume, contextual current position and From start. These use the same outside-panel dialog frame; controls invoked within the top panel stay in that panel. |
-| Other advisories | Keep no-route Reconnect/Play anyway for its existing advisory context only; do not show Play anyway in **Choose headphones** for a queued sentence. Connection notes, active scan confirmation and resume prompts must not stack multiple feedback dialogs for one outcome. |
+| Other advisories | Keep no-route Reconnect/Play anyway for its existing advisory context only; do not show Play anyway in **Choose a device** for a queued sentence. Connection notes, active scan confirmation and resume prompts must not stack multiple feedback dialogs for one outcome. |
 
 ## 🎧 Bluetooth settings
 
-✅ Built for version 0.2 and checked on the host. The Bluetooth popup opens the same panel page as **Settings › Audio › Bluetooth** at Home or **Audio › Headphones** in a book. Like Wi-Fi, it keeps quick actions in the popup and opens the panel for settings. Back returns to the relevant Audio page. The stock menu remains available if the panel is disabled or cannot open.
+✅ Built for version 0.2 and checked on the host. The Bluetooth popup opens the same panel page as **Settings › Audio › Bluetooth** at Home or **Audio › Devices** in a book. Like Wi-Fi, it keeps quick actions in the popup and opens the panel for settings. Back returns to the relevant Audio page. The stock menu remains available if the panel is disabled or cannot open.
 
 The panel uses the plugin's own rows. Device names and connection states occupy separate columns. Tap a device to connect or disconnect. Hold it to see its address below the name, a Connect or Disconnect pill and, for paired devices, a Forget device row. The × cancels. Hold a setting for its help. Power, automatic Bluetooth for read-along, scan, headset controls, the Kindle-only reconnect option and the four disconnect alert choices keep their native callbacks.
 
 Bluetooth settings and the Bluetooth popup share the same style. Power and scan notices last two seconds. The scan continues in the background for eight seconds. **Scan complete** lists each device with its state for six seconds. Connect shows the device name above **Verifying audio…**. Dismissing a notice leaves the operation running. The missing-headphones advisory shows Reconnect beside the saved device when available and keeps Play anyway on a separate row.
 
-The Bluetooth popup offers **Pair new headphones…**, then **Pair** beside each result. **Cancel** stops a scan or pairing attempt. **Rename device** stays modal, centered above the keyboard. The Bluetooth popup stays open but hidden until the dialog closes. **Save** changes only the nickname in Fern. **Reset to original name** removes it.
+The Bluetooth popup offers **Pair new device…**, then **Pair** beside each result. **Cancel** stops a scan or pairing attempt. **Rename device** stays modal, centered above the keyboard. The Bluetooth popup stays open but hidden until the dialog closes. **Save** changes only the nickname in Fern. **Reset to original name** removes it.
 
 Host coverage lives in [Bluetooth settings](../../tests/bluetooth-settings.lua) and [Rename and pairing](../../tests/bluetooth-rename.lua). The [render scene](../../tests/menu-render/scene-bluetooth.lua) uses made-up devices in day, night and grayscale.
 
@@ -80,6 +80,7 @@ Shipped in Fern 0.1. The press and hold selects, sentence steps, the 10-step vol
 Shipped in Fern 0.1. Replaces "Dim text outside narrated sentence".
 
 - **Panel.** Audio › **Surrounding text**, under Speed (contrast icon). − / + step 10 % in place, and the narrated sentence repaints at once. The caption reads "Visibility around the narrated sentence", or "100% (normal text)" at 100 %.
+- **Dim text.** The next row uses the same contrast icon and opens a choice of **All around** (default) or **Only ahead**. The latter keeps text already read at full strength. The choice takes effect immediately and is saved separately as `aligned_focus_mode` (`around` or `ahead`). At 100% visibility neither mode dims text.
 - **Value.** How visible the text around the sentence is: 100 − the stored dim (`aligned_focus_dim`, unchanged, so a saved 55 shows as 45 %). Unset now means dim 60, shown as 40 % (it was 0, off). 100 % is the old 0: the usual highlight style.
 - **Settings.** Narration settings › General settings keeps the same setting as **Surrounding text: N%** (a 5 % spinner, also shown as visibility), as the corner speed switch is in both places.
 - **Source and tests.** The plugin's `focusdim.lua`; tests: `tests/kobo-menu-audio-rows.lua` and the plugin's `tests/kobo-focus-dim.lua`.

@@ -86,7 +86,7 @@ The change is one opt-in option, documented in `forks/NickelMenu/res/doc`. Witho
 `release/build-release.py` assembles `Fern-<version>-libra-colour.zip`, laid out exactly as the files sit on the Kobo, with `INSTALL.txt` and `SHA256SUMS`.
 
 ```sh
-python3 -B release/build-release.py --tree . --version 0.2.0 --out dist \
+python3 -B release/build-release.py --tree . --version 0.3.0 --out dist \
     --koreader-stock      /path/to/koreader \
     --storytellersync-src /path/to/storytellersync.koplugin \
     --nickelmenu-package  /path/to/Kobo.tgz \
@@ -107,7 +107,7 @@ python3 -B release/build-release.py --tree . --version 0.2.0 --out dist \
 Rules the builder enforces:
 
 - A component whose input is missing is skipped and the ZIP is named `-incomplete`. `--require-complete` turns that into an error. **Only complete builds are releases.**
-- The fork's own `btmanager.lua` never ships. The package gets the fork file plus two patches, and only if the result has the recorded SHA-256.
+- The fork's own `btmanager.lua` never ships. The package gets the fork file at a recorded earlier commit plus three patches, and only if the result has the recorded SHA-256.
 - Nothing outside `.adds/` and `.kobo/Kobo.tgz` is packaged. Settings files, logs, traces, keys, books and tests are refused by name.
 - Every name must be safe on the Kobo's FAT filesystem.
 - The ZIP is deterministic: the same inputs give the same bytes.
@@ -118,16 +118,16 @@ To release:
 2. Push the tag `v<version>`. The release workflow (`.github/workflows/release.yml`) runs the tests, builds with `--require-complete`, writes `SHA256SUMS`, attests the ZIP's build provenance and creates a **draft** release with that section as its notes and the ZIP, its `.sha256` file and `SHA256SUMS` attached.
 3. Install the ZIP from the draft on a device by following [install.md](install.md) exactly as written. Publish the draft only after that.
 
-The workflow takes `Kobo.tgz` and `libkoreader-cre.so` from the repository's `build-inputs-v2026.07.1-2` release, a release that holds build inputs only. A maintainer creates it for each set of pinned inputs, before tagging the first release that uses them, from builds whose hashes match the ones `build-release.py` pins: `RENDERER_SHA256` for the module, and `NICKELMENU_LIB_SHA256` for the `imageformats/libnm.so` inside `Kobo.tgz` (`tar -xOzf Kobo.tgz ./imageformats/libnm.so | shasum -a 256`). It is a pre-release, so it is never shown as the latest release:
+The workflow takes `Kobo.tgz` and `libkoreader-cre.so` from the repository's `build-inputs-v2026.07.1-3` release, a release that holds build inputs only. A maintainer creates it for each set of pinned inputs, before tagging the first release that uses them, from builds whose hashes match the ones `build-release.py` pins: `RENDERER_SHA256` for the module, and `NICKELMENU_LIB_SHA256` for the `imageformats/libnm.so` inside `Kobo.tgz` (`tar -xOzf Kobo.tgz ./imageformats/libnm.so | shasum -a 256`). It is a pre-release, so it is never shown as the latest release:
 
 ```sh
-gh release create build-inputs-v2026.07.1-2 --prerelease \
+gh release create build-inputs-v2026.07.1-3 --prerelease \
     --title "Build inputs for KOReader v2026.07.1" \
     --notes "Inputs for release.yml. Not an install package." \
     Kobo.tgz libkoreader-cre.so
 ```
 
-Releases on the public repository are immutable, so published assets can't be replaced. A rebuilt input with a new hash needs the matching pin changed in `build-release.py` in its own reviewed pull request, a new inputs release (for example `build-inputs-v2026.07.1-2`), and `BUILD_INPUTS_TAG` in `release.yml` pointed at it. A new KOReader base gets a new `build-inputs-<version>` release the same way.
+Releases on the public repository are immutable, so published assets can't be replaced. A rebuilt input with a new hash needs the matching pin changed in `build-release.py` in its own reviewed pull request, a new inputs release (for example `build-inputs-v2026.07.1-4`), and `BUILD_INPUTS_TAG` in `release.yml` pointed at it. A new KOReader base gets a new `build-inputs-<version>` release the same way.
 
 ## 🔑 SSH on demand
 

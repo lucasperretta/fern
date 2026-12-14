@@ -394,6 +394,24 @@ local popup = Popup:new{ title = "Bluetooth", build = function(self)
 end }
 measure("popup", popup, popup:u(15))
 
+-- Both radios borrow the scan's theme box.
+local saved_dialogs, badges = mods.fern_dialogs_shared, 0
+mods.fern_dialogs_shared = { radioIcon = function(name)
+    badges = badges + 1
+    return popup:icon(name, 39)
+end }
+local function radioPopup(kind)
+    return Popup:new{ kind = kind, header_icon = kind, title = kind,
+        build = function(self) self:action("Settings", "settings", function() end) end }
+end
+local wifi = radioPopup("wifi")
+radioPopup("bluetooth")
+radioPopup("sun")
+eq(badges, 2, "Wi-Fi and Bluetooth use the scan style")
+wifi:rebuild()
+eq(badges, 3, "rebuilding reads the active theme again")
+mods.fern_dialogs_shared = saved_dialogs
+
 local Sheets = dofile(patches .. "2-kobo-home-sheets.lua")
 local sheet = Sheets.Sheet:new{ context = {}, build = function(self)
     for i = 1, 30 do self:action("Action " .. i, nil, function() end) end

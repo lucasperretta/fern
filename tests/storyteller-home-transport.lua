@@ -156,7 +156,24 @@ local unchanged, second = transport.cover(settings, cover, validators, file)
 assert(unchanged == false and second == validators and not io.open(file, "rb"))
 assert(request.headers["if-none-match"] == validators.etag)
 scenario = { chunks = { "not a cover" } }
-assert(not transport.cover(settings, cover, nil, file) and not io.open(file, "rb"))
+local refused, refusal, class = transport.cover(settings, cover, nil, file)
+assert(not refused and refusal == "Storyteller returned an unsupported cover." and class == "error")
+assert(not io.open(file, "rb"))
+-- The full-size copy asks for the original: the same route without a size.
+scenario = { chunks = { "\255\216\255" .. string.rep("j", 40) } }
+local fetched, full = transport.cover(settings, cover, nil, file, true)
+assert(fetched and full.extension == "jpg" and io.open(file, "rb"):close())
+assert(request.path == "/base/api/v2/images/" .. cover.cover_hash .. "?s=1680", request.path)
+os.remove(file)
+-- Its limit is the larger original's: over 4 MiB passes, over 8 MiB is refused.
+scenario = { chunks = { "RIFF12abWEBP" .. string.rep("w", 5 * 1024 * 1024) } }
+assert(not transport.cover(settings, cover, nil, file) and not io.open(file, "rb"),
+    "a small cover over 4 MiB is refused")
+assert(transport.cover(settings, cover, nil, file, true), "a full-size cover up to 8 MiB is kept")
+os.remove(file)
+scenario = { headers = { ["content-length"] = tostring(9 * 1024 * 1024) }, chunks = { "RIFF12abWEBP" } }
+refused, refusal, class = transport.cover(settings, cover, nil, file, true)
+assert(not refused and class == "error" and not io.open(file, "rb"), "over 8 MiB is a server answer, not offline")
 
 local book = { uuid = "aa-55", format = "readaloud", file_size = 24000 }
 local epub = "PK\3\4" .. "META-INF/container.xml" .. string.rep("x", 120) .. "PK\5\6" .. string.rep("\0", 18)

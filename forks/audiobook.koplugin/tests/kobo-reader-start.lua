@@ -368,6 +368,60 @@ do
         assert(card_state == "playing", "an open panel sees playback even without a job callback")
     end
 
+    -- Keep the audiobook bar still prepares the idle player when Play
+    -- from Home is canceled or Bluetooth fails to turn on.
+    for _, outcome in ipairs{ "cancel", "power failure" } do
+        self = prepare()
+        cache_file, cached_timing, route, powered, power_ok = true, result.timing, false, false, false
+        self._hasMediaOverlays = function() return true end
+        self._getSavedAlignedPosition = function() return nil end
+        local pinned = 0
+        self.media_sync.pinOverlayChrome = function() pinned = pinned + 1 end
+        requestSentence(self, "unexpected playback")
+        step()
+        local notice = assert(self._audiobook_start_notice)
+        self:_restoreAlignedOverlaySession()
+        assert(self._audiobook_start_notice == notice)
+        if outcome == "cancel" then notice.buttons[1][1].callback() end
+        step()
+        assert(pinned == 1, outcome .. " lost the idle player")
+        assert(not self._audiobook_start_notice and not self._audiobook_pending_start and not connected)
+        assert(not table.concat(events, "|"):find("unexpected playback"))
+    end
+
+    -- The same delay can land while Bluetooth is still powering on.
+    self = prepare()
+    cache_file, cached_timing, route, powered = false, nil, false, false
+    self._hasMediaOverlays = function() return true end
+    requestSentence(self, "on power")
+    step()
+    local notice = assert(self._audiobook_start_notice)
+    self:_restoreAlignedOverlaySession()
+    assert(self._audiobook_start_notice == notice, "preparation must preserve Play while Bluetooth powers on")
+    powered = true
+    step()
+    route = true
+    assert(connected and connected())
+    step()
+    assert(events[#events - 1] == "on power")
+    self:_cancelOverlayLoad("test")
+
+    -- Play from Home can reach Choose headphones before the delayed
+    -- preparation of the player starts on a book with no cached timing.
+    self = prepare()
+    cache_file, cached_timing, route = false, nil, false
+    self._hasMediaOverlays = function() return true end
+    requestSentence(self, "from Home")
+    step()
+    local waiting = assert(connected)
+    self:_restoreAlignedOverlaySession()
+    assert(self._audiobook_pending_start, "preparing the player must not cancel Play")
+    route = true
+    assert(waiting() and not waiting(), "stereo resumes the waiting start exactly once")
+    step()
+    assert(events[#events - 1] == "from Home")
+    self:_cancelOverlayLoad("test")
+
     self = prepare()
     self:_startSmilPlayback(doc_path, nil, false)
     self:_cancelOverlayLoad("test")

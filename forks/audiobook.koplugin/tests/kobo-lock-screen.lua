@@ -1,4 +1,4 @@
--- run-host: {fork} {stock}
+-- run-host: {fork} {stock} {repo}
 -- The listening lock screen (R75 12.3, lockscreen.lua) with the real player
 -- (audiobookplayer.lua, playerbar.lua), the real paused-sleep timers
 -- (pausedsleep.lua) and main.lua's real sleep-cover override, on a fake
@@ -26,7 +26,7 @@
 --     its wake on the book page, rotation, a charger (no USB storage popup),
 --     the book closed, the window closed by someone else, a failed lock;
 --   * nothing is persisted, and every hold is undone on each path.
--- Usage: luajit tests/kobo-lock-screen.lua <audiobook.koplugin> <stock>
+-- Usage: luajit tests/kobo-lock-screen.lua <audiobook.koplugin> <stock> <Fern>
 local root = assert(arg[1]) .. "/"
 
 local failures = 0
@@ -158,7 +158,7 @@ local bb_calls
 local function canvas()
     local calls = {}
     local c = { calls = calls }
-    for _, m in ipairs{ "paintRect", "paintRoundedRect", "paintBorder", "paintCircle", "lightenRect",
+    for _, m in ipairs{ "paintRect", "paintRoundedRect", "paintBorder", "paintCircle", "lightenRect", "darkenRect",
             "blitFrom", "addblitFrom", "free", "setInverse", "paintRectRGB32" } do
         c[m] = function(_, ...) calls[#calls + 1] = { m, ... } end
     end
@@ -322,6 +322,8 @@ end
 installStockHandlers()
 
 local BB = { COLOR_WHITE = { a = 255 }, COLOR_BLACK = { a = 0 } }
+BB.COLOR_WHITE.invert = function() return BB.COLOR_BLACK end
+BB.COLOR_BLACK.invert = function() return BB.COLOR_WHITE end
 function BB.Color8(v) return { a = v } end
 function BB.ColorRGB32(r, g, b) return { r = r, g = g, b = b } end
 function BB.gray(v) return { a = math.floor(v * 255) } end
@@ -329,20 +331,19 @@ BB.new = function() return canvas() end
 
 local share = { pause_auto_suspend = false }
 local settings_writes = 0
-local grid = {}
+local hardcover_enabled = true
 _G.G_reader_settings = setmetatable({
     isTrue = function() return false end, nilOrFalse = function() return true end,
-    readSetting = function(_, key, default)
-        if key:match("^library_grid_radius") then
-            check(default == nil, "reading the radius must not write a default")
-            return grid[key]
-        end
+    nilOrTrue = function(_, key) return key ~= "library_hardcover" or hardcover_enabled end,
+    readSetting = function(_, key)
+        check(not key:match("^library_grid_radius"), "the cover face has square corners independently of Home")
     end,
     saveSetting = function() settings_writes = settings_writes + 1 end,
 }, { __index = function() return function() end end })
 
 local noop = function() end
 package.loaded["logger"] = setmetatable({}, { __index = function() return noop end })
+package.loaded["datastorage"] = { getPatchesDir = function() return root .. "patches" end }
 package.loaded["device"] = Device
 package.loaded["ui/geometry"] = Geom
 package.loaded["ui/size"] = { border = { thin = 1 }, padding = { large = 10 }, line = {}, span = {} }
@@ -599,26 +600,27 @@ check(#sent == 1 and sent[1].mode == "full" and sent[1].region.w == W and sent[1
 check((reader.paints or 0) == stock_paints, "the reader is not painted under the lock screen")
 local win = lockWindow()
 check(painted[1] == win and painted[2] == p, "the lock screen and the bar are painted")
-check(cover_loads == 1 and win.cover_rect and win.cover_rect.y == 120, "the cover at the mock's top (60 css px)")
-check(win.cover_rect.h == 1040 and win.cover_rect.w == 693 and win.cover_rect.x == math.floor((W - 693) / 2),
-    "the cover fills the mock's 350 x 520 box, aspect kept: " .. win.cover_rect.w .. "x" .. win.cover_rect.h)
-check(win.cover_rect.y + win.cover_rect.h + 104 == H - 416, "52 css px above the bar")
+check(cover_loads == 1 and win.cover_rect and win.cover_rect.y - win.cover_rect.edge == 120,
+    "the cover at the mock's top (60 css px)")
+check(win.cover_rect.h == 1036 and win.cover_rect.w == 691 and win.cover_rect.x == math.floor((W - 691) / 2),
+    "the standalone cover fits the box with its border, aspect kept")
+check(win.cover_rect.y + win.cover_rect.h + win.cover_rect.edge + 104 == H - 416, "52 css px above the bottom player")
 check(win.clock_rect.x == 48 and win.clock_rect.y == 32 and win._clock_str == "09:41", "the clock, top left")
 check(win.battery_rect.x + win.battery_rect.w == W - 48 and win._bat_level == 72, "the battery, top right")
 
--- Check the border actually painted around the cover, including after rotation.
-local function checkRadius(value)
-    local bb, cover = canvas(), lockWindow().cover_rect
-    lockWindow():paintTo(bb, 0, 0)
-    local radius
+local function checkSquareBorder(window)
+    local bb, cover = canvas(), window.cover_rect
+    window:paintTo(bb, 0, 0)
+    local edge = cover.edge
     for _, call in ipairs(bb.calls) do
-        if call[1] == "paintBorder" and call[2] == cover.x - 2 and call[3] == cover.y - 2 then
-            radius = call[8] or 0
+        if call[1] == "paintBorder" and call[2] == cover.x - edge and call[3] == cover.y - edge then
+            check((call[8] or 0) == 0, "the standalone cover border has square corners")
+            return
         end
     end
-    check(radius == Screen:scaleBySize(value), "Home corner radius " .. value .. ", got " .. tostring(radius))
+    check(false, "the standalone cover border was painted")
 end
-checkRadius(4)
+checkSquareBorder(win)
 
 -- 4. Only taps inside the round light button and on bar controls work.
 local n_g = #reader_gestures
@@ -1038,7 +1040,6 @@ check(#sent == 1 and sent[1].region.y == H - 416 + L.r1.y and sent[1].region.h =
 check(LockScreen.isLocked(), "still locked")
 
 -- 16. Rotation while locked: one full refresh, laid out again, still locked.
-grid.library_grid_radius, grid.library_grid_radius_landscape = 12, 0
 UI:repaint()
 W, H, rotation = 1680, 1264, 1
 p.width, p.height = W, H
@@ -1050,25 +1051,18 @@ local last = screen_log[#screen_log]
 check(last and last.mode == "full" and last.region.w == W, "rotation: one full refresh")
 check(win.dimen.w == 1680 and win.cover_rect and win.cover_rect.h <= 1264 - 416 - 120 - 104 + 1,
     "the cover fits the landscape room")
-checkRadius(0)
+checkSquareBorder(win)
 gesture("tap", 632, 52)
 check(not powerd.is_fl_on, "portrait light target is gone")
 gesture("tap", 840, 52)
 check(powerd.is_fl_on, "the light is centered in landscape")
-grid.library_grid_radius_landscape = nil
-win:layout()
-checkRadius(12)
-grid.library_grid_radius_landscape = 7
-win:layout()
-checkRadius(7)
 UI:setDirty(reader, "partial")
 check(#UI:repaint() == 0, "and the page stays covered after it")
 W, H, rotation = 1264, 1680, 0
 p.width, p.height = W, H
 p:_doRebuild(W, H)
 UI:onRotation()
-checkRadius(12)
-grid = {}
+checkSquareBorder(win)
 LockScreen.unlock("test")
 UI:repaint()
 
@@ -1298,6 +1292,89 @@ for _, on in ipairs{ false, true } do
     check(lamp == (on and 37 or 0) and powerd.fl_was_on == on, "wake restores the pre-lock light: " .. lamp)
     check(powerd.fl_intensity == 37 and powerd.fl_warmth == 64 and settings_writes == 0, "saved levels kept")
 end
+
+-- The shared Hardcover painter fits wide and narrow artwork in either orientation.
+local dataStorage = package.loaded.datastorage
+local renderImage = package.loaded["ui/renderimage"]
+local originalScale = renderImage.scaleBlitBuffer
+local function coverBuffer(w, h)
+    return {
+        frees = 0,
+        getWidth = function(self) assert(self.frees == 0); return w end,
+        getHeight = function(self) assert(self.frees == 0); return h end,
+        free = function(self) self.frees = self.frees + 1 end,
+    }
+end
+local barStub = { getTallBar = function() return { getSize = function() return { h = 416 } end } end }
+local standalonePatches = dataStorage.getPatchesDir
+dataStorage.getPatchesDir = function() return assert(arg[3]) .. "/patches" end
+for _, dimensions in ipairs{ { 1264, 1680 }, { 1680, 1264 } } do
+    W, H = unpack(dimensions)
+    for _, size in ipairs{ { 930, 600 }, { 440, 1000 } } do
+        local cw, ch = unpack(size)
+        local window = LockScreen.LockWindow.new{ player = barStub, cover_bb = coverBuffer(cw, ch) }
+        local box, r = window.cover_box, window.cover_rect
+        check(r.dx > 0 and r.dy > 0 and r.edge == 0, "the shared Hardcover painter supplies the binding")
+        local left = r.x - box.x
+        local right = box.x + box.w - (r.x + r.w + r.dx)
+        check(left >= 0 and right >= 0 and math.abs(left - right) <= 1, "the full binding is centered")
+        check(r.y - r.dy == box.y and r.y + r.h <= box.y + box.h, "the binding fits above the bottom player")
+        check(math.abs(r.w - r.h * cw / ch) <= 1, "the artwork keeps its aspect ratio")
+        for _, night in ipairs{ false, true } do
+            Screen.night_mode = night
+            local bb = canvas()
+            window:paintTo(bb, 0, 0)
+            local back, face, front
+            for i, call in ipairs(bb.calls) do
+                if call[1] == "paintRectRGB32" and call[2] == r.x + r.w and not back then
+                    back = i
+                    check(call[6] == (night and BB.COLOR_WHITE or BB.COLOR_BLACK), "the board follows Night mode")
+                elseif call[1] == "blitFrom" and call[2] == window._scaled then
+                    face = i
+                elseif call[1] == (night and "lightenRect" or "darkenRect")
+                        and call[2] == r.x and call[3] == r.y then
+                    front = i
+                end
+            end
+            check(back and face and front and back < face and face < front, "paint the binding around the cover face")
+        end
+        window:free()
+    end
+end
+W, H = 1264, 1680
+Screen.night_mode = false
+hardcover_enabled = false
+local flat = LockScreen.LockWindow.new{ player = barStub, cover_bb = coverBuffer(600, 900) }
+checkSquareBorder(flat)
+flat:free()
+hardcover_enabled = true
+dataStorage.getPatchesDir = standalonePatches
+
+-- KOReader can lend back the source in portrait and allocate a new buffer in landscape.
+local source = coverBuffer(691, 1036)
+local allocated
+renderImage.scaleBlitBuffer = function(_, input, w, h, free_orig)
+    check(free_orig == false and input.frees == 0, "the scaler borrows a live source buffer")
+    if input:getWidth() == w and input:getHeight() == h then return input end
+    allocated = coverBuffer(w, h)
+    return allocated
+end
+local window = LockScreen.LockWindow.new{ player = barStub, cover_bb = source }
+check(window._scaled == source, "a matching source is reused")
+W, H = 1680, 1264
+window:layout()
+check(source.frees == 0 and window._scaled == allocated and allocated.frees == 0,
+    "rotating retains the source and takes ownership of the resized copy")
+W, H = 1264, 1680
+window:layout()
+check(source.frees == 0 and window._scaled == source and allocated.frees == 1, "relayout releases the resized copy")
+renderImage.scaleBlitBuffer = function() error("scaling unavailable") end
+window:layout()
+check(not window._scaled and not window.cover_rect and source.frees == 0, "failed scaling leaves a live source")
+renderImage.scaleBlitBuffer = originalScale
+window:free()
+window:free()
+check(source.frees == 1 and allocated.frees == 1, "each cover buffer is freed once")
 
 if failures > 0 then
     io.stderr:write(failures .. " failure(s)\n")

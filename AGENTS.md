@@ -2,7 +2,11 @@
 
 Fern is the maintainer's fork of KOReader (AGPL-3.0); it keeps KOReader's code, credits and license.
 
-Read GLOSSARY.md before writing; use its terms.
+**Glossary.** [GLOSSARY.md](GLOSSARY.md) names Fern's features, screens and controls, and lists the words to avoid for each. Read it at the start of a session and again after every compaction. Use its terms in everything you write: chat reports, question cards, delegate briefs, commit messages, docs, code comments and on-screen text, even when the human or a brief uses other words. On-screen text and quotes keep their wording.
+
+- **Check, don't recall.** Before you send or commit text, run `python3 tests/glossary-check.py <file>`, pipe a draft to it with `-`, or check staged lines with `--staged`. It reads every Avoid column; a search for the words you remember misses the ones you don't. Replace each flagged term unless it is on-screen text or a quote. It only warns; older docs still have hits.
+- **New names.** When you name something the glossary lacks, look for the closest entry first. If it is new, add it to the glossary in the same change.
+- **Briefs.** Every delegate brief uses glossary terms and says to run the check.
 
 Every agent on Fern follows this file, the maintainer's agents and contributors' agents alike. It holds what most tasks need; the task files linked under [Task files](#-task-files) hold procedures you need only for that task.
 

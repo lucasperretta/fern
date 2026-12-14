@@ -361,6 +361,50 @@ Media.reattach(plugin, SPEAKER)
 close_fails = false
 assert(Input.opens == 3 and Media._avrcp_evdev_path == "/dev/input/event4", "live node kept")
 
+-- ── 4b. A node KOReader opened at startup is taken over ──────────────
+-- Fern started with the headset linked: KOReader's input layer opened the
+-- node itself. The plugin closes that entry and opens its own.
+engine, sync, plugin = session{ paused = 50 }
+connected[SPEAKER] = true
+resetInput()
+Media.stop()
+nodes = { { path = "/dev/input/event4", id = "input50", name = "Speaker (AVRCP)" } }
+Input:open("/dev/input/event4") -- KOReader's own open
+Media.start(plugin)
+assert(Input.opens == 2 and Media._evdev_opened_by_us and Input.live["/dev/input/event4"] == "input50",
+    "KOReader's live node taken over")
+-- The sleep cycle removed KOReader's node before the plugin attached: its
+-- input loop dropped the dead fd but still lists the path. The headset's new
+-- node at that path is opened, not taken for "already opened".
+Media.stop()
+resetInput()
+nodes = { { path = "/dev/input/event4", id = "input51", name = "Speaker (AVRCP)" } }
+Input:open("/dev/input/event4")
+nodes[1].id = "input52"; Input.live["/dev/input/event4"] = nil
+Media.start(plugin)
+assert(Input.opens == 2 and Input.live["/dev/input/event4"] == "input52", "dead KOReader entry replaced")
+-- After the take-over, the plugin's own sleep and wake handling applies.
+advance(BtUI.OUTPUT_PAUSED_POLL_S + 0.5)
+plugin._bt_suspended = true
+Media.releaseDevice()
+nodes[1].id = "input53"
+advance(BtUI.OUTPUT_PAUSED_POLL_S * 3)
+assert(Input.opens == 2, "nothing opened while asleep")
+plugin._bt_suspended = nil
+advance(BtUI.OUTPUT_PAUSED_POLL_S + 0.1)
+assert(Input.opens == 3 and Input.live["/dev/input/event4"] == "input53", "node reopened after the wake")
+-- A KOReader node whose close fails stays in use (no second listener).
+Media.stop()
+resetInput()
+nodes = { { path = "/dev/input/event4", id = "input54", name = "Speaker (AVRCP)" } }
+Input:open("/dev/input/event4")
+close_fails = true
+Media.start(plugin)
+close_fails = false
+assert(Input.opens == 1 and not Media._evdev_opened_by_us and Media._avrcp_evdev_path == "/dev/input/event4",
+    "an unclosable KOReader node is kept")
+Media.stop()
+
 -- ── 5. Retries end at a release, a sleep, a stop (review 8) ──────────
 engine, sync, plugin = session{ paused = 50 }
 plugin._output_watch = nil -- only re-attach retries could open a node here

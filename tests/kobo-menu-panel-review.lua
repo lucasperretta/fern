@@ -361,7 +361,7 @@ do
     api.show("reader", reader, reader.menu)
     local panel = reader._kobo_panel
     panel:switchMenuTab(3)
-    check(texts(panel.item_table) == "(note) | Open an audiobook file | Headphones | Narration settings",
+    check(texts(panel.item_table) == "(note) | Open an audiobook file | Devices | Narration settings",
         "PDF Audio rows: " .. texts(panel.item_table))
     local note = panel.item_table[1].kobo_widget(panel, 600)
     check(note.height > 0 and note.enabled == false, "the note is a non-interactive paragraph")
@@ -448,6 +448,36 @@ do
         "the card chevron is the accent glyph, got " .. tostring(glyph and glyph.file))
     panel:closeMenu()
     env.screen.isColorEnabled = color
+end
+
+-- ── Hardcover uses the panel's existing cover slot ─────────────────────
+do
+    UI:reset()
+    local source = { getWidth = function() return 400 end, getHeight = function() return 900 end }
+    local card = { kobo_card = { label = "Original narration", title = "Example book", cover = source } }
+    local tabs = { Kobo.tab("audio", "Audio", "audio", "Audio", { card }) }
+    local panel = Kobo.Panel:new{ host = "reader", ui = {}, top = 129, tab_item_table = tabs }
+    UI:show(panel)
+    local row
+    for _, widget in ipairs(panel.widgets) do
+        if widget.item == card then row = widget end
+    end
+    local part = assert(row, "book card is visible").parts[1]
+    local cover, image = part.widget, part.widget[1]
+    check(not part.framed and image.image == source and not image.image_disposable,
+        "Hardcover supplies the binding for the panel's cached cover")
+    check(cover.dimen.w == part.w and cover.dimen.h == part.h
+        and image.width + cover.depth <= part.w and image.height + cover.rise <= part.h,
+        "narrow cover and binding fit inside the panel slot")
+    check(math.abs(image.width - image.height * 400 / 900) <= 1, "panel cover keeps its aspect ratio")
+    env.settings.library_hardcover = false
+    row:free()
+    row:buildParts()
+    local flat = row.parts[1]
+    check(flat.framed and flat.widget.image == source and flat.w == part.w and flat.h == part.h,
+        "the panel keeps the original flat cover and frame with Hardcover off")
+    env.settings.library_hardcover = nil
+    panel:closeMenu()
 end
 
 -- ── Syncing rows use the footer Sync's glyph, not refresh ───────────────

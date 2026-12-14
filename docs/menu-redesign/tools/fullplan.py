@@ -46,6 +46,13 @@ for g in inventory['groups']:
     if choice:
         add(host,parts,label,(host,*path),note=choice.get('note'))
         expand(host,path,choice['choices'])
+expand('Home panel',['Settings','Library','Cover grid layout'],
+       ['Portrait or Landscape','Grid preview','Columns','Rows','Cover spacing','Side margins','Crop tolerance',
+        'Show current book','Hardcover','Swipe vertically to turn pages'])
+for host in ('Home panel','Reader panel'):
+    crop=['Book cover cropping','Match Home','Always crop','Never crop']
+    if host=='Reader panel':crop.append('Always crop this book')
+    expand(host,['Settings','Sleep & power','Sleep screen'],crop)
 for g in inventory.get('direct_surfaces',[]):expand('Home shortcuts',g['surface'].split(' › '),g['items'])
 # Plain names for the preview states of each context sheet (anchor ids in actions.json).
 STATES={
@@ -80,9 +87,10 @@ for dest,labels in [('Speed',['Current speed, − and + by 0.05× (hold: 0.1×)'
     expand('Reader panel',['Audio',dest],labels)
 add('Reader panel',['Audio'],'Speed',note='Inline − / + by 0.05×; usable while narration is stopped. The name opens the Playback speed page.')
 add('Reader panel',['Audio'],'Surrounding text',note='Inline − / + by 10 %: how visible the text around the narrated sentence is.')
+add('Reader panel',['Audio'],'Dim text',note='All around (default) or Only ahead. Both use the visibility set by Surrounding text.')
 add('Reader panel',['Audio'],'Page buttons control audio',note='On by default: while the player is in front, page buttons change the volume; hold for play/pause and the next quick speed.')
 add('Reader panel',['Book'],'Play or pause original narration',note='Visible for a linked, playable audiobook. Resume the current passage or select headphones if required.')
-for dest,rows in [('Library',['Continue reading','Recently opened','Collections & favorites','Browse annotations','Reading statistics']),('Book',['Play or pause original narration','Chapters','Bookmarks & highlights','Find in book','Go to page','Navigate','Book details']),('Audio',['Speed','Surrounding text','Sleep timer','Chapters','Page buttons control audio','Headphones','Audiobook'])]:
+for dest,rows in [('Library',['Continue reading','Recently opened','Collections & favorites','Browse annotations','Reading statistics']),('Book',['Play or pause original narration','Chapters','Bookmarks & highlights','Find in book','Go to page','Navigate','Book details']),('Audio',['Speed','Surrounding text','Dim text','Sleep timer','Chapters','Page buttons control audio','Headphones','Audiobook'])]:
     entries=page('Home panel' if dest=='Library' else 'Reader panel',[dest])
     entries.update({}) 
     ordered={k:entries[k] for k in rows if k in entries}
@@ -106,12 +114,13 @@ for rows in pages.values():
 # Include overview cards that show the quick controls encountered before the detailed menu tree.
 overview=[
 ('Home panel','Library','Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics'),
-('Home panel','Settings','Library · Screen · Theme & colors (when present; see theme-notes.md) · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search'),
+('Home panel','Settings','Library · Screen · Connections · Audio · Theme & colors · Controls · Sleep & power · Language, time & units · Advanced'),
 ('Home panel','More','Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options'),
 ('Reader panel','Book','Play or pause original narration · Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details'),
 ('Reader panel','Text','EPUB: font, size, line spacing and margins. PDF: zoom, cropping, contrast and reflow. Advanced controls follow the active format.'),
-('Reader panel','Audio','Speed · Surrounding text · Sleep timer · Chapters · Page buttons control audio · Headphones · Narration settings'),
-('Reader panel','More','Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller'),
+('Reader panel','Audio','Speed · Surrounding text · Dim text · Sleep timer · Chapters · Page buttons control audio · Headphones · Narration settings'),
+('Reader panel','Settings','Screen · Reading · Connections · Theme & colors · Controls · Sleep & power · Language, time & units · Advanced'),
+('Reader panel','More','Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller'),
 ]
 # Root groups without direct stock entries still have visible parent pages.
 for host,root,_ in overview:page(host,[root])

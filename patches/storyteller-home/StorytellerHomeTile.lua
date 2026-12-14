@@ -1,9 +1,5 @@
 local Blitbuffer = require("ffi/blitbuffer")
-local CenterContainer = require("ui/widget/container/centercontainer")
-local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
-local IconWidget = require("ui/widget/iconwidget")
-local ImageWidget = require("ui/widget/imagewidget")
 local Screen = require("device").screen
 
 local Tile = {}
@@ -77,7 +73,7 @@ end
 -- Decode one cover exactly as a tile always has. The second result is true
 -- when the artwork decoded, false when the widget fell back to its stock
 -- checkerboard (or when that can't be told).
-local function decode(file, w, h)
+local function decode(ImageWidget, file, w, h)
     local artwork = ImageWidget:new{ file = file, width = w, height = h, scale_factor = 0, file_do_cache = false }
     local found, RenderImage = pcall(require, "ui/renderimage")
     local checkerboard = found and type(RenderImage) == "table" and RenderImage.renderCheckerboard
@@ -103,6 +99,7 @@ end
 
 -- The tile's artwork: the kept bitmap when its file is unchanged, else a decode.
 local function coverArtwork(file, w, h)
+    local ImageWidget = require("ui/widget/imagewidget")
     local key, stamp = coverKey(file, w, h), fileStamp(file)
     local entry = decoded[key]
     if entry and entry.stamp == stamp then
@@ -117,7 +114,7 @@ local function coverArtwork(file, w, h)
     forget(key)
     -- Not a readable file: the widget reports it as it always has, and nothing is kept.
     local keep = stamp ~= nil and reserve()
-    local artwork, decoded_ok = decode(file, w, h)
+    local artwork, decoded_ok = decode(ImageWidget, file, w, h)
     if artwork and decoded_ok and keep then
         artwork._bb_disposable = false
         decoded[key] = { bb = artwork._bb, stamp = stamp, used = page }
@@ -167,6 +164,8 @@ function Tile.update(item, controller, FakeCover)
         filename = book.title, filename_add = book.author ~= "" and ("\n" .. book.author) or "",
         initial_sizedec = 4,
     }
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local FrameContainer = require("ui/widget/container/framecontainer")
     local cover = artwork:getSize()
     local frame = FrameContainer:new{
         width = cover.w, height = cover.h, padding = 0, margin = 0, bordersize = 0,
@@ -183,27 +182,20 @@ function Tile.update(item, controller, FakeCover)
     return true
 end
 
--- ── Download badge (R67) ───────────────────────────────────────────────
--- A remote book's cover carries a small accent dot in its top-right corner:
--- a white halo, a 1 px dark rim, a fill in the Fern accent pushed dark and a
--- white arrow. While a download waits for its first byte count, or its size
--- is unknown, a ring of white dots surrounds the arrow; with a percentage a
--- white arc fills a lighter track. A finished book becomes a local file and
--- the normal repaint draws it without a badge. The whole cover stays the tap
--- target: the badge box only bounds the progress repaint.
---
--- Every layer is an antialiased 8-bit mask, cached per size, and painted in
--- one color with the blitter. Lengths are in units of the fill radius as
--- designed at 19 px (the 5 x 4 Home on a 1264 x 1680 screen).
-local floor, sqrt, max, min = math.floor, math.sqrt, math.max, math.min
-local WHITE, BLACK = { 255, 255, 255 }, { 0, 0, 0 }
+-- ── Cover ribbons ──────────────────────────────────────────────────────
+-- The download badge and Reading progress share the paper, shadow and ink.
+local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
 local SAGE = { 0x3c, 0x62, 0x52 }
-local DOTS = 12
-local masks, arcs = {}, {}
+Tile.RIBBON_MASK_LIMIT = 256
 
-local function luma(c)
-    return floor(0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3] + 0.5)
-end
+local palette = {
+    paper = { 0xff, 0xf8, 0xde },
+    ink = { 0x1b, 0x1a, 0x22 },
+    edge = { 0x40, 0x32, 0x23 },
+    fold = { 0xa3, 0x94, 0x70 },
+    light = { 0xff, 0xfe, 0xf9 },
+    shadow = { 0x10, 0x0d, 0x08 },
+}
 
 local function hls(c)
     local r, g, b = c[1] / 255, c[2] / 255, c[3] / 255
@@ -233,125 +225,12 @@ local function rgb(h, l, s)
     return { v(h + 1 / 3), v(h), v(h - 1 / 3) }
 end
 
--- The badge fill for an accent triple: saturation raised to at least 0.62 and
--- lightness lowered to at most 0.24 (HLS), so it still reads as the accent on
--- Kaleido, white on it stays above 6:1 and without color it is a dark gray.
+-- Deepen the Fern accent for the ribbon ink and book loading bar.
+-- The position sheet also uses this color for its progress.
 function Tile.badgeFill(accent)
     local h, l, s = hls(accent or SAGE)
     if s == 0 then return rgb(0, min(l, 0.24), 0) end
     return rgb(h, min(l, 0.24), max(s, 0.62))
-end
-
--- The track the progress arc fills: the fill mixed 38 % toward white.
-function Tile.badgeTrack(fill)
-    local out = {}
-    for i = 1, 3 do out[i] = floor(fill[i] + (255 - fill[i]) * 0.38 + 0.5) end
-    return out
-end
-
--- The badge square for a cover, or nil on a cover too small for one. Its
--- outer radius is scaleBySize(9) + 3 (22 px on 1264 x 1680), capped at 10.5 %
--- of the cover's shorter side: about a fifth of a 5 x 4 Home cover's width.
-function Tile.badgeLayout(bounds)
-    local limit = min(bounds.w, bounds.h)
-    if limit < 20 then return end
-    local outer = min(Screen:scaleBySize(9) + 3, floor(limit * 0.105))
-    if outer < 6 then return end
-    local halo = outer >= 16 and 2 or 1
-    local inset = max(2, min(Screen:scaleBySize(3), floor(outer / 3)))
-    local size = 2 * outer
-    return {
-        x = bounds.x + bounds.w - inset - size, y = bounds.y + inset, size = size,
-        outer = outer, halo = halo, rim = outer - halo, fill = outer - halo - 1,
-    }
-end
-
--- Distance from (px, py) to the segment (ax, ay)-(bx, by).
-local function segment(px, py, ax, ay, bx, by)
-    local dx, dy = bx - ax, by - ay
-    local t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)
-    t = max(0, min(1, t))
-    local x, y = ax + dx * t - px, ay + dy * t - py
-    return sqrt(x * x + y * y)
-end
-
--- The arc's angle at (dx, dy) from the centre, clockwise from 12 o'clock, 0..1.
-local function turn(dx, dy)
-    return (math.atan2(dx, -dy) / (2 * math.pi)) % 1
-end
-
--- Coverage (0..1) of one badge layer at the centre of pixel (i, j) of the
--- badge square. Layers: halo, rim, fill (discs), arrow, dots, track, arc
--- (arc takes the fraction done, 0..1).
-function Tile.badgeCoverage(layout, layer, i, j, done)
-    local c = layout.size / 2
-    local dx, dy = i + 0.5 - c, j + 0.5 - c
-    local k = layout.fill / 19
-    local d
-    if layer == "halo" then
-        d = sqrt(dx * dx + dy * dy) - layout.outer
-    elseif layer == "rim" then
-        d = sqrt(dx * dx + dy * dy) - layout.rim
-    elseif layer == "fill" then
-        d = sqrt(dx * dx + dy * dy) - layout.fill
-    elseif layer == "arrow" then
-        local half, arm, w = 7.5 * k, 5.5 * k, max(1.5, 3.2 * k) / 2
-        d = min(segment(dx, dy, 0, -half, 0, half),
-            segment(dx, dy, -arm, half - arm, 0, half), segment(dx, dy, arm, half - arm, 0, half)) - w
-    elseif layer == "dots" then
-        local ring, dot = layout.fill - 4 * k, max(1, 1.25 * k)
-        d = math.huge
-        for n = 0, DOTS - 1 do
-            local a = n * 2 * math.pi / DOTS
-            local x, y = dx - math.sin(a) * ring, dy + math.cos(a) * ring
-            d = min(d, sqrt(x * x + y * y) - dot)
-        end
-    elseif layer == "track" or layer == "arc" then
-        local centre, w = layout.fill - 3 * k, max(1.5, 4 * k) / 2
-        local dist = sqrt(dx * dx + dy * dy)
-        d = math.abs(dist - centre) - w
-        if layer == "arc" then
-            if done <= 0 then return 0 end
-            if done < 1 and turn(dx, dy) > done then
-                -- Outside the sweep: only the round caps at both ends.
-                local a = done * 2 * math.pi
-                local sx, sy = dx, dy + centre
-                local ex, ey = dx - math.sin(a) * centre, dy + math.cos(a) * centre
-                d = min(sqrt(sx * sx + sy * sy), sqrt(ex * ex + ey * ey)) - w
-            end
-        end
-    end
-    return max(0, min(1, 0.5 - d))
-end
-
-local function mask(layout, layer, done)
-    local size = layout.size
-    local m = Blitbuffer.new(size, size, Blitbuffer.TYPE_BB8)
-    m:fill(Blitbuffer.Color8(0))
-    for j = 0, size - 1 do
-        for i = 0, size - 1 do
-            local a = Tile.badgeCoverage(layout, layer, i, j, done)
-            if a > 0 then m:setPixel(i, j, Blitbuffer.Color8(floor(a * 255 + 0.5))) end
-        end
-    end
-    return m
-end
-
-local function layerMask(layout, layer)
-    local key = layer .. ":" .. layout.outer .. ":" .. layout.halo
-    if not masks[key] then masks[key] = mask(layout, layer) end
-    return masks[key]
-end
-
--- The arc changes with each percent: only the latest one per size is kept.
-local function arcMask(layout, percent)
-    local key = layout.outer .. ":" .. layout.halo
-    local cached = arcs[key]
-    if cached and cached.percent == percent then return cached.mask end
-    if cached then cached.mask:free() end
-    cached = { percent = percent, mask = mask(layout, "arc", percent / 100) }
-    arcs[key] = cached
-    return cached.mask
 end
 
 -- The Fern accent in use (the night palette at night), else Sage.
@@ -364,51 +243,249 @@ local function accent()
     return SAGE
 end
 
--- What the badge shows for the controller's download state: idle (no
--- download), queued (started, or a size-only label such as "12M") or the
--- percentage done.
-function Tile.badgeState(progress)
-    if not progress then return "idle" end
+function Tile.ribbonFill()
+    return Tile.badgeFill(accent())
+end
+
+local function ribbonInk(fill)
+    local ink = {}
+    for i = 1, 3 do ink[i] = floor(fill[i] * 0.45 + palette.ink[i] * 0.55 + 0.5) end
+    return ink
+end
+
+-- The ribbon is 62 × 75 with a 14 px right inset at the reference size.
+-- Keep the size independent of the label and the cover. Only shrink when
+-- the 90 × 90 drawing area (including the shadow) would overflow.
+local function layout(bounds, radius)
+    local size = min(floor(Screen:scaleBySize(1000) * 90 / 2107 + 0.5), bounds.w, bounds.h)
+    if size < 36 then return end
+    -- Move the ribbon away from a rounded corner. Leave it centered if
+    -- the cover is too narrow for the usual top-right placement.
+    local r = min(radius or 0, floor(min(bounds.w, bounds.h) / 2))
+    local shift = min(floor((bounds.w - size) / 2), max(0, r - floor(size / 10)))
+    return { x = bounds.x + bounds.w - size - shift, y = bounds.y, w = size, h = size }, r
+end
+
+local function clamp(a) return max(0, min(1, a)) end
+
+local function segment(px_, py, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    local t = max(0, min(1, ((px_ - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    local x, y = ax + dx * t - px_, ay + dy * t - py
+    return sqrt(x * x + y * y)
+end
+
+-- Both user patches load this module. Keep one bounded set of masks for their ribbons.
+local cache = package.loaded.fern_cover_ribbon_masks or { masks = {}, count = 0, clock = 0 }
+package.loaded.fern_cover_ribbon_masks = cache
+local function cachedMask(key, w, h, draw, clip)
+    cache.clock = cache.clock + 1
+    local kept = cache.masks[key]
+    if kept then
+        kept.used = cache.clock
+        return kept.bb
+    end
+    if cache.count >= Tile.RIBBON_MASK_LIMIT then
+        local oldest_key, oldest
+        for k, v in pairs(cache.masks) do
+            if not oldest or v.used < oldest.used then oldest_key, oldest = k, v end
+        end
+        oldest.bb:free()
+        cache.masks[oldest_key], cache.count = nil, cache.count - 1
+    end
+    local m = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8)
+    m:fill(Blitbuffer.Color8(0))
+    draw(m)
+    if clip then clip(m) end
+    cache.masks[key], cache.count = { bb = m, used = cache.clock }, cache.count + 1
+    return m
+end
+local function mask(key, w, h, coverage, clip)
+    return cachedMask(key, w, h, function(m)
+        for j = 0, h - 1 do
+            for i = 0, w - 1 do
+                local a = coverage(i, j)
+                if a > 0 then m:setPixel(i, j, Blitbuffer.Color8(floor(a * 255 + 0.5))) end
+            end
+        end
+    end, clip)
+end
+Tile._ribbonMask = mask
+function Tile.clearRibbonMasks()
+    for _, kept in pairs(cache.masks) do kept.bb:free() end
+    cache.masks, cache.count = {}, 0
+end
+
+-- ── Painting ────────────────────────────────────────────────────────────
+local function luma(c)
+    return floor(0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3] + 0.5)
+end
+
+-- Covers retain their colors in Night mode. Paint each layer as its complement
+-- so the ribbon retains its colors, too.
+local function painter(bb, box)
+    local color = Screen.isColorEnabled and Screen:isColorEnabled()
+    return function(m, c)
+        if Screen.night_mode then c = { 255 - c[1], 255 - c[2], 255 - c[3] } end
+        if color then
+            bb:colorblitFromRGB32(m, box.x, box.y, 0, 0, box.w, box.h, Blitbuffer.ColorRGB32(c[1], c[2], c[3], 255))
+        else
+            bb:colorblitFrom(m, box.x, box.y, 0, 0, box.w, box.h, Blitbuffer.Color8(luma(c)))
+        end
+    end
+end
+
+-- Render the text into a mask so it uses the same ink as the seal.
+-- Check actual advances for narrow covers and custom display scaling.
+local function labelMask(text, size, u, key, clip)
+    return cachedMask(text .. key, size, size, function(m)
+        local Font = require("ui/font")
+        local RenderText = require("ui/rendertext")
+        local scale = Screen:scaleBySize(100) / 100
+        local first, second = text:match("^([^\n]+)\n([^\n]+)$")
+        first = first or text
+        local base_size = second and 16 or 24
+        for n = max(1, floor(base_size * u / scale + 0.5)), 1, -1 do
+            local face, bold = Font:getFace("cfont", n), true
+            if not face then return end
+            if Font.getAdjustedFace then face, bold = Font:getAdjustedFace(face, true) end
+            local width = RenderText:sizeUtf8Text(0, Screen:getWidth(), face, first, true, bold).x
+            local second_width = second and RenderText:sizeUtf8Text(0, Screen:getWidth(), face, second, true, bold).x or 0
+            if max(width, second_width) <= 55 * u then
+                local function draw(line, span, baseline)
+                    RenderText:renderUtf8Text(m, floor((size - span) / 2 + 0.5), floor(baseline * u + 0.5),
+                        face, line, true, bold, Blitbuffer.Color8(255))
+                end
+                draw(first, width, second and 30 or 41)
+                if second then draw(second, second_width, 47) end
+                return
+            end
+        end
+    end, clip)
+end
+
+-- Signed distance to the nearest edge, positive inside the swallowtail.
+local function ribbon(x, y)
+    local a = math.abs(x)
+    return min(31 - a, y, (62 + a * 13 / 31 - y) * 0.922)
+end
+
+-- The two download symbols share the same down arrow.
+local function downloadArrow(x, y)
+    return min(segment(x, y, 0, 20, 0, 38),
+        segment(x, y, -7, 31, 0, 38), segment(x, y, 0, 38, 7, 31))
+end
+
+-- Reflect each sector onto one edge of the twelve-point seal.
+local sector = math.pi / 12
+local slope = (22 - 19 * math.cos(sector)) / (19 * math.sin(sector))
+local normal = sqrt(1 + slope * slope)
+local function seal(x, y)
+    y = y - 32
+    local angle = math.abs((math.atan2(y, x) + sector) % (2 * sector) - sector)
+    return (22 - sqrt(x * x + y * y) * (math.cos(angle) + slope * math.sin(angle))) / normal
+end
+
+function Tile.paintRibbon(bb, bounds, mark, fill, options)
+    if not (bounds and bounds.x and bounds.y and bounds.w and bounds.h) then return end
+    local box, radius = layout(bounds, options and options.radius)
+    if not box then return end
+    local lift = radius == 0 and options and options.hardcover_rise
+        and min(box.y, options.hardcover_rise, floor(Screen:scaleBySize(1000) * 3 / 2107 + 0.5)) or 0
+    box.y = box.y - lift
+    local size, u = box.w, box.w / 90
+    local paint, p, ink = painter(bb, box), palette, ribbonInk(fill)
+    -- For narrow or short covers, trim the masks to the same circular
+    -- cutouts as the cover grid. Ordinary square covers reuse the masks.
+    local right = bounds.x + bounds.w - box.x - size
+    local left = box.x - bounds.x
+    local clip, key = nil, ":" .. size
+    if radius > right and floor(radius - sqrt(radius - 0.25) + 0.5) > right then
+        local square_bottom_right = options and options.square_bottom_right
+        key = table.concat({ key, radius, min(left, radius), right, min(bounds.h, size + radius),
+            square_bottom_right and "square" or "round" }, ":")
+        clip = function(m)
+            local clear = Blitbuffer.Color8(0)
+            for j = 0, size - 1 do
+                local d = max(0, radius - min(j, bounds.h - j - 1) - 0.5)
+                local cut = floor(radius - sqrt(radius * radius - d * d) + 0.5)
+                for i = 0, cut - left - 1 do m:setPixel(i, j, clear) end
+                if not square_bottom_right or j < radius then
+                    for i = size - cut + right, size - 1 do m:setPixel(i, j, clear) end
+                end
+            end
+        end
+    end
+    local function layer(name, color, coverage)
+        paint(mask(name .. key, size, size, function(i, j)
+            return coverage((i + 0.5) / u - 45, (j + 0.5) / u)
+        end, clip), color)
+    end
+    layer("shadow", p.shadow, function(x, y)
+        local t = clamp(0.5 + ribbon(x - 3, y - 5) / 14)
+        return 0.65 * t * t * (3 - 2 * t)
+    end)
+    layer("paper", p.paper, function(x, y) return clamp(0.5 + ribbon(x, y) * u) end)
+    layer("edge", p.edge, function(x, y)
+        return 0.53 * clamp(0.5 + (0.75 - math.abs(ribbon(x, y))) * u)
+    end)
+    layer("fold", p.fold, function(x, y)
+        local shade = max(0.4 * (1 - y / 5.67), 0.13 * clamp((y - 12.6) / 50.4))
+        return shade * clamp(0.5 + ribbon(x, y) * u)
+    end)
+    local light_end, light_alpha = 12.6, 0.66
+    if lift > 0 then light_end, light_alpha = 14.5, 0.78 end
+    layer(lift > 0 and "light-raised" or "light", p.light, function(x, y)
+        local highlight = y < 5.67 and y / 5.67 or (light_end - y) / (light_end - 5.67)
+        return light_alpha * clamp(highlight) * clamp(0.5 + ribbon(x, y) * u)
+    end)
+    if mark == "finished" then
+        layer("seal", ink, function(x, y) return clamp(0.5 + seal(x, y) * u) end)
+        layer("check", p.paper, function(x, y)
+            local d = min(segment(x, y, -10, 32, -3, 39), segment(x, y, -3, 39, 11, 24))
+            return clamp(0.5 + (2.5 - d) * u)
+        end)
+        box.check = true
+    elseif mark == "available" then
+        layer("download-to-tray", ink, function(x, y)
+            local d = min(downloadArrow(x, y),
+                segment(x, y, -10, 40, -10, 44), segment(x, y, -10, 44, 10, 44),
+                segment(x, y, 10, 44, 10, 40))
+            return clamp(0.5 + (1.7 - d) * u)
+        end)
+    elseif mark == "queued" then
+        layer("download-arrow", ink, function(x, y)
+            return clamp(0.5 + (1.7 - downloadArrow(x, y)) * u)
+        end)
+        layer("queue-dots", ink, function(x, y)
+            local dx, dy = min(math.abs(x), math.abs(x - 8), math.abs(x + 8)), y - 47
+            return clamp(0.5 + (1.9 - sqrt(dx * dx + dy * dy)) * u)
+        end)
+    else
+        box.text = mark
+        paint(labelMask(mark, size, u, key, clip), ink)
+    end
+    return box
+end
+
+-- A size-only label means the total is unknown, so keep the queued symbol.
+local function downloadMark(progress)
+    if not progress then return "available" end
     local percent = type(progress) == "string" and tonumber(progress:match("^(%d+)%%$"))
-    if percent then return "progress", max(0, min(100, percent)) end
-    return "queued"
+    return percent and ("%d%%"):format(min(100, percent)) or "queued"
 end
 
 function Tile.paintBadge(item, controller, bb)
     local frame = item._storyteller_frame
-    if not frame or not item.entry.storyteller_book or item.entry.storyteller_local then return end
-    local bounds = frame.dimen
-    if not bounds or not bounds.x or not bounds.y then return end
-    local layout = Tile.badgeLayout(bounds)
-    if not layout then return end
+    local bounds = frame and frame.dimen
+    if not bounds or not bounds.x or not bounds.y or not item.entry.storyteller_book or item.entry.storyteller_local then
+        return
+    end
     local uuid = item.entry.storyteller_uuid
-    local state, percent = Tile.badgeState(controller:downloadBadge(uuid))
-    local fill = Tile.badgeFill(accent())
-    local color = Screen.isColorEnabled and Screen:isColorEnabled()
-    -- Night mode inverts what is painted, and the cover under the badge is
-    -- painted pre-inverted to keep its colors. The badge is too: each layer
-    -- in its complement, so it looks the same by day and at night.
-    local night = Screen.night_mode
-    local x, y, size = layout.x, layout.y, layout.size
-    local function paint(m, c)
-        if night then c = { 255 - c[1], 255 - c[2], 255 - c[3] } end
-        if color then
-            bb:colorblitFromRGB32(m, x, y, 0, 0, size, size, Blitbuffer.ColorRGB32(c[1], c[2], c[3], 0xFF))
-        else
-            bb:colorblitFrom(m, x, y, 0, 0, size, size, Blitbuffer.Color8(luma(c)))
-        end
-    end
-    paint(layerMask(layout, "halo"), WHITE)
-    paint(layerMask(layout, "rim"), BLACK)
-    paint(layerMask(layout, "fill"), fill)
-    if state == "progress" then
-        paint(layerMask(layout, "track"), Tile.badgeTrack(fill))
-        if percent > 0 then paint(arcMask(layout, percent), WHITE) end
-    elseif state == "queued" then
-        paint(layerMask(layout, "dots"), WHITE)
-    end
-    paint(layerMask(layout, "arrow"), WHITE)
-    controller:recordBadge(uuid, Geom:new{x = x, y = y, w = size, h = size})
+    local options = item._fern_ribbon_rise and { hardcover_rise = item._fern_ribbon_rise }
+    local box = Tile.paintRibbon(bb, bounds, downloadMark(controller:downloadBadge(uuid)), Tile.ribbonFill(), options)
+    -- Progress and cancellation redraw this region, including the shadow.
+    if box then controller:recordBadge(uuid, Geom:new{ x = box.x, y = box.y, w = box.w, h = box.h }) end
 end
 
 function Tile.paintSelection(item, bb)
@@ -423,6 +500,7 @@ function Tile.paintSelection(item, bb)
     bb:paintBorder(x, y, size, size, 1, Blitbuffer.COLOR_BLACK, math.floor(size / 4))
     local key = "selection" .. size
     if not icons[key] then
+        local IconWidget = require("ui/widget/iconwidget")
         icons[key] = IconWidget:new{icon = "lucide-fine/check", width = size, height = size, alpha = true}
     end
     icons[key]:paintTo(bb, x, y)

@@ -17,12 +17,13 @@ The narrow rail pairs each category icon with a small caption below it. The acti
 ## First screens
 
 - **Home panel → Library.** Continue reading · Recently opened · Collections & favorites · Browse annotations · Reading statistics
-- **Home panel → Settings.** Library · Screen · Theme & colors (when present; see theme-notes.md) · Connections · Controls · Sleep & power · Audio · Documents · Language, time & units · Device · Lookup & search
+- **Home panel → Settings.** Library · Screen · Connections · Audio · Theme & colors · Controls · Sleep & power · Language, time & units · Advanced
 - **Home panel → More.** Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options
 - **Reader panel → Book.** Play or pause original narration · Chapters · Bookmarks & highlights · Find in book · Go to page · Navigation tools · Book details
 - **Reader panel → Text.** EPUB: font, size, line spacing and margins. PDF: zoom, cropping, contrast and reflow. Advanced controls follow the active format.
-- **Reader panel → Audio.** Speed · Surrounding text · Sleep timer · Chapters · Page buttons control audio · Headphones · Narration settings
-- **Reader panel → More.** Settings · Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller
+- **Reader panel → Audio.** Speed · Surrounding text · Dim text · Sleep timer · Chapters · Page buttons control audio · Headphones · Narration settings
+- **Reader panel → Settings.** Screen · Reading · Connections · Theme & colors · Controls · Sleep & power · Language, time & units · Advanced
+- **Reader panel → More.** Library · Dictionaries & translation · Reading tools · Libraries & services · Maintenance · Plugins (when present) · Help & about · Power options · Storyteller
 
 ## Complete destination tree
 
@@ -141,18 +142,16 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → More
 
-- Help & about
+- Help
 - Libraries & services
 - Maintenance
 - Power options
 - Reading tools
 
-### Home panel → More → Help & about
+### Home panel → More → Help
 
 - Menu search
 - Report bug
-- System statistics
-- Version
 - About
 
 ### Home panel → More → Libraries & services
@@ -304,20 +303,11 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → More → Maintenance
 
-- Terminal emulator
 - Plugin management
 - Patch management
-- Advanced settings
-- Developer options
 - KOReader update
 - Disable external plugins and user-patches
 - HTTP inspector
-
-### Home panel → More → Maintenance → Developer options
-
-- Clear caches
-- Enable debug logging
-- Enable verbose debug logging
 
 ### Home panel → More → Maintenance → HTTP inspector
 
@@ -325,20 +315,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Listening on port
 - Auto start HTTP server
 - Port
-
-### Home panel → More → Maintenance → Terminal emulator
-
-- About terminal emulator
-- Open terminal session
-- End terminal session
-- Font size
-- Buffer size
-- Shell executable
-
-### Home panel → More → Maintenance → Terminal emulator → Shell executable
-
-- Default
-- Save
 
 ### Home panel → More → Power options
 
@@ -387,22 +363,176 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → Settings
 
-- Document preferences
-- Device
+- Library
 - Audio
+- Screen
 - Connections
 - Controls
-- Documents
-- Language, time & units
-- Library
-- Lookup & search
-- Screen
 - Sleep & power
+- Language, time & units
+- Advanced
+
+### Home panel → Settings → Advanced
+
+- Documents
+- Device & USB
+- Optional features
+- Developer tools
+
+### Home panel → Settings → Advanced → Developer tools
+
+- Edit KOReader defaults
+- Developer options
+- System statistics
+- Terminal emulator
+
+### Home panel → Settings → Advanced → Developer tools → Developer options
+
+- Clear caches
+- Enable debug logging
+- Enable verbose debug logging
+
+### Home panel → Settings → Advanced → Developer tools → Terminal emulator
+
+- About terminal emulator
+- Open terminal session
+- End terminal session
+- Font size
+- Buffer size
+- Shell executable
+
+### Home panel → Settings → Advanced → Developer tools → Terminal emulator → Shell executable
+
+- Default
+- Save
+
+### Home panel → Settings → Advanced → Device & USB
+
+- USB mass storage
+- Mass storage actions
+- Device status alerts
+- Turn on the power LED when charging
+- Screenshot folder
+- Device
+
+### Home panel → Settings → Advanced → Device & USB → USB mass storage
+
+- Disable confirmation popup
+- Disable mass storage functionality
+- Start USB storage
+
+### Home panel → Settings → Advanced → Documents
+
+- End of document action
+- Document auto save
+- Document metadata location
+- Move book metadata
+- Book metadata archive
+- Document setting overrides
+- Document preferences
+
+### Home panel → Settings → Advanced → Documents → Book metadata archive
+
+- About
+- Archive location
+- Save metadata to archive on book closing
+- Archived book list
+
+### Home panel → Settings → Advanced → Documents → Document auto save
+
+- Important info about this auto-save option
+- On close or suspend
+- Every 5 minutes
+- Every 15 minutes
+- Every 30 minutes
+- Every 60 minutes
+
+### Home panel → Settings → Advanced → Documents → Document metadata location
+
+- About book metadata location
+
+### Home panel → Settings → Advanced → Documents → End of document action
+
+- Always mark as finished
+- Open next file
+- Ask with popup dialog
+- Do nothing
+- Book status
+- Delete file
+- Go to beginning
+- Return to file browser
+- Mark book as finished
+- Book status and return to file browser
+
+### Home panel → Settings → Advanced → Optional features
+
+- External keyboard
+- Keyboard
+- Type to search
+- Hardware key shortcuts
+- Keyboard shortcuts
+- List settings
+- Lookup and search preferences
+- Dictionary settings
+- Wikipedia settings
+
+### Home panel → Settings → Advanced → Optional features → Dictionary settings
+
+- Manage dictionaries
+- Dictionary presets
+- Download dictionaries
+- Dictionary lookup history
+- Large window
+- Justify text
+- Font size
+
+### Home panel → Settings → Advanced → Optional features → Dictionary settings → Dictionary lookup history
+
+- Enable dictionary lookup history
+- Clean dictionary lookup history
+
+### Home panel → Settings → Advanced → Optional features → Keyboard
+
+- Layout-specific keyboard settings
+- Remember last layout
+- Keyboard appearance settings
+- Show virtual keyboard
+- Swipe to input additional characters
+
+### Home panel → Settings → Advanced → Optional features → Keyboard → Keyboard appearance settings
+
+- Apply
+
+### Home panel → Settings → Advanced → Optional features → Keyboard shortcuts
+
+- Cursor keys
+- Page-turn buttons
+- Function keys
+
+### Home panel → Settings → Advanced → Optional features → Wikipedia settings
+
+- Set Wikipedia languages
+- Set Wikipedia 'Save as EPUB' folder
+- Save Wikipedia EPUB in current book folder
+- Include images in EPUB
+- Images quality in EPUB
+- Wikipedia lookup history
+- Show image in search results
+- Show more images in full article
+
+### Home panel → Settings → Advanced → Optional features → Wikipedia settings → Set Wikipedia languages
+
+- Save
+
+### Home panel → Settings → Advanced → Optional features → Wikipedia settings → Wikipedia lookup history
+
+- Enable Wikipedia history
+- Clean Wikipedia history
 
 ### Home panel → Settings → Audio
 
+- Bluetooth settings
 - Audiobook
-- Headphones
 
 ### Home panel → Settings → Audio → Audiobook
 
@@ -511,7 +641,17 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Download voices
 - Engine-specific settings
 
-### Home panel → Settings → Audio → Headphones
+### Home panel → Settings → Connections
+
+- Wi-Fi networks
+- Choose network…
+- Headphones
+- Restore Wi-Fi on startup or wake
+- SSH access
+- Wi-Fi & network
+- Wi-Fi behavior
+
+### Home panel → Settings → Connections → Headphones
 
 - Turn Bluetooth on or off
 - Automatically enable Bluetooth for read-along
@@ -520,48 +660,44 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Discover nearby devices
 - Disconnect alert
 
-### Home panel → Settings → Audio → Headphones → Disconnect alert
+### Home panel → Settings → Connections → Headphones → Disconnect alert
 
 - Off
 - 15 s
 - 30 s
 - 60 s
 
-### Home panel → Settings → Audio → Headphones → Saved headphones
+### Home panel → Settings → Connections → Headphones → Saved headphones
 
 - Connect or disconnect
 - Forget paired device…
-
-### Home panel → Settings → Connections
-
-- Wi-Fi & network
-- Wi-Fi networks
-- Proxy
-- Wi-Fi power saving
-- Restore Wi-Fi on startup or wake
-- Network information
-- Action when Wi-Fi is off
-- Action after Wi-Fi use
-- Dismiss scan after connection
-- SSH access
-
-### Home panel → Settings → Connections → Action after Wi-Fi use
-
-- Action when done with Wi-Fi
-- Leave on
-- Turn off
-- Prompt
-
-### Home panel → Settings → Connections → Action when Wi-Fi is off
-
-- Turn on
-- Prompt
 
 ### Home panel → Settings → Connections → SSH access
 
 - Start SSH
 - Stop SSH
 - SSH status
+
+### Home panel → Settings → Connections → Wi-Fi behavior
+
+- Action when Wi-Fi is off
+- Action after Wi-Fi use
+- Wi-Fi power saving
+- Dismiss scan after connection
+- Network information
+- Proxy
+
+### Home panel → Settings → Connections → Wi-Fi behavior → Action after Wi-Fi use
+
+- Action when done with Wi-Fi
+- Leave on
+- Turn off
+- Prompt
+
+### Home panel → Settings → Connections → Wi-Fi behavior → Action when Wi-Fi is off
+
+- Turn on
+- Prompt
 
 ### Home panel → Settings → Connections → Wi-Fi networks
 
@@ -579,14 +715,9 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → Settings → Controls
 
-- Navigation
-- Keyboard
-- External keyboard
 - Physical buttons setup
-- Type to search
-- Hardware key shortcuts
-- Keyboard shortcuts
 - Gestures
+- Navigation
 
 ### Home panel → Settings → Controls → Gestures
 
@@ -622,32 +753,12 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - With a swipe
 - Auto-show bottom menu
 
-### Home panel → Settings → Controls → Keyboard
-
-- Layout-specific keyboard settings
-- Remember last layout
-- Keyboard appearance settings
-- Show virtual keyboard
-- Swipe to input additional characters
-
-### Home panel → Settings → Controls → Keyboard → Keyboard appearance settings
-
-- Apply
-
-### Home panel → Settings → Controls → Keyboard shortcuts
-
-- Cursor keys
-- Page-turn buttons
-- Function keys
-
 ### Home panel → Settings → Controls → Navigation
 
 - Back to exit
 - Back in file browser
 - Back in reader
 - Backspace works as back button
-- Add opening page to location history
-- Skim dialog position
 
 ### Home panel → Settings → Controls → Navigation → Back in file browser
 
@@ -667,12 +778,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Always
 - Disable
 
-### Home panel → Settings → Controls → Navigation → Skim dialog position
-
-- Top
-- Center
-- Bottom
-
 ### Home panel → Settings → Controls → Physical buttons setup
 
 - Physical buttons
@@ -685,74 +790,14 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 - Invert page-turn buttons
 
-### Home panel → Settings → Device
-
-- Device status alerts
-- Turn on the power LED when charging
-- Screenshot folder
-- USB
-
-### Home panel → Settings → Device → USB
-
-- USB mass storage
-- Mass storage actions
-
-### Home panel → Settings → Device → USB → USB mass storage
-
-- Disable confirmation popup
-- Disable mass storage functionality
-- Start USB storage
-
-### Home panel → Settings → Documents
-
-- Document metadata location
-- Move book metadata
-- Document auto save
-- Book metadata archive
-- End of document action
-- Document setting overrides
-
-### Home panel → Settings → Documents → Book metadata archive
-
-- About
-- Archive location
-- Save metadata to archive on book closing
-- Archived book list
-
-### Home panel → Settings → Documents → Document auto save
-
-- Important info about this auto-save option
-- On close or suspend
-- Every 5 minutes
-- Every 15 minutes
-- Every 30 minutes
-- Every 60 minutes
-
-### Home panel → Settings → Documents → Document metadata location
-
-- About book metadata location
-
-### Home panel → Settings → Documents → End of document action
-
-- Always mark as finished
-- Open next file
-- Ask with popup dialog
-- Do nothing
-- Book status
-- Delete file
-- Go to beginning
-- Return to file browser
-- Mark book as finished
-- Book status and return to file browser
-
 ### Home panel → Settings → Language, time & units
 
-- Language
-- Language support
-- Interface font fallbacks
 - Time and date
+- Language
 - Units
 - Synchronize clock
+- Language support
+- Interface font fallbacks
 
 ### Home panel → Settings → Language, time & units → Interface font fallbacks
 
@@ -782,41 +827,36 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → Settings → Library
 
-- Display mode
+- Cover grid layout
+- Home background
+- Show shelves
+- Shelf style
+- Reading progress
 - File browser settings
+
+### Home panel → Settings → Library → Cover grid layout
+
+- Portrait or Landscape
+- Grid preview
+- Columns
+- Rows
+- Cover spacing
+- Side margins
+- Crop tolerance
+- Show current book
+- Hardcover
+- Swipe vertically to turn pages
+
+### Home panel → Settings → Library → File browser settings
+
 - Show filter
 - Sort files by
 - Reverse sorting
 - Folders and files mixed
 - Start with
-- Cover grid layout
-- Home background
+- File browser preferences
 
-### Home panel → Settings → Library → Cover grid layout
-
-- Swipe vertically to turn pages
-- Landscape
-- Portrait
-
-### Home panel → Settings → Library → Cover grid layout → Landscape
-
-- Books per row
-- Rows per page
-- Cover spacing
-- Corner rounding
-- Side margins
-- Cover crop tolerance
-
-### Home panel → Settings → Library → Cover grid layout → Portrait
-
-- Books per row
-- Rows per page
-- Cover spacing
-- Corner rounding
-- Side margins
-- Cover crop tolerance
-
-### Home panel → Settings → Library → File browser settings
+### Home panel → Settings → Library → File browser settings → File browser preferences
 
 - Show all files from subfolders
 - Show hidden files
@@ -829,7 +869,7 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Show collection mark
 - Info lists items per page
 
-### Home panel → Settings → Library → File browser settings → Classic mode settings
+### Home panel → Settings → Library → File browser settings → File browser preferences → Classic mode settings
 
 - Items per page
 - Item font size
@@ -837,7 +877,7 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Show opened files in bold
 - Show new (not yet opened) files in bold
 
-### Home panel → Settings → Library → File browser settings → History settings
+### Home panel → Settings → Library → File browser settings → File browser preferences → History settings
 
 - Shorten date/time
 - Freeze last read date of finished books
@@ -845,83 +885,46 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Auto-remove deleted or purged items from history
 - Show filename in Open last/previous menu items
 
-### Home panel → Settings → Library → File browser settings → Home folder settings
+### Home panel → Settings → Library → File browser settings → File browser preferences → Home folder settings
 
 - Set home folder
 - Shorten home folder
 - Lock home folder
 
-### Home panel → Settings → Library → Home background
-
-- Off or an installed shelf style and its available variants
-
-### Home panel → Settings → Lookup & search
-
-- Lookup and search preferences
-- Dictionary settings
-- Wikipedia settings
-
-### Home panel → Settings → Lookup & search → Dictionary settings
-
-- Manage dictionaries
-- Dictionary presets
-- Download dictionaries
-- Dictionary lookup history
-- Large window
-- Justify text
-- Font size
-
-### Home panel → Settings → Lookup & search → Dictionary settings → Dictionary lookup history
-
-- Enable dictionary lookup history
-- Clean dictionary lookup history
-
-### Home panel → Settings → Lookup & search → Wikipedia settings
-
-- Set Wikipedia languages
-- Set Wikipedia 'Save as EPUB' folder
-- Save Wikipedia EPUB in current book folder
-- Include images in EPUB
-- Images quality in EPUB
-- Wikipedia lookup history
-- Show image in search results
-- Show more images in full article
-
-### Home panel → Settings → Lookup & search → Wikipedia settings → Set Wikipedia languages
-
-- Save
-
-### Home panel → Settings → Lookup & search → Wikipedia settings → Wikipedia lookup history
-
-- Enable Wikipedia history
-- Clean Wikipedia history
-
 ### Home panel → Settings → Screen
 
 - Frontlight
 - Light / Dark
-- Sleep screen
-- Autodim
-- Screen rotation
-- Screen DPI
-- E-ink refresh
-- Autowarmth
+- Rotation
 - Color rendering
-- Notifications
+- Automatic lighting
+- Fine display settings
 
-### Home panel → Settings → Screen → E-ink refresh
+### Home panel → Settings → Screen → Automatic lighting
+
+- Autodim
+- Autowarmth
+
+### Home panel → Settings → Screen → Fine display settings
+
+- E-ink refresh
+- Screen DPI
+- Notifications
+- Screen
+
+### Home panel → Settings → Screen → Fine display settings → E-ink refresh
 
 - E-ink settings
 - Refresh speed/fidelity
 - Full refresh rate
 
-### Home panel → Settings → Screen → E-ink refresh → E-ink settings
+### Home panel → Settings → Screen → Fine display settings → E-ink refresh → E-ink settings
 
 - Use smaller panning rate
 - Avoid mandatory black flashes in UI
 - Sleep screen anti-ghosting redraws: off
 
-### Home panel → Settings → Screen → E-ink refresh → Full refresh rate
+### Home panel → Settings → Screen → Fine display settings → E-ink refresh → Full refresh rate
 
 - Never
 - Every page
@@ -933,6 +936,20 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Always flash on chapter boundaries
 - Except on the second page of a new chapter — refines Always flash on chapter boundaries
 - Always flash on pages with images
+
+### Home panel → Settings → Screen → Fine display settings → Notifications
+
+- Show past notifications
+
+### Home panel → Settings → Screen → Fine display settings → Screen DPI
+
+- Small
+- Medium
+- Large
+- Extra large
+- Extra-Extra Large
+- Extra-Extra-Extra Large
+- Custom DPI
 
 ### Home panel → Settings → Screen → Frontlight
 
@@ -946,44 +963,51 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Warmth, with Cool and Warm
 - Advanced Screen settings
 
-### Home panel → Settings → Screen → Notifications
-
-- Show past notifications
-
-### Home panel → Settings → Screen → Screen DPI
-
-- Small
-- Medium
-- Large
-- Extra large
-- Extra-Extra Large
-- Extra-Extra-Extra Large
-- Custom DPI
-
-### Home panel → Settings → Screen → Screen rotation
-
-- Rotation
-
-### Home panel → Settings → Screen → Screen rotation → Rotation
+### Home panel → Settings → Screen → Rotation
 
 - Ignore accelerometer rotation events
 - Lock auto rotation to current orientation
 - Keep current rotation across views
 - Image viewer rotation
 
-### Home panel → Settings → Screen → Screen rotation → Rotation → Image viewer rotation
+### Home panel → Settings → Screen → Rotation → Image viewer rotation
 
 - Invert default rotation in portrait mode
 - Invert default rotation in landscape mode
 - Auto-rotate for best fit
 
-### Home panel → Settings → Screen → Sleep screen
+### Home panel → Settings → Sleep & power
+
+- Sleep screen
+- Autosuspend
+- Autoshutdown
+- Keep device awake
+- Auto-standby settings
+- Battery statistics
+- Sleep cover & wake
+
+### Home panel → Settings → Sleep & power → Auto-standby settings
+
+- Allow auto-standby
+
+### Home panel → Settings → Sleep & power → Sleep cover & wake
+
+- Wake up on page-turn button press
+- Ignore all sleepcover events
+- Ignore sleepcover wakeup events
+- Disable cover events
+
+### Home panel → Settings → Sleep & power → Sleep screen
 
 - Wallpaper
 - Sleep screen message
 - Do not show this book cover on sleep screen
+- Book cover cropping
+- Match Home
+- Always crop
+- Never crop
 
-### Home panel → Settings → Screen → Sleep screen → Sleep screen message
+### Home panel → Settings → Sleep & power → Sleep screen → Sleep screen message
 
 - Add custom message to sleep screen
 - Edit sleep screen message
@@ -991,65 +1015,50 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Background fill
 - Hide reboot/poweroff message
 
-### Home panel → Settings → Screen → Sleep screen → Sleep screen message → Container and position
+### Home panel → Settings → Sleep & power → Sleep screen → Sleep screen message → Container and position
 
 - Vertical position
 - Message opacity
 
-### Home panel → Settings → Screen → Sleep screen → Wallpaper
+### Home panel → Settings → Sleep & power → Sleep screen → Wallpaper
 
 - Ignore book cover
 - Border fill, rotation, and fit
 - Postpone screen update after wake-up
 - Custom images
 
-### Home panel → Settings → Screen → Sleep screen → Wallpaper → Border fill, rotation, and fit
+### Home panel → Settings → Sleep & power → Sleep screen → Wallpaper → Border fill, rotation, and fit
 
 - Stretch to fit screen (with limit: N %)
 - Rotate cover for best fit
 
-### Home panel → Settings → Screen → Sleep screen → Wallpaper → Custom images
+### Home panel → Settings → Sleep & power → Sleep screen → Wallpaper → Custom images
 
 - Choose image or document cover
 - Choose random image folder
 - Cycle through images in order
 
-### Home panel → Settings → Screen → Sleep screen → Wallpaper → Ignore book cover
+### Home panel → Settings → Sleep & power → Sleep screen → Wallpaper → Ignore book cover
 
 - For books on hold
 - For finished books
 - When in file browser
 
-### Home panel → Settings → Screen → Sleep screen → Wallpaper → Postpone screen update after wake-up
+### Home panel → Settings → Sleep & power → Sleep screen → Wallpaper → Postpone screen update after wake-up
 
 - Show 'Exit sleep screen' message
 - Edit 'Exit sleep screen' message
-
-### Home panel → Settings → Sleep & power
-
-- Battery statistics
-- Keep device awake
-- Auto-standby settings
-- Autosuspend
-- Autoshutdown
-- Wake up on page-turn button press
-- Ignore all sleepcover events
-- Ignore sleepcover wakeup events
-- Disable cover events
-
-### Home panel → Settings → Sleep & power → Auto-standby settings
-
-- Allow auto-standby
 
 ### Reader panel → Audio
 
 - Speed — Inline − / + by 0.05×; usable while narration is stopped. The name opens the Playback speed page.
 - Surrounding text — Inline − / + by 10 %: how visible the text around the narrated sentence is.
+- Dim text — All around (default) or Only ahead. Both use the visibility set by Surrounding text.
 - Sleep timer
 - Chapters
 - Page buttons control audio — On by default: while the player is in front, page buttons change the volume; hold for play/pause and the next quick speed.
-- Headphones
 - Audiobook
+- Devices
 
 ### Reader panel → Audio → Audiobook
 
@@ -1164,7 +1173,11 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Tracks or chapters from the active audiobook
 - Select a track to seek
 
-### Reader panel → Audio → Headphones
+### Reader panel → Audio → Devices
+
+- Headphones
+
+### Reader panel → Audio → Devices → Headphones
 
 - Turn Bluetooth on or off
 - Automatically enable Bluetooth for read-along
@@ -1173,14 +1186,14 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Discover nearby devices
 - Disconnect alert
 
-### Reader panel → Audio → Headphones → Disconnect alert
+### Reader panel → Audio → Devices → Headphones → Disconnect alert
 
 - Off
 - 15 s
 - 30 s
 - 60 s
 
-### Reader panel → Audio → Headphones → Saved headphones
+### Reader panel → Audio → Devices → Headphones → Saved headphones
 
 - Connect or disconnect
 - Forget paired device…
@@ -1266,21 +1279,18 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Reader panel → More
 
-- Help & about
+- Help
 - Libraries & services
 - Library
 - Maintenance
 - Power options
 - Reading tools
-- Settings
 - Storyteller
 
-### Reader panel → More → Help & about
+### Reader panel → More → Help
 
 - Menu search
 - Report bug
-- System statistics
-- Version
 - About
 
 ### Reader panel → More → Libraries & services
@@ -1547,7 +1557,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Reader panel → More → Maintenance
 
-- Terminal emulator
 - Plugin management
 - Patch management
 - KOReader update
@@ -1560,20 +1569,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Listening on port
 - Auto start HTTP server
 - Port
-
-### Reader panel → More → Maintenance → Terminal emulator
-
-- About terminal emulator
-- Open terminal session
-- End terminal session
-- Font size
-- Buffer size
-- Shell executable
-
-### Reader panel → More → Maintenance → Terminal emulator → Shell executable
-
-- Default
-- Save
 
 ### Reader panel → More → Power options
 
@@ -1636,745 +1631,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 - Show on timer expiry
 - Expiry message text
 
-### Reader panel → More → Settings
-
-- Document preferences
-- Device
-- Connections
-- Controls
-- Documents
-- Language, time & units
-- Library
-- Lookup & search
-- Reading navigation
-- Screen
-- Selection & highlights
-- Sleep & power
-- Status bar
-
-### Reader panel → More → Settings → Connections
-
-- Wi-Fi & network
-- Wi-Fi networks
-- Proxy
-- Wi-Fi power saving
-- Restore Wi-Fi on startup or wake
-- Network information
-- Action when Wi-Fi is off
-- Action after Wi-Fi use
-- Dismiss scan after connection
-- SSH access
-
-### Reader panel → More → Settings → Connections → Action after Wi-Fi use
-
-- Action when done with Wi-Fi
-- Leave on
-- Turn off
-- Prompt
-
-### Reader panel → More → Settings → Connections → Action when Wi-Fi is off
-
-- Turn on
-- Prompt
-
-### Reader panel → More → Settings → Connections → SSH access
-
-- Start SSH
-- Stop SSH
-- SSH status
-
-### Reader panel → More → Settings → Connections → Wi-Fi networks
-
-- Wi-Fi
-
-### Reader panel → More → Settings → Connections → Wi-Fi networks → Wi-Fi
-
-- Turn on or off
-- Connect to saved network
-- Cancel connecting
-- Disconnect
-- Retry after a failure
-- Choose network…
-- Network settings
-
-### Reader panel → More → Settings → Controls
-
-- Navigation
-- Keyboard
-- External keyboard
-- Physical buttons setup
-- Type to search
-- Hardware key shortcuts
-- Keyboard shortcuts
-- Gestures
-
-### Reader panel → More → Settings → Controls → Gestures
-
-- Taps and gestures
-- Gesture manager
-- Gesture overview
-- Gesture intervals
-- Ignore long-press on corners
-- Disable double tap
-- Links
-- Menu activation
-- Page turns
-- Scrolling
-
-### Reader panel → More → Settings → Controls → Gestures → Gesture intervals
-
-- Text selection rate
-- Tap interval
-- Tap interval on keyboard
-- Double tap interval
-- Two finger tap duration
-- Long-press interval
-- Swipe interval
-
-### Reader panel → More → Settings → Controls → Gestures → Gesture manager
-
-- Turn on multiswipes
-
-### Reader panel → More → Settings → Controls → Gestures → Links
-
-- Tap to follow links
-- Ignore external links on tap
-- Swipe to go back
-- Swipe to follow nearest link
-- Ignore external links on swipe
-- Swipe to jump to latest bookmark
-
-### Reader panel → More → Settings → Controls → Gestures → Menu activation
-
-- Activate menu
-
-### Reader panel → More → Settings → Controls → Gestures → Menu activation → Activate menu
-
-- With a tap
-- With a swipe
-- Auto-show bottom menu
-
-### Reader panel → More → Settings → Controls → Gestures → Page turns
-
-- Backward / forward tap zone size
-- With taps
-- With swipes
-- Swipes always active
-- Tap zones
-- Page turn animations
-
-### Reader panel → More → Settings → Controls → Gestures → Scrolling
-
-- Classic scrolling
-- Turbo scrolling
-- On-release scrolling
-- Activation delay
-
-### Reader panel → More → Settings → Controls → Keyboard
-
-- Layout-specific keyboard settings
-- Remember last layout
-- Keyboard appearance settings
-- Show virtual keyboard
-- Swipe to input additional characters
-
-### Reader panel → More → Settings → Controls → Keyboard → Keyboard appearance settings
-
-- Apply
-
-### Reader panel → More → Settings → Controls → Keyboard shortcuts
-
-- Cursor keys
-- Page-turn buttons
-- Function keys
-
-### Reader panel → More → Settings → Controls → Navigation
-
-- Back to exit
-- Back in file browser
-- Back in reader
-- Backspace works as back button
-- Add opening page to location history
-- Skim dialog position
-
-### Reader panel → More → Settings → Controls → Navigation → Back in file browser
-
-- Back to exit
-- Go to parent folder
-
-### Reader panel → More → Settings → Controls → Navigation → Back in reader
-
-- Back to exit
-- Go to file browser
-- Go to previous location
-- Go to previous read page
-
-### Reader panel → More → Settings → Controls → Navigation → Back to exit
-
-- Prompt
-- Always
-- Disable
-
-### Reader panel → More → Settings → Controls → Navigation → Skim dialog position
-
-- Top
-- Center
-- Bottom
-
-### Reader panel → More → Settings → Controls → Physical buttons setup
-
-- Physical buttons
-- Invert left-side page-turn buttons
-- Invert right-side page-turn buttons
-- Use left and right keys for page turning
-- Disable key repeat
-
-### Reader panel → More → Settings → Controls → Physical buttons setup → Physical buttons
-
-- Invert page-turn buttons
-
-### Reader panel → More → Settings → Device
-
-- Device status alerts
-- Turn on the power LED when charging
-- Screenshot folder
-- USB
-
-### Reader panel → More → Settings → Device → USB
-
-- USB mass storage
-- Mass storage actions
-
-### Reader panel → More → Settings → Device → USB → USB mass storage
-
-- Disable confirmation popup
-- Disable mass storage functionality
-- Start USB storage
-
-### Reader panel → More → Settings → Documents
-
-- Document metadata location
-- Document auto save
-- Book metadata archive
-- End of document action
-- Partial re-rendering
-
-### Reader panel → More → Settings → Documents → Book metadata archive
-
-- About
-- Archive location
-- Save metadata to archive on book closing
-- Archived book list
-
-### Reader panel → More → Settings → Documents → Document auto save
-
-- Important info about this auto-save option
-- On close or suspend
-- Every 5 minutes
-- Every 15 minutes
-- Every 30 minutes
-- Every 60 minutes
-
-### Reader panel → More → Settings → Documents → Document metadata location
-
-- About book metadata location
-
-### Reader panel → More → Settings → Documents → End of document action
-
-- Always mark as finished
-- Open next file
-- Ask with popup dialog
-- Do nothing
-- Book status
-- Delete file
-- Go to beginning
-- Return to file browser
-- Mark book as finished
-- Book status and return to file browser
-
-### Reader panel → More → Settings → Language, time & units
-
-- Language
-- Language support
-- Interface font fallbacks
-- Time and date
-- Units
-- Synchronize clock
-
-### Reader panel → More → Settings → Language, time & units → Interface font fallbacks
-
-- About additional UI fallback fonts
-- Additional UI fallback fonts
-
-### Reader panel → More → Settings → Language, time & units → Time and date
-
-- 12-hour clock
-- Modern
-- Duration format
-- Set time
-- Set date
-
-### Reader panel → More → Settings → Language, time & units → Time and date → Duration format
-
-- Classic
-- Modern
-- Letters
-
-### Reader panel → More → Settings → Language, time & units → Units
-
-- Also show values in pixels
-- Metric system
-- Imperial system
-- Pixels
-
-### Reader panel → More → Settings → Library
-
-- Display mode
-
-### Reader panel → More → Settings → Lookup & search
-
-- Lookup and search preferences
-- Dictionary settings
-- Wikipedia settings
-- Translate current page
-- Fulltext search settings
-
-### Reader panel → More → Settings → Lookup & search → Dictionary settings
-
-- Manage dictionaries
-- Dictionary presets
-- Download dictionaries
-- Dictionary lookup history
-- Large window
-- Justify text
-- Font size
-
-### Reader panel → More → Settings → Lookup & search → Dictionary settings → Dictionary lookup history
-
-- Enable dictionary lookup history
-- Clean dictionary lookup history
-
-### Reader panel → More → Settings → Lookup & search → Fulltext search settings
-
-- Show all results on text selection
-- Words in context
-- Max lines per result
-- Results per page
-- Zoom fixed layout documents to full page
-
-### Reader panel → More → Settings → Lookup & search → Translate current page
-
-- Translation settings
-
-### Reader panel → More → Settings → Lookup & search → Translate current page → Translation settings
-
-- Translate from book language
-- Auto-detect source language
-- Show romanizations
-- Translate from
-- Translate to
-
-### Reader panel → More → Settings → Lookup & search → Wikipedia settings
-
-- Set Wikipedia languages
-- Set Wikipedia 'Save as EPUB' folder
-- Save Wikipedia EPUB in current book folder
-- Include images in EPUB
-- Images quality in EPUB
-- Wikipedia lookup history
-- Show image in search results
-- Show more images in full article
-
-### Reader panel → More → Settings → Lookup & search → Wikipedia settings → Set Wikipedia languages
-
-- Save
-
-### Reader panel → More → Settings → Lookup & search → Wikipedia settings → Wikipedia lookup history
-
-- Enable Wikipedia history
-- Clean Wikipedia history
-
-### Reader panel → More → Settings → Reading navigation
-
-- Chapters and bookmarks settings
-- Chapter tick depth
-- ToC entries per page
-- ToC entry font size
-- Show chapter length
-- Dot leaders
-- Alternative table of contents
-- Custom table of contents
-- Custom hidden flows
-- Custom layout features
-- Page map
-- Bookmarks
-- Custom page numbers
-
-### Reader panel → More → Settings → Reading navigation → Bookmarks
-
-- Max lines per bookmark
-- Bookmarks per page
-- Bookmark font size
-- Shrink bookmark font size to fit more text
-- Show in items
-- Show separator between items
-- Show highlight colors
-- Also show default highlight color
-- Sort by
-- Export annotations on book closing
-- Keep all annotations on import
-- Export / import folder
-
-### Reader panel → More → Settings → Reading navigation → Bookmarks → Sort by
-
-- Reverse sorting
-
-### Reader panel → More → Settings → Reading navigation → Chapter tick depth
-
-- Bind chapter navigation to ticks
-- Chapter titles from ticks only
-
-### Reader panel → More → Settings → Reading navigation → Custom layout features
-
-- About custom table of contents
-- Edit mode
-- Clear custom table of contents
-- About custom hidden flows
-- Clear inactive marked pages
-- Clear all marked pages
-
-### Reader panel → More → Settings → Reading navigation → Page map
-
-- About stable page numbers
-- Characters per page
-- Use stable page numbers
-- Show stable page numbers in margin
-- Stable page number list
-- Publisher page numbers source info
-- Default settings for new books
-
-### Reader panel → More → Settings → Reading navigation → Page map → Default settings for new books
-
-- Characters per page
-- Override publisher page numbers
-- Prompt when publisher page numbers available
-- Use stable page numbers
-- Show stable page numbers in margin
-- Page numbers font size
-
-### Reader panel → More → Settings → Screen
-
-- Frontlight
-- Light / Dark
-- Sleep screen
-- Cover image
-- Autodim
-- Screen rotation
-- Screen DPI
-- E-ink refresh
-- Autowarmth
-- Color rendering
-- Notifications
-
-### Reader panel → More → Settings → Screen → Cover image
-
-- About cover image
-- Save cover image
-- Exclude this book cover
-- Turn on fallback image
-
-### Reader panel → More → Settings → Screen → E-ink refresh
-
-- E-ink settings
-- Refresh speed/fidelity
-- Full refresh rate
-
-### Reader panel → More → Settings → Screen → E-ink refresh → E-ink settings
-
-- Use smaller panning rate
-- Avoid mandatory black flashes in UI
-- Sleep screen anti-ghosting redraws: off
-
-### Reader panel → More → Settings → Screen → E-ink refresh → Full refresh rate
-
-- Never
-- Every page
-- Every 6 pages
-- Custom 1
-- Custom 2
-- Custom 3
-- Every chapter
-- Always flash on chapter boundaries
-- Except on the second page of a new chapter — refines Always flash on chapter boundaries
-- Always flash on pages with images
-
-### Reader panel → More → Settings → Screen → Frontlight
-
-- Screen settings
-
-### Reader panel → More → Settings → Screen → Frontlight → Screen settings
-
-- Frontlight on or off
-- Appearance: Light or Dark
-- Brightness, with Min and Max
-- Warmth, with Cool and Warm
-- Advanced Screen settings
-
-### Reader panel → More → Settings → Screen → Notifications
-
-- Show past notifications
-
-### Reader panel → More → Settings → Screen → Screen DPI
-
-- Small
-- Medium
-- Large
-- Extra large
-- Extra-Extra Large
-- Extra-Extra-Extra Large
-- Custom DPI
-
-### Reader panel → More → Settings → Screen → Screen rotation
-
-- Rotation
-
-### Reader panel → More → Settings → Screen → Screen rotation → Rotation
-
-- Ignore accelerometer rotation events
-- Lock auto rotation to current orientation
-- Keep current rotation across views
-- Image viewer rotation
-
-### Reader panel → More → Settings → Screen → Screen rotation → Rotation → Image viewer rotation
-
-- Invert default rotation in portrait mode
-- Invert default rotation in landscape mode
-- Auto-rotate for best fit
-
-### Reader panel → More → Settings → Screen → Sleep screen
-
-- Wallpaper
-- Sleep screen message
-- Do not show this book cover on sleep screen
-
-### Reader panel → More → Settings → Screen → Sleep screen → Sleep screen message
-
-- Add custom message to sleep screen
-- Edit sleep screen message
-- Container and position
-- Background fill
-- Hide reboot/poweroff message
-
-### Reader panel → More → Settings → Screen → Sleep screen → Sleep screen message → Container and position
-
-- Vertical position
-- Message opacity
-
-### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper
-
-- Ignore book cover
-- Border fill, rotation, and fit
-- Postpone screen update after wake-up
-- Custom images
-
-### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper → Border fill, rotation, and fit
-
-- Stretch to fit screen (with limit: N %)
-- Rotate cover for best fit
-
-### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper → Custom images
-
-- Choose image or document cover
-- Choose random image folder
-- Cycle through images in order
-
-### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper → Ignore book cover
-
-- For books on hold
-- For finished books
-- When in file browser
-
-### Reader panel → More → Settings → Screen → Sleep screen → Wallpaper → Postpone screen update after wake-up
-
-- Show 'Exit sleep screen' message
-- Edit 'Exit sleep screen' message
-
-### Reader panel → More → Settings → Selection & highlights
-
-- Highlights
-- Long-press on text
-
-### Reader panel → More → Settings → Selection & highlights → Highlights
-
-- Style
-- Highlight color
-- Gray highlight opacity
-- Use highlight color for selection
-- Gray selection opacity
-- Highlight line height
-- Apply current style and color to all highlights
-- Note marker
-- Write highlights into PDF
-
-### Reader panel → More → Settings → Selection & highlights → Highlights → Note marker
-
-- None
-- Underline
-- Side line
-- Side mark
-
-### Reader panel → More → Settings → Selection & highlights → Highlights → Style
-
-- Lighten
-- Underline
-- Strikethrough
-- Invert
-
-### Reader panel → More → Settings → Selection & highlights → Highlights → Write highlights into PDF
-
-- On
-- Off
-- Show reminder on book opening
-- Write all highlights into PDF file…
-- Delete all highlights from PDF file…
-
-### Reader panel → More → Settings → Selection & highlights → Long-press on text
-
-- Dictionary on single word selection
-- Default long-press action
-- Highlight dialog position
-- Highlight prompt
-- Highlight very-long-press interval
-- Auto-scroll when selection reaches a corner
-
-### Reader panel → More → Settings → Selection & highlights → Long-press on text → Default long-press action
-
-- Ask with popup dialog
-- Do nothing
-- Highlight
-- Select and highlight
-- Add note
-- Translate
-- Wikipedia
-- Dictionary
-- Fulltext search
-
-### Reader panel → More → Settings → Selection & highlights → Long-press on text → Highlight dialog position
-
-- Top
-- Center
-- Bottom
-- Highlight position
-
-### Reader panel → More → Settings → Selection & highlights → Long-press on text → Highlight prompt
-
-- None
-- Style
-- Color
-- Style and color
-
-### Reader panel → More → Settings → Sleep & power
-
-- Battery statistics
-- Keep device awake
-- Auto-standby settings
-- Autosuspend
-- Autoshutdown
-- Wake up on page-turn button press
-- Ignore all sleepcover events
-- Ignore sleepcover wakeup events
-- Disable cover events
-
-### Reader panel → More → Settings → Sleep & power → Auto-standby settings
-
-- Allow auto-standby
-
-### Reader panel → More → Settings → Status bar
-
-- Reader status bar
-
-### Reader panel → More → Settings → Status bar → Reader status bar
-
-- Toggle mode
-- Progress bar
-- Status bar items
-- Configure items
-- Hide battery item when higher than
-- Status bar presets
-- Show status bar separator
-- Lock status bar
-- Long-press on status bar to skim
-- Show all selected items at once
-- Overlap status bar
-
-### Reader panel → More → Settings → Status bar → Reader status bar → Configure items
-
-- Arrange items in status bar
-- Auto refresh items
-- Hide inactive items
-- Include current page in pages left
-- Progress percentage format
-- Item font
-- Item symbols
-- Item separator
-- Item max width
-- Alignment
-- Height
-- Bottom margin
-
-### Reader panel → More → Settings → Status bar → Reader status bar → Configure items → Item font
-
-- Item font size
-- Item font
-- Items in bold
-
-### Reader panel → More → Settings → Status bar → Reader status bar → Progress bar
-
-- Show progress bar
-- Show chapter-progress bar instead
-- Position
-- Thickness and height: thin
-- Margins
-- Minimum progress bar width
-- Lock width at minimum
-- Show initial-position marker
-- Show chapter markers
-- Chapter marker width
-
-### Reader panel → More → Settings → Status bar → Reader status bar → Progress bar → Minimum progress bar width
-
-- Minimum percentage of screen width assigned to progress bar
-
-### Reader panel → More → Settings → Status bar → Reader status bar → Progress bar → Thickness and height: thin
-
-- Thick
-- Thin
-- Height
-
-### Reader panel → More → Settings → Status bar → Reader status bar → Status bar items
-
-- Bookmark count
-- Current page
-- Pages left in book
-- Current page in chapter
-- Pages left in chapter
-- Battery percentage
-- Time left to finish chapter
-- Brightness level
-- Warmth level
-- KOReader memory usage
-- Wi-Fi status
-- Page turning inverted
-- Book author
-- Book title
-- Chapter title
-- Custom text (hold to edit)
-- Dynamic filler
-- External content
-- Time
-- Percentage read
-- Time left to finish book
-
 ### Reader panel → More → Storyteller
 
 - Storyteller sync
@@ -2403,6 +1659,794 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 ### Reader panel → Panel rail
 
 - Exit KOReader
+
+### Reader panel → Settings
+
+- Screen
+- Reading
+- Connections
+- Controls
+- Sleep & power
+- Language, time & units
+- Advanced
+
+### Reader panel → Settings → Advanced
+
+- Documents
+- Device & USB
+- Optional features
+- Developer tools
+
+### Reader panel → Settings → Advanced → Developer tools
+
+- System statistics
+- Terminal emulator
+
+### Reader panel → Settings → Advanced → Developer tools → Terminal emulator
+
+- About terminal emulator
+- Open terminal session
+- End terminal session
+- Font size
+- Buffer size
+- Shell executable
+
+### Reader panel → Settings → Advanced → Developer tools → Terminal emulator → Shell executable
+
+- Default
+- Save
+
+### Reader panel → Settings → Advanced → Device & USB
+
+- USB mass storage
+- Mass storage actions
+- Device status alerts
+- Turn on the power LED when charging
+- Screenshot folder
+- Device
+
+### Reader panel → Settings → Advanced → Device & USB → USB mass storage
+
+- Disable confirmation popup
+- Disable mass storage functionality
+- Start USB storage
+
+### Reader panel → Settings → Advanced → Documents
+
+- End of document action
+- Document auto save
+- Document metadata location
+- Book metadata archive
+- Partial re-rendering
+- Document preferences
+
+### Reader panel → Settings → Advanced → Documents → Book metadata archive
+
+- About
+- Archive location
+- Save metadata to archive on book closing
+- Archived book list
+
+### Reader panel → Settings → Advanced → Documents → Document auto save
+
+- Important info about this auto-save option
+- On close or suspend
+- Every 5 minutes
+- Every 15 minutes
+- Every 30 minutes
+- Every 60 minutes
+
+### Reader panel → Settings → Advanced → Documents → Document metadata location
+
+- About book metadata location
+
+### Reader panel → Settings → Advanced → Documents → End of document action
+
+- Always mark as finished
+- Open next file
+- Ask with popup dialog
+- Do nothing
+- Book status
+- Delete file
+- Go to beginning
+- Return to file browser
+- Mark book as finished
+- Book status and return to file browser
+
+### Reader panel → Settings → Advanced → Optional features
+
+- External keyboard
+- Keyboard
+- Type to search
+- Hardware key shortcuts
+- Keyboard shortcuts
+
+### Reader panel → Settings → Advanced → Optional features → Keyboard
+
+- Layout-specific keyboard settings
+- Remember last layout
+- Keyboard appearance settings
+- Show virtual keyboard
+- Swipe to input additional characters
+
+### Reader panel → Settings → Advanced → Optional features → Keyboard → Keyboard appearance settings
+
+- Apply
+
+### Reader panel → Settings → Advanced → Optional features → Keyboard shortcuts
+
+- Cursor keys
+- Page-turn buttons
+- Function keys
+
+### Reader panel → Settings → Connections
+
+- Wi-Fi networks
+- Choose network…
+- Headphones
+- Restore Wi-Fi on startup or wake
+- SSH access
+- Wi-Fi & network
+- Wi-Fi behavior
+
+### Reader panel → Settings → Connections → Headphones
+
+- Turn Bluetooth on or off
+- Automatically enable Bluetooth for read-along
+- Scan for new devices
+- Saved headphones
+- Discover nearby devices
+- Disconnect alert
+
+### Reader panel → Settings → Connections → Headphones → Disconnect alert
+
+- Off
+- 15 s
+- 30 s
+- 60 s
+
+### Reader panel → Settings → Connections → Headphones → Saved headphones
+
+- Connect or disconnect
+- Forget paired device…
+
+### Reader panel → Settings → Connections → SSH access
+
+- Start SSH
+- Stop SSH
+- SSH status
+
+### Reader panel → Settings → Connections → Wi-Fi behavior
+
+- Action when Wi-Fi is off
+- Action after Wi-Fi use
+- Wi-Fi power saving
+- Dismiss scan after connection
+- Network information
+- Proxy
+
+### Reader panel → Settings → Connections → Wi-Fi behavior → Action after Wi-Fi use
+
+- Action when done with Wi-Fi
+- Leave on
+- Turn off
+- Prompt
+
+### Reader panel → Settings → Connections → Wi-Fi behavior → Action when Wi-Fi is off
+
+- Turn on
+- Prompt
+
+### Reader panel → Settings → Connections → Wi-Fi networks
+
+- Wi-Fi
+
+### Reader panel → Settings → Connections → Wi-Fi networks → Wi-Fi
+
+- Turn on or off
+- Connect to saved network
+- Cancel connecting
+- Disconnect
+- Retry after a failure
+- Choose network…
+- Network settings
+
+### Reader panel → Settings → Controls
+
+- Physical buttons setup
+- Gestures
+- Navigation
+
+### Reader panel → Settings → Controls → Gestures
+
+- Taps and gestures
+- Gesture manager
+- Gesture overview
+- Gesture intervals
+- Ignore long-press on corners
+- Disable double tap
+- Links
+- Menu activation
+- Page turns
+- Scrolling
+
+### Reader panel → Settings → Controls → Gestures → Gesture intervals
+
+- Text selection rate
+- Tap interval
+- Tap interval on keyboard
+- Double tap interval
+- Two finger tap duration
+- Long-press interval
+- Swipe interval
+
+### Reader panel → Settings → Controls → Gestures → Gesture manager
+
+- Turn on multiswipes
+
+### Reader panel → Settings → Controls → Gestures → Links
+
+- Tap to follow links
+- Ignore external links on tap
+- Swipe to go back
+- Swipe to follow nearest link
+- Ignore external links on swipe
+- Swipe to jump to latest bookmark
+
+### Reader panel → Settings → Controls → Gestures → Menu activation
+
+- Activate menu
+
+### Reader panel → Settings → Controls → Gestures → Menu activation → Activate menu
+
+- With a tap
+- With a swipe
+- Auto-show bottom menu
+
+### Reader panel → Settings → Controls → Gestures → Page turns
+
+- Backward / forward tap zone size
+- With taps
+- With swipes
+- Swipes always active
+- Tap zones
+- Page turn animations
+
+### Reader panel → Settings → Controls → Gestures → Scrolling
+
+- Classic scrolling
+- Turbo scrolling
+- On-release scrolling
+- Activation delay
+
+### Reader panel → Settings → Controls → Navigation
+
+- Back to exit
+- Back in file browser
+- Back in reader
+- Backspace works as back button
+
+### Reader panel → Settings → Controls → Navigation → Back in file browser
+
+- Back to exit
+- Go to parent folder
+
+### Reader panel → Settings → Controls → Navigation → Back in reader
+
+- Back to exit
+- Go to file browser
+- Go to previous location
+- Go to previous read page
+
+### Reader panel → Settings → Controls → Navigation → Back to exit
+
+- Prompt
+- Always
+- Disable
+
+### Reader panel → Settings → Controls → Physical buttons setup
+
+- Physical buttons
+- Invert left-side page-turn buttons
+- Invert right-side page-turn buttons
+- Use left and right keys for page turning
+- Disable key repeat
+
+### Reader panel → Settings → Controls → Physical buttons setup → Physical buttons
+
+- Invert page-turn buttons
+
+### Reader panel → Settings → Language, time & units
+
+- Time and date
+- Language
+- Units
+- Synchronize clock
+- Language support
+- Interface font fallbacks
+
+### Reader panel → Settings → Language, time & units → Interface font fallbacks
+
+- About additional UI fallback fonts
+- Additional UI fallback fonts
+
+### Reader panel → Settings → Language, time & units → Time and date
+
+- 12-hour clock
+- Modern
+- Duration format
+- Set time
+- Set date
+
+### Reader panel → Settings → Language, time & units → Time and date → Duration format
+
+- Classic
+- Modern
+- Letters
+
+### Reader panel → Settings → Language, time & units → Units
+
+- Also show values in pixels
+- Metric system
+- Imperial system
+- Pixels
+
+### Reader panel → Settings → Reading
+
+- Highlights
+- Long-press on text
+- Reading footer & indicators
+- Dictionary settings
+- Chapters and bookmarks
+- Lookup & search
+
+### Reader panel → Settings → Reading → Chapters and bookmarks
+
+- Chapters and bookmarks settings
+- Chapter tick depth
+- ToC entries per page
+- ToC entry font size
+- Show chapter length
+- Dot leaders
+- Alternative table of contents
+- Custom table of contents
+- Custom hidden flows
+- Custom layout features
+- Page map
+- Bookmarks
+- Custom page numbers
+- Add opening page to location history
+- Skim dialog position
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Bookmarks
+
+- Max lines per bookmark
+- Bookmarks per page
+- Bookmark font size
+- Shrink bookmark font size to fit more text
+- Show in items
+- Show separator between items
+- Show highlight colors
+- Also show default highlight color
+- Sort by
+- Export annotations on book closing
+- Keep all annotations on import
+- Export / import folder
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Bookmarks → Sort by
+
+- Reverse sorting
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Chapter tick depth
+
+- Bind chapter navigation to ticks
+- Chapter titles from ticks only
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Custom layout features
+
+- About custom table of contents
+- Edit mode
+- Clear custom table of contents
+- About custom hidden flows
+- Clear inactive marked pages
+- Clear all marked pages
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Page map
+
+- About stable page numbers
+- Characters per page
+- Use stable page numbers
+- Show stable page numbers in margin
+- Stable page number list
+- Publisher page numbers source info
+- Default settings for new books
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Page map → Default settings for new books
+
+- Characters per page
+- Override publisher page numbers
+- Prompt when publisher page numbers available
+- Use stable page numbers
+- Show stable page numbers in margin
+- Page numbers font size
+
+### Reader panel → Settings → Reading → Chapters and bookmarks → Skim dialog position
+
+- Top
+- Center
+- Bottom
+
+### Reader panel → Settings → Reading → Dictionary settings
+
+- Manage dictionaries
+- Dictionary presets
+- Download dictionaries
+- Dictionary lookup history
+- Large window
+- Justify text
+- Font size
+
+### Reader panel → Settings → Reading → Dictionary settings → Dictionary lookup history
+
+- Enable dictionary lookup history
+- Clean dictionary lookup history
+
+### Reader panel → Settings → Reading → Highlights
+
+- Style
+- Highlight color
+- Gray highlight opacity
+- Use highlight color for selection
+- Gray selection opacity
+- Highlight line height
+- Apply current style and color to all highlights
+- Note marker
+- Write highlights into PDF
+
+### Reader panel → Settings → Reading → Highlights → Note marker
+
+- None
+- Underline
+- Side line
+- Side mark
+
+### Reader panel → Settings → Reading → Highlights → Style
+
+- Lighten
+- Underline
+- Strikethrough
+- Invert
+
+### Reader panel → Settings → Reading → Highlights → Write highlights into PDF
+
+- On
+- Off
+- Show reminder on book opening
+- Write all highlights into PDF file…
+- Delete all highlights from PDF file…
+
+### Reader panel → Settings → Reading → Long-press on text
+
+- Dictionary on single word selection
+- Default long-press action
+- Highlight dialog position
+- Highlight prompt
+- Highlight very-long-press interval
+- Auto-scroll when selection reaches a corner
+
+### Reader panel → Settings → Reading → Long-press on text → Default long-press action
+
+- Ask with popup dialog
+- Do nothing
+- Highlight
+- Select and highlight
+- Add note
+- Translate
+- Wikipedia
+- Dictionary
+- Fulltext search
+
+### Reader panel → Settings → Reading → Long-press on text → Highlight dialog position
+
+- Top
+- Center
+- Bottom
+- Highlight position
+
+### Reader panel → Settings → Reading → Long-press on text → Highlight prompt
+
+- None
+- Style
+- Color
+- Style and color
+
+### Reader panel → Settings → Reading → Lookup & search
+
+- Lookup and search preferences
+- Wikipedia settings
+- Translate current page
+- Fulltext search settings
+
+### Reader panel → Settings → Reading → Lookup & search → Fulltext search settings
+
+- Show all results on text selection
+- Words in context
+- Max lines per result
+- Results per page
+- Zoom fixed layout documents to full page
+
+### Reader panel → Settings → Reading → Lookup & search → Translate current page
+
+- Translation settings
+
+### Reader panel → Settings → Reading → Lookup & search → Translate current page → Translation settings
+
+- Translate from book language
+- Auto-detect source language
+- Show romanizations
+- Translate from
+- Translate to
+
+### Reader panel → Settings → Reading → Lookup & search → Wikipedia settings
+
+- Set Wikipedia languages
+- Set Wikipedia 'Save as EPUB' folder
+- Save Wikipedia EPUB in current book folder
+- Include images in EPUB
+- Images quality in EPUB
+- Wikipedia lookup history
+- Show image in search results
+- Show more images in full article
+
+### Reader panel → Settings → Reading → Lookup & search → Wikipedia settings → Set Wikipedia languages
+
+- Save
+
+### Reader panel → Settings → Reading → Lookup & search → Wikipedia settings → Wikipedia lookup history
+
+- Enable Wikipedia history
+- Clean Wikipedia history
+
+### Reader panel → Settings → Reading → Reading footer & indicators
+
+- Toggle mode
+- Progress bar
+- Status bar items
+- Configure items
+- Hide battery item when higher than
+- Status bar presets
+- Show status bar separator
+- Lock status bar
+- Long-press on status bar to skim
+- Show all selected items at once
+- Overlap status bar
+
+### Reader panel → Settings → Reading → Reading footer & indicators → Configure items
+
+- Arrange items in status bar
+- Auto refresh items
+- Hide inactive items
+- Include current page in pages left
+- Progress percentage format
+- Item font
+- Item symbols
+- Item separator
+- Item max width
+- Alignment
+- Height
+- Bottom margin
+
+### Reader panel → Settings → Reading → Reading footer & indicators → Configure items → Item font
+
+- Item font size
+- Item font
+- Items in bold
+
+### Reader panel → Settings → Reading → Reading footer & indicators → Progress bar
+
+- Show progress bar
+- Show chapter-progress bar instead
+- Position
+- Thickness and height: thin
+- Margins
+- Minimum progress bar width
+- Lock width at minimum
+- Show initial-position marker
+- Show chapter markers
+- Chapter marker width
+
+### Reader panel → Settings → Reading → Reading footer & indicators → Progress bar → Minimum progress bar width
+
+- Minimum percentage of screen width assigned to progress bar
+
+### Reader panel → Settings → Reading → Reading footer & indicators → Progress bar → Thickness and height: thin
+
+- Thick
+- Thin
+- Height
+
+### Reader panel → Settings → Reading → Reading footer & indicators → Status bar items
+
+- Bookmark count
+- Current page
+- Pages left in book
+- Current page in chapter
+- Pages left in chapter
+- Battery percentage
+- Time left to finish chapter
+- Brightness level
+- Warmth level
+- KOReader memory usage
+- Wi-Fi status
+- Page turning inverted
+- Book author
+- Book title
+- Chapter title
+- Custom text (hold to edit)
+- Dynamic filler
+- External content
+- Time
+- Percentage read
+- Time left to finish book
+
+### Reader panel → Settings → Screen
+
+- Frontlight
+- Light / Dark
+- Rotation
+- Color rendering
+- Automatic lighting
+- Fine display settings
+
+### Reader panel → Settings → Screen → Automatic lighting
+
+- Autodim
+- Autowarmth
+
+### Reader panel → Settings → Screen → Fine display settings
+
+- E-ink refresh
+- Screen DPI
+- Notifications
+- Screen
+
+### Reader panel → Settings → Screen → Fine display settings → E-ink refresh
+
+- E-ink settings
+- Refresh speed/fidelity
+- Full refresh rate
+
+### Reader panel → Settings → Screen → Fine display settings → E-ink refresh → E-ink settings
+
+- Use smaller panning rate
+- Avoid mandatory black flashes in UI
+- Sleep screen anti-ghosting redraws: off
+
+### Reader panel → Settings → Screen → Fine display settings → E-ink refresh → Full refresh rate
+
+- Never
+- Every page
+- Every 6 pages
+- Custom 1
+- Custom 2
+- Custom 3
+- Every chapter
+- Always flash on chapter boundaries
+- Except on the second page of a new chapter — refines Always flash on chapter boundaries
+- Always flash on pages with images
+
+### Reader panel → Settings → Screen → Fine display settings → Notifications
+
+- Show past notifications
+
+### Reader panel → Settings → Screen → Fine display settings → Screen DPI
+
+- Small
+- Medium
+- Large
+- Extra large
+- Extra-Extra Large
+- Extra-Extra-Extra Large
+- Custom DPI
+
+### Reader panel → Settings → Screen → Frontlight
+
+- Screen settings
+
+### Reader panel → Settings → Screen → Frontlight → Screen settings
+
+- Frontlight on or off
+- Appearance: Light or Dark
+- Brightness, with Min and Max
+- Warmth, with Cool and Warm
+- Advanced Screen settings
+
+### Reader panel → Settings → Screen → Rotation
+
+- Ignore accelerometer rotation events
+- Lock auto rotation to current orientation
+- Keep current rotation across views
+- Image viewer rotation
+
+### Reader panel → Settings → Screen → Rotation → Image viewer rotation
+
+- Invert default rotation in portrait mode
+- Invert default rotation in landscape mode
+- Auto-rotate for best fit
+
+### Reader panel → Settings → Sleep & power
+
+- Sleep screen
+- Autosuspend
+- Autoshutdown
+- Keep device awake
+- Auto-standby settings
+- Battery statistics
+- Sleep cover & wake
+
+### Reader panel → Settings → Sleep & power → Auto-standby settings
+
+- Allow auto-standby
+
+### Reader panel → Settings → Sleep & power → Sleep cover & wake
+
+- Wake up on page-turn button press
+- Ignore all sleepcover events
+- Ignore sleepcover wakeup events
+- Disable cover events
+
+### Reader panel → Settings → Sleep & power → Sleep screen
+
+- Wallpaper
+- Sleep screen message
+- Do not show this book cover on sleep screen
+- Book cover cropping
+- Match Home
+- Always crop
+- Never crop
+- Always crop this book
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Sleep screen message
+
+- Add custom message to sleep screen
+- Edit sleep screen message
+- Container and position
+- Background fill
+- Hide reboot/poweroff message
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Sleep screen message → Container and position
+
+- Vertical position
+- Message opacity
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Wallpaper
+
+- Ignore book cover
+- Border fill, rotation, and fit
+- Postpone screen update after wake-up
+- Custom images
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Wallpaper → Border fill, rotation, and fit
+
+- Stretch to fit screen (with limit: N %)
+- Rotate cover for best fit
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Wallpaper → Custom images
+
+- Choose image or document cover
+- Choose random image folder
+- Cycle through images in order
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Wallpaper → Ignore book cover
+
+- For books on hold
+- For finished books
+- When in file browser
+
+### Reader panel → Settings → Sleep & power → Sleep screen → Wallpaper → Postpone screen update after wake-up
+
+- Show 'Exit sleep screen' message
+- Edit 'Exit sleep screen' message
 
 ### Reader panel → Text
 
@@ -3037,7 +3081,6 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 ### Home shortcuts → Home footer → More
 
 - Screen settings
-- Advanced screen settings
 - Select books
 - Network settings
 - Folder actions
@@ -3543,6 +3586,11 @@ The installed book, dictionaries, voices, networks, devices and plugins supply l
 
 These upstream controls were excluded or are conditional in the source audit:
 
+- both · filemanager_display_mode · Fern always uses the cover grid
+- home · quickstart_guide · Guide disabled in Fern
+- home · version · Fern shows its own version in About
+- reader · quickstart_guide · Guide disabled in Fern
+- reader · version · Fern shows its own version in About
 - home · ignore_battery_optimizations · Non-Kobo platform, D-pad, or non-touch control
 - home · android_volume_keys · Non-Kobo platform, D-pad, or non-touch control
 - home · android_haptic_feedback · Non-Kobo platform, D-pad, or non-touch control
@@ -3564,7 +3612,7 @@ These upstream controls were excluded or are conditional in the source audit:
 - home · file_ext_assoc · OS file association capability absent on Kobo
 - home · screen_timeout · Android screen timeout only
 - home · fullscreen · Native Kobo always uses full screen
-- home · coverimage · This stock plugin registers only for an open document
+- both · coverimage · Fern removes the standalone cover export plugin. Sleep screen covers are handled separately.
 - reader · hello_world · Upstream sample plugin disabled in its source
 - reader · auto_frontlight · No provider for this legacy stock order key in pinned package
 - reader · file_ext_assoc · OS file association capability absent on Kobo

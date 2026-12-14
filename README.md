@@ -34,8 +34,8 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home with book covers and reading progress" width="220">
-  <img src="docs/screenshots/home-library.png" alt="Library tab open on Home" width="220">
+  <img src="docs/screenshots/home.png" alt="Home with the current book, Hardcover covers, and Reading progress ribbons" width="220">
+  <img src="docs/screenshots/home-library.png" alt="Library settings open over Home" width="220">
   <img src="docs/screenshots/reading-highlight.png" alt="Narration highlighting the current sentence" width="220">
   <br>
   <img src="docs/screenshots/player-bar.png" alt="Bottom player on a book page" width="220">
@@ -43,7 +43,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
   <img src="docs/screenshots/theme-colors.png" alt="Theme and color settings" width="220">
 </p>
 
-[See all ten screenshots](docs/screenshots.md).
+[See all ten screenshots and illustrations](docs/screenshots.md).
 
 ## ✨ Features
 
@@ -52,6 +52,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 - Audiobook plays while the page follows the narrator, sentence by sentence
 - Double-tap any sentence to start there; **Return to narration** brings you back after browsing
 - Narrated sentences never split across a page break
+- **Audio → Dim text → Only ahead** keeps text you’ve already heard dark. **All around** is the default
 - Your Storyteller library on Home: tap to download, resumable, verified
 - Reading position syncs when you open and close a book. **Automatically sync** is also on by default after you sign in
 - A bottom player with chapter, speed and volume controls, plus a minified player with an up-chevron button to open the bottom player
@@ -60,20 +61,26 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 **🎧 Headphones**
 
 - Pair, reconnect and rename headphones in the Bluetooth popup
-- Bluetooth turns on by itself for read-along books and after wake
+- Bluetooth turns on by itself for read-along books and after wake. Fern leaves AirPods alone when it detects playback or a call on another device
+- Press Play once. If **Choose a device** opens, narration starts as soon as headphones are ready
 
 **📚 Menus made for e-ink**
 
-- One panel from the status bar, with a rail for Library, Settings, Book, Text, Audio and More
+- Swipe down from the top edge for one panel, with a rail for Library, Settings, Book, Text, Audio and More
+- Tap the clock in the status bar for the time, date and calendar. New installs default to AM/PM and offer a 24-hour option.
 - Short sheets beside a selection, word, link, highlight, note or book
 - Common values like font size, margins and speed adjust in place
-- The book card shows the title, author, cover and your reading progress while the book opens
+- Sleep screen covers follow Home’s crop limit by default. You can override it for one book or all books
+- The book card shows a small clock, the title, author, cover and your reading progress while the book opens
 
 **🏠 Home**
 
-- Clean cover grid on wooden or grayscale shelves, or 72 paper patterns
-- Rows, columns and spacing per orientation, with optional reading progress on covers
-- Status bar with clock, battery, Wi-Fi, Bluetooth and light, each one tap away
+- **Show current book** puts your last book on the first page once, with its full cover and up to two lines each for the title and author. **Hardcover** adds depth to covers and ledges. Both are on by default under **Settings → Library → Cover grid layout**. Switch between Portrait and Landscape on that page to adjust each layout.
+- Choose inset Wood or Grayscale shelves independently of the Home background, which offers 72 paper patterns, plain colors and grain.
+- The cover grid defaults to 4 × 3 in portrait and 5 × 2 in landscape. **Reading progress** is on by default and shows an ivory ribbon or a finished-book seal.
+- Tap the page count in the Home footer to jump to a page. It stays hidden when everything fits on one page.
+- The Home background fills the screen behind the status bar and Home footer. Both use matching Round controls, including Orbit for rotation and Tiles for More. Open the panel to see the status bar match the rail.
+- The status bar shows the clock, battery, Wi-Fi, Bluetooth and light. If you switched Wi-Fi or Bluetooth off, tap its icon on Home to turn it on. Tap again for controls. You can cancel a Wi-Fi scan while it runs.
 
 **🎨 Theme & colors**
 
@@ -89,7 +96,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 **🌿 Fern tab**
 
 - A Fern tab in the Kobo Home bar: tap to open, hold for the NickelMenu list
-- Opening Fern turns on Wi-Fi and Bluetooth and joins your network, so everything is ready on the first page
+- Opening Fern starts Bluetooth and tries to join your saved network unless you turned Wi-Fi off. After sleep, Fern gives Bluetooth the first six seconds when both radios need to start.
 
 Tap **Fern** in the panel header to open **About Fern** and see the version, KOReader base and credits.
 
@@ -128,14 +135,14 @@ Before you start:
 1. Check that you have a Kobo Libra Colour on firmware 6.0.x.
 2. Back up `.adds/` and `.kobo/Kobo/Kobo eReader.conf` from the Kobo.
 3. For a fresh install, follow the [install guide](docs/install.md#-install-by-hand) to set up stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
-4. Download `Fern-0.2.0-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
+4. Download `Fern-0.3.0-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
 5. Exit Fern (or KOReader on a fresh install). Connect your Kobo by USB and tap **Connect**. Merge the extracted `.adds/` and `.kobo/` folders into the Kobo's existing folders. Check the copied files against `SHA256SUMS` before ejecting.
 6. Eject safely, unplug and let the Kobo restart, then tap **Fern** on Kobo Home.
 7. To read along, connect [Storyteller](docs/storyteller.md).
 
-### 🔄 Update from Fern 0.1
+### 🔄 Update an existing Fern install
 
-Back up first, then follow steps 4–6 to merge the 0.2 package into your existing Fern install. If you had turned **Automatically sync** off, turn it off again after updating to keep that choice.
+Back up first, then follow steps 4–6 to merge the 0.3 package into your existing Fern install. If you had turned **Automatically sync** off, turn it off again after updating to keep that choice.
 
 The full guide, with every file Fern installs, verification and first-run settings, is **[docs/install.md](docs/install.md)**.
 
@@ -169,7 +176,7 @@ patches/            user patches: panel, sheets, Home, status bar, fixes
   kobo-menu-icons/  menu glyphs · kobo-popup-icons/ · storyteller-home/
   *.patch           changes to upstream files and plugins
 forks/
-  audiobook.koplugin/   read-along player, Choose headphones dialog (AGPL-3.0)
+  audiobook.koplugin/   read-along player, Choose a device dialog (AGPL-3.0)
   NickelMenu/           Fern tab: tap to open, hold for the menu (MIT)
 nickelmenu/         Kobo Home entry, Fern tab config, Wi-Fi and Bluetooth helpers
 assets/ icons/      Home backgrounds, shelves, Lucide and Material icons

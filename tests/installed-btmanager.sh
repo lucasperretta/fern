@@ -6,7 +6,8 @@
 #   fails or the result is not byte-identical to the installed copy.
 #
 # The installed copy is the fork's btmanager.lua at the base commit below, plus the
-# manual route diagnostic and the Monza Pulse query patches, applied in that order.
+# manual route diagnostic, the Monza Pulse query and the AirPods-in-use patches,
+# applied in that order.
 # It is never deployed from the fork, so fork tests must also run against it.
 #
 # Environment: AUDIOBOOK_FORK  audiobook plugin checkout [forks/audiobook.koplugin]
@@ -16,8 +17,8 @@ cd "$(dirname "$0")/.."
 REPO=$PWD
 
 BASE_COMMIT=ff3d9fe
-PATCHES="patches/audiobook-v0.6.20-manual-route-diagnostic.patch patches/audiobook-v0.6.20-monza-pulse-query.patch"
-INSTALLED_SHA256=2f4ef9016bc569c84ea1bfc20f52810abb89fe7b3a28c3f7506be2bb268e2dd7
+PATCHES="patches/audiobook-v0.6.20-manual-route-diagnostic.patch patches/audiobook-v0.6.20-monza-pulse-query.patch patches/audiobook-v0.6.20-airpods-in-use.patch"
+INSTALLED_SHA256=0474d0972ed9fc9dc4d3d161a0d43a64106ae04cb767ac1f872a8aecad1c0613
 
 die() { echo "installed-btmanager: $*" >&2; exit 1; }
 

@@ -148,6 +148,7 @@ do -- Scan and footer buttons: ≥44 px (568 scale) tap areas without changing w
     assert(scan_target.h >= touch, "Scan tap area " .. scan_target.h .. " < " .. touch)
     assert(tap(d, shape.x + 10, shape.y - 1), "just above the drawn Scan button still hits")
     assert(#log.scans == 1 and p.state == "scanning")
+    assert(partWith(d, "Searching for devices") and partWith(d, "Searching…"))
     for _, t in ipairs(d.targets) do assert(t.h >= touch, "every target ≥ 44") end
     local back
     for _, s in ipairs(d.shapes) do if s.kind == "button" then back = s end end
@@ -176,7 +177,7 @@ do -- failed and power footers, lead spacing, plain clock
     assert(tap(d, retry.x, retry.y))
     assert(p.state == "connecting" and #log.connects == 2)
     log.connects[2].report(false, "again")
-    local other = assert(partWith(d, "Choose another pair"))
+    local other = assert(partWith(d, "Choose another device"))
     assert(tap(d, other.x, other.y))
     assert(p.state == "choose")
     pass("failed footer hit-tests Retry and Choose another; lead gap, leading and inset match")
@@ -184,7 +185,7 @@ do -- failed and power footers, lead spacing, plain clock
     -- A refused pairing has its own heading and lead; the audio wording stays away.
     p, d, log = make(list)
     p:select(list[1])
-    log.connects[1].report(false, "Put the headphones in pairing mode, then tap Retry.", "pairing")
+    log.connects[1].report(false, "Put the device in pairing mode, then tap Retry.", "pairing")
     assert(p.state == "failed")
     assert(partWith(d, "Pairing didn’t finish"), "pairing failure has its own heading")
     assert(partWith(d, "couldn’t pair with Headphones 01"), "pairing failure has its own lead")
@@ -198,7 +199,7 @@ do -- failed and power footers, lead spacing, plain clock
     assert(headings == 1, "the heading is not repeated in the body")
     local retry_button
     for _, part in ipairs(d.parts) do if part.widget.text == "Retry" then retry_button = part end end
-    assert(retry_button and partWith(d, "Choose another pair"), "pairing failure keeps both actions")
+    assert(retry_button and partWith(d, "Choose another device"), "pairing failure keeps both actions")
     -- Retry that then fails on audio goes back to the audio wording.
     assert(tap(d, retry_button.x, retry_button.y) and #log.connects == 2)
     log.connects[2].report(false, "Stereo audio unavailable.")
@@ -413,7 +414,7 @@ do -- the serif heading asks for the bundled Bold file, with fallbacks
     local real = Font.getFace
     local function heading()
         local _, d = make(devices(1))
-        local w = assert(partWith(d, "Choose headphones")).widget
+        local w = assert(partWith(d, "Choose a device")).widget
         return w.face.name, w.bold
     end
     local name, bold = heading()
@@ -443,7 +444,7 @@ do -- the frame at the sheets' weight, painted inside; nothing below the rule mo
     assert(rule.kind == "rule" and rule.h == math.max(sheet(1), u(1)) and rule.h == 3, "header rule 3 px, as the sheets'")
     assert(rule.x == d.border and rule.w == d.width - 2 * d.border, "the rule runs full width inside the outline")
     -- The rule grows upward into the gap: its bottom edge stays where the 2 px rule ended.
-    local lead = assert(partWith(d, "Select a pair"))
+    local lead = assert(partWith(d, "Select a device"))
     assert(rule.y + rule.h + u(12) == lead.y, "the lead keeps its place under the rule")
     pass("picker outline and header rule at the sheets' weight; nothing below the rule moves")
 end

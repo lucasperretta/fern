@@ -141,6 +141,16 @@ function ConfirmBox:init()
 end
 package.loaded["ui/widget/confirmbox"] = ConfirmBox
 package.loaded["ui/widget/multiconfirmbox"] = class(ConfirmBox)
+local InfoMessage = class()
+function InfoMessage:init()
+    self.row = { {}, { width = 0 }, textbox(self.text, 900), resetLayout = function() end }
+    self[1] = { frame(self.row) }
+end
+function InfoMessage:onTapClose() self.closed = true end
+package.loaded["ui/widget/infomessage"] = InfoMessage
+local Button = class()
+function Button:getSize() return { w = 220, h = 110 } end
+package.loaded["ui/widget/button"] = Button
 
 -- A title box that wraps at 10 px per character (one more line per width).
 local function titlebox(text, width)
@@ -174,7 +184,7 @@ end
 function ButtonDialog:onClose() self.closed = true end
 package.loaded["ui/widget/buttondialog"] = ButtonDialog
 for _, path in ipairs({ "spinwidget", "doublespinwidget", "datetimewidget", "textviewer", "frontlightwidget",
-    "qrmessage", "infomessage" }) do
+    "qrmessage" }) do
     local c = class()
     function c:init() self.frame = frame(); self[1] = { self.frame } end
     package.loaded["ui/widget/" .. path] = c
@@ -483,6 +493,48 @@ do
     M.closeInfo(timed)
     eq(#tgroup, 1, "a progress message does not promise a cancel")
     check(M.POPUP_BUTTONS, "the approved paired buttons are enabled")
+end
+
+-- Dismissing a running scan is different from closing a finished notice.
+do
+    local Frame = class()
+    function Frame:getSize() return { w = self[1].width + (self.padding + self.bordersize) * 2 } end
+    package.loaded["ui/widget/container/framecontainer"] = Frame
+    local palette = { tint = {}, accent = {} }
+    package.loaded.kobo_theme = {
+        resolved = function() return palette end, color = function(c) return c end,
+    }
+    local cancelled = 0
+    local function scan()
+        return InfoMessage:new{
+            text = "Scanning for networks…", fern_wifi_scan = true, fern_close = true,
+            fern_cancel = function() cancelled = cancelled + 1 end,
+        }
+    end
+    local msg = scan()
+    local button = msg.row[#msg.row]
+    eq(button.text, "×  Cancel", "a scan has a labeled Cancel action with an ×")
+    local icon = msg.row[1]
+    check(icon[1].file:match("kobo%-popup%-icons/wifi%.svg$") and icon[1].alpha,
+        "use the standard black Wi-Fi symbol on a transparent background")
+    check(icon.background == palette.tint and icon.color == palette.accent and icon.radius > 0,
+        "rounded box uses the active tint and outline")
+    local bluetooth = M.radioIcon("bluetooth")
+    check(bluetooth[1].file:match("kobo%-popup%-icons/bluetooth%.svg$") and bluetooth.background == icon.background,
+        "Bluetooth uses its own black symbol on the same tint")
+    palette.tint = {}
+    check(scan().row[1].background == palette.tint, "a new scan reflects a theme change")
+    check(msg.row.align == "center" and msg.row[3].width > 400, "room for the message beside both controls")
+    button.callback()
+    eq(cancelled, 1, "the button cancels its own scan")
+    scan():onTapClose()
+    scan():onAnyKeyPressed()
+    eq(cancelled, 3, "tapping outside and pressing a page button also cancel")
+    local other = InfoMessage:new{ text = "Searching…" }
+    other:onTapClose()
+    check(other.closed and #other.row == 3, "other progress notices keep their behavior")
+    package.loaded.kobo_theme = nil
+    package.loaded["ui/widget/container/framecontainer"] = nil
 end
 
 -- ── The book-information cover only ─────────────────────────────────────

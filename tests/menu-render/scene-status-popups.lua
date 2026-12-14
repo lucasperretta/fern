@@ -153,7 +153,7 @@ local POPUPS = {
     { "bluetooth-error", function()
         local popup = Popups.openBluetooth({ audiobook = plugin, bluetoothUI = {} })
         -- The scan timeout's own wording (KoboStatusPopups.lua watchBluetooth).
-        popup.bt_error = "Couldn’t scan for headphones. Try again."
+        popup.bt_error = "Couldn’t scan for devices. Try again."
         popup:rebuild()
         return popup
     end },

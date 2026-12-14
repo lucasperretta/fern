@@ -20,7 +20,7 @@ You review; you don't edit. Read the change with `git diff`, `git show` or `gh p
 5. **Visual parity.** For visible changes, compare real renders with the approved previews in `docs/menu-redesign/`. Check layout, spacing, icons, press feedback and both orientations.
 6. **Privacy.** No serial numbers, MAC or IP addresses, network names, server addresses, tokens, keys, real book titles, personal names beyond credits, or machine-local paths, in code, tests, fixtures, docs, logs or images.
 7. **Honesty.** Does the change claim a device result? A simulation, a render, a fixture or a USB readback is not a hardware pass. Flag any claim the evidence doesn't support.
-8. **Docs and licensing.** User-visible changes update the README, CHANGELOG or guides. New icons and third-party code have a license Fern can ship and a `SOURCE.txt` line. Forks keep their license and upstream credit.
+8. **Docs and licensing.** User-visible changes update the README, CHANGELOG or guides. Added text (docs, comments, on-screen text, commit messages) uses `GLOSSARY.md` terms: run `python3 tests/glossary-check.py --diff <base>` and flag each hit that isn't on-screen text or a quote as a Minor finding. New icons and third-party code have a license Fern can ship and a `SOURCE.txt` line. Forks keep their license and upstream credit.
 9. **Hygiene.** No generated output, temporary files, state, logs or editor files. Small focused commits.
 
 ## ✔️ Verify before you report

@@ -280,7 +280,7 @@ local function after(label)
     local list, out, seen = labels(), {}, false
     for _, l in ipairs(list) do
         if seen then
-            if l == "Pair new headphones…" or l == "Bluetooth settings" then break end
+            if l == "Pair new device…" or l == "Bluetooth settings" then break end
             out[#out + 1] = l
         end
         if l == label then seen = true end
@@ -418,9 +418,9 @@ do
     impl.startDiscovery = function() return true end
     impl.stopDiscovery = function() end
     local function rescan()
-        action("Pair new headphones…").run()
+        action("Pair new device…").run()
         runTasks() -- start discovery and run any due watcher
-        assert(plugin._bt_scan and row("Pair new headphones") and not popup.bt_error,
+        assert(plugin._bt_scan and row("Pair new device") and not popup.bt_error,
             "fresh scan keeps Scanning after a long pairing")
         runTasks() -- scan timer
         assert(row("New buds") and spec(row("New buds"), "Pair"), "scan returns the Pair action")
@@ -441,10 +441,10 @@ do
     rescan() -- no watcher tick between refusal and scan
     pass("immediate rescan gets the full discovery window")
 
-    action("Pair new headphones…").run()
+    action("Pair new device…").run()
     popup:close()
     open()
-    assert(row("Pair new headphones") and spec(row("Pair new headphones"), "Cancel"))
+    assert(row("Pair new device") and spec(row("Pair new device"), "Cancel"))
     runTasks()
     runTasks()
     assert(row("New buds") and spec(row("New buds"), "Pair"))

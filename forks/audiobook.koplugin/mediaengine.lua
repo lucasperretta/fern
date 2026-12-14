@@ -1926,12 +1926,12 @@ function MediaEngine:_playFfmpegPipe(gen, pulse_sink)
         local addr = self.plugin:getSetting("bt_device_addr", "")
         local sink = pulse_sink or bt:readAlongPulseSink(addr)
         if not sink then
-            local message = "Kobo audio service has no connected Bluetooth headphone output."
+            local message = "No Bluetooth audio device connected."
             if bt:supportsAutoReadAlongBluetooth() and self.plugin:allowReadAlongBluetooth()
                     and bt:autoReadAlongBluetoothEnabled(self.plugin)
                     and bt:restoreReadAlongBluetooth(self.plugin, nil, nil, true) then
-                message = addr ~= "" and "Reconnecting headphones. Try Play again once connected."
-                    or "Turning Bluetooth on. Select your headphones in Tools → Bluetooth, then press Play."
+                message = addr ~= "" and "Reconnecting the audio device. Try Play again once connected."
+                    or "Turning Bluetooth on. Connect a device, then press Play."
             end
             logger.warn("MediaEngine:", message)
             if self._on_fail then self._on_fail(message) end

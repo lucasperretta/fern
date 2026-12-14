@@ -19,6 +19,7 @@ local _ = require("audiobook_gettext")
 -- Shared utility modules (DRY: ws helper)
 local _utils_dir = debug.getinfo(1, "S").source:match("^@(.*/)[^/]*$") or "./"
 local Utils = dofile(_utils_dir .. "utils.lua")
+local FocusDim = dofile(_utils_dir .. "focusdim.lua")
 
 local function dlog(...)
     local DL = package.loaded["audiobook_debuglog"]
@@ -360,6 +361,50 @@ function HighlightManager:_refreshReader(mode, region, dither)
     end
 end
 
+-- Only ahead has two rectangles: the tail of the last visible line and
+-- the full width below it. Keep the same boundary for paint and refresh.
+local function focusBottom(self)
+    local view = self.ui.view
+    local bottom = Screen:getHeight()
+    if view.footer_visible and view.footer then bottom = bottom - view.footer:getHeight() end
+    return bottom
+end
+
+local function aheadMask(self, boxes)
+    local width, limit = Screen:getWidth(), focusBottom(self)
+    local header = self.ui.rolling.current_header_height or 0
+    local mask = { width = width, header = header, limit = limit,
+        pos = self._pending_view_pos, layout = self._focus_layout }
+    for _, box in ipairs(boxes) do
+        local top, bottom = math.max(header, box.y), math.min(limit, box.y + box.h)
+        local right = math.min(width, box.x + box.w)
+        if top < bottom and math.max(0, box.x) < right then
+            if not mask.top or top >= mask.bottom then
+                mask.top, mask.bottom, mask.right = top, bottom, right
+            elseif bottom > mask.top then
+                -- Inline styles can split one line into overlapping boxes.
+                mask.top, mask.bottom = math.min(mask.top, top), math.max(mask.bottom, bottom)
+                mask.right = math.max(mask.right, right)
+            end
+        end
+    end
+    return mask
+end
+
+-- Moving between lines also changes both line ends and the space between
+-- them. On a single line only the strip between the two ends changes.
+local function aheadRegion(old, new)
+    if not old or not new or not old.top or not new.top or old.width ~= new.width
+            or old.limit ~= new.limit or old.header ~= new.header
+            or old.layout ~= new.layout or old.pos ~= new.pos then return nil end
+    if old.top == new.top and old.bottom == new.bottom and old.right ~= new.right then
+        return Geom:new{ x = math.min(old.right, new.right), y = old.top,
+            w = math.abs(old.right - new.right), h = old.bottom - old.top }
+    end
+    local top = math.min(old.top, new.top)
+    return Geom:new{ x = 0, y = top, w = new.width, h = math.max(old.bottom, new.bottom) - top }
+end
+
 --[[--
 Refresh the screen region covering the previous and new highlight boxes.
 Pages containing images are refreshed dithered by KOReader (slow waveform),
@@ -378,8 +423,15 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
         table.insert(arrays, new_boxes)
     end
     local focus = new_boxes and self._focus_dim or 0
-    local region = boxesUnionRegion(arrays)
-    if focus ~= (self._last_focus_dim or 0) or (focus > 0 and page ~= self._last_boxes_page) then
+    local ahead = focus > 0 and self._focus_ahead and aheadMask(self, new_boxes) or nil
+    local region
+    if ahead or self._last_ahead then
+        region = aheadRegion(self._last_ahead, ahead)
+    else
+        region = boxesUnionRegion(arrays)
+    end
+    if focus ~= (self._last_focus_dim or 0) or (focus > 0 and page ~= self._last_boxes_page)
+            or ((ahead or self._last_ahead) and not region) then
         -- Entering, leaving, or changing the mask affects the entire reading area.
         -- Only the reader's page turn counts toward its periodic full flash
         -- (_refreshReader): a sentence change on the same page never flashes.
@@ -403,6 +455,7 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
             self._last_style_yellow = self.current_style == "yellow"
         end
     end
+    self._last_ahead = ahead
     self._last_focus_dim = focus
     self._last_boxes = new_boxes
     self._last_boxes_page = page
@@ -463,6 +516,7 @@ function HighlightManager:highlightSentence(sentence, parsed_data, fragment_only
     if self._aligned_sentence and self.plugin then
         -- Unset: focusdim.lua's DEFAULT_DIM (Surrounding text 40 %).
         self._focus_dim = math.max(0, math.min(100, self.plugin:getSetting("aligned_focus_dim", 60)))
+        self._focus_ahead = self._focus_dim > 0 and FocusDim.choice(self.plugin, "mode").id == "ahead"
     end
 
     -- EPUB / rolling mode: use screen-coordinate selection.
@@ -1327,6 +1381,17 @@ function HighlightManager:_ensureViewModule()
     self._view_module_registered = true
 end
 
+local function paintAhead(bb, ahead, x, y, opacity)
+    if not ahead.top then return false end
+    if ahead.right < ahead.width then
+        bb:lightenRect(x + ahead.right, y + ahead.top, ahead.width - ahead.right, ahead.bottom - ahead.top, opacity)
+    end
+    if ahead.bottom < ahead.limit then
+        bb:lightenRect(x, y + ahead.bottom, ahead.width, ahead.limit - ahead.bottom, opacity)
+    end
+    return true
+end
+
 -- Dim the complement of all visible sentence boxes. Splitting rectangles keeps
 -- the original pixels (including overlapping boxes and wrapped lines) intact.
 local function paintSentenceFocus(bb, boxes, x, y, width, top, bottom, opacity)
@@ -1379,11 +1444,18 @@ function HighlightManager:_paintOverlay(bb, _x, _y)
     end
     if not bb then return end
     if (self._focus_dim or 0) > 0 then
-        local view = self.ui.view
-        local bottom = Screen:getHeight()
-        if view.footer_visible and view.footer then bottom = bottom - view.footer:getHeight() end
-        local painted = paintSentenceFocus(bb, boxes, _x, _y, Screen:getWidth(), self.ui.rolling.current_header_height or 0,
-            bottom, self._focus_dim / 100)
+        local bottom, top = focusBottom(self), self.ui.rolling.current_header_height or 0
+        local painted
+        if self._focus_ahead then
+            local ahead = self._last_ahead
+            if not ahead or ahead.header ~= top or ahead.limit ~= bottom then
+                ahead = aheadMask(self, boxes)
+                self._last_ahead = ahead
+            end
+            painted = paintAhead(bb, ahead, _x, _y, self._focus_dim / 100)
+        else
+            painted = paintSentenceFocus(bb, boxes, _x, _y, Screen:getWidth(), top, bottom, self._focus_dim / 100)
+        end
         local cue = self._aligned_sentence
         if painted and cue and UIManager.preferUIForRegionalPartial and Device.model == "Kobo_monza" then
             self._painted_focus = {

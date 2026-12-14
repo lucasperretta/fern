@@ -5,7 +5,7 @@ About Fern is a panel page with Fern's version, the KOReader release it runs on,
 ## 🧭 Entry points
 
 - **Fern pill.** The panel header shows a pill with the frond and a serif **Fern** to the left of **×** on every panel page at Home and in a book, except About Fern itself. When a subpage title would not fit beside the full pill, the pill shows the frond alone. A press tints the pill, outlines it in the accent and fills the frond. A tap opens About Fern as a subpage of the page it was tapped on, and Back returns there.
-- **Settings row.** About Fern (frond icon, the version as its value, chevron) is the last row of Home › Settings, after Lookup & search. The Settings page is taller so that all twelve rows fit on one page. In a book it is the last row of More › Settings, on page 2.
+- **Settings row.** About Fern (frond icon, the version as its value, chevron) is the last row of Home › Settings, after Lookup & search. The Settings page is taller so that all twelve rows fit on one page. In a book, Settings is its own tab above More.
 - **Help & about.** More › Help & about › About opens the same page in the panel. Stock KOReader menus, used when the panel is off or cannot open, keep the stock About dialog from `2-fern-name.lua`.
 
 ## 📄 Page

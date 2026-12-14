@@ -3,8 +3,8 @@ Theme & colors: the panel page that picks the palette, how strong the color is
 and where it appears (approved preview: docs/menu-redesign/theme.html; notes:
 docs/menu-redesign/theme-notes.md).
 
-The page lives in the attached panel, under Settings at Home and under
-More › Settings in a book. Every control stores a setting through KoboTheme.lua
+The page lives in the attached panel, in the Settings tab at Home and in
+a book. Every control stores a setting through KoboTheme.lua
 and the panel repaints with the new tokens at once. Rows that the stock panel
 cannot draw (the palette card, the quick chips, the live preview, the palette
 tiles and the intensity levels) are widgets the panel pages like its own rows
@@ -332,7 +332,7 @@ function Specimen:init()
     local glyph = u(17)
     local cell = floor((self.box_h - 2 * border - 2 * u(5)) / 3)
     self.cells = {}
-    for i, entry in ipairs{ { "library", "rail" }, { "setting", "rail-active" }, { "ellipsis", "rail" } } do
+    for i, entry in ipairs{ { "library", "rail" }, { "gear", "rail-active" }, { "ellipsis", "rail" } } do
         local cy = self.top + border + u(5) + (i - 1) * cell
         self.cells[i] = { y = cy, h = cell - u(2), active = i == 2 }
         self:add(icon(entry[1], glyph, entry[2]), floor((self.rail_w - glyph) / 2), cy + floor((cell - u(2) - glyph) / 2))
@@ -689,7 +689,7 @@ local function extrasPage()
         return {
             label(_("Backgrounds and bars")),
             switch(_("Tint menu and sheet backgrounds"), _("A soft wash of the palette instead of white"), "background"),
-            switch(_("Color the top and bottom bars"), _("The status bar, Home's bottom bar and the reading footer"), "bars"),
+            switch(_("Color the top and bottom bars"), _("Applies to plain bars and the reading footer. Home artwork and the open panel keep their own colors."), "bars"),
             label(_("Library and reading")),
             switch(_("Shelves follow the palette"), _("Wood palettes keep the real wood"), "shelves"),
             switch(_("Highlights follow the palette"), _("New highlights only; saved ones keep their color"),
@@ -705,9 +705,9 @@ local function nightPaletteName()
     return id and Theme.palettes[id].name or _("Same as day")
 end
 
-local function nightPage(native)
+local function nightPage()
     return page(_("Grayscale & night"), function()
-        local rows = {
+        return {
             label(_("Night mode")),
             radio(_("Invert like the page"), _("Pine icons turn rose, the sage press plum"),
                 function() return not Theme.get("night_hues") end,
@@ -729,25 +729,6 @@ local function nightPage(native)
             label(_("Color rendering off")),
             note(_("Icons switch to ink and the press darkens by the intensity amount. Palettes still change the gray of the selected tab and cards slightly.")),
         }
-        -- The native Color rendering switch (Settings › Screen), reachable from here too:
-        -- this row forwards to the live item and holds no copy of its logic.
-        local rendering = native and native("color_rendering")
-        if rendering then
-            rows[#rows + 1] = {
-                text = _("Color rendering"), kobo_icon = false,
-                checked_func = function()
-                    if rendering.checked_func then return rendering.checked_func() end
-                    return rendering.checked
-                end,
-                enabled_func = rendering.enabled_func,
-                callback = function(panel)
-                    local outside = showsOutside()
-                    if rendering.callback then rendering.callback(panel) end
-                    sync(panel, outside, true)
-                end,
-            }
-        end
-        return rows
     end)
 end
 
@@ -785,16 +766,6 @@ local function scopeName()
     end
 end
 
-local function accentSummary()
-    local on, accent = 0, Theme.get("accent")
-    for _, entry in ipairs(Theme.accents) do
-        if accent[entry[1]] then on = on + 1 end
-    end
-    if on == #Theme.accents then return _("Everywhere") end
-    if on == 0 then return _("Off") end
-    return T(_("%1 of %2"), on, #Theme.accents)
-end
-
 local function extrasSummary()
     local on = 0
     for _, name in ipairs{ "background", "bars", "shelves", "highlight", "contrast" } do
@@ -803,7 +774,7 @@ local function extrasSummary()
     return on == 0 and _("Off") or T(_("%1 on"), on)
 end
 
-local function mainPage(native)
+local function mainPage()
     return page(_("Theme & colors"), function()
         local palette_item = { text = _("Palette"), sub_item_table_func = function()
             return palettePage(_("Palette"), function() return Theme.get("palette") end,
@@ -849,13 +820,11 @@ local function mainPage(native)
             intensity,
             { text = _("Where colors apply"), kobo_icon = "tap", mandatory_func = scopeName,
                 sub_item_table_func = applyPage },
-            { text = _("Accent color"), kobo_icon = "brush", mandatory_func = accentSummary,
-                sub_item_table_func = applyPage },
             { text = _("More color"), kobo_icon = "layers", mandatory_func = extrasSummary,
                 sub_item_table_func = extrasPage },
             { text = _("Grayscale & night"), kobo_icon = "moon",
                 mandatory_func = function() return Theme.get("night_hues") and _("Keep hues") or _("Invert") end,
-                sub_item_table_func = function() return nightPage(native) end },
+                sub_item_table_func = nightPage },
             { text = _("Battery style"), kobo_icon = "battery", mandatory_func = function() return batteryName("style") end,
                 sub_item_table_func = function() return batteryPage("style", _("Battery style")) end },
             { text = _("Number contrast"), kobo_icon = "contrast",
@@ -895,8 +864,7 @@ end
 
 -- The Theme & colors row: its value is a swatch and the name of the palette
 -- in use (the night palette in night mode, when one is chosen).
--- `native(id, label, glyph)` binds a live menu item (the Color rendering link).
-function M.row(native)
+function M.row()
     return {
         text = _("Theme & colors"), kobo_icon = "palette",
         mandatory_func = function() return Theme.palettes[Theme.activePalette()].name end,
@@ -904,7 +872,7 @@ function M.row(native)
             local t = Theme.tokens(Theme.activePalette(), Theme.get("intensity"))
             chip(bb, x, y, size, t.tint, t.accent)
         end,
-        sub_item_table_func = function() return mainPage(native) end,
+        sub_item_table_func = mainPage,
     }
 end
 

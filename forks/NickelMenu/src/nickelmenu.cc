@@ -1607,7 +1607,10 @@ void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *a
         if (!argtransform && cur->act == NM_ACTION(cmd_spawn)
                 && !strncmp(cur->arg, rotation_prefix, sizeof(rotation_prefix) - 1)) {
             if (home_rotation < 0) {
-                nm_err_set("Could not read the Kobo Home screen orientation.");
+                // An unknown rotation never blocks the launch: the placeholder
+                // stays, the command unsets it and Fern opens in its own rotation.
+                NM_LOG("...Kobo Home rotation unknown, opening Fern in its own rotation");
+                res = cur->act(cur->arg);
             } else {
                 const QByteArray arg = "quiet:export FERN_HOME_ROTATION=" + QByteArray::number(home_rotation)
                     + "; " + (cur->arg + sizeof(rotation_prefix) - 1);
@@ -1645,6 +1648,13 @@ void nm_menu_item_do(nm_menu_item_t *it, nm_argtransform_t argtransform, void *a
             nm_show_dialog(QString::fromUtf8(it->lbl), QString::fromUtf8(res->msg));
             break;
         case NM_ACTION_RESULT_TYPE_TOAST:
+            // Hide only the redundant success notice from Fern's first launch action.
+            // The action has run and its result already determined the chain's next step.
+            if (!feedback && cur == it->action && cur->act == NM_ACTION(nickel_bluetooth)
+                    && it->loc == NM_MENU_LOCATION(main) && !strcmp(it->lbl, "▤ Fern")
+                    && !strcmp(cur->arg, "enable") && res->msg
+                    && !strcmp(res->msg, "Bluetooth is already enabled."))
+                break;
             if (feedback)
                 *feedback = QString::fromUtf8(res->msg);
             else

@@ -7,6 +7,10 @@ Usage: luajit tests/kobo-menu-panel-safety.lua <repo root> <stock koreader root>
 ]]
 local root, stock = assert(arg[1], "repo root"), assert(arg[2], "stock koreader root")
 local env = dofile(root .. "/tests/kobo-menu-panel-env.lua")(root, stock)
+-- Hardcover needs the stock color methods when it paints the binding.
+package.loaded["ffi/blitbuffer"] = nil
+package.loaded["ffi/util"].idiv = function(a, b) return math.floor(a / b) end
+require("ffi/blitbuffer")
 -- The theme at Medium: the Sage look whose glyphs come from the generated icon
 -- sets, as these checks expect; the default (Strong) tints glyphs at run time.
 env.settings.kobo_theme_intensity = "medium"
@@ -63,7 +67,10 @@ local decodes, freed = 0, 0
 package.loaded.bookinfomanager = { getBookInfo = function(_, path, cover)
     decodes = decodes + 1
     return { title = "Title", authors = "Author", has_cover = cover and true or false,
-        cover_bb = cover and { free = function() freed = freed + 1 end } or nil }
+        cover_bb = cover and {
+            getWidth = function() return 600 end, getHeight = function() return 900 end,
+            free = function() freed = freed + 1 end,
+        } or nil }
 end }
 G_reader_settings:saveSetting("lastfile", root .. "/LICENSE")
 
@@ -108,20 +115,35 @@ local function openHome(fm)
     return fm._kobo_panel
 end
 
--- ── F4: menu search goes to the stock menu, never the panel's walk ────────
+-- A gesture failure keeps its original stack and releases the temporary refresh handler.
+do
+    local panel = openHome(newHome())
+    local function failDuringGesture() error("gesture failed") end
+    local failing = { handleEvent = function() failDuringGesture() end }
+    local setDirty = UI.setDirty
+    panel.refinePressRefreshes(failing)
+    local ok, message = pcall(failing.handleEvent, failing, Event:new("Gesture", ges("tap", 30, 30)))
+    check(not ok and message:find("gesture failed", 1, true)
+        and message:find("failDuringGesture", 1, true), "gesture errors retain the failing stack frame")
+    check(UI.setDirty == setDirty and failing._last_press == nil, "the refresh handler is restored after an error")
+    panel:closeMenu()
+end
+
+-- Menu search uses the native dialog and opens results in the panel.
 do
     local fm = newHome()
     local panel = openHome(fm)
-    local searched = 0
-    fm.menu.onMenuSearch = function() searched = searched + 1 end
-    -- common_info.search_menu sends ShowMenuSearch to the top window.
-    local ok, err = pcall(function() UI:sendEvent(Event:new("ShowMenuSearch")); UI:runTicks() end)
-    check(ok, "Menu search from the panel does not error: " .. tostring(err))
-    check(fm._kobo_panel == nil and not UI:isWidgetShown(panel.show_parent), "Menu search closes the panel")
-    check(searched == 1, "Menu search is handed to the host's stock menu search")
+    local InputDialog = require("ui/widget/inputdialog")
+    local keyboard_shown = false
+    InputDialog.onShowKeyboard = function() keyboard_shown = true end
+    UI:sendEvent(Event:new("ShowMenuSearch"))
+    UI:runTicks()
+    local dialog = UI.shown[#UI.shown]
+    check(keyboard_shown and dialog.title == "Search menu entry", "Menu search opens the native input dialog")
+    check(fm._kobo_panel == panel and UI:isWidgetShown(panel.show_parent), "Menu search keeps the panel")
+    UI:close(dialog)
+    check(#panel:search("cover image") == 0, "Menu search omits cover export")
 
-    -- A search result path walked in the panel itself never errors and lands on the item.
-    panel = openHome(fm)
     local results = panel:search("e")
     check(#results > 0, "the panel tree is searchable")
     local walked, errors = 0, 0
@@ -149,6 +171,22 @@ do
         check(found and #panel.item_table_stack > 0, "openMenu " .. deep[3] .. " shows " .. tostring(deep[1]))
     end
     panel:closeMenu()
+
+    -- A background radio change can move a plain device action into the
+    -- index that pointed to the disconnect alert submenu in search.
+    panel = openHome(fm)
+    local devices = {
+        { text = "Disconnect alert", sub_item_table = { { text = "15 seconds" } } },
+    }
+    panel.tab_item_table[2] = { kobo_key = "settings", kobo_icon = "gear", kobo_caption = "Settings", {
+        text = "Bluetooth settings", sub_item_table_func = function() return devices end,
+    } }
+    local result = assert(panel:search("15 seconds")[1])
+    local calls = 0
+    table.insert(devices, 1, { text = "Speaker", callback = function() calls = calls + 1 end })
+    check(not panel:openMenu(result[3]) and calls == 0, "a stale search path never runs a device action")
+    panel:switchMenuTab(1)
+    panel:closeMenu()
 end
 
 -- The status popup opens the projected Screen settings directly. All of the
@@ -162,7 +200,7 @@ do
         check(#UI.shown == windows + 1, "the settings handoff shows exactly one window")
         local panel = host._kobo_panel
         check(panel and panel:pageTitle() == "Screen", "Advanced screen settings lands on Screen")
-        check(panel and #panel.item_table_stack == (host.document and 2 or 1),
+        check(panel and #panel.item_table_stack == 1,
             "Screen settings is reached without a second tap")
         if panel then
             panel:switchMenuTab(1)
@@ -338,7 +376,7 @@ do
         if widget.caption_text == "Settings" then active = widget.glyph.file end
         if widget.caption_text == "Library" then idle = widget.glyph.file end
     end
-    check(active and active:match("/rail%-active/setting%.svg$"), "the active rail icon is darker: " .. tostring(active))
+    check(active and active:match("/rail%-active/gear%.svg$"), "the active rail icon is darker: " .. tostring(active))
     check(idle and idle:match("/rail/library%.svg$"), "idle rail icons use the rail tone: " .. tostring(idle))
     panel:closeMenu()
     env.screen.isColorEnabled = color

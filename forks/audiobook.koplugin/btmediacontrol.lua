@@ -371,7 +371,22 @@ function BtMediaControl._tryEvdevApproach(address, strict)
         return true
     end
 
-    -- Already opened by KOReader's own input system: its fd, never closed by us.
+    -- Opened by KOReader's own input system (Fern started with the headset
+    -- linked). Its entry outlives the node: once the radio's sleep cycle
+    -- removes it, the fd is dead ("No such device") but the path stays
+    -- listed, so the headset's new node at that path is never read. Take the
+    -- node over: close KOReader's entry (a dead fd's close clears it too) and
+    -- open our own below, which the stale-node checks then follow. Only a
+    -- headset's own AVRCP node: a remote or keyboard KOReader opened stays its.
+    local is_avrcp = type(dev_name) == "string" and dev_name:lower():find("avrcp", 1, true)
+    if opened and opened[dev_path] and input.close and is_avrcp then
+        pcall(input.close, input, dev_path)
+        if not opened[dev_path] then
+            logger.warn("BtMediaControl: took the AVRCP node over from KOReader:", dev_path)
+        end
+    end
+    -- Still listed: not a headset node, or the close was unavailable or
+    -- failed, so keep listening through KOReader's fd.
     if opened and opened[dev_path] then
         logger.warn("BtMediaControl: AVRCP device already opened:", dev_path)
         BtMediaControl._mergeMediaKeyMap()

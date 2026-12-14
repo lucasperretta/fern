@@ -23,6 +23,15 @@ local FocusDim = {
     KEY = "aligned_focus_dim",
     DEFAULT_DIM = 60,
     STEP = 10,
+    selects = {
+        mode = {
+            key = "aligned_focus_mode",
+            choices = {
+                { id = "around", text = _("All around"), caption = _("Dim text before and after the spoken sentence") },
+                { id = "ahead", text = _("Only ahead"), caption = _("Keep text already read at full strength") },
+            },
+        },
+    },
 }
 
 local function clamp(v)
@@ -52,6 +61,29 @@ function FocusDim.refresh(plugin)
     local hm = plugin and plugin.highlight_manager
     local cue = hm and hm._aligned_sentence
     if cue then hm:highlightSentence(cue, { sentences = { cue } }) end
+end
+
+-- Same select interface as pagebuttons.lua. Unknown values keep the original mask.
+function FocusDim.choice(store, name)
+    local select = FocusDim.selects[name]
+    local id = store:getSetting(select.key)
+    for _, choice in ipairs(select.choices) do
+        if choice.id == id then return choice end
+    end
+    return select.choices[1]
+end
+
+function FocusDim.setChoice(store, name, id)
+    local select = FocusDim.selects[name]
+    if not select or not store.setSetting or FocusDim.choice(store, name).id == id then return false end
+    for _, choice in ipairs(select.choices) do
+        if choice.id == id then
+            store:setSetting(select.key, id)
+            pcall(FocusDim.refresh, store)
+            return true
+        end
+    end
+    return false
 end
 
 --- Store a visibility (0–100); returns true when it changed.

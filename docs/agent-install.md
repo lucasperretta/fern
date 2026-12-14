@@ -166,7 +166,7 @@ Do not eject the drive yourself unless the user asked you to. Tell the user:
 
 1. Eject the Kobo safely, then unplug it. It shows an update screen and restarts.
 2. Tap the **Fern** tab on Kobo Home.
-3. Do the short [first-run list](install.md#-first-run): cover grid, quiet Wi-Fi, Storyteller login, headphones.
+3. Do the short [first-run list](install.md#-first-run): quiet Wi-Fi, Storyteller login, headphones.
 4. If anything looks wrong, the [rollback section](install.md#-rollback) undoes it, and the backup is at the path you report.
 
 ## 🧾 Report

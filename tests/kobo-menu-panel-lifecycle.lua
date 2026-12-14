@@ -384,7 +384,7 @@ do
     local panel = reader._kobo_panel
     check(panel and panel.host == "reader" and panel.top == 129, "reader bottom swipe opens the book panel")
     check(reader.handled_as_swipe == 1, "pan scroll is cancelled (HandledAsSwipe)")
-    check(#panel.tab_item_table == 4 and panel.tab_item_table[1].kobo_key == "book", "book panel rail")
+    check(#panel.tab_item_table == 5 and panel.tab_item_table[1].kobo_key == "book", "book panel rail")
     panel:closeMenu()
     -- The stock dialog stays on its key and dispatcher event.
     reader:handleEvent(Event:new("ShowConfigMenu"))
@@ -800,6 +800,44 @@ local function rowNamed(panel, label)
 end
 
 do
+    local chrome = package.loaded.kobo_reader_chrome
+    chrome.hasHomeStatusBar = function() return true end
+    local home = newHome()
+    api.show("home", home, home.menu)
+    home._kobo_panel:switchMenuTab(1)
+    home._kobo_panel:closeMenu()
+    UI.dirty = {}
+    api.show("home", home, home.menu)
+    local panel = home._kobo_panel
+    local open = UI.dirty[#UI.dirty]
+    check(UI.dirty[1].widget == home and UI.dirty[1].mode == nil,
+        "opening marks the Home window for paint without a separate refresh")
+    check(open.mode == "flashui" and open.region.y == 0, "opening refreshes the Home status bar with the panel")
+    local more
+    for _, part in ipairs(panel.parts.rail) do
+        if part.widget.caption_text == "More" then
+            more = part.widget.glyph.file or part.widget.icon_name
+        end
+    end
+    check(more == "ellipsis" or more and more:match("/ellipsis%.svg$"),
+        "More uses three dots on the panel rail")
+    local theme = package.loaded.kobo_theme
+    local surfaces = theme.get("surfaces")
+    theme.set("surfaces", not surfaces)
+    UI.dirty = {}
+    panel:updateItems()
+    local restyle = UI.dirty[#UI.dirty]
+    check(UI.dirty[1].widget == home and restyle.mode == "ui" and restyle.region.y == 0,
+        "changing the rail colors repaints the attached Home status bar")
+    theme.set("surfaces", surfaces)
+    UI.dirty = {}
+    panel:closeMenu()
+    local close = UI.dirty[#UI.dirty]
+    check(close.mode == "flashui" and close.region.y == 0, "closing refreshes the Home status bar with the panel")
+    chrome.hasHomeStatusBar = nil
+end
+
+do
     -- Open flashes once (is_fresh survives init) and, in a book, covers the
     -- status-bar strip the container paints; close covers it too.
     local reader = newReader()
@@ -935,6 +973,14 @@ do
     check(glyphs(rowNamed(panel, "Other")) == "", "unchosen radio shows nothing: " .. glyphs(rowNamed(panel, "Other")))
     check(glyphs(rowNamed(panel, "Toggle")):match("ink/box$") ~= nil, "unchecked toggle shows an empty box: "
         .. glyphs(rowNamed(panel, "Toggle")))
+    tab.kobo_key = "settings"
+    panel:updateItems(1)
+    check(glyphs(rowNamed(panel, "Chosen")) == "ink/setting,ink/check",
+        "selected Settings choices keep the check beside a leading icon")
+    check(glyphs(rowNamed(panel, "Other")) == "ink/setting",
+        "unselected Settings choices also show a leading icon")
+    check(glyphs(rowNamed(panel, "Toggle")) == "ink/setting,ink/box",
+        "Settings switches keep their checkbox beside a leading icon")
     UI:close(panel)
 end
 
@@ -1060,7 +1106,12 @@ do
             check(prev.dimen.x + prev.dimen.w > prev_slot + u(44) - 1 and next_.dimen.x <= next_slot,
                 "each target covers its old slot")
             local _, region = prev:pressTarget()
-            check(region.x == prev_slot and region.w == u(44), "the press refreshes the slot, not the whole target")
+            check(region.x >= prev_slot and region.x + region.w <= prev_slot + u(44)
+                and region.w < prev.slot_w, "the press refreshes the padded glyph within the slot")
+            local padding = u(5 * 568 / 420)
+            check(region.x + padding == prev.glyph_x + prev.glyph_ink.left
+                and region.x + region.w - padding == prev.glyph_x + prev.glyph_ink.right,
+                "the press has equal padding around the arrow ink")
             -- A tap at the row's left end pages back (wrapping from page 1).
             local cy = prev.dimen.y + math.floor(prev.dimen.h / 2)
             local start = panel.page

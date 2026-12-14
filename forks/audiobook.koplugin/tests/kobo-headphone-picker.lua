@@ -74,7 +74,7 @@ do -- a refused pairing keeps its kind for the view; the next attempt clears it
     local p, log, devices = controller()
     p:open()
     p:select(devices[1])
-    log.connects[1].report(false, "Put the headphones in pairing mode, then tap Retry.", "pairing")
+    log.connects[1].report(false, "Put the device in pairing mode, then tap Retry.", "pairing")
     assert(p.state == "failed" and p.failure_kind == "pairing", "the failure kind reaches the view")
     assert(p:retry() and p.failure == nil and p.failure_kind == nil, "Retry clears the previous failure and its kind")
     log.connects[2].report(false, "Stereo audio unavailable.")
@@ -123,7 +123,7 @@ do -- scan: list refresh, Back, scan failure, and select disabled while scanning
     assert(p:back() and p.state == "choose" and log.cancel_scan == 1)
     assert(log.scans[2](true) == false, "scan result after Back ignored")
     p:scan()
-    log.scans[3](false, "Could not scan for headphones. Try again.")
+    log.scans[3](false, "Could not scan for devices. Try again.")
     assert(p.state == "choose" and p.scan_failure)
     p:scan()
     p:cancel()
@@ -169,6 +169,45 @@ do -- a stale queued request cannot start a new attempt
     setValid(false)
     assert(p:select(devices[1]), "manual entry has no queued sentence to go stale")
     pass("Retry keeps the sentence only while its book and action stay valid")
+end
+
+do -- headphones ready elsewhere: close as a pick from every open state, stopping scan or attempt first
+    for _, from in ipairs({ "choose", "scanning", "pairing", "connecting", "failed", "power" }) do
+        local p, log, devices = controller({ devices = {
+            { name = "AirPods Max", address = "AA:00:00:00:00:01", paired = true },
+            { name = "New headphones", address = "BB:00:00:00:00:09", paired = false },
+        } })
+        p:open(from == "power" and "power" or nil)
+        if from == "scanning" then p:scan() end
+        if from == "pairing" then p:select(devices[2]) end
+        if from == "connecting" or from == "failed" then p:select(devices[1]) end
+        if from == "failed" then log.connects[1].report(false, "x") end
+        assert(p.state == from, from)
+        local ready = from == "connecting" and "AA:00:00:00:00:03" or "aa:00:00:00:00:01"
+        assert(p:ready(ready) == true, from)
+        assert(p.state == "closed" and p.close_reason == "connected" and log.closes[1] == "connected<" .. from)
+        assert(log.cancel_connect == ((from == "pairing" or from == "connecting") and 1 or 0), from)
+        assert(log.cancel_scan == (from == "scanning" and 1 or 0), from)
+        assert(not p:ready(ready) and #log.closes == 1, "ready closes once")
+        if log.connects[1] then assert(log.connects[1].report(true) == false, "late attempt result ignored") end
+        if log.scans[1] then assert(log.scans[1](true) == false, "late scan result ignored") end
+    end
+    -- The pair already being connected finishes on its own path.
+    local p, log, devices = controller()
+    p:open()
+    p:select(devices[1])
+    assert(p:ready("AA:00:00:00:00:01") == false and p.state == "connecting" and log.cancel_connect == 0)
+    assert(log.connects[1].report(true) and log.closes[1] == "connected<connecting" and #log.closes == 1)
+    -- Manual entry has no sentence to start; a stale sentence closes instead.
+    p, log = controller({ manual = true })
+    p:open()
+    assert(p:ready("AA:00:00:00:00:01") == false and p.state == "choose" and #log.closes == 0)
+    local setValid
+    p, log, devices, setValid = controller()
+    p:open()
+    setValid(false)
+    assert(p:ready("AA:00:00:00:00:01") == false and log.closes[1] == "stale<choose")
+    pass("ready headphones close the queued picker from every state; same pair, manual entry and stale sentence excluded")
 end
 
 -- ── Part 2: main.lua + btui.lua with a stub Bluetooth manager ───────────
@@ -830,13 +869,218 @@ do -- the dialog is shown with its own region; a failed build leaves nothing beh
     doubleTap()
     assert(plugin._headphone_picker == nil, "a failed build must not leave the picker set")
     assert(plugin._audiobook_pending_start == nil, "a failed build drops the queued sentence")
-    assert(count("show Couldn’t open the headphone list") == 1, "a failed build says so once, so Play does not look dead")
+    assert(count("show Couldn’t open the device list") == 1, "a failed build says so once, so Play does not look dead")
     assert(shown[#shown].timeout, "the notice dismisses itself")
     ui._headphonedialog = Stub
     doubleTap()
     assert(picker() and picker().state == "choose" and dialog(), "the next Play opens a picker normally")
-    assert(count("show Couldn’t open the headphone list") == 1, "a working open shows no notice")
+    assert(count("show Couldn’t open the device list") == 1, "a working open shows no notice")
     pass("picker shows with its region; a throwing build is invalidated with a short notice and the next open works")
+end
+
+-- ── Headphones that become ready while Play waits on the dialog ─────────
+local function routePolls()
+    local n = 0
+    local routes = bt.readAlongPulseRoutes
+    bt.readAlongPulseRoutes = function(...) n = n + 1; return routes(...) end
+    return function() return n end
+end
+
+do -- route appears while the list is shown: dialog closes, sentence plays once, on that pair
+    setup()
+    doubleTap()
+    local p = picker()
+    advance(2)
+    assert(p.state == "choose" and starts == 0, "no route, no change")
+    state.routes[B] = true
+    local order = #events
+    advance(1)
+    assert(p.state == "closed" and p.close_reason == "connected" and not dialog())
+    assert(events[order + 1] == "close picker", "the dialog closes before playback starts")
+    advance(0)
+    assert(starts == 1 and plugin._audiobook_pending_start == nil)
+    assert(plugin:getSetting("bt_device_addr") == B and plugin:getSetting("bt_device_name") == "AirPods Pro")
+    advance(10)
+    assert(starts == 1 and count("show Connected") == 0, "one start, no extra notice")
+    pass("headphones ready while the list is shown: dialog closes and the sentence starts once")
+end
+
+for _, cancel in ipairs({false, true}) do
+    setup()
+    local selected = { text = "A passage", pos0 = "start", pos1 = "end" }
+    plugin.media_sync, doc.file = {}, "fixture.epub"
+    plugin._audioOutputReady = function() return true end
+    plugin._hasMediaOverlays = function() return true end
+    plugin._startSmilPlaybackFromSelection = function(_, file, selection, resume)
+        assert(file == doc.file and selection == selected and resume == false)
+        starts = starts + 1
+    end
+    plugin:startAlignedAudioFromSelection(selected)
+    advance(0)
+    local p = assert(picker())
+    if cancel then p:cancel() end
+    state.routes[B] = true
+    advance(5)
+    assert(not p:isOpen() and starts == (cancel and 0 or 1), "Play narration from here honors the selected passage and Cancel")
+end
+pass("Play narration from here starts the selected passage once unless canceled")
+
+do -- Disconnect suppresses automatic reconnect, not a subsequent Play.
+    setup()
+    plugin:holdReadAlongBluetooth(true, "disconnect")
+    doubleTap()
+    local p = picker()
+    advance(1)
+    assert(p:isOpen() and starts == 0 and #state.restores == 0)
+    state.routes[B] = true
+    advance(2)
+    assert(not p:isOpen() and starts == 1 and plugin:getSetting("bt_device_addr") == B)
+    assert(plugin:allowReadAlongBluetooth())
+    pass("Play accepts ready headphones after Disconnect without initiating a connection")
+end
+
+do -- while searching: discovery stops first, then the dialog closes and plays once
+    setup()
+    doubleTap()
+    local p = picker()
+    p:scan()
+    advance(0.5)
+    assert(p.state == "scanning" and state.discovery == 1)
+    state.routes[A] = true
+    advance(1)
+    assert(p.state == "closed" and state.stops == 1 and not plugin._bt_scan)
+    advance(10)
+    assert(starts == 1)
+    pass("headphones ready while searching: scan stops, dialog closes, sentence starts once")
+end
+
+do -- while connecting another pair: the attempt is withdrawn as Cancel does; its late result is inert
+    setup()
+    doubleTap()
+    local p = picker()
+    local restore = choose(B)
+    assert(p.state == "connecting")
+    local cancels = state.cancels
+    state.routes[A] = true
+    advance(1)
+    assert(p.state == "closed" and state.cancels == cancels + 1 and plugin._bt_connect_attempt == nil)
+    advance(0)
+    assert(starts == 1 and plugin:getSetting("bt_device_addr") == A)
+    state.routes[B] = true
+    restore.finish(true)
+    advance(10)
+    assert(starts == 1, "the withdrawn attempt never starts a second time")
+    pass("headphones ready while connecting another pair: attempt withdrawn, sentence starts once")
+end
+
+for _, same in ipairs({false, true}) do -- the new pair itself or another pair becomes ready
+    setup()
+    local C = "BB:00:00:00:00:09"
+    state.devices[3] = { name = "New headphones", address = C, paired = false }
+    local stopped = 0
+    ui.pairInBackground = function(pl, _, done)
+        pl._bt_connect_attempt.stop_pairing = function() stopped = stopped + 1 end
+        state.pair_done = done
+        return true
+    end
+    doubleTap()
+    local p = picker()
+    choose(C)
+    assert(p.state == "pairing")
+    state.routes[same and C or A] = true
+    advance(1)
+    assert(p.state == "closed" and stopped == 1)
+    state.pair_done(true)
+    advance(10)
+    assert(starts == 1)
+    assert(plugin:getSetting("bt_device_addr") == (same and C or A))
+    pass("headphones ready while pairing a new device: pairing stops, sentence starts once")
+end
+
+do -- simultaneous pick of the ready pair: the pick's own path starts it, once
+    setup()
+    doubleTap()
+    local p = picker()
+    local restore = choose(A)
+    state.routes[A] = true
+    advance(1)
+    assert(p.state == "connecting" and starts == 0, "the attempt on that pair is left to finish")
+    restore.finish(true)
+    advance(10)
+    assert(p.state == "closed" and starts == 1)
+    -- The poll wins first: a tap right after finds the dialog closed.
+    setup()
+    doubleTap()
+    p = picker()
+    local d = dialog()
+    state.routes[B] = true
+    advance(1)
+    assert(p.state == "closed")
+    for _, row in ipairs(d.item_table) do
+        if row.device and row.device.address == A then assert(not d:onMenuSelect(row)) end
+    end
+    advance(10)
+    assert(starts == 1 and #state.restores == 0)
+    pass("a pick at the same moment as a ready route starts narration once")
+end
+
+do -- manual entry never starts narration and never polls
+    setup()
+    local polls = routePolls()
+    assert(plugin:openHeadphonePicker())
+    local p = picker()
+    local before = polls()
+    state.routes[B] = true
+    advance(10)
+    assert(p.state == "choose" and starts == 0 and polls() == before)
+    pass("dialog opened from the menu stays open when headphones connect; no route poll")
+end
+
+do -- closed book, sleep and Bluetooth off: nothing starts; the poll stops with the dialog
+    for _, case in ipairs({ "cancel", "close", "suspend", "off" }) do
+        setup()
+        local polls = routePolls()
+        doubleTap()
+        local p = picker()
+        advance(1.5)
+        assert(polls() > 0, "the poll runs while Play waits")
+        if case == "cancel" then p:cancel()
+        elseif case == "close" then plugin:onCloseDocument()
+        elseif case == "suspend" then plugin:onSuspend()
+        else plugin:holdReadAlongBluetooth(true) end
+        assert(p.state == "closed", case)
+        local after = polls()
+        state.routes[A] = true
+        advance(10)
+        assert(starts == 0 and polls() == after, case .. ": nothing starts and the poll stopped")
+    end
+    pass("Cancel, book close, sleep and Bluetooth off: nothing starts; the poll stops with the dialog")
+end
+
+do -- a running wake reconnect of the saved pair reports at once, without waiting for the poll
+    setup()
+    local wake_done = 0
+    local background = { addr = A, callbacks = { function() wake_done = wake_done + 1 end } }
+    bt._restore_request = background
+    doubleTap()
+    local p = picker()
+    assert(#background.callbacks == 2, "the dialog listens to the running reconnect")
+    state.routes[A] = true
+    bt._restore_request = nil
+    for _, callback in ipairs(background.callbacks) do callback(true) end
+    assert(p.state == "closed" and wake_done == 1)
+    advance(0)
+    assert(starts == 1)
+    advance(10)
+    assert(starts == 1)
+    -- A request with no listener finishes at once in btmanager: leave it alone.
+    setup()
+    background = { addr = A, callbacks = {} }
+    bt._restore_request = background
+    doubleTap()
+    advance(1.5)
+    assert(#background.callbacks == 0)
+    pass("a wake reconnect finishing while Play waits closes the dialog at once and starts once")
 end
 
 print(("Headphone picker: %d checks passed (host stubs only; no Bluetooth hardware)."):format(passed))

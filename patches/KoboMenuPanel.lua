@@ -73,6 +73,7 @@ do
 end
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "panel"
 -- Color tokens come from the shared theme (Settings › Theme & colors).
@@ -270,7 +271,7 @@ local semantic = {
 
 -- The settings destinations' glyphs, as the gallery's groupIcons gives them
 -- and the Home Settings tab draws them. A destination reached as a child row
--- (the book panel's More › Settings) uses the same glyph, not a keyword match.
+-- (the book panel's Settings tab) uses the same glyph, not a keyword match.
 local group_glyphs = {
     ["Library"] = "library",
     ["Screen"] = "sun",
@@ -280,7 +281,17 @@ local group_glyphs = {
     ["Audio"] = "headphones",
     ["Documents"] = "book",
     ["Language, time & units"] = "clock",
-    ["Device"] = "system",
+    ["Reading"] = "book",
+    ["Advanced"] = "setting",
+    ["File browser settings"] = "folder",
+    ["Automatic lighting"] = "sun",
+    ["Fine display settings"] = "setting",
+    ["Wi-Fi behavior"] = "wifi",
+    ["Sleep cover & wake"] = "sleep",
+    ["Chapters and bookmarks"] = "pages",
+    ["Device & USB"] = "system",
+    ["Optional features"] = "tools",
+    ["Developer tools"] = "tools",
     ["Lookup & search"] = "search",
 }
 M.group_glyphs = group_glyphs
@@ -701,12 +712,14 @@ function Row:layoutStepper(right, ink)
     return right
 end
 
--- Choice rows (radio lists) have no leading glyph, as in the gallery.
-local function rowGlyph(item, text)
+local function rowGlyph(item, text, panel)
     if item.kobo_card or item.kobo_sample then return nil end
+    local tab = panel and panel.tab_item_table and panel.tab_item_table[panel.cur_tab]
+    local settings = tab and tab.kobo_key == "settings"
     local glyph = item.kobo_icon
-    if glyph == nil and not item.radio then glyph = semanticIcon(text or getMenuText(item)) end
-    return glyph or nil
+    if glyph then return glyph end
+    if settings then return semanticIcon(text or getMenuText(item)) or "setting" end
+    if glyph == nil and not item.radio then return semanticIcon(text or getMenuText(item)) end
 end
 
 function Row:init()
@@ -724,7 +737,7 @@ function Row:init()
     -- "(long-press for help)" suffix goes; the row's help still opens on a
     -- hold, as on every panel row.
     local text = getMenuText(item):gsub("%s*%(" .. _("long-press for help"):gsub("%p", "%%%0") .. "%)%s*$", "")
-    local glyph = rowGlyph(item, text)
+    local glyph = rowGlyph(item, text, self.panel)
     if glyph then
         x = x + self:place(icon(glyph, u(21), self.enabled and "green" or "off"), 0) + gap
     elseif not self.enabled then
@@ -898,10 +911,11 @@ function Card:buildParts(detail, glyph_name)
     local cover_w = math.floor(cover_h * 0.65)
     local x = pad
     if card.cover then
-        local image = ImageWidget:new{ image = card.cover, image_disposable = false,
+        local hardcover = has_hardcover and hardcoverCover(card.cover, cover_w, cover_h)
+        local image = hardcover or ImageWidget:new{ image = card.cover, image_disposable = false,
             width = cover_w, height = cover_h, scale_factor = 0 }
         self.parts[#self.parts + 1] = { widget = image, x = x, y = self.inset_top + math.floor((box_h - cover_h) / 2),
-            framed = true, w = cover_w, h = cover_h }
+            framed = not hardcover, w = cover_w, h = cover_h }
     end
     x = x + cover_w + u(18)
     local glyph_size = u(glyph_name and 24 or 22)
@@ -1039,7 +1053,8 @@ local RailButton = InputContainer:extend{}
 function RailButton:init()
     self.dimen = rect(0, 0, self.width, self.height)
     self.ges_events = { TapSelect = { GestureRange:new{ ges = "tap", range = self.dimen } } }
-    self.glyph = icon(self.icon_name, u(self.small and 18 or 23), self.active and "rail-active" or "rail")
+    local size = u(self.small and 18 or 23)
+    self.glyph = icon(self.icon_name, size, self.active and "rail-active" or "rail")
     -- Larger text enlarges the caption but not the rail: shrink it until it fits.
     local fit, px = self.width - u(4), u(self.small and 10 or 10.5)
     local caption
@@ -1065,6 +1080,30 @@ function RailButton:init()
     end
 end
 
+local function pressPixels(n) return u(n * 568 / 420) end
+
+function RailButton:paintGlyph(bb, x, y)
+    self.glyph:paintTo(bb, x, y)
+    self.glyph_x, self.glyph_y = x, y
+    self._painted = true
+    local pressed = Press.region(self.panel, self)
+    if pressed then Press.paintRounded(bb, pressed.x, pressed.y, pressed.w, pressed.h, pressPixels(5)) end
+end
+
+function RailButton:pressTarget()
+    if not self.glyph_ink then
+        local glyph = self.glyph
+        local dimen = glyph.dimen
+        glyph.dimen = nil
+        local ok, ink = pcall(Press.inkBounds, glyph)
+        glyph.dimen = dimen
+        local size = glyph:getSize()
+        self.glyph_ink = ok and ink or { left = 0, right = size.w, top = 0, bottom = size.h }
+    end
+    return self, Geom:new(Press.iconRegion(self.glyph_ink, self.glyph_x, self.glyph_y,
+        self.dimen.y, self.dimen.h, pressPixels))
+end
+
 function RailButton:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local p = palette
@@ -1081,10 +1120,8 @@ function RailButton:paintTo(bb, x, y)
         local ink_bottom = gs.h + u(3) + self.ink.bottom
         top = y + math.floor((self.height - self.ink.top - ink_bottom) / 2 + 0.5)
     end
-    self.glyph:paintTo(bb, x + math.floor((self.width - gs.w) / 2), top)
+    self:paintGlyph(bb, x + math.floor((self.width - gs.w) / 2), top)
     self.caption:paintTo(bb, x + math.floor((self.width - cs.w) / 2), top + gs.h + u(3))
-    self._painted = true
-    if Press.isDown(self.panel, self) then Press.paint(bb, x, y, self.width, self.height) end
 end
 
 function RailButton:onTapSelect()
@@ -1107,25 +1144,13 @@ function IconButtonArea:init()
     self.glyph = icon(self.icon_name, u(self.glyph_size or 18), "ink")
 end
 
--- A pager arrow's hit area can be wider than its 44 px slot (`slot_x` and
--- `slot_w` place the slot inside it): the glyph, the chip and the press
--- refresh stay on the slot.
+-- A pager arrow can take taps outside its 44-unit slot. The press follows
+-- the glyph's ink within the slot.
 function IconButtonArea:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local sx, sw = x + (self.slot_x or 0), self.slot_w or self.width
     local gs = self.glyph:getSize()
-    self.glyph:paintTo(bb, sx + math.floor((sw - gs.w) / 2), y + math.floor((self.height - gs.h) / 2))
-    self._painted = true
-    if Press.isDown(self.panel, self) then
-        -- The gallery's 28×32 rounded button chip; the hit area stays larger.
-        local cw, ch = math.min(sw, u(28)), math.min(self.height, u(32))
-        insetTint(bb, sx + math.floor((sw - cw) / 2), y + math.floor((self.height - ch) / 2), cw, ch, u(4), 0)
-    end
-end
-
-function IconButtonArea:pressTarget()
-    if not self.slot_w then return self, self.dimen:copy() end
-    return self, rect(self.dimen.x + self.slot_x, self.dimen.y, self.slot_w, self.dimen.h)
+    self:paintGlyph(bb, sx + math.floor((sw - gs.w) / 2), y + math.floor((self.height - gs.h) / 2))
 end
 
 function IconButtonArea:free()
@@ -1206,9 +1231,13 @@ function Panel:init()
     self.layout = {}
     self.top = self.top or 0
     self.width = self.screen_size.w
+    local chrome = package.loaded.kobo_reader_chrome
+    self.paints_home_strip = self.host == "home" and chrome and chrome.hasHomeStatusBar
+        and chrome.hasHomeStatusBar(self.ui)
     -- Gallery at 568 px: an 11% rail (61 px with its rule), a 10cqw header
     -- (56.6 px) whose divider the first row meets directly.
     self.rail_w = u(61)
+    self.rail_line_w = math.max(1, u(1))
     self.head_h = u(56.6)
     -- Gallery: 8.4cqw rows (48 px), a 102 px card with 10/3 px margins, 44 px targets.
     self.row_h = math.max(u(44), ut(48))
@@ -1277,7 +1306,7 @@ function Panel:refinePressRefreshes()
             return setDirty(manager, widget, mode, region, ...)
         end
         self._last_press = self._button_press
-        local ok, result = pcall(press_handle, self, event)
+        local ok, result = xpcall(function() return press_handle(self, event) end, debug.traceback)
         UIManager.setDirty = setDirty
         self._last_press = nil
         if not ok then error(result, 0) end
@@ -1285,11 +1314,10 @@ function Panel:refinePressRefreshes()
     end
 end
 
--- The screen area the panel's window paints: the panel, plus the strip above
--- it when the window also paints the status bar there (reader).
+-- Opening or closing an attached panel also changes the status bar above it.
 function Panel:paintedRegion(dimen)
     local region = (dimen or self.dimen):copy()
-    if self.paints_strip and self.top > 0 then
+    if (self.paints_strip or self.paints_home_strip) and self.top > 0 then
         region = region:combine(rect(0, 0, self.width, self.top))
     end
     return region
@@ -1425,8 +1453,6 @@ function Panel:onMenuSelect(item, tap_on_checkmark)
     if self.item_table.kobo_key == "settings" then scope = "settings" end
     if item.id == "statistics" then
         scope = "statistics"
-    elseif item.kobo_destination == "More › Settings" then
-        scope = "settings"
     elseif scope == "settings" or item.id == "audiobook" then
         scope = "settings_section"
     end
@@ -1504,6 +1530,8 @@ function Panel:updateItems(target_page, target_item_id)
     Press.cancel(self)
     self:freeWidgets()
     colors()
+    local rail_changed = self.rail_fill and (self.rail_fill ~= palette.rail or self.rail_rule ~= palette.rail_line)
+    self.rail_fill, self.rail_rule = palette.rail, palette.rail_line
     -- As stock: each row knows its place in item_table (native callbacks
     -- remove a row with table.remove(menu.item_table, item.idx)).
     for i, item in ipairs(self.item_table) do item.idx = i end
@@ -1623,7 +1651,7 @@ function Panel:updateItems(target_page, target_item_id)
     local list = pages[self.page]
     local indent = false
     for _, item in ipairs(list) do
-        if not samples[item] and rowGlyph(item) then indent = true break end
+        if not samples[item] and rowGlyph(item, nil, self) then indent = true break end
     end
     for i, item in ipairs(list) do
         local row = samples[item]
@@ -1703,9 +1731,14 @@ function Panel:updateItems(target_page, target_item_id)
     local fresh = self.is_fresh
     self.is_fresh = false
     local region = old:combine(self.dimen)
-    if fresh then region = self:paintedRegion(region) end
+    local refresh_strip = fresh or rail_changed and (self.paints_strip or self.paints_home_strip)
+    if refresh_strip then
+        region = self:paintedRegion(region)
+        -- Home owns its status bar, so repaint that window in the same frame.
+        if self.paints_home_strip then UIManager:setDirty(self.ui) end
+    end
     -- A stepper tap that changed only its own row refreshes that row.
-    if row_only and not fresh and same_layout and old.h == panel_h and before and #before == #signatures then
+    if row_only and not refresh_strip and same_layout and old.h == panel_h and before and #before == #signatures then
         local changed
         for i = 1, #signatures do
             if before[i] ~= signatures[i] and i ~= row_only then changed = true break end
@@ -1741,7 +1774,7 @@ function Panel:paintTo(bb, x, y)
     self.dimen.x = x
     fill(bb, x, top, self.width, h, p.paper)
     fill(bb, x, top, self.rail_w, h, p.rail)
-    fill(bb, x + self.rail_w - math.max(1, u(1)), top, math.max(1, u(1)), h, p.rail_line)
+    fill(bb, x + self.rail_w - self.rail_line_w, top, self.rail_line_w, h, p.rail_line)
     for _, part in ipairs(parts.rail) do part.widget:paintTo(bb, x, top + part.y) end
     for _, part in ipairs(parts.head) do part.widget:paintTo(bb, x + part.x, top + part.y) end
     local line = math.max(1, u(1.5))
@@ -1800,20 +1833,45 @@ function Panel:onCloseWidget()
     end
 end
 
--- Menu search (More › Help) lists and walks the native menu tree, not
--- the panel's regrouped rows: hand it to the host's stock menu, which opens
--- itself on the chosen result.
-function Panel:onShowMenuSearch()
-    local ui = self.ui
-    local menu = ui and ui.menu
-    self:closeMenu()
-    if menu and menu.onMenuSearch then
-        UIManager:nextTick(function()
-            if ui.tearing_down then return end
-            local ok, err = pcall(menu.onMenuSearch, menu)
-            if not ok then require("logger").warn("Kobo menu panel: menu search failed:", err) end
-        end)
+-- Search the panel’s current menu so results open the same Settings pages.
+-- Keep the native search dialog and result list.
+function Panel:search(query)
+    local lowercase = require("ffi/utf8proc").lowercase
+    local results, searched_rows = {}, {}
+    self.searched_rows = searched_rows
+    local function walk(rows, path, breadcrumb, depth)
+        if rows.ignored_by_menu_search or depth >= 10 then return end
+        for i, item in ipairs(rows) do
+            if type(item) == "table" and not item.ignored_by_menu_search then
+                local ok, text = pcall(getMenuText, item)
+                if ok and type(text) == "string" and text ~= "" then
+                    local target = path .. "." .. i
+                    local trail = breadcrumb .. "\n→ " .. text
+                    searched_rows[target] = { id = item.id, text = text }
+                    local old_bluetooth_name = item.id == "audiobook_bluetooth"
+                        and (query == "headphones" or query == "headphone")
+                    if old_bluetooth_name or lowercase(text):find(query, 1, true) then
+                        results[#results + 1] = {text, nil, target, trail}
+                    end
+                    local children = item.sub_item_table
+                    if item.sub_item_table_func then
+                        local built, value = pcall(item.sub_item_table_func)
+                        children = built and value or nil
+                    end
+                    if type(children) == "table" then walk(children, target, trail, depth + 1) end
+                end
+            end
+        end
     end
+    for i, tab in ipairs(self.tab_item_table) do
+        walk(tab, tostring(i), tab.kobo_caption or "", 0)
+    end
+    return results
+end
+
+function Panel:onShowMenuSearch()
+    if self.closed then return true end
+    TouchMenu.onShowMenuSearch(self)
     return true
 end
 
@@ -1828,17 +1886,32 @@ function Panel:openMenu(path, _, before_show)
     local tab = table.remove(parts, 1)
     if not (tab and self.tab_item_table[tab]) then return end
     self:switchMenuTab(tab)
+    local prefix = tostring(tab)
     while #parts > 0 do
-        local item = self.item_table[table.remove(parts, 1)]
+        local index = table.remove(parts, 1)
+        local item = self.item_table[index]
         if type(item) ~= "table" then return end
+        prefix = prefix .. "." .. index
+        local expected = self.searched_rows and self.searched_rows[prefix]
+        if expected and (expected.id ~= item.id or expected.text ~= getMenuText(item)) then return end
         if #parts == 0 then
             item.menu_item_id = item.menu_item_id or tostring(item)
             self:updateItems(nil, item.menu_item_id)
             return true
         end
-        if item.enabled == false or (item.enabled_func and item.enabled_func() == false) then return end
+        if item.enabled == false or (item.enabled_func and item.enabled_func() == false)
+                or item.tap_input or item.tap_input_func then return end
+        local children = item.sub_item_table_func and item.sub_item_table_func() or item.sub_item_table
+        if type(children) ~= "table" or #children == 0 then return end
+        item.menu_item_id = item.menu_item_id or tostring(item)
+        -- The projected path only enters a menu. A changed submenu cannot
+        -- fall through to a row action while opening search results.
+        local link = setmetatable({
+            sub_item_table = children,
+            sub_item_table_func = false,
+        }, { __index = item })
         local depth = #self.item_table_stack
-        self:onMenuSelect(item)
+        self:onMenuSelect(link)
         if #self.item_table_stack == depth or self.closed then return end
     end
 end
@@ -1897,10 +1970,30 @@ function M.build(host, ui, tab_item_table, extras)
     local orphan = require("ui/menusorter").orphaned_prefix
 
     -- A native container keeps the children that are not placed elsewhere.
+    local labels = {
+        status_bar = _("Reading footer & indicators"),
+        filebrowser_settings = _("File browser preferences"),
+        advanced_settings = _("Edit KOReader defaults"),
+        screen_rotation = _("Rotation"),
+        audiobook_bluetooth = _("Bluetooth settings"),
+    }
     local function nativeRow(id, label, glyph)
         local item = by_id[id]
         if item then
             used[id] = true
+            if id == "search_menu" then
+                item = setmetatable({
+                    keep_menu_open = true,
+                    callback = function(menu) return menu:onShowMenuSearch() end,
+                }, { __index = item })
+            elseif id == "library_grid_layout" and item.kobo_panel_sub_item_table_func then
+                local build = item.kobo_panel_sub_item_table_func
+                item = setmetatable({
+                    sub_item_table_func = function() return build(M) end,
+                    sub_item_table = false,
+                }, { __index = item })
+            end
+            label = label or labels[id]
             if id == "network_wifi" and Device:isKobo() then
                 local chrome = package.loaded.kobo_reader_chrome
                 local popups = chrome and chrome.StatusPopups
@@ -1940,10 +2033,27 @@ function M.build(host, ui, tab_item_table, extras)
                     if type(k) ~= "number" then kept[k] = v end
                 end
                 for _, child in ipairs(item.sub_item_table) do
-                    if not (child.id and placed[child.id] and child.id ~= id) then kept[#kept + 1] = child end
+                    if not (child.id and placed[child.id] ~= nil and child.id ~= id) then
+                        kept[#kept + 1] = child
+                    end
                 end
                 if #kept == 0 then return end
-                if #kept ~= #item.sub_item_table then
+                local changed = #kept ~= #item.sub_item_table
+                -- Only the panel copy gets the optional Sleep screen control.
+                local crop = id == "screensaver" and package.loaded.fern_sleep_crop
+                if crop and M.sleepCropRows then
+                    for i, child in ipairs(kept) do
+                        if child.text == _("Wallpaper") then
+                            local book = host == "reader" and ui.document and ui.doc_settings
+                            for offset, row in ipairs(M.sleepCropRows(crop, book)) do
+                                table.insert(kept, i + offset, row)
+                            end
+                            changed = true
+                            break
+                        end
+                    end
+                end
+                if changed then
                     local proxy = setmetatable({ sub_item_table = kept }, { __index = item })
                     item = proxy
                 end
@@ -1956,6 +2066,32 @@ function M.build(host, ui, tab_item_table, extras)
             -- A proxy is new on each rebuild: give it an id that is not.
             if item ~= by_id[id] then rawset(item, "menu_item_id", "kobo_native:" .. tostring(id)) end
             return item
+        end
+        if id == "bluetooth_settings_shortcut" then
+            local bluetooth = by_id.audiobook_bluetooth
+            if bluetooth then
+                return {
+                    text = label or _("Bluetooth settings"),
+                    kobo_icon = glyph or "bt",
+                    menu_item_id = "kobo_native:bluetooth_settings_shortcut",
+                    ignored_by_menu_search = true,
+                    sub_item_table = bluetooth.sub_item_table,
+                    sub_item_table_func = bluetooth.sub_item_table_func,
+                }
+            end
+        end
+        if id == "choose_network" then
+            local chrome = package.loaded.kobo_reader_chrome
+            local popups = chrome and chrome.StatusPopups
+            if popups and popups.chooseNetworkFromPanel then
+                return {
+                    text = _("Choose network…"),
+                    kobo_icon = "wifi",
+                    menu_item_id = "kobo_native:choose_network",
+                    keep_menu_open = true,
+                    callback = popups.chooseNetworkFromPanel,
+                }
+            end
         end
         -- A ReaderConfig option of the open document.
         if kind and panel_ref then
@@ -1976,11 +2112,11 @@ function M.build(host, ui, tab_item_table, extras)
             end
         end
         local prefix = name .. " › "
-        for _, child in ipairs(plan.order) do
+        for i, child in ipairs(plan.order) do
             if child:sub(1, #prefix) == prefix and not child:sub(#prefix + 1):find(" › ", 1, true)
                 and #groupItems(child) > 0 then
                 local leaf = child:sub(#prefix + 1)
-                local row = M.groupRow(leaf, group_glyphs[leaf], function() return groupItems(child) end)
+                local row = M.groupRow(_(leaf), group_glyphs[leaf], function() return groupItems(child) end)
                 row.kobo_destination = child
                 rows[#rows + 1] = row
             end
@@ -1994,7 +2130,7 @@ function M.build(host, ui, tab_item_table, extras)
         -- A destination with one row opens or runs that row directly.
         if #rows == 1 then
             return setmetatable({ text = label, text_func = false, kobo_icon = glyph,
-                menu_item_id = "kobo_group:" .. name }, { __index = rows[1] })
+                menu_item_id = "kobo_group:" .. name, kobo_destination = name }, { __index = rows[1] })
         end
         local row = M.groupRow(label, glyph, function() return groupItems(name) end)
         row.kobo_destination = name

@@ -6,5 +6,7 @@ soft/, rail/ and rail-active/ hold only the panel glyphs drawn in those gallery 
 fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.
 ink/menu.svg is Lucide "menu" (three lines), drawn by hand at the x.svg stroke for the
 stock title bars' left menu button (fern.menu); not generated.
+gear is Lucide "settings", added for the Settings rail tab (maintainer, 2026-12-13); it is
+not in panel.html.
 fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the pressed
 header pill and the About Fern logo; drawn by hand, not generated.

@@ -124,11 +124,14 @@ mods.kobo_home_sheets = {
     end },
 }
 
-local settings = {}
-G_reader_settings = { readSetting = function(_, key, default)
-    if settings[key] == nil then settings[key] = default end
-    return settings[key]
-end } -- luacheck: ignore
+local settings = { library_hardcover = false }
+G_reader_settings = {
+    readSetting = function(_, key, default)
+        if settings[key] == nil then settings[key] = default end
+        return settings[key]
+    end,
+    nilOrTrue = function(_, key) return settings[key] ~= false end,
+} -- luacheck: ignore
 dofile(patches .. "/2-fern-library-folder.lua")
 local Folder = assert(mods.fern_library_folder, "module published")
 
@@ -156,9 +159,21 @@ dirty = {}
 panel:onShow()
 local view = panel.view
 local bb = setmetatable({}, { __index = function() return function() end end })
+local cover_blit, corner_fills
+function bb:blitFrom(_, x, y, _, _, w, h)
+    cover_blit = { x = x, y = y, w = w, h = h }
+end
+local function countCornerFill()
+    corner_fills = (corner_fills or 0) + 1
+end
+bb.paintRect, bb.paintRectRGB32 = countCornerFill, countCornerFill
 painted_text = {}
 view:paintTo(bb, 132, 200)
 check(view.has_cover, "the page shows a cover")
+local cover_bounds = view.items[1]._fern_bounds
+check(cover_blit and cover_blit.x == cover_bounds.x and cover_blit.y == cover_bounds.y
+    and cover_blit.w == cover_bounds.w and cover_blit.h == cover_bounds.h and not corner_fills,
+    "the Home folder view draws the full cover without corner cutouts")
 check(#dirty == 1 and dirty[1].widget == panel and type(dirty[1].kind) == "function",
     "open queues one update without a synchronous drain")
 local kind, region, dither = dirty[1].kind()
@@ -231,22 +246,53 @@ panel.visible = true
 
 local screen = mods.device.screen
 screen.getWidth, screen.getHeight = screen.getHeight, screen.getWidth
-settings.library_grid_radius = 4
-check(Folder.homeGrid(chooser).radius == 4, "landscape inherits the portrait radius")
 settings.library_grid_radius = 11
-local inherited = Folder.homeGrid(chooser).radius == 11 and settings.library_grid_radius_landscape == nil
+settings.library_grid_radius_landscape = 6
+check(Folder.homeGrid(chooser).radius == 0, "legacy radius values leave book faces square")
 
 local hidden = infos["/Books/Sea/Tides.epub"]
 hidden.ignore_cover = "Y"
 view.cache = {}
+local book_radius, folder_radius
+function bb:paintBorder(x, y, _, _, _, _, radius)
+    local tile = view:screenTile(1)
+    if x == tile.x and y == tile.y then book_radius = radius end
+    tile = view:screenTile(3)
+    if x == tile.x and y == tile.y then folder_radius = radius end
+end
 view:paintTo(bb, 132, 200)
 local cached = view.cache["/Books/Sea/Tides.epub"]
 local placeholder = cached and cached.none
-check(inherited and placeholder,
-    ("opening a folder keeps portrait inheritance (%s) and uses a placeholder for an ignored cover (%s)")
-        :format(tostring(inherited), tostring(placeholder)))
-settings.library_grid_radius_landscape = 6
-check(Folder.homeGrid(chooser).radius == 6, "an explicit landscape override still applies")
+check(placeholder, "an ignored cover uses a placeholder")
+check(book_radius == 0 and folder_radius == view.radius and folder_radius > 0,
+    "an ignored cover uses a square placeholder and the folder keeps its rounded corners")
+bb.paintBorder = nil
+hidden.ignore_cover = nil
+panel:closed()
+settings.library_hardcover = true
+check(Folder.open(chooser, { path = "/Books/Sea" }), "the folder opens with Hardcover enabled")
+panel = chooser.ui._fern_folder
+view = panel.view
+local face, board = {}, {}
+function bb:blitFrom(_, x, y, _, _, w, h)
+    face[#face + 1] = Geom:new{ x = x, y = y, w = w, h = h }
+end
+function bb:paintRectRGB32(x, y, w, h)
+    board[#board + 1] = Geom:new{ x = x, y = y, w = w, h = h }
+end
+view:paintTo(bb, 132, 200)
+local tile = view:screenTile(1)
+check(#board > 0 and tile:contains(face[1]), "the first book draws its face and binding")
+local owns_board = false
+for _, part in ipairs(board) do
+    if tile:contains(part) then
+        owns_board = true
+        check(part.y < face[1].y or part.x >= face[1].x + face[1].w,
+            "the binding occupies the reserved space above and beside the face")
+    end
+end
+check(owns_board and face[1].y + face[1].h == tile.y + tile.h,
+    "the complete binding fits the tile with the cover resting at the bottom")
 
 -- The native selection action uses the chooser's current list. When a floating
 -- folder is up, its complete list is the one the user is acting on.

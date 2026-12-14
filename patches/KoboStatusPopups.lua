@@ -187,39 +187,131 @@ local function failedWifi()
     update("wifi")
 end
 
--- Keep the native scan message through stock's synchronous rescan and
--- saved-network wait. Those calls block input, so cancellation stays with
--- the existing pending row and picker once the backend returns.
-local function withWifiFeedback(fn, on_picker, fault_in_row)
-    local show, close = UIManager.show, UIManager.close
-    local turning = _("Turning on Wi-Fi…")
-    local scanning = _("Scanning for networks…")
-    local scan_notice
-    function UIManager:close(widget, ...)
-        if scan_notice and widget == scan_notice then return end
-        return close(self, widget, ...)
+local function returnToWifi(popup, picker)
+    local close = picker.onCloseWidget
+    local quiet = Network.quietWifi
+    local generation = quiet and quiet.generation
+    function picker:onCloseWidget(...)
+        close(self, ...)
+        local context = popup.context
+        UIManager:nextTick(function()
+            if current or Device.screen_saver_mode then return end
+            if quiet and (quiet.suspended or quiet.generation ~= generation) then return end
+            if context.ui and not UIManager:isWidgetShown(context.ui) then return end
+            Popups.openWifi(context)
+        end)
     end
-    function UIManager:show(widget, ...)
-        if widget.text == turning or widget.tag == "NetworkMgr"
-                or (fault_in_row and widget.text == wifi_radio_fault_text) then
-            return
+end
+
+local function showNetworks(popup, networks, ready)
+    local changed = popup and popup.context.onChanged
+    local function onChanged()
+        if changed then changed("wifi") end
+        update("wifi")
+    end
+    if popup then popup:close() end
+    -- Install callbacks after construction. The native list otherwise
+    -- repeats DHCP and dismisses itself when already connected.
+    local picker = require("ui/widget/networksetting"):new{ network_list = networks }
+    local quiet = Network.quietWifi
+    local waiting = quiet and quiet.manual_callbacks
+    local generation = quiet and quiet.generation
+    local closed
+    picker.connect_callback = function()
+        if closed or (quiet and quiet.generation ~= generation) then return end
+        if Network.pending_connectivity_check then Network:unscheduleConnectivityCheck() end
+        -- The list has requested a fresh lease for the selected network.
+        if waiting and quiet.manual_callbacks == waiting then waiting.expected_ssid = nil end
+        Network:scheduleConnectivityCheck(function()
+            if quiet and quiet.generation ~= generation then return end
+            onChanged()
+            if ready then ready() end
+        end)
+    end
+    picker.disconnect_callback = function()
+        if closed or (quiet and quiet.generation ~= generation) then return end
+        if Network.pending_connectivity_check then Network:unscheduleConnectivityCheck() end
+        Network.lease_ssid = nil
+        onChanged()
+    end
+    local close = picker.onCloseWidget
+    function picker:onCloseWidget(...)
+        closed = true
+        close(self, ...)
+        if waiting and quiet.manual_callbacks == waiting and not Network.pending_connectivity_check then
+            quiet.manual_callbacks = nil
         end
-        if scan_notice then close(self, scan_notice) end
-        scan_notice = widget.text == scanning and widget or nil
-        if on_picker and widget.network_list and widget.popup then on_picker(widget) end
-        return show(self, widget, ...)
+        if not popup then update("wifi") end
     end
-    local ok, result = pcall(fn)
-    UIManager.show, UIManager.close = show, close
-    if scan_notice then close(UIManager, scan_notice) end
-    if not ok then error(result, 0) end
-    return result
+    if popup then
+        returnToWifi(popup, picker)
+    end
+    UIManager:show(picker)
+    UIManager:setDirty(picker, function() return "ui", picker.popup.dimen end)
+end
+
+local function foregroundScan()
+    local quiet = Network.quietWifi
+    if quiet and quiet.start and quiet.cancel and quiet.enable_radio and Network.wpa_supplicant then
+        local ok, scan = pcall(dofile, directory .. "FernWifiScan.lua")
+        if ok and type(scan) == "function" then return scan end
+    end
+end
+
+local function scanWifi(scan, popup, interactive, native)
+    wifi_failure = nil
+    local panel = native and native.panel or not native and not popup and wifi_panel
+    local function stillHere()
+        if Device.screen_saver_mode then return false end
+        if panel then return panel.menu.visible and panel.menu.item_table == panel.page end
+        if not popup then return true end
+        local owner = popup.context.ui
+        return current == popup and (not owner or UIManager:isWidgetShown(owner))
+    end
+    local function ready()
+        if native and native.callback then
+            local callback = native.callback
+            native.callback = nil
+            callback()
+        end
+    end
+    scan(popup ~= nil or native and native.choose, interactive, function(reason, result)
+        if reason == "failed" then
+            if popup and not Network.quietWifi:radioFault() then
+                wifi_failure = { text = _("Couldn’t scan for networks.") }
+                update("wifi")
+            else
+                failedWifi()
+            end
+            if native and (not native.panel or stillHere()) then message(wifi_failure.text) end
+        elseif result and result.list then
+            showNetworks(popup, result.list, ready)
+        else
+            update("wifi")
+            if reason == "connected" then ready() end
+        end
+    end, { current = stillHere, cancel = native and native.cancel, keep_choice = native and native.keep_choice })
+    update("wifi")
+end
+
+-- Also serve KOReader's hold, gesture, prompt and explicit connection
+-- wait. Its manager falls back to the stock path without this module.
+function Network:fernScan(callback, interactive, choose, cancel, keep_choice)
+    local scan = foregroundScan()
+    if not scan then return false end
+    self.wifi_toggle_long_press = nil
+    scanWifi(scan, nil, interactive, {
+        callback = callback, choose = choose, cancel = cancel, keep_choice = keep_choice,
+    })
+    return true
 end
 
 local function wifiConnect(interactive)
     if Network.pending_connection or wifi_attempt then return end
+    local scan = foregroundScan()
+    if scan then return scanWifi(scan, nil, interactive == true) end
+    -- Other backends retain KOReader's own connection path.
     wifi_failure = nil
-    -- An explicit On: the launcher may bring Wi-Fi up again (nickelmenu/wifi.py --keep-off).
     if Network.setWifiTurnedOffByUser then Network:setWifiTurnedOffByUser(false) end
     wifi_attempt = function()
         wifi_attempt = nil
@@ -231,94 +323,48 @@ local function wifiConnect(interactive)
     end
     local attempt = wifi_attempt
     update("wifi")
-    local ok = withWifiFeedback(function()
-        return Network:enableWifi(function()
-            if wifi_attempt ~= attempt then return end
-            clearWifiAttempt()
-            update("wifi")
-        end, interactive == true)
-    end, function(picker)
-        -- The native picker now owns the attempt until it closes or connects.
+    local ok = Network:enableWifi(function()
+        if wifi_attempt ~= attempt then return end
         clearWifiAttempt()
-        local close = picker.onCloseWidget
-        function picker:onCloseWidget(...)
-            close(self, ...)
-            update("wifi")
-        end
+        update("wifi")
     end, interactive == true)
     if ok == false and wifi_attempt == attempt then
         clearWifiAttempt()
         failedWifi()
     elseif wifi_attempt == attempt then
-        -- Start the fallback after synchronous bring-up, scan and DHCP return.
         UIManager:scheduleIn(47, attempt)
     end
 end
 
-local function wifiOff()
+local function stopWifi(explicit_off)
     clearWifiAttempt()
     wifi_failure = nil
     Network:disableWifi(function()
         if Network:isWifiOn() then wifi_failure = { text = _("Couldn’t turn Wi-Fi off.") } end
         update("wifi")
-    end, true)
+    end, explicit_off)
     update("wifi")
 end
 
-local function returnToWifi(popup, picker)
-    local close = picker.onCloseWidget
-    function picker:onCloseWidget(...)
-        close(self, ...)
-        local context = popup.context
-        UIManager:nextTick(function()
-            if current or Device.screen_saver_mode then return end
-            if context.ui and not UIManager:isWidgetShown(context.ui) then return end
-            Popups.openWifi(context)
-        end)
-    end
+local function wifiOff() stopWifi(true) end
+local function cancelConnection()
+    -- A connection may have finished while the tap was waiting.
+    if wifi_attempt or Network.pending_connection then stopWifi(false) end
 end
 
 local function chooseNetwork(popup)
-    if Network.quietWifi and (Network.quietWifi.connection or Network.quietWifi.cleanup) then
-        Network:disableWifi()
-    elseif Network.pending_connection or wifi_attempt then
-        return
-    end
-    if not Network:isWifiOn() then
-        wifi_failure = nil
-        local changed = popup.context.onChanged
-        withWifiFeedback(function()
-            Network:toggleWifiOn(changed and function() changed("wifi") end, true, true)
-        end, function(picker)
-            returnToWifi(popup, picker)
-            popup:close()
-        end)
-        update("wifi")
-        return
-    end
-    local networks, err = Network:getNetworkList()
-    if not networks then
-        wifi_failure = { text = err or _("Couldn’t scan for networks.") }
-        update("wifi")
-        return
-    end
-    table.sort(networks, function(a, b) return (a.signal_quality or 0) > (b.signal_quality or 0) end)
-    local changed = popup.context.onChanged
-    local function onChanged()
-        if changed then changed("wifi") end
-    end
+    local scan = foregroundScan()
+    if scan then return scanWifi(scan, popup, true) end
+    if Network.pending_connection or wifi_attempt then return end
     wifi_failure = nil
-    -- The stock network list is as wide as this popup but often shorter: a
-    -- plain close, so the part it leaves uncovered is cleared.
-    popup:close()
-    local picker = require("ui/widget/networksetting"):new{
-        network_list = networks, connect_callback = onChanged, disconnect_callback = onChanged,
-    }
-    returnToWifi(popup, picker)
-    UIManager:show(picker)
-    UIManager:setDirty(picker, function()
-        return "ui", picker.popup.dimen
-    end)
+    if not Network:isWifiOn() then
+        Network:toggleWifiOn(function() update("wifi") end, true, true)
+    else
+        local networks, err = Network:getNetworkList()
+        if networks then return showNetworks(popup, networks) end
+        wifi_failure = { text = err or _("Couldn’t scan for networks.") }
+    end
+    update("wifi")
 end
 
 local function wifiDisconnect()
@@ -341,14 +387,44 @@ end
 function Popups.toggleWifiFromPanel(menu)
     wifi_panel = { menu = menu, page = menu.item_table }
     if wifi_attempt or Network.pending_connection then
-        wifiOff()
+        cancelConnection()
     elseif not Network:isWifiOn() then
         wifiConnect(true)
     elseif Network:isConnected() then
         wifiOff()
     else
-        Network:promptWifi(function() update("wifi") end, false, true)
+        -- Keep the native choice dialog. Only its Connect action needs
+        -- the cancellable scan, and Off still runs on the real manager.
+        local prompt = Network
+        if foregroundScan() then
+            prompt = setmetatable({
+                toggleWifiOn = function() wifiConnect(true) end,
+                toggleWifiOff = function(_, ...) Network:toggleWifiOff(...) end,
+            }, { __index = Network })
+        end
+        prompt:promptWifi(function() update("wifi") end, false, true)
     end
+end
+
+function Popups.chooseNetworkFromPanel(menu)
+    local scan = foregroundScan()
+    if not scan then return chooseNetwork(nil) end
+    wifi_panel = { menu = menu, page = menu.item_table }
+    return scanWifi(scan, nil, true, { choose = true, panel = wifi_panel })
+end
+
+-- The supplicant can still be busy after Cancel. Keep the popup's last
+-- name and use the local interface address until the worker is gone.
+local function statusNetwork(popup)
+    local quiet = Network.quietWifi
+    if quiet and (quiet.cleanup or quiet.fern_scan) then
+        if popup and popup.last_network then return popup.last_network end
+        if Network:isConnected() then return { ssid = Network.lease_ssid } end
+        return
+    end
+    local network = Network:getCurrentNetwork()
+    if popup then popup.last_network = network end
+    return network
 end
 
 function Popups.wifiRowValue()
@@ -357,8 +433,8 @@ function Popups.wifiRowValue()
     end
     if wifi_failure then return wifi_failure.text end
     if Network:isWifiOn() and Network:isConnected() then
-        local network = Network:getCurrentNetwork()
-        return network and T(_("Connected · %1"), util.fixUtf8(network.ssid or "", "�")) or _("Connected")
+        local network = statusNetwork()
+        return network and network.ssid and T(_("Connected · %1"), util.fixUtf8(network.ssid, "�")) or _("Connected")
     end
     return Network:isWifiOn() and _("Not connected") or _("Off")
 end
@@ -366,12 +442,12 @@ end
 local function wifiBody(popup)
     local powered = Network:isWifiOn()
     local pending = Network.pending_connection or wifi_attempt
-    local association = powered and Network:getCurrentNetwork()
+    local association = powered and not pending and statusNetwork(popup)
     local ready = association and Network:isConnected()
     popup:row(_("Wi-Fi"), nil, { switch(powered, (powered or pending) and wifiOff or wifiConnect) })
     if pending then
         popup:row((association and association.ssid) or _("Wi-Fi connection"), _("Connecting…"),
-            { control(_("Cancel"), wifiOff, 76) })
+            { control(_("Cancel"), cancelConnection, 76) })
     elseif powered then
         local subtitle = ready and _("Connected to local network")
             or association and _("No network address") or _("Not connected")
@@ -505,7 +581,7 @@ local function quickConnect(popup, dev, disconnect)
         end
         if ok == false then
             active.bt_device_error = { address = dev.address, name = deviceName(active, dev),
-                reason = reason or _("Couldn’t connect to the headphones.") }
+                reason = reason or _("Couldn’t connect to the device.") }
         end
         update("bluetooth")
     end
@@ -538,7 +614,7 @@ local function confirmForget(popup, dev)
             notifyBluetooth(popup, _("Couldn’t forget this device."))
         end
         popup.bt_confirm = nil
-        popup.focus_id = removed and _("Pair new headphones…") or dev.address .. "-actions"
+        popup.focus_id = removed and _("Pair new device…") or dev.address .. "-actions"
         update("bluetooth")
     end
     update("bluetooth")
@@ -646,45 +722,71 @@ local function renameDevice(popup, dev)
     end
 end
 
-local function btPower(popup, bt, powered)
-    local plugin = popup.plugin
-    if popup.bt_powering then return end
+-- A Home tap and a reopened popup must see the same request, even before
+-- the power worker starts. Sleep and manual actions can drop its callback.
+local power_requests = setmetatable({}, { __mode = "k" })
+local function powerRequest(plugin)
+    local request = power_requests[plugin]
+    if request and (plugin._bt_closed or plugin._bt_suspended
+            or request.action ~= plugin:currentReadAlongBluetoothAction()) then
+        power_requests[plugin] = nil
+        return
+    end
+    return request
+end
+
+local function btPower(plugin, powered, popup, home)
+    local previous = powerRequest(plugin)
+    if previous and previous.pending then return end
+    local bt = plugin.bt_manager
     if powered then
         if plugin.holdReadAlongBluetooth then plugin:holdReadAlongBluetooth(true) end
         if not bt:powerOff() then notifyBluetooth(popup, _("Couldn’t turn Bluetooth off.")) end
     else
         -- Reuse the shared async power worker where available. Follow the
         -- plugin's saved-device preference after explicitly lifting manual Off.
-        local action = plugin:currentReadAlongBluetoothAction()
+        local request = { action = plugin:currentReadAlongBluetoothAction(), pending = true }
+        power_requests[plugin] = request
         local function allowed()
-            return not plugin._bt_closed and not plugin._bt_suspended
-                and plugin:currentReadAlongBluetoothAction() == action
+            return request.pending and powerRequest(plugin) == request
         end
         local restore = bt._restore_request
-        popup.bt_powering = true
+        if popup then popup.bt_error = nil end
         local function finish(ok)
-            if ok and allowed() then
+            if not allowed() then return end
+            request.pending = false
+            power_requests[plugin] = nil
+            if ok then
+                restore = restore or bt._restore_request
                 if not plugin:allowReadAlongBluetooth() then plugin:holdReadAlongBluetooth(false) end
                 if not restore and bt:autoReadAlongBluetoothEnabled(plugin) then bt:restoreSavedDevice(plugin) end
             end
+            local failure = not ok and _("Couldn’t turn Bluetooth on. Check Bluetooth on Kobo Home.")
             local active = current
             if active and active.kind == "bluetooth" and active.plugin == plugin then
-                active.bt_powering = nil
-                if not ok and allowed() then active.bt_error = _("Couldn’t turn Bluetooth on. Check Bluetooth on Kobo Home.") end
+                if failure then active.bt_error = failure end
                 active:watchBluetooth()
                 update("bluetooth")
-            elseif not ok and allowed() then
-                message(_("Couldn’t turn Bluetooth on. Check Bluetooth on Kobo Home."))
+            elseif home then
+                -- Keep the next tap available for the popup, even on failure.
+                if failure and not request.seen then
+                    request.failure = failure
+                    power_requests[plugin] = request
+                end
+                if home.onChanged then home.onChanged("bluetooth") end
+            elseif failure then
+                message(failure)
             end
         end
         UIManager:nextTick(function()
-            if not allowed() then finish(false); return end
+            if not allowed() then return end
             if bt:supportsAutoReadAlongBluetooth() and bt.powerOnReadAlong then
                 bt:powerOnReadAlong(allowed, finish)
             else
                 finish(bt:powerOn())
             end
         end)
+        if home and home.onChanged then home.onChanged("bluetooth") end
     end
     update("bluetooth")
 end
@@ -719,7 +821,7 @@ local function scanBluetooth(popup, plugin, bt, ui)
         if ok then
             showDiscovered(bt, active)
         elseif ok == false then
-            notifyBluetooth(active, err or _("Couldn’t scan for headphones. Try again."))
+            notifyBluetooth(active, err or _("Couldn’t scan for devices. Try again."))
         else
             update("bluetooth")
         end
@@ -777,8 +879,9 @@ local function bluetoothBody(popup)
             })
         return
     end
-    popup:row(_("Bluetooth"), popup.bt_powering and _("Turning on…") or nil,
-        { switch(state.powered, function() btPower(popup, bt, state.powered) end) })
+    local request = powerRequest(plugin)
+    popup:row(_("Bluetooth"), request and request.pending and _("Turning on…") or nil,
+        { switch(state.powered, function() btPower(plugin, state.powered, popup) end) })
     local failure = popup.bt_device_error
     if state.powered then
         for i, dev in ipairs(state.devices) do
@@ -831,15 +934,15 @@ local function bluetoothBody(popup)
                 update("bluetooth")
             end, 78, false, pairing.address .. "-primary") })
         elseif #state.devices == 0 and not failure then
-            popup:row(_("No paired headphones"))
+            popup:row(_("No paired devices"))
         end
         if popup.bt_scanning then
-            popup:row(_("Pair new headphones"), _("Scanning…"), { control(_("Cancel"), function()
+            popup:row(_("Pair new device"), _("Scanning…"), { control(_("Cancel"), function()
                 local scan = popup.bt_scanning
                 if scan and scan.cancel and plugin._bt_scan == scan.cancel then scan.cancel() end
                 popup.bt_scanning = nil
                 update("bluetooth")
-            end, 76) })
+            end, 94, false, "cancel-headphone-scan") })
         elseif popup.bt_discovered then
             if #popup.bt_discovered == 0 then popup:row(_("No new audio devices found")) end
             -- Not `_`: that would hide gettext for the Pair label below.
@@ -852,7 +955,7 @@ local function bluetoothBody(popup)
             end
         end
         if not popup.bt_scanning then
-            popup:action(_("Pair new headphones…"), "headphones", function()
+            popup:action(_("Pair new device…"), "headphones", function()
                 scanBluetooth(popup, plugin, bt, ui)
             end)
         end
@@ -907,11 +1010,32 @@ function Popups.openBluetooth(context)
     local attempt = plugin and plugin._bt_connect_attempt
     local operation = type(attempt) == "table" and attempt.quick_operation or nil
     local disconnect = plugin and plugin._bt_disconnect_attempt
+    local failure
+    if context.homeBluetooth and plugin then
+        local request = powerRequest(plugin)
+        local bt = plugin.bt_manager
+        if request then
+            request.seen = true
+            failure = request.failure
+            if failure then power_requests[plugin] = nil end
+        elseif bt and type(plugin.bluetoothTurnedOffByUser) == "function" and plugin:bluetoothTurnedOffByUser() == true
+                and not (plugin._bt_closed or plugin._bt_suspended or plugin._bt_restore_pending
+                    or plugin._bt_wake_request or plugin._wake_route or plugin._bt_scan
+                    or plugin._bt_pending_scan_power or disconnect or attempt or bt._readalong_power or bt._restore_request)
+                and Popups.status(context.ui).bluetooth == "off" and getBtUI(plugin) then
+            btPower(plugin, false, nil, context)
+            return
+        end
+    end
     local popup = shown("bluetooth", _("Bluetooth"), context, bluetoothBody, {
+        bt_error = failure,
         bt_operation = operation, bt_connecting = operation and operation.address, bt_pairing = operation and operation.pairing,
         bt_disconnect = disconnect and disconnect.quick_operation, bt_scanning = plugin and plugin._bt_quick_scan,
         plugin = plugin, bt_ui = context.bluetoothUI or getBtUI(plugin), watchBluetooth = watchBluetooth,
         before_rebuild = function(self) self.bt_snapshot = nil end,
+        onFernBluetoothPowerChanged = function(self, owner)
+            if self == current and owner == self.plugin then self:refreshSoon() end
+        end,
         onResume = function(self)
             self:refreshSoon()
             -- Let the audiobook widget handle the same Resume event first.
@@ -940,16 +1064,16 @@ function Popups.status(host)
     if Network.pending_connection or wifi_attempt then
         wifi = "joining"
     elseif Network:isWifiOn() then
-        wifi = Network:isConnected() and Network:getCurrentNetwork() and "connected" or "idle"
+        wifi = Network:isConnected() and statusNetwork() and "connected" or "idle"
     end
     local plugin = host and host.audiobook
     local state = bluetoothState(plugin)
     local bluetooth = "unavailable"
     if state.bt then
         local popup = current
-        local own_action = popup and popup.kind == "bluetooth" and popup.plugin == plugin
-            and (popup.bt_connecting or popup.bt_powering)
-        if state.bt._restore_request or plugin._bt_connect_attempt or own_action then
+        local own_action = popup and popup.kind == "bluetooth" and popup.plugin == plugin and popup.bt_connecting
+        local request = powerRequest(plugin)
+        if state.bt._restore_request or plugin._bt_connect_attempt or own_action or request and request.pending then
             bluetooth = "routing"
         elseif not state.powered then
             bluetooth = "off"

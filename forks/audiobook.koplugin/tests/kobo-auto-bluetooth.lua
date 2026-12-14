@@ -351,8 +351,12 @@ plugin:_startReaderAudiobook(function() played = (played or 0) + 1 end, true)
 step()
 assert(visible.item_table[1].device.address == saved)
 visible:onMenuSelect(visible.item_table[1])
-step()
-step()
+-- The dialog's one-second route poll shares this untimed queue.
+for _ = 1, 2 do
+    assert(queue[1][1] == 1 and state.sent == 0)
+    step() -- route poll
+    step() -- connection work
+end
 assert(state.profiles == 1 and state.sent == 1 and not played and plugin._audiobook_pending_start)
 state.connected, state.sink = true, true
 drain()

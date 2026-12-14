@@ -6,8 +6,8 @@ ratio").
 Tapping a folder tile on Home's cover grid opens the folder as a floating Home
 sheet (2-kobo-home-sheets.lua: the same paper, outline, shadow, serif title, ×
 and header rule) over Home, which stays as it was around it. Inside, the folder
-shows Home's grid scaled down: the same columns, rows, gaps, crop and corner
-rounding, every length times one factor, so the grid keeps Home's aspect ratio.
+shows Home's grid scaled down with the same columns, rows, gaps and crop.
+Every length uses one scale factor, so the grid keeps Home's aspect ratio.
 - A tap opens a book (or toggles it while selecting); a hold opens Home's book
   sheet, or the folder sheet for a subfolder.
 - A subfolder opens as the next level of the file browser above Home; floating
@@ -50,6 +50,7 @@ local Screen = Device.screen
 
 local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local M = {}
+local has_binding, Hardcover = pcall(dofile, patch_dir .. "FernHardcover.lua")
 
 local function sheets() return package.loaded.kobo_home_sheets end
 
@@ -93,7 +94,7 @@ function M.homeGrid(chooser)
         w = w, h = h, cols = cols, rows = rows, gap = gap, row_gap = row_gap, iw = iw, ih = ih,
         left = chooser._library_grid_left or math.floor((w - cols * iw - (cols - 1) * gap) / 2),
         top = chooser._library_grid_top or math.max(0, math.floor((h - rows * ih - (rows - 1) * row_gap) / 2)),
-        radius = Screen:scaleBySize(setting("library_grid_radius", 4)),
+        radius = 0,
         tolerance = math.max(0, math.min(30, setting("library_grid_crop_tolerance", 12))),
     }
 end
@@ -123,30 +124,9 @@ local function scaledCover(image, w, h, tolerance)
     return scaled, math.floor((sw - w) / 2), math.floor((sh - h) / 2)
 end
 
--- A fill in the paper token: an RGB token takes the RGB painters (the 8-bit
--- ones would gray it), so tiles and their labels share one paper.
-local function fillRect(bb, x, y, w, h, color)
-    if BB.isColor8(color) then bb:paintRect(x, y, w, h, color) else bb:paintRectRGB32(x, y, w, h, color) end
-end
-
 local function fillRoundedRect(bb, x, y, w, h, color, r)
     if BB.isColor8(color) then bb:paintRoundedRect(x, y, w, h, color, r)
     else bb:paintRoundedRectRGB32(x, y, w, h, color, r) end
-end
-
--- Paper into the corners: Home rounds covers the same way.
-local function roundCorners(bb, x, y, w, h, r, paper)
-    r = math.min(r, math.floor(math.min(w, h) / 2))
-    for row = 0, r - 1 do
-        local dy = r - row - 0.5
-        local inset = math.floor(r - math.sqrt(r * r - dy * dy) + 0.5)
-        if inset > 0 then
-            fillRect(bb, x, y + row, inset, 1, paper)
-            fillRect(bb, x + w - inset, y + row, inset, 1, paper)
-            fillRect(bb, x, y + h - row - 1, inset, 1, paper)
-            fillRect(bb, x + w - inset, y + h - row - 1, inset, 1, paper)
-        end
-    end
 end
 
 -- ── The grid inside the panel ───────────────────────────────────────────
@@ -161,6 +141,9 @@ function Grid:init()
         Swipe = { GestureRange:new{ ges = "swipe", range = range } },
     }
     self.cache = {}
+    if has_binding and G_reader_settings:nilOrTrue("library_hardcover") then
+        self.binding = Hardcover
+    end
 end
 
 function Grid:getSize() return Geom:new{ w = self.width, h = self.height } end
@@ -215,8 +198,9 @@ end
 
 function Grid:paintPlaceholder(bb, r, item, colors)
     local line = math.max(1, math.floor(self.unit + 0.5))
-    fillRoundedRect(bb, r.x, r.y, r.w, r.h, colors.paper, self.radius)
-    bb:paintBorder(r.x, r.y, r.w, r.h, line, colors.edge, self.radius)
+    local radius = item.is_file and 0 or self.radius
+    fillRoundedRect(bb, r.x, r.y, r.w, r.h, colors.paper, radius)
+    bb:paintBorder(r.x, r.y, r.w, r.h, line, colors.edge, radius)
     local pad = math.floor(r.w / 10)
     if item.is_file then
         local title = self:text(item.text, math.max(NAME_PX, r.w / 9), r.w - 2 * pad, colors.ink, true, false, 4)
@@ -251,6 +235,7 @@ function Grid:paintTo(bb, x, y)
     local first, last = self:pageItems()
     for index = first, last do
         local item = self.items[index]
+        item._fern_ribbon_rise = nil
         local r = self:tileRect(index)
         r.x, r.y = r.x + x, r.y + y
         local cached = self.cache[item.path]
@@ -258,17 +243,26 @@ function Grid:paintTo(bb, x, y)
             local image = coverOf(item.path)
             cached = { none = true }
             if image then
-                local ok, scaled, dx, dy = pcall(scaledCover, image, r.w, r.h, self.grid.tolerance)
-                if ok and scaled then cached = { bb = scaled, dx = dx, dy = dy } end
+                local depth, rise = 0, 0
+                if self.binding then depth, rise = self.binding.depth(r.w, r.h) end
+                local ok, scaled, dx, dy = pcall(scaledCover, image, r.w - depth, r.h - rise, self.grid.tolerance)
+                if ok and scaled then
+                    cached = { bb = scaled, dx = dx, dy = dy, depth = depth, rise = rise }
+                end
             end
             self.cache[item.path] = cached
         end
         if cached and cached.bb then
-            local cw, ch = math.min(r.w, cached.bb:getWidth()), math.min(r.h, cached.bb:getHeight())
-            -- A fitted cover sits on the tile's bottom edge, centered, as Home's ledge rule.
-            local cx, cy = r.x + math.floor((r.w - cw) / 2), r.y + r.h - ch
+            local depth, rise = cached.depth, cached.rise
+            local cw = math.min(r.w - depth, cached.bb:getWidth())
+            local ch = math.min(r.h - rise, cached.bb:getHeight())
+            -- Center the complete binding and keep its foot on the tile's bottom edge.
+            local cx, cy = r.x + math.floor((r.w - cw - depth) / 2), r.y + r.h - ch
+            local binding = depth > 0 and rise > 0 and self.binding
+            if binding then item._fern_ribbon_rise = rise end
+            if binding then binding.back(bb, cx, cy, cw, ch, depth, rise) end
             bb:blitFrom(cached.bb, cx, cy, cached.dx, cached.dy, cw, ch)
-            roundCorners(bb, cx, cy, cw, ch, self.radius, colors.paper)
+            if binding then binding.front(bb, cx, cy, cw, ch, depth, rise) end
             item._fern_bounds = Geom:new{ x = cx, y = cy, w = cw, h = ch }
             self.has_cover = true
         else
@@ -502,7 +496,7 @@ function M.open(chooser, entry)
                 width = p.body_width, height = gh + pager_h, pager_h = pager_h,
                 grid = grid, s = scale, ox = math.floor((p.body_width - gw) / 2), oy = 0,
                 tw = math.max(1, math.floor(grid.iw * scale)), th = math.max(1, math.floor(grid.ih * scale)),
-                radius = math.floor(grid.radius * scale + 0.5), unit = p:u(1),
+                radius = math.floor(Screen:scaleBySize(4) * scale + 0.5), unit = p:u(1),
                 items = items, page = state.page, pages = pages, panel = panel, manager = manager,
                 colors = p.colors, tile_painter = tile_ok and tile_painter or nil,
             }

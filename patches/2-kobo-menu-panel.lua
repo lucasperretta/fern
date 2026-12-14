@@ -276,23 +276,13 @@ end
 
 -- The native items are regrouped in Fern. Follow the named settings pages
 -- instead of searching arbitrary native submenus (which may run callbacks).
-local function settingsPath(tabs, host, destination)
-    local key = host == "reader" and "more" or "settings"
+-- Home and the book panel both have a Settings tab.
+local function settingsPath(tabs, _host, destination)
     for t, tab in ipairs(tabs) do
-        if tab.kobo_key == key then
-            local rows, path, prefix = tab, tostring(t), "Settings"
-            if host == "reader" then
-                prefix = "More › Settings"
-                for i, row in ipairs(tab) do
-                    if row.kobo_destination == prefix then
-                        rows, path = row.sub_item_table_func(), path .. "." .. i
-                        break
-                    end
-                end
-            end
-            for i, row in ipairs(rows) do
-                if row.kobo_destination == prefix .. " › " .. destination then
-                    return path .. "." .. i .. ".1"
+        if tab.kobo_key == "settings" then
+            for i, row in ipairs(tab) do
+                if row.kobo_destination == "Settings › " .. destination then
+                    return t .. "." .. i .. ".1"
                 end
             end
             return
@@ -300,24 +290,14 @@ local function settingsPath(tabs, host, destination)
     end
 end
 
--- The same native submenu lives in two places. Follow only Fern's Audio
--- group, never the plugin's other dynamic menus. A one-item group is
--- flattened by KoboMenuPanel and already carries the native id.
-local function bluetoothPath(tabs, host)
-    local function isBluetooth(row)
-        return row.id == "audiobook_bluetooth" and (row.sub_item_table_func or row.sub_item_table)
-    end
-    local key = host == "reader" and "audio" or "settings"
+local function bluetoothPath(tabs)
     for t, tab in ipairs(tabs) do
-        if tab.kobo_key == key then
+        if tab.kobo_key == "settings" then
             for i, row in ipairs(tab) do
-                if isBluetooth(row) then
-                    return t .. "." .. i .. ".1"
-                elseif row.kobo_destination == "Settings › Audio" then
-                    for j, item in ipairs(row.sub_item_table_func()) do
-                        if isBluetooth(item) then
-                            return t .. "." .. i .. "." .. j .. ".1"
-                        end
+                if row.kobo_destination == "Settings › Connections" then
+                    if row.id == "audiobook_bluetooth" then return t .. "." .. i .. ".1" end
+                    for j, item in ipairs(row.sub_item_table_func and row.sub_item_table_func() or {}) do
+                        if item.id == "audiobook_bluetooth" then return t .. "." .. i .. "." .. j .. ".1" end
                     end
                 end
             end
@@ -330,7 +310,7 @@ local function openAt(ui, id)
     if not (ui and ui.menu) then return false end
     local host = ui.document and "reader" or "home"
     if id == "audiobook_bluetooth" then
-        return tryPanel(host, ui, ui.menu, function(tabs) return bluetoothPath(tabs, host) end)
+        return tryPanel(host, ui, ui.menu, bluetoothPath)
     end
     local destination = destinations[id]
     if not destination then return false end

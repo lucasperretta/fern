@@ -31,7 +31,7 @@ end
 -- Every function in this file can reference them as upvalues; they start
 -- as nil and become usable after init() succeeds.
 local Device, UIManager, InfoMessage, T, Time
-local BtUI, BtMediaControl, BugReport, BenchmarkRunner, MenuBuilder, Utils, Updater
+local BtUI, BtMediaControl, BugReport, MenuBuilder, Utils, Updater
 local SessionRecorder
 local PLUGIN_PATH
 
@@ -51,9 +51,13 @@ local Audiobook = WidgetContainer:extend{
 -- Shared by the browser and reader until KOReader next starts.
 local bluetooth_manually_off = false
 -- What set the hold: "off" (Bluetooth turned off by hand) or "disconnect" (the
--- saved headset disconnected, the radio left on). Only the wake reads it.
+-- saved headset disconnected, the radio left on). Home and wake need the distinction.
 local bluetooth_hold_origin = nil
 local bluetooth_action = 0
+
+function Audiobook:bluetoothTurnedOffByUser()
+    return bluetooth_hold_origin == "off"
+end
 
 function Audiobook:allowReadAlongBluetooth(action)
     return not bluetooth_manually_off and not self._bt_closed and not self._bt_suspended
@@ -71,7 +75,7 @@ function Audiobook:_cancelBluetoothWork()
     local attempt = self._bt_connect_attempt
     self._bt_connect_attempt = nil
     if type(attempt) == "table" and attempt.stop_pairing then attempt.stop_pairing() end
-    -- The Choose headphones dialog leaves its waiting state when its attempt is withdrawn.
+    -- The Choose a device dialog leaves its waiting state when its attempt is withdrawn.
     if type(attempt) == "table" and attempt.on_canceled then attempt.on_canceled() end
     if self.bt_manager then
         self.bt_manager:cancelReadAlongBluetooth()
@@ -88,7 +92,7 @@ function Audiobook:_closeHeadphonePicker(reason)
     return false
 end
 
---- Open the Choose headphones dialog without a queued sentence (manual entry).
+--- Open the Choose a device dialog without a queued sentence (manual entry).
 -- Connecting returns to the reader; it never starts narration.
 function Audiobook:openHeadphonePicker()
     local bt = self.bt_manager
@@ -176,7 +180,6 @@ function Audiobook:init()
         BtUI = try_dofile(_utils_dir .. "btui.lua")
         BtMediaControl = try_dofile_v25("btmediacontrol")
         BugReport = try_dofile(_utils_dir .. "bugreport.lua")
-        BenchmarkRunner = try_dofile(_utils_dir .. "benchmarkrunner.lua")
         MenuBuilder = try_dofile(_utils_dir .. "menubuilder.lua")
         Utils = try_dofile(_utils_dir .. "utils.lua")
         SessionRecorder = try_dofile(_utils_dir .. "sessionrecorder.lua")
@@ -237,11 +240,29 @@ function Audiobook:init()
     -- immediately when there is nothing to do.
     pcall(function()
         if Device:isKobo() and self.bt_manager then
-            UIManager:scheduleIn(2, function()
-                pcall(function()
-                    self.bt_manager:restoreSavedDevice(self)
-                end)
-            end)
+            -- Home and a newly opened book have separate managers but share
+            -- one radio. Only the newest player can finish automatic startup.
+            local startup, action, document = {}, bluetooth_action, self.ui.document
+            local radio = self.bt_manager
+            local manager = package.loaded["ui/network/manager"]
+            local wake = type(manager) == "table" and manager.quietWifi
+            if wake and wake.joinBluetoothPower then wake:joinBluetoothPower(radio) end
+            Audiobook._bluetooth_startup = startup
+            local function restore()
+                if startup ~= Audiobook._bluetooth_startup or not self:allowReadAlongBluetooth(action)
+                        or self.bt_manager ~= radio or not self.ui or self.ui.document ~= document then return end
+                local network = package.loaded["ui/network/manager"]
+                local quiet = type(network) == "table" and network.quietWifi
+                if quiet and (quiet.exiting or quiet.suspended) then return end
+                -- Let the Wi-Fi wake retry finish with idle Bluetooth off,
+                -- then let its power-on worker finish before reconnecting.
+                if quiet and (quiet.recovery or quiet.bluetooth) then
+                    UIManager:scheduleIn(0.5, restore)
+                    return
+                end
+                pcall(radio.restoreSavedDevice, radio, self)
+            end
+            UIManager:scheduleIn(2, restore)
         end
     end)
 
@@ -257,40 +278,7 @@ function Audiobook:init()
     -- loaded. Handle it now that we have a document.
     self:_checkPendingAlignedStart()
 
-    -- Add "Read aloud from here" to the text selection / highlight popup.
-    -- This appears when the user selects a paragraph or multiple words
-    -- (as opposed to the single-word dictionary popup, which is handled
-    -- by _registerDictButtons on KOReader >= 2026.07 and by the legacy
-    -- onDictButtonsReady event handler on older releases).
     if self.ui.highlight and self.ui.highlight.addToHighlightDialog then
-        self.ui.highlight:addToHighlightDialog("15_read_aloud", function(this)
-            return {
-                text = _("Read aloud from here"),
-                callback = function()
-                    if not self._init_ok then
-                        self:_showInitError()
-                        return
-                    end
-                    local selected_text = self:_snapshotSelectedText(this.selected_text)
-                    local context = nil
-                    if selected_text then
-                        context = {
-                            pos0 = selected_text.pos0,
-                            pos1 = selected_text.pos1,
-                        }
-                    end
-                    this:onClose()
-                    UIManager:scheduleIn(0.3, function()
-                        local word = selected_text and selected_text.text
-                        if word then
-                            -- Use the first word for position matching
-                            word = word:match("^%s*(%S+)") or word
-                        end
-                        self:startReadAlongFromWord(word, context)
-                    end)
-                end,
-            }
-        end)
         self.ui.highlight:addToHighlightDialog("16_play_aligned", function(this)
             return {
                 text = _("Play aligned audiobook from here"),
@@ -301,9 +289,7 @@ function Audiobook:init()
                     end
                     local selected_text = self:_snapshotSelectedText(this.selected_text)
                     this:onClose()
-                    UIManager:scheduleIn(0.3, function()
-                        self:startAlignedAudioFromSelection(selected_text)
-                    end)
+                    self:_playAfterSelectionCloses(selected_text)
                 end,
             }
         end)
@@ -312,17 +298,17 @@ function Audiobook:init()
     -- Single-word dictionary popup buttons.  KOReader 2026.07
     -- (koreader/koreader#15184) removed the DictButtonsReady broadcast in
     -- favor of a registration API; on older releases onDictButtonsReady()
-    -- below still receives the event and appends the same buttons.
+    -- below still receives the event and appends the same action.
     self:_registerDictButtons()
 end
 
 --[[--
-Register "Read aloud from here" / "Play aligned audiobook from here" in the
+Register "Play aligned audiobook from here" in the
 single-word dictionary popup via ReaderDictionary:addToDictButtons (KOReader
 >= 2026.07).  No-op on older KOReader, where the DictButtonsReady event is
 still broadcast and handled by onDictButtonsReady().
 
-Both buttons use conditional = true: transient rows appended at the end,
+The button uses conditional = true: a transient row appended at the end,
 mirroring the old table.insert(buttons, ...) placement.
 --]]
 function Audiobook:_registerDictButtons()
@@ -330,42 +316,6 @@ function Audiobook:_registerDictButtons()
         return
     end
     local plugin = self
-
-    self.ui.dictionary:addToDictButtons({
-        id = "audiobook_read",
-        text = _("Read aloud from here"),
-        font_bold = false,
-        conditional = true,
-        show_func = function(dict_popup)
-            return plugin._init_ok and not dict_popup.is_wiki
-                and not dict_popup.is_wiki_fullpage
-        end,
-        callback = function(dict_popup)
-            local word = dict_popup.word or dict_popup.lookupword
-            -- Capture surrounding text context from the highlight selection
-            -- so we can find the correct occurrence of the word on the page,
-            -- not just the first one.
-            local selected_text_context = nil
-            if dict_popup.highlight and dict_popup.highlight.selected_text then
-                local sel = dict_popup.highlight.selected_text
-                -- For CRe docs, pos0 is an xpointer string with an offset;
-                -- for paged docs it's a table.  Either way, save the surrounding
-                -- selected text or the raw pos0 for position matching.
-                selected_text_context = {
-                    pos0 = sel.pos0,
-                    pos1 = sel.pos1,
-                }
-            end
-            UIManager:close(dict_popup)
-            -- Give the dictionary popup and any parent highlight enough time
-            -- to fully close and leave the UIManager window stack before we
-            -- add the PlaybackBar.  Too short a delay means _isOverlayActive()
-            -- still sees stale non-toast widgets and suppresses the bar.
-            UIManager:scheduleIn(0.3, function()
-                plugin:startReadAlongFromWord(word, selected_text_context)
-            end)
-        end,
-    })
 
     self.ui.dictionary:addToDictButtons({
         id = "audiobook_play_aligned",
@@ -382,9 +332,7 @@ function Audiobook:_registerDictButtons()
                 selected_text = plugin:_snapshotSelectedText(dict_popup.highlight.selected_text)
             end
             UIManager:close(dict_popup)
-            UIManager:scheduleIn(0.3, function()
-                plugin:startAlignedAudioFromSelection(selected_text)
-            end)
+            plugin:_playAfterSelectionCloses(selected_text)
         end,
     })
 end
@@ -792,21 +740,6 @@ function Audiobook:addToMainMenu(menu_items)
                     help_text = _("When enabled, play/pause/next/prev buttons on a Bluetooth headset or speaker will control playback. The connected device will also show playback status.\n\nOn Kindle, stem clicks are read from Lab126 LIPC (playermgr / audiomgrd) because this firmware has no AVRCP evdev node."),
                 },
                 {
-                    text = _("Reconnect BT on track change"),
-                    kobo_panel_label = _("Reconnect on track change"),
-                    mandatory = not (Device and Device.isKindle and Device:isKindle()) and _("Kindle only") or nil,
-                    enabled_func = function()
-                        return Device.isKindle and Device:isKindle()
-                    end,
-                    checked_func = function()
-                        return self:getSetting("kindle_bt_reconnect_on_track", false)
-                    end,
-                    callback = function()
-                        self:toggleSetting("kindle_bt_reconnect_on_track", false)
-                    end,
-                    help_text = _("Kindle + AirPods: when enabled, each playlist/Storyteller audio-file boundary runs a Bluetooth Disconnect→Connect cycle before the next file starts (~5–10 s gap). Off by default; the plugin still keeps a silent A2DP keepalive across the gap. Turn this on only if audio goes silent at chapter/chunk transitions."),
-                },
-                {
                     kobo_icon = "timer",
                     kobo_panel_label = _("Disconnect alert"),
                     mandatory_func = function()
@@ -825,6 +758,19 @@ function Audiobook:addToMainMenu(menu_items)
                     end,
                 },
             }
+            if Device and Device.isKindle and Device:isKindle() then
+                table.insert(options, 2, {
+                    text = _("Reconnect BT on track change"),
+                    kobo_panel_label = _("Reconnect on track change"),
+                    checked_func = function()
+                        return self:getSetting("kindle_bt_reconnect_on_track", false)
+                    end,
+                    callback = function()
+                        self:toggleSetting("kindle_bt_reconnect_on_track", false)
+                    end,
+                    help_text = _("Kindle + AirPods: when enabled, each playlist/Storyteller audio-file boundary runs a Bluetooth Disconnect→Connect cycle before the next file starts (~5–10 s gap). Off by default; the plugin still keeps a silent A2DP keepalive across the gap. Turn this on only if audio goes silent at chapter/chunk transitions."),
+                })
+            end
             for _, option in ipairs(options) do
                 table.insert(controls, option)
             end
@@ -836,16 +782,6 @@ function Audiobook:addToMainMenu(menu_items)
         text = _("Audiobook (Read Aloud)"),
         sorting_hint = "tools",
         sub_item_table = {
-            -- ── TTS read-along (document required) ──
-            {
-                text = _("Start Text-to-Speech from current page"),
-                enabled_func = function() return (self.ui and self.ui.document) or false end,
-                callback = function(touchmenu_instance)
-                    if touchmenu_instance then touchmenu_instance:closeMenu() end
-                    if not self._init_ok then self:_showInitError(); return end
-                    self:startReadAlong()
-                end,
-            },
             -- ── Media playback (audio files & EPUB overlays) ──
             {
                 -- While narration runs in this book: Open the player (R79),
@@ -876,6 +812,7 @@ function Audiobook:addToMainMenu(menu_items)
             },
             {
                 text = _("Play unaligned audiobook"),
+                fern_unaligned_audiobook = true,
                 enabled_func = function()
                     return (self._init_ok and self.media_sync ~= nil) or false
                 end,
@@ -896,27 +833,6 @@ function Audiobook:addToMainMenu(menu_items)
                 end,
                 sub_item_table_func = function()
                     return self:_buildAudiobookshelfMenu()
-                end,
-            },
-            -- ── Voice settings (document required) ──
-            {
-                text_func = function()
-                    if not self._init_ok then return _("Voice settings") end
-                    if not self.tts_engine then return _("Voice settings (N/A)") end
-                    if self.tts_engine.backend == self.tts_engine.BACKENDS.PIPER then
-                        local model_label = self:getSetting("piper_model_label", "default")
-                        return T(_("Voice settings (Piper - %1)"), model_label)
-                    end
-                    local voice_label = self:getSetting("tts_voice_label", "English (GB)")
-                    local variant_label = self:getSetting("tts_variant_label", "")
-                    if variant_label ~= "" and variant_label ~= "Default (male)" then
-                        voice_label = voice_label .. " - " .. variant_label
-                    end
-                    return T(_("Voice settings (%1)"), voice_label)
-                end,
-                enabled_func = function() return (self.ui and self.ui.document and self._init_ok and self.tts_engine ~= nil) or false end,
-                sub_item_table_func = function()
-                    return MenuBuilder.buildVoiceSettingsMenu(self)
                 end,
             },
             -- ── General settings ──
@@ -986,7 +902,7 @@ function Audiobook:addToMainMenu(menu_items)
                                 callback = function()
                                     self:toggleSetting("session_recorder_save_separate_audio", true)
                                 end,
-                                help_text = _("When enabled, TTS and playback audio are saved as WAV files in the audio/ folder. When disabled, only the video file is kept."),
+                                help_text = _("When enabled, playback audio is saved as WAV files in the audio/ folder. When disabled, only the video file is kept."),
                             },
                             {
                                 text_func = function()
@@ -1038,25 +954,6 @@ function Audiobook:addToMainMenu(menu_items)
                         help_text = _("By default, PocketBooks with a Bluetooth adapter only play through Bluetooth audio, because direct hardware access can damage the amplifier. This toggle lifts the Bluetooth requirement ONLY for daemon-routed devices (tts_sm, hwout_mix), which go through the PocketBook audio daemon like the system's own TTS and never touch the hardware directly. Direct-hardware choices (plughw:0) remain blocked without Bluetooth. Use at your own risk."),
                     },
                     {
-                        text_func = function()
-                            if self.tts_engine and self.tts_engine._android_pcm_auto then
-                                return _("Android: persistent audio stream (auto-enabled)")
-                            end
-                            return _("Android: persistent audio stream")
-                        end,
-                        checked_func = function()
-                            return self:getSetting("android_pcm_stream", false)
-                                or (self.tts_engine and self.tts_engine._android_pcm_auto) or false
-                        end,
-                        callback = function()
-                            self:toggleSetting("android_pcm_stream", false)
-                        end,
-                        enabled_func = function()
-                            return (Device.isAndroid and Device:isAndroid()) or false
-                        end,
-                        help_text = _("Workaround for Android devices where read-aloud audio cuts off mid-sentence and stalls (seen on some MTK e-readers). Plays synthesized audio through one persistent, continuously-fed audio track instead of a fresh media player per sentence. Leave this off for neural engines such as SherpaTTS: the persistent stream adds hiss and pitch artifacts. Off by default; the plugin also switches to it automatically for the rest of the session when it detects a stalled clip, except on neural engines. Takes effect from the next sentence."),
-                    },
-                    {
                         text = _("Keep playing when lid is closed"),
                         checked_func = function()
                             return self:getSetting("keep_playing_on_lid_close", false)
@@ -1075,41 +972,6 @@ function Audiobook:addToMainMenu(menu_items)
                             self:toggleSetting("pause_on_menu", true)
                         end,
                         help_text = _("When enabled (default), read-aloud pauses while a Fern menu or dialog is open and resumes when it closes. When disabled, narration keeps playing while you browse menus; only the sentence highlighting pauses."),
-                    },
-                    {
-                        text = _("Hide control bar while playing (experimental)"),
-                        enabled_func = function() return (self.ui and self.ui.document) or false end,
-                        checked_func = function()
-                            return self:getSetting("playback_bar_visibility", "always") == "paused_only"
-                        end,
-                        callback = function()
-                            local cur = self:getSetting("playback_bar_visibility", "always")
-                            local new_val = (cur == "paused_only") and "always" or "paused_only"
-                            self:setSetting("playback_bar_visibility", new_val)
-                            if self.sync_controller and self.sync_controller._applyBarVisibility then
-                                self.sync_controller:_applyBarVisibility()
-                            end
-                        end,
-                        help_text = _("Experimental: when enabled, the playback control bar disappears while TTS is playing so the bottom of the page is fully visible for read-along. Pause playback (via tap-to-pause overlay or BT headset button) to bring the bar back."),
-                    },
-                    {
-                        text = _("Hide progress bar during read-along"),
-                        checked_func = function()
-                            return self:getSetting("hide_tts_progress_bar", false)
-                        end,
-                        callback = function()
-                            self:toggleSetting("hide_tts_progress_bar", false)
-                            -- Rebuild the bar so the change is visible right
-                            -- away rather than at the next start.
-                            local sc = self.sync_controller
-                            if sc and sc.playback_bar then
-                                sc:showPlaybackBar()
-                                if sc.playback_bar and sc.isPlaying then
-                                    sc.playback_bar:updatePlayState(sc:isPlaying())
-                                end
-                            end
-                        end,
-                        help_text = _("When enabled, the progress bar row is left out of the control bar during TTS read-along, making the bar one row shorter and leaving more of the page visible. The sentence highlight already shows how far along the page you are. The progress bar is always shown for audiobook playback, where it doubles as the seek control."),
                     },
                     {
                         text_func = function()
@@ -1573,7 +1435,7 @@ function Audiobook:addToMainMenu(menu_items)
                         touchmenu_instance:updateItems()
                     end
                 end,
-                help_text = _("Records the current audiobook or TTS session. Audio, video/screenshots, and optional touch events are saved to a folder on device storage."),
+                help_text = _("Records the current audiobook session. Audio, video/screenshots, and optional touch events are saved to a folder on device storage."),
             },
             {
                 text = _("Generate bug report"),
@@ -1581,19 +1443,6 @@ function Audiobook:addToMainMenu(menu_items)
                     BugReport.menuCallback(self)
                 end,
                 help_text = _("Saves a diagnostic report to your device storage. The report contains device model, TTS engine status, and audio configuration — no personal data or book content. Share it when reporting issues on GitHub."),
-            },
-            {
-                text = _("Run device benchmark"),
-                callback = function()
-                    if not self._init_ok then self:_showInitError(); return end
-                    if BenchmarkRunner then
-                        BenchmarkRunner.menuCallback(self)
-                    end
-                end,
-                enabled_func = function()
-                    return (self.ui and self.ui.document and self._init_ok and BenchmarkRunner ~= nil) or false
-                end,
-                help_text = _("Runs a standardized TTS benchmark on test sentences using each available engine (espeak-ng, Piper). Saves a report you can share on GitHub to help document device performance. Piper tests may take several minutes on slow devices."),
             },
             {
                 text_func = function()
@@ -1716,37 +1565,6 @@ function Audiobook:onDictButtonsReady(dict_popup, buttons)
     
     local plugin = self
     
-    -- Add "Read aloud from here" button at the end (below Wikipedia/Search/Close)
-    table.insert(buttons, {{
-        id = "audiobook_read",
-        text = _("Read aloud from here"),
-        font_bold = false,
-        callback = function()
-            local word = dict_popup.word or dict_popup.lookupword
-            -- Capture surrounding text context from the highlight selection
-            -- so we can find the correct occurrence of the word on the page,
-            -- not just the first one.
-            local selected_text_context = nil
-            if dict_popup.highlight and dict_popup.highlight.selected_text then
-                local sel = dict_popup.highlight.selected_text
-                -- For CRe docs, pos0 is an xpointer string with an offset;
-                -- for paged docs it's a table.  Either way, save the surrounding
-                -- selected text or the raw pos0 for position matching.
-                selected_text_context = {
-                    pos0 = sel.pos0,
-                    pos1 = sel.pos1,
-                }
-            end
-            UIManager:close(dict_popup)
-            -- Give the dictionary popup and any parent highlight enough time
-            -- to fully close and leave the UIManager window stack before we
-            -- add the PlaybackBar.  Too short a delay means _isOverlayActive()
-            -- still sees stale non-toast widgets and suppresses the bar.
-            UIManager:scheduleIn(0.3, function()
-                plugin:startReadAlongFromWord(word, selected_text_context)
-            end)
-        end,
-    }})
     table.insert(buttons, {{
         id = "audiobook_play_aligned",
         text = _("Play aligned audiobook from here"),
@@ -1757,9 +1575,7 @@ function Audiobook:onDictButtonsReady(dict_popup, buttons)
                 selected_text = plugin:_snapshotSelectedText(dict_popup.highlight.selected_text)
             end
             UIManager:close(dict_popup)
-            UIManager:scheduleIn(0.3, function()
-                plugin:startAlignedAudioFromSelection(selected_text)
-            end)
+            plugin:_playAfterSelectionCloses(selected_text)
         end,
     }})
 end
@@ -1884,7 +1700,7 @@ function Audiobook:startReadAlong(text, start_pos, anchor_xp)
             -- ttsengine.lua and avoids suggesting the non-existent "native voice"
             -- menu entry (the Ivona path is selected automatically when usable).
             UIManager:show(InfoMessage:new{
-                text = _("No audio output available.\n\nThis Kindle has no built-in speaker, so audio must play over Bluetooth, and the plugin could not find a working audio route.\n\nTry this:\n1. Pair and connect Bluetooth headphones from the Kindle top-swipe menu (Settings), then start read-along again.\n2. If they are already connected, restart Fern so the plugin re-detects the audio output.\n\nIf it still fails, generate a bug report (Audiobook > Generate bug report) and share it on the GitHub issue."),
+                text = _("No audio output available.\n\nThis Kindle has no built-in speaker, so audio must play over Bluetooth, and the plugin could not find a working audio route.\n\nTry this:\n1. Pair and connect a Bluetooth audio device from the Kindle top-swipe menu (Settings), then start read-along again.\n2. If they are already connected, restart Fern so the plugin re-detects the audio output.\n\nIf it still fails, generate a bug report (Audiobook > Generate bug report) and share it on the GitHub issue."),
                 timeout = 12,
             })
             return
@@ -2001,7 +1817,7 @@ function Audiobook:_audioOutputReady()
         os.execute("lipc-set-prop com.lab126.btfd ensureBTconnection 1 2>/dev/null")
         os.execute("lipc-set-prop com.lab126.btfd BTenable '1:1' 2>/dev/null")
         UIManager:show(InfoMessage:new{
-            text = _("No Bluetooth audio device connected.\n\nReconnecting your headphones\226\128\166 once connected, try again."),
+            text = _("No Bluetooth audio device connected.\n\nReconnecting your audio device\226\128\166 once connected, try again."),
             timeout = 5,
         })
         return false
@@ -2079,6 +1895,7 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
                 return self._audiobook_pending_start == request and not self._bt_closed
                     and not self._bt_suspended and (self.ui and self.ui.document) == document
             end
+            request.valid = current
             on_connected = function(address)
                 if not current() then
                     if self._audiobook_pending_start == request then self._audiobook_pending_start = nil end
@@ -2096,7 +1913,17 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
                 end,
             }
         end
-        BtUI.showPlaybackDevicePicker(self, on_connected, opts)
+        local picker = BtUI.showPlaybackDevicePicker(self, on_connected, opts)
+        -- Play may arrive during the automatic check or after it left the
+        -- AirPods alone. The dialog still owns the one queued start.
+        if picker and on_connected and not required_address then
+            local saved = self:getSetting("bt_device_addr")
+            local pending = bt._restore_request
+            if saved and ((pending and pending.addr == saved and pending.reconnect_saved and not pending.manual)
+                    or (not pending and bt._airpods_busy_addr == saved)) then
+                bt:restoreReadAlongBluetooth(self, nil, nil, true, opts.valid)
+            end
+        end
     end
     -- Re-positioning inside a live session (playing or paused) only re-probes
     -- the route: no "Loading audiobook…" box. A quiet token still guards
@@ -2200,7 +2027,7 @@ function Audiobook:startMediaPlayback(options)
             else
                 self:_startMediaPlaybackForDocument(doc_path, options.on_state_changed)
             end
-        end)
+        end, true)
         return
     end
 
@@ -2241,7 +2068,7 @@ function Audiobook:_startMediaPlaybackForDocument(doc_path, on_state_changed)
     -- Nothing found
     if self:_documentIsStrippedReadalong(doc_path) then
         UIManager:show(InfoMessage:new{
-            text = self:_strippedReadalongNotice() .. "\n\n" .. _("Text-to-speech read-aloud still works for this book."),
+            text = self:_strippedReadalongNotice(),
             timeout = 8,
         })
         return
@@ -2326,21 +2153,20 @@ function Audiobook:_startAlignedPlaybackFromBrowserPath(file_manager, path)
     -- down and replaced by a ReaderUI plugin instance, so we cannot poll
     -- self:_hasMediaOverlays() here. Store a pending request and let the
     -- ReaderUI instance handle it after its document loads.
+    -- Opening can pause at the metadata prompt. Register Play first so
+    -- sleep can cancel it even before the reader instance exists.
+    local pending = { path = path, action = has_overlays and "start" or "warn" }
+    Audiobook._pending_aligned_start = pending
     local ok, err = pcall(function()
         file_manager:openFile(path)
     end)
     if not ok then
+        if Audiobook._pending_aligned_start == pending then Audiobook._pending_aligned_start = nil end
         UIManager:show(InfoMessage:new{
             text = T(_("Could not open the book: %1"), tostring(err)),
             timeout = 4,
         })
-        return
     end
-
-    Audiobook._pending_aligned_start = {
-        path = path,
-        action = has_overlays and "start" or "warn",
-    }
 end
 
 function Audiobook:_checkPendingAlignedStart()
@@ -2353,10 +2179,13 @@ function Audiobook:_checkPendingAlignedStart()
     if not doc_path or doc_path ~= pending.path then return end
 
     Audiobook._pending_aligned_start = nil
+    -- Sleep invalidates the action even if Fern wakes before this delay ends.
+    local action, document = self:currentReadAlongBluetoothAction(), self.ui.document
     UIManager:scheduleIn(0.5, function()
         if pending.action == "start" then
+            if self:currentReadAlongBluetoothAction() ~= action or not self.ui or self.ui.document ~= document then return end
             if self:_openDocPath() == doc_path then
-                self:_startReaderAudiobook(function() self:_startMediaPlaybackForDocument(doc_path) end)
+                self:_startReaderAudiobook(function() self:_startMediaPlaybackForDocument(doc_path) end, true)
             end
         else
             local text
@@ -2538,8 +2367,8 @@ function Audiobook:_removeOverlayCacheFor(doc_path)
     logger.warn("Audiobook: cleared overlay cache", dir)
 end
 
-function Audiobook:_showOverlayLoadUnavailable(on_state_changed)
-    self:_closeAudiobookStartNotice()
+function Audiobook:_showOverlayLoadUnavailable(on_state_changed, prepare_only)
+    if not prepare_only then self:_closeAudiobookStartNotice() end
     if on_state_changed then on_state_changed() end
     UIManager:show(InfoMessage:new{
         text = _("Could not load the built-in audiobook. Try again."),
@@ -2594,7 +2423,8 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
         })
         return true
     end
-    self:_cancelOverlayLoad("another load started")
+    -- Preparing the player must leave a pending Play in Choose a device.
+    if job or not opts.prepare_only then self:_cancelOverlayLoad("another load started") end
 
     -- Start from a clean directory: a cancelled or crashed parse may have
     -- left a truncated audio file, which the extractor would otherwise
@@ -2629,7 +2459,9 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
         if ms.playback_bar then ms.playback_bar:setPlaying(false) end
     end)
     setText(_("Loading audiobook…"))
-    self:_closeAudiobookStartNotice()
+    -- Preparing the idle player can overlap Play from Home. Only the
+    -- playback request owns the Cancel dialog while Bluetooth turns on.
+    if not job.prepare_only then self:_closeAudiobookStartNotice() end
 
     job.loader = OverlayLoader.start(parser, doc_path, plugin_dir,
         function(cur, total)
@@ -2669,7 +2501,7 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
             if result.epub_fp and not parser.sameFingerprint(
                     result.epub_fp, parser:_epubFingerprint(doc_path)) then
                 dropBar()
-                self:_showOverlayLoadUnavailable(job.on_state_changed)
+                self:_showOverlayLoadUnavailable(job.on_state_changed, job.prepare_only)
                 return
             end
             parser._epub_path = doc_path
@@ -2710,13 +2542,13 @@ function Audiobook:_loadOverlayTiming(doc_path, parser, opts, resume)
     end
     if self:_loadOverlayInBackground(doc_path, parser, opts, resume) then return end
     if fern then
-        self:_showOverlayLoadUnavailable(opts.on_state_changed)
+        self:_showOverlayLoadUnavailable(opts.on_state_changed, opts.prepare_only)
         return
     end
 
     local loading_msg
     if not parser:hasTimingCache(doc_path, plugin_dir) then
-        self:_closeAudiobookStartNotice()
+        if not opts.prepare_only then self:_closeAudiobookStartNotice() end
         loading_msg = InfoMessage:new{
             text = _("Loading the built-in audiobook…"),
             timeout = 3600,
@@ -4118,6 +3950,17 @@ function Audiobook:_matchSmilEntryFromSelection(selected_text, timing_data, pars
     return nil
 end
 
+-- Let the selection close before starting. A quick sleep and wake
+-- invalidates the original tap even if the same book is still open.
+function Audiobook:_playAfterSelectionCloses(selected_text)
+    local action, document = self:currentReadAlongBluetoothAction(), self.ui.document
+    UIManager:scheduleIn(0.3, function()
+        if self:currentReadAlongBluetoothAction() ~= action or self._bt_closed or self._bt_suspended then return end
+        if not document or not self.ui or self.ui.document ~= document then return end
+        self:startAlignedAudioFromSelection(selected_text)
+    end)
+end
+
 function Audiobook:startAlignedAudioFromSelection(selected_text)
     if not self._init_ok or not self.media_sync then
         self:_showInitError()
@@ -4148,7 +3991,7 @@ function Audiobook:startAlignedAudioFromSelection(selected_text)
         end
 
         self:_startSmilPlaybackFromSelection(doc_path, selected_text, false)
-    end, selected_text and selected_text.tapped_word)
+    end, selected_text ~= nil)
 end
 
 function Audiobook:_startSmilPlaybackFromSelection(doc_path, selected_text, allow_resume, overlay)
@@ -4808,15 +4651,6 @@ function Audiobook:onAudiobookToggle()
         end
         return true
     end
-    -- Otherwise toggle TTS read-along (requires document)
-    if not self.sync_controller then return true end
-    if self.sync_controller:isPlaying() then
-        self:pauseReadAlong()
-    elseif self.sync_controller:isPaused() then
-        self:resumeReadAlong()
-    else
-        self:startReadAlong()
-    end
     return true
 end
 
@@ -5212,6 +5046,7 @@ function Audiobook:onSuspend()
     if PausedSleep then pcall(PausedSleep.onSuspend) end
     bluetooth_action = bluetooth_action + 1
     self._bt_suspended = true
+    Audiobook._pending_aligned_start = nil
     self._audiobook_pending_start = nil
     self:_closeHeadphonePicker("suspend")
     if self._overlay_job and self.bt_manager and self.bt_manager:supportsAutoReadAlongBluetooth() then
@@ -5476,7 +5311,7 @@ function Audiobook:_endReadAlongAfterWake()
     logger.warn("Audiobook: wake without headphones, read-along off")
     self:stopReadAlong({ drop_chrome = true })
     UIManager:show(InfoMessage:new{
-        text = _("Headphones are not connected. Read-along is off."),
+        text = _("No audio device connected. Read-along is off."),
         timeout = 3,
     })
     return true
@@ -5531,11 +5366,12 @@ function Audiobook:onResume()
             end
             local wake = {}
             self._wake_route, self._wake_readalong = wake, readalong
-            self.bt_manager:restoreReadAlongBluetooth(self, function(ok, reason)
+            self.bt_manager:restoreReadAlongBluetooth(self, function(ok, reason, in_use_elsewhere)
                 if self._wake_route ~= wake then return end
                 self._wake_route = nil
                 -- A successful wake reconnect is otherwise silent in the log.
-                logger.warn("Audiobook: wake Bluetooth route", ok and "ok" or "failed", reason or "")
+                logger.warn("Audiobook: wake Bluetooth route", ok and "ok"
+                    or in_use_elsewhere and "left alone: headphones in use elsewhere" or "failed", reason or "")
                 if ok then
                     self._wake_readalong = nil
                     if request and self._bt_wake_request == request then
@@ -5545,6 +5381,8 @@ function Audiobook:onResume()
                     return
                 end
                 if request and self._bt_wake_request == request then self._bt_wake_request = nil end
+                -- AirPods in use on another device end read-along as an unreachable
+                -- headset does (the maintainer's choice); Play takes them later.
                 self:_endReadAlongAfterWake()
             end, nil, true)
             return

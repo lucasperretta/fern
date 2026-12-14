@@ -10,7 +10,7 @@
 -- helpers runWhenConnected, runWhenOnline, willRerunWhenOnline and beforeWifiAction are
 -- taken verbatim from the built manager.lua; the backend (radio, wpa_supplicant, DHCP) is
 -- a stub whose state is a file, so forked workers and the UI side agree. Settings:
--- wifi_enable_action = "turn_on". Every case starts with a wake restore (QuietWifi:restore)
+-- wifi_enable_action = "turn_on". The first five cases start with a wake restore (QuietWifi:restore)
 -- out of range: the worker fails and the completion starts the `cleanup` job (turnOffWifi
 -- in a child, 1.5 s here). Then:
 --   1. the user starts four network actions, one through each helper: after the power-off,
@@ -219,27 +219,40 @@ local function settle(quiet)
     runUntil(function() return now_us() >= deadline end, 1)
 end
 
--- A wake restore with Wi-Fi saved as on fails out of range; `during` runs in the power-off.
-local function case(name, during)
+-- A restore or sleep sync fails out of range. Run `during` in the power-off.
+local function case(name, during, sleep)
     os.remove(link_file); os.remove(attempts_file)
     tasks, broadcasts, notices = {}, {}, {}
     NetworkMgr.pending_connection, NetworkMgr.is_connected = false, false
+    NetworkMgr.wifi_was_on = true
+    settings.auto_restore_wifi, settings.fern_wifi_user_off = true, false
     local quiet = QuietWifi.new(NetworkMgr, function()
         local n = attempts() + 1
         local file = assert(io.open(attempts_file, "wb"))
         file:write(n)
         file:close()
-        C.usleep(300000)
-        if n == 1 then return false end -- the radio comes up, no saved network in range
+        if not sleep then C.usleep(300000) end
+        if n == 1 or sleep and sleep.fail_again then return false end
         assert(io.open(link_file, "wb")):close()
         return true
     end)
     NetworkMgr.quietWifi = quiet
-    quiet:restore()
+    if sleep then
+        quiet:connectFor(10, function(ok)
+            sleep.replies = (sleep.replies or 0) + 1
+            sleep.connected = ok
+        end)
+        if sleep.before then sleep.before(quiet) end
+    else
+        quiet:restore()
+    end
     assert(quiet.connection and NetworkMgr.pending_connection, "the background connection started")
     runUntil(function() return quiet.cleanup ~= nil end, 5)
     local result = during(quiet)
     settle(quiet)
+    if sleep then
+        check(sleep.replies == 1 and sleep.connected == false, name .. " reports the sleep failure just once")
+    end
     print(name .. ": events " .. table.concat(broadcasts, ", "))
     return quiet, result
 end
@@ -302,6 +315,65 @@ check(ran.online == "offline" and ran.rerun == "offline",
     "radio fault: the runWhenOnline and willRerunWhenOnline actions ran (offline, to fail with their own error)")
 check(not ran.connected and not ran.before, "radio fault: the runWhenConnected and beforeWifiAction actions are dropped")
 check(quiet.fault_noticed and quiet.after_cleanup == nil, "radio fault: the fault is noticed and nothing is left queued")
+
+-- Wake during sleep sync or its power-off. Control these workers by polling,
+-- so no artificial delay in the power-off is needed.
+function NetworkMgr:turnOffWifi() os.remove(link_file) end
+local function restore(q) q:restore({ wake = false }) end
+case("wake during power-off", restore, {})
+check(attempts() == 2 and linked(), "a wake during the sleep power-off restores Wi-Fi without an action")
+
+local connected, online = 0, 0
+local function connectedAction() connected = connected + 1 end
+local function onlineAction() online = online + 1 end
+local function actions(q)
+    restore(q)
+    NetworkMgr:runWhenConnected(connectedAction)
+    NetworkMgr:willRerunWhenOnline(onlineAction)
+end
+case("wake before power-off", function() end, { before = actions })
+check(attempts() == 2 and connected == 1 and online == 1,
+    "the wake restore carries both kinds of action across a failed sleep sync")
+connected, online = 0, 0
+case("wake and actions", actions, { before = actions })
+check(attempts() == 2 and connected == 1 and online == 1,
+    "actions requested both before and during power-off run once after one restore")
+
+quiet = case("failed restore", restore, { before = restore, fail_again = true })
+check(attempts() == 2 and not linked() and not quiet.after_cleanup, "a failed restore never queues itself")
+for _, reason in ipairs{ "Off", "saved off", "restore disabled", "sleep", "exit", "manual takeover", "radio fault" } do
+    local restart = false
+    local broadcast = UIManager.broadcastEvent
+    quiet = case(reason, function(q)
+        q:restore({ wake = true })
+        if reason == "Off" then
+            settings.fern_wifi_user_off = true
+        elseif reason == "saved off" then
+            NetworkMgr.wifi_was_on = false
+        elseif reason == "restore disabled" then
+            settings.auto_restore_wifi = false
+        elseif reason == "sleep" then
+            q.suspended = true
+        elseif reason == "manual takeover" then
+            function UIManager:broadcastEvent(event)
+                broadcast(self, event)
+                if event.name == "NetworkDisconnected" then
+                    NetworkMgr.pending_connection = true
+                    self:nextTick(function() NetworkMgr.pending_connection = false end)
+                end
+            end
+        elseif reason == "radio fault" then
+            q.radioFault = function() return true end
+            q.startupRestart = function() restart = true end
+        else
+            q:cancel()
+            NetworkMgr.pending_connection = false
+        end
+    end, { before = actions })
+    UIManager.broadcastEvent = broadcast
+    check(attempts() == 1 and not quiet.after_cleanup and not quiet.manual_callbacks and not restart and connected == 1,
+        reason .. " stops the delayed restore without restarting")
+end
 
 for _, pid in ipairs(children) do C.kill(pid, 9); C.waitpid(pid, ffi.new("int[1]"), 0) end
 os.remove(link_file); os.remove(attempts_file)

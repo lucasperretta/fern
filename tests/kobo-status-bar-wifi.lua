@@ -73,20 +73,21 @@ package.loaded["ui/event"] = { new = function(_, name) return { name = name } en
 package.loaded.gettext = function(text) return text end
 package.loaded["ui/gesturerange"] = base:extend{}
 package.loaded["ui/widget/container/inputcontainer"] = base:extend{}
-local wifi_state = "connected"
+local wifi_state, bluetooth_state = "connected", "idle"
 local network = {}
 package.loaded["ui/network/manager"] = network
 package.loaded["ui/widget/networksetting"] = {}
 package.loaded["ui/widget/infomessage"] = base:extend{}
 package.loaded.datetime = { secondsToHour = function() return "19:42" end,
     secondsToDateTime = function() return "date" end }
--- Ink widths follow the real marks: the idle Wi-Fi mark is narrow.
-local INSET = { ["lucide-fine/wifi-idle"] = 21, ["lucide-fine/bluetooth"] = 16 }
+-- Crossed-out symbols can have different ink bounds.
+local INSET = { ["lucide-fine/wifi-off"] = 5, ["lucide-fine/bluetooth"] = 16, ["lucide-fine/bluetooth-idle"] = 16 }
 local Icon = base:extend{}
 function Icon:getSize() return { w = self.width, h = self.height } end
 function Icon:paintTo(bb, x, y)
     local inset = INSET[self.icon] or 3
-    bb:paintRect(x + inset, y + 6, self.width - 2 * inset, self.height - 12, BB.COLOR_BLACK)
+    local color = self.icon:find("idle") and BB.Color8(0x88) or BB.COLOR_BLACK
+    bb:paintRect(x + inset, y + 6, self.width - 2 * inset, self.height - 12, color)
 end
 package.loaded["ui/widget/iconwidget"] = Icon
 
@@ -101,7 +102,7 @@ local function newBar(reader)
     local window = { handleEvent = function() end }
     shown_window = window
     return StatusBar:new{ width = W, host = window, show_parent = window, reader = reader,
-        popups = { status = function() return { wifi = wifi_state, bluetooth = "idle" } end, open = function() end },
+        popups = { status = function() return { wifi = wifi_state, bluetooth = bluetooth_state } end, open = function() end },
         back = function() end, search = function() end }
 end
 local function frame(status)
@@ -123,10 +124,59 @@ local function stale(before, after)
     shown:free()
     return n
 end
-local STATES = { "connected", "joining", "idle", "off" }
+local STATES = { "connected", "joining", "idle", "off", "unavailable" }
+local wifi_names = { connected = "wifi", joining = "wifi-idle", idle = "wifi-idle", off = "wifi-off", unavailable = "wifi-off" }
+local bluetooth_names = { connected = "bluetooth", linked = "bluetooth", ready = "bluetooth",
+    routing = "bluetooth-idle", idle = "bluetooth-idle", off = "bluetooth-off", unavailable = "bluetooth-off" }
+
+-- Use a patterned strip to catch any opaque rectangle left by a partial refresh.
+package.loaded.kobo_home_background = { paintStrip = function(bb, x, y, w, h, bottom)
+    assert(bottom == false)
+    bb:paintRect(x, y, w, h, BB.Color8(0xe0))
+    for column = 0, w - 1, 7 do bb:paintRect(x + column, y, 1, h, BB.Color8(0xd0)) end
+    return true
+end }
 
 for _, reader in ipairs({ true, false }) do
     local kind = reader and "reader" or "home"
+    local status = newBar(reader)
+    local before = frame(status)
+    -- A press repaints only the target. Its release must restore even the
+    -- patterned Home background when painting into the same buffer.
+    local slot = status.slots[3]
+    local pos = { x = slot.icon_x + 10, y = math.floor(height / 2) }
+    dirty = {}
+    status:handleEvent{ handler = "onGesture", args = { { ges = "touch", pos = pos } } }
+    local pressed = frame(status)
+    check(#dirty == 1 and stale(before, pressed) == 0, kind .. " press escaped the Wi-Fi slot")
+    dirty = {}
+    check(stale(before, pressed) > 0, kind .. " missing press feedback")
+    status:handleEvent{ handler = "onGesture", args = { { ges = "release", pos = pos } } }
+    check(#dirty == 1 and stale(pressed, before) == 0, kind .. " release escaped the Wi-Fi slot")
+    status:paintTo(pressed, 0, 0)
+    dirty = {}
+    check(stale(pressed, before) == 0, kind .. " release left stale pixels")
+    pressed:free()
+
+    for _, state in ipairs({ "ready", "linked", "connected", "routing", "idle", "off", "unavailable", "idle" }) do
+        local expected = bluetooth_names[state]
+        local slot = status.slots[4]
+        local old = slot.icon_name
+        bluetooth_state, dirty = state, {}
+        status:refreshRadios(true)
+        local after = frame(status)
+        check(slot.icon_name == expected and slot.icon.alpha, kind .. " Bluetooth " .. state)
+        check(#dirty == (old == expected and 0 or 1), kind .. " Bluetooth refresh " .. state)
+        check(stale(before, after) == 0, kind .. " stale Bluetooth " .. state)
+        before:free()
+        before = after
+    end
+    network.pending_connectivity_check = true
+    status:refreshRadios(true)
+    check(status.slots[3].icon_name == "wifi-idle", kind .. " checking a connection")
+    network.pending_connectivity_check = nil
+    before:free(); status:free()
+
     for _, a in ipairs(STATES) do
         for _, b in ipairs(STATES) do
             if a ~= b then
@@ -144,7 +194,9 @@ for _, reader in ipairs({ true, false }) do
                 check(bt.icon_x == bt_x, where .. ": the Bluetooth mark moved " .. (bt.icon_x - bt_x) .. " px")
                 check(wifi.region.x == wifi_region.x and wifi.region.w == wifi_region.w,
                     where .. ": the Wi-Fi touch region changed")
-                check(#dirty == 1, where .. ": " .. #dirty .. " regions refreshed")
+                check(wifi.icon_name == wifi_names[b] and wifi.icon.alpha, where .. ": wrong Wi-Fi icon")
+                check(#dirty == (wifi_names[a] == wifi_names[b] and 0 or 1), where .. ": " .. #dirty .. " regions refreshed")
+                check(after:getPixel(0, 0):getColor8().a == (reader and 255 or 0xd0), where .. ": wrong background")
                 check(stale(before, after) == 0, where .. ": stale pixels after the event")
                 before:free(); after:free(); status:free()
 

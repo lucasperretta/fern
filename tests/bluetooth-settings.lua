@@ -84,8 +84,7 @@ local function scheduled(delay)
     error("expected timer " .. delay)
 end
 
--- Landscape has eight rows on page one and four on page two. The
--- first row of page two is the last headset, followed by three settings.
+-- Landscape has eight rows on page one. The last headset starts page two.
 do
     env.screen.resize(1680, 1264)
     for i = 4, 6 do
@@ -94,7 +93,7 @@ do
     local panel, rows = open(host(nil, items.audiobook, entry))
     assert(panel.perpage == 8 and panel.page_num == 2, "first page size " .. panel.perpage)
     panel:updateItems(2)
-    assert(panel.perpage == 4 and rows[9].mandatory_func() == "Paired")
+    assert(panel.perpage == 3 and rows[9].mandatory_func() == "Paired")
     local routes, update, repaints = bt.readAlongPulseRoutes, panel.updateItems, 0
     function bt:readAlongPulseRoutes() return { [devices[2].address] = true, [devices[6].address] = true } end
     function panel:updateItems(...) repaints = repaints + 1; return update(self, ...) end
@@ -109,26 +108,25 @@ do
     print("PASS live connection repaint on the short last Bluetooth page")
 end
 
--- Home's Audio group, the one-child shortcut and both reader engines.
+-- Home and both reader engines open the same Bluetooth settings editor.
 for _, ui in ipairs{ host(nil, items.audiobook, entry), host(nil, entry),
         host("cre", items.audiobook, entry), host("kopt", items.audiobook, entry) } do
     UI:reset()
     local panel, rows = open(ui)
-    assert(#rows == 9 and rows[1].text == "Turn Bluetooth off")
+    assert(#rows == 8 and rows[1].text == "Turn Bluetooth off")
     assert(rows[2].help_text and rows[2].checked_func() and rows[3].kobo_panel_label == "Scan for devices…")
     assert(rows[4].kobo_panel_label == "Headphones" and rows[4].mandatory_func() == "Paired")
     assert(rows[5].mandatory_func() == "Connected" and rows[5].checked_func())
     assert(rows[6].mandatory_func() == "New" and not rows[6].checked_func())
     assert(rows[7].checked_func() and rows[7].help_text)
-    assert(rows[8].help_text and not rows[8].enabled_func() and rows[8].mandatory == "Kindle only")
-    assert(rows[9].kobo_panel_label == "Disconnect alert")
-    panel:onMenuSelect(rows[9])
+    assert(rows[8].kobo_panel_label == "Disconnect alert")
+    panel:onMenuSelect(rows[8])
     assert(panel:pageTitle() == "Disconnect alert" and #panel.item_table == 4)
     for i, value in ipairs{ 0, 15, 30, 60 } do
         local option = panel.item_table[i]
         panel:onMenuSelect(option)
         assert(settings.bt_disconnect_check == value and option.radio and option.checked_func())
-        assert(rows[9].mandatory_func() == (value == 0 and "Off" or value .. " s"))
+        assert(rows[8].mandatory_func() == (value == 0 and "Off" or value .. " s"))
     end
     panel:backToUpperMenu()
     assert(panel.item_table == rows)
@@ -139,7 +137,7 @@ for _, ui in ipairs{ host(nil, items.audiobook, entry), host(nil, entry),
     assert(not plugin._bt_scan and not bt.scanning and not rows[3].mandatory)
     assert(UI:isWidgetShown(panel.show_parent) and panel.item_table == rows)
     panel:backToUpperMenu()
-    assert(panel:pageTitle() == (ui.document and "Audiobook" or #ui.menu.tab_item_table[1] == 1 and "Settings" or "Audio"))
+    assert(panel:pageTitle() == "Settings")
     panel:closeMenu()
 end
 local ui = host(nil, items.audiobook, entry)
@@ -150,7 +148,7 @@ env.settings.kobo_menu_panel_off = nil
 
 -- Exercise the callbacks through TouchMenu. The fallback retains native text.
 local panel, rows = open(ui)
-assert(rows[5].text_func() == "[*] Speaker" and rows[9].text_func() == "Disconnect alert: 60s")
+assert(rows[5].text_func() == "[*] Speaker" and rows[8].text_func() == "Disconnect alert: 60s")
 panel:onMenuSelect(rows[2])
 assert(not rows[2].checked_func() and bt.canceled)
 panel:onMenuSelect(rows[2])
@@ -229,20 +227,20 @@ scheduled(0.5)
 devices[4] = { name = "New headset", address = "AA:00:00:00:00:04" }
 scheduled(8)
 stillOpen()
-assert(not bt.scanning and rows[7].kobo_panel_label == "New headset" and #rows == 10)
-assert(rows[10].mandatory_func() == "60 s" and not rows[3].mandatory)
+assert(not bt.scanning and rows[7].kobo_panel_label == "New headset" and #rows == 9)
+assert(rows[9].mandatory_func() == "60 s" and not rows[3].mandatory)
 devices[4] = nil
 panel:closeMenu()
 BtUI.btScanAndShow(plugin)
-local scan = box("Bluetooth")[1]
-assert(scan.label == "Scanning for devices…" and scan.detail == "This takes 8 seconds.")
+local scan = box("Searching for devices")[1]
+assert(scan.label == "Searching…" and not scan.detail)
 scheduled(0.5)
 assert(bt.scanning)
 scheduled(2)
 assert(top().timed and bt.scanning, "dismissing progress does not stop discovery")
 scheduled(8)
 local results = box("Scan complete")
-assert(not bt.scanning and #results == 3 and top().header_detail)
+assert(not bt.scanning and #results == 3 and not top().header_detail)
 for i, state in ipairs{ "Paired", "Connected", "New" } do
     assert(results[i].label == devices[i].name and results[i].detail == state)
 end
@@ -254,21 +252,21 @@ BtUI.btScanAndShow(plugin)
 top():onKeyPress()
 scheduled(0.5)
 scheduled(8)
-assert(box("Scan complete")[1].label == "No audio devices found." and not top().header_detail)
+assert(box("Scan complete")[1].label == "No devices found" and not top().header_detail)
 top():close()
 assert(not hasTimer(6))
 devices = previous
 
 settings.bt_device_addr, settings.bt_device_name = devices[1].address, devices[1].name
 assert(BtUI._showBtSilentDialog(plugin))
-local silent = box("No headphones connected", "headphones")
+local silent = box("No audio device connected", "headphones")
 assert(silent[1].label == "Headphones" and silent[1].buttons[1].text == "Reconnect")
 assert(silent[2].label == "Play anyway" and silent[2].icon)
 silent[2].run()
 assert(not plugin._bt_silent_dialog and not plugin._bt_connect_attempt)
 plugin._bt_silent_warned = nil
 assert(BtUI._showBtSilentDialog(plugin))
-box("No headphones connected", "headphones")[1].buttons[1].run()
+box("No audio device connected", "headphones")[1].buttons[1].run()
 assert(not plugin._bt_silent_dialog and plugin._bt_connect_notice == top())
 plugin:_cancelBluetoothWork()
 assert(not top().visible and not plugin._bt_connect_notice and not hasTimer(18))
@@ -281,7 +279,7 @@ assert(box("Bluetooth")[1].label == "Removed Headphones.")
 top():close()
 plugin._bt_silent_warned = nil
 assert(BtUI._showBtSilentDialog(plugin))
-silent = box("No headphones connected", "headphones")
+silent = box("No audio device connected", "headphones")
 assert(#silent == 1 and silent[1].label == "Play anyway", "no reconnect without a saved address")
 top():close()
 
@@ -289,7 +287,7 @@ panel, rows = open(ui)
 panel:onMenuSelect(rows[1])
 assert(not bt.powered and top() == panel.show_parent)
 stillOpen()
-assert(#rows == 6 and rows[1].text == "Turn Bluetooth on" and rows[6].mandatory_func() == "60 s")
+assert(#rows == 5 and rows[1].text == "Turn Bluetooth on" and rows[5].mandatory_func() == "60 s")
 panel:onMenuSelect(rows[1])
 assert(box("Bluetooth")[1].label == "Turning Bluetooth on…")
 scheduled(2)
@@ -301,7 +299,7 @@ function bt:powerOnReadAlong(active, done)
 end
 scheduled(0.1)
 stillOpen()
-assert(rows[1].text == "Turn Bluetooth off" and #rows == 9 and rows[9].mandatory_func() == "60 s")
+assert(rows[1].text == "Turn Bluetooth off" and #rows == 8 and rows[8].mandatory_func() == "60 s")
 panel:onMenuSelect(rows[3])
 scheduled(0.5)
 panel:closeMenu()
@@ -342,7 +340,7 @@ local function turnOn()
     panel:onMenuSelect(rows[1])
     top():close()
     scheduled(0.1)
-    assert(bt.powered and #rows == 9 and rows[1].text == "Turn Bluetooth off")
+    assert(bt.powered and #rows == 8 and rows[1].text == "Turn Bluetooth off")
 end
 local function scan()
     panel:onMenuSelect(rows[3])
@@ -361,14 +359,14 @@ scan()
 reenter()
 devices[4] = { name = "New headset", address = "AA:00:00:00:00:04" }
 scheduled(8)
-assert(#rows == 10 and rows[7].kobo_panel_label == "New headset", "reopened scan lost results")
+assert(#rows == 9 and rows[7].kobo_panel_label == "New headset", "reopened scan lost results")
 devices[4] = nil
 turnOff()
 panel:onMenuSelect(rows[1])
 top():close()
 reenter()
 scheduled(0.1)
-assert(bt.powered and #rows == 9 and rows[1].text == "Turn Bluetooth off", "lost power result")
+assert(bt.powered and #rows == 8 and rows[1].text == "Turn Bluetooth off", "lost power result")
 stillOpen()
 print("PASS Bluetooth scan, Cancel and power follow Back and re-entry")
 
@@ -378,7 +376,7 @@ assert(bt.scanning)
 plugin:onSuspend()
 assert(not bt.powered and not bt.scanning and plugin._bt_off_for_sleep == "native")
 plugin:onResume()
-assert(not bt.powered and #rows == 6 and rows[1].text == "Turn Bluetooth on", "stale after wake")
+assert(not bt.powered and #rows == 5 and rows[1].text == "Turn Bluetooth on", "stale after wake")
 assert(not rows[3].mandatory)
 turnOn()
 stillOpen()
@@ -390,10 +388,10 @@ scan()
 plugin:onSuspend()
 scheduled(3) -- the menu poll falls due while asleep
 plugin:onResume()
-assert(not bt.powered and #rows == 6)
+assert(not bt.powered and #rows == 5)
 scheduled(0.5)
 scheduled(3)
-assert(bt.powered and #rows == 9 and not rows[3].mandatory, "late wake restore missed the menu")
+assert(bt.powered and #rows == 8 and not rows[3].mandatory, "late wake restore missed the menu")
 settings.bt_auto_enable_readalong = true
 
 turnOff()
@@ -412,7 +410,7 @@ for _, phase in ipairs{ "discovery", "registering", "starting", "shared" } do
     if phase == "shared" then
         assert(bt.powered and plugin:allowReadAlongBluetooth(), "Cancel overrode explicit On")
     else
-        assert(not bt.powered and not plugin:allowReadAlongBluetooth() and #rows == 6,
+        assert(not bt.powered and not plugin:allowReadAlongBluetooth() and #rows == 5,
             "Cancel must restore manual Off during " .. phase)
     end
     stillOpen()
@@ -427,10 +425,10 @@ bt.phase = nil
 turnOff()
 scan()
 scheduled(8)
-assert(bt.powered and not plugin._bt_scan and #rows == 9)
+assert(bt.powered and not plugin._bt_scan and #rows == 8)
 plugin:onSuspend()
 plugin:onResume()
-assert(not bt.powered and #rows == 6 and rows[1].text == "Turn Bluetooth on",
+assert(not bt.powered and #rows == 5 and rows[1].text == "Turn Bluetooth on",
     "completed scan left stale devices after wake")
 turnOn()
 print("PASS completed scan reconciles power and device rows on wake")
@@ -441,7 +439,7 @@ for _, action in ipairs{ "reenter", "cancel" } do
     scan()
     plugin:onSuspend()
     plugin:onResume()
-    assert(plugin._bt_restore_pending and not bt.powered and #rows == 6)
+    assert(plugin._bt_restore_pending and not bt.powered and #rows == 5)
     if action == "reenter" then
         reenter()
     else
@@ -451,7 +449,7 @@ for _, action in ipairs{ "reenter", "cancel" } do
     end
     scheduled(0.5) -- wake power worker
     if hasTimer(3) then scheduled(3) end
-    assert(bt.powered and #rows == 9 and rows[1].text == "Turn Bluetooth off"
+    assert(bt.powered and #rows == 8 and rows[1].text == "Turn Bluetooth off"
         and not rows[3].mandatory, "lost wake result after " .. action)
     scheduled(8) -- withdrawn discovery
     stillOpen()
@@ -495,7 +493,7 @@ for _, timing in ipairs{ "before", "after", "cancel early", "explicit on", "shar
         end
         turnOff()
     else
-        assert(not bt.powered and #rows == 6 and not plugin:allowReadAlongBluetooth(),
+        assert(not bt.powered and #rows == 5 and not plugin:allowReadAlongBluetooth(),
             "retry lost manual Off: " .. timing)
     end
 end

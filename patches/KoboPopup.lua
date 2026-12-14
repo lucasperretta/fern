@@ -21,6 +21,7 @@ local UIManager = require("ui/uimanager")
 local _ = require("gettext")
 local Screen = Device.screen
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
 local Press = dofile(directory .. "KoboPressFeedback.lua")
 Press.zone = "popup" -- the theme's "Where colors apply" (the Home sheets extend this popup)
 local Popup = Focus:extend{ modal = true, covers_header = true }
@@ -614,7 +615,8 @@ function Popup:control(spec, width, style)
         -- × draws at the sheets' 19-unit size; other glyphs keep 18.
         child = self:icon(spec.icon, close and sheetUnits(self, 19) or 18)
     elseif spec.text then
-        child = self:text(spec.text, 16, width - 2 * self:u(5), false,
+        local label = spec.id == "cancel-headphone-scan" and "×  " .. spec.text or spec.text
+        child = self:text(label, 16, width - 2 * self:u(5), false,
             spec.pressed and BB.COLOR_WHITE or tokenGray("ink", BB.COLOR_BLACK))
     else
         child = HSpace:new{ width = 0 }
@@ -818,10 +820,17 @@ function Popup:rebuild()
     local title_width = width - padding - close_w
     local header_h = self:u(54)
     if self.header_cover or self.header_icon then
-        local slot_width = self:u(self.header_book and 44 or 21)
-        local leading = self.header_cover and Image:new{ image = self.header_cover, image_disposable = false }
-            or self:icon(self.header_icon, 21)
-        local slot_height = self:u(self.header_book and 60 or 21)
+        local radio = self.header_icon == "bluetooth" or self.kind == "wifi" and self.header_icon == "wifi"
+        local dialogs = radio and not self.header_cover and package.loaded.fern_dialogs_shared
+        local badge = dialogs and dialogs.radioIcon and dialogs.radioIcon(self.header_icon)
+        local slot_width = badge and badge:getSize().w or self:u(self.header_book and 44 or 21)
+        local slot_height = badge and badge:getSize().h or self:u(self.header_book and 60 or 21)
+        local leading = badge
+        if self.header_cover then
+            leading = has_hardcover and hardcoverCover(self.header_cover, slot_width, slot_height)
+                or Image:new{ image = self.header_cover, image_disposable = false }
+        end
+        leading = leading or self:icon(self.header_icon, 21)
         header[#header + 1] = Center:new{ dimen = rect(0, 0, slot_width, slot_height), leading }
         header[#header + 1] = HSpace:new{ width = self:u(10) }
         title_width = title_width - slot_width - self:u(10)

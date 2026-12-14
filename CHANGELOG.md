@@ -6,6 +6,36 @@ Base for every entry below: KOReader v2026.07.1 (kobov5), Audiobook Read-Along v
 
 Each release has a section headed with its version and date. How to release: [docs/development.md → Release package](docs/development.md#-release-package).
 
+## 0.3.0 (2026-12-14)
+
+- If you switched Wi-Fi or Bluetooth off, tap its icon on Home once to turn it on and again for controls. Disconnect and sleep keep their usual behavior.
+- When both radios need to start after sleep, Bluetooth gets the first six seconds. If a wake scan finishes with no networks, Fern can retry Wi-Fi once with Bluetooth held off, then restore it. This requires idle Bluetooth with no connected device and no headphone or audio work. A failed Wi-Fi connection no longer prevents the next wake from trying again.
+- **Cancel** stops a network scan without dropping an existing connection. The Wi-Fi and Bluetooth popups and scan notices show black symbols on a box tinted with your theme.
+
+- The status bar and Home footer use matching Round controls and a compact battery indicator with the same charge colors. Orbit shows rotation and Tiles opens More in the Home footer. The panel rail uses three dots for More. The Home background reaches every edge. When the panel opens, the status bar takes the rail’s fill and separator.
+- Tap the clock in the status bar to see the time, date and current month. Weeks start on Monday and today is highlighted. **12-hour clock** defaults to AM/PM on new installs. Updates keep the existing time format.
+- **Reading progress** uses a single ivory ribbon. It defaults to on, keeps your previous choice to show or hide progress, shows **To read** on local books with no saved reading progress, and marks finished books with a seal.
+- From a book’s Home actions, choose **Reading status → Reset reading progress…** to start it from the beginning. Resetting keeps highlights and bookmarks.
+- Storyteller’s Home download badges use the same ivory ribbon as Reading progress. An active download shows only its percentage.
+- The Home footer shows the current page in bold, as in **4** of 18. The count disappears when there is only one page.
+- Home now uses the cover grid automatically. The Display mode setting is gone.
+- **Settings → Library → Cover grid layout** now includes **Show current book** and **Hardcover**, both on by default. The last book opened appears once on page one with its full cover and up to two lines each for the title and author. Hardcover adds depth to covers and ledges. Set rows and columns in Cover grid layout, which replaces the duplicate dimensions in File browser settings. The defaults are 4 × 3 in portrait and 5 × 2 in landscape.
+- **Show shelves** and **Shelf style** are separate from **Home background** under **Settings → Library**. Home starts with a Wood background and Wood shelves. Choose **Wood color**, **Grain visibility**, and **Shelf angle** in Shelf style. The defaults are **Muted oak**, **Clear**, and **Deeper**. Hardcover uses soft ivory pages and raises the Reading progress and download ribbons slightly.
+- In a book, Settings is now its own tab on the left of the panel, just above More, as it is at Home. Both Settings tabs have a gear icon.
+- Linked books now show their Storyteller cover throughout Fern, including on the book card, in folders and on the listening lock screen.
+- The card shown while a book opens has a small clock in its top-right corner.
+- Fern downloads larger Storyteller covers over Wi-Fi for books on the Kobo. The listening lock screen, Sleep screen, Book details and cover viewer use them when available.
+- Settings puts frequent controls first and searches the menu you see. Cover grid layout uses one page for both orientations. Cover export is removed.
+- **Sleep screen → Book cover cropping** uses Home’s portrait crop limit by default. Choose **Never crop**, **Always crop** or **Always crop this book** for a single book.
+- Fern removes the text-to-speech controls from Audio, the dictionary, and selected passages. Saved playback gestures continue to control recorded narration.
+- **Audio → Dim text** adds **Only ahead**. Text you've already heard stays dark, and only the text after the spoken sentence fades. **All around** stays the default.
+- Automatic reconnect leaves AirPods alone when Fern detects music or a call on another device. Press Play or Connect to take them.
+- If you press Play and headphones finish connecting while **Choose a device** is open, the dialog closes and narration starts without a second tap.
+- Headphone buttons keep working after the Kobo sleeps and wakes, when the headphones were connected before Fern started.
+- Bluetooth uses device wording for pairing and scanning. The Audio panel opens it under **Devices**.
+- Launching Fern suppresses the redundant “Bluetooth is already enabled.” notice.
+- Fern opens even when Kobo Home can't report its rotation, instead of showing "Could not read the Kobo Home screen orientation".
+
 ## 0.2.0 (2026-12-12)
 
 ### 🎧 Read-along

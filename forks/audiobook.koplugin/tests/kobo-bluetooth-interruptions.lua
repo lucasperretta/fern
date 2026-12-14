@@ -130,6 +130,171 @@ local function advance(until_time)
     clock = until_time
 end
 
+-- Play from the minified player before its first track, during an
+-- automatic reconnect or after it has left the saved AirPods alone.
+for _, during in ipairs({true, false}) do
+    setup()
+    plugin.media_sync = {}
+    plugin.ui.document.file = "fixture.epub"
+    plugin._audioOutputReady = function() return true end
+    plugin._startMediaPlaybackForDocument = function() state.starts = state.starts + 1 end
+    if during then bt:restoreSavedDevice(plugin) else bt._airpods_busy_addr = saved end
+    plugin:startMediaPlayback()
+    advance(0.2)
+    assert(plugin._headphone_picker and plugin._audiobook_pending_start)
+    assert(bt._restore_request and bt._restore_request.explicit and #state.commands == 1)
+    state.devices[saved].connected, state.devices[saved].sink = true, true
+    advance(5)
+    assert(state.starts == 1 and not plugin._headphone_picker and not plugin._audiobook_pending_start)
+end
+print("PASS first Play takes the saved AirPods during or after a busy check and starts once")
+
+-- Home queues Play after half a second. Reader startup tries the saved
+-- headphones two seconds after opening, when Play may already be waiting.
+for _, outcome in ipairs({"play", "cancel", "other book", "quick sleep"}) do
+    setup()
+    plugin.media_sync = {}
+    plugin.ui.document.file = "fixture.epub"
+    plugin._startMediaPlaybackForDocument = function() state.starts = state.starts + 1 end
+    App._pending_aligned_start = {path = plugin.ui.document.file, action = "start"}
+    bind(bt.cancelReadAlongBluetooth, "airpods_state", {gate = function(request)
+        if request.explicit then return "go" end
+        request.airpods = "busy"
+        return "busy"
+    end})
+    UI:scheduleIn(2, function() bt:restoreSavedDevice(plugin) end)
+    plugin:_checkPendingAlignedStart()
+    if outcome == "quick sleep" then
+        local power, mtk = Device.powerd, Device.isMTK
+        Device.isMTK = function() return true end
+        Device.powerd = {isCharging = function() return true end}
+        plugin.media_sync = {isPlaying = function() return false end, isPaused = function() return false end}
+        advance(0.1)
+        plugin:onSuspend()
+        advance(0.4)
+        plugin:onResume()
+        Device.powerd, Device.isMTK = power, mtk
+        assert(state.powered)
+        advance(1)
+        assert(not plugin._audiobook_pending_start and not plugin._headphone_picker,
+            "sleep before the delayed Play must cancel it even after a quick wake")
+    else
+        advance(1)
+        assert(plugin._audiobook_pending_start and plugin._headphone_picker and #state.commands == 0)
+    end
+    if outcome == "cancel" then plugin._headphone_picker:cancel() end
+    if outcome == "other book" then plugin.ui.document = {file = "other.epub"} end
+    advance(2.4)
+    if outcome == "play" then
+        assert(#state.commands == 1, "Play from Home must override the later automatic AirPods check")
+        state.devices[saved].connected, state.devices[saved].sink = true, true
+        advance(6)
+        assert(state.starts == 1 and not plugin._headphone_picker and not plugin._audiobook_pending_start)
+    else
+        assert(state.starts == 0 and #state.commands == 0 and bt._airpods_busy_addr == saved)
+    end
+end
+print("PASS the delayed reconnect honors Play from Home only while the request is current")
+
+-- Suspend before the reader receives a Play, including a metadata prompt.
+for _, source in ipairs({"Home", "selection"}) do
+    for _, sleep in ipairs({false, true}) do
+        setup()
+        plugin.media_sync = {isPlaying = function() return false end, isPaused = function() return false end}
+        plugin._powerOffBluetoothForSleep = noop
+        plugin._audioOutputReady = function() return true end
+        plugin._documentHasMediaOverlays = function() return true end
+        plugin._hasMediaOverlays = function() return true end
+        plugin._startMediaPlaybackForDocument = function() state.starts = state.starts + 1 end
+        plugin._startSmilPlaybackFromSelection = plugin._startMediaPlaybackForDocument
+        bind(bt.cancelReadAlongBluetooth, "airpods_state", {gate = function(request)
+            if request.explicit then return "go" end
+            request.airpods = "busy"
+            return "busy"
+        end})
+        if source == "Home" then
+            plugin.ui.document = nil
+            plugin:_startAlignedPlaybackFromBrowserPath({openFile = noop}, "fixture.epub")
+        else
+            plugin.ui.document.file = "fixture.epub"
+            local play
+            plugin.ui.dictionary = {addToDictButtons = function(_, options)
+                if options.id == "audiobook_play_aligned" then play = options.callback end
+            end}
+            plugin:_registerDictButtons()
+            play({highlight = {selected_text = {text = "a passage", pos0 = "start"}}})
+        end
+        if sleep then
+            advance(0.1)
+            plugin:onSuspend()
+            advance(0.2)
+            plugin:onResume()
+        end
+        if source == "Home" then
+            plugin.ui.document = {file = "fixture.epub"}
+            plugin:_checkPendingAlignedStart()
+        end
+        advance(1)
+        bt:restoreSavedDevice(plugin)
+        advance(2)
+        assert(#state.commands == (sleep and 0 or 1), source .. " must not take busy AirPods after sleep")
+        state.devices[saved].connected, state.devices[saved].sink = true, true
+        advance(5)
+        assert(state.starts == (sleep and 0 or 1), source .. " starts once only without sleep")
+    end
+end
+print("PASS sleep cancels Play before the book opens or a selection closes")
+
+-- Cancel during the pause between the AirPods result and Connect.
+for _, canceled in ipairs({true, false}) do
+    setup()
+    bind(bt.cancelReadAlongBluetooth, "airpods_state", {gate = function(request, _, resume)
+        if request.explicit then return "go" end
+        if request.airpods == "busy" then return "busy" end
+        request.airpods = "busy"
+        UI:scheduleIn(1, resume)
+        return "wait"
+    end})
+    bt:restoreSavedDevice(plugin)
+    advance(0.2)
+    plugin:_startReaderAudiobook(function() state.starts = state.starts + 1 end, true)
+    advance(0.3)
+    if canceled then plugin._headphone_picker:cancel() end
+    advance(2)
+    assert(#state.commands == (canceled and 0 or 1), "Cancel must withdraw the Play override before Connect")
+end
+print("PASS Cancel after a busy result leaves the AirPods alone")
+
+-- Interrupt an active listen, cancel Play before Connect, then retry.
+setup()
+bind(bt.cancelReadAlongBluetooth, "airpods_state", {
+    gate = function(request, _, resume)
+        if request.explicit then return "go" end
+        request.airpods, request.listen = "listening", resume
+        return "wait"
+    end,
+    skip = function(request)
+        local resume = request.listen
+        request.listen, request.airpods = nil, "unknown"
+        UI:scheduleIn(1, resume)
+    end,
+})
+bt:restoreSavedDevice(plugin)
+advance(0.2)
+local function playAgain() plugin:_startReaderAudiobook(function() state.starts = state.starts + 1 end, true) end
+playAgain()
+advance(0.3)
+plugin._headphone_picker:cancel()
+advance(2)
+assert(not bt._restore_request and #state.commands == 0 and state.starts == 0)
+playAgain()
+advance(2.5)
+assert(#state.commands == 1, "a fresh Play after Cancel retries the saved AirPods")
+state.devices[saved].connected, state.devices[saved].sink = true, true
+advance(6)
+assert(state.starts == 1 and not plugin._headphone_picker)
+print("PASS a fresh Play after an interrupted check takes the saved headphones once")
+
 local function selectForPlayback(address)
     plugin:_startReaderAudiobook(function() state.starts = state.starts + 1 end, true)
     advance(clock)
@@ -208,12 +373,14 @@ for _, route_arrives in ipairs({true, false}) do
     if not route_arrives then assert(bt._restore_request) end
     advance(deadline + 0.1)
     assert(not bt._restore_request and state.starts == (route_arrives and 1 or 0))
+    if not route_arrives then assert(plugin._headphone_picker.state == "failed") end
     dev.sink = true
     advance(16)
     assert(#state.commands == 1 and state.disconnects == 0)
-    assert(state.starts == (route_arrives and 1 or 0))
+    -- A route that comes later still reaches the open dialog, which starts the sentence once.
+    assert(state.starts == 1 and not plugin._headphone_picker)
 end
-print("PASS rejected profile on an existing link waits for the queued Play within the original deadline")
+print("PASS rejected profile on an existing link waits for the queued Play within the original deadline; a later route still plays once")
 
 setup()
 wake()
@@ -239,11 +406,21 @@ local message
 engine._on_fail = function(reason) message = reason end
 assert(engine:_playFfmpegPipe(1) == false)
 advance(2)
-assert(message == "Reconnecting headphones. Try Play again once connected.")
+assert(message == "Reconnecting the audio device. Try Play again once connected.")
 assert(#state.commands == 1 and not state.commands[1].profile and state.commands[1].address == saved)
 state.devices[saved].connected, state.devices[saved].sink = true, true
 advance(16)
 assert(#state.commands == 1 and not bt._restore_request)
+setup()
+engine.plugin = plugin
+bind(bt.cancelReadAlongBluetooth, "airpods_state", {gate = function(request)
+    if request.explicit then return "go" end
+    request.airpods = "busy"
+    return "busy"
+end})
+assert(engine:_playFfmpegPipe(2) == false)
+advance(2)
+assert(#state.commands == 0 and bt._airpods_busy_addr == saved, "automatic track advance respects busy AirPods")
 print("PASS media fallback reconnects the saved device with ordinary Connect")
 
 setup()
@@ -256,12 +433,32 @@ assert(#state.commands == 2 and state.commands[2].profile and state.commands[2].
 assert(not bt:restoreReadAlongBluetooth(plugin, nil, nil, true))
 state.devices[saved].sink = true
 advance(2)
-assert(state.starts == 0)
+-- The Choose headphones dialog, still waiting on the other pair, takes the headset
+-- that became ready: it withdraws its own attempt as Cancel does (dropping the
+-- link it opened) and starts the sentence once on the ready headset.
+assert(state.starts == 1 and not plugin._headphone_picker and not bt._restore_request)
+assert(state.disconnects == 1 and settings.bt_device_addr == saved)
 state.devices[other].connected, state.devices[other].sink = true, true
 advance(16)
-assert(state.starts == 1 and state.disconnects == 0 and #state.commands == 2)
-assert(settings.bt_device_addr == other)
-print("PASS a different explicit target rejects automatic takeover and ignores the old headset route")
+assert(state.starts == 1 and #state.commands == 2 and settings.bt_device_addr == saved)
+print("PASS a different explicit target rejects automatic takeover; the waiting dialog plays the ready headset once")
+
+-- With no waiting Play, a late route must leave an explicit Connect alone.
+setup()
+bt:restoreSavedDevice(plugin)
+advance(0.2)
+state.devices[saved].connected = true
+ui.btQuickConnect(plugin, state.devices[other])
+advance(0.8)
+assert(bt._restore_request and bt._restore_request.manual and bt._restore_request.addr == other)
+state.devices[saved].sink = true
+advance(2)
+assert(bt._restore_request and bt._restore_request.addr == other and state.starts == 0)
+state.devices[other].connected, state.devices[other].sink = true, true
+advance(16)
+assert(not bt._restore_request and settings.bt_device_addr == other)
+assert(state.starts == 0 and state.disconnects == 0 and #state.commands == 2)
+print("PASS a manual Connect without Play ignores a late route from the previous headphones")
 
 for _, manual in ipairs({false, true}) do
     setup()
@@ -368,3 +565,119 @@ for _, menu_state in ipairs({"open", "closed", "reopened", "submenu"}) do
     assert(#queue == 0 and not plugin._bt_menu_refreshes)
 end
 print("PASS suspended menu polls resume once and stop on close, including submenu and reopen")
+
+-- Exercise init's real two-second callback with the same device and queue
+-- as Play and Connect. Skip unrelated modules and menu registration.
+Device.isKindle = function() return false end
+local function startup(player)
+    player.ui.menu = {registerToMainMenu = noop}
+    player.onDispatcherRegisterActions, player._initSubmodules = noop, noop
+    player._installSleepCoverOverride = noop
+    local load = dofile
+    dofile = function(path) if path:match("/btui.lua$") then return ui end end
+    player:init()
+    dofile = load
+    assert(not player._init_error and player._init_ok, player._init_error)
+end
+local network = "ui/network/manager"
+local function opening(quiet, on_home)
+    setup()
+    if on_home then plugin.ui.document = nil end
+    package.loaded[network] = quiet and {quietWifi = quiet} or nil
+    state.powered, state.powers, state.restores = false, 0, 0
+    local radio = plugin.bt_manager
+    radio.powerOn = function()
+        state.powered, state.powers = true, state.powers + 1
+        return true
+    end
+    local restore = radio.restoreSavedDevice
+    function radio:restoreSavedDevice(owner)
+        state.restores = state.restores + 1
+        return restore(self, owner)
+    end
+    startup(plugin)
+end
+
+local loads = 0
+package.preload[network] = function() loads = loads + 1 end
+for _, quiet in ipairs({false, {connection = {}}}) do
+    opening(quiet)
+    advance(1.99)
+    assert(state.restores == 0)
+    advance(2)
+    assert(state.restores == 1 and loads == 0)
+    advance(2.2)
+    assert(state.powers == 1 and #state.commands == 1)
+end
+print("PASS ordinary startup still restores at two seconds without loading the network manager")
+
+local shared = { bluetooth = { pending = {} } }
+function shared:joinBluetoothPower(manager)
+    manager._readalong_power = self.bluetooth.pending
+end
+opening(shared)
+plugin.bt_manager:powerOnReadAlong(function() return true end, noop)
+assert(state.powers == 0 and #shared.bluetooth.pending == 1, "On must join the ongoing power operation")
+plugin.bt_manager._readalong_power = nil
+
+local quiet = {}
+opening(quiet, true)
+local home = plugin
+quiet.recovery = {player = home, radio = home.bt_manager}
+advance(2.2)
+assert(state.powers == 0 and state.restores == 0, "automatic startup powered Bluetooth during the Wi-Fi retry")
+local reader = setmetatable({ui = {document = {}}, bt_manager = dofile(root .. "btmanager.lua"),
+    getSetting = home.getSetting}, {__index = App})
+local radio = reader.bt_manager
+bind(radio.powerOn, "bt_stack", "bluez")
+radio.powerOn, radio.isPowered = home.bt_manager.powerOn, home.bt_manager.isPowered
+startup(reader)
+advance(5)
+assert(not radio._restore_request and state.powers == 0)
+quiet.recovery, quiet.bluetooth = nil, {player = home}
+advance(7)
+assert(not radio._restore_request and state.powers == 0 and #state.commands == 0)
+quiet.bluetooth, state.powered = nil, true
+advance(9)
+assert(state.restores == 0 and state.powers == 0 and #state.commands == 1)
+assert(state.commands[1].address == saved and not state.commands[1].profile)
+print("PASS only the new book restores saved headphones after the Wi-Fi retry and Bluetooth power-on")
+
+for _, event in ipairs({"sleep", "close", "book", "manager", "Off", "Disconnect", "Exit", "disabled"}) do
+    quiet = {bluetooth = {}}
+    opening(quiet)
+    advance(3)
+    assert(state.restores == 0)
+    if event == "sleep" then
+        settings.bt_auto_enable_readalong = false
+        plugin:onSuspend()
+        plugin:onResume()
+        settings.bt_auto_enable_readalong = true
+    elseif event == "close" then plugin._bt_closed = true
+    elseif event == "book" then plugin.ui.document = {}
+    elseif event == "manager" then plugin.bt_manager = nil
+    elseif event == "Off" then plugin:holdReadAlongBluetooth(true)
+    elseif event == "Disconnect" then plugin:holdReadAlongBluetooth(true, "disconnect")
+    elseif event == "Exit" then quiet.exiting = true
+    else settings.bt_auto_enable_readalong = false end
+    quiet.bluetooth = nil
+    advance(8)
+    assert(state.powers == 0 and #state.commands == 0 and #queue == 0, event)
+    assert(state.restores == (event == "disabled" and 1 or 0), event)
+end
+print("PASS sleep, close, book changes, Off, Disconnect and Exit cancel delayed startup, and current settings apply")
+
+quiet = {recovery = {}}
+opening(quiet)
+advance(3)
+plugin:_startReaderAudiobook(function() state.starts = state.starts + 1 end, true)
+advance(3.1)
+assert(state.powers == 1 and plugin._headphone_picker and state.restores == 0)
+ui.btQuickConnect(plugin, state.devices[other])
+advance(3.5)
+assert(#state.commands == 1 and state.commands[1].address == other and state.restores == 0)
+quiet.recovery = nil
+state.devices[other].connected, state.devices[other].sink = true, true
+advance(8)
+assert(state.restores == 0 and #state.commands == 1 and state.starts == 1)
+print("PASS Play and Connect work during the retry and the old automatic request stays canceled")

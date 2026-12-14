@@ -7,7 +7,7 @@
 --                       "Keep palette hues", grayscale, Rose and Teal
 --   about-reader        the page in a book, opened from the header pill
 --   home-settings       Home Settings with its eleven rows on one page
---   reader-settings-p2  a book's More › Settings, page 2
+--   reader-settings-*   a book's Settings tab, pages 1 and 2
 --   home-more, reader-more-*  About Fern below Power options, with Plugins
 --   help-about          More › Help › About: the same page
 --   pill-*              the header: the pill on Home's Library tab, in a book,
@@ -286,11 +286,12 @@ scene("about-home-teal-vivid", panelScene, "home", 3, MORE_ABOUT,
 scene("about-reader", panelScene, "reader", 1, { function(panel) panel:openAbout() end }, { pill = NONE })
 scene("help-about", panelScene, "home", 3, { "Help", "About" }, { pill = NONE })
 scene("home-more", panelScene, "home", 3, nil, { more = "About Fern" })
-scene("reader-more-p1", panelScene, "reader", 4, nil, { more = "About Fern" })
-scene("reader-more-p2", panelScene, "reader", 4, nil, { page = 2, more = "Storyteller" })
+scene("reader-more-p1", panelScene, "reader", 5, nil, { more = "About Fern" })
+scene("reader-more-p2", panelScene, "reader", 5, nil, { page = 2, more = "Storyteller" })
 scene("home-settings", panelScene, "home", 2, nil, {})
 scene("home-settings-night", panelScene, "home", 2, nil, { night = true })
-scene("reader-settings-p2", panelScene, "reader", 4, { "Settings" }, { page = 2 })
+scene("reader-settings-p1", panelScene, "reader", 4, nil, {})
+scene("reader-settings-p2", panelScene, "reader", 4, nil, { page = 2 })
 scene("pill-home-library", panelScene, "home", 1, nil, { zoom = true })
 scene("pill-home-library-pressed", panelScene, "home", 1, nil, { zoom = true, pressed = true })
 scene("pill-reader-book", panelScene, "reader", 1, nil, { zoom = true })
@@ -298,8 +299,8 @@ scene("pill-reader-book-pressed", panelScene, "reader", 1, nil, { zoom = true, p
 -- The mockup's long title fits beside the full pill in the device's serif; a
 -- longer one gets the frond alone.
 scene("pill-language-title", panelScene, "home", 2, { "Language, time & units" }, { zoom = true })
-scene("pill-long-title", panelScene, "reader", 4, { "Dictionaries & translation" }, { zoom = true, pill = "solo" })
-scene("pill-long-title-pressed", panelScene, "reader", 4, { "Dictionaries & translation" },
+scene("pill-long-title", panelScene, "reader", 5, { "Dictionaries & translation" }, { zoom = true, pill = "solo" })
+scene("pill-long-title-pressed", panelScene, "reader", 5, { "Dictionaries & translation" },
     { zoom = true, pill = "solo", pressed = true })
 scene("pill-home-library-night", panelScene, "home", 1, nil, { zoom = true, night = true })
 scene("pill-home-library-rose", panelScene, "home", 1, nil,

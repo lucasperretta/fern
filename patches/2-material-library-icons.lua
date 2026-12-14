@@ -46,7 +46,6 @@ local StatusPopups = popup_loader and popup_loader() or {
         end
     end,
 }
-local divider_color
 local status_font_size = 17
 
 local function barHeight()
@@ -75,9 +74,12 @@ UIManager:nextTick(function()
     end
 end)
 
-local function drawDivider(bb, x, y, width)
-    divider_color = divider_color or Blitbuffer.Color8(0xb8)
-    bb:paintRect(x, y, width, dividerHeight(), divider_color)
+local function paintHomeStrip(bb, x, y, width, height, bottom)
+    local background = package.loaded.kobo_home_background
+    if background and background.paintStrip and background.paintStrip(bb, x, y, width, height, bottom) then return true end
+    local theme = package.loaded.kobo_theme
+    if theme and theme.paintBar(bb, x, y, width, height) then return true end
+    bb:paintRect(x, y, width, height, Blitbuffer.COLOR_WHITE)
 end
 
 local function homeTime()
@@ -148,6 +150,7 @@ local function syncSearchOverlay(chooser)
             end
         end
         old[1] = nil -- The controller owns the input widget and keyboard.
+        if old.mask then old.mask:free(); old.mask = nil end
         chooser._library_search_overlay = nil
         UIManager:setDirty(chooser.ui, "ui", old.dimen)
     end
@@ -160,10 +163,19 @@ local function syncSearchOverlay(chooser)
         }
         function overlay:paintTo(bb, x, y)
             self.dimen.x, self.dimen.y = x, y
-            bb:paintRect(x, y, width, height, Blitbuffer.COLOR_WHITE)
-            self[1]:paintTo(bb, x, y)
-            -- The status bar's own divider, so opening Search keeps the line.
-            StatusBar.paintDivider(bb, x, y, width, height)
+            if paintHomeStrip(bb, x, y, width, height, false) and x == 0 and y == 0 then
+                -- Search renders its text and icons on white. Use their ink
+                -- as a mask so the paper shows through the whole field.
+                -- One spare column avoids the stock Lua blitter's broken
+                -- full-width invertRect path when the C blitter is off.
+                self.mask = self.mask or Blitbuffer.new(width + 1, height, Blitbuffer.TYPE_BB8)
+                self.mask:fill(Blitbuffer.COLOR_WHITE)
+                self[1]:paintTo(self.mask, x, y)
+                self.mask:invertRect(0, 0, width, height)
+                bb:colorblitFrom(self.mask, x, y, 0, 0, width, height, Blitbuffer.COLOR_BLACK)
+            else
+                self[1]:paintTo(bb, x, y)
+            end
         end
         table.insert(content, overlay)
         chooser._library_search_overlay = overlay
@@ -286,9 +298,14 @@ local function stylePageInfo(chooser)
         function page_info:paintTo(bb, x, y)
             if not isHome(chooser) then return paint(self, bb, x, y) end
             if chooser._library_bottom_active then return end
-            local size = label:getSize()
-            label:paintTo(bb, x + math.floor((self:getSize().w - size.w) / 2),
-                y + dividerHeight() + math.floor((StatusBar.height() - dividerHeight() - size.h) / 2))
+            local size, height = label:getSize(), StatusBar.height()
+            local width = chooser.inner_dimen.w
+            paintHomeStrip(bb, x - math.floor((width - self:getSize().w) / 2), y, width, height, true)
+            local frame = label.frame
+            local color = frame and frame.background
+            if frame then frame.background = nil end
+            label:paintTo(bb, x + math.floor((self:getSize().w - size.w) / 2), y + math.floor((height - size.h) / 2))
+            if frame then frame.background = color end
         end
     end
 end
@@ -311,6 +328,9 @@ function FileChooser:init(...)
         -- drawing's own measurement in _fern_base_dimen; Home's grid uses the class's.
         function self:_recalculateDimen(...)
             stylePageInfo(self)
+            -- Cover Browser reads dimen.h directly, before the first paint
+            -- and again on returning from a folder with a shorter header.
+            if self.title_bar == bar and bar.dimen then bar.dimen.h = bar:getHeight() end
             return (self._fern_base_dimen or FileChooser._recalculateDimen)(self, ...)
         end
         bar:clear()
@@ -421,8 +441,8 @@ local function syncHomeFooter(chooser, bar)
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local OverlapGroup = require("ui/widget/overlapgroup")
     local size = Screen:scaleBySize(24)
-    local top = dividerHeight() + math.floor((height - dividerHeight() - size) / 2)
-    local more = Press.icon(IconButton, {
+    local top = math.floor((height - size) / 2)
+    local more = Press.icon(BarIconButton, {
         icon = root .. "more", width = size, height = size,
         padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(16),
         padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -431,7 +451,7 @@ local function syncHomeFooter(chooser, bar)
     local buttons = HorizontalGroup:new{overlap_align = "right", more}
     local cloud
     if has_cloud then
-        table.insert(buttons, 1, Press.icon(IconButton, {
+        table.insert(buttons, 1, Press.icon(BarIconButton, {
             icon = root .. "refresh-cw", width = size, height = size,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -440,7 +460,7 @@ local function syncHomeFooter(chooser, bar)
                 if shelf then shelf:refresh(true) end
             end,
         }))
-        cloud = Press.icon(IconButton, {
+        cloud = Press.icon(BarIconButton, {
             icon = cloudIcon(), width = size, height = size,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -454,7 +474,7 @@ local function syncHomeFooter(chooser, bar)
             end,
         })
         table.insert(buttons, 1, cloud)
-        table.insert(buttons, 1, Press.icon(IconButton, {
+        table.insert(buttons, 1, Press.icon(BarIconButton, {
             icon = root .. "arrow-down-wide-narrow", width = size, height = size,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -468,10 +488,6 @@ local function syncHomeFooter(chooser, bar)
         dimen = Geom:new{w = chooser.inner_dimen.w, h = height},
         _cloud = cloud, buttons,
     }
-    function footer:paintTo(bb, x, y)
-        drawDivider(bb, x, y, self.dimen.w)
-        OverlapGroup.paintTo(self, bb, x, y)
-    end
     chooser._library_footer = BottomContainer:new{dimen = chooser.inner_dimen:copy(), footer}
     table.insert(content, chooser._library_footer)
 end
@@ -504,8 +520,9 @@ syncPageControls = function(self, bar)
         height = StatusBar.height(),
         width = self.inner_dimen.w,
         icon = function(name) return root .. name end,
-        button = function(name, callback, width)
-            local height, glyph = StatusBar.height(), StatusBar.pixels(21)
+        button = function(name, callback, width, glyph)
+            local height = StatusBar.height()
+            glyph = glyph or StatusBar.pixels(21)
             local x, y = math.floor((width - glyph) / 2), math.floor((height - glyph) / 2)
             return Press.icon(BarIconButton, {
                 icon = root .. name, width = glyph, height = glyph,
@@ -551,10 +568,10 @@ function FileChooser:updatePageInfo(...)
     syncHeader(self, bar)
     if self.page_info_text and self.item_table and #self.item_table > 0 then
         self.page_info_text.text_font_size = status_font_size
-        -- Above Home one page shows no count (the one pager: no "1 / 1");
-        -- Home keeps its approved footer count.
-        local single = self.page_num <= 1 and not isHome(self)
-        self.page_info_text:setText(single and "" or string.format("%d / %d", self.page, self.page_num))
+        -- Match the Home footer when the native page button is the fallback.
+        local separator = isHome(self) and require("gettext")("of") or "/"
+        self.page_info_text:setText(self.page_num <= 1 and "" or
+            string.format("%d %s %d", self.page, separator, self.page_num))
         if self.page_num == 1 then self.page_info_text:disableWithoutDimming() end
     end
     syncPageControls(self, bar)
@@ -613,6 +630,11 @@ end
 package.loaded.kobo_reader_chrome = {
     StatusBar = StatusBar, StatusPopups = StatusPopups, goHome = readerGoHome,
     isHome = isHome, homePath = homePath,
+    hasHomeStatusBar = function(ui)
+        local chooser = ui and ui.file_chooser
+        local bar = chooser and chooser.custom_title_bar
+        return bar and bar._home_controls ~= nil
+    end,
     -- Folders above Home show Home's footer, whose Up replaces the "../" row.
     browser_footer = BottomPanel ~= nil,
 }

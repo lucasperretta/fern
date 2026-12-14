@@ -10,7 +10,7 @@ description: Create a Git commit that follows Fern's conventions (gitmoji, short
 1. Check that `AGENTS.md` (Git and commits) calls for this commit.
 2. Check the branch and `git status --short` before touching the index. For a partly staged path (`MM`, `AM`), read both `git diff -- <path>` and `git diff --cached -- <path>`.
 3. Pick exactly the files that belong to this change. Leave unrelated changes, including other people's work in progress, unstaged. Never stage `STATE.md` or anything under `private/`.
-4. Stage the intended versions, reread `git diff --cached`, and run `git diff --cached --check`. Stop if the scope is incomplete or unrelated, fails the check, or contains private data (device identifiers, addresses, credentials, local paths).
+4. Stage the intended versions, reread `git diff --cached`, run `git diff --cached --check`, and run `python3 tests/glossary-check.py --staged` (it warns about glossary Avoid terms in added lines; fix each one unless it is on-screen text or a quote). Stop if the scope is incomplete or unrelated, fails the check, or contains private data (device identifiers, addresses, credentials, local paths).
 5. Write the message:
    - Subject: one Unicode [gitmoji](https://gitmoji.dev) character, a space, then a short imperative sentence that says what changed, for example `🐛 Keep the panel closed during manual PDF crop`.
    - Use the emoji itself, never a `:shortcode:`.

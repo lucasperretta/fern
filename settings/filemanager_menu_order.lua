@@ -15,7 +15,8 @@ local function promote(original, first, omitted)
 end
 
 return {
-    filemanager_settings = promote(stock.filemanager_settings, { "library_home_background", "library_grid_layout", "library_reading_progress" }),
+    filemanager_settings = promote(stock.filemanager_settings, { "library_grid_layout", "library_home_background",
+        "library_show_shelves", "library_shelf_style", "library_reading_progress" }),
     tools = promote(stock.tools, { "ssh", "audiobook_bluetooth", "audiobook", "storyteller_sync" }),
     main = promote(stock.main, { "exit", "exit_menu" }),
     exit_menu = stock.exit_menu and promote(stock.exit_menu, {}, "exit"),

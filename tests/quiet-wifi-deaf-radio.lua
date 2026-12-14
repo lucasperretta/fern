@@ -302,10 +302,17 @@ function Network:getNetworkList()
 end
 function Network:getCurrentNetwork(require_associated)
     if case.joins_at and now >= case.joins_at then return { ["ssid"] = "home" } end
-    if case.joining and not require_associated then return { ["ssid"] = "home" } end
+    if not require_associated and (case.joining or case.joining_at and now >= case.joining_at) then
+        return { ["ssid"] = "home" }
+    end
     return case.associated and { ["ssid"] = "home" } or nil
 end
-function Network:authenticateNetwork() return false end
+function Network:authenticateNetwork(entry, quiet)
+    assert(quiet)
+    case.tried[#case.tried + 1] = entry.ssid
+    case.associated = entry.ssid == case.accept
+    return case.associated
+end
 function Network:obtainIP() return 0 end
 function Network:isConnected() return true end
 -- KOReader's scan as the check: 20.5 s on a deaf radio or out of range with Kobo Home's
@@ -313,6 +320,7 @@ function Network:isConnected() return true end
 function Network:scanHears(list_wanted)
     case.checks[#case.checks + 1] = list_wanted
     local list = list_wanted and case.list or nil
+    if case.unavailable and #case.checks == 1 then return nil, nil end
     if case.check == "deaf" then now = now + 20.5; return false, list_wanted and {} or nil end
     if case.check == "unknown" then return nil, list end
     if case.check == "slow" then now = now + 16; return true, list end
@@ -336,13 +344,13 @@ local quiet_wifi = setmetatable({ manager = Network, enable_radio = function() r
 local NATIVE = { { id = "0", ["ssid"] = "home", flags = "" } }
 local KOREADER = { home = { password = "x" } }
 local function run(label, setup, background)
-    case = { saved = {}, configured = {}, checks = {}, koreader_scans = 0 }
+    case = { saved = {}, configured = {}, checks = {}, tried = {}, koreader_scans = 0 }
     for key, value in pairs(setup) do case[key] = value end
     now, records = 0, 0
-    local ok = quiet_wifi:connect(not background)
+    local ok, empty = quiet_wifi:connect(not background, setup.real_wake)
     print(string.format("%s: result=%s, records=%d, checks=%d, KOReader scans=%d, %.2f s", label, tostring(ok),
         records, #case.checks, case.koreader_scans, now))
-    return ok
+    return ok, empty
 end
 
 -- 1. The 2026-12-11 case.
@@ -396,10 +404,51 @@ ok = run("background, KOReader's network", { saved = KOREADER, list = {}, check 
 check(not ok and records == 0 and #case.checks == 0 and case.koreader_scans == 1,
     "background work, KOReader's network: no scan check, KOReader's scan as before")
 
+local home_network, strong_network, weak_network, unknown_network = "home", "strong", "weak", "unknown"
+
 -- 9. A slow radio that works (11.5 Y8): its scan finishes at 16 s, past the join wait.
 ok = run("slow", { configured = NATIVE, check = "slow" })
 check(records == 0 and #case.checks == 1, "a scan finishing at 16 s: no record")
 ok = run("slow, KOReader's network", { saved = KOREADER, list = {}, check = "slow" })
 check(records == 0 and case.koreader_scans == 0, "a scan finishing at 16 s, KOReader's network: no record")
+ok = run("slow join", { configured = NATIVE, check = "slow", joins_at = 18 })
+check(ok and records == 0 and #case.checks == 1 and now == 18, "Kobo Home joins just after the slow scan")
+ok = run("slow join with list", { configured = NATIVE, saved = KOREADER, list = { { ssid = home_network } },
+    check = "slow", joins_at = 18 })
+check(ok and records == 0 and #case.checks == 1, "the scan lists Kobo Home's network and it joins shortly after")
+ok = run("late association", { configured = NATIVE, check = "deaf", joins_at = 20.5 })
+check(ok and records == 0, "an association at the end of an unfinished scan prevents a false fault")
+ok = run("late join", { configured = NATIVE, check = "deaf", joining_at = 20, joins_at = 21 })
+check(ok and records == 0, "a join already in progress at the end of an unfinished scan gets time to finish")
+
+-- 10. Only an unavailable scan gets another chance. A normal empty result is final.
+local networks = {
+    { ssid = weak_network, password = "x", signal_quality = 10 },
+    { ssid = strong_network, password = "x", signal_quality = 90 },
+    { ssid = strong_network, password = "x", signal_quality = 85 },
+    { ssid = unknown_network, signal_quality = 80 },
+    { ssid = home_network, password = "x", signal_quality = 65 },
+}
+ok = run("unavailable once", { saved = KOREADER, unavailable = true, list = networks, accept = "strong" })
+check(ok and records == 0 and #case.checks == 2 and #case.tried == 1, "a second scan can recover an unavailable list")
+ok = run("still unavailable", { saved = KOREADER, check = "unknown" })
+check(not ok and records == 0 and #case.checks == 2, "one retry only and no fault for unavailable scans")
+ok = run("normal empty scan", { saved = KOREADER, list = {} })
+check(not ok and records == 0 and #case.checks == 1, "no retry or fault for a completed empty scan")
+local _, empty = run("wake with no reception", { configured = NATIVE, list = {}, real_wake = true })
+check(empty and records == 0 and case.checks[1], "completed empty wake scan requests recovery without a fault")
+_, empty = run("wake away from home", { configured = NATIVE, list = networks, real_wake = true })
+check(not empty and records == 0, "other networks nearby rule out a shared radio retry")
+_, empty = run("wake joining late", { configured = NATIVE, list = {}, real_wake = true, joining_at = 14 })
+check(not empty and records == 0, "a pending association rules out a shared radio retry")
+
+-- 11. A single fallback, with no new scan and no duplicate network.
+ok = run("fallback", { saved = KOREADER, list = networks, accept = "home" })
+check(ok and table.concat(case.tried, ",") == "strong,home" and #case.checks == 1,
+    "after authentication fails, try the strongest other saved network")
+ok = run("fallback fails", { saved = KOREADER, list = networks, accept = "weak" })
+check(not ok and #case.tried == 2 and records == 0, "two failed authentications stop without a fault")
+ok = run("background", { saved = KOREADER, list = networks, accept = "home" }, true)
+check(not ok and #case.tried == 1 and #case.checks == 0, "sleep sync keeps its original single attempt")
 
 os.exit(failures == 0 and 0 or 1)

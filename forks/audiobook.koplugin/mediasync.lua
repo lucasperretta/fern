@@ -3375,7 +3375,7 @@ function MediaSync:showPlaybackBar()
                     end
                 end
                 if self.overlay_mode and self.plugin and self.plugin._startReaderAudiobook then
-                    self.plugin:_startReaderAudiobook(startPreparedTrack)
+                    self.plugin:_startReaderAudiobook(startPreparedTrack, true)
                 else
                     startPreparedTrack()
                 end

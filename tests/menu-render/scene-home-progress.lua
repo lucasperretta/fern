@@ -1,29 +1,11 @@
--- Render scene: Home's reading-progress marks (R70, patches/2-fern-home-progress.lua)
--- on made-up covers at device size (1264 x 1680). Most pages lay Home's grid
--- out here (5 x 4: 212 x 318 covers; the code-default 4 x 3: 286 x 429;
--- landscape 5 x 2: 308 x 462), round the covers' corners as Home does
--- (library_grid_radius 4, or 0 on the "-r0" pages) and give each cover the
--- patch's real M.paint, as the Home tile hook calls it. The "home-real"
--- pages go through the real thing: the stock cover browser's MosaicMenuItem
--- (stage plugins/coverbrowser.koplugin under KOBO_PATCHES) with the cover
--- grid patch and this patch's hook on it, over the real shelf painter
--- (library_home_background = "shelf-wood-roomy"; set KOBO_RENDER_SHELVES to
--- the repo's assets/home-backgrounds/). The floating Home folder's tiles are
--- drawn by the folder patch's real Grid at a folder scale of 0.7, with the
--- progress hook installed on it. The "home-real-A-shelf" pages show bar A
--- alone on the wood shelf over dark, light and mid covers, and with the
--- fill following eight Fern palettes (one per row).
+-- Reading progress on made-up covers at device size. Exercise the ribbon,
+-- finished seal and download badges in both orientations, grayscale, Night
+-- mode and several palettes, plus the Home folder view and the Home grid
+-- with Hardcover, shelves and the current book.
+-- For real Home tiles, stage plugins/coverbrowser.koplugin under KOBO_PATCHES
+-- and set KOBO_RENDER_SHELVES to the repo's assets/home-backgrounds/.
 -- Private covers: PNGs staged as <KOBO_PATCHES>/private-covers/own-N.png add
 -- "private-*" pages; run those only with a private KOBO_RENDER_OUT.
--- Each page shows four kinds of cover (rows) at 0 %, 5 %, 50 %, 95 % and
--- finished (columns): colourful, dark, near-white and busy covers on one
--- set, green, pale mint, rainbow and mid gray on the other. Pages: bar A,
--- bar B, the percentage alone and with each bar, in color, grayscale
--- (8-bit screen) and night, landscape, the 4 x 3 grid, folder tiles, next
--- to download badges, and with the colors following other Fern palettes.
--- Covers are flat colors, stripes, bands and noise with made-up titles: no
--- real book art. It checks every mark stays inside its cover (bar A in the
--- gap under it) and away from the badge, and prints KOBO_BAD for a failure.
 -- Run with KOBO_RENDER_SCRIPT=scene-home-progress.lua and a private
 -- KOBO_RENDER_OUT; KOBO_RENDER_ASSETS needs any shelf.jpg and cover.jpg.
 io.stdout:setvbuf("line")
@@ -163,12 +145,8 @@ local function cover(id, w, h)
 end
 
 -- ── Settings ────────────────────────────────────────────────────────────
-local function use(bar, bubble, colors)
-    G_reader_settings:saveSetting(Progress.BAR_SETTING, bar or "off")
-    G_reader_settings:saveSetting(Progress.BUBBLE_SETTING, bubble and true or false)
-    -- The default follows the palette (Sage by default: the badge greens).
-    if colors then G_reader_settings:saveSetting(Progress.COLORS_SETTING, colors)
-    else G_reader_settings:delSetting(Progress.COLORS_SETTING) end
+local function use(enabled)
+    G_reader_settings:saveSetting(Progress.SETTING, enabled)
 end
 local RADIUS = screen:scaleBySize(4)
 step("Home corner radius scaleBySize(4) = " .. RADIUS)
@@ -204,21 +182,16 @@ local function header(g, label)
         :paintTo(screen.bb, g.left, 74)
     screen.bb:paintRect(0, 118, W, 2, BB.COLOR_GRAY)
 end
-local function checkMarks(name, drawn, b, g)
-    if not drawn then return end
-    if drawn.under then
-        local u = drawn.under
-        expect(u.x == b.x and u.w == b.w and u.y == b.y + b.h, name .. ": bar A touches the cover's bottom edge")
-        expect(u.y + u.h <= b.y + b.h + (g.pitch - g.h), name .. ": bar A stays in the gap under its cover")
-        expect(u.r >= 0 and u.y - u.r >= b.y, name .. ": bar A's corner work stays on the cover's corners")
+local function checkMarks(name, box, bounds, progress, radius)
+    if not Progress.active() then
+        expect(not box, name .. " drew a ribbon while off")
+        return
     end
-    for _, key in ipairs({ "inside", "bubble" }) do
-        local l = drawn[key]
-        if l then
-            expect(l.x >= b.x and l.y >= b.y and l.x + l.w <= b.x + b.w and l.y + l.h <= b.y + b.h,
-                name .. ": " .. key .. " inside its cover")
-        end
-    end
+    local inset = box and bounds.x + bounds.w - box.x - box.w
+    expect(box and box.x >= bounds.x and box.y == bounds.y and inset >= 0 and inset <= (radius or 0)
+        and box.h <= bounds.h, name .. " ribbon must fit at the top right")
+    expect(box and box.text == Progress.label(progress) and (not not box.check) == progress.done,
+        name .. " must show the percentage or finished seal")
 end
 -- cells(i) returns the cover id, the progress (nil: none) and the badge state (nil: none).
 -- radius: the covers' corner rounding (default Home's, 0 for square covers).
@@ -249,8 +222,8 @@ local function page(name, label, grid_id, cells, radius)
                 expect(box ~= nil, name .. ": badge painted on cover " .. i)
             end
             if progress then
-                local drawn = Progress.paint(screen.bb, bounds, progress, { room = g.pitch - g.h, radius = radius })
-                checkMarks(name .. " cover " .. i, drawn, bounds, g)
+                local drawn = Progress.paint(screen.bb, bounds, progress, { radius = radius })
+                checkMarks(name .. " cover " .. i, drawn, bounds, progress, radius)
             end
         end
     end
@@ -263,38 +236,20 @@ local function grid(set)
         return set[row], LEVELS[col]
     end
 end
-local STYLES = {
-    { id = "A", bar = "under", label = "bar A, under the cover" },
-    { id = "B", bar = "inside", label = "bar B, inside the cover" },
-    { id = "pct", bubble = true, label = "percentage alone" },
-    { id = "A-pct", bar = "under", bubble = true, label = "bar A with the percentage" },
-    { id = "B-pct", bar = "inside", bubble = true, label = "bar B with the percentage" },
-}
-
--- Settings off: nothing at all.
-use("off", false)
-page("progress-off", "both settings off (the default): no marks; " .. LEVEL_TEXT, "5x4", grid(SET1))
-
-for _, s in ipairs(STYLES) do
-    use(s.bar, s.bubble)
-    page("progress-" .. s.id .. "-set1", s.label .. "; " .. LEVEL_TEXT, "5x4", grid(SET1))
-    page("progress-" .. s.id .. "-set2", s.label .. "; " .. LEVEL_TEXT, "5x4", grid(SET2))
+use(false)
+page("progress-off", "Reading progress off", "5x4", grid(SET1))
+use(true)
+for i, set in ipairs({ SET1, SET2 }) do
+    page("progress-set" .. i, "Reading progress · " .. LEVEL_TEXT, "5x4", grid(set))
+    page("progress-set" .. i .. "-r0", "Square covers · " .. LEVEL_TEXT, "5x4", grid(set), 0)
 end
--- Square covers (library_grid_radius 0).
-use("under", true)
-page("progress-A-pct-set1-r0", "square covers (radius 0): bar A with the percentage; " .. LEVEL_TEXT, "5x4", grid(SET1), 0)
-page("progress-A-pct-set2-r0", "square covers (radius 0): bar A with the percentage; " .. LEVEL_TEXT, "5x4", grid(SET2), 0)
-
+page("progress-r18", "Corner rounding 18 · " .. LEVEL_TEXT, "5x4", grid(SET1), screen:scaleBySize(18))
 
 -- Grayscale: an 8-bit screen, color rendering off.
 KOBO_COLOR = false
 local color_bb = screen.bb
 screen.bb = BB.new(W, H, BB.TYPE_BB8)
-for _, s in ipairs({ STYLES[1], STYLES[5] }) do
-    use(s.bar, s.bubble)
-    page("progress-" .. s.id .. "-set1-gray", "grayscale (8-bit screen): " .. s.label, "5x4", grid(SET1))
-    page("progress-" .. s.id .. "-set2-gray", "grayscale (8-bit screen): " .. s.label, "5x4", grid(SET2))
-end
+page("progress-gray", "Grayscale", "5x4", grid(SET1))
 screen.bb:free()
 screen.bb = color_bb
 KOBO_COLOR = true
@@ -302,17 +257,10 @@ KOBO_COLOR = true
 -- Night: painted inverted, saved with the inverse flag cleared (what the screen shows).
 screen.night_mode = true
 Theme.invalidate()
-for _, s in ipairs({ STYLES[1], STYLES[5] }) do
-    use(s.bar, s.bubble)
-    page("progress-" .. s.id .. "-set1-night", "night mode: " .. s.label, "5x4", grid(SET1))
-    page("progress-" .. s.id .. "-set2-night", "night mode: " .. s.label, "5x4", grid(SET2))
-end
+page("progress-night", "Night mode", "5x4", grid(SET2))
 KOBO_COLOR = false
 screen.bb = BB.new(W, H, BB.TYPE_BB8)
-use("inside", true)
-page("progress-B-pct-set1-night-gray", "night mode, grayscale: bar B with the percentage", "5x4", grid(SET1))
-use("under", true)
-page("progress-A-pct-set1-night-gray", "night mode, grayscale: bar A with the percentage", "5x4", grid(SET1))
+page("progress-night-gray", "Night mode in grayscale", "5x4", grid(SET1))
 screen.bb:free()
 screen.bb = color_bb
 KOBO_COLOR = true
@@ -327,26 +275,17 @@ local function four(set)
         return set[row], FOUR[col]
     end
 end
-use("under", true)
-page("progress-A-pct-4x3", "4 x 3 grid: bar A with the percentage; columns: 0 %, 5 %, 50 %, finished", "4x3",
-    four({ "stripes", "paper", "green" }))
-use("inside", true)
-page("progress-B-pct-4x3", "4 x 3 grid: bar B with the percentage; columns: 0 %, 5 %, 50 %, finished", "4x3",
-    four({ "busy", "navy", "mint" }))
+page("progress-4x3", "4 × 3 · 0 %, 5 %, 50 %, finished", "4x3", four({ "stripes", "paper", "green" }))
 
 -- Landscape: a 1680 x 1264 screen, the 5 x 2 grid.
 W, H = 1680, 1264
 screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
 step("landscape scaleBySize(16) = " .. screen:scaleBySize(16))
-use("under", true)
-page("progress-A-pct-landscape", "landscape 5 x 2: bar A with the percentage; " .. LEVEL_TEXT, "land",
+page("progress-landscape", "Landscape · " .. LEVEL_TEXT, "land",
     function(i) return ({ "stripes", "paper" })[math.floor((i - 1) / 5) + 1], LEVELS[(i - 1) % 5 + 1] end)
-use("inside", true)
-page("progress-B-pct-landscape", "landscape 5 x 2: bar B with the percentage; " .. LEVEL_TEXT, "land",
-    function(i) return ({ "busy", "green" })[math.floor((i - 1) / 5) + 1], LEVELS[(i - 1) % 5 + 1] end)
 screen.night_mode = true
 Theme.invalidate()
-page("progress-B-pct-landscape-night", "landscape, night: bar B with the percentage; " .. LEVEL_TEXT, "land",
+page("progress-landscape-night", "Landscape in Night mode · " .. LEVEL_TEXT, "land",
     function(i) return ({ "navy", "rainbow" })[math.floor((i - 1) / 5) + 1], LEVELS[(i - 1) % 5 + 1] end)
 screen.night_mode = false
 Theme.invalidate()
@@ -362,30 +301,21 @@ local MIXED = {
     { "gray", nil, "8%" }, { "stripes", nil, "idle" }, { "navy", LEVELS[5] }, { "paper", nil, true }, { "busy", LEVELS[2] },
 }
 local function mixed(i) local c = MIXED[i]; return c[1], c[2], c[3] end
-use("inside", true)
-page("progress-B-pct-with-badges", "bar B with the percentage next to download badges (remote books)", "5x4", mixed)
-use("under", true)
-page("progress-A-pct-with-badges", "bar A with the percentage next to download badges (remote books)", "5x4", mixed)
-
--- Colors following the Fern palette (fern_home_progress_colors = "palette").
+page("progress-with-badges", "Reading progress next to download badges", "5x4", mixed)
 for _, palette in ipairs({ "sage", "berry", "sky", "ochre" }) do
     Theme.set("palette", palette)
     Theme.invalidate()
-    use("inside", true, "palette")
-    page("progress-B-pct-palette-" .. palette, "colors follow the palette (" .. palette .. "): bar B with the percentage", "5x4", grid(SET1))
-    use("under", true, "palette")
-    page("progress-A-pct-palette-" .. palette, "colors follow the palette (" .. palette .. "): bar A with the percentage", "5x4", grid(SET2))
+    page("progress-palette-" .. palette, "Reading progress · " .. palette, "5x4", grid(SET1))
 end
 Theme.set("palette", "berry")
 screen.night_mode = true
 Theme.invalidate()
-use("inside", true, "palette")
-page("progress-B-pct-palette-berry-night", "colors follow the palette (berry), night: bar B with the percentage", "5x4", grid(SET1))
+page("progress-palette-berry-night", "Berry in Night mode", "5x4", grid(SET1))
 screen.night_mode = false
 Theme.reset()
 Theme.invalidate()
 
--- The floating Home folder's tiles: the folder patch's real Grid, hooked.
+-- Home folder view through the folder patch's Grid.
 local covers_by_path = {}
 package.loaded.bookinfomanager = {
     getBookInfo = function(_, path) return { cover_bb = covers_by_path[path] } end,
@@ -419,10 +349,7 @@ if Grid then
         view:free()
         emit(name)
     end
-    use("under", true)
-    folderPage("progress-A-pct-folder", "floating Home folder tiles (scale 0.7): bar A with the percentage; " .. LEVEL_TEXT, SET1)
-    use("inside", true)
-    folderPage("progress-B-pct-folder", "floating Home folder tiles (scale 0.7): bar B with the percentage; " .. LEVEL_TEXT, SET2)
+    folderPage("progress-folder", "Home folder view · " .. LEVEL_TEXT, SET1)
 end
 
 -- ── Home through the real tile hook ────────────────────────────────────
@@ -430,10 +357,12 @@ end
 -- (fitted, rounded covers sitting on the shelf's ledges) and this patch's
 -- hook on its paintTo; the marks' bounds come from the tile's own widgets.
 local function realHome()
-    if not io.open("/patches/coverbrowser.koplugin/mosaicmenu.lua", "r") then
+    local source = io.open("/patches/coverbrowser.koplugin/mosaicmenu.lua", "r")
+    if not source then
         step("home-real skipped: stage plugins/coverbrowser.koplugin under KOBO_PATCHES")
         return
     end
+    source:close()
     package.path = "/patches/coverbrowser.koplugin/?.lua;" .. package.path
     local Geom = require("ui/geometry")
     local BookList = require("ui/widget/booklist")
@@ -470,56 +399,74 @@ local function realHome()
         expect(ok, "home-real: the cover grid patch's hook runs: " .. tostring(e))
     end
     Progress.install(plugin)
-    local mosaic = require("mosaicmenu")
-    local Item = Progress._upvalue(mosaic._updateItemsBuildUI, "MosaicMenuItem", 3)
+    local CoverGrid = require("mosaicmenu")
+    local Item = Progress._upvalue(CoverGrid._updateItemsBuildUI, "MosaicMenuItem", 3)
     expect(Item and Item._fern_progress_hooked, "home-real: the tile class carries the progress hook")
     if not Item then return end
     local Shelves = package.loaded.kobo_library_shelves
     local last
     local paint = Progress.paint
-    Progress.paint = function(bb, bounds, progress, opts)
-        local drawn = paint(bb, bounds, progress, opts)
-        last = { bounds = bounds, drawn = drawn, opts = opts }
+    Progress.paint = function(bb, bounds, progress, options)
+        local drawn = paint(bb, bounds, progress, options)
+        last = { bounds = bounds, drawn = drawn, radius = options and options.radius,
+            square_bottom_right = options and options.square_bottom_right }
         return drawn
     end
     local TOP, FOOT = 120, 110
     local KINDS4 = { "stripes", "navy", "paper", "busy", "green", "mint", "rainbow", "gray" }
     local function home(name, label, opts)
-        G_reader_settings:saveSetting("library_home_background", opts.shelf or "off")
+        G_reader_settings:saveSetting("library_home_background", "off")
+        G_reader_settings:saveSetting("library_show_shelves", opts.shelf == true)
+        G_reader_settings:saveSetting("library_shelf_style", "shelf-wood")
+        G_reader_settings:saveSetting("library_hardcover", opts.hardcover == true)
         G_reader_settings:saveSetting("library_grid_radius", opts.radius)
+        G_reader_settings:saveSetting("library_grid_gap", opts.gap or 8)
+        local cols, rows = opts.current and 4 or 5, opts.current and 3 or 4
         local chooser = { name = "filemanager", display_mode_type = "mosaic", _do_cover_images = true, path = "/home",
-            inner_dimen = Geom:new{ w = W, h = H - TOP - FOOT }, others_height = 0, nb_cols = 5, nb_rows = 4,
+            inner_dimen = Geom:new{ w = W, h = H - TOP - FOOT },
+            nb_cols_portrait = cols, nb_rows_portrait = rows, item_table = {},
             getBookInfo = BookList.getBookInfo, ui = {}, show_parent = {}, page = 1 }
-        -- 2-clean-library-grid.lua _recalculateDimen's arithmetic, then the
-        -- progress patch's wrapper (room for bar A under every row).
-        local cols, rows = 5, 4
-        local gap = screen:scaleBySize(opts.gap or 8)
-        local margin, clear = screen:scaleBySize(16), screen:scaleBySize(12)
-        local width, height = chooser.inner_dimen.w, chooser.inner_dimen.h
-        local ledge
-        if opts.shelf then
-            local available = math.floor((height - 2 * clear - rows) / (2 * rows - 1))
-            ledge = math.max(0, math.min(screen:scaleBySize(12), gap + 2, available))
+        local count = opts.current and 1 + cols * (rows - 1) or cols * rows
+        for tile = 1, count do
+            local i = opts.current and tile > 1 and tile + cols - 1 or tile
+            chooser.item_table[tile] = { is_file = true, path = "/home/book-" .. i .. ".epub", text = "Book " .. i }
         end
-        chooser._library_shelf_ledge_height = ledge
-        chooser.item_margin, chooser._library_row_gap = gap, ledge and 2 * ledge or gap
-        chooser.item_width = math.floor((width - 2 * margin - (cols - 1) * gap) / cols)
-        local fit = math.floor((height - 2 * clear - (rows - 1) * chooser._library_row_gap - (ledge or 0)) / rows)
-        chooser.item_height = math.min(fit, math.floor(chooser.item_width * 3 / 2))
-        chooser.item_dimen = Geom:new{ w = chooser.item_width, h = chooser.item_height }
-        chooser._library_grid_left = math.floor((width - cols * chooser.item_width - (cols - 1) * gap) / 2)
-        chooser._library_grid_top = math.max(0, math.floor((height - rows * chooser.item_height
-            - (rows - 1) * chooser._library_row_gap - (ledge or 0)) / 2))
-        local gap_before = chooser._library_row_gap
-        if Progress.barStyle() == "under" then Progress.reserveRoom(chooser) end
+        CoverGrid._recalculateDimen(chooser)
+        if opts.current then
+            chooser._fern_current_entry = chooser.item_table[1]
+            chooser._fern_current_entry.title, chooser._fern_current_entry.author = "The River", "A. Reader"
+        end
+        local binding = chooser._fern_hardcover
+        expect((binding ~= nil) == (opts.hardcover == true), name .. ": Hardcover matches the setting")
+        local front, spine
+        if binding then
+            front = binding.front
+            binding.front = function(bb, x, y, w, h, dx, dy, radius)
+                spine = { x = x, y = y, w = w, h = h, dx = dx, dy = dy, radius = radius }
+                return front(bb, x, y, w, h, dx, dy, radius)
+            end
+        end
         screen.bb:fill(BB.COLOR_WHITE)
         header({ left = 42 }, label)
         if Shelves then Shelves.paint(chooser, screen.bb, 0, TOP) end
+        local layer = chooser._library_background
+        if opts.shelf then expect(layer and layer.ledge, name .. ": the shelf art loaded") end
         local iw, ih, row_gap = chooser.item_width, chooser.item_height, chooser._library_row_gap
-        for i = 1, cols * rows do
+        local gap = chooser.item_margin
+        local top = TOP + (opts.current and chooser._fern_current_top or chooser._library_grid_top)
+        for tile = 1, count do
+            local current = opts.current and tile == 1
+            local i = opts.current and not current and tile + cols - 1 or tile
             local row, col = math.floor((i - 1) / cols), (i - 1) % cols
+            local tw, th = iw, ih
             local x = chooser._library_grid_left + col * (iw + gap)
-            local y = TOP + chooser._library_grid_top + row * (ih + row_gap)
+            local y = top + row * (ih + row_gap)
+            if current then
+                x = chooser._fern_current_left
+                tw, th = W - 2 * x, chooser._fern_current_height
+            elseif opts.current then
+                y = y + chooser._fern_current_height - ih
+            end
             local path = "/home/book-" .. i .. ".epub"
             -- opts.kinds: one cover kind per row, opts.col_kinds per column (else
             -- the eight kinds in turn); opts.palettes: one Fern palette per row.
@@ -530,75 +477,65 @@ local function realHome()
                 Theme.invalidate()
             end
             art_by_path[path] = cover(kind, 212, 318)
-            local level = LEVELS[(i - 1) % 5 + 1]
+            local level = current and LEVELS[3] or LEVELS[(i - 1) % 5 + 1]
             BookList.book_info_cache[path] = { been_opened = true, percent_finished = level.part,
                 status = level.done and "complete" or "reading" }
-            local item = Item:new{ entry = { is_file = true, path = path, text = "Book " .. i }, text = "Book " .. i,
-                menu = chooser, dimen = Geom:new{ w = iw, h = ih }, width = iw, height = ih, do_cover_image = true }
-            last = nil
+            local entry = chooser.item_table[tile]
+            local item = Item:new{ entry = entry, text = entry.text,
+                menu = chooser, dimen = Geom:new{ w = tw, h = th }, width = tw, height = th, do_cover_image = true }
+            last, spine = nil, nil
             item:paintTo(screen.bb, x, y)
+            if current then expect(item._fern_current_painted, name .. " current book must paint") end
             local d = last and last.drawn
             expect(d ~= nil, name .. " tile " .. i .. ": the hook painted marks")
             if d then
                 local b = last.bounds
-                expect(b.x >= x and b.x + b.w <= x + iw and b.y >= y and b.y + b.h <= y + ih,
+                expect(b.x >= x and b.x + b.w <= x + tw and b.y >= y and b.y + b.h <= y + th,
                     name .. " tile " .. i .. ": the marks' bounds are the tile's cover")
-                expect(last.opts.radius == (opts.radius > 0 and screen:scaleBySize(opts.radius) or 0),
-                    name .. " tile " .. i .. ": bar A rounds with the cover (" .. tostring(last.opts.radius) .. ")")
-                if d.under then
-                    local u = d.under
-                    expect(u.y == b.y + b.h and u.x == b.x and u.w == b.w, name .. " tile " .. i .. ": bar A under the cover")
-                    expect(u.y + u.h <= y + ih + row_gap, name .. " tile " .. i .. ": bar A clear of the next row")
-                    local rd = item.refresh_dimen
-                    expect(rd and rd.y + rd.h >= u.y + u.h, name .. " tile " .. i .. ": the tile's refresh covers bar A")
+                expect(last.radius == (current and 0 or screen:scaleBySize(opts.radius)), name .. " corner radius")
+                expect(last.square_bottom_right == (binding ~= nil and not current),
+                    name .. ": the ribbon follows the Hardcover corners")
+                if binding then
+                    expect(spine and spine.x == b.x and spine.y == b.y and spine.w == b.w and spine.h == b.h
+                        and spine.dx > 0 and spine.dy > 0, name .. ": the spine and ribbon use the same cover")
+                    if current then expect(spine and spine.radius == 0, name .. ": the current book spine is square") end
                 end
-                if d.inside then
-                    local l = d.inside
-                    expect(l.x >= b.x and l.y >= b.y and l.x + l.w <= b.x + b.w and l.y + l.h <= b.y + b.h,
-                        name .. " tile " .. i .. ": bar B inside its cover")
-                end
+                checkMarks(name .. " tile " .. i, d, b, level, last.radius)
             end
             item:free()
         end
-        step(name .. ": row gap " .. gap_before .. " -> " .. row_gap .. ", tile " .. iw .. " x " .. ih)
-        local layer = chooser._library_background
+        step(name .. ": row gap " .. row_gap .. ", tile " .. iw .. " x " .. ih)
+        if binding then binding.front = front end
         if layer then
             if layer.image then layer.image:free() end
             if layer.ledge then layer.ledge:free() end
         end
         emit(name)
     end
-    use("under", true)
-    home("progress-home-real-A-pct-shelf-r4", "real tiles, wood shelves (inset ledges), radius 4: bar A with the percentage; "
-        .. "columns: 0 %, 5 %, 50 %, 95 %, finished", { shelf = "shelf-wood-roomy", radius = 4 })
-    use("under", false)
-    home("progress-home-real-A-shelf-covers", "real tiles, wood shelves, radius 4: bar A alone; rows: dark (navy), light "
-        .. "(paper), mid (gray), dark green; " .. LEVEL_TEXT, { shelf = "shelf-wood-roomy", radius = 4,
-        kinds = { "navy", "paper", "gray", "green" } })
-    home("progress-home-real-A-shelf-covers-r0", "real tiles, wood shelves, radius 0: bar A alone; rows: navy, paper, "
-        .. "gray, dark green; " .. LEVEL_TEXT, { shelf = "shelf-wood-roomy", radius = 0,
-        kinds = { "navy", "paper", "gray", "green" } })
+    G_reader_settings:delSetting(Progress.SETTING)
+    home("progress-home-current", "Current book and rounded Hardcover covers",
+        { current = true, hardcover = true, shelf = true, radius = 18 })
+    for _, radius in ipairs({ 0, 4, 18 }) do
+        home("progress-home-real-shelf-r" .. radius, "Wood shelves · " .. LEVEL_TEXT,
+            { shelf = true, radius = radius, kinds = { "navy", "paper", "gray", "green" } })
+        home("progress-home-real-r" .. radius, "Plain · " .. LEVEL_TEXT, { radius = radius })
+    end
     local MIX5 = { "navy", "paper", "gray", "busy", "mint" }
-    home("progress-home-real-A-shelf-palettes-1", "wood shelves, bar A alone, fill per palette (rows): sage, cherry, "
+    home("progress-home-real-shelf-palettes-1", "Wood shelves · ink per palette · sage, cherry, "
         .. "walnut, terracotta; covers: navy, paper, gray, busy, mint at " .. LEVEL_TEXT,
-        { shelf = "shelf-wood-roomy", radius = 4, col_kinds = MIX5, palettes = { "sage", "cherry", "walnut", "terracotta" } })
-    home("progress-home-real-A-shelf-palettes-2", "wood shelves, bar A alone, fill per palette (rows): oak, indigo, "
+        { shelf = true, radius = 4, col_kinds = MIX5, palettes = { "sage", "cherry", "walnut", "terracotta" } })
+    home("progress-home-real-shelf-palettes-2", "Wood shelves · ink per palette · oak, indigo, "
         .. "ochre, berry; covers: navy, paper, gray, busy, mint at " .. LEVEL_TEXT,
-        { shelf = "shelf-wood-roomy", radius = 4, col_kinds = MIX5, palettes = { "oak", "indigo", "ochre", "berry" } })
+        { shelf = true, radius = 4, col_kinds = MIX5, palettes = { "oak", "indigo", "ochre", "berry" } })
     Theme.reset()
     Theme.invalidate()
-    use("under", true)
-    home("progress-home-real-A-pct-shelf-r0", "real tiles, wood shelves (inset ledges), radius 0: bar A with the percentage",
-        { shelf = "shelf-wood-roomy", radius = 0 })
-    home("progress-home-real-A-pct-r4", "real tiles, no background, radius 4: bar A with the percentage", { radius = 4 })
-    home("progress-home-real-A-pct-r0", "real tiles, no background, radius 0: bar A with the percentage", { radius = 0 })
-    home("progress-home-real-A-pct-gap0", "real tiles, cover spacing 0: room kept for bar A under every row",
-        { radius = 4, gap = 0 })
-    use("inside", true)
-    home("progress-home-real-B-pct-shelf-r4", "real tiles, wood shelves (inset ledges), radius 4: bar B with the percentage",
-        { shelf = "shelf-wood-roomy", radius = 4 })
+    home("progress-home-real-gap0", "Real tiles with zero cover spacing", { radius = 4, gap = 0 })
     Progress.paint = paint
     G_reader_settings:delSetting("library_home_background")
+    G_reader_settings:delSetting("library_show_shelves")
+    G_reader_settings:delSetting("library_shelf_style")
+    G_reader_settings:delSetting("library_hardcover")
+    G_reader_settings:delSetting("library_grid_gap")
     G_reader_settings:delSetting("library_grid_radius")
 end
 local real_ok, real_err = pcall(realHome)
@@ -628,21 +565,13 @@ if #own > 0 then
         return art, level
     end
     local function privatePages(suffix, label)
-        use("under", false)
-        page("private-A" .. suffix, label .. ": bar A", "5x4", ownCells)
-        use("under", true)
-        page("private-A-pct" .. suffix, label .. ": bar A (final) with the percentage", "5x4", ownCells)
-        use("inside", true)
-        page("private-B-pct" .. suffix, label .. ": bar B with the percentage", "5x4", ownCells)
+        page("private-ribbon" .. suffix, label, "5x4", ownCells)
     end
     privatePages("", "own covers, colour")
     for _, palette in ipairs({ "berry", "indigo", "ochre" }) do
         Theme.set("palette", palette)
         Theme.invalidate()
-        use("under", true)
-        page("private-A-pct-palette-" .. palette, "own covers, palette " .. palette .. ": bar A", "5x4", ownCells)
-        use("inside", true)
-        page("private-B-pct-palette-" .. palette, "own covers, palette " .. palette .. ": bar B", "5x4", ownCells)
+        privatePages("-palette-" .. palette, "Own covers · " .. palette)
     end
     Theme.reset()
     Theme.invalidate()

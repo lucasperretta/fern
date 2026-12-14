@@ -8,7 +8,7 @@ Usage: luajit tests/kobo-menu-audio-rows.lua <repo root> <stock koreader root> [
 (the plugin defaults to $AUDIOBOOK_FORK, else <repo root>/forks/audiobook.koplugin)
 
 Checks, with a stand-in for the audiobook plugin:
-  - the rows' order and icons: Speed, Surrounding text, Sleep timer, Chapters,
+  - the rows' order and icons: Speed, Surrounding text, Dim text, Sleep timer, Chapters,
     Page buttons control audio, Button press, Button hold
   - Surrounding text shows visibility (100 − the stored dim): unset reads 40 %;
     a stored dim keeps its meaning (55 → 45 %); − / + step to the next 10 %,
@@ -129,10 +129,11 @@ do
     local plugin = newPlugin{}
     local panel = openAudio(plugin)
     local texts = table.concat(rowTexts(panel), " | ")
-    check(texts:find("Speed | Surrounding text | Sleep timer | Chapters | Page buttons control audio | Button press | Button hold | Headphone buttons", 1, true) == 1,
+    check(texts:find("Speed | Surrounding text | Dim text | Sleep timer | Chapters | Page buttons control audio | Button press | Button hold | Headphone buttons", 1, true) == 1,
         "Audio tab order, got " .. texts)
     local surround, buttons = rowNamed(panel, "Surrounding text"), rowNamed(panel, "Page buttons control audio")
     check(surround and surround.item.kobo_icon == "contrast", "Surrounding text has the contrast icon")
+    check(rowNamed(panel, "Dim text").item.kobo_icon == "contrast", "Dim text shares the contrast icon")
     check(buttons and buttons.item.kobo_icon == "volume", "Page buttons has the volume icon")
     -- The page buttons' own glyph, one concept for both rows (IC2).
     check(rowNamed(panel, "Button press").item.kobo_icon == "page-button", "Button press has the page-button icon")
@@ -232,6 +233,29 @@ do
     local plugin = newPlugin{}
     local panel = openAudio(plugin)
     local function tap(row) press(panel, row.dimen.x + math.floor(row.width / 2), row.dimen.y + math.floor(row.height / 2)) end
+    check(valueOf(rowNamed(panel, "Dim text")) == "All around" and next(plugin.store) == nil, "Dim text defaults without a write")
+    tap(rowNamed(panel, "Dim text"))
+    local around, ahead = rowNamed(panel, "All around"), rowNamed(panel, "Only ahead")
+    check(panel:pageTitle() == "Dim text" and radios(panel) == 2 and around.dimen.y < ahead.dimen.y, "Dim text choices in order")
+    check(around.item.checked_func() and not ahead.item.checked_func(), "All around is checked")
+    tap(ahead)
+    check(plugin.store.aligned_focus_mode == "ahead" and plugin.store.aligned_focus_dim == nil
+        and plugin.repaints == 1, "Only ahead repaints without changing visibility")
+    check(rowNamed(panel, "Only ahead").item.checked_func() and not rowNamed(panel, "All around").item.checked_func(),
+        "the check moves to Only ahead")
+    back(panel)
+    check(valueOf(rowNamed(panel, "Dim text")) == "Only ahead", "Audio shows the saved choice")
+    tap(rowNamed(panel, "Dim text"))
+    tap(rowNamed(panel, "All around"))
+    back(panel)
+    check(valueOf(rowNamed(panel, "Dim text")) == "All around" and plugin.store.aligned_focus_mode == "around"
+        and plugin.repaints == 2, "switching back repaints once")
+    panel:closeMenu()
+end
+do
+    local plugin = newPlugin{}
+    local panel = openAudio(plugin)
+    local function tap(row) press(panel, row.dimen.x + math.floor(row.width / 2), row.dimen.y + math.floor(row.height / 2)) end
     local press_row, hold_row = rowNamed(panel, "Button press"), rowNamed(panel, "Button hold")
     check(press_row and press_row.enabled and valueOf(press_row) == "Sentence", "Button press: enabled, Sentence by default")
     check(hold_row and hold_row.enabled and valueOf(hold_row) == "Volume",
@@ -307,6 +331,7 @@ do
     local plugin = newPlugin{}
     plugin.path = root .. "/tests/menu-render" -- a folder without the plugin's files
     local panel = openAudio(plugin)
+    check(not rowNamed(panel, "Surrounding text") and not rowNamed(panel, "Dim text"), "no dim rows without focusdim.lua")
     check(rowNamed(panel, "Page buttons control audio") and not rowNamed(panel, "Button press")
         and not rowNamed(panel, "Button hold") and not rowNamed(panel, "Headphone buttons"), "no selects without pagebuttons.lua")
     panel:closeMenu()
@@ -355,7 +380,7 @@ do
     UI:show(panel)
     UI:runTicks()
     panel:paintTo(bb, 0, 0)
-    check(not rowNamed(panel, "Surrounding text") and not rowNamed(panel, "Page buttons control audio")
+    check(not rowNamed(panel, "Surrounding text") and not rowNamed(panel, "Dim text") and not rowNamed(panel, "Page buttons control audio")
         and not rowNamed(panel, "Button press") and not rowNamed(panel, "Button hold"), "no plugin: none of the rows")
     panel:closeMenu()
 end

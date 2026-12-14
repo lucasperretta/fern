@@ -150,16 +150,22 @@ Eject the drive safely, then unplug. The Kobo notices `Kobo.tgz`, shows an updat
 
 The Kobo Home bar now has a **Fern** tab with a frond icon. Tap it. Bluetooth and Wi-Fi turn on, the Kobo joins your saved network, and Fern opens after a few seconds. Hold the tab instead to get the NickelMenu list.
 
+On Home, tap the page count in the footer to jump to another page. The count appears only when there is more than one page.
+
 ## 🌱 First run
 
-Do these once, inside Fern. The panel opens when you tap the status bar at the top of the screen.
+Do these once, inside Fern. Swipe down from the top edge to open the panel.
 
-1. **Covers on Home.** In the panel, open **Settings → Library** and set the display mode to **Mosaic with cover images**. Fern's shelves, Storyteller titles and Home controls appear in this mode, in the folder KOReader uses as its Home folder.
-2. **Quiet Wi-Fi.** In **Settings → Connections**, set *Action when Wi-Fi is off* to **turn on**, *Action when done with Wi-Fi* to **leave on**, and enable **Automatically restore Wi-Fi connection after resume**. Wi-Fi then comes back by itself after sleep, without prompts.
+1. **Covers on Home.** Fern shows the cover grid automatically, even if you used a different view before. Under **Settings → Library → Cover grid layout**, **Show current book** and **Hardcover** are on by default. The last book opened appears once on page one with its full cover and up to two lines each for the title and author. Hardcover adds depth to covers and ledges. Portrait defaults to 4 × 3 and landscape to 5 × 2. Set both dimensions under **Cover grid layout**. **Reading progress** starts on. **Home background** and **Shelf style** start at Wood. Choose inset Wood or Grayscale shelves, or turn them off with **Show shelves**.
+2. **Quiet Wi-Fi.** In **Settings → Connections**, set *Action when Wi-Fi is off* to **turn on**, *Action when done with Wi-Fi* to **leave on**, and enable **Automatically restore Wi-Fi connection after resume**. Fern then tries to reconnect after sleep, even if the previous attempt failed. When both radios need to start, Bluetooth gets the first six seconds. If a wake scan finishes with no networks, Fern can hold idle Bluetooth off for one Wi-Fi retry. This requires no connected device and no headphone or audio work. Fern restores Bluetooth afterward. If you switched either one off, tap its icon on Home to turn it back on. Tap again for controls. **Cancel** stops a Wi-Fi scan and keeps your saved networks.
 3. **Storyteller.** Follow [storyteller.md](storyteller.md) to set the server address and log in.
-4. **Headphones.** Open a read-along book, then **Audio → Headphones** in the panel. Put your headphones in pairing mode and choose them.
+4. **Headphones.** Open a read-along book, then **Audio → Devices** in the panel. Put your headphones in pairing mode and choose them. If you press Play before they connect, **Choose a device** closes and narration starts once they’re ready. To take AirPods playing on another device, use **Connect** or **Play**.
 5. **Whole sentences.** In a read-along book, open **Text → Typography & styles → Style tweaks → User style tweaks** and hold **Keep narrated sentences on one page**, then choose **Use on all books**.
 6. **Theme.** **Settings → Theme & colors** has the palettes, the battery style and the night palette. The defaults are sage at Strong intensity.
+
+New installs use AM/PM by default. Updates keep the existing time format. Turn off **Settings → Language, time & units → Time and date → 12-hour clock** for 24-hour time.
+
+**Settings → Sleep & power → Sleep screen** defaults to **Match Home**, which uses the portrait crop limit. Choose **Never crop** to keep the previous fit or **Always crop** to fill the screen. With a book open, **Always crop this book** applies only to that book.
 
 Fonts are yours to choose. Fern ships none. To add one, copy its files to a `fonts` folder at the top of the Kobo drive and pick it under **Text → Font**.
 
@@ -189,18 +195,22 @@ That is thirteen stock files replaced and two added. The package holds the patch
 
 | Path | Purpose |
 |---|---|
-| `.adds/koreader/patches/2-kobo-menu-panel.lua`, `KoboMenuPanel.lua`, `kobo-menu-screens.lua`, `kobo-menu-plan.lua`, `kobo-bottom-panel.lua` | The panel: rail, pages, steppers, and where each KOReader setting lives |
+| `.adds/koreader/patches/2-kobo-menu-panel.lua`, `KoboMenuPanel.lua`, `kobo-menu-screens.lua`, `kobo-menu-plan.lua` | The panel, rail, pages, steppers and placement of KOReader settings |
+| `.adds/koreader/patches/2-fern-clock-format.lua` | Default AM/PM once, then honor your clock setting |
 | `.adds/koreader/patches/2-kobo-reader-sheets.lua`, `2-kobo-home-sheets.lua`, `KoboActionSheet.lua` | Sheets for selections, highlights, notes, links and books |
-| `.adds/koreader/patches/kobo-status-bar.lua`, `kobo-status-popups.lua`, `KoboStatusPopups.lua`, `KoboPopup.lua` | Status bar and its Wi-Fi, Bluetooth, battery and light popups |
+| `.adds/koreader/patches/kobo-status-bar.lua`, `KoboClockPopup.lua`, `kobo-status-popups.lua`, `KoboStatusPopups.lua`, `KoboPopup.lua` | Status bar, clock popup, Wi-Fi, Bluetooth, battery and light controls |
+| `.adds/koreader/patches/kobo-bottom-panel.lua` | Home footer and page controls |
+| `.adds/koreader/patches/FernWifiScan.lua`, `2-fern-dialogs-shared.lua` | Cancelable Wi-Fi scans and shared dialog styling |
 | `.adds/koreader/patches/KoboTheme.lua`, `KoboThemeLoad.lua`, `kobo-theme-menu.lua`, `KoboPressFeedback.lua` | Theme & colors: palettes, intensities, press tint |
 | `.adds/koreader/patches/KoboBatteryIcon.lua` | Battery indicator |
 | `.adds/koreader/patches/2-kobo-theme.lua` | Theme & colors in stock parts: the reader footer, the battery fill and highlight colors |
 | `.adds/koreader/patches/2-fern-name.lua` | The Fern name in the file browser title and the About dialog |
-| `.adds/koreader/patches/2-clean-library-grid.lua`, `2-material-library-icons.lua` | Home cover grid, shelves, backgrounds, Home title bar |
+| `.adds/koreader/patches/2-clean-library-grid.lua`, `2-material-library-icons.lua`, `FernCurrentBook.lua`, `FernHardcover.lua` | Home cover grid, Show current book, Hardcover, shelves, backgrounds and icons |
+| `.adds/koreader/patches/2-sleep-screen-crop.lua` | Book cover cropping on the Sleep screen |
 | `.adds/koreader/patches/storyteller-home/` | Storyteller library on Home: catalog, covers, search, sort, downloads |
 | `.adds/koreader/patches/STHOME/SEARCH.LUA`, `BOOKACT.LUA` | Short-name copies of two Home modules, used if the drive loses a long file name |
 | `.adds/koreader/patches/kobo-menu-icons/`, `kobo-popup-icons/` | Icons for the panel, sheets and popups |
-| `.adds/koreader/icons/lucide-fine/` | Icons for Home, the status bar and notices |
+| `.adds/koreader/icons/lucide-fine/` | Round controls for the status bar and Home footer, plus icons for notices |
 | `.adds/koreader/assets/home-backgrounds/` | Shelves and paper patterns for Home |
 | `.adds/koreader/settings/reader_menu_order.lua`, `filemanager_menu_order.lua` | Order of KOReader's own menus, kept as a fallback when the panel is off |
 
@@ -209,7 +219,7 @@ That is thirteen stock files replaced and two added. The package holds the patch
 | Path | Purpose |
 |---|---|
 | `.adds/koreader/patches/2-kobo-fw6-battery.lua` | Reads the battery from the place firmware 6 moved it to. Without it the level is wrong |
-| `.adds/koreader/patches/2-book-opening-hourglass.lua` | A card with the book's cover, title and author while it opens |
+| `.adds/koreader/patches/2-book-opening-hourglass.lua` | A book card with a clock, cover, title, author and reading progress while the book opens |
 | `.adds/koreader/patches/2-hide-epub-render-indicators.lua` | Hides the corner marks shown while a page is laid out |
 | `.adds/koreader/patches/2-physical-page-hold.lua` | Hold a page button to jump to the first or last page |
 | `.adds/koreader/patches/2-storyteller-first-rotation.lua` | New Storyteller books open in the current orientation |
@@ -220,7 +230,7 @@ That is thirteen stock files replaced and two added. The package holds the patch
 | Path | Purpose | Source |
 |---|---|---|
 | `.adds/koreader/plugins/audiobook.koplugin/` | Audiobook Read-Along v0.6.20 with its audio programs | Plugin bundle |
-| …the Lua files Fern replaces inside it | Narration highlight, double-tap to play, bottom player, minified player, listening lock screen, Return to narration, Choose headphones, Bluetooth power, Headset media buttons | Fern |
+| …the Lua files Fern replaces inside it | Narration highlight, Dim text, Double tap a word to play its narration, bottom player, minified player, listening lock screen, Return to narration, Choose a device, Bluetooth power, Headset media buttons | Fern |
 | `.adds/koreader/plugins/audiobook.koplugin/btmanager.lua` | Bluetooth connection manager, pinned to a reviewed build. Its SHA-256 is in `INSTALL.txt` | Fern |
 | `.adds/koreader/plugins/storytellersync.koplugin/` | Storyteller Sync 1.2.0 with sync on open and close | Fern |
 | `.adds/koreader/patches/1-storyteller-pagination.lua` | Loads the renderer below, only on KOReader v2026.07.1 | Fern |
@@ -246,7 +256,7 @@ These appear as you use Fern. None is in the package.
 |---|---|
 | `.adds/koreader/settings.reader.lua` | All KOReader settings, including the Storyteller server address and login token **in plain text** |
 | `.adds/koreader/settings/` | Per-plugin settings. `opds.lua` holds any OPDS catalog login **in plain text** |
-| `.adds/koreader/cache/storyteller-home/` | Storyteller catalog and covers. No credentials |
+| `.adds/koreader/cache/storyteller-home/` | Storyteller catalog, thumbnails and larger covers downloaded over Wi-Fi for books on the Kobo. No credentials |
 | `.adds/kobo-launch/wifi-launch.trace` | Timing of the last launch: a few lines, overwritten each time. No network names or addresses |
 | `.adds/koreader/fern-wifi-restart.guard` | Only after Fern restarted the Kobo for a stuck Wi-Fi radio: the restart time, so it never restarts twice for the same fault. Removed once Wi-Fi works or the next check is done |
 | `.adds/kobo-launch/open-fern-once` | Only for a moment around that restart: asks the Fern tab to open Fern once after it. Removed on use and whenever Fern starts |
@@ -283,9 +293,10 @@ It prints nothing when every file matches.
 | `.adds/.nm.initialized` (next USB connection) | Names the Fern NickelMenu build listed in `INSTALL.txt` |
 | Tap **Fern** | Fern opens; Wi-Fi and Bluetooth are on |
 | Hold **Fern** for a second | The NickelMenu list opens; lifting your finger does not start Fern |
-| Tap the status bar in Fern | The panel drops down with a rail on the left |
+| Swipe down from the top edge in Fern | The panel drops down and the status bar takes the rail’s fill and separator |
+| Tap the clock in the status bar | The clock popup shows the time, date and current month with today highlighted. Tap **×** or outside the popup to close it. |
 | Battery in the status bar | Matches the level Kobo Home shows |
-| Open a read-along book, double-tap a sentence | Narration starts there. If a connection is needed, **Choose headphones** opens first |
+| Open a read-along book, double-tap a sentence | Narration starts there. If a connection is needed, **Choose a device** opens first |
 | Exit from the panel | Back on Kobo Home, touch still works |
 
 ## 🔙 Rollback

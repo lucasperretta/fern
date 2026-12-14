@@ -44,6 +44,30 @@ local function list(dir)
     return names
 end
 
+-- The status bar and Home footer load SVGs through KOReader. Their explicit
+-- ink must survive outside the browser that showed the design gallery.
+do
+    local icon_dir = repo .. "icons/lucide-fine/"
+    local function icon(name) return assert(read(icon_dir .. name .. ".svg"), name .. " ships") end
+    for _, name in ipairs{
+        "wifi", "wifi-idle", "wifi-off", "bluetooth", "bluetooth-idle", "bluetooth-off",
+        "fern-screen", "lock", "lock-open", "fern-search", "fern-up", "more",
+        "arrow-down-wide-narrow", "cloud", "cloud-off", "refresh-cw", "fern-return",
+    } do
+        local svg = icon(name)
+        checks = checks + 1
+        if not svg:match('stroke="#%x+"') or svg:find("currentColor", 1, true) then
+            fail(name .. ": the SVG needs explicit ink")
+        end
+    end
+    for _, name in ipairs{ "wifi", "bluetooth" } do
+        checks = checks + 1
+        if icon(name .. "-idle") ~= icon(name):gsub("#000", "#888") then
+            fail(name .. ": idle and on must use the same drawing")
+        end
+    end
+end
+
 -- ── Glyph files ──────────────────────────────────────────────────────────
 -- Row glyphs (patches/kobo-menu-icons/ink) by name; popup glyphs
 -- (patches/kobo-popup-icons) as "popup/<name>", since a popup's "settings"
@@ -84,6 +108,7 @@ local CONCEPT = {
     stats = "statistics", sun = "screen and light", sync = "sync", system = "device, system and plugins",
     tap = "where colors apply", timer = "timer", tools = "tools", trash = "delete",
     type = "type and fonts", volume = "audio and narration", wifi = "Wi-Fi and network",
+    gear = "the Settings tab", -- the rail only (kobo-menu-screens.lua)
     fern = "Fern itself (About Fern)", ["fern-solid"] = "Fern itself (About Fern)", -- KoboAbout.lua
     -- popup set (kobo-popup-icons)
     ["popup/x"] = "close, dismiss or cancel", ["popup/arrow-right"] = "go to a page or a target",
@@ -97,6 +122,7 @@ local CONCEPT = {
     ["popup/book-action-more"] = "more actions", ["popup/book-action-plus"] = "add or more",
     ["popup/book-action-sync"] = "sync", ["popup/book-action-trash"] = "delete",
     ["popup/book-action-warning"] = "warning", ["popup/book-action-x"] = "close, dismiss or cancel",
+    ["popup/opening-clock"] = "a book is opening", -- the corner of the Opening book card (2-book-opening-hourglass.lua)
 }
 
 -- Uses whose label the keyword table does not match, with the concept they
@@ -109,17 +135,18 @@ end
 local function own(glyph, labels) uses(glyph, CONCEPT[glyph], labels) end
 
 own("arrow", { "Follow link" })
-own("book", { "Book", "Book details" })
+own("gear", { "Settings" })
+own("book", { "Book", "Book details", "Always crop this book" })
 own("popup/book-action-book", { "Open book" })
 own("book-check", { "Reading status" })
 own("brush", { "Accent color" })
 own("cloud", { "Download book" })
-own("contrast", { "Contrast", "Contrast boost", "Number contrast", "Surrounding text" })
+own("contrast", { "Contrast", "Contrast boost", "Number contrast", "Surrounding text", "Dim text" })
 own("droplet", { "Intensity" })
 own("ellipsis", { "More", "More actions", "More page options", "Selection & file options" })
 own("file-audio", { "Open an audiobook file" })
-own("headphones", { "Headphones", "Headphone buttons" })
-own("popup/headphones", { "Pair new headphones…" })
+own("headphones", { "Devices", "Headphone buttons" })
+own("popup/headphones", { "Pair new device…" })
 own("language", { "Dictionary" })
 own("library", { "Library" })
 own("list", { "Show selected files list", "View selected books" })
@@ -136,8 +163,10 @@ own("popup/book-action-plus", { "Add to collection" })
 -- The Bluetooth popup's per-device actions: Disconnect and Rename… (R82, a
 -- Fern nickname for the device); Forget device… keeps its own close glyph.
 own("popup/bluetooth", { "Disconnect", "Rename…" })
-own("popup/book-action-back", { "Back", "Keep downloading" })
-own("popup/book-action-check", { "Select books", "Cancel download" })
+own("back", { "Keep progress" })
+own("popup/book-action-back", { "Back", "Keep downloading", "Keep progress" })
+own("check", { "Reset reading progress" })
+own("popup/book-action-check", { "Select books", "Cancel download", "Reset reading progress" })
 own("popup/book-action-folder", { "Open with…", "Rename…", "Rename", "Cut", "Copy", "Paste" })
 own("popup/book-action-info", { "How to sign in" })
 -- The file browser's hold sheet (library area) draws the same meanings as
@@ -155,18 +184,19 @@ own("popup/book-action-warning", { "Sync failed" })
 own("refresh", { "Reset to defaults" })
 own("sheet-note", { "Edit note", "Add note" })
 own("skip", { "Navigation tools" })
-own("sleep", { "Sleep & power" })
+own("sleep", { "Sleep & power", "Sleep cover & wake" })
 own("sort", { "Sort books" })
 own("speech", { "Read aloud from here" })
-own("system", { "Device", "Plugins" })
+own("system", { "Device", "Device & USB", "Plugins" })
 own("tap", { "Where colors apply" })
-own("tools", { "Maintenance", "Text tools" })
+own("tools", { "Maintenance", "Text tools", "Developer tools", "Optional features" })
+own("setting", { "Advanced" })
 own("type", { "Font", "Size" })
 
 -- Overlaps: one glyph, two concepts, recorded and left to the maintainer.
 -- Decision 3's list (present at baseline) plus those this test found.
 uses("book", "documents", { "Documents" })
-uses("book", "reading", { "Reading tools", "Read full note" })
+uses("book", "reading", { "Reading", "Reading tools", "Read full note" })
 uses("clock", "time", { "Language, time & units" })
 uses("headphones", "audio and narration", { "Audio" })
 uses("layers", "libraries and services", { "Libraries & services" })
@@ -183,7 +213,7 @@ local OVERLAPS = {
     -- Decision 3 (baseline)
     book = "Decision 3: the open book for the book, Documents and Reading tools",
     clock = "Decision 3: history clock on Language, time & units (MP6: language is the option)",
-    headphones = "Decision 3: the Audio rail and settings group against the Headphones row",
+    headphones = "Decision 3: the Audio rail and settings group against the Devices row",
     layers = "Decision 3: Collections, Libraries & services and More color",
     mark = "Decision 3: Selected passage against Browse annotations",
     type = "Decision 3: \"Aa\" for Font and Size and for the Text page",

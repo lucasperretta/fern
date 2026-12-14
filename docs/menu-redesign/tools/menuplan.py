@@ -91,6 +91,8 @@ def main():
 ICONS = {
     "library": '<path d="M3 4v16M7 4v16M11 4v16M15 5l5 14"/>',
     "setting": '<path d="M3 6h7m4 0h7M10 3v6M3 12h12m4 0h2M15 9v6M3 18h3m4 0h11M6 15v6"/>',
+    # Lucide "settings": the Settings tab on the rail, at Home and in a book (maintainer, 2026-12-13).
+    "gear": '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     "ellipsis": '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     "book": '<path d="M12 5v15m0-15C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1z"/>',
     "type": '<path d="M2 19 8 4l6 15M4 14h8m4-4q6-3 6 2v6m0-5q-6-2-6 3 0 3 6 1"/>',
@@ -165,7 +167,7 @@ COLORS = {"ink": "#252a24", "green": "#3c6252", "muted": "#757b6f"}
 DISABLED = "#999999"
 # Panel-only gallery tones for a few glyphs: row chevrons (.row .right) and the
 # rail's idle and active icons (.rail svg, .rail .active svg).
-RAIL = ["library", "setting", "ellipsis", "book", "type", "headphones", "exit"]
+RAIL = ["library", "setting", "gear", "ellipsis", "book", "type", "headphones", "exit"]
 PARTIAL = {"soft": ("#51594c", ["arrow"]), "rail": ("#435845", RAIL), "rail-active": ("#243f32", RAIL)}
 
 
@@ -194,6 +196,10 @@ def write_icons():
         "(ink, green, muted) and their muted -off variants.\n"
         "soft/, rail/ and rail-active/ hold only the panel glyphs drawn in those gallery tones.\n"
         "fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.\n"
+        "ink/menu.svg is Lucide \"menu\" (three lines), drawn by hand at the x.svg stroke for the\n"
+        "stock title bars' left menu button (fern.menu); not generated.\n"
+        "gear is Lucide \"settings\", added for the Settings rail tab (maintainer, 2026-12-13); it is\n"
+        "not in panel.html.\n"
         "fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the pressed\n"
         "header pill and the About Fern logo; drawn by hand, not generated.\n")
     print(f"wrote {len(ICONS) * len(COLORS)} icons and {len(ICONS)} disabled variants")

@@ -313,7 +313,7 @@ function BtUI.buildBluetoothMenu(plugin)
                         if auto_option then
                             msg = _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home.")
                         elseif Device.isKobo and Device:isKobo() and bt:getStackType() == "bluez" then
-                            msg = _("Failed to power on Bluetooth.\n\nOn some Kobo models, the Bluetooth hardware must first be initialized by the stock reading software. Please exit Fern, pair your headphones in the Kobo library, then return to Fern.\n\nIf Bluetooth was already working in the Kobo library, generate a bug report (Audiobook > Generate bug report) and share it on GitHub.")
+                            msg = _("Failed to power on Bluetooth.\n\nOn some Kobo models, the Bluetooth hardware must first be initialized by the stock reading software. Please exit Fern, pair your audio device in Kobo Home, then return to Fern.\n\nIf Bluetooth was already working in the Kobo library, generate a bug report (Audiobook > Generate bug report) and share it on GitHub.")
                         else
                             msg = _("Failed to power on Bluetooth.")
                         end
@@ -363,7 +363,7 @@ function BtUI.buildBluetoothMenu(plugin)
                     end
                 end
             end,
-            help_text = _("Turn Bluetooth on when Fern starts or wakes so headphones can reconnect. Turning Bluetooth off by hand pauses this until you reopen Fern or turn it on again."),
+            help_text = _("Turn Bluetooth on when Fern starts or wakes so your audio device can reconnect. Turning Bluetooth off by hand pauses this until you reopen Fern or turn it on again."),
         })
     end
     if not powered and not auto_option then return menu end
@@ -424,7 +424,7 @@ function BtUI.buildBluetoothMenu(plugin)
         if count == 0 and powered then
             count = 1
             table.insert(menu, first_device_row, {
-                text = _("No devices found. Tap Scan above."),
+                text = _("No devices found"),
                 kobo_panel_label = _("No devices found"),
                 enabled = false,
             })
@@ -530,8 +530,69 @@ function BtUI.buildBluetoothMenu(plugin)
     return menu
 end
 
+-- A confirmed connection: remember the pair, re-probe the player, dismiss the
+-- caller's dialog, start a waiting sentence, and listen for media buttons.
+-- The Choose a device dialog also runs this when headphones become ready
+-- in the background, so both paths start narration the same way.
+local function connectedTo(plugin, address, original, name, action, on_connected, dismiss, feedback)
+    local bt = plugin.bt_manager
+    -- Remember this as the preferred device
+    plugin:setSetting("bt_device_addr", address)
+    plugin:setSetting("bt_device_name", original)
+
+    -- Re-probe audio player now that Bluetooth is connected and bluealsa
+    -- may have been started by connect().
+    local engine = plugin.tts_engine
+    if engine then
+        engine._cached_player = nil
+        engine._no_real_audio_output = false
+        engine.player_cmd = engine:findAudioPlayer()
+    end
+
+    -- Check if there's an actual audio output path to this Bluetooth device.
+    -- On BlueZ Kobo without mtkbtmwrpcaudiosink, audio won't reach
+    -- the headphones even if the connection succeeds.
+    local has_bt_audio = engine and (
+        engine.audio_player_type == "gst-bt"
+        or engine.audio_player_type == "android"
+        or engine.audio_player_type == "bluealsa")
+    -- Dismiss the picker before any playback or notice, so one outcome
+    -- never leaves two feedback layers on screen.
+    if dismiss then dismiss(true) end
+    -- The browser lacks a text-to-speech engine, and Kobo's native PulseAudio
+    -- path checks the headphone sink when audiobook playback starts.
+    local starts_playback = action and on_connected and on_connected(address)
+    -- The reader shows its own loading notice for a queued sentence.
+    if feedback then
+        feedback(true)
+    elseif not starts_playback then
+        if has_bt_audio or not engine or (Device:isKobo() and bt:hasNativePulse()) then
+            if not showConnectionSign(true) then
+                UIManager:show(notice{
+                    text = T(_("Connected to %1."), name),
+                    timeout = 2,
+                })
+            end
+        else
+            logger.warn("BtUI: BT connected but no BT audio sink found")
+            UIManager:show(notice{
+                text = T(_("Connected to %1.\n\nNote: no Bluetooth audio sink was detected on this device. Audio may play through the internal speaker only.\n\nIf you hear no sound, your device model may not support Bluetooth audio streaming."), name),
+                timeout = 8,
+            })
+        end
+    end
+    -- Scan for AVRCP media control input device (may appear after connect)
+    UIManager:scheduleIn(2.0, function()
+        if action and not plugin:allowReadAlongBluetooth(action) then return end
+        -- The plugin's own instance: a fresh copy of the module took
+        -- over the key handlers with no plugin behind them, so every
+        -- later button press was dropped. Not started yet: Play does it.
+        BtUI.reattachMediaButtons(plugin, address)
+    end)
+end
+
 --- Quick connect/disconnect: tap on a device row in the BT menu.
--- `hooks` (optional) lets the Choose headphones dialog own all feedback for one attempt:
+-- `hooks` (optional) lets the Choose a device dialog own all feedback for one attempt:
 --   hooks.report(ok, err, kind)  result; kind is "power" when the radio is off
 --   hooks.canceled()             another request, Off, suspend or close canceled it
 --   hooks.progress(step)         "pairing" before the blocking bt:pair, then "connecting"
@@ -655,59 +716,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
         if ok then
             if action then plugin._bt_silent_warned = nil end
             if dev.address == address then dev.connected = true end
-            -- Remember this as the preferred device
-            plugin:setSetting("bt_device_addr", address)
-            plugin:setSetting("bt_device_name", original)
-
-            -- Re-probe audio player now that BT is connected and bluealsa
-            -- may have been started by connect().
-            local engine = plugin.tts_engine
-            if engine then
-                engine._cached_player = nil
-                engine._no_real_audio_output = false
-                engine.player_cmd = engine:findAudioPlayer()
-            end
-
-            -- Check if there's an actual audio output path to this BT device.
-            -- On BlueZ Kobo without mtkbtmwrpcaudiosink, audio won't reach
-            -- the headphones even if the connection succeeds.
-            local has_bt_audio = engine and (
-                engine.audio_player_type == "gst-bt"
-                or engine.audio_player_type == "android"
-                or engine.audio_player_type == "bluealsa")
-            -- Dismiss the picker before any playback or notice, so one outcome
-            -- never leaves two feedback layers on screen.
-            if hooks then hooks.report(true) end
-            -- The browser lacks a TTS engine, and Kobo's native PulseAudio
-            -- path checks the headphone sink when audiobook playback starts.
-            local starts_playback = action and on_connected and on_connected(address)
-            -- The reader shows its own loading notice for a queued sentence.
-            if feedback then
-                feedback(true)
-            elseif not starts_playback then
-                if has_bt_audio or not engine or (Device:isKobo() and bt:hasNativePulse()) then
-                    if not showConnectionSign(true) then
-                        UIManager:show(notice{
-                            text = T(_("Connected to %1."), name),
-                            timeout = 2,
-                        })
-                    end
-                else
-                    logger.warn("BtUI: BT connected but no BT audio sink found")
-                    UIManager:show(notice{
-                        text = T(_("Connected to %1.\n\nNote: no Bluetooth audio sink was detected on this device. Audio may play through the internal speaker only.\n\nIf you hear no sound, your device model may not support Bluetooth audio streaming."), name),
-                        timeout = 8,
-                    })
-                end
-            end
-            -- Scan for AVRCP media control input device (may appear after connect)
-            UIManager:scheduleIn(2.0, function()
-                if action and not plugin:allowReadAlongBluetooth(action) then return end
-                -- The plugin's own instance: a fresh copy of the module took
-                -- over the key handlers with no plugin behind them, so every
-                -- later button press was dropped. Not started yet: Play does it.
-                BtUI.reattachMediaButtons(plugin, address)
-            end)
+            connectedTo(plugin, address, original, name, action, on_connected, hooks and hooks.report, feedback)
         else
             logger.warn("BtUI: connection failed:", err)
             if hooks then
@@ -778,7 +787,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
                 logger.warn("BtUI: pairing failed:", err)
                 if plugin._bt_connect_attempt ~= connecting then return end
                 -- The picker heads this "Pairing didn’t finish" (kind "pairing").
-                finish(false, _("Put the headphones in pairing mode, then tap Retry."), "pairing")
+                finish(false, _("Put the device in pairing mode, then tap Retry."), "pairing")
                 return
             else
                 -- Pairing may report failure but the device could still be
@@ -926,11 +935,90 @@ function BtUI.closeHeadphonePicker(plugin, reason)
     return false
 end
 
+-- Play waits on this dialog: headphones that become ready for audio in the
+-- background (the wake reconnect, or any other source) count as a pick of that
+-- pair. A running reconnect of the saved pair reports at once; a light poll,
+-- every second while the dialog is open, catches every other source.
+local function watchReadyHeadphones(plugin, picker, on_connected)
+    local bt = plugin.bt_manager
+    local watch = { active = true }
+    local hooked
+    local function live()
+        return watch.active and picker:isOpen() and plugin._headphone_picker == picker
+            and not plugin._bt_suspended and not plugin._bt_closed
+    end
+    local function nameOf(address)
+        for _, dev in ipairs(picker.devices or {}) do
+            if dev.address and dev.address:upper() == address then return dev.name end
+        end
+        local saved = plugin:getSetting("bt_device_addr")
+        if type(saved) == "string" and saved:upper() == address then return plugin:getSetting("bt_device_name") end
+        local ok, devices = pcall(bt.listAudioDevices, bt)
+        for _, dev in ipairs(ok and type(devices) == "table" and devices or {}) do
+            if dev.address and dev.address:upper() == address then return dev.name end
+        end
+    end
+    local function check()
+        if not live() then return end
+        local ok, routes = pcall(bt.readAlongPulseRoutes, bt)
+        if not ok or type(routes) ~= "table" then return end
+        -- Connect has its own stereo check. Pairing may still be waiting
+        -- for a response even after the new headphones are ready.
+        local selected = picker.selected and picker.selected.address
+        if picker.state == "connecting" and selected and routes[selected:upper()] then return end
+        local saved = plugin:getSetting("bt_device_addr")
+        local address = type(saved) == "string" and routes[saved:upper()] and saved:upper() or nil
+        if picker.state == "pairing" and selected and routes[selected:upper()] then address = selected:upper() end
+        if not address then
+            for route in pairs(routes) do
+                if not address or route < address then address = route end
+            end
+        end
+        if not address then return end
+        local raw = nameOf(address)
+        -- Closes as a successful pick does, stopping any scan or attempt first.
+        if not picker:ready(address) then return end
+        -- An earlier Disconnect holds off automatic requests. Only release
+        -- it once a later Play actually has a usable output.
+        if not plugin:allowReadAlongBluetooth() then plugin:holdReadAlongBluetooth(false) end
+        plugin._bt_silent_warned = nil
+        connectedTo(plugin, address, BtNames.original(address, raw), BtNames.display(address, raw),
+            plugin:currentReadAlongBluetoothAction(), on_connected)
+    end
+    local function hook()
+        local pending = bt._restore_request
+        if not pending or pending == hooked then return end
+        -- Listen only to a running request for the saved pair that already waits
+        -- for its route (a callback is already listed): one more listener there
+        -- changes nothing else about it.
+        if pending.addr ~= plugin:getSetting("bt_device_addr") or type(pending.callbacks) ~= "table"
+                or #pending.callbacks == 0 then return end
+        hooked = pending
+        table.insert(pending.callbacks, function(ok)
+            if ok then check() end
+        end)
+    end
+    local function tick()
+        if not (watch.active and picker:isOpen()) then return end
+        if live() then
+            hook()
+            check()
+        end
+        if watch.active and picker:isOpen() then UIManager:scheduleIn(1, tick) end
+    end
+    -- A tick already scheduled finds the watch stopped and ends the poll.
+    function watch.stop() watch.active = false end
+    hook()
+    UIManager:scheduleIn(1, tick)
+    return watch
+end
+
 -- Open directly from an explicit Play request that has no usable output.
 -- One dialog owns the whole flow: list → connecting → closed (stereo ready),
--- or failed (Retry / Choose another pair), or power. `on_connected(address)`
+-- or failed (Retry / Choose another device), or power. `on_connected(address)`
 -- is set only when a specific sentence waits; it runs at most once, after the
--- dialog has closed. opts (all optional):
+-- dialog has closed. While it waits, headphones that become ready for audio
+-- elsewhere close the dialog the same way. opts (all optional):
 --   initial = "power", failure = text   open straight into the power failure state
 --   valid()                             false once the queued request is stale
 --   on_dismissed(reason)                the picker closed without a connection
@@ -941,7 +1029,7 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
     local Picker = loadModule("headphonepicker")
     BtUI.closeHeadphonePicker(plugin, "superseded")
 
-    local dialog, picker
+    local dialog, picker, watch
     local attempt, scan_hooks, scan_stop
     picker = Picker.new{
         queued = on_connected ~= nil,
@@ -1020,6 +1108,7 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
             dialog:update(previous)
         end,
         on_close = function(reason)
+            if watch then watch.stop() end
             if plugin._headphone_picker == picker then plugin._headphone_picker = nil end
             if dialog then dialog:dismiss() end
             if reason ~= "connected" and opts.on_dismissed then opts.on_dismissed(reason) end
@@ -1042,13 +1131,14 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
         picker:invalidate("error")
         if plugin._headphone_picker == picker then plugin._headphone_picker = nil end
         -- Say so, or Play looks dead.
-        UIManager:show(notice{ text = _("Couldn’t open the headphone list. Try again."), timeout = 3 })
+        UIManager:show(notice{ text = _("Couldn’t open the device list. Try again."), timeout = 3 })
         return nil
     end
+    if on_connected then watch = watchReadyHeadphones(plugin, picker, on_connected) end
     return picker, dialog
 end
 
--- `hooks` (optional, native stack only) lets the Choose headphones dialog own the feedback:
+-- `hooks` (optional, native stack only) lets the Choose a device dialog own the feedback:
 --   hooks.powerOn(active, done)  optional settings-owned power request
 --   hooks.started()               discovery began, including after powering on
 --   hooks.report(ok, err, kind)  scan finished; kind is "power" when the radio is off
@@ -1066,7 +1156,7 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
         if not ok then
             local msg
             if Device.isKobo and Device:isKobo() and bt:getStackType() == "bluez" then
-                msg = _("Could not power on Bluetooth.\n\nOn some Kobo models, the Bluetooth hardware must first be initialized by the stock reading software. Please exit Fern, pair your headphones in the Kobo library, then return to Fern.")
+                msg = _("Could not power on Bluetooth.\n\nOn some Kobo models, the Bluetooth hardware must first be initialized by the stock reading software. Please exit Fern, pair your audio device in Kobo Home, then return to Fern.")
             else
                 msg = _("Could not power on Bluetooth.")
             end
@@ -1080,9 +1170,8 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
 
     if not hooks then
         UIManager:show(notice{
-            label = _("Scanning for devices…"), detail = _("This takes 8 seconds."),
-            text = package.loaded.fern_dialogs_shared and _("Scanning for devices…\nThis takes 8 seconds.")
-                or _("Scanning for Bluetooth devices…\n\nPlease wait 8 seconds."),
+            title = _("Searching for devices"),
+            text = _("Searching…"),
             timeout = 2,
         })
     end
@@ -1127,10 +1216,10 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
         if native and not discovering then
             stopScan()
             if hooks then
-                hooks.report(false, _("Could not scan for headphones. Try again."))
+                hooks.report(false, _("Could not scan for devices. Try again."))
                 return
             end
-            UIManager:show(notice{ text = _("Could not scan for headphones. Try again."), timeout = 4 })
+            UIManager:show(notice{ text = _("Could not scan for devices. Try again."), timeout = 4 })
             return
         end
         UIManager:scheduleIn(8, function()
@@ -1153,9 +1242,8 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
             if package.loaded.kobo_popup then
                 UIManager:show(notice{
                     title = _("Scan complete"), timeout = 6,
-                    header_detail = #devices > 0 and _("Tap a device in Bluetooth settings to connect.") or nil,
                     build = function(popup)
-                        if #devices == 0 then popup:row(_("No audio devices found.")) end
+                        if #devices == 0 then popup:row(_("No devices found")) end
                         for _, dev in ipairs(devices) do
                             popup:row(BtNames.display(dev.address, dev.name), deviceStatus(dev))
                         end
@@ -1177,14 +1265,11 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
                 table.insert(lines, BtNames.display(dev.address, dev.name) .. tag)
             end
             if #lines == 0 then
-                table.insert(lines, _("No audio devices found."))
+                table.insert(lines, _("No devices found"))
             end
             UIManager:show(notice{
                 alignment = "left",
-                text = fern and _("Scan complete") .. "\n\n" .. table.concat(lines, "\n")
-                    .. (#devices > 0 and _("\n\nTap a device in Bluetooth settings to connect.") or "")
-                    or _("Scan complete:\n\n") .. table.concat(lines, "\n")
-                        .. _("\n\nOpen the Bluetooth menu to connect."),
+                text = _("Scan complete") .. "\n\n" .. table.concat(lines, "\n"),
                 timeout = 6,
             })
         end)
@@ -1264,7 +1349,7 @@ function BtUI._showBtSilentDialog(plugin)
     -- reused here so there is one setting rather than two.
     if plugin:getSetting("bt_disconnect_check", 30) == 0 then return false end
     if plugin._bt_silent_warned then return false end
-    -- The Choose headphones dialog already explains the missing route.
+    -- The Choose a device dialog already explains the missing route.
     if plugin._headphone_picker and plugin._headphone_picker:isOpen() then return false end
     plugin._bt_silent_warned = true
 
@@ -1291,7 +1376,7 @@ function BtUI._showBtSilentDialog(plugin)
         UIManager:show(notice{
             text = ok and (name and T(_("Connected to %1."), name)
                     or _("Connected."))
-                or (err or _("Could not reconnect. Turn the speaker on and try again.")),
+                or (err or _("Could not reconnect. Turn the device on and try again.")),
             timeout = ok and 2 or 6,
         })
         -- Let a later attempt warn again if it did not take.
@@ -1304,9 +1389,9 @@ function BtUI._showBtSilentDialog(plugin)
     local Popup = package.loaded.kobo_popup
     local title
     if Popup or package.loaded.fern_dialogs_shared then
-        title = _("No headphones connected")
+        title = _("No audio device connected")
     elseif package.loaded.kobo_theme then
-        title = _("Headphones aren't connected.")
+        title = _("No audio device is connected.")
     elseif not powered then
         title = _("Bluetooth is off, so you will not hear anything.")
     elseif name then

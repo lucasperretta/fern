@@ -3,6 +3,7 @@
 # btmanager.lua is listed for completeness and is never shipped from the fork:
 # the release carries the pinned build instead.
 absbrowse.lua
+airpodsstate.lua
 audiobook_gettext.lua
 audiobookplayer.lua
 btmanager.lua

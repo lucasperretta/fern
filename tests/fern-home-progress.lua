@@ -1,16 +1,7 @@
 -- LuaJIT tests/fern-home-progress.lua <patches directory>
 -- run-host: {patches}
--- Host checks for Home's reading-progress marks (R70,
--- patches/2-fern-home-progress.lua): both settings off by default draw
--- nothing; bar A under the cover (its white seam, light track and
--- fill-colored outer edge, rounded corners under rounded covers) and bar B inside it at their geometry with no text; the
--- percentage bubble's text, check mark and placement with and without bar B;
--- colors (the Fern palette by default, fixed greens, night, grayscale); the
--- progress painted only from the book list's cache, misses read in small
--- batches after the paint; refresh regions that cover bar A's old and new
--- place; room kept under every row; the mask cache; the hooks and the
--- Settings › Library menu. The blitter is a recording stub:
--- tests/menu-render/scene-home-progress.lua renders the real pixels.
+-- Reading progress on Home and in the Home folder view. Record the actual
+-- layer masks, writes, scheduled reads and refresh regions.
 local patches = assert(arg[1], "usage: luajit tests/fern-home-progress.lua patches")
 if patches:sub(-1) ~= "/" then patches = patches .. "/" end
 local mods = package.loaded
@@ -33,13 +24,13 @@ local function section(fn)
 end
 
 -- ── Stubs ───────────────────────────────────────────────────────────────
-local store = {}
+local store, writes = {}, 0
 G_reader_settings = {
     readSetting = function(_, key, default)
         if store[key] == nil then return default end
         return store[key]
     end,
-    saveSetting = function(_, key, value) store[key] = value end,
+    saveSetting = function(_, key, value) store[key], writes = value, writes + 1 end,
     delSetting = function(_, key) store[key] = nil end,
     isTrue = function(_, key) return store[key] == true end,
     nilOrTrue = function(_, key) return store[key] ~= false end,
@@ -123,9 +114,6 @@ local function tick()
 end
 mods["ui/uimanager"] = UI
 mods["ui/geometry"] = { new = function(_, t) return t end }
-local ImageWidget = {}
-mods["ui/widget/imagewidget"] = ImageWidget
-
 local function target()
     local t = { ops = {} }
     function t:colorblitFromRGB32(m, x, y, ox, oy, w, h, c)
@@ -134,15 +122,10 @@ local function target()
     function t:colorblitFrom(m, x, y, ox, oy, w, h, c)
         self.ops[#self.ops + 1] = { kind = "blit", mask = m, x = x, y = y, ox = ox, oy = oy, w = w, h = h, gray = c }
     end
-    function t:paintRectRGB32(x, y, w, h, c)
-        self.ops[#self.ops + 1] = { kind = "rect", x = x, y = y, w = w, h = h, rgb = c }
-    end
-    function t:paintRect(x, y, w, h, c)
-        self.ops[#self.ops + 1] = { kind = "rect", x = x, y = y, w = w, h = h, gray = c }
-    end
     return t
 end
 
+local Tile = dofile(patches .. "storyteller-home/StorytellerHomeTile.lua")
 local M = dofile(patches .. "2-fern-home-progress.lua")
 check(mods.fern_home_progress == M, "the module is published for the render scene")
 eq(#registered, 1, "one plugin hook")
@@ -160,284 +143,86 @@ local function rgb(c) return c and c.r and ("#%02x%02x%02x"):format(c.r, c.g, c.
 local cover = { x = 100, y = 200, w = 212, h = 318 }   -- a 5 x 4 Home cover
 local half = { part = 0.5, done = false }
 
--- ── Defaults: off draws nothing ─────────────────────────────────────────
+-- ── The checkbox defaults on and inherits saved choices ─────────────────
 reset()
-eq(M.barStyle(), "off", "bar off by default")
-eq(M.bubbleOn(), false, "percentage off by default")
-eq(M.active(), false, "nothing active by default")
+eq(M.active(), true, "on by default")
 section(function()
     local bb = target()
-    eq(M.paint(bb, cover, half, { room = 30 }), nil, "default: paint returns nothing")
-    eq(#bb.ops, 0, "default: nothing painted")
-    eq(#texts, 0, "default: no text")
-end)
-store[M.BAR_SETTING] = "nonsense"
-eq(M.barStyle(), "off", "an unknown bar value reads as off")
-
--- ── Bar A: under the cover ──────────────────────────────────────────────
--- Bar A is painted as masks over its box (from `r` rows above the seam to
--- its bottom): the white seam, the edge in the fill color, then the body,
--- its read columns in the fill and the rest in the light track.
-local function underOps(bb)
-    local all = bb.ops
-    local ops = { all = all, seam = all[1], edge = all[2] }
-    for k = 3, #all do
-        local op = all[k]
-        if op.ox == 0 and all[2] and rgb(op.rgb) == rgb(all[2].rgb) then ops.fill = op else ops.track = op end
-    end
-    return ops
-end
-local SEAM, EDGE, BODY = M.SEAM, M.EDGE, M.BODY
-local SAGE_TRACK = "#e8efec" -- #176343 mixed 90 % toward white
-reset()
-store[M.BAR_SETTING] = "under"
-section(function()
-    local bb = target()
-    local drawn = M.paint(bb, cover, half, { room = 30 })
-    local l = drawn.under
-    eq(l.x, 100, "A: left edge on the cover's")
-    eq(l.y, 518, "A: touches the cover's bottom edge")
-    eq(l.w, 212, "A: the cover's full width")
-    eq(l.h, 8, "A: 8 px tall, seam and edge included")
-    eq(l.r, 0, "A: square under a square cover")
-    eq(#bb.ops, 4, "A: seam, edge, fill and track")
-    local ops = underOps(bb)
-    eq(rgb(ops.seam and ops.seam.rgb), "#ffffff", "A: a white seam first")
-    eq(ops.seam and (ops.seam.x .. "," .. ops.seam.y .. "," .. ops.seam.w .. "," .. ops.seam.h), "100,518,212,8",
-        "A: the seam blit covers the bar's box")
-    local full = true
-    for i = 0, 211 do
-        if not (ops.seam and ops.seam.mask:get(i, 0) == 255) then full = false end
-    end
-    check(full, "A: the seam is the bar's whole top row, touching the cover")
-    eq(ops.seam and ops.seam.mask:get(50, 1), 0, "A: the seam is 1 px")
-    -- The edge: 1 px on the bar's outside (bottom and both sides), in the fill.
-    eq(rgb(ops.edge and ops.edge.rgb), "#176343", "A: the edge in the fill color")
-    eq(ops.edge and (ops.edge.x .. "," .. ops.edge.w .. "," .. ops.edge.ox), "100,212,0", "A: the edge spans the whole bar")
-    local bottom, sides = true, true
-    for i = 0, 211 do
-        if not (ops.edge and ops.edge.mask:get(i, 7) == 255) then bottom = false end
-    end
-    for j = 1, 6 do
-        if not (ops.edge and ops.edge.mask:get(0, j) == 255 and ops.edge.mask:get(211, j) == 255) then sides = false end
-    end
-    check(bottom, "A: the edge is the bar's whole bottom row")
-    check(sides, "A: the edge runs down both sides under the seam")
-    eq(ops.edge and ops.edge.mask:get(0, 0), 0, "A: the seam keeps the top corners")
-    eq(ops.edge and ops.edge.mask:get(50, 6), 0, "A: the edge is 1 px")
-    eq(ops.fill and (ops.fill.x .. "," .. ops.fill.w .. "," .. ops.fill.ox), "100,106,0", "A: fill columns at 50 %")
-    eq(ops.track and (ops.track.x .. "," .. ops.track.w .. "," .. ops.track.ox), "206,106,106", "A: track after the fill")
-    eq(ops.fill and ops.fill.mask:get(10, 1), 255, "A: the body starts under the seam")
-    eq(ops.fill and ops.fill.mask:get(10, 0), 0, "A: the body leaves the seam alone")
-    eq(ops.fill and ops.fill.mask:get(10, 6), 255, "A: the body reaches the edge")
-    eq(ops.fill and ops.fill.mask:get(10, 7), 0, "A: the body leaves the edge alone")
-    eq(ops.fill and ops.fill.mask:get(0, 3), 0, "A: the body leaves the side edge alone")
-    eq(rgb(ops.fill and ops.fill.rgb), "#176343", "A: fill green (no theme loaded)")
-    eq(rgb(ops.track and ops.track.rgb), SAGE_TRACK, "A: the track is the fill mixed 90 % toward white")
-    eq(#texts, 0, "A: no text")
-    check(drawn.inside == nil and drawn.bubble == nil, "A: nothing else")
-
-    bb = target()
-    M.paint(bb, cover, { part = 0, done = false }, { room = 30 })
-    ops = underOps(bb)
-    eq(ops.fill, nil, "A at 0 %: no fill")
-    eq(ops.track and ops.track.w, 212, "A at 0 %: full-width track")
-    check(ops.edge ~= nil, "A at 0 %: the edge outlines the empty track")
-    bb = target()
-    M.paint(bb, cover, { part = 0.001, done = false }, { room = 30 })
-    eq(underOps(bb).fill and underOps(bb).fill.w, 1, "A just started: at least 1 px of fill")
-    bb = target()
-    M.paint(bb, cover, { part = 1, done = true }, { room = 30 })
-    ops = underOps(bb)
-    eq(ops.fill and ops.fill.w, 212, "A at 100 %: full-width fill")
-    eq(ops.track, nil, "A at 100 %: no track")
-    check(rgb(ops.seam and ops.seam.rgb) == "#ffffff", "A at 100 %: the seam still parts the fill from the cover")
-    eq(#texts, 0, "A done: no text")
-
-    eq(M.underLayout(cover, 0.5, 5).h, 5, "A: takes the room there is under the cover")
-    eq(M.underLayout(cover, 0.5, 5).y, 518, "A: still under the cover")
-    local tight = M.underLayout(cover, 0.5, 0)
-    eq(tight.y, 510, "A: with no room it sits on the cover's bottom edge")
-    eq(M.underLayout({ x = 0, y = 0, w = 286, h = 429 }, 0.5, 30).h, 8, "A: 8 px on a 4 x 3 cover")
-    eq(M.underLayout({ x = 0, y = 0, w = 106, h = 159 }, 0.5, 30).h, 4, "A: half as tall on a half-width cover")
-    local small = M.underClasses(20, 3, 0)
-    eq(small[0][10] .. "," .. small[1][10] .. "," .. small[2][10], SEAM .. "," .. BODY .. "," .. EDGE,
-        "A at its 3 px least: seam, body, edge")
-
-    -- Under a rounded cover: the cover's cleared corners are filled in the
-    -- bar's colors, the seam follows the corner's arc, the edge follows the
-    -- outside, and the bar's own bottom corners are rounded with the same
-    -- radius (capped at its height).
-    local round = M.underLayout(cover, 0.5, 30, 9)
-    eq(round.r, 9, "A rounded: the cover's radius")
-    eq(round.y, 518, "A rounded: still touches the cover's bottom edge")
-    local class = M.underClasses(round.w, round.h, round.r)
-    eq(class[8][0], EDGE, "A rounded: the cleared corner's outer column is the edge")
-    eq(class[8][1], BODY, "A rounded: inside the cleared corner, the bar's body")
-    eq(class[8][5], SEAM, "A rounded: the seam follows the corner's arc")
-    eq(class[8][6], nil, "A rounded: the cover's own pixels stay")
-    eq(class[0][0], nil, "A rounded: above the corner's arc nothing is painted")
-    eq(class[9][100], SEAM, "A rounded: the seam under the cover's straight edge")
-    eq(class[9][0], EDGE, "A rounded: the edge goes on down the bar's side")
-    eq(class[12][100], BODY, "A rounded: the body in the middle")
-    eq(class[16][0], nil, "A rounded: the bar's bottom-left corner is rounded")
-    eq(class[16][211], nil, "A rounded: the bar's bottom-right corner is rounded")
-    eq(class[16][5], EDGE, "A rounded: the bar's bottom row is the edge")
-    local arc = true
-    for j = 9, 16 do
-        for i = 0, 211 do
-            local c = class[j][i]
-            local out = (i == 0 or class[j][i - 1] == nil) or (i == 211 or class[j][i + 1] == nil)
-                or (j == 16 or class[j + 1][i] == nil)
-            if c == BODY and out then arc = false end
+    check(M.paint(bb, cover, half), "the default paints the ribbon")
+    store.fern_home_progress_bar = "off"
+    eq(M.active(), false, "saved Bar off with no Percentage choice")
+    store.fern_home_progress_bar = nil
+    store.fern_home_progress_bubble = false
+    eq(M.active(), false, "saved Percentage off with no Bar choice")
+    for _, old in ipairs{ "off", "inside", "under", "invalid" } do
+        for _, percent in ipairs{ false, true } do
+            store.fern_home_progress_bar, store.fern_home_progress_bubble = old, percent
+            eq(M.active(), old == "inside" or old == "under" or percent, "inherit either choice")
         end
     end
-    check(arc, "A rounded: no body pixel touches the outside (the edge follows the rounded corners)")
-    eq(class[8][211], EDGE, "A rounded: the right corner is filled too, its outer column the edge")
-    bb = target()
-    drawn = M.paint(bb, cover, half, { room = 30, radius = 9 })
-    ops = underOps(bb)
-    eq(ops.seam and (ops.seam.y .. "," .. ops.seam.h), "509,17", "A rounded: the masks start r rows above the seam")
-    eq(drawn.under.y, 518, "A rounded: the bar itself starts at the cover's bottom edge")
-    eq(M.underLayout(cover, 0.5, 0, 9).r, 0, "A on the cover (no room): no corner work")
+    eq(writes, 0, "reading the old choices writes nothing")
 end)
 
--- ── Bar B: inside the cover ─────────────────────────────────────────────
+-- ── Ribbon and seal ─────────────────────────────────────────────────────
 reset()
-store[M.BAR_SETTING] = "inside"
+store[M.SETTING] = true
 section(function()
     local bb = target()
-    local drawn = M.paint(bb, cover, half, {})
-    local l = drawn.inside
-    eq(l.x, 116, "B: 16 px from the left")
-    eq(l.w, 180, "B: 16 px from both sides")
-    eq(l.h, 10, "B: 10 px tall")
-    eq(l.y + l.h, 518 - 16, "B: 16 px above the cover's bottom")
-    eq(l.edge .. "," .. l.inset .. "," .. l.core, "1,1,6", "B: 1 px edge, 1 px inset, 6 px fill")
-    eq(l.fill, 88, "B: fill is half of the 176 px inside")
-    eq(#bb.ops, 3, "B: edge, frost, fill")
-    eq(#texts, 0, "B: no text")
-    local edge, frost, fill = bb.ops[1], bb.ops[2], bb.ops[3]
-    for _, op in ipairs(bb.ops) do
-        check(op.kind == "blit" and op.x == 116 and op.y == 492 and op.w == 180 and op.h == 10, "B: blit at the pill box")
-    end
-    eq(rgb(edge.rgb), "#000000", "B: edge black")
-    eq(rgb(frost.rgb), "#ffffff", "B: frost white")
-    eq(rgb(fill.rgb), "#176343", "B: fill green")
-    eq(edge.mask:get(90, 0), math.floor(0.60 * 255 + 0.5), "B: edge is black at 60 % on the top row")
-    eq(edge.mask:get(90, 5), 0, "B: no edge inside the track")
-    eq(frost.mask:get(90, 0), 0, "B: the frost stays inside the edge")
-    eq(frost.mask:get(90, 5), math.floor(0.78 * 255 + 0.5), "B: frost is white at 78 %")
-    eq(fill.mask:get(40, 4), 255, "B: fill solid inside")
-    eq(fill.mask:get(40, 1), 0, "B: fill 1 px inside the track (top)")
-    eq(fill.mask:get(40, 8), 0, "B: fill 1 px inside the track (bottom)")
-    eq(fill.mask:get(100, 4), 0, "B: fill stops at 50 %")
-    check((fill.mask:get(2, 2) or 0) < 255, "B: the fill's left end is rounded")
-    check((edge.mask:get(0, 0) or 0) < (edge.mask:get(90, 0) or 0), "B: the outer pill's ends are rounded")
+    local box = M.paint(bb, cover, { part = 0.47 })
+    eq(box.text, "47%", "percentage only")
+    eq(box.x + box.w, cover.x + cover.w, "right aligned")
+    eq(box.y, cover.y, "touches top")
+    eq(box.w, 90, "fixed drawing area including shadow")
+    eq(#texts, 1, "one label")
+    eq(texts[1].text, "47%", "percentage rendered")
+    eq(texts[1].x, 33, "text centered")
+    eq(texts[1].baseline, 41, "baseline matches the design")
+    check(texts[1].bold, "bold digits")
+    eq(#bb.ops, 6, "only shadow, paper, edge, fold, light and text")
+    eq(rgb(bb.ops[2].rgb), "#fff8de", "ivory paper")
+    eq(rgb(bb.ops[6].rgb), "#193b31", "dark text")
+    local shadow, paper = bb.ops[1].mask, bb.ops[2].mask
+    eq(paper:get(13, 30), 0, "paper starts 14 px in")
+    eq(paper:get(14, 30), 255, "paper left edge")
+    eq(paper:get(75, 30), 255, "paper right edge")
+    eq(paper:get(76, 30), 0, "14 px right inset")
+    eq(paper:get(45, 66), 0, "notch")
+    eq(paper:get(20, 66), 255, "tail")
+    check(shadow:get(79, 40) > shadow:get(82, 40) and shadow:get(82, 40) > 0, "soft shadow")
+    check(bb.ops[4].mask:get(45, 0) > bb.ops[4].mask:get(45, 6), "fold")
+    check(bb.ops[5].mask:get(45, 5) > bb.ops[5].mask:get(45, 14), "fold highlight")
+    local large = M.paint(target(), { x = 1, y = 2, w = 310, h = 445 }, { part = 0.09 })
+    eq(large.w, box.w, "single digit on a larger cover keeps the size")
+    local small = M.paint(target(), { x = 0, y = 0, w = 120, h = 60 }, half)
+    eq(small.h, 60, "short covers contain the shadow")
+    local renderer = mods["ui/rendertext"]
+    local measure = renderer.sizeUtf8Text
+    renderer.sizeUtf8Text = function(_, _, _, face) return face and { x = face.size * 2.1 } end
+    M.paint(target(), { x = 0, y = 0, w = 36, h = 64 }, { part = 0.88 })
+    eq(texts[#texts].text, "88%", "the narrowest ribbon still shows the label")
+    check(texts[#texts].x >= 7, "wide digits leave padding on narrow ribbons")
+    renderer.sizeUtf8Text = measure
+    eq(M.paint(target(), { x = 0, y = 0, w = 30, h = 45 }, half), nil, "skip unusable sizes")
 
-    bb = target()
-    M.paint(bb, cover, { part = 0, done = false }, {})
-    eq(#bb.ops, 2, "B at 0 %: edge and frost only")
-    eq(M.insideLayout(cover, 0.01).fill, 6, "B just started: the fill is at least a round dot")
-    eq(M.insideLayout(cover, 1).fill, 176, "B at 100 %: the whole inside")
-    eq(M.insideLayout({ x = 0, y = 0, w = 20, h = 30 }, 0.5), nil, "B: no bar on a tiny cover")
-    local small = M.insideLayout({ x = 0, y = 0, w = 106, h = 159 }, 0.5)
-    eq(small.x .. "," .. small.h .. "," .. small.core, "8,7,3", "B on a half-width cover: 8 px margin, 3 px fill, 1 px edge and inset")
-    bb = target()
-    M.paint(bb, cover, half, { selecting = true })
-    eq(#bb.ops, 0, "B: hidden while selecting books")
-end)
+    bb, texts = target(), {}
+    local done = M.paint(bb, cover, { part = 1, done = true })
+    check(done.check and not done.text and #texts == 0, "seal replaces the label")
+    eq(done.w, box.w, "finished ribbon keeps its size")
+    eq(rgb(bb.ops[6].rgb), "#193b31", "dark seal")
+    eq(rgb(bb.ops[7].rgb), "#fff8de", "ivory check")
+    local seal, mark = bb.ops[6].mask, bb.ops[7].mask
+    check(seal:get(65, 32) > 200 and seal:get(64, 37) < 30, "scalloped outline")
+    check(mark:get(35, 32) == 255 and mark:get(42, 39) == 255 and mark:get(56, 24) == 255,
+        "both strokes of the check")
+    check(mark:get(42, 40) == 255 and mark:get(42, 42) == 0, "heavy rounded stroke")
 
--- ── Colors ──────────────────────────────────────────────────────────────
-local function hasColor(bb, hex)
-    for _, op in ipairs(bb.ops) do if rgb(op.rgb) == hex then return true end end
-    return false
-end
-reset()
-store[M.BAR_SETTING] = "under"
-section(function()
-    screen.night_mode = true
-    local bb = target()
-    M.paint(bb, cover, half, { room = 30 })
-    check(hasColor(bb, "#e89cbc"), "night: the fill is painted as its complement")
-    eq(rgb(bb.ops[1].rgb), "#000000", "night: the white seam is painted as its complement")
-    eq(rgb(bb.ops[2].rgb), "#e89cbc", "night: the edge is painted as the fill's complement")
-    check(hasColor(bb, "#171013"), "night: the light track is painted as its complement")
-    screen.night_mode, screen.color = false, false
-    bb = target()
-    M.paint(bb, cover, half, { room = 30 })
-    local grays = {}
-    for _, op in ipairs(bb.ops) do grays[op.gray and op.gray.gray or -1] = true end
-    check(grays[math.floor(0.299 * 0x17 + 0.587 * 0x63 + 0.114 * 0x43 + 0.5)], "grayscale: the fill's luma")
-    check(grays[255], "grayscale: the seam stays white")
-    check(grays[math.floor(0.299 * 0xe8 + 0.587 * 0xef + 0.114 * 0xec + 0.5)], "grayscale: the light track's luma")
-    screen.color = true
-
-    M._setTile({ badgeFill = function(a) return { a[1], a[2], a[3] } end })
-    mods.kobo_theme = { resolved = function() return { accent = { 0x63, 0x17, 0x3a } } end }
-    store[M.BAR_SETTING] = "inside"
-    bb = target()
-    M.paint(bb, cover, half, {})
-    eq(rgb(bb.ops[3].rgb), "#63173a", "the fill follows the Fern palette by default (the badge's rule)")
-    store[M.BAR_SETTING] = "under"
-    bb = target()
-    M.paint(bb, cover, half, { room = 30 })
-    check(hasColor(bb, "#63173a"), "A: the fill follows the palette by default")
-    check(hasColor(bb, "#efe8eb"), "A: the track is the palette's fill mixed 90 % toward white")
-    store[M.COLORS_SETTING] = "palette"
-    bb = target()
-    M.paint(bb, cover, half, { room = 30 })
-    check(hasColor(bb, "#63173a"), "the saved value palette: the accent")
-    store[M.COLORS_SETTING] = "green"
-    bb = target()
-    M.paint(bb, cover, half, { room = 30 })
-    check(hasColor(bb, "#176343") and not hasColor(bb, "#63173a"), "the hidden value green: the fixed greens")
-    store[M.COLORS_SETTING] = nil
-    mods.kobo_theme = nil
-    bb = target()
-    M.paint(bb, cover, half, { room = 30 })
-    check(hasColor(bb, "#176343"), "palette without a theme: the fixed greens")
-    M._setTile(nil)
-    eq(table.concat(M.mix({ 0x17, 0x63, 0x43 }, 0.60), ","), "162,193,180", "the fill mixed 60 % toward white")
-end)
-
--- ── Percentage bubble ───────────────────────────────────────────────────
-reset()
-store[M.BUBBLE_SETTING] = true
-section(function()
-    eq(M.active(), true, "percentage on: active")
-    local bb = target()
-    local drawn = M.paint(bb, cover, { part = 0.47, done = false }, { room = 30 })
-    local l = drawn.bubble
-    check(drawn.under == nil and drawn.inside == nil, "bubble alone: no bar")
-    eq(l.h, 24, "bubble: 24 px tall")
-    eq(l.x, 116, "bubble: 16 px from the cover's left")
-    eq(l.y + l.h, 518 - 16, "bubble: 16 px from the cover's bottom")
-    eq(l.w, 24 + 18, "bubble: the text plus 9 px each side")
-    eq(#texts, 1, "bubble: one text")
-    eq(texts[1].text, "47%", "bubble: the percentage")
-    eq(texts[1].x, 116 + 9, "bubble: text after the 9 px padding")
-    eq(texts[1].baseline, l.y + math.floor((24 + 11) / 2 + 0.5), "bubble: digits centered")
-    eq(texts[1].color.gray, 255, "bubble: white text")
-    eq(texts[1].bold, true, "bubble: bold")
-    eq(texts[1].size, 15, "bubble: 15 px text")
-    eq(#bb.ops, 2, "bubble: halo and fill")
-    eq(rgb(bb.ops[1].rgb), "#ffffff", "bubble: white halo")
-    eq(bb.ops[1].mask:get(20, 0), math.floor(0.9 * 255 + 0.5), "bubble: halo at 90 %")
-    eq(rgb(bb.ops[2].rgb), "#176343", "bubble: green fill")
-    eq(bb.ops[2].mask:get(20, 0), 0, "bubble: fill 1 px inside the halo")
-    eq(bb.ops[2].mask:get(20, 12), 255, "bubble: fill solid inside")
-
-    texts = {}
-    bb = target()
-    drawn = M.paint(bb, cover, { part = 1, done = true }, { room = 30 })
-    eq(#texts, 0, "finished: no text")
-    check(drawn.bubble.check, "finished: a check mark")
-    eq(#bb.ops, 3, "finished: halo, fill and check")
-    eq(rgb(bb.ops[3].rgb), "#ffffff", "finished: white check")
-    eq(drawn.bubble.w, 12 + 18, "finished: a 12 px check plus padding")
-
-    eq(M.label({ part = 0, done = false }), "0%", "label at 0 %")
+    eq(M.label({ part = 0, done = false }), "TO\nREAD", "label at 0%")
+    eq(M.label({ part = 0.004, done = false }), "0%", "small nonzero positions still display as a percentage")
+    local unread = M.paint(target(), cover, { part = 0, done = false })
+    eq(unread.text, "TO\nREAD", "zero-progress ribbon uses the approved label")
+    eq(texts[1].text .. "\n" .. texts[2].text, "TO\nREAD", "the label is drawn in two lines")
+    eq(texts[1].baseline, 30, "first line baseline")
+    eq(texts[2].baseline, 47, "second line baseline")
     eq(M.label({ part = 0.999, done = false }), "99%", "never 100% before the book is done")
     eq(M.label({ part = 0.29, done = false }), "29%", "label: 29 % is not shown as 28 %")
     eq(M.label({ part = 0.57, done = false }), "57%", "label: 57 % is not shown as 56 %")
@@ -445,31 +230,37 @@ section(function()
     eq(M.label({ part = 0.4799, done = false }), "47%", "label: still rounded down")
     eq(M.label({ part = 1, done = true }), nil, "no label when done")
 
-    store[M.BAR_SETTING] = "inside"
-    texts = {}
-    bb = target()
-    drawn = M.paint(bb, cover, { part = 0.47, done = false }, {})
-    eq(drawn.bubble.x, drawn.inside.x, "with B: aligned to the bar's left edge")
-    eq(drawn.bubble.y + drawn.bubble.h, drawn.inside.y - 6, "with B: 6 px above the bar")
-    eq(#texts, 1, "with B: the bubble's text only")
+end)
 
-    store[M.BAR_SETTING] = "under"
-    bb = target()
-    drawn = M.paint(bb, cover, { part = 0.47, done = false }, { room = 30 })
-    eq(drawn.bubble.y + drawn.bubble.h, 518 - 16, "with A: the bubble stays 16 px from the bottom")
-
-    texts = {}
-    bb = target()
-    drawn = M.paint(bb, cover, half, { room = 30, selecting = true })
-    check(drawn.under and not drawn.bubble, "selecting: bar A stays, the bubble hides")
-    eq(#texts, 0, "selecting: no text")
-
+-- ── Palette, Night mode and grayscale ───────────────────────────────────
+reset()
+store[M.SETTING] = true
+section(function()
+    local bb = target()
     screen.night_mode = true
-    texts = {}
-    M.paint(target(), cover, half, { room = 30 })
-    eq(texts[1].color.gray, 0, "night: the text is painted as its complement")
-    screen.night_mode = false
-    eq(M.bubbleLayout({ x = 0, y = 0, w = 50, h = 75 }, 40), nil, "no bubble that does not fit")
+    M.paint(bb, cover, half)
+    eq(rgb(bb.ops[2].rgb), "#000721", "Night mode complements the paper")
+    eq(rgb(bb.ops[6].rgb), "#e6c4ce", "Night mode complements the ink")
+    screen.night_mode, screen.color = false, false
+    bb = target()
+    M.paint(bb, cover, half)
+    eq(bb.ops[2].gray.gray, 247, "paper luma")
+    eq(bb.ops[6].gray.gray, 48, "ink luma")
+    screen.color = true
+    mods.kobo_theme = { resolved = function() return { accent = { 0x63, 0x17, 0x3a } } end }
+    bb = target()
+    M.paint(bb, cover, half)
+    local ink = rgb(bb.ops[6].rgb)
+    check(ink ~= "#193b31", "the same label repaints in the new palette")
+    local finished = target()
+    M.paint(finished, cover, { part = 1, done = true })
+    eq(rgb(finished.ops[6].rgb), ink, "seal follows the palette too")
+    eq(rgb(finished.ops[7].rgb), "#fff8de", "check stays ivory")
+    store[M.COLORS_SETTING] = "green"
+    bb = target()
+    M.paint(bb, cover, half)
+    eq(rgb(bb.ops[6].rgb), "#193b31", "legacy fixed green")
+    mods.kobo_theme = nil
 end)
 
 -- ── Progress: painted from the cache, misses read after the paint ───────
@@ -483,7 +274,7 @@ section(function()
         ["/books/none.epub"] = { been_opened = true, status = "reading" },
     }
     local function get(path) return BookList.getBookInfo(path) end
-    eq(M.progressOf("/books/new.epub", get), nil, "never opened: no marks")
+    eq(M.label(M.progressOf("/books/new.epub", get)), "TO\nREAD", "never opened: To read")
     local p = M.progressOf("/books/half.epub", get)
     eq(p.part .. "," .. tostring(p.done), "0.47,false", "reading: the sidecar percent")
     p = M.progressOf("/books/done.epub", get)
@@ -496,7 +287,7 @@ section(function()
     BookList.book_info_cache = {}
     BookList.getBookInfo("/books/half.epub")
     reads = 0
-    store[M.BAR_SETTING] = "under"
+    store[M.SETTING] = true
     local tile_rect = { x = 100, y = 200, w = 212, h = 318 }
     local item = {
         entry = { is_file = true, path = "/books/half.epub" },
@@ -509,54 +300,42 @@ section(function()
     item[1].dimen = tile_rect
     local bb = target()
     local drawn = M.paintItem(item, bb)
-    check(drawn and drawn.under, "Home tile: bar painted from the cached book info")
+    eq(drawn.text, "47%", "Home tile uses cached book info")
     M.paintItem(item, target())
-    eq(reads, 0, "Home tile: painting never reads the book's metadata")
-    eq(drawn.under.y, 518, "Home tile: under its cover frame")
-    eq(#UI.tasks, 0, "Home tile in the cache: nothing left to read")
-
-    -- Bar A reaches below the tile: the refresh region a late cover uses
-    -- (stock covermenu: item.refresh_dimen) covers the bar's old and new place.
-    local rd = item.refresh_dimen
-    check(rd and rd.y <= 200 and rd.y + rd.h >= 526 and rd.x <= 100 and rd.x + rd.w >= 312,
-        "Home tile: the refresh region covers the tile and bar A under it")
-    item._underline_container[1][1].dimen = { x = 110, y = 233, w = 192, h = 288 }
-    item._fern_progress = nil
-    M.paintItem(item, target())
-    rd = item.refresh_dimen
-    check(rd and rd.x <= 100 and rd.x + rd.w >= 312 and rd.y <= 200 and rd.y + rd.h >= 526,
-        "Home tile after a new cover: the refresh region still covers the old bar")
-    check(rd and rd.y + rd.h >= 521 + M.underHeight(192) and rd.x <= 110,
-        "Home tile after a new cover: and the new bar")
-
-    -- A rounded cover (ImageWidget, rounded by the grid patch): bar A rounds with it.
-    item._underline_container[1][1] = { dimen = { x = 100, y = 200, w = 212, h = 318 }, setmetatable({}, ImageWidget) }
-    item._fern_progress = nil
+    eq(reads, 0, "painting never reads metadata")
+    eq(#UI.tasks, 0, "warm cache schedules nothing")
+    local region = { x = 100, y = 200, w = 212, h = 318 }
+    item.refresh_dimen = region
+    item._underline_container[1][1].dimen = { x = 110, y = 225, w = 192, h = 288 }
     drawn = M.paintItem(item, target())
-    eq(drawn.under.r, M.homeRadius(), "Home tile, rounded cover: bar A takes the grid's corner radius")
-    check(drawn.under.r > 0, "Home tile, rounded cover: the radius is set by default")
-    store.library_grid_radius = 0
-    item._fern_progress = nil
-    eq(M.paintItem(item, target()).under.r, 0, "Home tile, radius 0: square")
-    store.library_grid_radius = nil
+    eq(drawn.x + drawn.w, 302, "late artwork moves the ribbon to the new right edge")
+    eq(drawn.y, 225, "late artwork moves the ribbon to the new top")
+    eq(item.refresh_dimen, region, "the existing refresh region stays intact")
+    eq(region.h, 318, "no extra space below the cover")
 
     -- A local Storyteller tile skips stock update: its book is not in the
     -- cache yet. It paints without marks, the read waits for after the paint.
-    local storyteller = {
+    local linked = {
         entry = { is_file = true, path = "/books/done.epub", storyteller_book = {}, storyteller_local = true },
         menu = item.menu, _storyteller_frame = { dimen = cover }, _underline_container = {}, dimen = tile_rect,
     }
-    storyteller[1] = storyteller._underline_container
+    linked[1] = linked._underline_container
     reads = 0
-    eq(M.paintItem(storyteller, target()), nil, "local Storyteller book, not cached: no marks in this paint")
+    eq(M.paintItem(linked, target()), nil, "local Storyteller book, not cached: no marks in this paint")
     eq(reads, 0, "local Storyteller book, not cached: nothing read during the paint")
     eq(#UI.tasks, 1, "local Storyteller book: one read scheduled for after the paint")
     tick()
     eq(reads, 1, "local Storyteller book: read after the paint")
     eq(#UI.dirty, 1, "local Storyteller book: its tile repaints once read")
     eq(UI.dirty[1] and UI.dirty[1].widget, item.menu.show_parent, "local Storyteller book: Home repaints")
-    check(M.paintItem(storyteller, target()) ~= nil, "local Storyteller book: marks once read")
+    eq(UI.dirty[1].region, tile_rect, "only the tile repaints")
+    check(UI.dirty[1].dither, "the tile retains dithering")
+    check(M.paintItem(linked, target()).check, "local Storyteller book gets a seal once read")
     eq(reads, 1, "local Storyteller book: read only once")
+    linked.entry.path, linked._fern_progress = "/books/new.epub", nil
+    eq(M.paintItem(linked, target()), nil, "unopened tile waits for its first cache read")
+    tick()
+    eq(M.paintItem(linked, target()).text, "TO\nREAD", "unopened local tile gets To read")
 
     local remote = {
         entry = { is_file = true, path = "/books/remote-x", storyteller_book = {} },
@@ -570,9 +349,8 @@ section(function()
     eq(M.paintItem(folder, target()), nil, "folder tile on Home: no marks")
 
     item.menu.ui.selected_files = {}
-    store[M.BAR_SETTING] = "inside"
     item._fern_progress = nil
-    eq(next(M.paintItem(item, target()) or {}), nil, "selecting on Home: nothing inside the cover")
+    eq(M.paintItem(item, target()), nil, "selection hides the ribbon on Home")
     item.menu.ui.selected_files = nil
 
     -- The hooks: the tile class and the folder grid.
@@ -580,17 +358,63 @@ section(function()
     local Item = { paintTo = function() painted = painted + 1; return "base" end }
     M.hookItem(Item)
     M.hookItem(Item)
-    store[M.BAR_SETTING], store[M.BUBBLE_SETTING] = nil, nil
+    store[M.SETTING] = false
     item._fern_progress, reads, UI.tasks = nil, 0, {}
     item._underline_container[1][1] = { dimen = cover }
     bb = target()
     eq(Item.paintTo(item, bb), "base", "hooked tile returns the base result")
     eq(painted, 1, "hooked once")
     eq(#bb.ops + reads + #UI.tasks, 0, "settings off: a hooked tile paints, reads and schedules nothing")
-    store[M.BAR_SETTING] = "under"
+    store[M.SETTING] = true
     bb = target()
     Item.paintTo(item, bb)
-    check(#bb.ops >= 3, "hooked tile on Home paints its bar")
+    check(#bb.ops >= 3, "hooked tile on Home paints its ribbon")
+    local featured = { entry = item.entry, menu = item.menu, dimen = { x = 0, y = 100, w = 1100, h = 490 },
+        _fern_current_painted = true, _underline_container = item._underline_container }
+    local face = { x = 800, y = 120, w = 212, h = 318 }
+    store[M.SETTING] = false
+    eq(M.paintCurrentBook(featured, target(), face), nil, "current book respects off")
+    store[M.SETTING] = true
+    local mark = M.paintCurrentBook(featured, target(), face)
+    eq(mark.text, "47%", "current book gets its percentage")
+    eq(mark.x + mark.w, face.x + face.w, "current book uses the visible cover")
+    local sample = {
+        entry = item.entry, menu = item.menu, _storyteller_frame = { dimen = cover },
+        _fern_progress = { part = 0.47, done = false },
+    }
+    local before = M.paintItem(sample, target())
+    store.library_grid_radius = 18
+    item.menu._fern_hardcover = {}
+    local square = M.paintItem(sample, target())
+    eq(square.x, before.x, "legacy rounding does not move the square cover ribbon")
+    eq(square.w, before.w, "Hardcover keeps the same ribbon size")
+    item.menu._fern_hardcover = nil
+    for _, size in ipairs{ { 78, 142 }, { 130, 57 }, { 44, 44 } } do
+        local bounds = { x = 7, y = 11, w = size[1], h = size[2] }
+        local r = math.min(18, math.floor(math.min(bounds.w, bounds.h) / 2))
+        local target_bb = target()
+        M.paint(target_bb, bounds, half, { radius = 18 })
+        local outside = 0
+        for _, op in ipairs(target_bb.ops) do
+            for row = 0, op.h - 1 do
+                local dy = math.max(0, r - math.min(row, bounds.h - 1 - row) - 0.5)
+                local cut = math.floor(r - math.sqrt(r*r - dy*dy) + 0.5)
+                for col = 0, op.w - 1 do
+                    local pos = op.x + col - bounds.x
+                    if pos < cut or pos >= bounds.w - cut then outside = outside + op.mask:get(col, row) end
+                end
+            end
+        end
+        check(#target_bb.ops > 0 and outside == 0, "small ribbon stays within both rounded edges")
+    end
+    store.library_grid_radius = nil
+    bb = target()
+    Item.paintTo(featured, bb)
+    eq(#bb.ops, 0, "the ordinary tile hook never duplicates the ribbon")
+    item.menu.ui.selected_files = {}
+    eq(M.paintCurrentBook(featured, target(), face), nil, "selection hides the ribbon")
+    item.menu.ui.selected_files = nil
+    eq(M.paintCurrentBook(remote, target(), face), nil, "remote current book has no ribbon")
     local other = setmetatable({ menu = setmetatable({ path = "/books/sub" }, { __index = item.menu }) },
         { __index = item })
     bb = target()
@@ -598,10 +422,10 @@ section(function()
     eq(#bb.ops, 0, "a grid outside Home gets no marks")
 end)
 
--- ── The floating Home folder: a cold cache never reads in the paint ──────
+-- ── Home folder view: a cold cache never reads in the paint ──────
 reset()
 section(function()
-    store[M.BAR_SETTING] = "under"
+    store[M.SETTING] = true
     local items = {}
     for i = 1, 20 do
         local path = "/books/sub/book-" .. i .. ".epub"
@@ -611,8 +435,9 @@ section(function()
             _fern_bounds = { x = 10 + ((i - 1) % 5) * 130, y = 20 + math.floor((i - 1) / 5) * 200, w = 120, h = 180 } }
     end
     items[21] = { is_file = false, path = "/books/sub/more", _fern_bounds = { x = 0, y = 0, w = 120, h = 180 } }
+    items[22] = { is_file = true, path = "/remote", storyteller_book = {}, _fern_bounds = cover }
     local panel = { visible = true }
-    local Grid = { paintTo = function() return "grid" end, pageItems = function() return 1, 21 end,
+    local Grid = { paintTo = function() return "grid" end, pageItems = function() return 1, 22 end,
         screenTile = function(self, index) return { x = 10, y = 20, w = 120, h = 180 } end }
     M.hookGrid(Grid)
     local grid = setmetatable({ items = items, grid = { row_gap = 17 }, s = 0.6, manager = {}, panel = panel,
@@ -632,30 +457,30 @@ section(function()
     eq(reads, 20, "folder: every book read once, after the paint")
     check(most <= M.READ_BATCH and M.READ_BATCH <= 5, "folder: read in small batches (" .. most .. " at most)")
     check(ticks >= 4, "folder: the batches yield between ticks (" .. ticks .. " ticks)")
-    eq(#UI.dirty, 10, "folder: the opened books' tiles repaint once read")
+    eq(#UI.dirty, 20, "folder: all local book tiles repaint once read")
     eq(UI.dirty[1] and UI.dirty[1].widget, panel, "folder: the folder's panel repaints")
     bb = target()
     reads = 0
     Grid.paintTo(grid, bb)
     eq(reads, 0, "folder, warm cache: no reads")
     eq(#UI.tasks, 0, "folder, warm cache: nothing scheduled")
-    local seams = 0
-    for _, op in ipairs(bb.ops) do if rgb(op.rgb) == "#ffffff" then seams = seams + 1 end end
-    eq(seams, 10, "folder: the opened books get their bar, unopened books and the subfolder none")
-    local first = items[2]._fern_bar
-    check(first and first.y == 200 and first.h == 5, "folder: bar under the scaled cover, scaled (120 / 212 of 8 px)")
+    local ribbons = 0
+    for _, op in ipairs(bb.ops) do
+        if rgb(op.rgb) == "#fff8de" then ribbons = ribbons + 1 end
+    end
+    eq(ribbons, 20, "every local book in the folder gets a percentage")
     local r = UI.dirty[1].region
-    check(r and r.y + r.h >= first.y + first.h, "folder: the repaint region includes the bar under the tile")
-
-    -- Late covers refresh Grid:screenTile; with bar A it reaches under the tile.
-    local tile = grid:screenTile(2)
-    eq(tile.h, 180 + 5, "folder: a tile's refresh region includes bar A's place")
-    store[M.BAR_SETTING] = "inside"
-    eq(grid:screenTile(2).h, 180, "folder, bar B: the tile's own region")
+    eq(r, items[1]._fern_bounds, "refresh only the affected tile")
+    eq(grid:screenTile(2).h, 180, "late covers keep their own refresh area")
+    grid.manager.selected_files = {}
+    bb = target()
+    Grid.paintTo(grid, bb)
+    eq(#bb.ops, 0, "selection in a folder hides the ribbons")
+    grid.manager.selected_files = nil
 
     -- A folder whose page turned before its reads finished repaints nothing.
     reset()
-    store[M.BAR_SETTING] = "under"
+    store[M.SETTING] = true
     infos["/books/sub/book-2.epub"] = { been_opened = true, percent_finished = 0.5, status = "reading" }
     for _, item in ipairs(items) do item._fern_progress = nil end
     Grid.paintTo(grid, target())
@@ -664,44 +489,10 @@ section(function()
     eq(#UI.dirty, 0, "folder turned away: no repaint for the old page")
 end)
 
--- ── Room under every row (zero cover spacing) ───────────────────────────
-reset()
-section(function()
-    local function base(self)
-        self.item_margin, self._library_row_gap = 0, 0
-        self.item_width, self.item_height = 212, 360
-        self.item_dimen = { w = 212, h = 360 }
-        self._library_grid_top = 0
-    end
-    local mosaic = { _updateItemsBuildUI = function() end, _recalculateDimen = base }
-    local chooser = setmetatable({ name = "filemanager", display_mode_type = "mosaic", _do_cover_images = true,
-        path = "/books", inner_dimen = { w = 1264, h = 1500 }, others_height = 0, nb_rows = 4, nb_cols = 5 },
-        { __index = mosaic })
-    M.hookRecalc(mosaic)
-    M.hookRecalc(mosaic)
-    chooser:_recalculateDimen()
-    eq(chooser._library_row_gap, 0, "bar off: Home's spacing as set")
-    store[M.BAR_SETTING] = "under"
-    chooser:_recalculateDimen()
-    eq(chooser._library_row_gap, 8, "bar A with zero spacing: room for the bar under every row")
-    -- 1500 - 2 x 26 (clearance) - 3 x 8 = 1424 over 4 rows = 356.
-    eq(chooser.item_height, 356, "bar A with zero spacing: rows shrink to keep the grid on the page")
-    eq(chooser.item_dimen.h, 356, "bar A with zero spacing: the tile size follows")
-    eq(chooser._library_grid_top, math.floor((1500 - 4 * 356 - 3 * 8) / 2), "bar A with zero spacing: centered")
-    store[M.BAR_SETTING] = "inside"
-    chooser:_recalculateDimen()
-    eq(chooser._library_row_gap, 0, "bar B: spacing unchanged")
-    chooser.path = "/books/sub"
-    store[M.BAR_SETTING] = "under"
-    chooser:_recalculateDimen()
-    eq(chooser._library_row_gap, 0, "outside Home: spacing unchanged")
-end)
-
 -- ── Mask cache ──────────────────────────────────────────────────────────
 reset()
 section(function()
-    store[M.BAR_SETTING], store[M.BUBBLE_SETTING] = "inside", true
-    M.clearMasks()
+    store[M.SETTING] = true
     local covers = {}
     for i = 1, 20 do covers[i] = { x = 0, y = 0, w = 150 + i * 3, h = 318 } end
     local function page()
@@ -711,18 +502,18 @@ section(function()
     local first = BB.allocated
     page()
     eq(BB.allocated, first, "mask cache: an identical repaint builds no mask")
-    eq(M.MASK_LIMIT, 256, "mask cache: 256 masks")
-    M.clearMasks()
+    eq(Tile.RIBBON_MASK_LIMIT, 256, "mask cache: 256 masks")
+    Tile.clearRibbonMasks()
     local before = BB.allocated
-    local m1 = M._mask("a", 2, 2, function() return 1 end)
-    for i = 2, 256 do M._mask("k" .. i, 2, 2, function() return 1 end) end
-    M._mask("a", 2, 2, function() return 1 end) -- used again: the newest
-    M._mask("new", 2, 2, function() return 1 end)
+    local m1 = Tile._ribbonMask("a", 2, 2, function() return 1 end)
+    for i = 2, 256 do Tile._ribbonMask("k" .. i, 2, 2, function() return 1 end) end
+    Tile._ribbonMask("a", 2, 2, function() return 1 end) -- used again: the newest
+    Tile._ribbonMask("new", 2, 2, function() return 1 end)
     eq(m1.freed, nil, "mask cache: a mask used lately is kept")
     eq(BB.allocated - before, 257, "mask cache: one mask over the limit")
-    M._mask("k2", 2, 2, function() return 1 end)
+    Tile._ribbonMask("k2", 2, 2, function() return 1 end)
     eq(BB.allocated - before, 258, "mask cache: the least recently used mask was dropped")
-    M.clearMasks()
+    Tile.clearRibbonMasks()
 end)
 
 -- ── Install and menu ────────────────────────────────────────────────────
@@ -743,31 +534,26 @@ section(function()
     registered[1].fn(plugin)
     registered[1].fn(plugin)
     check(Item._fern_progress_hooked, "install: hooks the tile class found through the wrapper")
-    check(Grid._fern_progress_hooked, "install: hooks the floating folder's grid")
+    check(Grid._fern_progress_hooked, "install: hooks the Home folder view")
     local items = {}
     plugin:addToMainMenu(items)
     check(items.library_grid_layout ~= nil, "menu: the other items stay")
     local menu = items.library_reading_progress
     eq(menu and menu.text, "Reading progress", "menu: Reading progress in Settings › Library")
-    local bar, percent = menu.sub_item_table[1], menu.sub_item_table[2]
-    eq(#menu.sub_item_table, 2, "menu: two settings")
-    eq(bar.text, "Bar", "menu: Bar")
-    eq(bar.mandatory_func(), "Off", "menu: Bar shows Off by default")
-    eq(#bar.sub_item_table, 3, "menu: three bar choices")
-    eq(bar.sub_item_table[1].text .. "|" .. bar.sub_item_table[2].text .. "|" .. bar.sub_item_table[3].text,
-        "Off|Under the cover|Inside the cover", "menu: bar choices")
-    check(bar.sub_item_table[1].radio and bar.sub_item_table[1].checked_func(), "menu: Off checked by default")
-    bar.sub_item_table[3].callback()
-    eq(store[M.BAR_SETTING], "inside", "menu: Inside the cover is saved")
-    eq(bar.mandatory_func(), "Inside the cover", "menu: Bar shows the choice")
-    eq(updated, 1, "menu: Home redraws with the new choice")
-    eq(percent.text, "Percentage", "menu: Percentage")
-    eq(percent.checked_func(), false, "menu: Percentage off by default")
-    percent.callback()
-    eq(store[M.BUBBLE_SETTING], true, "menu: Percentage on is saved")
-    percent.callback()
-    eq(store[M.BUBBLE_SETTING], false, "menu: Percentage off is saved")
-    eq(updated, 3, "menu: Home redraws after each change")
+    eq(menu.sub_item_table, nil, "single checkbox")
+    eq(menu.checked_func(), true, "checked by default")
+    store.fern_home_progress_bar = "under"
+    eq(menu.checked_func(), true, "old choice checked")
+    eq(writes, 0, "no writes on read")
+    menu.callback()
+    eq(store[M.SETTING], false, "explicit off overrides old choices")
+    eq(menu.checked_func(), false, "checkbox clears")
+    eq(updated, 1, "Home redraws immediately")
+    menu.callback()
+    eq(store[M.SETTING], true, "explicit on saved")
+    eq(menu.checked_func(), true, "checkbox checks")
+    eq(updated, 2, "Home redraws after each toggle")
+    eq(writes, 2, "one write per toggle")
     local reader = { addToMainMenu = function() end }
     registered[1].fn(reader)
     local reader_items = {}

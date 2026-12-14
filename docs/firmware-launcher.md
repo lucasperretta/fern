@@ -43,4 +43,4 @@ A sign drawn straight on the screen with KOReader's `fbink`, kept until Fern's f
 
 ## 🔄 Startup rotation
 
-The Fern entry uses Kobo Home's on-screen rotation for its first screen, including inverted portrait and both landscapes. The matching NickelMenu build captures the rotation before the launch chain runs. The [KOReader patch](../patches/koreader-v2026.07.1-home-rotation.patch) applies it before layout and consumes it on the first Home or reader view. A restart within Fern uses Fern's normal rotation settings.
+The Fern entry uses Kobo Home's on-screen rotation for its first screen, including inverted portrait and both landscapes. The matching NickelMenu build captures the rotation before the launch chain runs. The [KOReader patch](../patches/koreader-v2026.07.1-home-rotation.patch) applies it before layout and consumes it on the first Home or reader view. A restart within Fern uses Fern's normal rotation settings. If Kobo Home reports no rotation (seen once after an unplanned restart), the entry opens Fern anyway, in Fern's own rotation; builds before `fern.12`, including Fern 0.2's, refused to launch with "Could not read the Kobo Home screen orientation".

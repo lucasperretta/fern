@@ -12,6 +12,8 @@ local Transport = {}
 local CA_FILE = "data/ca-bundle.crt"
 local MAX_CATALOG_BYTES = 24 * 1024 * 1024
 local MAX_COVER_BYTES = 4 * 1024 * 1024
+-- The original upload, fetched only for downloaded books (about 0.2 MB as WebP).
+local MAX_FULL_COVER_BYTES = 8 * 1024 * 1024
 -- Kobo's FAT32 user storage cannot hold a single file at or above 4 GiB.
 local MAX_BOOK_BYTES = 4 * 1024 * 1024 * 1024 - 1
 
@@ -333,11 +335,11 @@ local function newSha256()
     end
 end
 
-local function stageCover(settings, path, destination, validators)
+local function stageCover(settings, path, destination, validators, max_bytes)
     local file = io.open(destination, "wb")
     if not file then return nil, "Couldn’t create the cover file." end
-    local status, result = get(settings, path, "image/webp,image/jpeg,image/png",
-        { bytes = MAX_COVER_BYTES, seconds = 45 }, function(chunk)
+    local status, result, failure = get(settings, path, "image/webp,image/jpeg,image/png",
+        { bytes = max_bytes, seconds = 45 }, function(chunk)
             local written, err = file:write(chunk)
             if not written then return nil, err end
             return 1
@@ -346,7 +348,7 @@ local function stageCover(settings, path, destination, validators)
     if status == 304 and closed then os.remove(destination); return false, validators end
     if status ~= 200 or not closed then
         os.remove(destination)
-        return nil, status and "Couldn’t save the cover file." or result
+        return nil, status and "Couldn’t save the cover file." or result, failure
     end
     return true, result
 end
@@ -361,18 +363,23 @@ local function imageFormat(path)
     if signature:sub(1, 4) == "RIFF" and signature:sub(9, 12) == "WEBP" then return "webp" end
 end
 
-function Transport.cover(settings, book, validators, destination)
+-- Home's grid uses the small cover (s=352, about 250 × 384). full asks for
+-- s=1680, the original up to about the screen's size (a 1045 × 1600 original
+-- comes back as is), for the large screens of a book on the Kobo. On failure the third value is get's class ("offline" when the server
+-- never answered); an unsupported image is "error".
+function Transport.cover(settings, book, validators, destination, full)
     local hash = book.cover_hash
     if type(hash) ~= "string" or #hash ~= 64 or not hash:match("^%x+$") then
         return nil, "No Storyteller cover is available."
     end
-    local path = "/api/v2/images/" .. hash .. "?s=352"
-    local changed, result = stageCover(settings, path, destination, validators)
-    if not changed then return changed, result end
+    local path = "/api/v2/images/" .. hash .. (full and "?s=1680" or "?s=352")
+    local changed, result, failure = stageCover(settings, path, destination, validators,
+        full and MAX_FULL_COVER_BYTES or MAX_COVER_BYTES)
+    if not changed then return changed, result, failure end
     local extension = imageFormat(destination)
     if not extension then
         os.remove(destination)
-        return nil, "Storyteller returned an unsupported cover."
+        return nil, "Storyteller returned an unsupported cover.", "error"
     end
     return true, {
         etag = safeValidator(result.etag),

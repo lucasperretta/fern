@@ -49,6 +49,41 @@ local function nonempty(text)
     if type(text) == "string" and text:find("%S") then return text end
 end
 
+local function hasReadingProgress(doc)
+    local summary = doc:readSetting("summary")
+    return doc:readSetting("last_xpointer") ~= nil
+        or (tonumber((doc:readSetting("last_page"))) or 1) > 1
+        or (tonumber((doc:readSetting("last_percent"))) or 0) > 0
+        or (tonumber((doc:readSetting("percent_finished"))) or 0) > 0
+        or summary and (summary.status == "complete" or summary.status == "abandoned")
+end
+
+local function resetReadingProgress(path)
+    -- Reread on confirmation. The sheet may have been open while metadata changed.
+    if lfs.attributes(path, "mode") ~= "file" then return false end
+    local doc = BookList.getDocSettings(path)
+    if not doc.source_candidate then return false end
+    local summary = {}
+    for key, value in pairs(doc:readSetting("summary") or {}) do summary[key] = value end
+    summary.status = "reading"
+    summary.modified = os.date("%Y-%m-%d")
+    doc:saveSetting("summary", summary)
+    doc:saveSetting("percent_finished", 0)
+    doc:delSetting("last_xpointer")
+    doc:delSetting("last_percent")
+    doc:delSetting("last_page")
+    -- Keep custom cover and metadata files in place, including with a sidecar in a different folder.
+    if not doc:flush(nil, true) then return false end
+    local saved = BookList.getDocSettings(path)
+    local saved_summary = saved:readSetting("summary")
+    if not (saved.source_candidate and saved:readSetting("percent_finished") == 0
+            and saved_summary and saved_summary.status == "reading" and not hasReadingProgress(saved)) then
+        return false
+    end
+    BookList.setBookInfoCache(path, saved)
+    return true
+end
+
 local function coverThumbnail(p, path, catalog_cover, cache)
     local image
     if catalog_cover then
@@ -115,6 +150,8 @@ function Actions.open(chooser, entry, controller)
     local DETAILS, MORE, STATUS = _("Book details"), _("Book actions"), _("Reading status")
     local ANNOTATIONS, FILES, COVER = _("Highlights & bookmarks"), _("File actions"), _("Cover & metadata")
     local CANCEL = _("Cancel this download?")
+    local RESET = _("Reset reading progress?")
+    local RESET_PROGRESS = _("Reset reading progress…")
     -- The row that opens each page, by page. Back from a page focuses that row, so
     -- this is the one place a page's row label is spelled (sheet and fallback alike).
     local ROW = {
@@ -122,6 +159,7 @@ function Actions.open(chooser, entry, controller)
         [FILES] = sheet and _("Files & folders") or FILES, [COVER] = COVER,
     }
     local page, expected = "book", nil
+    local reset_path, reset_linked, reset_failed
     local popup
     local thumbnail, cover_path, cover_file, cover_initialized, from_catalog
     local metadata_path, local_metadata, local_info
@@ -323,6 +361,14 @@ function Actions.open(chooser, entry, controller)
             for _, spec in ipairs(filemanagerutil.genStatusButtonsRow(doc, statusSet)) do
                 native(p, spec, "book", path)
             end
+            if opened and hasReadingProgress(doc) then
+                p:action(RESET_PROGRESS, glyph("refresh", "book"), function()
+                    if not valid(path) then return p:refresh() end
+                    reset_path, reset_failed = path, false
+                    reset_linked = entry.storyteller_uuid or doc:readSetting("storyteller_book_uuid")
+                    navigate(RESET, _("Keep progress"))
+                end, arrow(true))
+            end
         elseif page == ANNOTATIONS then
             native(p, manager.collections:genBookmarkBrowserButton({[path] = true}, close), "book", path,
                 sheet and _("Browse bookmarks"))
@@ -372,6 +418,33 @@ function Actions.open(chooser, entry, controller)
         built = { page = page, book = book, path = path, job = job, failure = error_message, cover = cover_file }
         if not book or (not uuid and not path) then
             p:row(_("Book unavailable"), _("Return to Home and choose the book again."))
+        elseif page == RESET then
+            if path == reset_path then
+                intro(p, _("Start this book from the beginning on this Kobo. Highlights and bookmarks are kept."))
+                if reset_linked then
+                    intro(p, _("A synced reading position may be restored from Storyteller."))
+                end
+                if reset_failed then p:row(_("Couldn’t reset reading progress."), _("Try again.")) end
+                p:action(_("Keep progress"), glyph("back", "back"), function()
+                    navigate(STATUS, RESET_PROGRESS)
+                end, arrow(false))
+                p:action(_("Reset reading progress"), glyph("check", "check"), function()
+                    if not popup.visible or controller.book_popup ~= popup or page ~= RESET then return end
+                    if not valid(reset_path) then return p:refresh() end
+                    local ok, saved = pcall(resetReadingProgress, reset_path)
+                    if ok and saved then
+                        home_stale = true
+                        close()
+                    else
+                        reset_failed = true
+                        p:refresh()
+                    end
+                end, arrow(false))
+                if sheet then p.back = function() navigate(STATUS, RESET_PROGRESS) end end
+            else
+                p:row(_("Book unavailable"), _("Return to Home and choose the book again."))
+                back(p, "book")
+            end
         elseif page == CANCEL then
             if job == expected and not path then
                 intro(p, sheet and T(_("The partial download of %1 will be discarded."), book.title)

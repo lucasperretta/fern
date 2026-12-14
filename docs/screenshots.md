@@ -1,18 +1,18 @@
 # 📸 Screenshots
 
-The two Home views were rendered at Kobo Libra Colour resolution using public-domain books. The other eight screenshots were captured on a Kobo Libra Colour running Fern 0.2. [Back to the README](../README.md).
+Home, Library settings, Opening, and both listening lock screen views are synthetic illustrations of Fern 0.3 at Kobo Libra Colour resolution. They use invented book covers and text. The narration, player, and Theme & colors captures show features on Fern 0.2. [Back to the README](../README.md).
 
 ## 🏠 Home
 
-![Home with twelve book covers on three shelves](screenshots/home.png)
+![Home with the current book, eight Hardcover covers on wood shelves, and Reading progress ribbons](screenshots/home.png)
 
-The bars under the covers show how far you’ve read.
+The current book appears above the shelves. Reading progress ribbons show **To read**, a percentage, or a finished-book seal.
 
-## 📚 Library tab
+## 📚 Library settings
 
-![The Library tab open on Home with Moby-Dick ready to resume](screenshots/home-library.png)
+![Library settings open over Home with separate Home background and Shelf style controls](screenshots/home-library.png)
 
-Tap the status bar to continue reading, open a collection or browse your annotations.
+Open **Settings → Library** to adjust the cover grid, Home background, shelves, and Reading progress.
 
 ## 📖 Narration highlight
 
@@ -34,7 +34,7 @@ Tap the up-chevron button to open the bottom player.
 
 ## 🔒 Listening lock screen
 
-![Listening lock screen with the bottom player](screenshots/lock-screen.png)
+![Listening lock screen with a Hardcover cover and the bottom player](screenshots/lock-screen.png)
 
 Narration keeps playing with the bottom player available. Tap the sun to turn the frontlight on or off.
 
@@ -44,9 +44,9 @@ Narration keeps playing with the bottom player available. Tap the sun to turn th
 
 The controls dim when locked. Press and hold **Hold to unlock** to use them again.
 
-## 📖 Reading progress
+## 📖 Opening
 
-![Reading progress on the book card](screenshots/loading-bar.png)
+![Opening with a Hardcover cover, clock, and reading progress bar](screenshots/loading-bar.png)
 
 The bar shows how far you’ve read in the book.
 

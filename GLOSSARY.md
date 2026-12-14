@@ -12,9 +12,11 @@ Read this before writing documentation, preparing output or talking to a develop
 
 | Term | Meaning | Avoid / former names |
 |---|---|---|
+| 12-hour clock | Time and date switch for AM/PM. On by default for new installs. Turn it off for 24-hour time. |  |
 | About Fern | Panel page with the Fern version, KOReader base and credits. | credits page |
 | Accent color | Tint used for selected controls and cards. |  |
 | Account | Storyteller sign-in and device approval. |  |
+| Always crop this book | Use Always crop for the open book regardless of the general Sleep screen setting. |  |
 | alignment | Timing links between narration and book text. | sentence mapping |
 | Audio | Book panel category for playback and headphones. | audio tab |
 | audio clock | Position the listener hears, accounting for buffered audio. | playback clock |
@@ -23,7 +25,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Back | Seek backward by the chosen interval. | skip back |
 | Back to narration | Page button action that returns to the spoken sentence. |  |
 | backup | Saved copy used for rollback. |  |
-| Bar | Reading progress setting for a stripe on each Home cover. | Home progress bar, cover progress bar |
+| Bar | Former Reading progress setting for a stripe on each Home cover. | Home progress bar, cover progress bar |
 | battery indicator | Charge level in the status bar. | battery icon |
 | Battery style | Choose how the battery indicator shows its charge. |  |
 | Bluetooth | Wireless connection to headphones or a speaker. | BT |
@@ -32,6 +34,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Book | Panel category for navigation and book information. | book tab |
 | Book actions | Page reached through More actions on the Home book sheet. |  |
 | book card | Book summary with its title and any available cover and author. |  |
+| Book cover cropping | Sleep screen setting for fitting book covers. Match Home uses Home’s portrait crop limit. Always crop fills the screen and Never crop keeps the existing fit. |  |
 | Book details | Information about one book. | book details sheet |
 | Book information | Book metadata reached from the file browser. |  |
 | Book link | Match a local book to its Storyteller edition. | book pairing |
@@ -49,8 +52,9 @@ Read this before writing documentation, preparing output or talking to a develop
 | Chapter | Page button action that moves between audio chapters. |  |
 | Chapters | Chapter list for the book under Book or the recording under Audio. | chapter picker |
 | Choose another pair | Return to the device list after a connection fails. |  |
-| Choose headphones | Dialog for choosing an audio device before narration starts. | headphone picker, headset picker |
+| Choose a device | Dialog for choosing an audio device before narration starts. | Choose headphones, headphone picker, headset picker |
 | classic bar | Earlier playback strip still used outside read-along. | classic narration bar |
+| clock popup | Current time, date and monthly calendar opened by tapping the clock in the status bar. |  |
 | Cloud | Home control for showing or hiding books available online. | cloud filter |
 | Collections | Saved groups of books. |  |
 | Collections & favorites | Library page for managing collections and favorites. |  |
@@ -66,7 +70,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | cover | Book artwork displayed by Fern. | cover image |
 | Cover & metadata | Book actions for cover art and descriptive details. |  |
 | cover grid | Rows of covers on Home or in a folder. | mosaic, bookshelf grid |
-| Cover grid layout | Rows, columns, spacing and cropping for each orientation. | grid settings |
+| Cover grid layout | Library settings for the cover grid, including Show current book, Hardcover and separate Portrait and Landscape layouts on one page. | Grid layout, grid settings |
 | CREngine | Renderer responsible for EPUB page layout. | EPUB renderer |
 | Daytime narration refresh trial | Optional refresh method for dimmed text in Light mode. |  |
 | Decide later | Dismiss a position choice without settling it. | defer sync |
@@ -74,9 +78,10 @@ Read this before writing documentation, preparing output or talking to a develop
 | device test | Check performed on the Kobo. | hardware check, Kobo check |
 | dialog | Window that asks for a decision or input. |  |
 | Dictionary | Look up a word from its sheet. | dictionary lookup |
+| Dim text | Audio setting that dims text before and after the spoken sentence (All around, the default) or just after it (Only ahead). |  |
 | Disconnect | End the current connection without removing the pairing. |  |
 | Double tap a word to play its narration | Start at the narration cue containing the tapped word. | double-tap to play |
-| download badge | Mark on a Home cover for a remote book or a download in progress. | cloud disc, cover badge |
+| download badge | Ivory ribbon on a Home cover for an available, queued or downloading Storyteller book. | cloud disc, cover badge |
 | Download book | Save a Storyteller book on the Kobo. | fetch book |
 | Downloaded | Book available locally. |  |
 
@@ -115,6 +120,8 @@ Read this before writing documentation, preparing output or talking to a develop
 | Go back to … | Move to an earlier Storyteller position. |  |
 | Go to page | Jump to a page by number. |  |
 | Grayscale & night | Theme controls for grayscale and night display. |  |
+| Grain visibility | Adjust how clearly the natural grain shows on Wood ledges. Defaults to Clear. |  |
+| Hardcover | Adds depth to book covers and Home ledges. On by default. |  |
 | Headphones | Audio entry for Bluetooth settings in a book. |  |
 | Headset media buttons | Playback commands from headphones or a speaker. | speaker buttons, media keys |
 | Highlight sentences | Highlight the active narration cue. |  |
@@ -123,7 +130,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Highlights follow the palette | Use the palette for new highlights. |  |
 | Hold to unlock | Press and hold to restore the bottom player’s touch controls. | unlock chip |
 | Home | Fern’s cover grid of local folders, books and Storyteller titles. | Fern Home, library screen |
-| Home background | Paper or shelves behind the cover grid. | shelf background |
+| Home background | Pattern or surface behind the cover grid, status bar and Home footer, independent of the shelves. | shelf background |
 | Home book sheet | Actions shown when holding a book on Home. | book hold menu |
 | Home folder | Directory used as the root of Home. |  |
 | Home folder view | Floating cover grid for a folder opened on Home. | floating folder, folder overlay |
@@ -136,7 +143,7 @@ Read this before writing documentation, preparing output or talking to a develop
 
 | Term | Meaning | Avoid / former names |
 |---|---|---|
-| Inside the cover | Rounded Bar inset from a cover’s edges. |  |
+| Inside the cover | Former Bar setting for a rounded stripe inset from a cover’s edges. |  |
 | Intensity | Strength of the selected palette. |  |
 | Jump ahead to … | Move to a later Storyteller position. |  |
 | Keep Kobo | Keep the local position when the position sheet cannot name a leader. |  |
@@ -152,7 +159,8 @@ Read this before writing documentation, preparing output or talking to a develop
 | Library | Home panel category for books, collections and reading history. | library tab |
 | Line spacing | Distance between lines of book text. |  |
 | Link this book | Choose the matching Storyteller edition from Book link. |  |
-| listening lock screen | Keeps the Kobo awake with the cover and bottom player visible. Tap the sun to toggle the frontlight. | listening lock, audio lock screen, lock while listening |
+| List settings | Advanced page for density and fonts in the stock book lists. |  |
+| listening lock screen | Keeps the Kobo awake with the cover and bottom player visible. Tap the sun to toggle the frontlight. | listening lock, audio lock screen, lock while listening, lock screen |
 | loading bar | Progress strip at the top of a book during a wait. | in-book loading bar, loading indicator |
 | Lock | Disable the bottom player’s touch controls. Hardware buttons still work. | control lock, lock chip |
 | Loop | Repeat playback. |  |
@@ -176,18 +184,19 @@ Read this before writing documentation, preparing output or talking to a develop
 | Open the player | Show the bottom player on demand, including from No player. |  |
 | Opening | Label on the book card while a book opens. The bar shows saved reading progress. | opening card, book-opening indicator, hourglass box |
 | Opening Fern… | Launch notice on Kobo Home. | opening popup |
+| Orbit | Rotation control on Home and in the panel. The reader glyph tilts when rotation is automatic. |  |
 | Original narration | Book panel card for the recording supplied with the book. | narration card |
 | page buttons | Physical controls on the Kobo for pages or audio. | page keys |
 | Page buttons control audio | Assign audio actions to the page buttons. | audio page buttons |
 | page turn | Move to the previous or next page. | page flip |
 | pager | Page count and navigation for a list or sheet. |  |
 | Pair | Pair with the selected device and try to connect. |  |
-| Pair new headphones… | Scan for nearby audio devices from the Bluetooth popup. | new device scan |
+| Pair new device… | Scan for nearby audio devices from the Bluetooth popup. | Pair new headphones…, new device scan |
 | Palette | Set of colors used by Fern. | color scheme |
 | panel | Main menu opened from an edge on Home or in a book. | top panel, menu panel |
 | partial refresh | Redraw a region of the display. | regional refresh |
 | pause on disconnect | Pause narration when the active Bluetooth audio connection drops. | disconnect pause |
-| Percentage | Home cover pill showing reading progress or a check mark when finished. | percentage bubble, percentage pill |
+| Percentage | Former Reading progress setting for the percentage on a Home cover. | percentage bubble, percentage pill |
 | Play narration from here | Start the recording at the selection. | play from selection |
 | Play/pause | Start or pause the recording from a page button. |  |
 | Play/pause, speed | Hold one button for play or pause and the other for the next quick speed. |  |
@@ -218,7 +227,8 @@ Read this before writing documentation, preparing output or talking to a develop
 | readback | Compare installed files with their intended contents. | read-back |
 | reading footer | Book status information at the bottom of a page. | reader footer |
 | Reading position | Saved place shared between the Kobo and Storyteller. | sync position, saved position |
-| Reading progress | Home settings for Bar and Percentage. | cover progress, Home progress |
+| Reading footer & indicators | Book Settings page for the reading footer and alternate EPUB reading display. |  |
+| Reading progress | Library switch, on by default, for an ivory ribbon showing To read, the percentage read, or a check inside a seal when finished. | cover progress, Home progress |
 | Reading statistics | Record of time and pages read. |  |
 | Reading status | Whether a book is unread, in progress or finished. |  |
 | Recently opened | Books in opening order. | reading history |
@@ -237,6 +247,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | review | Independent check of a design, finding or change. |  |
 | rollback | Restore the state saved before a change. | roll back |
 | rotation | Change between screen orientations. | screen rotation |
+| Round | Fern’s monochrome icon style for the status bar and Home footer. |  |
 | Saved highlight | Sheet for an existing highlight. | highlight sheet |
 | Saved note | Sheet for a note attached to a highlight. | note sheet |
 | Scan for headphones | Look for nearby Bluetooth audio devices. |  |
@@ -254,10 +265,14 @@ Read this before writing documentation, preparing output or talking to a develop
 | selection | Text or items chosen for an action. |  |
 | Selection actions | Commands for a text range. | selection menu |
 | Sentence | Page button action that moves one narration cue backward or forward. |  |
-| Settings | Panel category on Home and settings page under More in a book. |  |
+| Settings | Panel category on Home and in a book, just above More, with a gear icon. |  |
 | sheet | Short set of actions beside the selection or item. | action sheet |
+| Shelf angle | Choose how much of each inset ledge’s top is visible with Hardcover on. Defaults to Deeper. |  |
+| Shelf style | Choose Wood or Grayscale ledges and adjust the finish. Both have inset ends. |  |
 | Shelves follow the palette | Tint Home shelves with the palette. |  |
+| Show current book | Give the last book opened its own row on the first page of Home with its full cover. On by default. |  |
 | Show on the corner player | Show the Speed button on the minified player. | show speed toggle |
+| Show shelves | Show ledges under regular rows of covers on Home. On by default. |  |
 | Shuffle | Play tracks in random order. |  |
 | Skip | Seek forward by the chosen interval. | skip ahead |
 | Skip 15 s | Page button action that seeks 15 seconds in either direction. |  |
@@ -268,6 +283,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | sleep cover | Physical cover that signals opening and closing. | lid |
 | Sleep screen | Image displayed during sleep. | screensaver |
 | Sleep timer | Pause playback after a chosen interval. | sleep countdown |
+| Solid colors & grain | Home background choices for plain and textured surfaces. |  |
 | Sort books | Change the order of books on Home. | sort menu |
 | source patch | Change applied to upstream files when building Fern. |  |
 | Speed | Audio row that opens Playback speed. | speed row |
@@ -276,7 +292,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | SSH | On-demand remote access controlled by Start SSH and Stop SSH. | developer access |
 | standard playback | Playback that restarts the stream to change speed. |  |
 | Start SSH | Start remote access. |  |
-| status bar | Top strip showing time, charge, radios and light. | top bar |
+| status bar | Top strip showing time, charge, radios, light and rotation. | top bar |
 | status popup | Controls opened from a status bar item. | wireless popup |
 | status sign | Brief status bar indicator for a background event. | status-bar sign |
 | Stay at … | Keep the local position when the position sheet shows a direction. |  |
@@ -300,7 +316,8 @@ Read this before writing documentation, preparing output or talking to a develop
 | Text tools | Additional commands for selected text. |  |
 | text-to-speech | Speech synthesized from text. | TTS |
 | Theme & colors | Settings for palettes, surfaces and the battery indicator. | theme menu |
-| Under the cover | Bar directly below the full width of a cover. |  |
+| Tiles | Four-tile icon for More in the Home footer. |  |
+| Under the cover | Former Bar setting for a stripe directly below the full width of a cover. |  |
 | Undo | Reverse the last supported action. |  |
 | Undo bar | Short-lived strip offering Undo. |  |
 | up-chevron button | Outlined button on the left of the minified player. It opens the bottom player and shares the other controls’ opacity. | expand bubble, open button |
@@ -314,6 +331,8 @@ Read this before writing documentation, preparing output or talking to a develop
 | waveform | Pattern used to update e-ink pixels. |  |
 | Where colors apply | Choose which parts of Fern use the palette. |  |
 | Wi-Fi | Wireless network connection. | WiFi |
+| Wi-Fi popup | Network controls opened from the Wi-Fi icon in the status bar. |  |
 | Wi-Fi restart | Automatic device restart after a stuck radio is detected at launch. | automatic restart, radio restart |
+| Wood color | Choose the tone of Wood ledges. Defaults to Muted oak. |  |
 | Word actions | More commands for a single selected word. | word submenu |
 | working repo | Private development history used to prepare the public repo. | private repo |

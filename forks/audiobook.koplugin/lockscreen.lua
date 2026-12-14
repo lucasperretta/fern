@@ -199,6 +199,17 @@ function LockScreen.lastRefocus() return last_refocus end
 -- A screen-sized window under the player: paper, the clock and battery row,
 -- the cover. Only the sun takes taps here; page keys go on to the reader.
 
+local function loadHardcover()
+    local ok, hardcover = pcall(function()
+        local patches = require("datastorage"):getPatchesDir()
+        return dofile(patches .. "/FernHardcover.lua")
+    end)
+    if ok and type(hardcover) == "table" and type(hardcover.depth) == "function"
+            and type(hardcover.back) == "function" and type(hardcover.front) == "function" then
+        return hardcover
+    end
+end
+
 local LockWindow = {
     name = "audiobook_lock_screen",
     covers_fullscreen = true,
@@ -207,6 +218,7 @@ LockWindow.__index = LockWindow
 
 function LockWindow.new(o)
     o = setmetatable(o, LockWindow)
+    o.hardcover = o.cover_bb and G_reader_settings:nilOrTrue("library_hardcover") and loadHardcover()
     o:layout()
     return o
 end
@@ -225,10 +237,6 @@ function LockWindow:layout()
     if hasFrontlight() then
         self.light = { x = floor(w / 2), y = row_y + floor(row_h / 2), radius = px(20.5) }
     end
-    -- Home's corner setting: landscape inherits portrait until explicitly set.
-    local radius = G_reader_settings:readSetting("library_grid_radius") or 4
-    if w > h then radius = G_reader_settings:readSetting("library_grid_radius_landscape") or radius end
-    self.cover_radius = Screen:scaleBySize(radius)
     -- The bar's height decides the cover's room.
     local bar_h = 0
     local player = self.player
@@ -241,28 +249,42 @@ function LockWindow:layout()
     self:_layoutTop()
 end
 
---- The cover scaled to fit its box (aspect kept), centered across, at the
---- box's top.
+function LockWindow:_freeScaledCover()
+    -- KOReader returns the source itself when its size already matches.
+    if self._scaled and not rawequal(self._scaled, self.cover_bb) then self._scaled:free() end
+    self._scaled = nil
+end
+
+--- Fit the artwork and its binding or square border inside the same box.
 function LockWindow:_fitCover()
     local box = self.cover_box
     self.cover_rect = nil
-    if self._scaled then self._scaled:free(); self._scaled = nil end
+    self:_freeScaledCover()
     local bb = self.cover_bb
     if not (bb and bb.getWidth and box.w > 0 and box.h > 0) then return end
     local cw, ch = bb:getWidth(), bb:getHeight()
     if not (cw and ch and cw > 0 and ch > 0) then return end
     local scale = min(box.w / cw, box.h / ch)
+    local dx, dy, edge = 0, 0, 0
+    if self.hardcover then dx, dy = self.hardcover.depth(cw * scale, ch * scale) end
+    if dx <= 0 or dy <= 0 then
+        dx, dy = 0, 0
+        edge = min(px(LockScreen.DP.cover_border), floor((min(box.w, box.h) - 1) / 2))
+    end
+    scale = min((box.w - dx - 2 * edge) / cw, (box.h - dy - 2 * edge) / ch)
     local w, h = max(1, floor(cw * scale + 0.5)), max(1, floor(ch * scale + 0.5))
-    self.cover_rect = { x = box.x + floor((box.w - w) / 2), y = box.y, w = w, h = h }
     local ok, scaled = pcall(function()
         local RenderImage = require("ui/renderimage")
         return RenderImage:scaleBlitBuffer(bb, w, h, false)
     end)
     if ok and scaled then
         self._scaled = scaled
+        self.cover_rect = {
+            x = box.x + floor((box.w - w - dx) / 2), y = box.y + dy + edge, w = w, h = h,
+            dx = dx, dy = dy, edge = edge,
+        }
     else
         logger.warn("LockScreen: cannot scale the cover", scaled)
-        self.cover_rect = nil
     end
 end
 
@@ -372,25 +394,6 @@ function LockWindow:_paintLight(bb)
     icon:free()
 end
 
--- Clip the framed cover to the same pixel boundary as Home's roundCover.
-function LockWindow:_roundCover(bb, x, y, w, h, edge)
-    local radius = min(self.cover_radius, floor(min(w, h) / 2))
-    if radius == 0 then return end
-    local paper = self:_paper()
-    for row = 0, radius - 1 do
-        local dy = radius - row - 0.5
-        local inset = floor(radius - math.sqrt(radius * radius - dy * dy) + 0.5)
-        if inset > 0 then
-            local right, bottom = x + w - inset, y + h - row - 1
-            bb:paintRect(x, y + row, inset, 1, paper)
-            bb:paintRect(right, y + row, inset, 1, paper)
-            bb:paintRect(x, bottom, inset, 1, paper)
-            bb:paintRect(right, bottom, inset, 1, paper)
-        end
-    end
-    bb:paintBorder(x, y, w, h, edge, Blitbuffer.Color8(151), radius, true)
-end
-
 function LockWindow:paintTo(bb, x, y)
     -- A rotation: lay out again for the new screen.
     if Screen:getWidth() ~= self.dimen.w or Screen:getHeight() ~= self.dimen.h then self:layout() end
@@ -402,14 +405,18 @@ function LockWindow:paintTo(bb, x, y)
     self._clock:paintTo(bb, cr.x, cr.y + floor((cr.h - cs.h) / 2))
     self:_paintBattery(bb)
     if self.light then self:_paintLight(bb) end
-    -- The cover, with the mock's 1 px edge.
     local r = self.cover_rect
-    if r and self._scaled then
+    if r then
+        local hardcover = r.dx > 0 and self.hardcover
+        if hardcover then hardcover.back(bb, r.x, r.y, r.w, r.h, r.dx, r.dy) end
         bb:blitFrom(self._scaled, r.x, r.y, 0, 0, r.w, r.h)
-        local edge = px(LockScreen.DP.cover_border)
-        bb:paintBorder(r.x - edge, r.y - edge, r.w + 2 * edge, r.h + 2 * edge, edge,
-            Blitbuffer.Color8(luma(LockScreen.palette.cover_edge)))
-        self:_roundCover(bb, r.x - edge, r.y - edge, r.w + 2 * edge, r.h + 2 * edge, edge)
+        if hardcover then
+            hardcover.front(bb, r.x, r.y, r.w, r.h, r.dx, r.dy)
+        elseif r.edge > 0 then
+            local edge = r.edge
+            bb:paintBorder(r.x - edge, r.y - edge, r.w + 2 * edge, r.h + 2 * edge, edge,
+                Blitbuffer.Color8(luma(LockScreen.palette.cover_edge)))
+        end
     end
     self.painted = d
 end
@@ -498,7 +505,8 @@ function LockWindow:handleEvent(event)
 end
 
 function LockWindow:free()
-    if self._scaled then self._scaled:free(); self._scaled = nil end
+    self:_freeScaledCover()
+    self.cover_rect = nil
     if self.cover_bb and self.cover_bb.free then self.cover_bb:free() end
     self.cover_bb = nil
     if self._clock then self._clock:free(); self._clock = nil end

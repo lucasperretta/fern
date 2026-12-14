@@ -12,6 +12,11 @@ reader's full refresh covers it.
   popup's book header slot, 44 x 60 units at base 420); label 30 px bold,
   title 54 px on 62 px lines, author 38 px; a 14 px slot at the foot of the
   text column shows saved reading progress. 286 px tall with a one-line title, 348 with two.
+- A still clock (Lucide "clock", kobo-popup-icons/opening-clock.svg, drawn in
+  the muted token) sits in the top-right corner: 36 px, its right edge at the
+  content's right edge, centred on the "Opening" row. The label row reserves
+  its width; the title starts 11 px below it. A missing or failing icon
+  leaves the card as it was without it.
 - Fallbacks: no book info or no cover: no cover slot. No title: the file
   name without its extension. No author: that line drops. A failing book
   info call counts as no info.
@@ -49,6 +54,7 @@ local _ = require("gettext")
 local Screen = Device.screen
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
 
 local M = {}
 M.SLOW_COVER_MS = 100     -- an uncached decode slower than this: skip uncached covers from then on
@@ -59,8 +65,9 @@ M.SIZES = {
     label = 30, label_row = 30, label_gap = 14,
     title = 54, title_line = 62, title_lines = 2,
     author_gap = 8, author = 38, author_row = 44,
-    slot_gap = 26, slot = 14, screen_margin = 32,
+    slot_gap = 26, slot = 14, screen_margin = 32, clock = 36,
 }
+M.CLOCK_ICON = directory .. "kobo-popup-icons/opening-clock.svg"
 
 local function round(n) return math.floor(n + 0.5) end
 local function shortSide() return math.min(Screen:getWidth(), Screen:getHeight()) end
@@ -134,7 +141,11 @@ function M.bookInfo(file)
         info, how = nil, "book info failed"
     end
     local ms = time.to_ms(time.since(start))
-    if how == "cover decoded" and ms > M.SLOW_COVER_MS then
+    -- A Storyteller cover is fitted and saved once on its first show
+    -- (2-fern-storyteller-covers.lua); that one-time cost says nothing about
+    -- later covers, so it does not trip the bound.
+    local first_storyteller = type(info) == "table" and info._fern_storyteller_cover
+    if how == "cover decoded" and ms > M.SLOW_COVER_MS and not first_storyteller then
         skip_uncached = true
         logger.info("Fern opening card: cover decode over", M.SLOW_COVER_MS, "ms; uncached covers skipped from now on")
     end
@@ -164,6 +175,19 @@ function M.content(file, info)
     local home = package.loaded.fern_home_progress
     local progress = home and home.progressOf and home.progressOf(file)
     return { title = title, author = author, cover = cover, part = progress and progress.part or 0 }
+end
+
+-- The still clock for the label row, or nil when it can't be drawn.
+local function clockIcon(size)
+    local lfs_ok, lfs = pcall(require, "libs/libkoreader-lfs")
+    if not (lfs_ok and lfs.attributes(M.CLOCK_ICON, "mode") == "file") then return nil end
+    local ok, icon = pcall(function()
+        local widget = IconWidget:new{ file = M.CLOCK_ICON, width = size, height = size, alpha = true }
+        widget:getSize() -- renders now, so a failure falls back before the paint
+        return widget
+    end)
+    if ok and icon then return icon end
+    logger.warn("Fern Opening: no clock icon:", icon)
 end
 
 -- ── The card ─────────────────────────────────────────────────────────────
@@ -209,8 +233,9 @@ function Card:init()
     local top = border + pad
     local cover_w, cover_h = unit(44), unit(60)
     if content.cover then
-        local image = ImageWidget:new{ image = content.cover, image_disposable = false,
-            width = cover_w, height = cover_h, scale_factor = 0 }
+        local image = has_hardcover and hardcoverCover(content.cover, cover_w, cover_h)
+            or ImageWidget:new{ image = content.cover, image_disposable = false,
+                width = cover_w, height = cover_h, scale_factor = 0 }
         local size = image:getSize()
         self.parts[#self.parts + 1] = { widget = image, x = x + math.floor((cover_w - size.w) / 2),
             y = top + math.floor((cover_h - size.h) / 2) }
@@ -222,9 +247,18 @@ function Card:init()
         local h = widget:getSize().h
         self.parts[#self.parts + 1] = { widget = widget, x = x, y = row_top + math.floor((row_h - h) / 2) }
     end
+    -- The clock's corner: right edge at the content's, centred on the label row.
+    local clock_size = px(S.clock)
+    local icon = clockIcon(clock_size)
+    local label_w = text_w
+    if icon then
+        self.clock = { widget = icon, x = w - border - pad_right - clock_size,
+            y = top + math.floor((px(S.label_row) - clock_size) / 2) }
+        label_w = math.max(1, text_w - clock_size - px(S.label_gap))
+    end
     -- TextBoxWidget keeps an RGB color (stock TextWidget blits its gray).
     local label = TextBoxWidget:new{ text = _("Opening"), face = face("cfont", px(S.label)), bold = true,
-        fgcolor = M.labelColor(), width = text_w, alignment = "left" }
+        fgcolor = M.labelColor(), width = label_w, alignment = "left" }
     place(label, top, px(S.label_row))
     local y = top + px(S.label_row) + px(S.label_gap)
     local title_face = face(serifFile(), px(S.title))
@@ -275,6 +309,8 @@ function Card:paintTo(bb, x, y)
     for _, part in ipairs(self.parts) do
         part.widget:paintTo(bb, cx + part.x, cy + part.y)
     end
+    local clock = self.clock
+    if clock then clock.widget:paintTo(bb, cx + clock.x, cy + clock.y) end
     self.painted_slot = { x = cx + self.slot.x, y = cy + self.slot.y, w = self.slot.w, h = self.slot.h,
         fixed = true }
     local bar = package.loaded.fern_loading_bar
@@ -307,6 +343,8 @@ function Card:onCloseWidget()
         if part.widget.free then part.widget:free() end
     end
     self.parts = {}
+    if self.clock and self.clock.widget.free then self.clock.widget:free() end
+    self.clock = nil
 end
 
 --- A card for `file`, or nil and the reason when it can't be built.
