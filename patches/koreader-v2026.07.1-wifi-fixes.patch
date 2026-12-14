@@ -97,8 +97,8 @@
          radio_fault "MediaTek power-off had failed and ${INTERFACE} never registered"
      fi
      exit 1
- }
- 
++}
++
 +registered() {
 +    rm -f "${OFF_RECOVERED}"
 +    exit 0
@@ -114,8 +114,8 @@
 +        save_radio_log
 +    fi
 +    exit 3
-+}
-+
+ }
+ 
  case "${1}" in
      on) power_on ;;
      off) power_off ;;
@@ -199,9 +199,6 @@
  end
  
 --- Why an automatic restart can't happen now, or nil.
--function QuietWifi:restartBlocker()
--    if not self.home_launch then
--        return "Fern was not opened from Kobo Home"
 +-- One clock (`CLOCK_BOOTTIME` or `CLOCK_MONOTONIC`) read into a buffer of its own, with the
 +-- read's result checked: nil when it fails. The stock time.lua reads share one buffer and
 +-- ignore the result, so a failed read there returns the clock read before it (11.5 Y15).
@@ -232,8 +229,7 @@
 +        if type(app) == "table" and app.instance and app.instance.audiobook and not app.instance.audiobook._bt_closed then
 +            return app.instance.audiobook
 +        end
-     end
--    if not self.opened_at or time.monotonic() - self.opened_at > time.s(RESTART_WINDOW) then
++    end
 +end
 +
 +-- A book switch replaces the player while the radio is still off. Either
@@ -283,7 +279,8 @@
 +end
 +
 +-- Why an automatic restart can't happen now, or nil. After a wake the 30 s count from it.
-+function QuietWifi:restartBlocker()
+ function QuietWifi:restartBlocker()
+-    if not self.home_launch then
 +    if self.restart_wake then
 +        if not self.woke_at or time.monotonic() - self.woke_at > time.s(RESTART_WINDOW) then
 +            return "more than 30 s since the wake"
@@ -293,7 +290,9 @@
 +            return "the Kobo was used since the wake"
 +        end
 +    elseif not self.home_launch then
-+        return "Fern was not opened from Kobo Home"
+         return "Fern was not opened from Kobo Home"
+-    end
+-    if not self.opened_at or time.monotonic() - self.opened_at > time.s(RESTART_WINDOW) then
 +    elseif not self.opened_at or time.monotonic() - self.opened_at > time.s(RESTART_WINDOW) then
          return "more than 30 s since Fern opened"
      end
@@ -368,8 +367,8 @@
 +            UIManager:scheduleIn(1, function() self:afterInputPoll(generation, lastLook) end)
 +        end)
      end)
- end
- 
++end
++
 +-- Run `action` once KOReader has read and handled input after this call. UIManager runs its
 +-- message queues (insertZMQ, as the Calibre plugin's socket) right before each input poll, and
 +-- handles what that poll read before it runs any task, so `action` waits for the next pass.
@@ -390,8 +389,8 @@
 +    end
 +    self.poll_probe = probe
 +    UIManager:insertZMQ(probe)
-+end
-+
+ end
+ 
  function QuietWifi:dropRestart()
      self.restarting = nil
 +    if self.poll_probe then
@@ -434,14 +433,16 @@
      end)
      if not pid then
          logger.warn("Kobo Wi-Fi: could not start background " .. kind, err)
-@@ -408,4 +570,6 @@
+@@ -407,6 +569,8 @@
+     local deadline = time.monotonic() + time.s(seconds)
      local status = ffi.new("int[1]")
      job.poll = function()
 +        if self[kind] ~= job and self.cleanup ~= job then return end
 +        if job.confirmIdle then job.confirmIdle() end
          local ret = C.waitpid(pid, status, C.WNOHANG)
          if ret == 0 then
-@@ -422,9 +586,25 @@
+             if not job.timed_out and time.monotonic() >= deadline then
+@@ -422,8 +586,24 @@
          if ret == pid and kind == "connection" then
              os.remove("/tmp/lj-wpaclient-" .. pid)
          end
@@ -454,7 +455,7 @@
 -        complete(job.callbacks, not job.timed_out and ret == pid and status[0] == 0)
 +        local finished = not job.timed_out and ret == pid
 +        complete(job.callbacks, finished and status[0] == 0, finished and status[0] == 2 * 256)
-     end
++    end
 +    -- Cancel a foreground scan without blocking input on a driver call.
 +    -- Keep its poll and serialize the next attempt behind cleanup. Off,
 +    -- sleep and exit can still stop and reap the worker synchronously.
@@ -464,10 +465,9 @@
 +        job.timed_out, job.reaped = true, reaped
 +        kill(pid)
 +        return true
-+    end
+     end
      self[kind] = job
      UIManager:scheduleIn(0.25, job.poll)
-     return true
 @@ -438,6 +618,72 @@
      end
  end
@@ -570,6 +570,7 @@
 -        for _, entry in ipairs(network:getNetworkList() or {}) do
 -            if entry.password and (not preferred or entry.signal_quality > preferred.signal_quality) then
 -                preferred = entry
+-            end
 +    local scanned -- the scan's networks, when none of KOReader's saved ones was among them
 +    local koreader_saved = next(network:getAllSavedNetworks().data) ~= nil
 +    -- After a real sleep the radio once powered on and registered but never finished a
@@ -591,8 +592,8 @@
 +                local retry
 +                retry, list = network:scanHears(koreader_saved or wake == true)
 +                hears = hears or retry
-             end
-         end
++            end
++        end
 +        if hears == false then
 +            current = network:getCurrentNetwork(true)
 +            joining = not current and network:getCurrentNetwork()
@@ -622,12 +623,15 @@
 +        local preferred = strongest()
 +        if list and not preferred then
 +            scanned = list
-+        end
+         end
          current = network:getCurrentNetwork(true)
          if preferred and not current then
 -            network:authenticateNetwork(preferred, true)
 +            local authenticated = network:authenticateNetwork(preferred, true)
              current = network:getCurrentNetwork(true)
+-        end
+-    end
+-    while not current and has_native_network and time.monotonic() < deadline do
 +            if check_radio and authenticated == false and not current and not network:getCurrentNetwork() then
 +                -- One fallback from the same scan, skipping other access points of the same network.
 +                local fallback = strongest(preferred.ssid)
@@ -636,9 +640,8 @@
 +                    current = network:getCurrentNetwork(true)
 +                end
 +            end
-         end
-     end
--    while not current and has_native_network and time.monotonic() < deadline do
++        end
++    end
 +    -- A slow scan can consume the whole join wait. Give Kobo Home a short chance
 +    -- to associate, unless the list already shows its networks are out of range.
 +    local function sawSavedNetwork()
@@ -672,22 +675,21 @@
      end
      -- A single worker owns DHCP. If another association appears before the lease
      -- arrives, the result isn't usable for the network we started DHCP on.
-@@ -495,6 +824,12 @@
+@@ -493,6 +822,12 @@
+     end
+     local associated = network:getCurrentNetwork(true)
      return associated and associated.ssid == current.ssid and network:isConnected()
- end
- 
++end
++
 +-- In the connection worker: the radio registered but its scan never finished.
 +function QuietWifi:recordDeafRadio()
 +    logger.warn("Kobo Wi-Fi: the radio is on but its scan never finished")
 +    os.execute("./wmt-wifi-power.sh deaf")
-+end
-+
+ end
+ 
  function QuietWifi:finishManualConnection()
-     local job = self.manual_callbacks
-     self.manual_callbacks = nil
 @@ -506,6 +841,9 @@
--
-+
+ 
  local function joinJob(job, callback, opts)
      addCallback(job, callback)
 +    if job.background and opts.keep_choice and callback then
@@ -699,8 +701,7 @@
 @@ -514,23 +852,271 @@
      end
  end
--
-+
+ 
 +-- The cleanup worker probes the hardware. Check the live player again in
 +-- the parent before starting the retry: the worker has a copy from fork.
 +local function skipCycle(reason)
@@ -946,9 +947,10 @@
      opts = opts or {}
      local network = self.manager
 -    if self.suspended or self.disabling or self.cleanup then
+-        return false
 +    if self.suspended or self.disabling then
-         return false
-     end
++        return false
++    end
 +    if self.cleanup then
 +        -- A failed attempt is still powering the radio off. An action waits for that and
 +        -- then gets one new attempt; background work (no action, keep_choice) doesn't.
@@ -957,7 +959,7 @@
 +        end
 +        addCallback(self:afterCleanupQueue(), callback)
 +        return true
-+    end
+     end
      if self.connection then
          joinJob(self.connection, callback, opts)
 +        -- Someone other than background work wants this connection: the sleep sync
@@ -972,7 +974,7 @@
              self:noticeRadioFault()
          end
          return false
-@@ -549,31 +1135,96 @@
+@@ -549,32 +1135,97 @@
      local generation = self.generation
      local job
      self.confirmed_online = nil
@@ -1018,19 +1020,21 @@
 +            local retry = empty and job.wake and not self.restarting and not self:radioFault()
 +            local function failedAttempt()
 +                for _, failed in ipairs(job.failures) do pcall(failed) end
-             end
++            end
 +            if not retry then failedAttempt() end
 +            if self.generation ~= generation then return end
 +            if job.background then
 +                self:afterCleanupQueue().sleep_job = job
-+            end
+             end
              -- Keep this separate from the UI thread, including on timeout.
-+            local candidate = retry and recoveryCandidate()
 -            local function disconnected()
++            local candidate = retry and recoveryCandidate()
 +            local function disconnected(_, idle)
                  network.pending_connection = false
                  UIManager:broadcastEvent(Event:new("NetworkDisconnected"))
                  network:queryNetworkState()
+-            end
+-            if not self:start("cleanup", 15, function() network:turnOffWifi() end, disconnected) then
 +                if retry and self.generation == generation and not self.suspended and not self.disabling
 +                        and not self.connection and not self.cleanup and not self.restarting
 +                        and not network.pending_connection and network.is_wifi_on == false
@@ -1061,8 +1065,7 @@
 +                    failedAttempt()
 +                end
 +                self:retryAfterCleanup()
-             end
--            if not self:start("cleanup", 15, function() network:turnOffWifi() end, disconnected) then
++            end
 +            if not self:start("cleanup", 15, function()
 +                local down = network:turnOffWifi() == 0
 +                return down and candidate and idleAdapter(network, candidate.radio)
@@ -1076,6 +1079,7 @@
 +        if recovery and self.recovery == recovery then self:finishRecovery("lease verified") end
          if job.persist then
              network.wifi_was_on = true
+             G_reader_settings:makeTrue("wifi_was_on")
 @@ -589,16 +1240,40 @@
      job = self.connection
      job.failures = {}
@@ -1119,25 +1123,23 @@
      end
  end
  
-@@ -639,9 +1314,17 @@
+@@ -639,7 +1314,15 @@
  
  function QuietWifi:whenOnline(callback)
      local network = self.manager
 -    if self.suspended or self.disabling or self.cleanup then
 +    if self.suspended or self.disabling then
-         return true
-     end
++        return true
++    end
 +    if self.cleanup then
 +        -- Queued for the new attempt after the power-off (see request), so "will rerun" holds.
 +        if callback then
 +            network:setBeforeActionFlag()
 +            addOnline(self, self:afterCleanupQueue(), callback)
 +        end
-+        return true
-+    end
+         return true
+     end
      if not (self.connection or network.pending_connection or network:isConnected()) and self:radioFault() then
-         -- Let the action run now and fail with its own error, instead of waiting for a
-         -- connection that can't come until a restart.
 @@ -654,12 +1337,8 @@
      if self.connection or network.pending_connection or not network:isConnected() then
          if callback then
@@ -1154,21 +1156,20 @@
          return true
 --- a/.adds/koreader/frontend/ui/network/manager.lua
 +++ b/.adds/koreader/frontend/ui/network/manager.lua
-@@ -47,9 +47,10 @@
-     end
+@@ -48,8 +48,9 @@
      -- Cancel any pending connectivity check, because it wouldn't achieve anything
      self:unscheduleConnectivityCheck()
--
+ 
 -    -- A radio that needs a restart is not the user turning Wi-Fi off: keep their choice.
 -    if not (self.quietWifi and self.quietWifi:radioFault()) then
-+
 +    -- A failed scan must not disable the next wake restore. On the Kobo,
 +    -- only an explicit Off clears the user's Wi-Fi choice.
 +    if not self.quietWifi then
          self.wifi_was_on = false
          G_reader_settings:makeFalse("wifi_was_on")
      end
-@@ -102,12 +103,19 @@
+@@ -101,13 +102,20 @@
+ 
      self:queryNetworkState()
      if self.is_wifi_on and self.is_connected then
 +        local job = self.quietWifi and self.quietWifi.manual_callbacks
@@ -1189,7 +1190,8 @@
          if nw and nw.ssid then
              self.lease_ssid = nw.ssid
              logger.dbg("NetworkMgr: lease_ssid set to", nw.ssid, "after async restore")
-@@ -198,6 +206,7 @@
+@@ -197,7 +205,8 @@
+         UIManager:nextTick(UIManager.broadcastEvent, UIManager, Event:new("NetworkConnected"))
      else
          -- Attempt to restore wifi in the background if necessary
 -        if Device:hasWifiRestore() and self.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi") then
@@ -1198,7 +1200,7 @@
              logger.dbg("NetworkMgr: init will restore Wi-Fi in the background")
              if self.quietWifi then
                  self.quietWifi:restore({ startup = true })
-@@ -408,5 +417,9 @@
+@@ -408,6 +417,10 @@
          G_reader_settings:makeTrue("fern_wifi_user_off")
      else
          G_reader_settings:delSetting("fern_wifi_user_off")
@@ -1208,6 +1210,7 @@
 +        end
      end
  end
+ 
 @@ -416,10 +429,28 @@
      if interactive then
          self:setWifiTurnedOffByUser(false)
@@ -1237,19 +1240,17 @@
      end
      -- NOTE: Let the backend run the wifi_cb via a connectivity check once it's *actually* attempted a connection,
      --       as it knows best when that actually happens (especially reconnectOrShowNetworkMenu), unlike us.
-@@ -617,7 +648,11 @@
+@@ -616,6 +647,10 @@
+         self:releaseIP()
          self.lease_ssid = nil
          -- fall through — no return
-     end
--
++    end
 +    if callback and self.quietWifi and self.fernScan and not self.pending_connection
 +            and self:fernScan(callback, false, false, self.fern_wifi_wait_cancel, true) then
 +        return true
-+    end
-+
+     end
+ 
      local info = InfoMessage:new{ text = _("Connecting to Wi-Fi…") }
-     UIManager:show(info)
-     UIManager:forceRePaint()
 @@ -1017,7 +1052,9 @@
              -- Notify TouchMenu to update item check state
              touchmenu_instance:updateItems()
@@ -1290,9 +1291,10 @@
 +        local slept
          if quiet_wifi then
              quiet_wifi.suspended = false
-+            slept = quiet_wifi:woke()
-         end
+-        end
 -        if NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi") then
++            slept = quiet_wifi:woke()
++        end
 +        if NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi")
 +                and not (quiet_wifi and G_reader_settings:isTrue("fern_wifi_user_off")) then
              logger.dbg("NetworkListener: onResume will restore Wi-Fi in the background")
@@ -1433,7 +1435,7 @@
  return WpaSupplicant
 --- a/.adds/koreader/frontend/device/kobo/device.lua
 +++ b/.adds/koreader/frontend/device/kobo/device.lua
-@@ -27,6 +27,6 @@
+@@ -27,7 +27,7 @@
          return os.execute(monza_manual and "./enable-wifi.sh --monza-manual" or "./enable-wifi.sh")
      else
          logger.info("Kobo Wi-Fi: disabling Wi-Fi")
@@ -1441,6 +1443,7 @@
 +        return os.execute("./disable-wifi.sh")
      end
  end
+ 
 @@ -996,6 +996,7 @@
  function Kobo:exit()
      local network = package.loaded["ui/network/manager"]
@@ -1449,7 +1452,8 @@
          if network.quietWifi.connection or network.quietWifi.cleanup then
              network:disableWifi()
          else
-@@ -1031,16 +1032,24 @@
+@@ -1030,16 +1031,24 @@
+ 
      function NetworkMgr:turnOffWifi(complete_callback)
          self:releaseIP()
 -        koboEnableWifi(false)
@@ -1465,13 +1469,12 @@
          if koboEnableWifi(true, monza_manual) ~= 0 and monza_manual then
              self.wifi_toggle_long_press = nil
              return false
-         end
++        end
 +        -- enable-wifi.sh kept the running wpa_supplicant, which Disconnect may have left
 +        -- without the network: reread its config (bug hunt M7 review). Not for a long press,
 +        -- whose network list mustn't rejoin by itself.
 +        if radio_on and not self.wifi_toggle_long_press then
 +            self:reloadNetworks()
-+        end
+         end
          return self:reconnectOrShowNetworkMenu(complete_callback, interactive)
      end
- 
