@@ -93,7 +93,7 @@ notice = start(plugin)
 table.remove(queue, 1)()
 finish(true)
 lastConnectionClosed(notice)
-assert(#signs == 1 and signs[1].text == "Connected" and not events[4], "Fern shows a sign only")
+assert(#signs == 0 and not events[4], "the Fern status bar indicates the connection")
 
 plugin = setup()
 local connected = true
@@ -104,10 +104,11 @@ BtUI.startWatcher(plugin)
 table.remove(queue, 1)()
 connected = false
 table.remove(queue, 1)()
-assert(#events == 0 and signs[2].text == "Disconnected", "a drop never opens a Fern popup")
+assert(events[1] == "show Bluetooth audio device disconnected." and #signs == 0,
+    "the configured disconnect warning is available in Fern")
 connected = true
 table.remove(queue, 1)()
-assert(#events == 0 and signs[3].text == "Connected", "a background reconnect shows a sign")
+assert(#events == 1 and #signs == 0, "a background reconnect has no separate notice in Fern")
 
 local function startFromStatus(plugin, device, feedback)
     BtUI.btQuickConnect(plugin, device, nil, nil, nil, device, nil, feedback)

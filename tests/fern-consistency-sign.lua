@@ -71,13 +71,16 @@ end
 package.loaded["ui/widget/textwidget"] = Text
 
 local dirty, modes, shown_window, press_timeout = {}, {}, nil, nil
+local delays = {}
 package.loaded["ui/uimanager"] = {
     setDirty = function(_, _, mode, region) dirty[#dirty + 1] = region; modes[#modes + 1] = mode end,
     scheduleIn = function(_, seconds, callback)
         if seconds == 0.9 then press_timeout = callback end
+        delays[callback] = seconds
     end,
     unschedule = function(_, callback)
         if callback == press_timeout then press_timeout = nil end
+        delays[callback] = nil
     end,
     isWidgetShown = function(_, window) return window == shown_window end,
     nextTick = function() end, show = function() end,
@@ -124,8 +127,8 @@ end
 
 -- ── Glyphs: existing ones only ──────────────────────────────────────────
 local EXPECT = {
-    sync = { "book-action-sync" }, ["sync-failed"] = { "book-action-sync", "book-action-warning" },
-    download = { "book-action-download" }, timer = { "menu/timer" },
+    sync = { "book-action-sync" }, ["sync-failed"] = { "sync-warning" },
+    download = { "book-action-download" }, timer = { "menu/timer" }, ["ssh-on"] = { "ssh-terminal" },
 }
 local function file(name)
     local row = name:match("^menu/(.+)$")
@@ -196,8 +199,8 @@ for _, width in ipairs({ 1264, 1680 }) do
             frame(status):free()
             local slots = status.slots
             local clock = slots[5]
-            assert(clock.label.text == (twelve and "12:59" or "19:42") and not clock.label.max_width)
-            assert((clock.period and clock.period.text or false) == (twelve and " PM" or false))
+            assert(clock.label.text == (twelve and "12:59" or "19:42") )
+            assert((clock.period and clock.period.text or false) == (twelve and "PM" or false))
             local edge = 0
             for _, i in ipairs({ 1, 2, 3, 4, 5, 9, 6, 7, 8 }) do
                 local slot = slots[i]
@@ -210,7 +213,7 @@ for _, width in ipairs({ 1264, 1680 }) do
                     assert(x + ink.left >= r.x and x + ink.right <= edge)
                     local center = x + (ink.left + ink.right) / 2
                     assert(status:slotAt({ x = center, y = 30 }) == slot)
-                    if i ~= 9 then
+                    if i ~= 9 and not (i == 5 and twelve) then
                         local centers = reader and book_centers or home_centers
                         local target = i == 5 and W / 2 or centers[i] + (i > 5 and W - 1264 or 0)
                         assert(math.abs(center - target) < 2, "status bar center " .. i)
@@ -224,14 +227,8 @@ for _, width in ipairs({ 1264, 1680 }) do
             end
             assert(edge == W and (not reader or slots[1].icon_name == "home"))
             local sign = slots[9]
-            local minimum = W == 1264 and twelve and 8 or 10
-            assert(sign.label.text == Sign.kinds.timer.text and sign.label.face.size >= minimum)
-            assert(sign.label_x >= sign.region.x and sign.label_x + sign.label:getSize().w <= slots[6].region.x)
-            if sign.stacked then
-                assert(sign.icon_size + sign.label:getSize().h <= sign.region.h)
-            else
-                assert(sign.icon_x + sign.icon_size <= sign.label_x)
-            end
+            assert(sign.icon and not sign.label, "notice only paints its icon")
+            assert(sign.icon_x >= sign.region.x and sign.icon_x + sign.icon_size <= slots[6].region.x)
             status:free()
             Sign.clear()
         end
@@ -248,9 +245,9 @@ do
     check(status.slots[9].label.text == "date", "the clock did not show the date in the sign slot")
     check(#dirty == 1 and stale(before, after) == 0, "showing the date did not repaint just the sign slot")
     Sign.show{ kind = "timer" }
-    check(not Sign.current.seen_at, "an event under the date was marked seen")
+    check(not Sign.current.expire, "an event under the date was marked seen")
     status.slots[9].action()
-    check(status.slots[9].label.text == Sign.kinds.timer.text, "closing the date lost the pending timer sign")
+    check(status.slots[9].sign.kind == "timer", "closing the date lost the pending timer sign")
     Sign.clear()
     before:free(); after:free(); status:free()
 end
@@ -258,20 +255,20 @@ end
 do
     local status = newBar(false)
     local tapped = 0
-    local usb_text = "USB"
-    Sign.show{ kind = "usb", text = usb_text, persistent = true, on_tap = function() tapped = tapped + 1 end }
+    Sign.show{ kind = "usb", glyph = "usb-data", text = "USB", persistent = true,
+        on_tap = function() tapped = tapped + 1 end }
     local before = frame(status)
-    if Sign.current then Sign.current.seen_at = os.time() - 31 end
     status:refresh(true, true)
-    check(status.slots[9].label and status.slots[9].label.text == usb_text, "the USB action expired on a clock tick")
+    check(status.slots[9].sign.kind == "usb", "the USB action stays available")
     Sign.show{ kind = "sync" }
-    check(status.slots[9].label.text == usb_text, "sync displaced the USB action")
+    check(status.slots[9].sign.kind == "sync", "a live notice can temporarily replace USB")
+    status.slots[9].action()
+    check(status.slots[9].sign.kind == "usb", "USB returns when the notice clears")
     status.slots[9].action()
     status.slots[9].action()
-    check(tapped == 2, "tapping the USB action consumed it")
+    check(tapped == 2, "tapping the USB action keeps it available")
     Sign.clear("usb")
-    check(status.slots[9].label and status.slots[9].label.text == Sign.kinds.sync.text, "unplugging lost a pending sign")
-    Sign.clear()
+    check(not status.slots[9].sign, "unplugging clears the USB icon")
     before:free(); status:free()
 end
 
@@ -303,18 +300,16 @@ for _, reader in ipairs({ true, false }) do
         check(stale(before, after) == 0, where .. ": stale pixels after the sign left")
         before:free(); after:free()
 
-        -- The minute tick: the clock changes and a sign seen long enough
-        -- leaves, in one rectangle.
         Sign.show{ kind = kind }
         before = frame(status)
-        Sign.current.seen_at = os.time() - 31
-        clock_text = clock_text == "19:42" and "19:43" or "19:42"
+        local expire = Sign.current.expire
+        check(delays[expire] == (kind == "sync-failed" and 10 or 5), where .. ": notice timeout")
         dirty, modes = {}, {}
-        status:refresh(true, true)
+        expire()
         after = frame(status)
-        check(Sign.current == nil, where .. ": the sign stayed past its time")
-        check(#dirty == 1, where .. ": the tick queued " .. #dirty .. " refreshes for the clock and the sign")
-        check(stale(before, after) == 0, where .. ": stale pixels after the tick")
+        check(Sign.current == nil, where .. ": the notice stayed past its timeout")
+        check(#dirty == 1 and dirty[1].h < height, where .. ": expiry refreshes only the icon")
+        check(stale(before, after) == 0, where .. ": stale pixels after expiry")
         before:free(); after:free(); status:free()
     end
 end
@@ -366,7 +361,7 @@ local function clockTick(before, status, width, left, right)
     status:refresh(true, true)
     local after = frame(status)
     local r = assert(dirty[1])
-    assert(#dirty == 1 and modes[1] == "ui" and stale(before, after) == 0)
+    assert(#dirty >= 1 and #dirty <= 2 and modes[1] == "ui" and stale(before, after) == 0)
     if width then
         assert(r.w < width and r.h < height / 2, "a tick refreshes ink instead of the full clock slot")
         assert(r.x <= left and r.x + r.w >= right, "the clock's antialiased bearings are refreshed")
@@ -380,23 +375,53 @@ do
     local status = newBar(true)
     local before = frame(status)
     local clock = status.slots[5]
-    local old_right = clock.label_x + clock.period_x + clock.period:getSize().w + 2
-    local old_left = clock.label_x - 2
+    local old_period_x = clock.period_x
     twelve_text = "1:00 AM"
-    before = clockTick(before, status, clock.region.w + 3, old_left, old_right)
-    assert(clock.period.text == " AM")
+    before = clockTick(before, status)
+    assert(clock.period.text == "AM" and clock.period_x == old_period_x)
     Sign.show{ kind = "sync-failed" }
     before:free()
     before = frame(status)
     local sign = status.slots[9]
     local old_sign_x = sign.icon_x
-    twelve_text = "12:00 PM"
+    twelve_text = "10:00 AM"
     before = clockTick(before, status)
-    assert(sign.icon_x ~= old_sign_x and Sign.current, "the clock and a moving sign refresh together")
+    assert(sign.icon_x == old_sign_x and clock.period_x == old_period_x and Sign.current,
+        "the notice and AM keep their positions when the hour gains a digit")
+    assert(#dirty == 1 and dirty[1].x + dirty[1].w < clock.period_x, "an ordinary tick only updates the digits")
     before:free()
     status:free()
     Sign.clear()
     settings.twelve_hour_clock = false
+end
+
+do
+    settings.twelve_hour_clock = true
+    twelve_text = " 9.58 a. m."
+    local status = newBar(false)
+    frame(status):free()
+    local clock = status.slots[5]
+    assert(clock.label.text == "9.58" and clock.period.text == "a. m."
+        and clock.period:getSize().w <= 65, "localized clock suffix fits its fixed position")
+    twelve_text = "오전 9:58분"
+    status:refresh(true)
+    assert(clock.label.text == twelve_text and not clock.period, "a localized prefix format stays whole")
+    status:free()
+    settings.twelve_hour_clock = false
+end
+
+do
+    local status = newBar(false)
+    Sign.show{ kind = "timer" }
+    frame(status):free()
+    local old_window = shown_window
+    shown_window = nil
+    Sign.current.expire()
+    check(status.slots[9].sign ~= nil, "the hidden bar missed the expiry event")
+    shown_window = old_window
+    frame(status):free()
+    check(status.slots[9].sign == nil, "the returning bar removes the expired notice")
+    status:free()
 end
 
 do

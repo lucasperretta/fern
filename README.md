@@ -135,7 +135,7 @@ Before you start:
 1. Check that you have a Kobo Libra Colour on firmware 6.0.x.
 2. Back up `.adds/` and `.kobo/Kobo/Kobo eReader.conf` from the Kobo.
 3. For a fresh install, follow the [install guide](docs/install.md#-install-by-hand) to set up stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
-4. Download `Fern-0.3.0-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
+4. Download `Fern-0.3.1-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
 5. Exit Fern (or KOReader on a fresh install). Connect your Kobo by USB and tap **Connect**. Merge the extracted `.adds/` and `.kobo/` folders into the Kobo's existing folders. Check the copied files against `SHA256SUMS` before ejecting.
 6. Eject safely, unplug and let the Kobo restart, then tap **Fern** on Kobo Home.
 7. To read along, connect [Storyteller](docs/storyteller.md).

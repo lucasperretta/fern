@@ -49,9 +49,9 @@ local function reset()
     bb:fill(BB.COLOR_WHITE)
     dirty, pressed, callbacks = {}, nil, 0
 end
-local function checkPair(second_mode)
+local function checkPair(first_mode, second_mode)
     assert(pressed == 0xe1eadc, "highlight did not use the configured sage tint")
-    assert(#dirty == 2 and dirty[1][1] == "fast" and dirty[2][1] == second_mode, "the refresh sequence changed")
+    assert(#dirty == 2 and dirty[1][1] == first_mode and dirty[2][1] == second_mode, "the refresh sequence changed")
     assert(dirty[1][2] == frame.dimen and dirty[2][2] == frame.dimen, "the refreshed region changed")
     assert(pixel() == 0xffffff, "the original pixels were not restored")
 end
@@ -61,7 +61,7 @@ for _, item in ipairs{
 } do
     reset()
     item[1](item[2])
-    checkPair("ui")
+    checkPair("fast", "ui")
     assert(callbacks == 1 and UI.widgetInvert == invert)
     reset()
     item[2].flash = false
@@ -73,6 +73,56 @@ local button = { frame, enabled = true }
 Button._doFeedbackHighlight(button)
 UI:forceRePaint()
 Button._undoFeedbackHighlight(button)
-checkPair("fast")
+checkPair("ui", "ui")
+
+reset()
+bb:paintRect(10, 10, 20, 20, BB.ColorRGB32(190, 155, 110, 255))
+local original = pixel()
+Button._doFeedbackHighlight(button)
+assert(pixel() ~= original, "the transparent button tinted its background")
+Button._undoFeedbackHighlight(button)
+assert(pixel() == original, "the transparent button restored the original pixels")
+
+local Press = dofile(patches .. "/KoboPressFeedback.lua")
+local timers = {}
+local hit_region = { x = 10, y = 10, w = 20, h = 20 }
+local owner, button_target = {}, {}
+local widget = { handleEvent = function(_, event)
+    if event.args[1].ges == "tap" then callbacks = callbacks + 1 end
+end }
+package.loaded.device.isMTK = function() return true end
+UI.isWidgetShown = function(_, shown) return shown == owner end
+UI.scheduleIn = function(_, delay, action) timers[delay] = action end
+UI.unschedule = function(_, action)
+    for delay, scheduled in pairs(timers) do
+        if action == scheduled then timers[delay] = nil end
+    end
+end
+Press.attach(widget, owner, function(_, pos)
+    local right, bottom = pos.x + pos.w, pos.y + pos.h
+    if pos.x >= hit_region.x and right <= hit_region.x + hit_region.w
+            and pos.y >= hit_region.y and bottom <= hit_region.y + hit_region.h then
+        return button_target, hit_region
+    end
+end, false, true, true)
+local function gesture(kind)
+    widget:handleEvent{ handler = "onGesture", args = { { ges = kind, pos = { x = 13, y = 13, w = 0, h = 0 } } } }
+end
+reset()
+gesture("touch")
+assert(not Press.region(widget, button_target) and #dirty == 0, "a quick tap does not submit a color update")
+gesture("tap")
+assert(callbacks == 1 and not next(timers) and #dirty == 0, "the tap runs and cancels the pending tint")
+gesture("touch")
+hit_region = { x = 11, y = 12, w = 20, h = 20 }
+timers[0.14]()
+assert(Press.region(widget, button_target) == hit_region and dirty[1][2] == hit_region,
+    "a held press uses the current bounds")
+gesture("tap")
+assert(callbacks == 2 and dirty[2][2] == hit_region, "release restores the painted bounds")
+gesture("touch")
+hit_region = { x = 30, y = 30, w = 20, h = 20 }
+timers[0.14]()
+assert(not widget._button_press and #dirty == 2, "a moved target outside the touch point is never tinted")
 bb:free()
 print("OK fern-consistency-press")

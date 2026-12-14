@@ -1297,7 +1297,12 @@ function Panel:refinePressRefreshes()
         UIManager.setDirty = function(manager, widget, mode, region, ...)
             local press = self._button_press or self._last_press
             if type(mode) == "string" and press and region == press.region then
-                if release and mode == "ui" and (self.queued or (self.applies_pending or 0) > 0) then return end
+                if release and mode == "ui" and (self.queued or (self.applies_pending or 0) > 0) then
+                    local row = self.refresh_row and self.parts and self.parts.rows[self.refresh_row]
+                    if not self.refresh_row or row and row.widget.dimen and row.widget.dimen:contains(region) then
+                        return
+                    end
+                end
                 if press.target and press.target.item and press.target.item.kobo_card
                         and press.target.item.kobo_card.cover then
                     return setDirty(manager, widget, function() return mode, region, true end)
@@ -1527,7 +1532,7 @@ function Panel:updateItems(target_page, target_item_id)
         return
     end
     self.pending_build = nil
-    Press.cancel(self)
+    local cancelled_press = Press.cancel(self)
     self:freeWidgets()
     colors()
     local rail_changed = self.rail_fill and (self.rail_fill ~= palette.rail or self.rail_rule ~= palette.rail_line)
@@ -1758,6 +1763,9 @@ function Panel:updateItems(target_page, target_item_id)
         self.showing_page = page
         UIManager:setDirty("all", "full")
         return
+    end
+    if cancelled_press and not region:contains(cancelled_press) then
+        UIManager:setDirty(nil, "ui", cancelled_press, covers or nil)
     end
     -- Cover art refreshes dithered.
     UIManager:setDirty(panel_h < old.h and "all" or self.show_parent, function()

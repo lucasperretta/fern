@@ -360,16 +360,16 @@ assert(other.mandatory_func() == "192.0.2.5:2222", "the SSH access row shows the
 other.sub_item_table[2].callback(menu)
 assert(#notices == count and menu.redraws == 2, "a stop from the menu shows no notice")
 assert(other.mandatory_func() == nil, "no address once stopped")
--- Without the menu on screen (a gesture, or the menu closed while Wi-Fi came
--- up) the confirmation still shows, and closes itself after 4 s.
+-- Without the menu or the status bar, a successful Start has a short confirmation.
 other.sub_item_table[1].callback()
 assert(last().text == "SSH is on at 192.0.2.5:2222." and last().timeout == 4, "a confirmation closes itself")
 failing = "stop"
 other.sub_item_table[2].callback(menu)
 assert(last().text == "Couldn’t stop local SSH." and last().timeout == nil, "a failed stop stays until tapped")
 failing = nil
+local before_quiet_stop = #notices
 other.sub_item_table[2].callback()
-assert(last().text == "SSH is off." and last().timeout == 4)
+assert(#notices == before_quiet_stop and not listening, "a successful Stop is quiet without the status bar")
 failing = "start"
 other.sub_item_table[1].callback(menu)
 assert(last().text == "Couldn’t start local SSH." and last().timeout == nil, "a failed start stays until tapped")
@@ -417,14 +417,18 @@ wireless = true
 radio_callback()
 assert(status.mandatory_func() == "192.0.2.5:2222" and #notices == count, "connected: the address, no popup")
 other.sub_item_table[2].callback(menu)
--- Started or stopped elsewhere: a status-bar sign, not a popup.
-local signs = {}
-package.loaded.kobo_status_sign = { show = function(spec) signs[#signs + 1] = spec end }
+-- A Start outside the menu shows the sign that Stop clears quietly.
+local signs, cleared = {}, {}
+package.loaded.kobo_status_sign = {
+    show = function(spec) signs[#signs + 1] = spec end,
+    clear = function(kind) cleared[#cleared + 1] = kind end,
+}
 other.sub_item_table[1].callback()
-assert(#notices == count and signs[1] and signs[1].text == "SSH on"
+assert(#notices == count and signs[1] and signs[1].kind == "ssh-on" and signs[1].text == "SSH on"
     and signs[1].detail == "SSH is on at 192.0.2.5:2222.", "started elsewhere: the SSH on sign with the address")
 other.sub_item_table[2].callback()
-assert(#notices == count and signs[2].text == "SSH off", "stopped elsewhere: the SSH off sign")
+assert(#notices == count and #signs == 1 and #cleared == 1 and cleared[1] == "ssh-on",
+    "stopped elsewhere: clear the SSH on sign quietly")
 failing = "start"
 other.sub_item_table[1].callback()
 assert(#notices == count + 1 and last().timeout == nil, "errors still stay until tapped")

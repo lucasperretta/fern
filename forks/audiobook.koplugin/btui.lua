@@ -53,14 +53,9 @@ local function notice(options)
     return InfoMessage:new(options)
 end
 
-local function showConnectionSign(connected)
+local function hasFernStatusBar()
     local Sign = package.loaded.kobo_status_sign
-    if not (Sign and Sign.show) then return false end
-    Sign.show{
-        glyph = "headphones",
-        text = connected and _("Connected") or _("Disconnected"),
-    }
-    return true
+    return type(Sign) == "table" and type(Sign.show) == "function"
 end
 
 local BtUI = { names = BtNames }
@@ -567,7 +562,7 @@ local function connectedTo(plugin, address, original, name, action, on_connected
         feedback(true)
     elseif not starts_playback then
         if has_bt_audio or not engine or (Device:isKobo() and bt:hasNativePulse()) then
-            if not showConnectionSign(true) then
+            if not hasFernStatusBar() then
                 UIManager:show(notice{
                     text = T(_("Connected to %1."), name),
                     timeout = 2,
@@ -1477,12 +1472,12 @@ function BtUI._scheduleBTDisconnectCheck(plugin)
             -- transition to detect and the baseline is the only chance to say
             -- so.  Without this the plugin plays into silence and explains
             -- nothing, which is exactly how it fails in the field.
-            if not any_connected and not showConnectionSign(false) then
+            if not any_connected then
                 BtUI._showBtSilentDialog(plugin)
             end
         elseif plugin._bt_last_connected ~= any_connected then
             plugin._bt_last_connected = any_connected
-            if not showConnectionSign(any_connected) and not any_connected then
+            if not any_connected then
                 local saved = plugin:getSetting("bt_device_name", nil)
                 local address = plugin:getSetting("bt_device_addr", nil)
                 local name = (saved or address and BtNames.nickname(address))
@@ -1814,7 +1809,6 @@ end
 
 function BtUI._outputReturned(plugin, address)
     logger.warn("BtUI: active Bluetooth output connected again; playback unchanged")
-    showConnectionSign(true)
     noteConnection(true)
     BtUI.reattachMediaButtons(plugin, address)
 end
@@ -1951,7 +1945,6 @@ function BtUI.onOutputLost(plugin, engine)
         if not ok then logger.warn("BtUI: could not release the paused stream:", err) end
     end
     logger.warn("BtUI: Bluetooth output lost; paused at", engine._paused_position)
-    showConnectionSign(false)
     noteConnection(false)
     local w = plugin._output_watch
     if address and not (w and w.address == address) then w = newWatch(plugin, address) end

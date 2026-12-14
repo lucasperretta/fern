@@ -176,23 +176,28 @@ end
 -- redraw (keep_menu_open), and they show the state: Start dims, Stop
 -- lights, the SSH status row's value is the address (or Starting…, Off),
 -- and the SSH access row one level up has the check and the address (R17,
--- K2). Started or stopped some other way (a gesture, or the menu closed
--- while Wi-Fi came up), a success is a status-bar sign ("SSH on", "SSH
--- off"; tapping it shows the address), not a popup (U6). Without the sign
--- module, the 4 s confirmation as before.
+-- K2). A Start outside the menu shows a status bar sign with the address
+-- available on tap. A successful Stop clears the sign quietly.
 local function shown(menu)
     if not menu then return false end
     -- Fern shows a container around the panel; stock callbacks may get the menu itself.
     return UIManager:isWidgetShown(menu.show_parent or menu)
 end
 
-local function signal(on, message)
+local function signalStart(message)
     local Sign = package.loaded.kobo_status_sign
     if type(Sign) == "table" and Sign.show then
-        local ok = pcall(Sign.show, { text = on and _("SSH on") or _("SSH off"), detail = message })
+        local ok = pcall(Sign.show, { kind = "ssh-on", text = _("SSH on"), detail = message })
         if ok then return end
     end
     inform(message)
+end
+
+local function clearStartSign()
+    local Sign = package.loaded.kobo_status_sign
+    if type(Sign) == "table" and Sign.clear then
+        pcall(Sign.clear, "ssh-on")
+    end
 end
 
 local function start(menu)
@@ -219,7 +224,7 @@ local function start(menu)
         if message == nil then
             inform(err or _("Couldn’t start local SSH."), true)
         elseif not visible then
-            signal(true, message)
+            signalStart(message)
         end
     end
     if NetworkMgr:isWifiOn() and NetworkMgr:isConnected() then
@@ -283,12 +288,10 @@ local function stop(menu, quiet, action)
     watch()
     local visible = shown(menu)
     if visible then menu:updateItems() end
-    if not quiet then
-        if message == nil then
-            inform(err or _("Couldn’t stop local SSH."), true)
-        elseif not visible then
-            signal(false, message)
-        end
+    if message then
+        clearStartSign()
+    elseif not quiet then
+        inform(err or _("Couldn’t stop local SSH."), true)
     end
     return message ~= nil, err
 end
@@ -407,6 +410,7 @@ end
 function ended(run, message, err, status)
     local starts = run.action == "start" or run.action == "resume"
     if message and starts then owns_listener = true end
+    if message and not starts then clearStartSign() end
     local ask = queued
     queued = nil
     if ask then
@@ -426,16 +430,16 @@ function ended(run, message, err, status)
         resume_wanted = nil
     end
     if run.action == "start" and not message then failed = _("Not started") end
-    -- A Start or Stop that waited for a restart answers as it would have at once:
-    -- in the open rows by their state, elsewhere by a sign; an error stays until tapped.
+    -- After a queued action, refresh the open rows. A Start outside the menu
+    -- shows a sign, and an error stays until tapped.
     local visible = shown(run.menu)
     if visible then run.menu:updateItems() else refreshOpenPanel() end
     if run.action == "start" or (run.action == "stop" and not run.quiet) then
         local on = run.action == "start"
         if message == nil then
             inform(err or (on and _("Couldn’t start local SSH.") or _("Couldn’t stop local SSH.")), true)
-        elseif not visible then
-            signal(on, message)
+        elseif on and not visible then
+            signalStart(message)
         end
     end
     if resume_wanted and reconnected then UIManager:nextTick(resume) end

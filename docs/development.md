@@ -86,7 +86,7 @@ The change is one opt-in option, documented in `forks/NickelMenu/res/doc`. Witho
 `release/build-release.py` assembles `Fern-<version>-libra-colour.zip`, laid out exactly as the files sit on the Kobo, with `INSTALL.txt` and `SHA256SUMS`.
 
 ```sh
-python3 -B release/build-release.py --tree . --version 0.3.0 --out dist \
+python3 -B release/build-release.py --tree . --version 0.3.1 --out dist \
     --koreader-stock      /path/to/koreader \
     --storytellersync-src /path/to/storytellersync.koplugin \
     --nickelmenu-package  /path/to/Kobo.tgz \

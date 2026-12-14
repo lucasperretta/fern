@@ -565,7 +565,7 @@ package.loaded.kobo_status_sign = { show = function(sign) signs[#signs + 1] = si
 shown = {}
 BtUI.btQuickConnect(plugin, { address = A1, name = "Headphones", paired = true, connected = false })
 runTasks()
-assert(signs[1] == "Connected" and not shownText("Connected to My cans."), "Fern's sign: no name")
+assert(#signs == 0 and not shownText("Connected to My cans."), "Fern indicates the connection in its status bar")
 package.loaded.kobo_status_sign = nil
 
 -- The silent-route dialog and its Reconnect.

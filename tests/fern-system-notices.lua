@@ -75,7 +75,8 @@ usb.usbms_widget.cancel_callback()
 assert(not usb.usbms_widget and not sign, "native Cancel dismisses the fallback prompt")
 starts, dismisses, reachable = 0, 0, true
 usb:start()
-assert(sign and sign.kind == "usb" and starts == 0, "plugging in with confirmation enabled shows only a sign")
+assert(sign and sign.kind == "usb" and sign.glyph == "usb-data" and sign.text == "USB sharing ready"
+    and sign.persistent and starts == 0, "a pending USB sharing confirmation shows the accessible trident")
 sign.on_tap()
 assert(starts == 1 and prefs.confirmation == true, "tapping the sign opens the native Share/Cancel dialog")
 usb.usbms_widget.cancel_callback()

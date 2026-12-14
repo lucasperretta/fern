@@ -10,7 +10,7 @@ local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lu
 -- status or library). The theme decides per zone between the palette tint and
 -- the gray press ("Where colors apply").
 local Press = { zone = nil }
--- Press tint: the palette tint (the gallery's sage 225,234,220 by default),
+-- Press feedback uses the palette tint (sage 225,234,220 by default),
 -- applied as a multiply so text and icons stay visible. Without color, or
 -- where the tint does not apply, the press darkens by the intensity's amount
 -- (10% at Medium, the luma of the sage tint).
@@ -114,7 +114,7 @@ local function outsideCorner(r)
     return list
 end
 
--- Press tint for a rounded control: tint its box, then put back the corner
+-- For a rounded control, tint its box and put back the corner
 -- pixels outside the rounding (in color the tint is a multiply, which has no
 -- rounded form). Shared by the panel, the sheets, the Playback speed sheet and the picker.
 function Press.paintRounded(bb, x, y, w, h, r)
@@ -169,13 +169,17 @@ function Press.cancel(widget, repaint)
     if not press then return end
     widget._button_press = nil
     UIManager:unschedule(press.expire)
+    if press.reveal then
+        UIManager:unschedule(press.reveal)
+        return
+    end
     if repaint then press.repaint(press.region) end
     return press.region
 end
 
 function Press.isDown(widget, target)
     local press = widget._button_press
-    return press and press.down and press.target == target
+    return press and press.down and not press.reveal and press.target == target
 end
 
 function Press.region(widget, target)
@@ -184,7 +188,7 @@ end
 
 -- Observe gestures on opted-in controls. Only the existing handlers decide
 -- whether a gesture activates a control or is passed to another widget.
-function Press.attach(widget, owner, hit, repaint_background, repaint_on_cancel)
+function Press.attach(widget, owner, hit, repaint_background, repaint_on_cancel, settle_tap)
     local handle = widget.handleEvent
     local dirty_widget = repaint_background and "all" or owner
     local function repaint(region)
@@ -217,7 +221,26 @@ function Press.attach(widget, owner, hit, repaint_background, repaint_on_cancel)
                 -- A second window or a system gesture can take the release.
                 press.expire = function() reset(press) end
                 UIManager:scheduleIn(0.9, press.expire)
-                UIManager:setDirty(dirty_widget, "ui", region)
+                if settle_tap and Device.isMTK and Device:isMTK() and colorTarget(Device.screen.bb) then
+                    -- A quick tap can replace most of the screen with a popup. Give the
+                    -- finger time to settle before issuing a separate color update.
+                    local pos = { x = gesture.pos.x, y = gesture.pos.y,
+                        w = gesture.pos.w or 0, h = gesture.pos.h or 0 }
+                    press.reveal = function()
+                        if self._button_press ~= press or not press.down then return end
+                        local current, current_region = hit(self, pos)
+                        if current ~= target or not current_region or not UIManager:isWidgetShown(owner) then
+                            Press.cancel(self)
+                            return
+                        end
+                        press.reveal = nil
+                        press.region = current_region
+                        repaint(current_region)
+                    end
+                    UIManager:scheduleIn(0.14, press.reveal)
+                else
+                    repaint(region)
+                end
             end
         elseif press and press.down then
             -- Clear the paint state before the action. A close or rebuild
@@ -273,7 +296,7 @@ function Press.icon(class, spec)
             return self, Geom:new(Press.iconRegion(self._button_ink, glyph.x, glyph.y,
                 bounds.y, bounds.h, iconPixels))
         end
-    end, false, true)
+    end, false, true, true)
     return button
 end
 

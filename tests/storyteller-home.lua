@@ -285,6 +285,8 @@ jobs.isSubProcessDone = function() return true end
 active.state.books = books
 active.rebuild = function() rebuilds = rebuilds + 1 end
 rebuilds, catalog_writes = 0, 0
+local signs = {}
+loaded.kobo_status_sign = { show = function(sign) signs[#signs + 1] = sign end }
 -- The completion callback reports a failed download without identifying the book.
 do
     local decode = loaded["json"].decode
@@ -297,18 +299,22 @@ do
     assert(line:find("Storyteller Home: download failed", 1, true))
     assert(not line:find(books[2].uuid, 1, true), "download log identified the book")
     assert(dialogs[#dialogs].text == "Couldn’t download the book.")
+    assert(#signs == 0, "a failed transfer never shows the download completion sign")
     loaded["json"].decode, free, next_poll = decode, was_free, nil
 end
 active:refresh(true)
 assert(next_poll)()
 assert(rebuilds == 0 and catalog_writes == 0 and active.state.books == books,
     "an unchanged catalog must keep the current grid")
+assert(#signs == 1 and signs[1].kind == "sync" and signs[1].detail:find("catalog", 1, true),
+    "a requested catalog refresh reports success and identifies the catalog")
 returned_books[1].title = "New title"
 next_poll = nil
 active:refresh(true)
 assert(next_poll)()
 assert(rebuilds == 1 and catalog_writes == 1 and active.state.books == returned_books,
     "a changed catalog must update the cache and grid")
+assert(#signs == 2 and signs[2].kind == "sync")
 -- A failed catalog request logs its cause. A network failure leaves one pending
 -- retry with no badge ("unreachable"): 5 s later on connected Wi-Fi, or the next
 -- refresh, whichever comes first, uses it; a failure there is an "error" (R80).
@@ -341,6 +347,7 @@ clock = clock + 20
 runCatalog()
 assert(spawned == 1 and #retries == 1, "one pending retry after a network failure")
 assert(active:catalogStatus() == "unreachable", "a first network failure is not an error")
+assert(#signs == 2, "a first network failure keeps the quiet retry")
 assert(loggedLine("catalog refresh failed: offline Storyteller network request failed."))
 assert(loggedLine("retrying once"))
 clock = clock + 5
@@ -349,6 +356,8 @@ assert(spawned == 2, "the retry runs 5 s later on connected Wi-Fi")
 assert(next_poll)()
 assert(#retries == 1, "a failed retry is not retried again")
 assert(active:catalogStatus() == "error", "a network failure that outlasts the retry is an error")
+assert(#signs == 3 and signs[3].kind == "sync-failed" and signs[3].detail == outcome.error,
+    "a terminal failure provides its existing error detail")
 -- The timed retry opens a 3 s merge window like any automatic refresh: a Wi-Fi or
 -- wake refresh 1 s after it sends nothing.
 clock = clock + 1
@@ -367,6 +376,7 @@ active:refresh(false)
 assert(spawned == 4, "the pending retry is never merged away")
 assert(next_poll)()
 assert(#retries == 2 and active:catalogStatus() == "error", "the event refresh used up the retry")
+assert(#signs == 3, "a repeated automatic failure shows no new sign")
 retries[2]()
 assert(spawned == 4, "the timer of a used retry sends nothing")
 -- Success ends the pending retry.
@@ -379,6 +389,7 @@ next_poll = nil
 active:refresh(false)
 assert(next_poll)()
 assert(active:catalogStatus() == "ready")
+assert(#signs == 3, "an automatic catalog refresh finishes quietly")
 retries[3]()
 assert(spawned == 6, "no retry after a success")
 -- The timer on a disconnected network leaves the retry for the connection.
@@ -408,6 +419,16 @@ listener.onResume({})
 active:refresh(false)
 assert(#retries == 4 and spawned == 9, "no request and no retry while disconnected")
 manager.isConnected = function() return true end
+-- A requested refresh remains requested when the automatic retry takes over.
+local count = #signs
+active:refresh(true)
+assert(next_poll)()
+assert(active:catalogStatus() == "unreachable" and #signs == count)
+outcome = { books = returned_books }
+clock = clock + 5
+retries[#retries]()
+assert(next_poll)()
+assert(active:catalogStatus() == "ready" and #signs == count + 1 and signs[#signs].kind == "sync")
 ui.scheduleIn = function(_, _, poll) next_poll = poll end
 -- A worker that ends without a result (killed, crashed) is logged as that, not as
 -- a network error.

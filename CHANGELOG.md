@@ -6,6 +6,12 @@ Base for every entry below: KOReader v2026.07.1 (kobov5), Audiobook Read-Along v
 
 Each release has a section headed with its version and date. How to release: [docs/development.md → Release package](docs/development.md#-release-package).
 
+## 0.3.1 (2026-12-14)
+
+- AM/PM and status icons keep their positions when clock digits change. The USB trident marks a pending storage prompt, and a dot on Bluetooth marks an audio connection.
+- Catalog sync, downloads, the Sleep timer and optional SSH startup use timed status icons. A failed catalog sync stays visible longer so you can tap it for details.
+- Press feedback restores transparent buttons and adjacent panel rows. Quick taps on the Kobo Libra Colour can open controls without a separate feedback refresh.
+
 ## 0.3.0 (2026-12-14)
 
 - If you switched Wi-Fi or Bluetooth off, tap its icon on Home once to turn it on and again for controls. Disconnect and sleep keep their usual behavior.

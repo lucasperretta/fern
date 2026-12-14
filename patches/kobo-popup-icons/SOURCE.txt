@@ -3,3 +3,4 @@ The settings glyph is from the Kobo audiobook plugin's Lucide icon set.
 https://lucide.dev/
 opening-clock is Lucide "clock", drawn in the muted token (#525849) for the book-opening card
 (2-book-opening-hourglass.lua); the menu set's clock.svg is Lucide "history".
+Fern drew usb-data, ssh-terminal and sync-warning for the status bar.

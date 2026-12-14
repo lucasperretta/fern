@@ -260,9 +260,15 @@ local E = book(5, "e")
 state.books = { A2, B, C, E }
 catalog_books = state.books
 requests = {}
+local signs = {}
+loaded.kobo_status_sign = { show = function(sign) signs[#signs + 1] = sign end }
 view:startDownload(E.uuid, state)
+eq(#signs, 0, "starting a download does not show a completion sign")
 settle()
 check(state.downloads[E.uuid] and files[state.downloads[E.uuid].path] == "EPUB", "the download finished")
+eq(#signs, 1, "the completed download shows one sign")
+eq(signs[1].kind, "download", "the sign indicates a download")
+eq(signs[1].detail, E.title, "tapping the sign can identify the downloaded book")
 eq(table.concat(requests, " "), "full:e", "the finished download gets its full-size copy")
 eq(files[dir .. "covers/full/" .. hash("e") .. ".webp"], "FULL", "and keeps it")
 

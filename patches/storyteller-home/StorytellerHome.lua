@@ -42,6 +42,11 @@ local function announce(text)
     UIManager:show(InfoMessage:new{ text = text })
 end
 
+local function showSign(kind, detail)
+    local sign = package.loaded.kobo_status_sign
+    if sign and sign.show then pcall(sign.show, { kind = kind, detail = detail }) end
+end
+
 local function readJSON(path)
     local file = io.open(path, "rb")
     if not file then return end
@@ -309,12 +314,23 @@ local function catalogChanged()
     if view and view.visible() and view.catalog_changed then view.catalog_changed() end
 end
 
-local function publishCatalogStatus(state, context, status, message, receipt)
-    if catalogConnection() and accountState() == state and context == catalog_context then
+local function publishCatalogStatus(state, context, status, message, receipt, requested)
+    local current = catalogConnection() and accountState() == state and context == catalog_context
+    if current then
         state.catalog_context, state.catalog_status, state.catalog_error = context, status, message
         state.catalog_receipt = receipt
     end
     catalogChanged()
+    if not current then return end
+    if status == "ready" then
+        state.catalog_notice_status, state.catalog_notice_error = nil, nil
+        if requested then showSign("sync", _("The Storyteller catalog is up to date.")) end
+    elseif status == "error" or status == "login" or requested and status == "setup" then
+        if requested or state.catalog_notice_status ~= status or state.catalog_notice_error ~= message then
+            state.catalog_notice_status, state.catalog_notice_error = status, message
+            showSign("sync-failed", message or _("Couldn’t sync the Storyteller catalog."))
+        end
+    end
 end
 
 -- Keep the result tied to one connection even when Home is closed.
@@ -803,8 +819,8 @@ end
 -- is merged into it.
 local RETRY_DELAY = 5
 
-local function scheduleRetry(state, on_request)
-    local retry = { on_request = on_request }
+local function scheduleRetry(state, on_request, requested)
+    local retry = { on_request = on_request, requested = requested }
     state.retry = retry
     logger.warn("Storyteller Home: catalog refresh failed on the network; retrying once")
     UIManager:scheduleIn(RETRY_DELAY, function()
@@ -837,6 +853,7 @@ function Home:refresh(manual, reconnect, on_request, retry)
         return
     end
     if state.catalog_job then
+        if manual and state.catalog_job.receipt then state.catalog_job.receipt.requested = true end
         if on_request then on_request(state.catalog_job.receipt) end
         return
     end
@@ -850,6 +867,7 @@ function Home:refresh(manual, reconnect, on_request, retry)
         return
     end
     local pending = state.retry
+    local requested = manual or pending and pending.requested
     if not manual then
         -- Coalesce duplicate Home notifications in the same navigation event. The
         -- pending retry is never merged away.
@@ -863,7 +881,7 @@ function Home:refresh(manual, reconnect, on_request, retry)
     end
     local allow_audio = self.getAudio() ~= nil
     local context = catalogConnection() and catalog_context
-    local receipt = {}
+    local receipt = { requested = requested }
     state.catalog_receipt = nil
     local started = startJob(state, "catalog_job", nil, function()
         local raw, err, failure = Transport.catalog(state.settings)
@@ -881,20 +899,21 @@ function Home:refresh(manual, reconnect, on_request, retry)
                     -- shows it, the Home badge doesn't. One quiet retry; a failure still
                     -- there after it is an "error", which shows the badge.
                     publishCatalogStatus(state, context, "unreachable", result.error)
-                    scheduleRetry(state, on_request)
+                    scheduleRetry(state, on_request, receipt.requested)
                 else
                     local status = (failure == "login" or failure == "setup" or failure == "signed_out")
                         and failure or "error"
-                    publishCatalogStatus(state, context, status, result.error)
+                    publishCatalogStatus(state, context, status, result.error, nil, receipt.requested)
                 end
             elseif on_request then
-                publishCatalogStatus(state, context, "error", _("Couldn’t read the Storyteller catalog."))
+                publishCatalogStatus(state, context, "error", _("Couldn’t read the Storyteller catalog."),
+                    nil, receipt.requested)
             else
                 catalogChanged()
             end
             return
         end
-        publishCatalogStatus(state, context, "ready", nil, receipt)
+        publishCatalogStatus(state, context, "ready", nil, receipt, receipt.requested)
         local known = {}
         for _, book in ipairs(state.books) do known[book.uuid] = book end
         for _, book in ipairs(result.books) do
@@ -921,7 +940,7 @@ function Home:refresh(manual, reconnect, on_request, retry)
     if not started and (on_request or state.catalog_context ~= context or not state.catalog_status) then
         -- No detail: the Sync popup's label already says "Couldn’t start
         -- catalog sync".
-        publishCatalogStatus(state, context, "setup", nil)
+        publishCatalogStatus(state, context, "setup", nil, nil, receipt.requested)
     else
         catalogChanged()
     end
@@ -1104,6 +1123,7 @@ function Home:startDownload(uuid, account)
         end
         if view then view:rebuild(false) end
         notifyBook(state, uuid)
+        if accountState() == state then showSign("download", book.title) end
         startFullCovers(state)
     end)
     if started then

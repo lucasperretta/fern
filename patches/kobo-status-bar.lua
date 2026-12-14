@@ -28,49 +28,20 @@ local bluetooth_icons = { ready = "bluetooth", linked = "bluetooth", connected =
 local BACK, BATTERY, WIFI, BLUETOOTH, CLOCK, SCREEN, ROTATION, SEARCH, SIGN = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local icon_bounds = {}
 
---[[
-The status-bar sign (R18 rule U6): how a background event shows. Sync done,
-a download finished, a timer ended and similar never open a popup; they put
-one small sign in the bar, right of the clock: the glyph Fern already uses
-for that thing (IC2: sync is the sync arrows, a download the download
-arrow, the sleep timer its timer; a failure adds the warning glyph as a
-small badge) and one short word in ink, so it reads without color (CR1).
-Wi-Fi and Bluetooth events need none: their own marks already change.
-
-API (package.loaded.kobo_status_sign; a caller outside Fern's patches, such as
-the audiobook plugin, checks that it exists and keeps its old message when it
-does not):
-
-    local Sign = package.loaded.kobo_status_sign
-    Sign.show{ kind = "sync" }                 -- sync | sync-failed | download | timer
-    Sign.show{ kind = "sync-failed", detail = _("…") } -- detail: shown when the sign is tapped
-    Sign.show{ text = _("…") }                 -- a word with no glyph
-    Sign.show{ text = _("…"), glyph = "book-action-sync" } -- an existing glyph: a
-        -- kobo-popup-icons name, or "menu/<name>" for a row glyph (never a new one)
-    Sign.show{ kind = "usb", text = _("USB connected"), persistent = true } -- clear by kind
-    Sign.canShow()                             -- reachable now, for events that need an action
-    Sign.clear(kind)                           -- nil clears the transient sign
-
-One sign at a time: a new one replaces the last. A sign stays until it has
-been on screen for SIGN_SECONDS and the minute tick repaints the clock, so it
-leaves in the clock's own repaint and costs no refresh of its own. An event
-while reading (the bar hidden) waits in the sign until the bar is next shown.
-Tapping a transient sign clears it and shows its detail, when it has one.
-A persistent sign takes priority over transient events and stays on tap.
-Refresh: a new or cleared sign repaints only its slot, with "ui", like a
-radio mark. Marks that change in the same layout (the clock and the sign on
-the minute tick) refresh as one rectangle, never two.
-]]
-local SIGN_SECONDS = 30
+-- A transient status icon has one fixed position beside the clock. Start its
+-- timer on the first visible paint. A pending USB sharing prompt occupies the
+-- same position when there is no transient notice.
+local SIGN_SECONDS = 5
 local signGlyph -- defined below, with the sign's font size
 local Sign = package.loaded.kobo_status_sign
 if not Sign then
     Sign = { bars = setmetatable({}, { __mode = "k" }) }
     Sign.kinds = {
         sync = { glyph = "book-action-sync", text = _("Synced") },
-        ["sync-failed"] = { glyph = "book-action-sync", badge = "book-action-warning", text = _("Sync failed") },
+        ["sync-failed"] = { glyph = "sync-warning", text = _("Sync failed"), seconds = 10 },
         download = { glyph = "book-action-download", text = _("Downloaded") },
         timer = { glyph = "menu/timer", text = _("Timer ended") },
+        ["ssh-on"] = { glyph = "ssh-terminal", text = _("SSH on") },
     }
     local function notify()
         for bar in pairs(Sign.bars) do
@@ -83,10 +54,11 @@ if not Sign then
         local text = spec.text or kind.text
         if not text then return end
         local sign = { kind = spec.kind, glyph = spec.glyph or kind.glyph, badge = spec.badge or kind.badge,
-            text = text, detail = spec.detail, on_tap = spec.on_tap }
+            text = text, detail = spec.detail, on_tap = spec.on_tap, seconds = kind.seconds or SIGN_SECONDS }
         if spec.persistent then
             Sign.persistent = sign
         else
+            if Sign.current and Sign.current.expire then UIManager:unschedule(Sign.current.expire) end
             Sign.current = sign
         end
         notify()
@@ -96,6 +68,7 @@ if not Sign then
             Sign.persistent = nil
             notify()
         elseif Sign.current and (kind == nil or Sign.current.kind == kind) then
+            if Sign.current.expire then UIManager:unschedule(Sign.current.expire) end
             Sign.current = nil
             notify()
         end
@@ -233,64 +206,49 @@ local function setLabel(slot, text, max_width, size)
     return true
 end
 
+local function clockText(text, font, size, limit, bold)
+    local scale = Screen:scaleBySize(1000) / 1000
+    for font_size = size, 8, -1 do
+        local widget = TextWidget:new{
+            text = text, padding = 0, bold = bold,
+            face = Font:getFace(font, (font_size - 0.5) / scale),
+            max_width = font_size == 8 and limit or nil,
+        }
+        if widget:getSize().w <= limit or font_size == 8 then return widget end
+        widget:free()
+    end
+end
+
 local function setClock(slot, time, show_period)
     if slot.time == time and slot.show_period == show_period then return false end
     if slot.label then slot.label:free() end
     if slot.period then slot.period:free() end
     local digits, period
-    if show_period then digits, period = time:match("^(%d%d?:%d%d)(%D.*)$") end
-    local limit = referencePixels(show_period and 216 or 168)
-    local scale = Screen:scaleBySize(1000) / 1000
-    local size = referencePixels(51)
-    local label, suffix
-    repeat
-        if size == 8 then digits, period = nil, nil end
-        label = TextWidget:new{
-            text = digits or time, padding = 0, bold = true,
-            face = Font:getFace("noto/NotoSerif-Bold.ttf", (size - 0.5) / scale),
-            max_width = size == 8 and limit or nil,
-        }
-        if period then
-            local suffix_size = math.floor(size * 0.68 + 0.5)
-            suffix = TextWidget:new{
-                text = period, padding = 0,
-                face = Font:getFace("cfont", (suffix_size - 0.5) / scale),
-            }
-        end
-        if label:getSize().w + (suffix and suffix:getSize().w or 0) <= limit or size <= 8 then break end
-        label:free()
-        if suffix then
-            suffix:free()
-            suffix = nil
-        end
-        size = size - 1
-    until false
-    local ink = inkBounds(label)
-    -- Keep the approved alignment. The actual refresh also includes the
-    -- faint antialiased edges and ink extending past the font's advance.
-    local refresh_ink = inkBounds(label, 255, math.ceil(label:getSize().h / 2))
-    if suffix then
-        local offset_x = label:getSize().w
-        local offset_y = label:getBaseline() - suffix:getBaseline()
-        local suffix_ink = inkBounds(suffix)
-        ink.right = offset_x + suffix_ink.right
-        ink.top = math.min(ink.top, offset_y + suffix_ink.top)
-        ink.bottom = math.max(ink.bottom, offset_y + suffix_ink.bottom)
-        local suffix_refresh = inkBounds(suffix, 255, math.ceil(suffix:getSize().h / 2))
-        refresh_ink.left = math.min(refresh_ink.left, offset_x + suffix_refresh.left)
-        refresh_ink.right = math.max(refresh_ink.right, offset_x + suffix_refresh.right)
-        refresh_ink.top = math.min(refresh_ink.top, offset_y + suffix_refresh.top)
-        refresh_ink.bottom = math.max(refresh_ink.bottom, offset_y + suffix_refresh.bottom)
-        slot.period_x, slot.period_y = offset_x, offset_y
+    if show_period then digits, period = time:match("^%s*(%d%d?[:%.]%d%d)(%D.*)$") end
+    if period then period = period:gsub("^%s+", "") end
+    -- Keep prefix-based and other localized time formats whole.
+    local width = show_period and not period and 210 or 168
+    local label = clockText(digits or time, "noto/NotoSerif-Bold.ttf", referencePixels(51),
+        referencePixels(width), true)
+    local suffix
+    if period then
+        suffix = clockText(period, "cfont", referencePixels(35), referencePixels(65))
+        slot.period_y = label:getBaseline() - suffix:getBaseline()
+        slot.period_ink = inkBounds(suffix, 255, math.ceil(suffix:getSize().h / 2))
+    else
+        slot.period_ink = nil
     end
-    slot.label, slot.period, slot.label_ink = label, suffix, ink
-    slot.refresh_ink = refresh_ink
+    slot.label, slot.period, slot.label_ink = label, suffix, inkBounds(label)
+    slot.refresh_ink = inkBounds(label, 255, math.ceil(label:getSize().h / 2))
+    slot.period_text = period
+
     slot.time, slot.show_period = time, show_period
     return true
 end
 
 local function union(a, b)
     if not a then return b end
+    if not b then return a end
     local x, y = math.min(a.x, b.x), math.min(a.y, b.y)
     return { x = x, y = y, w = math.max(a.x + a.w, b.x + b.w) - x,
         h = math.max(a.y + a.h, b.y + b.h) - y }
@@ -314,20 +272,31 @@ function StatusBar:layout(changed)
     end
     for i = self.first_slot, SEARCH do center(slots[i], centers[i]) end
     local sign = slots[SIGN]
-    -- Keep the clock's usual touch target and leave the sign any room the time doesn't use.
     local clock = slots[CLOCK]
-    local clock_ink = clock.label_ink
-    clock.label_y = math.floor((self.dimen.h - clock_ink.top - clock_ink.bottom) / 2)
+    local middle = centers[CLOCK]
+    local clock_left = math.max(middle - reference(124), centers[BLUETOOTH] + px(18))
+    local clock_end = middle + reference(124)
+    local screen_start = centers[SCREEN] - px(11)
+    local sign_from, sign_to = clock_end + px(0.5), screen_start - px(0.5)
+    if clock.period then
+        clock.label_x = middle + reference(46) - clock.label_ink.right
+        clock.period_x = middle + reference(58)
+    end
+    clock.label_y = math.floor((self.dimen.h - clock.label:getSize().h) / 2)
     local previous_ink, refresh_ink = clock.ink_region, clock.refresh_ink
     clock.ink_region = { x = clock.label_x + refresh_ink.left, y = clock.label_y + refresh_ink.top,
         w = refresh_ink.right - refresh_ink.left, h = refresh_ink.bottom - refresh_ink.top }
     local clock_redraw = changed and changed[CLOCK] and union(previous_ink, clock.ink_region)
-    local clock_width = math.max(px(56), clock_ink.right - clock_ink.left + px(1))
-    local clock_left = math.floor((self.width - clock_width) / 2)
-    local clock_end = clock_left + clock_width
-    local screen_start = centers[SCREEN] - px(11)
-    local sign_from, sign_to = clock_end + px(0.5), screen_start - px(0.5)
+    local old_period, old_period_ink = clock.drawn_period, clock.period_region
+    local period_ink = clock.period_ink
+    clock.drawn_period = clock.period_text
+    clock.period_region = period_ink and {
+        x = clock.period_x + period_ink.left, y = clock.label_y + clock.period_y + period_ink.top,
+        w = period_ink.right - period_ink.left, h = period_ink.bottom - period_ink.top,
+    }
+    local period_redraw = changed and old_period ~= clock.period_text and union(old_period_ink, clock.period_region)
     self.sign_room = math.max(0, sign_to - sign_from)
+    local sign_center = middle + reference(151)
     -- A sign made before the first layout (or before a rotation) is sized
     -- again for the room it really has.
     if sign.key and sign.built_room ~= self.sign_room then
@@ -335,7 +304,9 @@ function StatusBar:layout(changed)
         self:updateSign(changed or {})
     end
     sign.icon_x, sign.label_x = nil, nil
-    if sign.stacked and sign.icon and sign.label then
+    if sign.icon and not sign.label then
+        sign.icon_x = math.floor(sign_center - (sign.icon_ink.left + sign.icon_ink.right) / 2)
+    elseif sign.stacked and sign.icon and sign.label then
         local middle = math.floor((sign_from + sign_to) / 2)
         sign.icon_x = middle - math.floor(sign.icon_size / 2)
         sign.label_x = middle - math.floor((sign.label_ink.left + sign.label_ink.right) / 2)
@@ -367,8 +338,11 @@ function StatusBar:layout(changed)
         if i ~= CLOCK and redraw and (previous.w > 0 or to > from) then
             local x = math.min(previous.x, from)
             local rect = { x = x, y = 0, w = math.max(previous.x + previous.w, to) - x, h = previous.h }
-            if i == SIGN and clock_redraw then
-                rect, clock_redraw = union(clock_redraw, rect), nil
+            if i == SIGN and (not sign.label) and not sign.was_text then
+                local size = sign.icon_size + px(3)
+                rect.x = sign_center - math.floor(size / 2)
+                rect.y = math.floor((self.dimen.h - size) / 2)
+                rect.w, rect.h = size, size
             end
             spans[#spans + 1] = rect
         end
@@ -386,7 +360,9 @@ function StatusBar:layout(changed)
     region(CLOCK, clock_left, clock_end)
     -- An empty sign has no touch area.
     region(SIGN, clock_end, (sign.icon or sign.label) and screen_start or clock_end)
+    sign.was_text = sign.label ~= nil
     if clock_redraw then spans[#spans + 1] = clock_redraw end
+    if period_redraw then spans[#spans + 1] = period_redraw end
     edge = screen_start
     for i = SCREEN, SEARCH do
         local ending = i == SEARCH and self.width or midpoint(centers[i], centers[i + 1])
@@ -418,7 +394,7 @@ function StatusBar:init()
     for i = BACK, SIGN do
         self.slots[i] = {
             region = Geom:new{x = 0, y = 0, w = 0, h = self.dimen.h - 1},
-            icon_size = (i == BATTERY or i == SIGN) and self.pixels(18) or self.iconSize(),
+            icon_size = i == BATTERY and self.pixels(18) or i == SIGN and referencePixels(47) or self.iconSize(),
         }
     end
     -- The battery is painted at its slot size with the percentage inside
@@ -473,9 +449,9 @@ function StatusBar:init()
                 self:signChanged()
                 return
             end
-            local sign = Sign.persistent or Sign.current
+            local sign = Sign.current or Sign.persistent
             if not sign then return end
-            if not Sign.persistent then Sign.clear() end
+            if sign == Sign.current then Sign.clear() end
             if sign.on_tap then
                 sign.on_tap()
             elseif sign.detail then
@@ -502,7 +478,7 @@ function StatusBar:init()
             region.x, region.y = bar.dimen.x + region.x, bar.dimen.y + region.y
             return slot, region
         end
-    end, false, true)
+    end, false, true, true)
     -- The Kobo can report the old charging state for a few seconds after a
     -- plug or unplug event: read the battery again shortly after.
     self.charge_recheck = function()
@@ -591,7 +567,10 @@ function StatusBar:updateRadios(changed)
     local states = self.popups.status(self.host) or {}
     local wifi = Network.pending_connectivity_check and "joining" or states.wifi
     changed[WIFI] = setIcon(self.slots[WIFI], wifi_icons[wifi] or "wifi-off")
-    changed[BLUETOOTH] = setIcon(self.slots[BLUETOOTH], bluetooth_icons[states.bluetooth] or "bluetooth-off")
+    local slot = self.slots[BLUETOOTH]
+    local linked = states.bluetooth == "ready" or states.bluetooth == "linked" or states.bluetooth == "connected"
+    changed[BLUETOOTH] = setIcon(slot, bluetooth_icons[states.bluetooth] or "bluetooth-off") or slot.linked ~= linked
+    slot.linked = linked
 end
 
 function StatusBar:refreshRadios(dirty)
@@ -600,20 +579,14 @@ function StatusBar:refreshRadios(dirty)
     if changed[WIFI] or changed[BLUETOOTH] then self:layout(dirty and changed) end
 end
 
--- Show the current sign, or none. `ticking`: called from the minute tick,
--- the one time a sign that has been seen long enough is taken away.
+-- The date fallback is a clock action. Timed notices expire independently.
 function StatusBar:updateSign(changed, ticking)
     if ticking then self.date_sign = nil end
-    local sign = Sign.current
-    if ticking and sign and sign.seen_at and os.time() - sign.seen_at >= SIGN_SECONDS then
-        Sign.current, sign = nil, nil
-        -- Other bars drop it on their own next paint or tick.
-    end
-    sign = self.date_sign or Sign.persistent or sign
+    local sign = self.date_sign or Sign.current or Sign.persistent
     local slot = self.slots[SIGN]
     local key = sign and ((sign.glyph or "") .. "\0" .. (sign.badge or "") .. "\0" .. sign.text) or false
-    if slot.key == key then return false end
-    slot.key = key
+    if slot.key == key and slot.sign == sign then return false end
+    slot.key, slot.sign = key, sign
     if slot.icon then slot.icon:free() end
     if slot.badge then slot.badge:free() end
     if slot.label then slot.label:free() end
@@ -634,13 +607,7 @@ function StatusBar:updateSign(changed, ticking)
         slot.built_room = self.sign_room
         -- Keep the glyph and the word legible in the narrower portrait gap.
         local room = self.sign_room or self.pixels(60)
-        local beside = room - slot.icon_size - self.pixels(4)
-        slot.stacked = slot.icon and beside < self.pixels(40)
-        if slot.icon and not slot.stacked then room = beside end
-        if room > 0 then
-            local size = self:signFontSize(room)
-            setLabel(slot, sign.text, room, slot.stacked and math.min(size, 11) or size)
-        end
+        if not sign.glyph and room > 0 then setLabel(slot, sign.text, room, self:signFontSize(room)) end
     end
     changed[SIGN] = true
     return true
@@ -730,6 +697,8 @@ function StatusBar:paintTo(bb, x, y)
         -- queue the refresh of every mark that changed or moved.
         self:refreshRadios(true)
     end
+    local notice_changed = {}
+    if self:updateSign(notice_changed) then self:layout(notice_changed) end
     local screen_changed = setIcon(self.slots[SCREEN], Screen.night_mode and "moon" or "fern-screen")
     local rotation_changed = setIcon(self.slots[ROTATION], rotationLocked() and "lock" or "lock-open")
     if back_changed or screen_changed or rotation_changed then
@@ -743,10 +712,12 @@ function StatusBar:paintTo(bb, x, y)
         UIManager:setDirty(self.show_parent, "ui", Geom:new{x = x + region.x, y = y, w = region.w, h = region.h})
     end
     self:schedule()
-    -- A sign counts as seen from its first paint on a shown bar.
-    if not self.date_sign and not Sign.persistent and Sign.current and not Sign.current.seen_at
-            and self.slots[SIGN].key and self:isShown() then
-        Sign.current.seen_at = os.time()
+    local notice = Sign.current
+    if notice and not notice.expire and self.slots[SIGN].sign == notice and self:isShown() then
+        notice.expire = function()
+            if Sign.current == notice then Sign.clear() end
+        end
+        UIManager:scheduleIn(notice.seconds, notice.expire)
     end
     if attached then
         local theme = Theme.resolved()
@@ -776,6 +747,12 @@ function StatusBar:paintTo(bb, x, y)
         if icon and slot.icon_x then
             local iy = y + math.floor((self.dimen.h - slot.icon_size - (stacked and label_size.h or 0)) / 2)
             icon:paintTo(bb, x + slot.icon_x, iy)
+            if i == BLUETOOTH and slot.linked then
+                local size = referencePixels(11)
+                local dx = x + slot.icon_x + slot.icon_ink.right + referencePixels(5)
+                local dy = iy + slot.icon_ink.bottom - size
+                bb:paintRoundedRect(dx, dy, size, size, Blitbuffer.COLOR_BLACK, math.floor(size / 2))
+            end
             local badge = slot.badge
             if badge then
                 -- The failure badge: the warning glyph in the glyph's lower
@@ -795,7 +772,7 @@ function StatusBar:paintTo(bb, x, y)
             local ly = y + math.floor((region.h - label_size.h + (stacked and slot.icon_size or 0)) / 2)
             if i == CLOCK then
                 ly = y + slot.label_y
-                if slot.period then slot.period:paintTo(bb, x + slot.label_x + slot.period_x, ly + slot.period_y) end
+                if slot.period then slot.period:paintTo(bb, x + slot.period_x, ly + slot.period_y) end
             end
             label:paintTo(bb, x + slot.label_x, ly)
         end

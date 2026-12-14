@@ -227,7 +227,7 @@ assert(engine._pulse_seek_paused and not engine._pulse_clock, "stream released: 
 assert(near(engine:getPosition(), 110 - rewind), "position stays at the mark")
 assert(near(highlights[#highlights], 110 - rewind) and sync._current_sentence_idx == 22,
     "highlight on the paused sentence")
-assert(signs[#signs] == "Disconnected" and connections[#connections] == false, "a status sign, no popup")
+assert(#signs == 0 and connections[#connections] == false, "the connection state changes without a separate sign")
 
 -- ── 2. Reconnect: stays paused; the speaker's buttons re-attached once ─
 resetInput()
@@ -245,7 +245,7 @@ nodes = { { path = "/dev/input/event4", id = "input5", name = "Speaker (AVRCP)" 
 advance(BtUI.OUTPUT_PAUSED_POLL_S + 0.1)
 assert(sync.state == Sync.STATE.PAUSED and #log == 0, "reconnect keeps playback paused")
 assert(near(engine._paused_position, 110 - rewind), "the mark is kept")
-assert(signs[#signs] == "Connected" and connections[#connections] == true, "connected sign")
+assert(#signs == 0 and connections[#connections] == true, "the returning connection needs no separate sign")
 assert(Input.opens == 2 and Input.live["/dev/input/event4"] == "input5", "new node opened once")
 -- Presses reach Fern only through a live fd on the node now at the path.
 local KEY_PLAYCD = 200

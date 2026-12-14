@@ -16,19 +16,30 @@ if Button._doFeedbackHighlight and Button._undoFeedbackHighlight and not Button.
     function Button:_doFeedbackHighlight()
         local frame = self[1]
         local d = frame.dimen
-        Press.paintFrame(Device.screen.bb, frame, d.x, d.y)
-        UIManager:setDirty(nil, "fast", d)
+        local screen = Device.screen
+        local bb = screen.bb
+        if not self.vsync then
+            local saved = BB.new(d.w, d.h, bb:getType())
+            saved:setInverse(bb:getInverse())
+            saved:blitFrom(bb, 0, 0, d.x, d.y, d.w, d.h)
+            self._fern_press_pixels = { bb = saved, x = d.x, y = d.y, w = d.w, h = d.h }
+        end
+        Press.paintFrame(bb, frame, d.x, d.y)
+        UIManager:setDirty(nil, screen.isColorEnabled and screen:isColorEnabled() and "ui" or "fast", d)
     end
 
     function Button:_undoFeedbackHighlight(is_translucent)
         local frame = self[1]
         local d = frame.dimen
-        UIManager:widgetRepaint(frame, d.x, d.y)
-        if is_translucent then
-            UIManager:setDirty(self.show_parent, "ui", d)
-        else
-            UIManager:setDirty(nil, self.enabled and "fast" or "ui", d)
+        local saved = self._fern_press_pixels
+        self._fern_press_pixels = nil
+        if saved then
+            Device.screen.bb:blitFrom(saved.bb, saved.x, saved.y, 0, 0, saved.w, saved.h)
+            saved.bb:free()
         end
+        -- The vsync path can run a callback before unhighlighting. Repaint the
+        -- current window there instead of restoring pixels from before the callback.
+        UIManager:setDirty((is_translucent or not saved) and (self.show_parent or "all") or nil, "ui", d)
     end
 end
 

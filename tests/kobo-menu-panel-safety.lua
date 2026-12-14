@@ -324,6 +324,20 @@ do
         local last = UI.dirty[#UI.dirty]
         check(last and last.region and last.region.h == row.height, "the update refreshes only the Speed row")
         check(not panel._button_press, "no press is left down")
+
+        container:paintTo(bb, 0, 0)
+        row = rowNamed(panel, "Speed")
+        local sleep = rowNamed(panel, "Sleep timer")
+        check(sleep ~= nil, "the Audio tab has a Sleep timer row")
+        if sleep then
+            UI.dirty = {}
+            container:handleEvent(Event:new("Gesture", ges("touch", x, sleep.dimen.y + 2)))
+            container:handleEvent(Event:new("Gesture", ges("tap", x, row.dimen.y + row.height - 2)))
+            UI:runTicks()
+            local restored = UI.dirty[2]
+            check(restored and restored.region and restored.region.y == sleep.dimen.y,
+                "a release on the stepper restores the adjacent row that was tinted")
+        end
     end
     panel:closeMenu()
 end

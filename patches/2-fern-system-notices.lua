@@ -23,7 +23,7 @@ if Device:canToggleMassStorage() then
         if with_confirmation == nil and self:isEnabled() and self:requireConfirmation()
                 and sign and sign.canShow and sign.canShow() then
             sign.show{
-                kind = "usb", text = _("USB connected"), persistent = true,
+                kind = "usb", glyph = "usb-data", text = _("USB sharing ready"), persistent = true,
                 on_tap = function()
                     start(self, true)
                     if self.usbms_widget then
