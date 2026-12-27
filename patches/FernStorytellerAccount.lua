@@ -386,15 +386,16 @@ local function guarded(name, fn)
 end
 
 -- ── The open pages ──────────────────────────────────────────────────────
-local pages = setmetatable({}, { __mode = "k" }) -- panel -> its page
+-- The panel owns its page. A strong page here would hold the panel and its book.
+local pages = setmetatable({}, { __mode = "k" })
 -- The page of this plugin instance, on screen or under another of the panel's.
 function M.pageOf(plugin)
-    for panel, page in pairs(pages) do
-        if not panel.closed and page.plugin == plugin then return page end
+    for page in pairs(pages) do
+        if not page.panel.closed and page.plugin == plugin then return page end
     end
 end
 function M.redraw()
-    for panel, page in pairs(pages) do if not panel.closed then page.redraw() end end
+    for page in pairs(pages) do if not page.panel.closed then page.redraw() end end
 end
 -- Another account, server or linked edition: what the rows answered was about the earlier one.
 function M.forget(plugin)
@@ -1313,7 +1314,7 @@ end
 M.pageItems = pageItems
 
 local function openPage(panel)
-    local ui, page = panel.ui, pages[panel]
+    local ui, page = panel.ui, panel._fern_storyteller_page
     if not page then
         local Class = M.pluginClass()
         if not Class then return false end
@@ -1365,7 +1366,8 @@ local function openPage(panel)
             end
             return row
         end }
-        pages[panel] = page
+        panel._fern_storyteller_page = page
+        pages[page] = true
     end
     panel:onMenuSelect({ text = _(M.TITLE), menu_item_id = "fern_storyteller", sub_item_table = page.list })
     return true

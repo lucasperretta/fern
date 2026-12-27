@@ -311,7 +311,8 @@ function M.notice(plugin, kind, text)
         lines, icon = { { text = _("Sign in to share your reading position."), bold = true } }, Account.icon("account")
         button = Account.main("signin", _("Sign in"), function() Account.signIn(plugin) end)
     end
-    window = Account.window{ title = _("Reading position"), icon = icon, lines = lines, actions = { Account.closing(), button } }
+    window = Account.window{ title = _("Reading position"), icon = icon, lines = lines,
+        actions = { Account.closing(), button }, onClose = function() window = nil end }
     return true
 end
 
@@ -734,12 +735,12 @@ local function attach(p, item, menu)
     p.menu_items[item] = true
 end
 
--- Sync now of each open book's plugin, for Retry in a window: on its page's row when that is there.
-M.sync_items = setmetatable({}, { __mode = "k" })
+-- Retry uses the open page first. Keep the fallback on its plugin because
+-- the row's callbacks hold that plugin and, through it, the reader.
 function M.syncNow(plugin)
     local Account = account()
     local page = Account and Account.pageOf and Account.pageOf(plugin)
-    local item = page and page.items.sync or M.sync_items[plugin]
+    local item = page and page.items.sync or plugin and plugin._fern_sync_item
     if item then return item.callback(page and page.panel) end
 end
 
@@ -764,7 +765,7 @@ function M.answering(item, plugin, name, link)
             end
             return text_of and text_of() or item.text
         end
-        M.sync_items[plugin] = item
+        plugin._fern_sync_item = item
         item._fern_sync_attach = function(menu)
             if type(menu) ~= "table" or disabled() then return end
             local book_sync = plugin.book_sync

@@ -27,6 +27,59 @@ end
 local function out() return { server_url = SERVER, auto_sync_choice = false, auto_sync_migrated = true, pages_before_update = 5 } end
 local function asked(name) return api.asked[name] or 0 end
 
+-- A menu build alone adds Sync now. A visit to Account and a dismissed
+-- Retry window must not keep the panel or book alive either.
+do
+    local sync = package.loaded.fern_reading_sync
+    local function retry(row, panel)
+        local called, callback = false, row.callback
+        row.callback = function(owner) called = owner == panel end
+        sync.notice(A.plugin, "failed", "Check again")
+        local win = A.top()
+        A.press("Retry")
+        row.callback = callback
+        check(called, "Retry runs this book's Sync now with its current panel, if any")
+        -- Forget the test recorders' copies of the dismissed window.
+        T.upvalue(A.says, "boxed")[win] = nil
+        assert(table.remove(T.upvalue(W.messages, "shown")) == win)
+        for _, paint in ipairs(k.ui.refreshes) do if paint.widget == win then paint.widget = nil end end
+    end
+    local function visit(which)
+        local closed = setmetatable({}, { __mode = "k" })
+        local row = account.pageItems(A.plugin, false).sync
+        if which == "Account" then
+            local panel = A.panel()
+            closed[panel] = "panel"
+            A.close()
+        elseif which == "Retry" then
+            retry(row)
+        end
+        closed[A.ui], closed[A.ui.document], closed[A.plugin] = "reader", "document", "plugin"
+        A.loader:finalize()
+        A.ui.document = nil
+        A.plugin:onCloseWidget()
+        A.host = nil
+        A.open()
+        return closed
+    end
+    for _, which in ipairs{ "menu", "Account", "Retry" } do
+        local closed = visit(which)
+        collectgarbage("collect")
+        collectgarbage("collect")
+        check(not next(closed), which .. " released the closed book")
+    end
+    local fallback = setmetatable({ account.pageItems(A.plugin, false).sync }, { __mode = "v" })
+    collectgarbage("collect")
+    assert(fallback[1], "the open book still has its row")
+    retry(fallback[1])
+    for _ = 1, 2 do
+        local panel = A.panel()
+        account.pageItems(A.plugin, false) -- a later menu build must not displace the visible row
+        retry(account.pageOf(A.plugin).items.sync, panel)
+        A.close()
+    end
+end
+
 -- ── The page ────────────────────────────────────────────────────────────
 local panel = A.panel()
 eq(A.rows(), "Server URL | " .. SERVER .. " | Sign out | Signed in | Sync on open and close | Automatically sync | "
