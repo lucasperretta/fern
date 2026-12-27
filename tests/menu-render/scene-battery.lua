@@ -526,8 +526,9 @@ G_reader_settings:delSetting("kobo_battery_style")
 G_reader_settings:delSetting("kobo_battery_contrast")
 assert(Battery.settings() == "inside", "defaults")
 -- Every failure, counted by kind (the message after the case, numbers as N),
--- since only the first 80 are printed one by one.
-do
+-- since only the first 80 are printed one by one. Nothing is printed when all
+-- is well: any line that starts with KOBO_BAD fails the render test.
+if #bad > 0 then
     local kinds, order = {}, {}
     for _, message in ipairs(bad) do
         local kind = (message:match(":%s*(.*)$") or message):gsub(",.*$", ""):gsub("%d+", "N")

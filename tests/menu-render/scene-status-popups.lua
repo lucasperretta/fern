@@ -1,10 +1,10 @@
 -- Render scene: the status popups (KoboStatusPopups.lua on KoboPopup.lua)
--- over a reading page: Wi-Fi joined without a network address, Bluetooth
--- with an error row, Screen settings (frontlight) and Storyteller Sync
--- (kobo-bottom-panel.lua), each in Light, grayscale and hardware-style night
--- (painted inverted, saved with the inverse flag cleared, as the panel and
--- speed dial scenes do). Fixtures only: the network, headphones and their
--- address are made up, and nothing touches a radio.
+-- over a reading page: Wi-Fi joined without a network address, in Light,
+-- grayscale and hardware-style night (painted inverted, saved with the
+-- inverse flag cleared, as the panel and Playback speed scenes do). Fixtures
+-- only: the network is made up, and nothing touches a radio. The Bluetooth
+-- popup is in phase9/j.lua, Frontlight in phase9/li.lua, both in
+-- phase9/wiring.lua, and the window of Sync in phase9/dl.lua.
 -- Run with KOBO_RENDER_SCRIPT=scene-status-popups.lua and a private
 -- KOBO_RENDER_OUT; it needs only patches/.
 io.stdout:setvbuf("line")
@@ -53,8 +53,7 @@ local TextBoxWidget = require("ui/widget/textboxwidget")
 step("uimanager")
 
 -- Nothing is shown or scheduled for real: the scene paints each popup itself.
-local shown_widget
-UIManager.show = function(_, widget) shown_widget = widget end
+UIManager.show = function() end
 UIManager.close = function() end
 UIManager.setDirty = function() end
 UIManager.scheduleIn = function() end
@@ -73,18 +72,6 @@ package.loaded["ui/widget/networksetting"] = {}
 dofile("/patches/KoboThemeLoad.lua")
 local Popups = dofile("/patches/KoboStatusPopups.lua")
 step("status popups module")
-
--- Bluetooth fixture: powered, one paired pair of headphones, not connected.
-local bt = { _restore_request = nil }
-function bt:getStackType() return "bluez" end
-function bt:isPowered() return true end
-function bt:clearAudioDeviceCache() end
-function bt:listAudioDevices()
-    return { { address = "AA:00:00:00:00:01", name = "Headphones", paired = true, connected = false } }
-end
-function bt:readAlongPulseRoutes() return {} end
-local plugin = { bt_manager = bt, path = "/nonexistent" }
-function plugin:getSetting(_, default) return default end
 
 local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local function b64(data)
@@ -128,48 +115,8 @@ local function underlay()
     text:free()
 end
 
--- The Sync popup is local to the bottom panel; Panel.attach holds it.
-local showSync
-do
-    local got, Panel = pcall(dofile, "/patches/kobo-bottom-panel.lua")
-    if got and type(Panel) == "table" and Panel.attach then
-        for i = 1, 60 do
-            local name, value = debug.getupvalue(Panel.attach, i)
-            if not name then break end
-            if name == "showSync" then showSync = value end
-        end
-    end
-    step(showSync and "sync popup found" or "sync popup not found: skipped")
-end
-local function controller(status, message)
-    local c = {}
-    function c:catalogStatus() return status, message end
-    function c:refresh() end
-    return c
-end
-
 local POPUPS = {
     { "wifi-joined", function() return Popups.openWifi({}) end },
-    { "bluetooth-error", function()
-        local popup = Popups.openBluetooth({ audiobook = plugin, bluetoothUI = {} })
-        -- The scan timeout's own wording (KoboStatusPopups.lua watchBluetooth).
-        popup.bt_error = "Couldn’t scan for devices. Try again."
-        popup:rebuild()
-        return popup
-    end },
-    { "screen", function() return Popups.openScreen({}) end },
-    { "sync-failed", function()
-        if not showSync then return end
-        shown_widget = nil
-        showSync(controller("error", "The server didn’t answer."))
-        return shown_widget
-    end },
-    { "sync-signed-out", function()
-        if not showSync then return end
-        shown_widget = nil
-        showSync(controller("signed_out"))
-        return shown_widget
-    end, light_only = true },
 }
 local MODES = {
     { "", {} },
@@ -181,24 +128,22 @@ for _, m in ipairs(MODES) do
     screen.night_mode = m[2].night or false
     G_reader_settings:saveSetting("night_mode", screen.night_mode)
     for _, entry in ipairs(POPUPS) do
-        if not (entry.light_only and m[1] ~= "") then
-            local name = "status-" .. entry[1] .. m[1]
-            local done, why = pcall(function()
-                local popup = entry[2]()
-                if not popup then return end
-                if screen.night_mode then screen.bb:setInverse(1) end
-                underlay()
-                popup:paintTo(screen.bb, 0, 0)
-                screen.bb:setInverse(0)
-                emit(name)
-                step("rendered " .. name)
-                popup.visible = true
-                pcall(popup.close, popup)
-                if popup.onCloseWidget then pcall(popup.onCloseWidget, popup) end
-            end)
+        local name = "status-" .. entry[1] .. m[1]
+        local done, why = pcall(function()
+            local popup = entry[2]()
+            if not popup then return end
+            if screen.night_mode then screen.bb:setInverse(1) end
+            underlay()
+            popup:paintTo(screen.bb, 0, 0)
             screen.bb:setInverse(0)
-            if not done then print("KOBO_STEP failed " .. name .. ": " .. tostring(why)) end
-        end
+            emit(name)
+            step("rendered " .. name)
+            popup.visible = true
+            pcall(popup.close, popup)
+            if popup.onCloseWidget then pcall(popup.onCloseWidget, popup) end
+        end)
+        screen.bb:setInverse(0)
+        if not done then print("KOBO_STEP failed " .. name .. ": " .. tostring(why)) end
     end
 end
 screen.night_mode = false

@@ -1,0 +1,1340 @@
+diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
+--- a/StorytellerBookSync.lua
++++ b/StorytellerBookSync.lua
+@@ -27,6 +27,13 @@
+     UIManager:show(InfoMessage:new{ text = message, timeout = 3 })
+ end
+ 
++-- Fern: why a check read no bookmark. The panel's row and the windows say the same.
++local function checkProblem(code, unlinked)
++    if code == 401 or code == 403 then return _("Storyteller denied access. The Kobo position was kept.") end
++    if unlinked then return _("This book is not linked to a Storyteller book. Use 'Link this book' from the menu.") end
++    return _("Could not check Storyteller. Check Wi-Fi and the book link.")
++end
++
+ local function describe(locator)
+     local percent = locator.locations and locator.locations.totalProgression
+     return type(percent) == "number" and string.format("%.1f%%", percent * 100) or _("Unknown")
+@@ -122,6 +129,48 @@
+     return true
+ end
+ 
++local function accountOf(settings)
++    return require("ffi/sha2").sha256(tostring(settings.server_url) .. "\0" .. tostring(settings.auth_token))
++end
++
++BookSync.accountOf = accountOf
++
++-- Home records both fingerprints only from the existing server identity
++-- check. One shared lookup also covers unopened books and a restarted Fern.
++local function sameAccount(a, b)
++    if not a or not b then return false end
++    if a == b then return true end
++    local known = G_reader_settings:readSetting("storyteller_verified_accounts")
++    return known and known[a] ~= nil and known[a] == known[b] or false
++end
++BookSync.sameAccount = sameAccount
++
++-- Two readers may use one file. Keep the usual single entry until the
++-- second reader needs one, then retain the earlier entry by owner.
++local function owned(doc, field, account)
++    local current = doc:readSetting(field)
++    if type(current) == "table" and sameAccount(current.account, account) then return current end
++    for owner, record in pairs(doc:readSetting(field .. "_others") or {}) do
++        if sameAccount(owner, account) then return record, owner end
++    end
++end
++
++local function storeOwned(doc, field, account, value, park)
++    local current = doc:readSetting(field)
++    local _, other = owned(doc, field, account)
++    local foreign = type(current) == "table" and current.account and not sameAccount(current.account, account)
++    -- A different account may have no choice at all. Its active slot
++    -- must be empty, with the first account's choice still recoverable.
++    if foreign and not value and not park and not other then return end
++    if other or foreign then
++        local others = doc:readSetting(field .. "_others") or {}
++        if other then others[other] = nil end
++        if foreign and (value or park) then others[current.account] = current end
++        doc:saveSetting(field .. "_others", next(others) and others or nil)
++    end
++    if (not foreign or value or park) and current ~= value then doc:saveSetting(field, value) end
++end
++
+ -- Fern: Keep Kobo stands until the Kobo position is on Storyteller. While
+ -- self.kept is set, the next save (page turns, wake, closing) writes the page
+ -- even if it is the one the choice was made on, and only over the bookmark the
+@@ -134,8 +183,8 @@
+ function BookSync:setKept(kept)
+     self.kept = kept or false
+     local doc_settings = self.plugin.ui.doc_settings
+-    if doc_settings and (kept or doc_settings:readSetting(KEPT) ~= nil) then
+-        doc_settings:saveSetting(KEPT, kept or nil)
++    if doc_settings then
++        storeOwned(doc_settings, KEPT, accountOf(self.plugin.settings), kept or nil, true)
+     end
+ end
+ 
+@@ -145,6 +194,8 @@
+     -- decoder's null sentinel, which may sit in any other field.
+     local locations = remote.locator.locations
+     self:setKept({
++        account = accountOf(self.plugin.settings),
++        uuid = session.uuid,
+         position = session.position,
+         remote = {
+             timestamp = tonumber(remote.timestamp),
+@@ -159,14 +210,18 @@
+     })
+ end
+ 
+--- Once per visit. Opened at another place (progress reset, or moved by another
++-- A pending account check can make a choice available during the visit.
++-- Opened at another place (progress reset, or moved by another
+ -- sync), the choice was not made about this position: it no longer counts. Nor
+ -- does a damaged entry.
+ function BookSync:recallKept()
+-    if self.kept ~= nil or self.closed then return end
++    if self.kept or self.closed then return end
+     local doc_settings = self.plugin.ui.doc_settings
+-    local kept = doc_settings and doc_settings:readSetting(KEPT)
+-    self:setKept(type(kept) == "table"
++    local kept = doc_settings and owned(doc_settings, KEPT, accountOf(self.plugin.settings))
++    local saved = doc_settings and doc_settings:readSetting(KEPT)
++    if not kept and type(saved) == "table" and saved.account then return end
++    self:setKept(kept
++        and kept.uuid and kept.uuid == doc_settings:readSetting("storyteller_book_uuid")
+         and Locator.locatorsEqual(self:localPosition(), kept.position) and kept)
+ end
+ 
+@@ -198,9 +253,187 @@
+     end
+     local local_position = self:localPosition()
+     if not local_position then return end
+-    local uuid
+-    BookLink.resolveBookUuid(plugin, function(resolved) uuid = resolved end)
++    local uuid, problem, code
++    BookLink.resolveBookUuid(plugin, function(...) uuid, problem, code = ... end)
+     if uuid then return uuid, local_position end
++    return nil, nil, code, not problem
++end
++
++-- Fern: only a connection started here can have an Off timer. Its owner
++-- outlives one book, but never an Off or a fresh connection attempt.
++local book_wifi, retry_at
++
++local function releaseWifi(power_off)
++    local lease = book_wifi
++    if not lease then return end
++    book_wifi = nil
++    local quiet = lease.quiet
++    quiet.releaseBookWifi = nil
++    if lease.timer then UIManager:unschedule(lease.timer) end
++    if lease.unwatch then lease.unwatch() end
++    -- Audiobookshelf can keep downloading behind another book.
++    local shelf = package.loaded.fern_abs
++    if shelf and shelf.saving and next(shelf.saving) then return end
++    if power_off and quiet.generation == lease.generation and not quiet.claimed
++            and not (quiet.exiting or quiet.suspended or quiet.disabling or quiet.cleanup
++                or quiet.fern_scan or quiet.restarting or quiet.recovery or Device.screen_saver_mode)
++            and (lease.connecting or not (NetworkMgr.pending_connection or quiet.connection)) then
++        NetworkMgr:disableWifi()
++    end
++end
++
++local function expire()
++    if not book_wifi then return end
++    local lease = book_wifi
++    lease.timer = nil
++    -- A long list of waiting places may outlast the first deadline.
++    -- Its completion or cancellation restarts the two minutes.
++    if lease.saving then return end
++    local reader = package.loaded["apps/reader/readerui"]
++    local ui = type(reader) == "table" and reader.instance or lease.ui
++    local audio = ui and ui.audiobook
++    local player = audio and audio.media_sync
++    if player and player.isPlaying and player:isPlaying() then
++        -- Listen just until the next pause or stop. Let the native handler
++        -- finish (including the headphones) before doing anything with Wi-Fi.
++        local pause, original = audio.notifyAudioPaused, rawget(audio, "notifyAudioPaused")
++        if not pause then return releaseWifi() end
++        local function paused(...)
++            pause(...)
++            if book_wifi ~= lease or not lease.unwatch then return end
++            lease.unwatch()
++            lease.timer = expire
++            UIManager:nextTick(expire)
++        end
++        lease.unwatch = function()
++            if audio.notifyAudioPaused == paused then audio.notifyAudioPaused = original end
++            lease.unwatch = nil
++        end
++        audio.notifyAudioPaused = paused
++        return
++    end
++    releaseWifi(true)
++end
++
++local function usedWifi()
++    if not book_wifi or book_wifi.connecting then return end
++    if book_wifi.quiet.generation ~= book_wifi.generation or book_wifi.quiet.claimed then return releaseWifi() end
++    if book_wifi.unwatch then book_wifi.unwatch() end
++    if book_wifi.timer then UIManager:unschedule(book_wifi.timer) end
++    book_wifi.timer = expire
++    UIManager:scheduleIn(120, expire)
++end
++
++-- Stop listening to the quiet worker without interrupting anyone who joined.
++local function detach(book)
++    local lease = book.connecting_book
++    book.connecting_book = nil
++    if lease and lease.cancel then lease.cancel() end
++    return lease and lease == book_wifi and lease.quiet.generation == lease.generation
++        and not lease.quiet.claimed
++end
++
++-- Sync now takes over. Only a connection still starting belongs to Cancel.
++function BookSync:takeWifi()
++    local starting = detach(self)
++    if NetworkMgr:isConnected() then retry_at = nil end
++    self.waiting_for_wifi = nil
++    releaseWifi()
++    return starting
++end
++
++function BookSync:stopOpening()
++    if self.stop_places then self.stop_places() end
++    if self.connecting_book then
++        local ours = self.connecting_book == book_wifi
++        detach(self)
++        if ours then releaseWifi(true) end
++    end
++    if self.open_check then
++        self:cancelComparison()
++        self.auto_checked_at = nil
++    end
++    if book_wifi and book_wifi.ui == self.plugin.ui and self.closed then
++        book_wifi.ui = nil
++        if book_wifi.unwatch then
++            book_wifi.unwatch()
++            book_wifi.timer = expire
++            UIManager:nextTick(expire)
++        end
++    end
++end
++
++function BookSync:checkOpening(reconnect)
++    local quiet, plugin = NetworkMgr.quietWifi, self.plugin
++    local ui = plugin.ui
++    if not (quiet and quiet.connectFor and self.active and plugin.settings.auto_sync
++            and plugin:isLoggedIn() and ui.document and ui.doc_settings) then return self:compare(false) end
++    if quiet.exiting or quiet.suspended or Device.screen_saver_mode then return end
++    -- A stored edition may belong to an earlier sign-in. It cannot start
++    -- Wi-Fi or reserve an edition in this account's waiting saves.
++    local uuid = BookLink.cached(plugin)
++    if not uuid then
++        if ui.doc_settings:readSetting("storyteller_book_uuid") and NetworkMgr:isConnected() then
++            return self:compareAsync(nil, true)
++        end
++        return self:compare(false)
++    end
++    local function check()
++        retry_at, self.waiting_for_wifi = nil, nil
++        self.auto_checked_at = socket.gettime()
++        if book_wifi then book_wifi.ui = ui end
++        usedWifi()
++        self:compareAsync(nil, true)
++        local save = package.loaded.storyteller_home_save_positions
++        if save and plugin.settings.sync_on_book_boundaries ~= false and not self.stop_places then
++            self.stop_places = save(uuid, ui.document.file, function()
++                self.stop_places = nil
++                if book_wifi then book_wifi.saving = nil; usedWifi() end
++            end)
++            if self.stop_places and book_wifi then book_wifi.saving = true end
++        end
++    end
++    if NetworkMgr:isConnected() and not NetworkMgr.pending_connection then return check() end
++    self.waiting_for_wifi = true
++    -- If another caller is already connecting, NetworkConnected will run
++    -- this check. Never risk powering off the reader's disconnected radio.
++    if reconnect or quiet.connection or NetworkMgr.pending_connection or NetworkMgr:isWifiOn()
++            or quiet.cleanup or quiet.disabling or quiet.fern_scan or quiet.restarting
++            or quiet:radioFault() or retry_at and socket.gettime() < retry_at
++            or require("StorytellerSuspendSync").lowBattery() then return end
++    local lease = { quiet = quiet, generation = quiet.generation, connecting = true }
++    releaseWifi()
++    book_wifi, self.connecting_book = lease, lease
++    quiet.releaseBookWifi = releaseWifi
++    local started, cancel = pcall(quiet.connectFor, quiet, 45, function(ok, reason)
++        if self.connecting_book ~= lease then return end
++        self.connecting_book = nil
++        if quiet.generation ~= lease.generation or quiet.suspended or quiet.exiting
++                or Device.screen_saver_mode then
++            if book_wifi == lease then releaseWifi() end
++            return
++        end
++        if not ok then
++            if reason == "failed" or reason == "timeout" then retry_at = socket.gettime() + 600 end
++            -- A failed attempt does its own cleanup. A timeout needs Off.
++            if book_wifi == lease then releaseWifi(reason == "timeout") end
++            return
++        end
++        lease.connecting = nil
++        if not self.closed and plugin.settings.auto_sync and plugin:isLoggedIn()
++                and ui.document and BookLink.cached(plugin) == uuid then
++            check()
++        elseif book_wifi == lease then
++            usedWifi()
++        end
++    end)
++    if started then
++        lease.cancel = cancel
++    else
++        self.connecting_book = nil
++        if book_wifi == lease then releaseWifi(quiet.connection ~= nil) end
++        logger.warn("Storyteller: Wi-Fi unavailable on open")
++    end
+ end
+ 
+ function BookSync:compare(show_errors)
+@@ -213,11 +446,13 @@
+         if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
+         return
+     end
+-    local uuid, local_position = self:context()
++    if show_errors then self:recallPlace(true) end
++    local uuid, local_position, code, unlinked = self:context()
+     self.waiting_for_wifi = self.active and self.plugin:isLoggedIn() and not NetworkMgr:isConnected()
+-    local remote = uuid and self:readRemote(uuid)
++    local remote
++    if uuid then remote, code = self:readRemote(uuid) end
+     if not remote then
+-        if show_errors then showNotice(_("Could not check Storyteller. Check Wi-Fi and the book link.")) end
++        if show_errors then showNotice(checkProblem(code, unlinked)) end
+         return
+     end
+ 
+@@ -228,15 +463,16 @@
+ -- The panel's manual check keeps the reader responsive. Only the main
+ -- process looks at the reader and saves an automatically matched book link.
+ -- A reconnect passes false to compare without a notice or chooser.
+-function BookSync:compareAsync(can_prompt)
++function BookSync:compareAsync(can_prompt, opening)
+     if self.closed or self.dialog or self.keep_kobo_job then return end
+-    local show_errors = can_prompt ~= false
++    local show_errors = not opening and can_prompt ~= false
+     if self.compare_job then
+         -- An explicit check takes priority over the silent reconnect.
+         if not (show_errors and self.compare_job_silent) then return end
+         self:cancelComparison()
+     end
+-    if self:settleAuto(function() self:compareAsync(can_prompt) end, show_errors) then return end
++    if self:settleAuto(function() self:compareAsync(can_prompt, opening) end, show_errors) then return end
++    if show_errors then self:recallPlace(true) end
+     local plugin = self.plugin
+     local ui, settings = plugin.ui, plugin.settings
+     local document, doc_settings = ui.document, ui.doc_settings
+@@ -254,11 +490,21 @@
+     end
+ 
+     if self.waiting_for_wifi == "manual" then self.waiting_for_wifi = nil end
++    -- Fern: the reader's own check does for the automatic one after a connection, too.
++    if show_errors then self.auto_checked_at = socket.gettime() end
+
++    local cached = BookLink.cached and BookLink.cached(plugin)
+     local linked_uuid = doc_settings:readSetting("storyteller_book_uuid")
++    if not BookLink.cached then cached = linked_uuid end
+     local props = not linked_uuid and document:getProps() or nil
++    local target = plugin.fern_sync_target
+     self.compare_job = BookmarkJob.start(function()
+-        local uuid, link = linked_uuid, {}
++        local uuid, problem, code = cached, nil, nil
++        local link = {}
++        local snapshot = { storyteller_book_uuid = linked_uuid,
++            storyteller_book_unlinked = doc_settings:readSetting("storyteller_book_unlinked"),
++            storyteller_book_owner = doc_settings:readSetting("storyteller_book_owner"),
++            storyteller_book_check = doc_settings:readSetting("storyteller_book_check") }
+         if not uuid then
+             -- Use the native match rules with a snapshot of book metadata.
+             BookLink.resolveBookUuid({
+@@ -266,31 +512,39 @@
+                 ui = {
+                     document = { file = document.file, getProps = function() return props end },
+                     doc_settings = {
+-                        readSetting = function(_, key) return link[key] end,
++                        readSetting = function(_, key) return link[key] or snapshot[key] end,
+                         saveSetting = function(_, key, value) link[key] = value end,
+                     },
+                 },
+-            }, function(resolved) uuid = resolved end)
++            }, function(...) uuid, problem, code = ... end)
+         end
+-        return { uuid = uuid, title = link.storyteller_book_title, remote = uuid and self:readRemote(uuid) }
++        local remote
++        if uuid then remote, code = self:readRemote(uuid) end
++        return { uuid = uuid, link = link, remote = remote, code = tonumber(code), unlinked = not uuid and not problem or nil }
+     end, function(result)
+-        self.compare_job = nil
++        self.compare_job, self.open_check = nil, nil
+         self.compare_job_silent = nil
++        if opening then usedWifi() end
+         if self.closed or ui.document ~= document or ui.doc_settings ~= doc_settings
+                 or settings.server_url ~= server or settings.auth_token ~= token
+-                or doc_settings:readSetting("storyteller_book_uuid") ~= linked_uuid
+-                or not Locator.locatorsEqual(self:localPosition(), position) then return end
+-        if result and result.uuid and not linked_uuid then
+-            doc_settings:saveSetting("storyteller_book_uuid", result.uuid)
+-            if result.title then doc_settings:saveSetting("storyteller_book_title", result.title) end
++                or plugin.fern_sync_target ~= target or doc_settings:readSetting("storyteller_book_uuid") ~= linked_uuid then return end
++        if opening then
++            if Device.screen_saver_mode or not settings.auto_sync then return end
++            position = self:localPosition()
++            if not position then return end
++        elseif not Locator.locatorsEqual(self:localPosition(), position) then return end
++        if result and not cached then
++            if result.uuid and not linked_uuid then doc_settings:saveSetting("storyteller_book_uuid", result.uuid) end
++            for key, value in pairs(result.link or {}) do doc_settings:saveSetting(key, value) end
+         end
+         if not (result and result.remote) then
+-            if show_errors then showNotice(failure) end
++            if show_errors then showNotice(checkProblem(result and result.code, result and result.unlinked)) end
+             return
+         end
+         self.waiting_for_wifi = nil
+         self:presentComparison(result.uuid, position, result.remote, show_errors, can_prompt)
+     end, 22)
++    self.open_check = self.compare_job and opening
+     self.compare_job_silent = self.compare_job and not show_errors
+     if not self.compare_job and show_errors then showNotice(failure) end
+ end
+@@ -338,8 +592,9 @@
+ 
+     -- Fern: Keep Kobo was already chosen over this bookmark. Only a check the
+     -- reader asks for (Sync now) offers the choice again.
++    self:recallKept()
+     local kept = self.kept
+-    if kept and not show_errors then
++    if kept and kept.uuid == uuid and sameAccount(kept.account, accountOf(settings)) and not show_errors then
+         session.remote, session.pending = kept.remote, kept.pending
+         if self:acceptedOrOwn(session, remote) then
+             self.session = session
+@@ -348,9 +603,19 @@
+         session.remote, session.pending = nil, nil
+     end
+ 
+-    -- A reconnect or a closed panel cannot present a position choice.
++    -- A silent reconnect cannot present a position choice.
+     -- Keep the accepted session so automatic saves can still recheck it.
+-    if can_prompt == false or (can_prompt and not can_prompt()) then return end
++    -- Nor can one open over the listening lock screen: a tap in a pocket could
++    -- choose, and the unlock would close it. With no accepted session to go on
++    -- from, the question then waits for the next Wi-Fi connection.
++    local LockScreen = package.loaded["audiobook_lockscreen"]
++    local locked = LockScreen and LockScreen.isLocked()
++    if can_prompt == false or locked or (can_prompt and not can_prompt()) then
++        if locked and can_prompt ~= false and not self:comparedSession() then
++            self.waiting_for_wifi = true
++        end
++        return
++    end
+ 
+     self:setKept()
+     self.session = session
+@@ -442,7 +707,15 @@
+             },
+         },
+     }
++    -- Closed by something else, such as the unlock of the listening lock screen:
++    -- the choice is put off, as by a tap outside it.
++    local onCloseWidget = dialog.onCloseWidget
++    function dialog.onCloseWidget(...)
++        if self.dialog == dialog then dialog.tap_close_callback() end
++        if onCloseWidget then return onCloseWidget(...) end
++    end
+     self.dialog = dialog
++    self:forgetPlace()
+     UIManager:show(dialog)
+ end
+ 
+@@ -458,8 +731,10 @@
+     local uuid, position = session.uuid, session.position
+     -- keep_kobo_saving marks the write: once sent it is reported, not cancelled.
+     local function start(work, done, timeout, saving)
++        usedWifi()
+         self.keep_kobo_saving = saving
+         self.keep_kobo_job = BookmarkJob.start(work, function(result)
++            usedWifi()
+             self.keep_kobo_job, self.keep_kobo_saving = nil, nil
+             if currentContext() then done(result or {}) end
+         end, timeout)
+@@ -526,8 +801,10 @@
+ end
+
+ function BookSync:cancelComparison()
++    self.open_check = nil
+     if self.compare_job then
+         self.compare_job()
++        if not self.compare_job_silent then self.auto_checked_at = nil end
+         self.compare_job = nil
+         self.compare_job_silent = nil
+     end
+@@ -542,17 +819,18 @@
+     end
+ end
+ 
+--- The reader's Cancel, another account or another book link takes the choice
+--- back, whether or not a save is running. Closing only stops the save: the
+--- choice stands. Logout and Login on Home don't come here. The stored choice
+--- then counts only over the very bookmark the reader passed over (or this
+--- Kobo's own write), so another account's bookmark asks.
+-function BookSync:cancelKeepKobo()
++-- A change of credentials stops the job, but the old account may return.
++-- Only Cancel or leaving the edition takes back its saved choice.
++function BookSync:cancelKeepKobo(changing_account)
+     local running = self:stopKeepKobo()
+     if self.session and (running or self.kept) then
+         self.session.remote, self.session.pending = nil, nil
+     end
+-    self:setKept()
++    if changing_account then
++        self.kept, self.place, self.session = nil, nil, nil
++    else
++        self:setKept()
++    end
+ end
+ 
+ -- Sleep (lock): a silent version of the close-time write. Nothing here shows UI.
+@@ -564,6 +842,8 @@
+ -- The page of a Keep Kobo choice not saved yet is also for awake alone: a lock
+ -- there goes on at once.
+ function BookSync:suspendCandidate(awake)
++    -- A sleeping reader can update a waiting place without starting a radio.
++    if not awake then self:recallPlace(true) end
+     local plugin, session = self.plugin, self.session
+     local settings = plugin.settings
+     if not self.active or self.closed or self.dialog or self.keep_kobo_job or not session
+@@ -660,14 +940,15 @@
+ end
+ 
+ function BookSync:dismiss()
+-    if self.dialog then UIManager:close(self.dialog) end
++    local dialog = self.dialog
+     self.dialog = nil
++    if dialog then UIManager:close(dialog) end
+     self:cancelComparison()
+     self:stopKeepKobo()
+     self:cancelAuto()
+ end
+
+-function BookSync:open()
++function BookSync:open(reconnect)
+     -- KOReader's own reload of this book (ReaderUI:reloadDocument, e.g. after a
+     -- background re-layout) is no new visit: check quietly, never ask again.
+     local reloading = self.plugin.ui and self.plugin.ui.reloading
+@@ -676,12 +957,14 @@
+     -- check leaves no comparison to save against).
+     self.opening, self.unconfirmed = true, true
+     UIManager:nextTick(function()
++        if self.closed then self.opening = nil; return end
+         local ok, err = pcall(function()
+             self:recallKept()
++            self:recallPlace()
+             if reloading or self.waiting_for_wifi == "manual" then
+                 self:compareAsync(false)
+             else
+-                self:compare(false)
++                self:checkOpening(reconnect)
+             end
+         end)
+         self.opening = nil
+@@ -713,7 +996,7 @@
+ function BookSync:autoIdle()
+     local plugin = self.plugin
+     return self.active and plugin.settings.auto_sync and plugin:isLoggedIn() and not self.closed
+-        and not self.opening and not self.dialog and not self.compare_job and not self.keep_kobo_job
++        and not self.opening and not self.connecting_book and not self.dialog and not self.compare_job and not self.keep_kobo_job
+         and not self.auto_job and not self.settling
+         and not (plugin.suspend_sync and plugin.suspend_sync:active())
+ end
+@@ -846,6 +1129,7 @@
+ end
+ 
+ function BookSync:runAuto(session, position)
++    usedWifi()
+     local uuid = session.uuid
+     local write = position and self:suspendWork(session, position)
+     local job
+@@ -858,6 +1142,7 @@
+         return { latest = latest, code = code }
+     end, function(result)
+         if self.auto_job ~= job then return end
++        usedWifi()
+         self.auto_job, self.auto_job_writes = nil, nil
+         local settling = self.settling
+         if settling then
+@@ -891,30 +1176,341 @@
+     self:presentComparison(session.uuid, local_position, latest, false, function()
+         return not Device.screen_saver_mode
+     end)
++end
++
++-- Fern: Sync on Home saves the reading position of a book that closed without a
++-- network or an answer. For that, a closing book leaves in its own settings the
++-- place it closed at and the server bookmark that place followed. With a time,
++-- the place waits to be saved, and a reader setting names the book. Read again
++-- without a network, the book goes on from what the last close left. A
++-- choice put off or a bookmark moved elsewhere leaves nothing: the position
++-- sheet settles that when the book opens. It also counts only while the book's
++-- own place (last_xpointer) is the one it closed at, not after a reset.
++local PLACE = "storyteller_last_place"
++local WAITING = "storyteller_waiting"
++
++-- Only what a check compares, as in keep().
++function BookSync.plainBookmark(remote)
++    local locator = remote.locator
++    if not validLocator(locator) then return {} end
++    return {
++        timestamp = tonumber(remote.timestamp),
++        locator = {
++            href = locator.href,
++            locations = {
++                totalProgression = locator.locations.totalProgression,
++                fragments = locator.locations.fragments and { locator.locations.fragments[1] },
++            },
++        },
++    }
++end
++
++-- A place is sent with the time the book closed, not the time of Sync, so the
++-- Last read order stays true, but always after the bookmark it follows.
++local function sentAt(place, followed)
++    return math.max(place.time, (followed.timestamp or 0) + 1)
++end
++
++-- Every write of this Kobo's that the server may hold without Fern having
++-- heard: the earlier ones, and this place after each bookmark it can follow.
++local function writesOf(place)
++    local writes = { unpack(place.pending or {}) }
++    local followed, sent = { place.remote, unpack(writes) }, {}
++    for _, bookmark in ipairs(followed) do
++        local stamp = sentAt(place, bookmark)
++        if not sent[stamp] then
++            sent[stamp] = true
++            writes[#writes + 1] = { locator = place.position, timestamp = stamp }
++        end
++    end
++    while #writes > MAX_PENDING do table.remove(writes, 1) end
++    return writes
++end
++
++local function setWaiting(uuid, path)
++    local waiting = G_reader_settings:readSetting(WAITING) or {}
++    if waiting[uuid] == path then return end
++    waiting[uuid] = path
++    G_reader_settings:saveSetting(WAITING, next(waiting) and waiting or nil)
++end
++
++-- The index is shared by all accounts using this file and edition.
++local function anotherWaiting(doc, uuid, account)
++    local function waiting(record)
++        return type(record) == "table" and record.uuid == uuid and record.time
++            and record.account and not sameAccount(record.account, account)
++    end
++    if waiting(doc:readSetting(PLACE)) then return true end
++    for _, record in pairs(doc:readSetting(PLACE .. "_others") or {}) do
++        if waiting(record) then return true end
++    end
+ end
+
++local function placeIn(doc_settings, account, opened_at)
++    local place = owned(doc_settings, PLACE, account)
++    if opened_at == nil then opened_at = doc_settings:readSetting("last_xpointer") end
++    if type(place) == "table" and type(place.position) == "table" and type(place.remote) == "table"
++            and place.xpointer == (opened_at or nil) then
++        return place
++    end
++end
++
++-- Remember where this visit began. The reader can save its own settings
++-- while Home is still checking who signed in. Retry only the owner lookup.
++function BookSync:recallPlace(update)
++    local doc = self.plugin.ui.doc_settings
++    if self.closed or not doc or self.place == false then return end
++    if not self.place then
++        if self.opened_at == nil then self.opened_at = doc:readSetting("last_xpointer") or false end
++        self.place = placeIn(doc, accountOf(self.plugin.settings), self.opened_at)
++    end
++    if update and self.active and self.place and self.place.time and not self.session
++            and self.place.uuid == doc:readSetting("storyteller_book_uuid") then
++        local position = self:localPosition()
++        if position and not Locator.locatorsEqual(position, self.place.position) then
++            self:leavePlace(self.place, position)
++        end
++    end
++end
++
++-- The position sheet shows: from here on the answer is the reader's. Saved at
++-- once, or Sync would send the place if Fern ended before the book closes.
++function BookSync:forgetPlace()
++    local doc_settings = self.plugin.ui.doc_settings
++    local account = accountOf(self.plugin.settings)
++    if not owned(doc_settings, PLACE, account) then return end
++    storeOwned(doc_settings, PLACE, account, nil)
++    doc_settings:flush()
++end
++
++-- Changing an edition retracts its waiting writes, including the
++-- engine queue used when Sync on open and close is off.
++function BookSync:forgetEdition()
++    self:stopOpening()
++    local ui = self.plugin.ui
++    local uuid = ui.doc_settings:readSetting("storyteller_book_uuid")
++    if not uuid then return end
++    self.place, self.session = false, nil
++    local queue, account = require("StorytellerQueue"), accountOf(self.plugin.settings)
++    local place = owned(ui.doc_settings, PLACE, account)
++    if place and place.uuid == uuid then
++        self:forgetPlace()
++        if not anotherWaiting(ui.doc_settings, uuid, account)
++                and (G_reader_settings:readSetting(WAITING) or {})[uuid] == ui.document.file then setWaiting(uuid) end
++    end
++    local items, kept = queue:load(), {}
++    for _, item in ipairs(items) do
++        if item.book_uuid ~= uuid or not sameAccount(item.account, account) then kept[#kept + 1] = item end
++    end
++    if #kept ~= #items then queue:save(kept) end
++end
++
++-- since: the session, or what the last close left. nil: nothing to go on from.
++-- Nor is there after another sign-in or book link.
++function BookSync:leavePlace(since, position)
++    local plugin = self.plugin
++    local ui = plugin.ui
++    local account, now = accountOf(plugin.settings), math.floor(socket.gettime() * 1000)
++    local place
++    if since and (sameAccount(since.account, account) or since.token and since.token == plugin.settings.auth_token
++            and since.server_url == plugin.settings.server_url)
++            and ui.doc_settings:readSetting("storyteller_book_uuid") == since.uuid then
++        position = position or self:localPosition()
++    else
++        position = nil
++    end
++    if position then
++        local moved = not Locator.locatorsEqual(position, since.position) or self.kept and not since.time
++        place = {
++            uuid = since.uuid,
++            account = account,
++            position = position,
++            xpointer = ui.rolling and ui.rolling.xpointer,
++            remote = BookSync.plainBookmark(since.remote),
++            pending = moved and since.time and writesOf(since) or since.pending,
++            time = moved and now or since.time,
++        }
++    end
++    storeOwned(ui.doc_settings, PLACE, account, place)
++    if place and not self.closed then self.place = place end
++    if not place or not place.time then return end
++    -- Another copy of the book may wait with a place read later. A time ahead of
++    -- now, from a wrong clock, doesn't count.
++    local file = ui.document.file
++    local listed = (G_reader_settings:readSetting(WAITING) or {})[place.uuid]
++    local other = listed and listed ~= file and placeIn(require("docsettings"):open(listed), account)
++    if not (other and other.uuid == place.uuid and other.time
++            and other.time > place.time and other.time <= now) then
++        setWaiting(place.uuid, file)
++    end
++end
++
+ function BookSync:close()
++    self:recallPlace()
+     self.closed = true
++    self:stopOpening()
+     self:dismiss()
+     if self.kept then self.kept.position = self:localPosition() end
+     local session = self.session
+     self.session = nil
++    if not session then
++        -- No check of this visit read the server.
++        if self.place then self:leavePlace(self.place) end
++        return
++    end
+     local settings = self.plugin.settings
+-    if not session or not session.remote or settings.server_url ~= session.server_url
+-            or settings.auth_token ~= session.token then return end
++    if not session.remote or settings.server_url ~= session.server_url
++            or settings.auth_token ~= session.token then
++        self:leavePlace(nil)
++        return
++    end
+ 
+     local uuid, local_position = self:context()
+     if uuid ~= session.uuid
+-            or (not self.kept and Locator.locatorsEqual(local_position, session.position)) then return end
++            or (not self.kept and Locator.locatorsEqual(local_position, session.position)) then
++        self:leavePlace(session, local_position)
++        return
++    end
+ 
+     local remote = self:readRemote(uuid)
++    usedWifi()
+     if not self:acceptedOrOwn(session, remote) then
+         -- CloseDocument runs during teardown. The next open will offer both positions.
++        self:leavePlace(not remote and session or nil, local_position)
+         return
+     end
+-    if not self.kept and Locator.locatorsEqual(local_position, session.position) then return end
++    if not self.kept and Locator.locatorsEqual(local_position, session.position) then
++        self:leavePlace(session, local_position)
++        return
++    end
+     -- KOReader writes the book's settings after this: a saved choice is gone from them.
+-    if self:writeLocal(uuid, local_position, remote) then self:setKept() end
++    local ok, code = self:writeLocal(uuid, local_position, remote)
++    usedWifi()
++    local sent = { locator = local_position, timestamp = remote.checked_at }
++    if ok then
++        self:setKept()
++        session.position, session.remote, session.pending = local_position, sent, nil
++    else
++        -- The server may have stored it all the same.
++        session.pending = { unpack(session.pending or {}) }
++        table.insert(session.pending, sent)
++    end
++    self:leavePlace(code ~= 409 and session or nil, local_position)
+ end
+
++-- The three steps of Sync on Home, also used for other books at open. First, in Fern: the
++-- places that wait, as far as the reader's choices save a place at the close of
++-- a book. find(uuid): the book's file, for one that was moved. A time later than
++-- now comes from a clock that was put right since: when the place was read is not
++-- known. Just after the bookmark it followed it keeps no other place off the
++-- server; without that bookmark's time the next open settles it. The earlier time
++-- stays with it, as it may have been sent already.
++function BookSync.waitingPlaces(settings, find, open_uuid, open_path)
++    local places, now = {}, math.floor(socket.gettime() * 1000)
++    local account = accountOf(settings)
++    if settings.sync_on_book_boundaries ~= false then
++        local DocSettings = require("docsettings")
++        for uuid, path in pairs(G_reader_settings:readSetting(WAITING) or {}) do
++            if not DocSettings:hasSidecarFile(path) then path = find(uuid) or path end
++            -- A second copy can share this edition. Neither it nor the open
++            -- sidecar can be saved behind the position sheet.
++            if uuid == open_uuid or path == open_path then goto continue end
++            local doc_settings = DocSettings:hasSidecarFile(path) and DocSettings:open(path)
++            local place = doc_settings and placeIn(doc_settings, account)
++            -- A moved file can be missing from the map until Home lists
++            -- its new folder. Only Home may drop an unresolved entry.
++            if open_uuid and not (place and place.uuid == uuid and place.time) then goto continue end
++            local after = place and place.remote.timestamp and place.remote.timestamp + 1
++            if place and place.time and place.time > now and place.time ~= after then
++                place.pending, place.time = writesOf(place), after
++                storeOwned(doc_settings, PLACE, account, place)
++                doc_settings:flush(nil, true)
++            end
++            -- Another account's entry must not look like a vanished book.
++            local shared = doc_settings and anotherWaiting(doc_settings, uuid, account)
++            if not shared or place and place.uuid == uuid then
++                places[#places + 1] = { uuid = uuid, path = path, place = place, shared = shared }
++            end
++            ::continue::
++        end
++    elseif settings.auto_sync then
++        -- The engine's own queue: only entries that know which bookmark they followed,
++        -- and none from a clock that was ahead.
++        for _, item in ipairs(require("StorytellerQueue"):load()) do
++            if sameAccount(item.account, account) and item.remote and item.timestamp <= now then
++                places[#places + 1] = { uuid = item.book_uuid, queued = true, place = {
++                    uuid = item.book_uuid, account = item.account, position = item.locator, time = item.timestamp, remote = item.remote,
++                } }
++            end
++        end
++    end
++    return places
++end
++
++-- Second, in a child process: each place is written as at the close of its book,
++-- only over the bookmark it followed. Two requests each; none after one without
++-- an answer.
++function BookSync.savePlaces(settings, places)
++    local self = BookSync:new({ settings = settings })
++    local account, results, answered = accountOf(settings), {}, true
++    for _, entry in ipairs(places) do
++        local uuid, place = entry.uuid, entry.place
++        local result = { uuid = uuid, path = entry.path, queued = entry.queued, shared = entry.shared }
++        results[#results + 1] = result
++        if not place or place.uuid ~= uuid or not place.time then
++            result.gone = true -- the book, its settings or the place changed since
++        elseif sameAccount(place.account, account) then
++            result.account = account
++            result.time = place.time
++            local position = place.position
++            local remote, code = self:readRemote(uuid)
++            answered = remote ~= nil or code ~= nil
++            local own = ownWrite(writesOf(place), remote)
++            if own and Locator.locatorsEqual(own.locator, position) then
++                result.saved = own.timestamp
++            elseif own or unchanged(place.remote, remote) then
++                local ok
++                local stamp = sentAt(place, remote)
++                ok, code = self:writeLocal(uuid, position, { checked_at = stamp })
++                if ok then result.saved = stamp end
++                answered = ok or code ~= nil
++                result.gone = code == 409 or code == 404
++            elseif remote then
++                result.gone = sameAccount(place.account, account) -- both sides moved: the next open asks
++            end
++        end
++        if not answered then break end
++    end
++    return results
++end
++
++-- Third, in Fern again. Only the plugin's own notes in the book's settings
++-- change, never the place the book opens at.
++function BookSync.placesSaved(results)
++    for _, result in ipairs(results) do
++        if result.queued then
++            local Queue = require("StorytellerQueue")
++            local kept = {}
++            for _, item in ipairs(result.saved and Queue:load() or {}) do
++                if not sameAccount(item.account, result.account) or item.book_uuid ~= result.uuid or item.timestamp ~= result.time then
++                    kept[#kept + 1] = item
++                end
++            end
++            if result.saved then Queue:save(kept) end
++        elseif result.saved or result.gone then
++            if not result.shared then setWaiting(result.uuid) end
++            local doc_settings = result.saved and require("docsettings"):open(result.path)
++            local account = result.account
++            local place = doc_settings and placeIn(doc_settings, account)
++            if place and place.time == result.time then
++                place.remote = { locator = place.position, timestamp = result.saved }
++                place.time, place.pending = nil, nil
++                storeOwned(doc_settings, PLACE, account, place)
++                storeOwned(doc_settings, KEPT, account, nil)
++                doc_settings:flush(nil, true)
++            end
++        end
++    end
++end
++
+ return BookSync
+diff --git a/StorytellerQueue.lua b/StorytellerQueue.lua
+--- a/StorytellerQueue.lua
++++ b/StorytellerQueue.lua
+@@ -34,6 +34,12 @@
+         end
+         return {}
+     end
++    -- Both Home and the engine read this queue. Do not retry an expired
++    -- position just because no new position has been queued in four weeks.
++    local now = os.time()
++    for i = #data, 1, -1 do
++        if now - (data[i].queued_at or 0) >= MAX_AGE then table.remove(data, i) end
++    end
+     return data
+ end
+ 
+@@ -45,7 +51,7 @@
+ end
+ 
+ --- Queue a progress update for later retry.
+--- Deduplicates by book_uuid so only the newest position is kept per book.
++-- Deduplicates by sign-in and book_uuid so only the newest position is kept per book.
+ -- @tparam table item { book_uuid = string, locator = table, timestamp = number }
+ function StorytellerQueue:push(item)
+     if not item or not item.book_uuid or not item.locator then
+@@ -57,11 +63,11 @@
+     local now = os.time()
+     item.queued_at = now
+ 
++    local sameAccount = require("StorytellerBookSync").sameAccount
+     local filtered = {}
+     for _, entry in ipairs(queue) do
+-        local is_same_book = (entry.book_uuid == item.book_uuid)
+-        local is_expired = (now - (entry.queued_at or 0)) >= MAX_AGE
+-        if not is_same_book and not is_expired then
++        local is_same_book = (entry.book_uuid == item.book_uuid and sameAccount(entry.account, item.account))
++        if not is_same_book then
+             table.insert(filtered, entry)
+         end
+     end
+@@ -79,37 +85,34 @@
+ --- Attempt to send all queued items in order.
+ -- @tparam function send_func function(item) -> bool success, int http_status_code
+ -- @treturn number Number of successfully processed/cleared items
+-function StorytellerQueue:drain(send_func)
++function StorytellerQueue:drain(send_func, account)
+     local queue = self:load()
+     if #queue == 0 then return 0 end
+ 
+     logger.info("StorytellerQueue: draining", #queue, "queued items")
+     local processed = 0
+ 
+-    for i, item in ipairs(queue) do
+-        local ok, code = send_func(item)
+-        local is_permanent = type(code) == "number" and (code >= 400 and code < 500 and code ~= 429)
+-        if ok or is_permanent then
+-            -- Success or permanent status (409 conflict, 404 not found, 401 unauth, other 4xx errors)
+-            if not ok and code ~= 409 then
+-                logger.warn("StorytellerQueue: dropping queued item due to permanent client error:", code, item.book_uuid)
++    -- Only the same verified account may retry an earlier sign-in's entry.
++    local sameAccount = require("StorytellerBookSync").sameAccount
++    local remaining, stopped = {}, false
++    for _, item in ipairs(queue) do
++        if stopped or not account or not sameAccount(item.account, account) then
++            table.insert(remaining, item)
++        else
++            local ok, code = send_func(item)
++            local permanent = type(code) == "number" and code >= 400 and code < 500 and code ~= 429
++            if not ok and (code == 401 or code == 403) then
++                -- Access may come back. Other editions can still be writable.
++                table.insert(remaining, item)
++            elseif ok or permanent then
++                processed = processed + 1
++            else
++                table.insert(remaining, item)
++                stopped = true
+             end
+-            processed = processed + 1
+-        else
+-            -- Network error or temporary server 5xx: keep this and all subsequent items
+-            local remaining = {}
+-            for j = i, #queue do
+-                table.insert(remaining, queue[j])
+-            end
+-            self:save(remaining)
+-            logger.info("StorytellerQueue: processed", processed, ", remaining in queue:", #remaining)
+-            return processed
+         end
+     end
+-
+-    -- All items processed
+-    self:save({})
+-    logger.info("StorytellerQueue: successfully drained all", processed, "items")
++    if processed > 0 then self:save(remaining) end
+     return processed
+ end
+ 
+diff --git a/StorytellerSyncEngine.lua b/StorytellerSyncEngine.lua
+--- a/StorytellerSyncEngine.lua
++++ b/StorytellerSyncEngine.lua
+@@ -22,6 +22,7 @@
+ local Api = require("StorytellerApi")
+ local LocatorHelper = require("LocatorHelper")
+ local StorytellerBookLink = require("StorytellerBookLink")
++local StorytellerBookSync = require("StorytellerBookSync")
+ local StorytellerQueue = require("StorytellerQueue")
+ 
+ local SYNC_STRATEGY = {
+@@ -34,6 +35,12 @@
+ 
+ local StorytellerSyncEngine = {}
+ 
++-- Fern: an account that may not open the book is no fault of the connection.
++local function failed(reason, code)
++    if code == 401 or code == 403 then return _("Storyteller denied access. The Kobo position was kept.") end
++    return T(_("Sync error: %1"), reason or "unknown")
++end
++
+ function StorytellerSyncEngine:new(plugin)
+     local o = {
+         plugin = plugin,
+@@ -42,6 +49,9 @@
+ 
+         -- State tracking
+         last_synced_locator = nil,
++        -- Fern: the server bookmark of that place, once known. A queued place keeps it, so
++        -- that Sync on Home writes the place only over the bookmark it followed.
++        last_synced_remote = nil,
+         push_timestamp = 0,
+         pull_timestamp = 0,
+         page_update_counter = 0,
+@@ -99,11 +109,21 @@
+ -- automatic sync already queued, including one waiting for the network.
+ function StorytellerSyncEngine:cancelAuto()
+     self.auto_generation = (self.auto_generation or 0) + 1
++    self.last_synced_remote = nil -- another sign-in: its bookmark is not known
+     self:cancelPeriodicPush()
++end
++
++function StorytellerSyncEngine:cancelQuestion()
++    local question = self.position_question
++    if not question then return end
++    self.sync_again = false
++    if question.window.close then question.window:close() else UIManager:close(question.window) end
++    question.dismiss()
+ end
+ 
+ function StorytellerSyncEngine:cleanup()
+     self.closed = true
++    self:cancelQuestion()
+     self:cancelAuto()
+     self.periodic_push_task = nil
+     self.is_syncing = false
+@@ -217,7 +237,7 @@
+             item.timestamp
+         )
+         return ok, code
+-    end)
++    end, StorytellerBookSync.accountOf(self.plugin.settings))
+ end
+ 
+ --- Unified full synchronization pipeline:
+@@ -267,6 +287,7 @@
+             local current_locator = LocatorHelper.buildCurrentLocator(ui, self.plugin._epub_spine, self.plugin._epub_spine_meta)
+             if current_locator and not LocatorHelper.locatorsEqual(current_locator, self.last_synced_locator) then
+                 local book_uuid = ui.doc_settings:readSetting("storyteller_book_uuid")
++                if StorytellerBookLink.cached then book_uuid = StorytellerBookLink.cached(self.plugin) end
+                 if book_uuid then
+                     logger.dbg("StorytellerSyncEngine: Flushing uncommitted local progress before pull")
+                     local timestamp = os.time() * 1000
+@@ -284,9 +305,11 @@
+                     else
+                         -- Save to queue so uncommitted change isn't lost if pull fails
+                         StorytellerQueue:push({
++                            account = StorytellerBookSync.accountOf(self.plugin.settings),
+                             book_uuid = book_uuid,
+                             locator = current_locator,
+                             timestamp = timestamp,
++                            remote = self.last_synced_remote,
+                         })
+                     end
+                 end
+@@ -353,17 +376,25 @@
+         return
+     end
+ 
+-    if interactive and NetworkMgr:willRerunWhenOnline(function()
+-        self:pushProgress(interactive, force)
+-    end) then
+-        return
+-    end
+-
+-    StorytellerBookLink.resolveBookUuid(self.plugin, function(book_uuid, err)
++    if interactive then
++        -- This action also runs without the panel. Its delayed tap belongs
++        -- to the original sign-in and edition even if either changes back.
++        local plugin, doc = self.plugin, ui.doc_settings
++        local server, token = plugin.settings.server_url, plugin.settings.auth_token
++        local target, uuid = plugin.fern_sync_target, doc:readSetting("storyteller_book_uuid")
++        if NetworkMgr:willRerunWhenOnline(function()
++            if self.closed or plugin.ui ~= ui or ui.doc_settings ~= doc or target ~= plugin.fern_sync_target
++                    or plugin.settings.server_url ~= server or plugin.settings.auth_token ~= token
++                    or doc:readSetting("storyteller_book_uuid") ~= uuid then return end
++            self:pushProgress(interactive, force)
++        end) then return end
++    end
++
++    StorytellerBookLink.resolveBookUuid(self.plugin, function(book_uuid, err, status)
+         if not book_uuid then
+             if interactive then
+                 UIManager:show(InfoMessage:new{
+-                    text = err and T(_("Sync error: %1"), err)
++                    text = err and failed(err, status)
+                         or _("This book is not linked to a Storyteller book. Use 'Link this book' from the menu."),
+                     timeout = 5,
+                 })
+@@ -374,9 +405,11 @@
+         if not NetworkMgr:isOnline() and not interactive then
+             -- Queue offline
+             StorytellerQueue:push({
++                account = StorytellerBookSync.accountOf(self.plugin.settings),
+                 book_uuid = book_uuid,
+                 locator = locator,
+                 timestamp = os.time() * 1000,
++                remote = self.last_synced_remote,
+             })
+             return
+         end
+@@ -394,6 +427,7 @@
+ 
+         if ok then
+             self.last_synced_locator = locator
++            self.last_synced_remote = { locator = locator, timestamp = timestamp }
+             self.push_timestamp = now
+         elseif code == 409 then
+             -- Server position is newer, trigger a pull
+@@ -402,9 +436,11 @@
+         else
+             -- Offline or network error: save to queue
+             StorytellerQueue:push({
++                account = StorytellerBookSync.accountOf(self.plugin.settings),
+                 book_uuid = book_uuid,
+                 locator = locator,
+                 timestamp = timestamp,
++                remote = self.last_synced_remote,
+             })
+         end
+ 
+@@ -421,7 +457,7 @@
+                 })
+             else
+                 UIManager:show(InfoMessage:new{
+-                    text = T(_("Sync error: %1"), data or "unknown"),
++                    text = failed(data, code),
+                     timeout = 3,
+                 })
+             end
+@@ -468,11 +504,11 @@
+         return
+     end
+ 
+-    StorytellerBookLink.resolveBookUuid(self.plugin, function(book_uuid, err)
++    StorytellerBookLink.resolveBookUuid(self.plugin, function(book_uuid, err, status)
+         if not book_uuid then
+             if interactive then
+                 UIManager:show(InfoMessage:new{
+-                    text = err and T(_("Sync error: %1"), err)
++                    text = err and failed(err, status)
+                         or _("This book is not linked to a Storyteller book. Use 'Link this book' from the menu."),
+                     timeout = 5,
+                 })
+@@ -491,7 +527,7 @@
+             if interactive then
+                 UIManager:show(InfoMessage:new{
+                     text = (not ok and code ~= 404)
+-                        and T(_("Sync error: %1"), data or "unknown")
++                        and failed(data, code)
+                         or _("No progress found on server."),
+                     timeout = 3,
+                 })
+@@ -513,6 +549,8 @@
+         end
+ 
+         self.pull_timestamp = now
++        self.last_synced_remote = nil
++        local remote = StorytellerBookSync.plainBookmark(data)
+ 
+         local ui = self.plugin.ui
+         if not ui or not ui.document then
+@@ -525,6 +563,7 @@
+         if remote_xpath and ui.document:isXPointerInCurrentPage(remote_xpath) then
+             logger.dbg("StorytellerSyncEngine: [Pull] Remote fragment", remote_xpath, "is on current page.")
+             self.last_synced_locator = remote_locator
++            self.last_synced_remote = remote
+             if interactive then
+                 UIManager:show(InfoMessage:new{
+                     text = _("Already in sync."),
+@@ -557,6 +596,7 @@
+             if remote_target_page == current_page then
+                 logger.dbg("StorytellerSyncEngine: [Pull] Remote target page", remote_target_page, "is current page. Already in sync.")
+                 self.last_synced_locator = remote_locator
++                self.last_synced_remote = remote
+                 if interactive then
+                     UIManager:show(InfoMessage:new{
+                         text = _("Already in sync."),
+@@ -573,6 +613,7 @@
+ 
+             if math.abs(remote_percent - current_percent) < threshold then
+                 self.last_synced_locator = remote_locator
++                self.last_synced_remote = remote
+                 if interactive then
+                     UIManager:show(InfoMessage:new{
+                         text = _("Already in sync."),
+@@ -601,6 +642,7 @@
+         local function doSync()
+             self:syncToRemoteLocator(remote_locator, remote_xpath)
+             self.last_synced_locator = LocatorHelper.buildCurrentLocator(ui, self.plugin._epub_spine, self.plugin._epub_spine_meta)
++            self.last_synced_remote = remote
+             UIManager:show(InfoMessage:new{
+                 text = _("Progress synchronized."),
+                 timeout = 3,
+@@ -612,11 +654,36 @@
+             doSync()
+         elseif strategy == SYNC_STRATEGY.PROMPT then
+             local percent_display = remote_percent and Math.round(remote_percent * 100) or "?"
+-            UIManager:show(ConfirmBox:new{
+-                text = T(_("Sync to %1% from Storyteller?"), percent_display),
+-                ok_callback = doSync,
+-                cancel_callback = finish,
+-            })
++            local question = T(_("Use the reading position from Storyteller (%1%)?"), percent_display)
++            self:cancelQuestion()
++            local pending = {}
++            self.position_question = pending
++            local doc, target = ui.doc_settings, self.plugin.fern_sync_target
++            local server, token = self.plugin.settings.server_url, self.plugin.settings.auth_token
++            local function answer(use)
++                if self.position_question ~= pending then return end
++                self.position_question = nil
++                if use and not self.closed and self.plugin.ui == ui and ui.doc_settings == doc
++                        and self.plugin.fern_sync_target == target and self.plugin.settings.server_url == server
++                        and self.plugin.settings.auth_token == token and doc:readSetting("storyteller_book_uuid") == book_uuid then
++                    return doSync()
++                end
++                finish()
++            end
++            pending.dismiss = function() answer(false) end
++            local function accept() answer(true) end
++            local account = package.loaded.fern_storyteller_account
++            if account and account.positionQuestion then
++                pending.window = account.positionQuestion(question, accept, pending.dismiss)
++            else
++                pending.window = ConfirmBox:new{
++                    text = question,
++                    ok_text = _("Use Storyteller"),
++                    ok_callback = accept,
++                    cancel_callback = pending.dismiss,
++                }
++                UIManager:show(pending.window)
++            end
+         else
+             finish()
+         end
+diff --git a/StorytellerSuspendSync.lua b/StorytellerSuspendSync.lua
+--- a/StorytellerSuspendSync.lua
++++ b/StorytellerSuspendSync.lua
+@@ -91,6 +91,8 @@
+     return not ok or type(capacity) ~= "number" or capacity <= SuspendSync.MIN_BATTERY
+ end
+
++SuspendSync.lowBattery = lowBattery
++
+ function SuspendSync:active()
+     return self.job ~= nil
+ end
+diff --git a/main.lua b/main.lua
+--- a/main.lua
++++ b/main.lua
+@@ -399,4 +399,5 @@
+ -- The sleep write is the one push: a pending automatic save is dropped first.
+ function StorytellerSync:_onBookSuspend()
++    self.book_sync:stopOpening()
+     self.book_sync:cancelAuto()
+     local ok, err = pcall(self.suspend_sync.onSuspend, self.suspend_sync)
+@@ -412,4 +413,5 @@
+ -- Wi-Fi is about to power off. During sleep, write while it is still connected.
+ function StorytellerSync:_onNetworkDisconnecting()
++    self.book_sync:stopOpening()
+     if not Device.screen_saver_mode or self.suspend_sync:active() then return end
+     local ok, err = pcall(self.book_sync.writeBeforeWifiOff, self.book_sync)
+@@ -420,7 +422,9 @@
+     logger.dbg("StorytellerSync: onNetworkConnected")
+     if self.book_sync.active then
++        -- The quiet connection broadcasts this before its own callback.
++        if self.book_sync.connecting_book then return end
+         -- A connection made for the sleep write must not open the choice on the sleep screen.
+         if self.book_sync.waiting_for_wifi and not Device.screen_saver_mode then
+-            self.book_sync:open()
++            self.book_sync:open(true)
+         elseif self.settings.auto_sync then
+             self.book_sync:autoWake(0.5)
+@@ -448,4 +452,5 @@
+     self.onNetworkDisconnecting = boundary_sync and self._onNetworkDisconnecting or nil
+     if not auto_sync then
++        if self.book_sync.stopOpening then self.book_sync:stopOpening() end
+         -- Switched off (or signed out): drop the automatic saves already queued.
+         if self.engine and self.engine.cancelAuto then self.engine:cancelAuto() end
+@@ -457,4 +462,5 @@
+ -- for the old one is dropped (the engine also checks this when the work runs).
+ function StorytellerSync:accountChanged()
++    if self.book_sync.stopOpening then self.book_sync:stopOpening() end
+     if self.engine and self.engine.cancelQuestion then self.engine:cancelQuestion() end
+     if StorytellerBookLink.prepare then StorytellerBookLink.prepare(self) end
+@@ -466,4 +472,5 @@
+ function StorytellerSync:onCloseWidget()
+     self.book_sync.closed = true
++    if self.book_sync.stopOpening then self.book_sync:stopOpening() end
+     self.suspend_sync:abandon()
+     self.book_sync:dismiss()

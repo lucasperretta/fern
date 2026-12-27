@@ -9,22 +9,22 @@
         {
           "id": "choose_0",
           "label": "Select paired headphones",
-          "source": "forks/audiobook.koplugin/btui.lua:551"
+          "source": "forks/audiobook.koplugin/btui.lua:1034"
         },
         {
           "id": "choose_1",
           "label": "Select discovered device and pair",
-          "source": "forks/audiobook.koplugin/btui.lua:551"
+          "source": "forks/audiobook.koplugin/btui.lua:1034"
         },
         {
           "id": "choose_2",
           "label": "Scan for headphones",
-          "source": "forks/audiobook.koplugin/btui.lua:551"
+          "source": "forks/audiobook.koplugin/btui.lua:1034"
         },
         {
           "id": "choose_3",
           "label": "Close and cancel queued sentence",
-          "source": "forks/audiobook.koplugin/btui.lua:551"
+          "source": "forks/audiobook.koplugin/btui.lua:1034"
         }
       ]
     },
@@ -37,12 +37,12 @@
         {
           "id": "connecting_0",
           "label": "Wait for selected stereo route",
-          "source": "forks/audiobook.koplugin/main.lua:1816"
+          "source": "forks/audiobook.koplugin/main.lua:1930"
         },
         {
           "id": "connecting_1",
           "label": "Cancel request and queued playback",
-          "source": "forks/audiobook.koplugin/main.lua:1816"
+          "source": "forks/audiobook.koplugin/main.lua:1930"
         }
       ]
     },
@@ -55,17 +55,17 @@
         {
           "id": "failed_0",
           "label": "Retry the selected headphones",
-          "source": "forks/audiobook.koplugin/btmanager.lua:1643"
+          "source": "forks/audiobook.koplugin/btmanager.lua:1671"
         },
         {
           "id": "failed_1",
           "label": "Choose another pair",
-          "source": "forks/audiobook.koplugin/btmanager.lua:1643"
+          "source": "forks/audiobook.koplugin/btmanager.lua:1671"
         },
         {
           "id": "failed_2",
           "label": "Cancel queued playback",
-          "source": "forks/audiobook.koplugin/btmanager.lua:1643"
+          "source": "forks/audiobook.koplugin/btmanager.lua:1671"
         }
       ]
     },
@@ -78,12 +78,12 @@
         {
           "id": "empty_0",
           "label": "Scan for headphones",
-          "source": "forks/audiobook.koplugin/btui.lua:583"
+          "source": "forks/audiobook.koplugin/btui.lua:1157"
         },
         {
           "id": "empty_1",
           "label": "Close picker",
-          "source": "forks/audiobook.koplugin/btui.lua:583"
+          "source": "forks/audiobook.koplugin/btui.lua:1157"
         }
       ]
     },
@@ -96,12 +96,12 @@
         {
           "id": "manual_0",
           "label": "Connect selected headphones",
-          "source": "forks/audiobook.koplugin/btui.lua:551"
+          "source": "forks/audiobook.koplugin/btui.lua:1034"
         },
         {
           "id": "manual_1",
           "label": "Return to reader and press Play",
-          "source": "forks/audiobook.koplugin/btui.lua:551"
+          "source": "forks/audiobook.koplugin/btui.lua:1034"
         }
       ]
     },
@@ -114,7 +114,7 @@
         {
           "id": "power_0",
           "label": "Close and return to reader",
-          "source": "forks/audiobook.koplugin/main.lua:1875"
+          "source": "forks/audiobook.koplugin/main.lua:2054"
         }
       ]
     }

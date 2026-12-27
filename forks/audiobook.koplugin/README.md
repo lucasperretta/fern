@@ -1,6 +1,3 @@
-<p align="center">
-  <img src="new_audio_logo.svg" alt="Audiobook Read-Along logo" width="200">
-</p>
 
 <h1 align="center">
   Audiobook Read-Along Plugin for KOReader
@@ -271,10 +268,6 @@ All settings are under **Tools > Audiobook Read-Along**:
   - **Keep player space** - read-along books keep the minified player's strip free from their first layout, so Play and Stop never re-lay out the page (off by default; no effect with No player, which also overrides the older Lock Fern page margins; turning it off gives each book its own margin back, or KOReader's default for a book that had none)
   - **Hide control bar while playing** - experimental; hides the playback bar during TTS so the page is fully visible
   - **Highlight style** - background (default), invert (best for e-ink), underline, box
-  - **Auto-advance pages** - turn pages automatically
-  - **Highlight sentences** - draw highlight on the active sentence
-  - **Highlight words** - draw a small inverted box on the spoken word inside the sentence highlight (EPUB read-along; the box position comes from real word timing and the rendered line map). Off by default: the per-word e-ink refreshes skip words or flash on slower devices, so sentence-only highlighting reads better there
-  - **Large player bar** - a taller classic bar with bigger buttons that are easier to hit on e-ink (taps count anywhere in a button's column), for text-to-speech and playback outside a book. Narration uses the expanded player bar instead. Off by default
   - **Group short cues (e-ink)** - for Media Overlay read-aloud books, merge consecutive short phrases into one highlight that stays on screen at least half a second, so slow e-ink refreshes do not skip between words; audio is unaffected
 - **Generate bug report** - save a diagnostic report to share when reporting issues
 - **Run device benchmark** - run a TTS performance benchmark on this device

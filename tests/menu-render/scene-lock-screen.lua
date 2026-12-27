@@ -1,8 +1,9 @@
 -- Render scene: the listening lock screen (R75 12.3, lockscreen.lua) with
 -- the real taller player bar in lock-screen mode (playerbar.lua): controls
 -- unlocked, controls locked, mid hold-to-unlock (half filled); in color,
--- grayscale (an 8-bit buffer) and landscape. The cover is a synthetic
--- drawing (bands of green and a sun, as the mock's), never a real book's.
+-- grayscale (an 8-bit buffer) and landscape; then without a cover, where
+-- Light mode has to show, pixel for pixel, what Night mode shows. The cover
+-- is a synthetic drawing (bands of green and a sun, as the mock's), never a real book's.
 -- The image packs only patches/, so stage the plugin's lockscreen.lua,
 -- audiobookplayer.lua, playerbar.lua, miniicon.lua, volumeindicator.lua,
 -- speedprefs.lua, speeddial.lua, icons/lucide-fine/ and icons/player-bar/
@@ -172,15 +173,33 @@ local function state(name, opts)
     local good, why = pcall(function()
         local p = newPlayer(opts)
         assert(p:isExpanded() and p:isLockScreenMode(), "the bar in lock-screen mode")
-        local win = LockScreen.LockWindow.new{ plugin = plugin, player = p, cover_bb = syntheticCover() }
+        local win = LockScreen.LockWindow.new{ plugin = plugin, player = p, cover_bb = not opts.no_cover and syntheticCover() or nil }
         win:paintTo(screen.bb, 0, 0)
         p:paintTo(screen.bb, 0, 0)
         print(("KOBO_GEOM %s bar %s cover %s clock %s battery %s collapse %s"):format(name, r(p.dimen),
             r(win.cover_rect), r(win.clock_rect), r(win.battery_rect), r(p:getTallBar().L.collapse)))
         if p.dimen.h ~= 416 then print(("KOBO_BAD %s bar is %d px, not 416"):format(name, p.dimen.h)) end
-        if not win.cover_rect then print("KOBO_BAD " .. name .. " no cover") end
+        if not win.cover_rect and not opts.no_cover then print("KOBO_BAD " .. name .. " no cover") end
         if p:getTallBar().L.collapse then print("KOBO_BAD " .. name .. " shows the collapse control") end
         emit(name)
+        if opts.no_cover then
+            -- Night mode on the Kobo: the same buffer, inverted by the panel.
+            local night = BB.new(W, H, screen.bb:getType())
+            screen.night_mode = true
+            win:paintTo(night, 0, 0)
+            p:paintTo(night, 0, 0)
+            screen.night_mode = false
+            night:invertRect(0, 0, W, H)
+            local ffi = require("ffi")
+            if ffi.string(night.data, night.stride * night.h) ~= ffi.string(screen.bb.data, screen.bb.stride * screen.bb.h) then
+                print("KOBO_BAD " .. name .. " differs from Night mode")
+            end
+            if screen.bb:getPixel(2, 2):getColor8().a ~= 0 or screen.bb:getPixel(2, H - 2):getColor8().a ~= 0 then
+                print("KOBO_BAD " .. name .. " is not black")
+            end
+            emitBB(name .. "-night", night)
+            night:free()
+        end
         win:free()
         p:free()
     end)
@@ -192,12 +211,21 @@ G_reader_settings:saveSetting("library_grid_radius", 12)
 state("lock-screen", {})
 state("lock-screen-locked", { locked = true })
 state("lock-screen-hold", { locked = true, fill = 0.5 })
+state("lock-screen-no-cover", { no_cover = true })
+state("lock-screen-no-cover-locked", { no_cover = true, locked = true })
+state("lock-screen-no-cover-hold", { no_cover = true, locked = true, fill = 0.5 })
+local book_ui = plugin.ui
+plugin.ui = { view = { page_bgcolor = BB.Color8(0xDD) } } -- a page color: only the paper with a cover takes it
+state("lock-screen-page-color", {})
+state("lock-screen-no-cover-page-color", { no_cover = true })
+plugin.ui = book_ui
 
 KOBO_COLOR = false
 screen.bb:free()
 screen.bb = BB.new(W, H, BB.TYPE_BB8)
 state("lock-screen-gray", {})
 state("lock-screen-locked-gray", { locked = true })
+state("lock-screen-no-cover-gray", { no_cover = true })
 KOBO_COLOR = true
 screen.bb:free()
 screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
@@ -208,5 +236,6 @@ screen.bb = BB.new(W, H, BB.TYPE_BBRGB32)
 state("lock-screen-landscape", {})
 G_reader_settings:saveSetting("library_grid_radius_landscape", 0)
 state("lock-screen-square", {})
+state("lock-screen-no-cover-landscape", { no_cover = true })
 end)
 print(ok and "KOBO_TEST_EXIT=0" or ("KOBO_ERROR " .. tostring(err)))

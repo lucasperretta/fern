@@ -1,21 +1,25 @@
 -- run-host: {fork} {stock}
+-- covers: forks/audiobook.koplugin/audiobookplayer.lua forks/audiobook.koplugin/lockscreen.lua
+-- covers: forks/audiobook.koplugin/miniicon.lua forks/audiobook.koplugin/pagebuttons.lua
+-- covers: forks/audiobook.koplugin/playerbar.lua forks/audiobook.koplugin/speedprefs.lua
+-- tier: read-along
 -- The taller bar's e-ink refreshes (R75 follow-up), through KOReader's real
 -- UIManager (frontend/ui/uimanager.lua of the pinned stock tree: setDirty,
 -- the refresh queue and its merging, the every-6th refresh counter, the
 -- "Avoid flashing UI" downgrade, dithering hints) and a panel that maps each
 -- refresh call to the waveform the Kobo Libra Colour's driver code would
 -- send (ffi/framebuffer_mxcfb.lua, ported below). The real player, bar,
--- lock screen and page buttons; a stand-in MediaSync.
+-- listening lock screen and page buttons; a stand-in MediaSync.
 --   * No new flash but one: no "full", "flashui" or GC16-family waveform
 --     from the bar, and the refresh counter never moves for it, except the
 --     knob trail's clearing GC16 of the progress row alone (below).
---   * Opening the bar (expand from the corner player, reopen after ⌄, the
+--   * Opening the bar (expand from the minified player, reopen after ⌄, the
 --     player's show(), un-suppressed, at book start): the host's "ui",
 --     then REAGL of the bar's own rectangle, last, in the same repaint.
---     Not on a re-layout, a rotation, a clock tick or the Lock chip. The
---     lock screen's own full refresh covers an open there: no REAGL.
---   * A knob jump back (the page keys' previous sentence on the lock
---     screen, a skip back, a new chapter): REAGL of the progress row, and
+--     Not on a re-layout, a rotation, a clock tick or the Lock button. The
+--     listening lock screen's own full refresh covers an open there: no REAGL.
+--   * A knob jump back (the page buttons' previous sentence on the
+--     listening lock screen, Back, a new chapter): REAGL of the progress row, and
 --     on each step until the knob has left the spot it landed on; then
 --     "ui" again. Jumps forward and plain playing: "ui". "Avoid flashing
 --     UI" on: unchanged. A dithered repaint: GLRC16 (colour REAGL).
@@ -23,61 +27,13 @@
 --     the row was last cleared (a jump back, the bar's open, or this one),
 --     the row's refresh is one GC16 of the progress row alone, last and
 --     uncounted; "ui" between. "Avoid flashing UI" on: REAGL instead.
--- Usage: luajit tests/kobo-bar-refresh.lua <audiobook.koplugin> <stock KOReader>
-local root, stock = assert(arg[1]) .. "/", assert(arg[2])
-
-local failures = 0
-local function check(cond, msg)
-    if not cond then
-        failures = failures + 1
-        io.stderr:write("FAIL: " .. msg .. "\n" .. debug.traceback() .. "\n")
-    end
-    return cond
-end
-
-local function class(base)
-    local t = {}
-    t.__index = t
-    setmetatable(t, { __index = base })
-    function t:extend(o)
-        local c = class(self)
-        for k, v in pairs(o or {}) do c[k] = v end
-        return c
-    end
-    function t:new(o)
-        o = setmetatable(o or {}, self)
-        if o.init then o:init() end
-        return o
-    end
-    return t
-end
-
-local Widget = class()
-function Widget:free() self.freed = true end
-function Widget:setText(text) self.text = text end
-function Widget:setSymbol(s) self.symbol = s end
-function Widget:getSize() return { w = self.width or 0, h = self.height or 0 } end
-function Widget:paintTo(_, x, y) self.last_paint = { x, y } end
-function Widget:handleEvent(event)
-    local h = self[event.handler]
-    if h then return h(self, unpack(event.args or {})) end
-end
-
-local noop = function() end
-local function canvas()
-    local c = {}
-    for _, m in ipairs{ "paintRect", "paintRoundedRect", "paintBorder", "paintCircle", "lightenRect",
-            "blitFrom", "addblitFrom", "free", "setInverse", "paintRectRGB32", "paintRoundedRectRGB32",
-            "paintBorderRGB32" } do
-        c[m] = noop
-    end
-    function c:getType() return 1 end
-    function c:getInverse() return 0 end
-    return c
-end
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local check = T.check
+local S = T.use("player"){ ui = "stock" }
+local UI, Screen, Geom, BB, Widget, settings = S.UI, S.Screen, S.Geom, S.BB, S.Widget, S.k.settings
+local W, H = Screen:getWidth(), Screen:getHeight()
 
 -- ── The panel: the Kobo Libra Colour (MTK, Kaleido), 1264 x 1680 ──
-local W, H, rotation = 1264, 1680, 0
 local panel = {}
 -- ffi/framebuffer_mxcfb.lua, the MTK branch of framebuffer:init
 -- (:1023-1043) and the refresh*Imp methods (:779-811): each UIManager mode
@@ -87,18 +43,10 @@ local IMP = {
     Partial = { false, "GLR16" }, FlashPartial = { true, "GLR16" }, Full = { true, "GC16" },
     NoMergeUI = { false, "AUTO" }, NoMergePartial = { false, "GLR16" },
 }
-local Screen = {
-    getWidth = function() return W end, getHeight = function() return H end,
-    getSize = function() return { w = W, h = H } end,
-    getRotationMode = function() return rotation end,
-    scaleBySize = function(_, n) return math.ceil(n * math.min(W, H) / 600) end,
-    isColorEnabled = function() return true end,
-    beforePaint = noop, afterPaint = noop,
-    hw_dithering = true, night_mode = false,
-}
-Screen.bb = canvas()
+Screen.beforePaint, Screen.afterPaint = function() end, function() end
+Screen.hw_dithering, Screen.night_mode, Screen.bb = true, false, S.canvas()
 for name, imp in pairs(IMP) do
-    Screen["refresh" .. name] = function(_, x, y, w, h, dither)
+    Screen["refresh" .. name .. "Imp"] = function(_, x, y, w, h, dither)
         -- mxc_update (ffi/framebuffer_mxcfb.lua:273-470), MTK, colour on:
         local flashing, wfm = imp[1], imp[2]
         local update = flashing and "FULL" or "PARTIAL"                         -- :353
@@ -117,93 +65,33 @@ end
 local GC16_FAMILY = { GC16 = true, GCC16 = true, GCK16 = true }
 local REAGL = { GLR16 = true, GLRC16 = true, GLKW16 = true }
 
--- ── The pinned stock modules ──
-local modules = package.loaded
-local powerd = { is_fl_on = true, fl_was_on = true }
-function powerd:isFrontlightOn() return self.is_fl_on end
-function powerd:turnOffFrontlight() self.is_fl_on = false; return true end
-function powerd:turnOnFrontlight() self.is_fl_on = true; return true end
-function powerd:getCapacity() return 72 end
-function powerd:isCharging() return false end
-local eink = true
-local Device = {
-    screen = Screen, input = { inhibitInput = noop }, is_cover_closed = false, screen_saver_mode = false,
-    hasEinkScreen = function() return eink end, hasFrontlight = function() return true end,
-    isAndroid = function() return false end, isKobo = function() return true end,
-    isKindle = function() return false end, isTouchDevice = function() return true end,
-    getPowerDevice = function() return powerd end,
-    setAutoStandby = noop, _UIManagerReady = noop, setIgnoreInput = noop, enableCPUCores = noop,
-    total_standby_time = 0, total_suspend_time = 0,
-}
-modules.device = Device
-modules.dbg = setmetatable({}, { __index = function() return noop end })
-modules.logger = modules.dbg
-modules["ffi/util"] = { template = function(s, a, b)
-    return (s:gsub("%%1", tostring(a)):gsub("%%2", tostring(b))) end,
-    isSubProcessDone = function() return true end, terminateSubProcess = noop }
-modules.util = {}
-modules.gettext = function(s) return s end
-modules.audiobook_gettext = modules.gettext
+-- ── The rest of the device ──
 local clock = 0
-modules["ui/time"] = { now = function() return clock end, s = function(s) return s end,
-    ms = function(ms) return ms / 1000 end, to_us = function(t) return t end }
-modules.optmath = dofile(stock .. "/frontend/optmath.lua")
-local Event = dofile(stock .. "/frontend/ui/event.lua")
-modules["ui/event"] = Event
-local Geom = dofile(stock .. "/frontend/ui/geometry.lua")
-modules["ui/geometry"] = Geom
-modules["ui/hook_container"] = dofile(stock .. "/frontend/ui/hook_container.lua")
-table.pack = table.pack or function(...) return { n = select("#", ...), ... } end
-local settings = {}
-_G.G_reader_settings = setmetatable({
-    isTrue = function(_, k) return settings[k] == true end,
-    nilOrTrue = function(_, k) return settings[k] ~= false end,
-    nilOrFalse = function(_, k) return not settings[k] end,
-    readSetting = function(_, k) return settings[k] end,
-}, { __index = function() return noop end })
-local UI = dofile(stock .. "/frontend/ui/uimanager.lua")
-modules["ui/uimanager"] = UI
+local eink = true
+local Device, powerd = S.Device, S.Device.powerd
+powerd.isFrontlightOn = function() return true end
+powerd.getCapacity = function() return 72 end
+powerd.isCharging = function() return false end
+powerd.setIntensityHW, powerd._startRampUp, powerd._startRampDown = function() end, function() end, function() end -- the light itself: kobo-lock-screen-light
+powerd.fl_min, powerd.fl_intensity = 0, 10
+Device.hasEinkScreen = function() return eink end
+Device.input.inhibitInput = function() end
 UI.event_handlers = { __default__ = function(ev) UI:sendEvent(ev) end }
 check(UI.FULL_REFRESH_COUNT == 6, "stock's every-6th refresh counter")
-
--- The plugin's other needs, as the lock screen test stubs them.
-local TextWidget = class(Widget)
-function TextWidget:init()
-    local px = self.face.size
-    self.width = math.floor(#self.text * px * 0.55)
-    if self.max_width and self.width > self.max_width then self.width = self.max_width end
-    self.height = math.floor(px * 1.3)
-end
-local BB = { COLOR_WHITE = { a = 255 }, COLOR_BLACK = { a = 0 } }
-function BB.Color8(v) return { a = v } end
-function BB.ColorRGB32(r, g, b) return { r = r, g = g, b = b } end
-function BB.gray(v) return { a = math.floor(v * 255) } end
-BB.new = function() return canvas() end
-modules["ffi/blitbuffer"] = BB
-modules["ui/size"] = { border = { thin = 1 }, padding = { large = 10 }, line = {}, span = {} }
-modules["ui/font"] = { getFace = function(_, _name, size) return { size = Screen:scaleBySize(size) } end }
-modules["ui/widget/textwidget"] = TextWidget
-modules["ui/widget/imagewidget"] = class(Widget)
-modules["ui/widget/widget"] = Widget
-modules["ui/widget/container/inputcontainer"] = class(Widget)
-modules["ui/widget/container/widgetcontainer"] = class(Widget)
-modules["ui/renderimage"] = { scaleBlitBuffer = function(_, _bb, w, h) return { w = w, h = h, free = noop } end }
+local Event = require("ui/event")
 local share = { pause_auto_suspend = false }
-modules.pluginshare = share
-table.insert(package.loaders, function(name)
-    if name:match("^ui/") then return function() return class(Widget) end end
-end)
+T.module("pluginshare", share)
 
-local LockScreen = dofile(root .. "lockscreen.lua")
-modules.audiobook_lockscreen = LockScreen
+local LockScreen = S.load("lockscreen.lua")
+T.module("audiobook_lockscreen", LockScreen)
 LockScreen.deps.now = function() return 1765532460 + math.floor(clock) end
 LockScreen.deps.clockText = function() return "09:41" end
 LockScreen.deps.coverImage = function() return nil end
 LockScreen.deps.pluginShare = function() return share end
 LockScreen.deps.pausedSleep = function() return nil end
-local Player = dofile(root .. "audiobookplayer.lua")
+local Player = S.load("audiobookplayer.lua")
 check(Player.speedModule("playerbar"), "playerbar.lua loads")
-local PageButtons = dofile(root .. "pagebuttons.lua")
+local PageButtons = S.load("pagebuttons.lua")
 check(PageButtons.install(), "the page buttons hook UIManager's input")
 
 -- ── The world: a reader, a stand-in MediaSync with sentence timing ──
@@ -222,7 +110,7 @@ function ms:_findSentenceAtTime(t)
 end
 local plugin = {
     _init_ok = true, ui = reader, media_sync = ms,
-    getSetting = function(_, _k, default) return default end, setSetting = noop,
+    getSetting = function(_, _k, default) return default end, setSetting = function() end,
 }
 ms.plugin = plugin
 
@@ -313,7 +201,7 @@ local function checkOpen(out, what, host_region)
     end
 end
 
-repaint() -- the corner player shows
+repaint() -- the minified player shows
 local count0 = 3
 UI.refresh_count = count0
 
@@ -325,6 +213,47 @@ check(out[1].method == "UI" and out[1].y <= barRect().y and out[1].h >= barRect(
     "expand: the host's ui holds the corner and the bar, got " .. describe(out))
 check(UI.refresh_count == count0, "expand: the refresh counter is unchanged")
 
+local function timeTicks(start)
+    local bar = p:getTallBar()
+    local labels = bar:partRect("time")
+    local left, right = 0, 0
+    for t = start, start + 59 do
+        p:updateTimeDisplay(t, TOTAL)
+        for _, c in ipairs(repaint()) do
+            if c.method == "Fast" and same(c, labels[1]) then left = left + 1
+            elseif c.method == "Fast" and same(c, labels[2]) then right = right + 1
+            else check(false, "unexpected clock refresh " .. describe({c})) end
+        end
+        check(bar._texts.elapsed.text == string.format("%d:%02d", math.floor(t / 60), t % 60)
+            and bar._texts.total.text == "10:00", "both times painted")
+    end
+    check(left == 60 and right == 0, "60 ticks, elapsed " .. left .. ", total " .. right)
+end
+timeTicks(1)
+do
+    local bar = p:getTallBar()
+    local labels = bar:partRect("time")
+    p:updateTimeDisplay(61, TOTAL + 1)
+    local both = repaint()
+    check(#both == 2 and same(both[1], labels[1]) and same(both[2], labels[2]), "both times change")
+    p:updateTimeDisplay(61, TOTAL + 1, true)
+    check(#repaint() == 2, "force the same labels")
+    p:updateTimeDisplay(62, TOTAL + 1, true)
+    local forced = repaint()
+    check(#forced == 2 and same(forced[1], labels[1]) and same(forced[2], labels[2])
+        and forced[1].method == "Fast" and forced[2].method == "Fast", "force both labels after a seek")
+    bar:refresh("time", "ui")
+    check(#repaint() == 2, "explicit refresh")
+    p:updateTimeDisplay(62, 3600)
+    local wide = repaint()
+    check(#wide == 1 and same(wide[1], bar:partRect("loading")[1]), "hour moves the pill")
+    p:updateTimeDisplay(63, TOTAL)
+    repaint()
+    Screen.night_mode = true
+    p:updateTimeDisplay(64, TOTAL)
+    check(#repaint() == 2, "Night mode changes the paper")
+    Screen.night_mode = false
+end
 p:updateTimeDisplay(1, TOTAL)
 out = repaint()
 check(#reagls(out) == 0, "a clock tick after the open: no REAGL, got " .. describe(out))
@@ -360,7 +289,7 @@ UI:setDirty(p, "ui")
 out = repaint()
 check(#reagls(out) == 0, "a re-layout while open: no REAGL, got " .. describe(out))
 
--- The Lock chip: one ui of the bar, as before.
+-- The Lock button: one ui of the bar, as before.
 p:setControlsLocked(true)
 out = repaint()
 check(#out == 1 and out[1].method == "UI" and same(out[1], barRect()), "the Lock chip: one ui of the bar, got " .. describe(out))
@@ -420,8 +349,8 @@ checkOpen(repaint(), "reopen, Avoid flashing UI on")
 settings.avoid_flashing_ui = nil
 check(UI.refresh_count == count0, "the refresh counter is unchanged after the opens")
 
--- ── The lock screen ──
--- Locked from the corner player: the lock's one full refresh covers the
+-- ── The listening lock screen ──
+-- Locked from the minified player: the lock's one full refresh covers the
 -- bar's open (no REAGL); locked with the bar open: the same.
 p:collapse()
 repaint()
@@ -429,6 +358,9 @@ check(LockScreen.lock(plugin, "power"), "locks from the corner player")
 out = repaint()
 check(#out == 1 and out[1].method == "Full" and same(out[1], SCREEN),
     "locking from the corner: one full refresh, no REAGL, got " .. describe(out))
+timeTicks(70)
+p:updateTimeDisplay(130, TOTAL, true)
+check(#repaint() == 2, "force both labels on the listening lock screen")
 LockScreen.unlock("test")
 out = repaint()
 check(#out == 1 and out[1].method == "Full", "the unlock: one full refresh, got " .. describe(out))
@@ -439,9 +371,9 @@ out = repaint()
 check(#out == 1 and out[1].method == "Full" and same(out[1], SCREEN),
     "locking with the bar open: one full refresh, got " .. describe(out))
 
--- ── The knob: page keys on the lock screen ──
+-- ── The knob: page buttons on the listening lock screen ──
 -- Each sentence seek also turns the reader's page underneath (a counted
--- partial); the lock screen keeps it off the panel.
+-- partial); the listening lock screen keeps it off the panel.
 turn_pages = true
 local bar = p:getTallBar()
 local L = bar.L
@@ -558,7 +490,7 @@ noFlash(out, "night")
 Screen.night_mode = false
 check(UI.refresh_count == count0, "the lock screen's presses: the refresh counter is unchanged")
 
--- The Lock chip on the lock screen: one ui of the bar.
+-- The Lock button on the listening lock screen: one ui of the bar.
 p:setControlsLocked(true)
 out = repaint()
 check(#out == 1 and out[1].method == "UI" and same(out[1], barRect()), "the Lock chip locked: one ui, got " .. describe(out))
@@ -583,7 +515,7 @@ seekTo(0)
 check(rowMode(repaint(), "a new chapter") == "reagl", "a new chapter (the knob back at the start): REAGL")
 check(UI.refresh_count == count0, "in the book: the refresh counter is unchanged")
 
--- A skip back that also turns the page: the reader's partial (counted
+-- Back that also turns the page: the reader's partial (counted
 -- once, its own cadence) and the row's REAGL, last and uncounted.
 turn_pages = true
 seekTo(300)
@@ -602,13 +534,6 @@ UI.refresh_count = count0
 -- Plain playing in the book, a pixel at a time (the poller's steps).
 do
     local every = 3 * L.knob_reach
-    local track_w = L.track.w
-    local function stepTo(px)
-        local t = px / track_w * TOTAL
-        ms.media_engine.pos = t
-        p:updateProgress(t / TOTAL * 100)
-        return repaint()
-    end
     --- The row's one refresh in `o`: "gc16" (GC16 of the row alone, last),
     --- "reagl" or "ui"; never anything whole-screen.
     local function kind(o, what)
@@ -702,8 +627,4 @@ out = repaint()
 check(#reagls(out) == 0, "no e-ink: an open adds nothing, got " .. describe(out))
 eink = true
 
-if failures > 0 then
-    io.stderr:write(failures .. " failure(s)\n")
-    os.exit(1)
-end
-print("kobo-bar-refresh: ok")
+T.finish()

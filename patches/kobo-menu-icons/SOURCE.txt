@@ -4,9 +4,17 @@ Drawn by hand for the context sheets, not generated: chevron-left, sheet-more an
 (ink, green, muted) and their muted -off variants.
 soft/, rail/ and rail-active/ hold only the panel glyphs drawn in those gallery tones.
 fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.
+fern-tab-icon.png is docs/brand/fern-active.png, the browser tab icon of the HTTP inspector's page.
+fern-usb-session.png is docs/brand/fern-inactive.svg drawn once in gray (#969696) on white, 1569 x 1920, 8-bit
+grayscale: the size, format and gray of the picture that KoboUSBMS shows while it shares the storage.
 ink/menu.svg is Lucide "menu" (three lines), drawn by hand at the x.svg stroke for the
 stock title bars' left menu button (fern.menu); not generated.
 gear is Lucide "settings", added for the Settings rail tab (maintainer, 2026-12-13); it is
 not in panel.html.
-fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the pressed
-header pill and the About Fern logo; drawn by hand, not generated.
+crop is the Fern crop frame drawn for the Settings icon preview.
+fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the
+About Fern logo; drawn by hand, not generated.
+warning (ink) is the sign beside a setting that stopped working; drawn by hand, not generated.
+sign-out, position-push, position-pull and done (ink) are of the Storyteller page's approved drawing; not generated.
+The Fern design gallery (menus.html) supplies grid and account on the rail and these row glyphs
+in ink and green, with disabled variants in muted/: actions, align, archive, audioshelf, bell, bolt, bug, clean, computer, cup, dim, dots, edit, eye, file, focus, font-size, footer, globe, goto, group, half, half-day, hard-drive, highlight, image, keyboard, lock, map, mark-add, minified, news, offset, patch, player, plug, progress, puzzle, qr, readalong, record, redraw, reflow, reopen, repeat, rotate, rows, ruler, scroll, server, sheet, shelf, slider, sunset, support, terminal, thumbs, time, topbar, upload, zigzag, zoom.

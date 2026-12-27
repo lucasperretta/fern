@@ -1,0 +1,66 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -922,11 +922,15 @@
+ -- Keep the UI responsive while the Libra Colour adapter registers.
+ function BTManager:powerOnReadAlong(active, done)
+     local pending = self._readalong_power
+-    if pending then
++    if pending and not pending.off then
+         pending[#pending + 1] = {active = active, done = done}
+         return
+     end
+-    pending = {{active = active, done = done}}
++    -- After an off, the driver needs a new write. Whoever still waits moves to it: the old list may still be answered.
++    local waiting = pending or {}
++    pending = {}
++    for i = 1, #waiting do pending[i], waiting[i] = waiting[i], nil end
++    pending[#pending + 1] = {active = active, done = done}
+     self._readalong_power = pending
+     local worker = coroutine.create(function()
+         return self:powerOn(coroutine.yield)
+@@ -939,6 +943,8 @@
+         end
+         if #pending == 0 then
+             self._readalong_power = nil
++            -- Everybody gave up before Bluetooth was on. An Off by hand may still hold (main.lua).
++            if self.powerGivenUp then self.powerGivenUp() end
+             return
+         end
+         local ok, result = coroutine.resume(worker)
+@@ -948,6 +954,8 @@
+         end
+         self._readalong_power = nil
+         if not ok then logger.warn("BTManager: could not turn Bluetooth on:", result) end
++        -- Fern's wake retry of Wi-Fi may still be about to turn Bluetooth off, for an Off before this turn-on.
++        if self._readalong_shared then self._readalong_shared.on = ok and result end
+         for _, request in ipairs(pending) do
+             if request.active() then request.done(ok and result) end
+         end
+@@ -996,15 +1004,24 @@
+     end
+ 
+     if usesMonzaRadio(self) then
++        if self._readalong_shared then self._readalong_shared.on = nil end
+         if not hasHciAdapter() then return true end
+-        local util = require("ffi/util")
++        local util, time = require("ffi/util"), require("ui/time")
++        local started = time.now()
+         if not util.writeToSysfs("0", "/dev/wmtBluetooth") then return false end
++        local written = time.now()
++        -- It undid the write of a turn-on that still waits for the adapter: nobody joins that one now.
++        if self._readalong_power then self._readalong_power.off = true end
+         -- The firmware driver unregisters hci0 on power-off. Keep its system daemon.
++        local gone
+         for attempt = 1, 4 do
+-            if not hasHciAdapter() then return true end
++            gone = not hasHciAdapter()
++            if gone then break end
+             if attempt < 4 then util.usleep(500000) end
+         end
+-        return false
++        logger.warn("BTManager: Bluetooth off:", gone and "ok" or "failed", "write ms", time.to_ms(written - started),
++            "wait ms", time.to_ms(time.now() - written))
++        return gone
+     end
+     set_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", "variant:boolean:false")
+     os.execute("sleep 1")

@@ -2,17 +2,16 @@
 -- Run with KOBO_RENDER_SCRIPT=scene-theme.lua, KOBO_RENDER_ICONS=<repo>/icons
 -- (the Status Bar's marks) and KOBO_RENDER_SHELVES=<repo>/assets/home-backgrounds
 -- (the Home shelf art). Scenes, by part:
---   pages    the Theme & colors pages
 --   panels   the panel in several palettes and intensities, accents and
 --            surfaces off, contrast boost, background tint, grayscale, night
---   scopes   the press highlight under each "where colors apply" scope
 --   sheets   Home and reader sheets
 --   home     Home shelves following the palette
 --   bars     the reader's bars, the battery's Soft fill and the About dialog
--- A wrapper may set KOBO_THEME_PARTS = { pages = true, … } before this file to
+-- A wrapper may set KOBO_THEME_PARTS = { panels = true, … } before this file to
 -- render only those parts (parallel runs); unset, every part is rendered.
+-- phase9/y.lua draws the Theme & colors pages with this file's helpers.
 -- The Status Bar and the shelves are the real widgets. The reader footer is a
--- stock-like frame (progress bar and text) wrapped by the real footer hook, and
+-- stock-like frame (its text on white) wrapped by the real footer hook, and
 -- Home is composed from the real shelf painter and cover tiles.
 io.stdout:setvbuf("line")
 local function step(msg) print("KOBO_STEP " .. msg) end
@@ -152,30 +151,21 @@ local function statusBar(reader)
 end
 
 -- A footer built like ReaderFooter:updateFooterContainer builds its own
--- (progress bar above the text, white frame), given with its progress bar to
--- the real footer hook.
+-- (the text in a white frame, no progress bar), given to the real footer hook.
 local function footerFrame()
     local FrameContainer = require("ui/widget/container/framecontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
-    local VerticalSpan = require("ui/widget/verticalspan")
-    local ProgressWidget = require("ui/widget/progresswidget")
-    local Size = require("ui/size")
-    local margin = screen:scaleBySize(10)
     local height = screen:scaleBySize(15)
-    local progress = ProgressWidget:new{ width = W - 2 * margin, height = screen:scaleBySize(7), percentage = 0.37,
-        ticks = { 12, 40, 77, 118, 160, 204, 251, 290 }, last = 318, tick_width = screen:scaleBySize(2) }
     local frame = FrameContainer:new{
         VerticalGroup:new{
-            progress,
-            VerticalSpan:new{ width = Size.span.vertical_default },
             CenterContainer:new{ dimen = Geom:new{ w = W, h = height },
-                TextWidget:new{ text = "118 / 318  ·  37%  ·  Chapter 8  ·  2h 40m left",
+                TextWidget:new{ text = "37%  ·  Chapter 8  ·  2h 40m left",
                     face = Font:getFace("ffont", 14) } },
         },
         background = BB.COLOR_WHITE, bordersize = 0, padding = 0, padding_bottom = screen:scaleBySize(1),
     }
-    Stock.colorFooter(frame, progress)
+    Stock.colorFooter(frame)
     return frame
 end
 
@@ -318,6 +308,9 @@ local function openPanel(host, tab_index, path)
     local holder = {}
     local tabs, exit_item = Kobo.build(host, ui, fakeTree(), { tabs = tabs_fn,
         panel_ref = function() return holder.panel end })
+    for i, tab in ipairs(tabs) do
+        if tab.kobo_key == tab_index then tab_index = i break end
+    end
     local panel = Kobo.Panel:new{ host = host, ui = ui, top = BAR_H, tab_item_table = tabs, exit_item = exit_item,
         last_index = tab_index, not_shown = true }
     holder.panel = panel
@@ -366,47 +359,8 @@ local function themePath(...)
     for _, title in ipairs({ ... }) do path[#path + 1] = title end
     return path
 end
--- The palette picker opens from the palette card, not from a row.
-local function openPalettes(panel)
-    for _, widget in ipairs(panel.widgets) do
-        if widget.open then return widget.open() end
-    end
-    error("no palette card")
-end
-
-if part("pages") then
-    local pages = 1
-    scene("theme-page-main", function(name) pages = panelScene(name, "home", 2, THEME) end)
-    for page = 2, pages do
-        scene("theme-page-main-p" .. page, panelScene, "home", 2, THEME, { page = page })
-    end
-    pages = 1
-    scene("theme-page-palettes", function(name) pages = panelScene(name, "home", 2, themePath(openPalettes)) end)
-    for page = 2, pages do
-        scene("theme-page-palettes-p" .. page, panelScene, "home", 2, themePath(openPalettes), { page = page })
-    end
-    scene("theme-page-intensity", panelScene, "home", 2, themePath("Intensity"))
-    scene("theme-page-apply", panelScene, "home", 2, themePath("Where colors apply"))
-    scene("theme-page-more-color", panelScene, "home", 2, themePath("More color"))
-    scene("theme-page-night", panelScene, "home", 2, themePath("Grayscale & night"))
-    scene("theme-page-night-palette", panelScene, "home", 2, themePath("Grayscale & night", "Night palette"))
-    scene("theme-page-battery-style", panelScene, "home", 2, themePath("Battery style"))
-    scene("theme-page-number-contrast", panelScene, "home", 2, themePath("Number contrast"))
-    scene("theme-page-main-rose-strong", panelScene, "home", 2, THEME,
-        { look = { palette = "rose", intensity = "strong" } })
-    scene("theme-page-main-teal-vivid", panelScene, "reader", 4, { "Theme & colors" },
-        { look = { palette = "teal", intensity = "vivid", background = true, bars = true } })
-    scene("theme-page-palettes-oak", panelScene, "home", 2, themePath(openPalettes),
-        { look = { palette = "oak" }, shelf = "shelf-wood" })
-    scene("theme-page-main-gray", panelScene, "home", 2, THEME,
-        { look = { palette = "sky", intensity = "strong" }, color = false })
-    scene("theme-page-main-night", panelScene, "home", 2, THEME,
-        { look = { palette = "sky", intensity = "strong", night_hues = true }, night = true })
-end
-
 if part("panels") then
     local looks = {
-        { "rose-soft", { palette = "rose", intensity = "soft" }, true },
         { "sky-medium", { palette = "sky", intensity = "medium" } },
         { "butter-strong", { palette = "butter", intensity = "strong" }, true },
         { "oak-medium", { palette = "oak", intensity = "medium" } },
@@ -422,17 +376,17 @@ if part("panels") then
         if entry[3] then scene("theme-panel-reader-" .. entry[1], panelScene, "reader", 2, nil, { look = entry[2] }) end
     end
     -- Accent toggles, soft surfaces, contrast boost.
-    scene("theme-panel-home-rose-no-accents", panelScene, "home", 2, nil,
+    scene("theme-panel-home-rose-no-accents", panelScene, "home", "settings", nil,
         { look = { palette = "rose", intensity = "strong", accent_off = { "icons", "rail", "checks", "labels" } } })
     scene("theme-panel-home-rose-no-surfaces", panelScene, "home", 1, nil,
         { look = { palette = "rose", intensity = "strong", surfaces = false } })
-    scene("theme-panel-home-rose-settings", panelScene, "home", 2, nil,
+    scene("theme-panel-home-rose-settings", panelScene, "home", "settings", nil,
         { look = { palette = "rose", intensity = "strong" } })
     scene("theme-panel-home-sky-boost", panelScene, "home", 1, nil,
         { look = { palette = "sky", intensity = "medium", contrast = true } })
     -- Background tint off and on.
-    scene("theme-panel-home-sky-settings", panelScene, "home", 2, nil, { look = { palette = "sky" } })
-    scene("theme-panel-home-sky-settings-wash", panelScene, "home", 2, nil,
+    scene("theme-panel-home-sky-settings", panelScene, "home", "settings", nil, { look = { palette = "sky" } })
+    scene("theme-panel-home-sky-settings-wash", panelScene, "home", "settings", nil,
         { look = { palette = "sky", background = true } })
     scene("theme-panel-reader-butter-wash", panelScene, "reader", 2, nil,
         { look = { palette = "butter", intensity = "strong", background = true } })
@@ -450,12 +404,10 @@ if part("panels") then
         { look = { palette = "teal", intensity = "vivid" }, color = false })
     scene("theme-panel-home-rose-night", panelScene, "home", 1, nil,
         { look = { palette = "rose", intensity = "strong" }, night = true })
-    scene("theme-panel-home-rose-night-hues", panelScene, "home", 1, nil,
-        { look = { palette = "rose", intensity = "strong", night_hues = true }, night = true })
     scene("theme-panel-home-night-palette-indigo", panelScene, "home", 1, nil,
-        { look = { palette = "rose", intensity = "strong", night_hues = true, night_palette = "indigo" }, night = true })
+        { look = { palette = "rose", intensity = "strong", night_palette = "indigo" }, night = true })
     scene("theme-panel-reader-night-palette-indigo", panelScene, "reader", 2, nil,
-        { look = { palette = "rose", intensity = "strong", night_hues = true, night_palette = "indigo" }, night = true })
+        { look = { palette = "rose", intensity = "strong", night_palette = "indigo" }, night = true })
 end
 
 -- ── Sheets ──────────────────────────────────────────────────────────────
@@ -495,16 +447,7 @@ local function passageSheet()
     UIManager:show(sheet)
     return sheet
 end
-local function sheetTarget(sheet, id)
-    for _, target in ipairs(sheet.targets) do
-        if target.id == id then
-            local r = target.screen
-            return Geom:new{ x = r.x + math.floor(r.w / 2), y = r.y + math.floor(r.h / 2), w = 0, h = 0 }
-        end
-    end
-    error("no sheet target " .. id)
-end
--- opts: look, color, night, press (a target id), shelf.
+-- opts: look, color, night, shelf.
 local function readerSheetScene(name, opts)
     opts = opts or {}
     look(opts.look)
@@ -517,10 +460,6 @@ local function readerSheetScene(name, opts)
         screen.bb:setInverse(0)
     end
     paint()
-    if opts.press then
-        sheet:handleEvent(Event:new("Gesture", { ges = "touch", pos = sheetTarget(sheet, opts.press), time = 0 }))
-        paint()
-    end
     emit(name)
     closeShown()
 end
@@ -547,8 +486,6 @@ if part("sheets") then
         { look = { palette = "rose", intensity = "strong" }, color = false })
     scene("theme-sheet-home-rose-night", homeSheetScene,
         { look = { palette = "rose", intensity = "strong" }, night = true })
-    scene("theme-sheet-home-rose-night-hues", homeSheetScene,
-        { look = { palette = "rose", intensity = "strong", night_hues = true }, night = true })
     scene("theme-sheet-reader-sage-medium", readerSheetScene)
     scene("theme-sheet-reader-rose-strong", readerSheetScene, { look = { palette = "rose", intensity = "strong" } })
     scene("theme-sheet-reader-sky-wash", readerSheetScene, { look = { palette = "sky", background = true } })
@@ -556,67 +493,8 @@ if part("sheets") then
         { look = { palette = "teal", intensity = "vivid", background = true, highlight = true } })
     scene("theme-sheet-reader-teal-gray", readerSheetScene,
         { look = { palette = "teal", intensity = "vivid" }, color = false })
-    scene("theme-sheet-reader-teal-night-hues", readerSheetScene,
-        { look = { palette = "teal", intensity = "vivid", night_hues = true }, night = true })
-end
-
--- ── Scopes: the press highlight ─────────────────────────────────────────
-local api
-if part("scopes") then
-    -- The gesture patch publishes show(): the panel in its real window, so the
-    -- press runs through the real feedback path.
-    local DataStorage = require("datastorage")
-    local data_dir = DataStorage.getDataDir
-    DataStorage.getDataDir = function() return "" end
-    local StubBar = require("ui/widget/container/widgetcontainer"):extend{}
-    function StubBar.height() return BAR_H end
-    function StubBar:getSize() return Geom:new{ w = W, h = BAR_H } end
-    function StubBar:paintTo() end -- the underlay draws the status bar
-    package.loaded.kobo_reader_chrome = { StatusBar = StubBar, StatusPopups = {}, goHome = function() end,
-        isHome = function() return true end }
-    local patched, patch_error = pcall(dofile, "/patches/2-kobo-menu-panel.lua")
-    DataStorage.getDataDir = data_dir
-    api = package.loaded.kobo_menu_panel
-    step("gesture patch " .. (patched and api and "loaded" or ("failed " .. tostring(patch_error))))
-
-    local function panelPress(name, scope)
-        look({ palette = "rose", intensity = "strong", press = scope })
-        mode({})
-        assert(api, "kobo_menu_panel.show is not published")
-        home_ui._kobo_panel = nil
-        api.show("home", home_ui, { tab_item_table = fakeTree() })
-        local panel = home_ui._kobo_panel
-        current.panel = panel
-        panel:switchMenuTab(1)
-        local container = panel.show_parent
-        local function paint()
-            homeUnderlay()
-            container:paintTo(screen.bb, 0, 0)
-        end
-        paint()
-        local x, y
-        for _, widget in ipairs(panel.widgets) do
-            local item = widget.item
-            if item and (item.text_func and item.text_func() or item.text) == "Recently opened" then
-                x, y = widget.dimen.x + math.floor(widget.dimen.w / 3), widget.dimen.y + math.floor(widget.dimen.h / 2)
-            end
-        end
-        assert(x, "no Recently opened row")
-        container:handleEvent(Event:new("Gesture", { ges = "touch", pos = Geom:new{ x = x, y = y, w = 0, h = 0 } }))
-        assert(panel._button_press and panel._button_press.down, "press feedback did not start")
-        paint()
-        emit(name)
-        panel:closeMenu()
-    end
-    for _, scope in ipairs({ "everywhere", "menus", "panel", "off" }) do
-        scene("theme-scope-" .. scope .. "-panel", panelPress, scope)
-        scene("theme-scope-" .. scope .. "-sheet", readerSheetScene,
-            { look = { palette = "rose", intensity = "strong", press = scope }, press = "lookup" })
-    end
-    scene("theme-scope-everywhere-sheet-gray", readerSheetScene,
-        { look = { palette = "rose", intensity = "strong" }, press = "lookup", color = false })
-    scene("theme-scope-everywhere-sheet-pair", readerSheetScene,
-        { look = { palette = "teal", intensity = "vivid" }, press = "highlight" })
+    scene("theme-sheet-reader-teal-night", readerSheetScene,
+        { look = { palette = "teal", intensity = "vivid" }, night = true })
 end
 
 -- ── Home shelves ────────────────────────────────────────────────────────
@@ -630,14 +508,12 @@ end
 if part("home") then
     scene("theme-home-default-mono", homeScene, { shelf = "shelf-mono" })
     scene("theme-home-default-wood", homeScene, { shelf = "shelf-wood" })
-    scene("theme-home-palette-off-rose", homeScene, { shelf = "shelf-mono", look = { palette = "rose" } })
+    scene("theme-home-palette-off-rose", homeScene, { shelf = "shelf-mono", look = { palette = "rose", shelves = false } })
     scene("theme-home-rose-medium", homeScene, { shelf = "shelf-mono", look = { palette = "rose", shelves = true } })
     scene("theme-home-sky-vivid", homeScene, { shelf = "shelf-mono",
         look = { palette = "sky", intensity = "vivid", shelves = true } })
     scene("theme-home-teal-strong", homeScene, { shelf = "shelf-wood",
         look = { palette = "teal", intensity = "strong", shelves = true } })
-    scene("theme-home-butter-soft", homeScene, { shelf = "shelf-mono-roomy",
-        look = { palette = "butter", intensity = "soft", shelves = true } })
     scene("theme-home-oak-wood", homeScene, { shelf = "shelf-mono", look = { palette = "oak", shelves = true } })
     scene("theme-home-walnut-wood", homeScene, { shelf = "shelf-mono-grain",
         look = { palette = "walnut", shelves = true } })
@@ -706,17 +582,14 @@ local function aboutScene(name)
     closeShown()
 end
 if part("bars") then
-    scene("theme-bars-off-default", readerScene, {})
+    scene("theme-bars-off", readerScene, { look = { bars = false } })
     scene("theme-bars-rose-strong", readerScene, { look = { palette = "rose", intensity = "strong", bars = true } })
     scene("theme-bars-teal-vivid-highlight", readerScene,
         { look = { palette = "teal", intensity = "vivid", bars = true, highlight = true } })
-    scene("theme-bars-oak-soft", readerScene, { look = { palette = "oak", intensity = "soft", bars = true } })
     scene("theme-bars-rose-gray", readerScene,
         { look = { palette = "rose", intensity = "strong", bars = true }, color = false })
     scene("theme-bars-rose-night", readerScene,
         { look = { palette = "rose", intensity = "strong", bars = true }, night = true })
-    scene("theme-bars-rose-night-hues", readerScene,
-        { look = { palette = "rose", intensity = "strong", bars = true, night_hues = true }, night = true })
     scene("theme-battery-soft", batteryStrip, {})
     scene("theme-battery-soft-night", batteryStrip, { night = true })
     scene("theme-about", aboutScene)

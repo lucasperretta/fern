@@ -10,10 +10,10 @@ name: Release
 # Inputs that are not in the repository, each pinned:
 #   koreader-kobov5-v2026.07.1.zip  KOReader release, checked by SHA-256 (tests/setup-host.sh)
 #   Storyteller Sync                upstream commit ef852ec; build-release.py checks every file's hash
-#   Kobo.tgz, libkoreader-cre.so    assets of this repository's build-inputs-v2026.07.1 release;
+#   Kobo.tgz, libkoreader-cre.so    assets of the release named by BUILD_INPUTS_TAG;
 #                                   build-release.py checks libnm.so and the module by hash.
 #                                   docs/development.md (Release package) says how that
-#                                   release is made, once per KOReader base.
+#                                   release is made for each set of pinned inputs.
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
       id-token: write        # sign the provenance attestation
       attestations: write    # store it
     env:
-      BUILD_INPUTS_TAG: build-inputs-v2026.07.1-3
+      BUILD_INPUTS_TAG: build-inputs-v2026.07.1-4
       STORYTELLERSYNC_REPO: https://github.com/Sirozha1337/storytellersync.koplugin
       STORYTELLERSYNC_COMMIT: ef852ec05e04b62569a83805ba7f54a7a9246d90
       GH_TOKEN: ${{ github.token }}

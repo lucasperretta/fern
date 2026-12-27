@@ -219,6 +219,16 @@ function BtMediaControl._activeAddress(plugin)
     return w and w.address or nil
 end
 
+-- Input files can disappear during a scan. Close even on a read error
+-- and let discovery try the remaining devices and the next scan.
+local function readInput(path, format)
+    local opened, file = pcall(io.open, path, "rb")
+    if not opened or not file then return nil end
+    local ok, text = pcall(file.read, file, format)
+    pcall(file.close, file)
+    if ok then return text end
+end
+
 --[[--
 Scan /sys/class/input/ for an AVRCP virtual input device.
 BlueZ creates these with "(AVRCP)" in the name.
@@ -227,53 +237,40 @@ BlueZ creates these with "(AVRCP)" in the name.
 @return string|nil  Device name
 --]]
 function BtMediaControl._findAvrcpEvdevDevice()
-    -- Method 1: scan /sys/class/input/ for AVRCP device name
-    -- Collect all AVRCP devices, prefer the device-specific one (has
-    -- the BT device name like "OpenRun Pro by Shokz (AVRCP)") over the
-    -- generic "AVRCP" device.
-    local handle = io.popen(
-        'for d in /sys/class/input/event*; do '
-        .. '  name_file="$d/device/name"; '
-        .. '  [ -f "$name_file" ] && name=$(cat "$name_file") && '
-        .. '  echo "$d $name"; '
-        .. 'done 2>/dev/null'
-    )
-    if handle then
-        local output = handle:read("*a")
-        handle:close()
-        local generic_path, generic_name = nil, nil
-        for line in output:gmatch("[^\n]+") do
-            local sys_path, dev_name = line:match("^(%S+)%s+(.+)$")
-            if sys_path and dev_name then
-                local ev_num = sys_path:match("event(%d+)")
-                if ev_num and dev_name:lower():find("avrcp") then
-                    local dev_path = "/dev/input/event" .. ev_num
-                    -- Prefer device-specific name (contains more than just "AVRCP")
-                    if dev_name ~= "AVRCP" then
-                        logger.warn("BtMediaControl: Found device-specific AVRCP evdev:",
-                            dev_path, "name:", dev_name)
-                        return dev_path, dev_name
-                    else
-                        generic_path = dev_path
-                        generic_name = dev_name
-                    end
+    -- Save battery on repeated scans. Keep the shell glob's order, including
+    -- event10 before event2, and prefer the first specific name to the last
+    -- generic one. A node can disappear between the listing and the read.
+    local events = {}
+    local ok = pcall(function()
+        for entry in require("libs/libkoreader-lfs").dir("/sys/class/input") do
+            if entry:match("^event%d+$") then events[#events + 1] = entry end
+        end
+    end)
+    if ok then
+        table.sort(events)
+        local generic
+        for _, event in ipairs(events) do
+            local name = readInput("/sys/class/input/" .. event .. "/device/name", "*l")
+            name = name and name:match("^%s*(.+)$")
+            if name and name:lower():find("avrcp", 1, true) then
+                local path = "/dev/input/" .. event
+                if name ~= "AVRCP" then
+                    logger.warn("BtMediaControl: Found device-specific AVRCP evdev:", path, "name:", name)
+                    return path, name
                 end
+                generic = path
             end
         end
-        -- Fall back to generic AVRCP device
-        if generic_path then
-            logger.warn("BtMediaControl: Found generic AVRCP evdev:",
-                generic_path, "name:", generic_name)
-            return generic_path, generic_name
+        if generic then
+            logger.warn("BtMediaControl: Found generic AVRCP evdev:", generic, "name:", "AVRCP")
+            return generic, "AVRCP"
         end
     end
 
     -- Method 2: check /proc/bus/input/devices for AVRCP / media keys.
     -- Blocks end at a blank line; KEY= usually appears after Handlers=.
-    handle = io.popen("cat /proc/bus/input/devices 2>/dev/null")
-    if handle then
-        local output = handle:read("*a")
-        handle:close()
+    local output = readInput(BtMediaControl.INPUT_DEVICES, "*a")
+    if output then
         local current_name, current_handlers, current_key_bitmap = nil, nil, nil
         local function consider_block()
             if not current_name or not current_handlers then return nil end
@@ -349,8 +346,9 @@ Try to open the AVRCP evdev device and merge media keys into the event map.
 @return boolean  true if an AVRCP device was found and opened
 --]]
 function BtMediaControl._tryEvdevApproach(address, strict)
-    local dev_path, dev_name, identity = BtMediaControl._findNode(address, strict)
-    if not dev_path then
+    -- A failed probe must not interrupt the fallback timer.
+    local ok, dev_path, dev_name, identity = pcall(BtMediaControl._findNode, address, strict)
+    if not ok or not dev_path then
         return false
     end
     local input = Device.input
@@ -425,10 +423,7 @@ BtMediaControl._node_names = {}
 --- The kernel's input devices: { name, uniq, id ("input5"), path
 --- ("/dev/input/event4") }, or nil when the list cannot be read.
 function BtMediaControl._listInputNodes()
-    local f = io.open(BtMediaControl.INPUT_DEVICES, "rb")
-    if not f then return nil end
-    local text = f:read("*a")
-    f:close()
+    local text = readInput(BtMediaControl.INPUT_DEVICES, "*a")
     if not text then return nil end
     local nodes, cur = {}, {}
     for line in (text .. "\n\n"):gmatch("([^\n]*)\n") do
@@ -766,9 +761,8 @@ function BtMediaControl._pollDbusMediaControl()
 
     -- The AVRCP evdev node exists only while a headset is connected.  Pick it
     -- up when it (re)appears instead of staying on D-Bus polling, which sees
-    -- no key presses on the Kobo MTK stack. Probing scans /sys and /proc
-    -- with two shells, so do it every third poll (about 6 s) rather than on
-    -- every 2 s tick on a one-core device; the first tick still probes.
+    -- no key presses on the Kobo MTK stack. Scan /sys and /proc on the
+    -- first tick and every third poll after that (about 6 s).
     BtMediaControl._dbus_poll_count = (BtMediaControl._dbus_poll_count or 0) + 1
     if BtMediaControl._dbus_poll_count % 3 == 1
             and BtMediaControl._tryEvdevApproach() then

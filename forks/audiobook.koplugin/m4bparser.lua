@@ -33,18 +33,17 @@ function MetadataParser:_findTool(cmd)
         local result = handle:read("*l")
         handle:close()
         if result and result ~= "" then
-            logger.warn("MetadataParser: found", cmd, "in PATH at", result)
+            logger.warn("MetadataParser: found", cmd, "in PATH")
             return result
         end
     end
     -- Check plugin bin/ directory
     if self.plugin_dir then
         local plugin_cmd = self.plugin_dir .. "/bin/" .. cmd
-        logger.dbg("MetadataParser: checking plugin path", plugin_cmd)
         local f = io.open(plugin_cmd, "r")
         if f then
             f:close()
-            logger.warn("MetadataParser: found", cmd, "in plugin bin at", plugin_cmd)
+            logger.warn("MetadataParser: found", cmd, "in plugin bin")
             return plugin_cmd
         end
     end
@@ -109,7 +108,6 @@ end
 -- ---------------------------------------------------------------------------
 
 function MetadataParser:parseWithFfprobe(path)
-    logger.warn("MetadataParser: parseWithFfprobe called for", path)
     local ffprobe_path = self:_findTool("ffprobe")
     if not ffprobe_path then
         logger.warn("MetadataParser: ffprobe not found, skipping")
@@ -448,14 +446,14 @@ function MetadataParser:extractCoverArt(audio_path, plugin_dir)
         shq(audio_path),
         shq(cache_path)
     )
-    logger.dbg("MetadataParser: extracting cover art:", cmd)
+    logger.dbg("MetadataParser: extracting cover art")
     local rc = os.execute(cmd)
 
     if rc == 0 or rc == true then
         local verify = io.open(cache_path, "r")
         if verify then
             verify:close()
-            logger.dbg("MetadataParser: cover art cached at", cache_path)
+            logger.dbg("MetadataParser: cover art cached")
             return cache_path
         end
     end
@@ -466,6 +464,9 @@ end
 function MetadataParser:clearOldCoverArt(plugin_dir, max_age_days)
     max_age_days = max_age_days or 30
     local cache_dir = plugin_dir .. "/cache/covers"
+    -- No folder, nothing old: do not start a shell while a book opens.
+    local dir, _err, errno = io.open(cache_dir, "r")
+    if dir then dir:close() elseif errno == 2 then return end
     -- Use find to delete old files; ignore errors
     local cmd = string.format(
         "find '%s' -type f -mtime +%d -delete 2>/dev/null",
@@ -614,7 +615,6 @@ end
 -- ---------------------------------------------------------------------------
 
 function MetadataParser:parse(path)
-    logger.warn("MetadataParser: parse() called for", path, "plugin_dir=", self.plugin_dir)
     local ext = (path:match("%.([^.]+)$") or ""):lower()
 
     -- ffprobe handles all formats; try it first

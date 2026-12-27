@@ -16,8 +16,6 @@ local lfs = require("libs/libkoreader-lfs")
 local Geom = require("ui/geometry")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local patch_dir = require("datastorage"):getDataDir() .. "/patches/"
-local Press = dofile(patch_dir .. "KoboPressFeedback.lua")
-Press.zone = "library" -- the theme's "Where colors apply"
 local StatusBar = dofile(patch_dir .. "kobo-status-bar.lua")
 -- Stock icons are flattened on white; on a colored bar that is a white box.
 -- This button keeps the glyph's alpha (setIcon re-runs init, so it stays).
@@ -223,6 +221,14 @@ end
 addPathPrefix = function(bar, path)
     local title = bar.title_widget
     local group = bar.title_group
+    -- setTitle keeps the title line's widgets, so the last folder's path is
+    -- still around the title: take it off before adding this folder's.
+    local old = group and group._library_path_prefix
+    if old then
+        group[2], group._library_path_prefix = title, nil
+        group:resetLayout()
+        old:free()
+    end
     if not (title and group and group[2] == title and title.max_width and title.getWidth and group.resetLayout) then
         return
     end
@@ -244,6 +250,7 @@ addPathPrefix = function(bar, path)
     if not prefix then return end
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     group[2] = HorizontalGroup:new{ align = "center", prefix, title }
+    group._library_path_prefix = prefix
     group:resetLayout()
 end
 
@@ -442,7 +449,7 @@ local function syncHomeFooter(chooser, bar)
     local OverlapGroup = require("ui/widget/overlapgroup")
     local size = Screen:scaleBySize(24)
     local top = math.floor((height - size) / 2)
-    local more = Press.icon(BarIconButton, {
+    local more = BarIconButton:new({
         icon = root .. "more", width = size, height = size,
         padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(16),
         padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -451,7 +458,7 @@ local function syncHomeFooter(chooser, bar)
     local buttons = HorizontalGroup:new{overlap_align = "right", more}
     local cloud
     if has_cloud then
-        table.insert(buttons, 1, Press.icon(BarIconButton, {
+        table.insert(buttons, 1, BarIconButton:new({
             icon = root .. "refresh-cw", width = size, height = size,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -460,7 +467,7 @@ local function syncHomeFooter(chooser, bar)
                 if shelf then shelf:refresh(true) end
             end,
         }))
-        cloud = Press.icon(BarIconButton, {
+        cloud = BarIconButton:new({
             icon = cloudIcon(), width = size, height = size,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -474,7 +481,7 @@ local function syncHomeFooter(chooser, bar)
             end,
         })
         table.insert(buttons, 1, cloud)
-        table.insert(buttons, 1, Press.icon(BarIconButton, {
+        table.insert(buttons, 1, BarIconButton:new({
             icon = root .. "arrow-down-wide-narrow", width = size, height = size,
             padding_left = Screen:scaleBySize(12), padding_right = Screen:scaleBySize(12),
             padding_top = top, padding_bottom = math.max(0, height - size - top),
@@ -524,7 +531,7 @@ syncPageControls = function(self, bar)
             local height = StatusBar.height()
             glyph = glyph or StatusBar.pixels(21)
             local x, y = math.floor((width - glyph) / 2), math.floor((height - glyph) / 2)
-            return Press.icon(BarIconButton, {
+            return BarIconButton:new({
                 icon = root .. name, width = glyph, height = glyph,
                 padding_left = x, padding_right = width - glyph - x,
                 padding_top = y, padding_bottom = height - glyph - y,
@@ -602,8 +609,11 @@ local function readerGoHome(reader, search, before)
         if not reader.document then return end
         -- ReaderUI dispatches the native CloseDocument event before closing
         -- the document. Storyteller observes it through its existing plugin.
+        -- Audiobook Read-Along reads this mark: Fern goes on after this close.
+        reader.fern_going_home = true
         local ok, err = pcall(reader.onClose, reader)
         if not ok then
+            reader.fern_going_home = nil
             -- A failed close must not block every later Home/Search tap either.
             home_navigation_pending[reader] = nil
             error(err, 0)
@@ -634,6 +644,12 @@ package.loaded.kobo_reader_chrome = {
         local chooser = ui and ui.file_chooser
         local bar = chooser and chooser.custom_title_bar
         return bar and bar._home_controls ~= nil
+    end,
+    -- That status bar, for the panel to paint by itself. Not while the Search field covers it.
+    homeStatusBar = function(ui)
+        local chooser = ui and ui.file_chooser
+        local bar = chooser and chooser.custom_title_bar
+        return bar and not chooser._library_search_overlay and bar._home_controls or nil
     end,
     -- Folders above Home show Home's footer, whose Up replaces the "../" row.
     browser_footer = BottomPanel ~= nil,

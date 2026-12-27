@@ -2,29 +2,37 @@
 Fern reading: progress sync rows stay where the reader was and answer on
 their own row (U9, R38; gallery QR22 and K4, approved).
 
-In a book's panel, More › Storyteller and More › Libraries & services ›
-Progress sync:
+In a book's panel, Accounts › Storyteller and Accounts › Progress sync:
 - "Sync now", "Push progress now", "Pull progress now" (Storyteller) and
   "Push progress from this device now", "Pull progress from other devices
   now" (Progress sync) keep the panel open. The row says what happened:
-  "Checking… · Cancel" while it works (Wi-Fi coming up, the server), then "Pushed",
-  "In sync", "Moved to p. N" (the page behind the panel moved) or "None
-  saved". The plugin's success boxes ("Progress has been pushed." and the
-  like) are dropped: the row is the answer (U2). Errors and the plugin's
-  questions (which position to keep) still open over the panel, because
-  they need the reader.
-- "Link this book" (Storyteller) opens its book list over the kept panel;
-  the row's own label then names the linked book, and the "Linked to" box
-  is dropped.
-- "Sync on open and close" (Storyteller, Fern's own row) no longer covers
-  the panel with "Reopen the book to apply this setting.": the row itself
-  says "after reopening" while its switch differs from the value the book
-  opened with (R17: the condition the reader can't see, next to its
-  control).
-Tap a waiting row again to cancel; a sent Keep Kobo save says "Saving…"
-and is reported, not cancelled. Closing the panel clears its answers,
-keeps a queued Push or bookmark worker going, and lets a sent Progress sync
-Pull finish for the same book.
+  "Checking…" with Cancel while it works, then "Pushed", "In sync", "Moved to
+  p. N" (the page behind the panel moved) or "None saved". The plugin's
+  success boxes are dropped: the row is the answer (U2). The plugin's
+  questions (which position to keep) still open over the panel, because they
+  need the reader.
+- What goes wrong with a Storyteller row stands on the row too, with Retry or
+  Sign in. Only without the row (the panel is closed, or the stock list shows)
+  a window says it. Progress sync's errors open as KOReader draws them.
+- "Link this book" waits on its row and opens its list over the kept panel.
+- "Sync on open and close" (Storyteller, Fern's own row) no longer covers the
+  panel with "Reopen the book to apply this setting.": the row says so while
+  its switch differs from the value the book opened with (R17: the condition
+  the reader can't see, next to its control).
+Tap a waiting row again to cancel; a sent Keep Kobo save says "Saving…" and is
+reported, not cancelled. Closing the panel clears its answers, keeps a queued
+Push or bookmark worker going, and lets a sent Progress sync Pull finish for
+the same book.
+"Sync now" checks in a worker, so the reader stays usable. When Storyteller
+holds another place, its question opens even with the panel closed meanwhile,
+over the book; in sync, nothing opens then. A check whose page was turned
+meanwhile, as narration does, runs again for the new page: three checks in
+all, then the plugin's own. A check in the worker opens nothing over the Sleep
+screen or the listening lock screen: the next "Sync now" asks.
+Without Wi-Fi "Sync now" turns it on at once and then checks; Cancel turns it
+off again. Nothing else here starts Wi-Fi.
+What the plugin says of a save or a check nobody waits for on a row, when it
+went well, is dropped: only problems open a window.
 
 Rows are matched by their own label, wherever the plugin puts them, and
 only rows with a callback and no sub-menu are touched. A plugin that is
@@ -46,7 +54,6 @@ M.ROWS = {
     storytellersync = { "Sync now", "Push progress now", "Pull progress now" },
     kosync = { "Push progress from this device now", "Pull progress from other devices now" },
 }
-M.STAY = M.ROWS -- earlier name, kept for callers
 M.LINK_ROW = { "Link this book", "Book Linked (%1)", "Book Linked (%1 %2)" }
 M.REOPEN_ROW = "Sync on open and close"
 M.REOPEN_MESSAGE = "Reopen the book to apply this setting."
@@ -79,6 +86,8 @@ M.VALUES = {
 }
 -- An answer waits at most this long (seconds) for the plugin's message.
 M.WAIT = 300
+-- Checks in a worker for one tap on Sync now, in all, while the page keeps turning.
+M.CHECKS = 3
 
 local function walk(items, fn, depth)
     if type(items) ~= "table" or (depth or 0) > 6 then return end
@@ -124,6 +133,35 @@ function M.kindOf(text)
     end
 end
 
+-- What went wrong, as the plugin says it, and how Fern does: the kind of the row's answer and its text.
+local FAILED, UNSAVED = "Could not check Storyteller. Check Wi-Fi and the book link.",
+    "Could not confirm the Storyteller save. The Kobo position was kept."
+M.PROBLEMS = {
+    [FAILED] = "failed",
+    ["Could not check Storyteller. The Kobo position was kept."] = "failed",
+    [UNSAVED] = "failed",
+    ["Storyteller denied access. The Kobo position was kept."] = "denied",
+    ["This book is not linked to a Storyteller book. Use 'Link this book' from the menu."] = "unlinked",
+    ["Please login first."] = "signed_out",
+}
+M.NOT_LINKED = "This book is not linked to a Storyteller book. Link it in the last row."
+-- What a check of the plugin's own, with no row, says when all is well. The page or the sync icon shows it.
+M.QUIET = {}
+for _i, text in ipairs({ "Kobo position saved to Storyteller.", "Progress synchronized.", "Progress pushed.", "Already in sync.",
+        "No bookmark on Storyteller yet.", "Saving the Kobo position to Storyteller…" }) do M.QUIET[text] = true end
+
+-- push: the message answers Push progress now.
+function M.problemOf(text, push)
+    if type(text) ~= "string" then return nil end
+    for message, kind in pairs(M.PROBLEMS) do
+        if text == _(message) then return kind, kind == "unlinked" and _(M.NOT_LINKED) or text end
+    end
+    local before = _("Sync error: %1"):match("^(.-)%%1")
+    if before and before ~= "" and text:sub(1, #before) == before then return "failed", _(push and UNSAVED or FAILED) end
+end
+
+local function account() return package.loaded.fern_storyteller_account end
+
 local function currentPage(plugin)
     local ui = plugin and plugin.ui
     if ui and ui.getCurrentPage then
@@ -132,6 +170,7 @@ local function currentPage(plugin)
     end
 end
 
+local Device = require("device")
 local UIManager = require("ui/uimanager")
 
 local function waiting()
@@ -144,7 +183,74 @@ function M.repaint(p)
     if not ok then logger.warn("Fern reading sync:", err) end
 end
 
-local function finish(p, value)
+-- The Sleep screen or Audiobook Read-Along's listening lock screen is up.
+local function covered()
+    local LockScreen = package.loaded["audiobook_lockscreen"]
+    return Device.screen_saver_mode or LockScreen and LockScreen.isLocked()
+end
+
+-- What the Storyteller page draws for the row (FernStorytellerAccount.lua). The stock list draws _fern_value.
+local function setAnswer(item, kind, value, text)
+    item._fern_answer = kind and { kind = kind, value = value, text = text } or nil
+end
+
+local function saving(p)
+    p.item._fern_value = _("Saving…")
+    setAnswer(p.item, "saving", _("Saving…"), _("Already sent. It can’t be canceled."))
+end
+
+-- text: "Checking…" or "Waiting for Wi-Fi…".
+local function wait(p, text)
+    p.item._fern_value = T(_("%1 · Cancel"), text or _(M.VALUES.checking))
+    setAnswer(p.item, "wait", text or _(M.VALUES.checking))
+end
+
+-- The sync icon belongs to the request, even after its panel goes away.
+-- Closing the book can stop its worker without delivering a result.
+local function turnBook(p)
+    local sign, plugin = package.loaded.kobo_status_sign, p.plugin
+    if type(sign) ~= "table" or not sign.turnBook or not (plugin.ui and plugin.ui.document) then return end
+    if plugin._fern_end_turn then plugin._fern_end_turn() end
+    local active = true
+    local ok, stop = pcall(sign.turnBook, function()
+        return active and not p.cancelled and not plugin.book_sync.closed and not Device.screen_saver_mode
+    end)
+    if not ok or type(stop) ~= "function" then active = false; return end
+    local restore = {}
+    local function done()
+        if not active then return end
+        active = false
+        p.end_turn, plugin._fern_end_turn = nil, nil
+        for _, undo in pairs(restore) do undo() end
+        pcall(stop)
+    end
+    p.end_turn, plugin._fern_end_turn = done, done
+    local function watch(event)
+        local native, original = plugin[event], rawget(plugin, event)
+        local function handle(...)
+            if event == "registerEvents" then
+                -- Changing Automatically sync replaces these two handlers.
+                native(...)
+                watch("onSuspend")
+                watch("onCloseDocument")
+                return
+            end
+            done()
+            if native then return native(...) end
+        end
+        plugin[event] = handle
+        restore[event] = function()
+            if plugin[event] == handle then plugin[event] = original end
+        end
+    end
+    watch("onSuspend")
+    watch("onCloseDocument")
+    watch("onCloseWidget")
+    if plugin.registerEvents then watch("registerEvents") end
+end
+
+local function finish(p, value, kind, text)
+    if p.end_turn then p.end_turn() end
     if p.timeout then
         if UIManager.unschedule then UIManager:unschedule(p.timeout) end
         p.timeout = nil
@@ -152,14 +258,25 @@ local function finish(p, value)
     if p.comparison and p.comparison._fern_sync_job == p then
         p.comparison._fern_sync_job = nil
     end
+    local kept = p.plugin.book_sync
+    if kept and kept._fern_sync_job == p then kept._fern_sync_job = nil end
     if p.item._fern_job ~= p then return end
     p.item._fern_job = nil
     p.item._fern_value = value
+    setAnswer(p.item, kind or value and "done", value, text)
     M.repaint(p)
+end
+
+-- A problem of a Storyteller row, on the row.
+local function fail(p, kind, text)
+    local value = kind == "failed" and _("Retry") or kind == "denied" and _("Sign in") or nil
+    finish(p, value, kind, text)
 end
 
 local function cancel(p)
     p.cancelled = true
+    if p.connection then p.connection:cancel() end
+    if p.link and p.worker then p.worker() end
     local book_sync = p.plugin.book_sync
     if p.worker and book_sync then
         if book_sync.keep_kobo_job == p.worker then
@@ -171,6 +288,43 @@ local function cancel(p)
     finish(p)
 end
 
+-- A problem no row can say, because none asked or its page is gone: one window, with what to do next. Nothing opens
+-- over the Sleep screen or the listening lock screen. Returns whether that is settled here.
+local window
+function M.notice(plugin, kind, text)
+    local Account = account()
+    if not (Account and Account.window and plugin) then return false end
+    if covered() or window and not window.closed then return true end
+    local lines, button, icon = { { text = text, bold = true } }, nil, "book-action-warning"
+    if kind == "failed" then
+        button = Account.main("retry", _("Retry"), function() M.syncNow(plugin) end)
+    elseif kind == "denied" then
+        lines[2] = { text = _("Sign in with an account that can open this book.") }
+        button = Account.main("signin", _("Sign in"), function() Account.signIn(plugin) end)
+    elseif kind == "unlinked" then
+        lines, icon = { { text = _("Link this book to share its reading position."), bold = true } }, Account.icon("link")
+        button = Account.main("link", _("Link this book"), function()
+            local Link = package.loaded.fern_book_link
+            if Link then Link.again(plugin) else require("StorytellerBookLink").showBookLinkDialog(plugin) end
+        end)
+    else
+        lines, icon = { { text = _("Sign in to share your reading position."), bold = true } }, Account.icon("account")
+        button = Account.main("signin", _("Sign in"), function() Account.signIn(plugin) end)
+    end
+    window = Account.window{ title = _("Reading position"), icon = icon, lines = lines, actions = { Account.closing(), button } }
+    return true
+end
+
+-- A problem of a Storyteller row: on the row while its page is there, else in a window.
+local function problem(p, kind, text)
+    if p.menu and not p.closed and p.item._fern_inline and p.item._fern_job == p and kind ~= "signed_out" then
+        fail(p, kind, text)
+        return true
+    end
+    finish(p)
+    return M.notice(p.plugin, kind, text)
+end
+
 -- Associate a native callback with the row that started it. No other
 -- operation's messages or callbacks can answer this row.
 local function run(p, callback, ...)
@@ -178,14 +332,34 @@ local function run(p, callback, ...)
     M.active, p.in_network = p, false
     local ok, result = pcall(callback, ...)
     M.active, p.in_network = previous, in_network
-    if not ok then error(result, 0) end
+    if not ok then
+        if p.end_turn then p.end_turn() end
+        error(result, 0)
+    end
     return result
+end
+
+-- What a check of Sync now is about. The plugin drops the answer, without a
+-- word, when any of it changed meanwhile.
+local function subject(p)
+    local ui, settings = p.plugin.ui or {}, p.plugin.settings or {}
+    return { ui.document or false, ui.doc_settings or false, settings.server_url or false, settings.auth_token or false,
+        p.plugin.fern_sync_target or false,
+        ui.doc_settings and ui.doc_settings.readSetting and ui.doc_settings:readSetting("storyteller_book_uuid") or false }
+end
+
+local function sameSubject(p, target)
+    for i, value in ipairs(subject(p)) do if value ~= target[i] then return false end end
+    return true
 end
 
 local function continuation(p, callback, survives_close, sent_push)
     p.deferred = true
     return function(...)
         if (not p.cancelled or sent_push) and (not p.closed or survives_close) then
+            -- A tap waiting for Wi-Fi belongs to this edition and sign-in.
+            -- A write already sent still gets its answer.
+            if p.push_target and not sameSubject(p, p.push_target) then return finish(p) end
             return run(p, callback, ...)
         end
     end
@@ -212,6 +386,7 @@ local function wrapNetwork()
             NetworkMgr[name] = function(self, callback, ...)
                 local p = M.active
                 if not p or type(callback) ~= "function" then return native(self, callback, ...) end
+                if p.name == "storytellersync" and p.push then p.push_target = subject(p) end
                 local deferred = p.deferred
                 local later = runNetwork(p, native, self, continuation(p, callback, p.push), ...)
                 if not later then p.deferred = deferred end
@@ -221,7 +396,8 @@ local function wrapNetwork()
     end
 end
 
--- KOSync uses Turbo HTTP; its callback is delivered outside the menu call.
+-- With KOReader's DUSE_TURBO_LIB on, KOSync's answer comes after the menu call.
+-- Off, as KOReader ships it, the request holds the reader until it is answered.
 local function wrapKOSyncClient()
     local ok, Client = pcall(require, "KOSyncClient")
     if not ok or Client._fern_sync then return end
@@ -232,7 +408,7 @@ local function wrapKOSyncClient()
             Client[name] = function(self, ...)
                 local p = M.active
                 local callback = select(index, ...)
-                if not p or p.plugin.name ~= "kosync" or type(callback) ~= "function" then
+                if not p or p.name ~= "kosync" or type(callback) ~= "function" then
                     return native(self, ...)
                 end
                 local args = { ... }
@@ -270,6 +446,24 @@ local function wrapStorytellerPull(plugin)
     end
 end
 
+local function startCheck(p)
+    local book_sync = p.comparison
+    p.checks = (p.checks or 0) + 1
+    -- The plugin's own check, when the page turns faster than Storyteller
+    -- answers, or without Wi-Fi: there it returns at once and asks when Wi-Fi
+    -- is back, which the check in a worker would not.
+    if p.checks > M.CHECKS or not require("ui/network/manager"):isConnected() then return book_sync:compare(true) end
+    p.check = { subject = subject(p), position = book_sync:localPosition() }
+    return book_sync:compareAsync(function() return not covered() end)
+end
+
+-- The answer is about a page that was turned since, in the same book and account.
+local function pageTurned(p, check)
+    if not check or p.comparison.closed then return false end
+    if not sameSubject(p, check.subject) then return false end
+    return not require("LocatorHelper").locatorsEqual(p.comparison:localPosition(), check.position)
+end
+
 local function wrapBookmarkJob()
     local ok, Job = pcall(require, "StorytellerBookmarkJob")
     if not ok or Job._fern_sync or not Job.start then return end
@@ -277,12 +471,21 @@ local function wrapBookmarkJob()
     local start = Job.start
     Job.start = function(work, done, ...)
         local p = M.active
-        if not p or p.plugin.name ~= "storytellersync" then return start(work, done, ...) end
-        local worker = start(work, continuation(p, function(...)
-            p.deferred = false
-            done(...)
+        if not p or p.name ~= "storytellersync" then return start(work, done, ...) end
+        local worker = start(work, continuation(p, function(result, ...)
+            local turned = pageTurned(p, p.check)
+            p.deferred, p.check = false, nil
+            done(result, ...)
+            if turned and not covered() then
+                if result and result.remote then
+                    startCheck(p)
+                else
+                    UIManager:show(require("ui/widget/infomessage"):new{
+                        text = _("Could not check Storyteller. Check Wi-Fi and the book link."), timeout = 3 })
+                end
+            end
             if not p.deferred then finish(p) end
-        end, true), ...)
+        end, not p.link), ...)
         p.worker = worker
         if worker and p.comparison then p.comparison._fern_sync_job = p end
         -- Cancel stops the Keep Kobo check. Once the write is sent, the row
@@ -290,11 +493,73 @@ local function wrapBookmarkJob()
         p.observing_save = worker and p.comparison and p.comparison.keep_kobo_saving and true or nil
         local value = p.observing_save and _("Saving…") or waiting()
         if worker and p.item._fern_job == p and p.item._fern_value ~= value then
-            p.item._fern_value = value
+            if p.observing_save then saving(p) else wait(p) end
             M.repaint(p)
         end
         return worker
     end
+end
+
+-- Sync now without Wi-Fi turns it on at once, without a question. Only this row does: Push and Pull keep KOReader's
+-- own question, and the automatic path is unchanged. go() is the check. Returns false when it can't be started here.
+local function connectFirst(p, go)
+    local Account, NetworkMgr = account(), require("ui/network/manager")
+    local book_sync = p.plugin.book_sync
+    local inherited = book_sync.takeWifi and book_sync:takeWifi()
+    if not (Account and Account.connect) or not inherited and NetworkMgr:isConnected() then return false end
+    p.deferred = true
+    local target = subject(p)
+    local attempt = Account.connect(function()
+        p.connection = nil
+        if p.cancelled then return end
+        if book_sync.closed or not sameSubject(p, target) then return finish(p) end
+        p.deferred, p.page = false, currentPage(p.plugin)
+        if p.item._fern_job == p then
+            wait(p)
+            M.repaint(p)
+        end
+        local ok, err = pcall(run, p, go)
+        if not ok then logger.warn("Fern reading sync:", err) end
+        if not ok or not p.deferred then finish(p) end
+    end, function(reason)
+        p.connection = nil
+        if p.cancelled then return end
+        if reason == "failed" and not book_sync.closed and sameSubject(p, target) then return problem(p, "failed", _(FAILED)) end
+        finish(p)
+        if reason == "radio" then NetworkMgr.quietWifi:noticeRadioFault(true) end
+    end, inherited)
+    if not attempt then
+        p.deferred = false
+        return false
+    end
+    if not attempt.over then
+        p.connection = attempt
+        book_sync._fern_sync_job = p
+        wait(p, _("Waiting for Wi-Fi…"))
+    end
+    return true
+end
+
+-- An automatic save that is being sent goes first: the check then reads what it wrote.
+local function afterSave(p, go)
+    p.deferred, p.waiting_save = true, true
+    p.comparison._fern_sync_job = p
+    local target = subject(p)
+    local left = 100 -- 25 s, as StorytellerBookSync.lua waits for it
+    local function step()
+        if p.cancelled or p.comparison._fern_sync_job ~= p then return end
+        if p.comparison.closed or covered() or not require("ui/network/manager"):isConnected() then return finish(p) end
+        if not sameSubject(p, target) then return finish(p) end
+        left = left - 1
+        if p.comparison.auto_job_writes and left > 0 then return UIManager:scheduleIn(0.25, step) end
+        p.waiting_save = nil
+        if p.comparison.auto_job_writes then return problem(p, "failed", _(FAILED)) end
+        p.deferred = false
+        local ok, err = pcall(run, p, go)
+        if not ok then logger.warn("Fern reading sync:", err) end
+        if not ok or not p.deferred then finish(p) end
+    end
+    UIManager:scheduleIn(0.25, step)
 end
 
 -- Turning Wi-Fi on continues the row's existing job. It is not the
@@ -317,6 +582,7 @@ local function trackChoice(p, widget)
     p.choice = true
     p.choice_widget = widget
     p.item._fern_value = nil
+    setAnswer(p.item)
     if p.timeout and UIManager.unschedule then UIManager:unschedule(p.timeout) end
     M.repaint(p)
     local dismiss = widget.tap_close_callback
@@ -324,8 +590,8 @@ local function trackChoice(p, widget)
         finish(p)
         if dismiss then return dismiss(...) end
     end
-    for _, row in ipairs(widget.buttons or {}) do
-        for _, button in ipairs(row) do
+    for _i, row in ipairs(widget.buttons or {}) do
+        for _j, button in ipairs(row) do
             if button.callback then
                 local callback = button.callback
                 button.callback = function(...)
@@ -333,8 +599,12 @@ local function trackChoice(p, widget)
                     p.choice = false
                     p.choice_widget = nil
                     p.deferred = false
+                    local before = currentPage(p.plugin)
                     local result = run(p, callback, ...)
-                    if not p.deferred then finish(p) end
+                    local page = currentPage(p.plugin)
+                    if not p.deferred then
+                        finish(p, before and page and page ~= before and T(_(M.VALUES.moved), page) or nil)
+                    end
                     return result
                 end
             end
@@ -360,6 +630,19 @@ local show = UIManager.show
 function UIManager:show(widget, ...)
     local p = M.active
     if p and p.cancelled then return end
+    if (not p or p.name == "storytellersync") and type(widget) == "table" and type(widget.text) == "string" and not disabled() then
+        local trouble, text = M.problemOf(widget.text, p and p.push)
+        if trouble then
+            if p then
+                if problem(p, trouble, text) then return end
+            else
+                local reader = package.loaded["apps/reader/readerui"]
+                if M.notice(reader and reader.instance and reader.instance.storytellersync, trouble, text) then return end
+            end
+        elseif not p and account() then
+            for message in pairs(M.QUIET) do if widget.text == _(message) then return end end
+        end
+    end
     if p and type(widget) == "table" and not disabled() then
         local kind = M.kindOf(widget.text)
         if kind == "moved" then
@@ -369,7 +652,7 @@ function UIManager:show(widget, ...)
             return
         elseif kind then
             if kind ~= "checking" then
-                finish(p, M.VALUES[kind] and _(M.VALUES[kind]))
+                finish(p, M.VALUES[kind] and _(M.VALUES[kind]), kind == "none" and "none" or nil)
             end
             return
         elseif p.closed and p.kosync_pull then
@@ -378,16 +661,17 @@ function UIManager:show(widget, ...)
             if widget.ok_callback then trackWifiPrompt(p, widget) end
         elseif widget.tag ~= "NetworkMgr" then
             if widget.buttons or widget.ok_callback then
-                if p.closed then
-                    local book_sync = p.plugin.book_sync
-                    -- The dialog never reached the window stack. Closing it
-                    -- through UIManager would queue a flash for its frame.
-                    if book_sync and book_sync.dialog == widget then book_sync.dialog = nil end
+                if p.end_turn then p.end_turn() end -- the position sheet is the result
+                if not p.closed then
+                    trackChoice(p, widget)
+                elseif not p.comparison then
                     return
                 end
-                trackChoice(p, widget)
+                -- Sync now's question opens over the book when the panel is closed.
             elseif type(widget.text) == "string" then
                 finish(p)
+                -- A check that fails because the Kobo went to sleep, or while it is locked.
+                if p.comparison and p.choice == nil and covered() then return end
             end
         end
     end
@@ -413,7 +697,7 @@ local function attach(p, item, menu)
     p.item, p.menu, p.closed = item, menu, false
     item._fern_job = p
     item._fern_menu = menu
-    item._fern_value = p.observing_save and _("Saving…") or waiting()
+    if p.observing_save then saving(p) else wait(p, p.connection and _("Waiting for Wi-Fi…")) end
     if not menu then return end
     if not menu._fern_sync_items then
         menu._fern_sync_items = {}
@@ -424,7 +708,8 @@ local function attach(p, item, menu)
                 if job and job.menu == m then
                     job.closed = true
                     job.menu = nil
-                    if hasComparisonWorker(job) then
+                    -- Sync now belongs to the book, even while waiting for a write or for Wi-Fi.
+                    if job.connection or job.waiting_save or hasComparisonWorker(job) then
                         it._fern_job = nil
                     else
                         finish(job)
@@ -438,6 +723,7 @@ local function attach(p, item, menu)
                 if it._fern_menu == m then
                     it._fern_menu = nil
                     it._fern_value = nil
+                    setAnswer(it)
                 end
             end
             m._fern_sync_items = {}
@@ -448,7 +734,18 @@ local function attach(p, item, menu)
     p.menu_items[item] = true
 end
 
-function M.answering(item, plugin, link)
+-- Sync now of each open book's plugin, for Retry in a window: on its page's row when that is there.
+M.sync_items = setmetatable({}, { __mode = "k" })
+function M.syncNow(plugin)
+    local Account = account()
+    local page = Account and Account.pageOf and Account.pageOf(plugin)
+    local item = page and page.items.sync or M.sync_items[plugin]
+    if item then return item.callback(page and page.panel) end
+end
+
+-- name: the plugin's own. KOReader changes plugin.name when it registers the
+-- instance ("readerkosync" in a book).
+function M.answering(item, plugin, name, link)
     local callback = item.callback
     item._fern_sync = true
     item.keep_menu_open = true
@@ -457,7 +754,7 @@ function M.answering(item, plugin, link)
         if item._fern_value then return item._fern_value end
         if value_of then return value_of() end
     end
-    if plugin.name == "storytellersync" and item.text == _("Sync now") then
+    if name == "storytellersync" and item.text == _("Sync now") then
         -- Stock TouchMenu draws the label but does not read mandatory_func.
         local text_of = item.text_func
         item.text_func = function()
@@ -467,11 +764,12 @@ function M.answering(item, plugin, link)
             end
             return text_of and text_of() or item.text
         end
+        M.sync_items[plugin] = item
         item._fern_sync_attach = function(menu)
             if type(menu) ~= "table" or disabled() then return end
             local book_sync = plugin.book_sync
             local job = book_sync and book_sync._fern_sync_job
-            if job and job.closed and hasComparisonWorker(job) then
+            if job and job.closed and (job.connection or job.waiting_save or hasComparisonWorker(job)) then
                 attach(job, item, menu)
                 return job
             end
@@ -492,7 +790,7 @@ function M.answering(item, plugin, link)
             return
         end
         wrapNetwork()
-        if plugin.name == "kosync" then
+        if name == "kosync" then
             wrapKOSyncClient()
         else
             wrapBookmarkJob()
@@ -500,7 +798,7 @@ function M.answering(item, plugin, link)
         end
 
         local push = item.text == _("Push progress now") or item.text == _("Push progress from this device now")
-        local p = { plugin = plugin, page = currentPage(plugin), running = true, link = link, push = push }
+        local p = { plugin = plugin, name = name, page = currentPage(plugin), running = true, link = link, push = push }
         attach(p, item, type(menu) == "table" and menu or nil)
 
         local action = callback
@@ -510,7 +808,7 @@ function M.answering(item, plugin, link)
             if book_sync.keep_kobo_job then
                 -- An automatic Keep Kobo save already owns the worker.
                 p.observing_save, p.running = true, false
-                item._fern_value = _("Saving…")
+                saving(p)
                 if schedule then
                     p.timeout = function()
                         if book_sync.keep_kobo_job then
@@ -525,8 +823,17 @@ function M.answering(item, plugin, link)
                 M.repaint(p)
                 return
             end
-            action = function()
-                return book_sync:compareAsync(function() return not p.closed end)
+            action = function() return startCheck(p) end
+            if book_sync.auto_job_writes and book_sync.settleAuto then
+                action = function() return afterSave(p, function() return startCheck(p) end) end
+            end
+        end
+        if item._fern_sync_attach and book_sync and plugin.isLoggedIn and plugin:isLoggedIn() then
+            turnBook(p)
+            local go, args = action, { n = select("#", ...), ... }
+            action = function(m)
+                local function check() return go(m, unpack(args, 1, args.n)) end
+                if not connectFirst(p, check) then return check() end
             end
         end
         local ok, result = pcall(run, p, action, menu, ...)
@@ -541,6 +848,7 @@ function M.answering(item, plugin, link)
                     p.timeout, p.expired = nil, true
                     if item._fern_job == p then
                         item._fern_value = nil
+                        setAnswer(item)
                         M.repaint(p)
                     end
                 else
@@ -583,9 +891,9 @@ function M.adjust(name, items, plugin)
         if item._fern_sync or item.sub_item_table or type(item.callback) ~= "function" then return end
         local text = item.text
         if rows[text] and not item.checked_func then
-            M.answering(item, plugin)
+            M.answering(item, plugin, name)
         elseif name == "storytellersync" and not item.checked_func and isLinkRow(item) then
-            M.answering(item, plugin, true)
+            M.answering(item, plugin, name, true)
         elseif name == "storytellersync" and text == _(M.REOPEN_ROW) and type(item.checked_func) == "function" then
             item._fern_sync = true
             local ok, at_open = pcall(item.checked_func)

@@ -4,9 +4,34 @@ local Model = {}
 
 local audio_extensions = { m4b = true, m4a = true, mp3 = true, ogg = true, opus = true, flac = true, wav = true }
 
-local function fold(text)
-    if type(text) ~= "string" then return "" end
-    return utf8proc.lowercase(util.fixUtf8(text, "?")):gsub("[%p%c]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+local function lower(text)
+    return type(text) == "string" and utf8proc.lowercase(util.fixUtf8(text, "?")) or ""
+end
+
+local function words(text)
+    return text:gsub("[%p%c]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+end
+
+-- What [%p] leaves out: every apostrophe counts as the straight one, the other
+-- curly quotation marks, the dashes and the ellipsis as any punctuation.
+local marks = { ["‘"] = "'", ["’"] = "'", ["‛"] = "'", ["‚"] = " ", ["“"] = " ", ["”"] = " ", ["„"] = " ", ["‟"] = " ",
+    ["‐"] = " ", ["‑"] = " ", ["‒"] = " ", ["–"] = " ", ["—"] = " ", ["―"] = " ", ["…"] = " " }
+
+-- For Search, joined: an apostrophe inside a word doesn't split it.
+local function fold(text, joined)
+    text = lower(text)
+    if text:find("\226\128", 1, true) then text = text:gsub("\226\128[\144-\166]", marks) end -- their bytes in UTF-8
+    if joined and text:find("'", 1, true) then text = text:gsub("([^%p%s%c])'%f[^%p%s%c]", "%1") end
+    return words(text)
+end
+
+-- Two spellings of one series name compare equal.
+Model.seriesKey = fold
+
+-- The one series a catalog book counts for: the first, if it is in several.
+function Model.firstSeries(book)
+    local name = book.first_series or book.series
+    return type(name) == "string" and name ~= "" and name or nil
 end
 
 local function asset(book, format)
@@ -25,6 +50,13 @@ local function names(values)
         end
     end
     return table.concat(result, ", ")
+end
+
+-- When the signed-in reader last read a catalog book, on any device, in seconds.
+-- The server gives milliseconds; an older one gives no position.
+local function readAt(position)
+    local time = type(position) == "table" and position.timestamp
+    if type(time) == "number" and time > 0 and time < math.huge then return math.floor(time / 1000) end
 end
 
 function Model.normalize(entries, allow_audio)
@@ -50,6 +82,10 @@ function Model.normalize(entries, allow_audio)
                     title = entry.title,
                     author = names(entry.authors),
                     series = names(entry.series),
+                    -- Only when there are several: series then joins their names.
+                    first_series = type(entry.series) == "table" and #entry.series > 1
+                        and type(entry.series[1]) == "table" and type(entry.series[1].name) == "string"
+                        and entry.series[1].name or nil,
                     series_index = type(entry.series) == "table" and type(entry.series[1]) == "table"
                         and tonumber(entry.series[1].position) or nil,
                     added_at = type(entry.createdAt) == "string" and entry.createdAt or "",
@@ -61,39 +97,130 @@ function Model.normalize(entries, allow_audio)
                     ebook_size = asset(entry, "ebook") and entry.ebook.fileSize,
                     readaloud_size = asset(entry, "readaloud") and entry.readaloud.status == "ALIGNED"
                         and entry.readaloud.fileSize or nil,
+                    -- For the Last read order only, never a book's Reading status on the Kobo.
+                    -- The name is fixed; a status's label can be edited on the server.
+                    reading = type(entry.status) == "table" and entry.status.name == "Reading" or nil,
+                    read_at = readAt(entry.position),
                 }
                 seen[entry.uuid] = true
             end
         end
     end
+    local keys = {}
+    for _, book in ipairs(result) do keys[book] = fold(book.title) end
     table.sort(result, function(a, b)
-        local x, y = fold(a.title), fold(b.title)
+        local x, y = keys[a], keys[b]
         if x ~= y then return x < y end
         return a.uuid < b.uuid
     end)
     return result
 end
 
-function Model.matchText(query, ...)
-    local needle = fold(query)
-    if needle == "" then return true end
-    local values = {}
-    for i = 1, select("#", ...) do values[i] = fold(select(i, ...)) end
-    local haystack = table.concat(values, " ")
+-- A new catalog that differs from the one in use only in what the reader read:
+-- the books in use take that over and stay the same tables. Returns whether so.
+local function sameBook(a, b)
+    for key, value in pairs(a) do
+        if key ~= "reading" and key ~= "read_at" and b[key] ~= value then return false end
+    end
+    return true
+end
+function Model.takeReading(books, fresh)
+    if #books ~= #fresh then return false end
+    for index, book in ipairs(books) do
+        if not (sameBook(book, fresh[index]) and sameBook(fresh[index], book)) then return false end
+    end
+    for index, book in ipairs(books) do
+        book.reading, book.read_at = fresh[index].reading, fresh[index].read_at
+    end
+    return true
+end
+
+local function hasParts(needle, haystack)
     for token in needle:gmatch("%S+") do
         if not haystack:find(token, 1, true) then return false end
     end
     return true
 end
 
+-- What Search looks through: a book's texts, ready to compare.
+function Model.searchText(...)
+    local values = {}
+    for i = 1, select("#", ...) do values[i] = fold((select(i, ...)), true) end
+    return table.concat(values, " ")
+end
+
+function Model.matchText(query, ...)
+    local needle = fold(query)
+    if needle == "" then return true end
+    return hasParts(needle, Model.searchText(...))
+end
+
+-- matchText for many books: the query is read once. Each word can be in either
+-- searchText; more is optional.
+function Model.finder(query)
+    local parts = {}
+    for part in fold(query):gmatch("%S+") do parts[#parts + 1] = part end
+    return function(text, more)
+        for _, part in ipairs(parts) do
+            if not text:find(part, 1, true) and not (more and more:find(part, 1, true)) then return false end
+        end
+        return true
+    end
+end
+
+-- Whether a catalog book names every author of a copy, in whole words and any
+-- order, or has the same text but for spaces and marks: "A. B. Lee" is "AB Lee".
+-- Marks alone name nobody.
+local function sameAuthor(author, book_author)
+    local here, there = fold(author), fold(book_author)
+    if here == "" then return author == book_author end
+    if here:gsub(" ", "") == there:gsub(" ", "") then return true end
+    there = " " .. there .. " "
+    for word in here:gmatch("%S+") do
+        if not there:find(" " .. word .. " ", 1, true) then return false end
+    end
+    return true
+end
+
+-- The plain spelling: neither the marks nor whole words count.
+local function spelling(text) return words(lower(text)) end
+local function authorParts(author, book_author) return hasParts(spelling(author), spelling(book_author)) end
+
 -- Only strong matches, or an unambiguous title + exact Storyteller asset length.
 -- A plain title alone cannot hide a distinct edition or another author's book.
-function Model.matchLocal(entries, candidates, read_local)
-    local by_title, matched = {}, {}
+-- A copy without a link is the one book its plain spelling names, if whole words
+-- accept the author. Any other copy, also one whose link no candidate has, as after
+-- a book was added anew on the server, is matched last, by title and author as Home
+-- compares them, and only to what it can stand for: it needs the size of the edition
+-- Home offers, and never takes a book another item has, or one that is
+-- taken(uuid, path): Home would no longer offer it.
+function Model.matchLocal(entries, candidates, read_local, taken)
+    local by_spelling, by_title, matched, known, later = {}, {}, {}, {}, {}
+    local function add(index, key, book)
+        index[key] = index[key] or {}
+        table.insert(index[key], book)
+    end
     for _, book in ipairs(candidates) do
-        local key = fold(book.title)
-        by_title[key] = by_title[key] or {}
-        table.insert(by_title[key], book)
+        local key = spelling(book.title)
+        add(by_spelling, key, book)
+        if key:find("\226\128", 1, true) then key = fold(book.title) end -- without a mark they are the same
+        if key ~= "" then add(by_title, key, book) end -- marks alone name no book
+        known[book.uuid] = true
+    end
+    local function accepts(same, author, book)
+        return not author or author == "" or book.author == "" or same(author, book.author)
+    end
+    local function compare(item, title, author, index, key, same)
+        local candidates_for_title = index[key(title)] or index[key((item.text:gsub("%.[^.]+$", "")))]
+        local match, count = nil, 0
+        for _, book in ipairs(candidates_for_title or {}) do
+            local size = item.attr.size
+            if (size == book.file_size or size == book.readaloud_size or size == book.ebook_size)
+                    and accepts(same, author, book) then
+                match, count = book, count + 1
+            end
+        end
+        return count == 1 and match or nil
     end
     for _, item in ipairs(entries) do
         if item.is_file and item.attr then
@@ -102,39 +229,61 @@ function Model.matchLocal(entries, candidates, read_local)
                 matched[uuid] = item.path
                 item.storyteller_uuid = uuid
             end
-            if not uuid then
-                local candidates_for_title = by_title[fold(title)]
-                    or by_title[fold(item.text:gsub("%.[^.]+$", ""))]
-                local match, count = nil, 0
-                for _, book in ipairs(candidates_for_title or {}) do
-                    local size = item.attr.size
-                    if (size == book.file_size or size == book.readaloud_size or size == book.ebook_size)
-                            and (not author or author == "" or book.author == "" or Model.matchText(author, book.author)) then
-                        match, count = book, count + 1
-                    end
-                end
-                if count == 1 then
-                    matched[match.uuid] = item.path
-                    item.storyteller_uuid = match.uuid
-                end
+            local match = not uuid and compare(item, title, author, by_spelling, spelling, authorParts)
+            if match and fold(match.title) ~= "" and accepts(sameAuthor, author, match) then
+                matched[match.uuid] = item.path
+                item.storyteller_uuid = match.uuid
+            elseif not uuid or not known[uuid] then
+                match = compare(item, title, author, by_title, fold, sameAuthor)
+                if match and match.file_size == item.attr.size then later[#later + 1] = { item, match } end
             end
+        end
+    end
+    for _, copy in ipairs(later) do
+        local item, match = copy[1], copy[2]
+        if not matched[match.uuid] and not (taken and taken(match.uuid, item.path)) then
+            matched[match.uuid] = item.path
+            item.storyteller_uuid = match.uuid
         end
     end
     return matched
 end
 
--- Sort each group independently so a sort never puts cloud books above local books.
-function Model.sort(items, mode, is_downloaded)
-    if mode == "last_read" then
-        if not is_downloaded then return end
-        for index, item in ipairs(items) do item.storyteller_sort.order = index end
-        table.sort(items, function(a, b)
-            local left, right = a.storyteller_sort, b.storyteller_sort
-            if left.last_read ~= right.last_read then return left.last_read > right.last_read end
-            return left.order < right.order
-        end)
-        return
+-- Last read, by the latest activity on either device: the books on the Kobo and,
+-- among them, the server's books the reader is reading. The server's other books
+-- follow in catalog order, as do those without a time. Returns a new list.
+-- opened: exact times the Kobo knows itself, by path, or by uuid for a book that
+-- is not here now.
+function Model.byLastRead(here, server, by_uuid, opened)
+    local ordered, rest = {}, {}
+    local function place(item, time)
+        local fields = item.storyteller_sort
+        ordered[#ordered + 1] = item
+        fields.latest, fields.order = time, #ordered
     end
+    for _, item in ipairs(here) do
+        local book = by_uuid[item.storyteller_uuid]
+        place(item, math.max(item.storyteller_sort.last_read, opened[item.path] or 0, book and book.read_at or 0))
+    end
+    for _, item in ipairs(server) do
+        local book = by_uuid[item.storyteller_uuid]
+        if book and book.reading and book.read_at then
+            place(item, math.max(book.read_at, opened[book.uuid] or 0))
+        else
+            rest[#rest + 1] = item
+        end
+    end
+    table.sort(ordered, function(a, b)
+        local left, right = a.storyteller_sort, b.storyteller_sort
+        if left.latest ~= right.latest then return left.latest > right.latest end
+        return left.order < right.order
+    end)
+    for _, item in ipairs(rest) do ordered[#ordered + 1] = item end
+    return ordered
+end
+
+-- Every other order. Each group is sorted on its own, so cloud books stay below local books.
+function Model.sort(items, mode)
     for _, item in ipairs(items) do
         local fields = item.storyteller_sort
         fields.title_key = fold(fields.title)

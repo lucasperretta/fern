@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# run-host:
+# covers: GLOSSARY.md
+# tier: tools
 """Flag GLOSSARY.md "Avoid" terms in text, so writing uses the glossary's terms.
 
     python3 tests/glossary-check.py FILE...       check files
@@ -81,7 +84,7 @@ def selftest():
     assert check("one\nThe headphone picker", terms, avoid) == [(2, "headphone picker", "Choose headphones")]
     real_terms, real_avoid = load()
     assert real_terms and real_avoid, "GLOSSARY.md has no Avoid terms"
-    print(f"glossary-check: self-test passed ({len(real_avoid)} Avoid terms)")
+    print(f"glossary-check: {len(real_avoid)} Avoid terms\n6 checks, 0 failures")
 
 
 def main(argv):

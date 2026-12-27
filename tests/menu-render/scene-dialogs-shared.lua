@@ -511,26 +511,6 @@ shot("fern-dialogs-keyboard-mock", "reader", function()
     assert(good, why)
 end)
 
--- Q16 (recommended): the same dialogs with the popups' secondary buttons.
-local Shared = fern["2-fern-dialogs-shared"]
-for _, case in ipairs({
-    { "fern-dialogs-q16-confirm", function()
-        show(ConfirmBox:new{ text = _("Delete file permanently?") .. "\n\n" .. BOOK.file:match("([^/]+)$"),
-            ok_text = _("Delete"), ok_callback = noop }) end },
-    { "fern-dialogs-q16-button-dialog", function()
-        show(ButtonDialog:new{ title = BOOK.title, buttons = {
-            { { text = _("Open"), callback = noop }, { text = _("Book information"), callback = noop } },
-            { { text = _("Mark as read"), callback = noop }, { text = _("Reset"), callback = noop } },
-            { { text = _("Delete"), callback = noop }, { text = _("Cancel"), callback = noop } },
-        } }) end },
-}) do
-    shot(case[1], "reader", function()
-        Shared.POPUP_BUTTONS = true
-        local good, why = pcall(case[2])
-        Shared.POPUP_BUTTONS = false
-        assert(good, why)
-    end)
-end
 -- The shared list restyle: stock's contents list as ReaderToc builds it (page
 -- numbers on the right, the current chapter), and a caller's detail callback
 -- (the audiobook chapters: start time as m:ss).

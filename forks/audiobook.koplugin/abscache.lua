@@ -57,18 +57,25 @@ function ABSCache:_saveIndex()
     local ok, json_str = pcall(JSON.encode, self.index)
     if not ok then
         logger.err("ABSCache: failed to encode index:", json_str)
-        return false
+        return false, json_str
     end
 
-    local f = io.open(self.index_path, "w")
+    -- Beside the old index first: a write that breaks off leaves the list as it was.
+    local new = self.index_path .. ".new"
+    local f, err, errno = io.open(new, "w")
+    ok = f
     if f then
-        f:write(json_str)
-        f:close()
-        return true
-    else
-        logger.err("ABSCache: failed to write index to", self.index_path)
-        return false
+        ok, err, errno = f:write(json_str)
+        local closed, why, code = f:close()
+        if ok and not closed then ok, err, errno = closed, why, code end
     end
+    if ok then ok, err, errno = os.rename(new, self.index_path) end
+    if not ok then
+        os.remove(new)
+        logger.err("ABSCache: failed to write index:", errno or 0)
+        return false, err
+    end
+    return true
 end
 
 -- ---------------------------------------------------------------------------
@@ -80,7 +87,7 @@ Add or update a cached item.
 @param item table  ABS item metadata {id, title, author, library_id, duration, chapters, ...}
 @param audio_files table  Array of local file paths
 @param cover_path string|nil  Local path to cover image
-@return boolean
+@return boolean, string|nil  false and the reason when the index could not be written; it is then as before
 --]]
 function ABSCache:addItem(item, audio_files, cover_path, audio_durations)
     if not item or not item.id then
@@ -105,9 +112,14 @@ function ABSCache:addItem(item, audio_files, cover_path, audio_durations)
         downloaded_at = os.time(),
     }
 
+    local before = self.index.items[item.id]
     self.index.items[item.id] = entry
-    self:_saveIndex()
-    logger.warn("ABSCache: added item", item.id, entry.title)
+    local ok, err = self:_saveIndex()
+    if not ok then
+        self.index.items[item.id] = before
+        return false, err
+    end
+    logger.warn("ABSCache: added item", item.id)
     return true
 end
 
@@ -211,14 +223,14 @@ function ABSCache:deleteItem(item_id)
     if item.audio_files then
         for _, path in ipairs(item.audio_files) do
             os.remove(path)
-            logger.dbg("ABSCache: removed", path)
         end
+        logger.dbg("ABSCache: removed", #item.audio_files, "files of", item_id)
     end
 
     -- Delete cover
     if item.cover_path then
         os.remove(item.cover_path)
-        logger.dbg("ABSCache: removed cover", item.cover_path)
+        logger.dbg("ABSCache: removed cover of", item_id)
     end
 
     -- Delete item directory if empty

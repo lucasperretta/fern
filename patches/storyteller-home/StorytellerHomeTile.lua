@@ -6,26 +6,21 @@ local Tile = {}
 local icons = {}
 
 -- ── Kept covers (R69) ──────────────────────────────────────────────────
--- Decoding a server cover and fitting it to its tile is most of a Home page
--- turn's own work. The fitted bitmaps of the pages already shown are kept, so
--- turning back to one of them decodes nothing. A kept bitmap is the exact one
--- a decode makes at turn time (same file, size and scaler); only covers that
--- decoded are kept, so a failed decode shows the stock fallback that once and
--- is tried again next time. Nothing is decoded ahead of time. At most three
--- pages' worth is kept: room is made before each decode, oldest page first,
--- and when free memory is low only the page on screen is kept.
-local decoded = {} -- key -> { bb, stamp, used }
+-- Reading a cover and fitting it to its book is most of a Home page turn's own
+-- work. The finished covers of the pages already shown are kept, in place of
+-- the ones they are made from, so turning back to one of them scales nothing.
+-- A kept bitmap is the exact one a turn makes: its key holds what shapes it
+-- (2-clean-library-grid.lua, coverLook) and its stamp changes with its source.
+-- Only covers that decoded are kept, so a failed decode shows the stock
+-- fallback that once and is tried again next time. Nothing is prepared ahead
+-- of time. At most three pages' worth is kept: room is made before each cover
+-- is read, oldest page first, and when free memory is low only the page on
+-- screen is kept.
+local kept = {} -- key -> { bb, stamp, used, finish }
 local retired = {} -- bitmaps a tile on screen may still show: freed at the next page
 local page = 0 -- counts Home page builds; a tile built in this one is on screen
 local limit = 36 -- kept covers: three pages, set at each page build
 local LOW_MEMORY_MB = 96
-
-local function coverKey(file, w, h)
-    -- The legacy setting picks the scaler, so it is part of the bitmap.
-    local settings = G_reader_settings
-    local legacy = settings and settings.isTrue and settings:isTrue("legacy_image_scaling")
-    return file .. "|" .. w .. "x" .. h .. (legacy and "|n" or "")
-end
 
 local function fileStamp(file)
     local attr = require("libs/libkoreader-lfs").attributes(file)
@@ -33,9 +28,9 @@ local function fileStamp(file)
 end
 
 local function forget(key)
-    local entry = decoded[key]
+    local entry = kept[key]
     if not entry then return end
-    decoded[key] = nil
+    kept[key] = nil
     if entry.used == page then retired[#retired + 1] = entry.bb else entry.bb:free() end
 end
 
@@ -44,7 +39,7 @@ end
 local function trim(max)
     while true do
         local count, oldest_key, oldest = 0, nil, nil
-        for key, entry in pairs(decoded) do
+        for key, entry in pairs(kept) do
             count = count + 1
             if entry.used ~= page and (not oldest or entry.used < oldest) then oldest_key, oldest = key, entry.used end
         end
@@ -61,13 +56,30 @@ local function freeMB()
     return free and free / 1048576
 end
 
--- Before a decode: room for its bitmap, or false when it is not to be kept.
-local function reserve()
+-- Before a cover is read: room for its bitmap, or false when it is not to be kept.
+function Tile.reserve()
     if (freeMB() or math.huge) < LOW_MEMORY_MB then
         trim(0)
         return false
     end
     return trim(limit - 1)
+end
+
+-- The cover kept for this key, unless its source has changed since.
+function Tile.find(key, stamp)
+    local entry = kept[key]
+    if entry and entry.stamp == stamp then
+        entry.used = page
+        return entry
+    end
+    forget(key)
+end
+
+-- Keep a finished cover. source is { key, stamp }; finish is what the grid
+-- needs to show the bitmap again. The caller must no longer free the bitmap.
+function Tile.keep(source, bb, finish)
+    forget(source.key)
+    kept[source.key] = { bb = bb, stamp = source.stamp, used = page, finish = finish }
 end
 
 -- Decode one cover exactly as a tile always has. The second result is true
@@ -97,28 +109,22 @@ local function coverTarget(width, height)
     return math.max(1, math.min(width, math.floor(height * 2 / 3))), height
 end
 
--- The tile's artwork: the kept bitmap when its file is unchanged, else a decode.
-local function coverArtwork(file, w, h)
+-- The tile's artwork: the kept cover when its file is unchanged, else a decode.
+-- _fern_finished marks the first, _fern_source a decode the grid may keep.
+local function coverArtwork(file, w, h, look)
     local ImageWidget = require("ui/widget/imagewidget")
-    local key, stamp = coverKey(file, w, h), fileStamp(file)
-    local entry = decoded[key]
-    if entry and entry.stamp == stamp then
-        local artwork = ImageWidget:new{
-            file = file, image = entry.bb, image_disposable = false,
-            width = w, height = h, scale_factor = 1,
-        }
+    local key, stamp = file .. "|" .. (look or ""), fileStamp(file)
+    local entry = look and Tile.find(key, stamp)
+    if entry then
+        local artwork = ImageWidget:new{ file = file, image = entry.bb, image_disposable = false }
         artwork:_render()
-        entry.used = page
+        artwork._fern_finished = entry.finish
         return artwork
     end
-    forget(key)
     -- Not a readable file: the widget reports it as it always has, and nothing is kept.
-    local keep = stamp ~= nil and reserve()
-    local artwork, decoded_ok = decode(ImageWidget, file, w, h)
-    if artwork and decoded_ok and keep then
-        artwork._bb_disposable = false
-        decoded[key] = { bb = artwork._bb, stamp = stamp, used = page }
-    end
+    local keep = look and stamp ~= nil and Tile.reserve()
+    local artwork, decoded = decode(ImageWidget, file, w, h)
+    if artwork and decoded and keep then artwork._fern_source = { key = key, stamp = stamp } end
     return artwork
 end
 
@@ -136,23 +142,24 @@ end
 -- Home closes (or is rebuilt): give the memory back. Bitmaps a tile on screen
 -- may still show are left to the garbage collector with their tiles.
 function Tile.release()
-    for key, entry in pairs(decoded) do
-        decoded[key] = nil
+    for key, entry in pairs(kept) do
+        kept[key] = nil
         if entry.used ~= page then entry.bb:free() end
     end
     retired = {}
 end
 
 -- For the host tests: the kept bitmaps.
-function Tile._decoded() return decoded, retired end
+function Tile._kept() return kept, retired end
 
-function Tile.update(item, controller, FakeCover)
+-- look: what shapes the finished cover, or nil to keep nothing.
+function Tile.update(item, controller, FakeCover, look)
     local book = item.entry.storyteller_cover_book or item.entry.storyteller_book
     if not book then return false end
     local target_w = coverTarget(item.width, item.height)
     local size = Geom:new{w = item.width, h = item.height}
     local cover_file = controller:watchCover(book)
-    local artwork = cover_file and coverArtwork(cover_file, target_w, item.height)
+    local artwork = cover_file and coverArtwork(cover_file, target_w, item.height, look)
     if artwork then
         -- Use the artwork's actual dimensions rather than the fit box.
         artwork.width, artwork.height = artwork:getCurrentWidth(), artwork:getCurrentHeight()
@@ -337,7 +344,7 @@ end
 
 -- Render the text into a mask so it uses the same ink as the seal.
 -- Check actual advances for narrow covers and custom display scaling.
-local function labelMask(text, size, u, key, clip)
+local function labelMask(text, size, u, key, clip, offset)
     return cachedMask(text .. key, size, size, function(m)
         local Font = require("ui/font")
         local RenderText = require("ui/rendertext")
@@ -353,7 +360,7 @@ local function labelMask(text, size, u, key, clip)
             local second_width = second and RenderText:sizeUtf8Text(0, Screen:getWidth(), face, second, true, bold).x or 0
             if max(width, second_width) <= 55 * u then
                 local function draw(line, span, baseline)
-                    RenderText:renderUtf8Text(m, floor((size - span) / 2 + 0.5), floor(baseline * u + 0.5),
+                    RenderText:renderUtf8Text(m, floor((size - span) / 2 + 0.5), floor(baseline * u + 0.5) + (offset or 0),
                         face, line, true, bold, Blitbuffer.Color8(255))
                 end
                 draw(first, width, second and 30 or 41)
@@ -370,7 +377,7 @@ local function ribbon(x, y)
     return min(31 - a, y, (62 + a * 13 / 31 - y) * 0.922)
 end
 
--- The two download symbols share the same down arrow.
+-- The download symbols share the same down arrow.
 local function downloadArrow(x, y)
     return min(segment(x, y, 0, 20, 0, 38),
         segment(x, y, -7, 31, 0, 38), segment(x, y, 0, 38, 7, 31))
@@ -463,7 +470,16 @@ function Tile.paintRibbon(bb, bounds, mark, fill, options)
         end)
     else
         box.text = mark
-        paint(labelMask(mark, size, u, key, clip), ink)
+        local offset
+        if options and options.download then
+            layer("transfer-arrow", ink, function(x, y)
+                return clamp(0.5 + (1.7 - downloadArrow(x, y + 6)) * u)
+            end)
+            -- Reading progress can show the same number centered on another cover.
+            key = "download" .. key
+            offset = floor(14.5 * u + 0.5)
+        end
+        paint(labelMask(mark, size, u, key, clip, offset), ink)
     end
     return box
 end
@@ -482,7 +498,7 @@ function Tile.paintBadge(item, controller, bb)
         return
     end
     local uuid = item.entry.storyteller_uuid
-    local options = item._fern_ribbon_rise and { hardcover_rise = item._fern_ribbon_rise }
+    local options = { download = true, hardcover_rise = item._fern_ribbon_rise }
     local box = Tile.paintRibbon(bb, bounds, downloadMark(controller:downloadBadge(uuid)), Tile.ribbonFill(), options)
     -- Progress and cancellation redraw this region, including the shadow.
     if box then controller:recordBadge(uuid, Geom:new{ x = box.x, y = box.y, w = box.w, h = box.h }) end

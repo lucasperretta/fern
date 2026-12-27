@@ -1,68 +1,38 @@
--- Headphone track choices and the separate seek keys.
--- Run: luajit tests/kobo-media-buttons.lua "$PWD"
-local root = assert(arg[1])
-
-local function class(base)
-    local t = {}
-    t.__index = t
-    setmetatable(t, { __index = base })
-    function t:extend(o)
-        local c = class(self)
-        for k, v in pairs(o) do c[k] = v end
-        return c
-    end
-    function t:new(o)
-        o = setmetatable(o or {}, self)
-        if o.init then o:init() end
-        return o
-    end
-    return t
-end
-local Widget = class()
-
-local UI = { event_handlers = {} }
-function UI:setDirty() end
-function UI:scheduleIn() end
-function UI:unschedule() end
-
--- Mirrors KOReader's Input: event_map + event_map_adapter, and
--- isEvKeyPress is value == 1 (frontend/device/input.lua).
-local Input = { event_map = {}, event_map_adapter = {}, opened_devices = {} }
+-- run-host:
+-- covers: forks/audiobook.koplugin/audiobookplayer.lua forks/audiobook.koplugin/btmediacontrol.lua
+-- covers: forks/audiobook.koplugin/main.lua forks/audiobook.koplugin/mediaengine.lua
+-- covers: forks/audiobook.koplugin/mediasync.lua forks/audiobook.koplugin/miniicon.lua
+-- covers: forks/audiobook.koplugin/pagebuttons.lua forks/audiobook.koplugin/utils.lua
+-- tier: read-along
+-- What a press does: the headset media buttons (the next and previous track choices, the separate seek keys,
+-- play and pause, volume), then two actions of the page buttons on narration that plays: Bookmark sentence and
+-- the default Button press, Sentence.
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local check = T.check
+local k = T.koreader()
+T.use("widgets")
+T.module("audiobook_gettext", function(s) return s end)
+package.loaded.logger.warn, package.loaded.logger.err = function() end, function() end -- the plugin's log
+local UI, Input = k.ui.manager, k.device.input
+UI.event_handlers = {}
+-- KOReader's Input: event_map and event_map_adapter, and isEvKeyPress is value == 1 (frontend/device/input.lua).
+Input.event_map, Input.event_map_adapter, Input.opened_devices = {}, {}, {}
 function Input:isEvKeyPress(ev) return ev.value == 1 end
 
-local Device = {
-    input = Input,
-    screen = { scaleBySize = function(_, n) return n end },
-    isKobo = function() return true end,
-    isAndroid = function() return false end,
-    isKindle = function() return false end,
-}
-
-package.loaded["logger"] = setmetatable({}, { __index = function() return function() end end })
-package.loaded["device"] = Device
-package.loaded["ui/uimanager"] = UI
-package.loaded["ui/size"] = { border = { thin = 1 }, padding = {} }
-package.loaded["audiobook_gettext"] = function(s) return s end
-package.loaded["ffi/util"] = { template = function(s) return s end }
-package.loaded["ffi/blitbuffer"] = { COLOR_WHITE = 255 }
-table.insert(package.loaders, function(name)
-    if name:match("^ui/") then return function() return Widget end end
-end)
-
-local Player = dofile(root .. "/audiobookplayer.lua")
-local Media = dofile(root .. "/btmediacontrol.lua")
+local Player = dofile(T.plugin() .. "/audiobookplayer.lua")
+local Media = dofile(T.plugin() .. "/btmediacontrol.lua")
 
 -- ── Fixtures ─────────────────────────────────────────────────────────
 local settings = {}
 local log = {}
-local App = dofile(root .. "/main.lua")
-local Sync = dofile(root .. "/mediasync.lua")
-local buttons = dofile(root .. "/pagebuttons.lua")
-local plugin = setmetatable({ _init_ok = true, _page_buttons = buttons }, App)
+local App = dofile(T.plugin() .. "/main.lua")
+local Sync = dofile(T.plugin() .. "/mediasync.lua")
+local buttons = dofile(T.plugin() .. "/pagebuttons.lua")
+local plugin = setmetatable({ _init_ok = true, _page_buttons = buttons }, { __index = App })
 local flushes = 0
 G_reader_settings = {
     readSetting = function(_, key) if key == "audiobook_settings" then return settings end end,
-    saveSetting = function(_, key, value) assert(key == "audiobook_settings"); settings = value end,
+    saveSetting = function(_, key, value) T.eq(key, "audiobook_settings", "the setting saved"); settings = value end,
     flush = function() flushes = flushes + 1 end,
 }
 function plugin:pauseReadAlong() log[#log + 1] = "pause"; self.media_sync.state = "paused" end
@@ -103,14 +73,12 @@ local function reset(state)
     plugin.sync_controller = nil
 end
 local function expect(list, what)
-    local got = table.concat(log, ",")
-    local want = table.concat(list, ",")
-    assert(got == want, what .. ": expected [" .. want .. "] got [" .. got .. "]")
+    T.eq(table.concat(log, ","), table.concat(list, ","), what)
 end
 
 Media._plugin = plugin
 Media._mergeMediaKeyMap()
-assert(Input.event_map[KEY_NEXTSONG] == "MediaNext" and Input.event_map[KEY_PREVIOUSSONG] == "MediaPrev")
+check(Input.event_map[KEY_NEXTSONG] == "MediaNext" and Input.event_map[KEY_PREVIOUSSONG] == "MediaPrev")
 
 -- A stale highlight must not drive the step. Use the real time lookup,
 -- seek and paused mark, with an inert engine and no actual playback.
@@ -130,7 +98,7 @@ local function timed(state, pos)
         getPosition = function(self) return self._paused_position or pos + self.position_latency_s end,
         getDuration = function() return 0 end,
         seek = function(self, target, mode)
-            assert(mode == "absolute")
+            T.eq(mode, "absolute", "the kind of seek")
             log[#log + 1] = "seek:" .. target
             if self.is_paused then self._paused_position = target else pos = target end
         end,
@@ -165,11 +133,11 @@ expect({ "seek:7", "seek:1" }, "at three seconds restart, then previous")
 local ms = timed("paused", 10)
 ms.playback_bar = nil
 click(KEY_PREVIOUSSONG)
-assert(ms._current_sentence_idx == 2 and ms.state == "paused")
+check(ms._current_sentence_idx == 2 and ms.state == "paused")
 click(KEY_NEXTSONG)
 click(KEY_NEXTSONG)
 expect({ "seek:7", "seek:13" }, "paused mark, no latency deducted, no wrap at end")
-assert(ms._current_sentence_idx == 3 and ms.state == "paused")
+check(ms._current_sentence_idx == 3 and ms.state == "paused")
 timed("playing", 0)
 click(KEY_NEXTSONG)
 click(KEY_PREVIOUSSONG)
@@ -186,7 +154,7 @@ plugin._smil_by_file = {
     after = { timing = { {start_time=8}, {start_time=3} } },
 }
 function plugin:_playAudioFile(path, files, _, opts)
-    assert(files == ms.playlist_files and ms.state == "paused")
+    check(files == ms.playlist_files and ms.state == "paused")
     log[#log + 1] = path .. ":" .. opts.paused_at
 end
 click(KEY_PREVIOUSSONG)
@@ -196,11 +164,7 @@ expect({ "before:24", "after:3" }, "paused across parts")
 plugin._smil_by_file, plugin._playAudioFile = nil, nil
 
 -- Build the stock menu without starting the plugin's services.
-for i = 1, 60 do
-    local name = debug.getupvalue(App.addToMainMenu, i)
-    if not name then break end
-    if name == "MenuBuilder" then debug.setupvalue(App.addToMainMenu, i, {}) end
-end
+T.upvalue(App.addToMainMenu, "MenuBuilder", {})
 timed("paused", 10)
 settings.page_buttons_audio = false
 local menus, row = {}
@@ -208,21 +172,21 @@ plugin:addToMainMenu(menus)
 for _, section in ipairs(menus.audiobook.sub_item_table) do
     if section.text == "General settings" then
         for i, item in ipairs(section.sub_item_table) do
-            if item.text == "Page buttons control audio" then row = section.sub_item_table[i + 3] end
+            if item.text == "Page buttons control audio" then row = section.sub_item_table[i + 4] end
         end
     end
 end
-assert(row and row.enabled_func() and row.text_func() == "Headphone buttons (Sentence)")
+check(row and row.enabled_func() and row.text_func() == "Headphone buttons (Sentence)")
 local choices = row.sub_item_table_func()
-assert(#choices == 3 and choices[1].checked_func())
+check(#choices == 3 and choices[1].checked_func())
 choices[2].callback()
 click(KEY_NEXTSONG); click(KEY_PREVIOUSSONG)
 choices[3].callback()
-assert(flushes == 2 and settings.headphone_buttons == "skip30" and choices[3].checked_func())
+check(flushes == 2 and settings.headphone_buttons == "skip30" and choices[3].checked_func())
 click(KEY_NEXTSONG); click(KEY_PREVIOUSSONG)
 click(KEY_FASTFORWARD); click(KEY_REWIND)
 expect({ "fwd:15", "back:15", "fwd:30", "back:30", "fwd:15", "back:15" }, "saved skips, independent seek keys")
-assert(plugin.media_sync.state == "paused")
+check(plugin.media_sync.state == "paused")
 timed("loading", 10)
 click(KEY_NEXTSONG); click(KEY_PREVIOUSSONG)
 expect({}, "loading session")
@@ -230,7 +194,7 @@ expect({}, "loading session")
 -- Untimed books retain the existing corner skips in Sentence mode.
 reset("playing")
 local bar = plugin.media_sync.playback_bar
-assert(bar:_cornerSkipSeconds("back") == 15 and bar:_cornerSkipSeconds("forward") == 15)
+check(bar:_cornerSkipSeconds("back") == 15 and bar:_cornerSkipSeconds("forward") == 15)
 click(KEY_NEXTSONG)
 click(KEY_PREVIOUSSONG)
 expect({ "fwd:15", "back:15" }, "default seconds")
@@ -276,7 +240,7 @@ expect({}, "stopped session")
 reset("paused")
 click(KEY_NEXTSONG); click(KEY_PREVIOUSSONG)
 expect({ "fwd:15", "back:15" }, "paused seeks")
-assert(plugin.media_sync.state == "paused", "paused stays paused")
+check(plugin.media_sync.state == "paused", "paused stays paused")
 
 -- While the player shows its loading state a tap does nothing; so do keys.
 reset("playing")
@@ -302,7 +266,7 @@ reset("playing")
 click(KEY_PLAYPAUSE); click(KEY_PLAYPAUSE); click(KEY_PLAYCD); click(KEY_PLAYCD)
 expect({ "pause", "resume", "pause", "resume" }, "play/pause")
 
--- TTS keeps sentence steps, as its on-screen controls do.
+-- text-to-speech keeps sentence steps, as its on-screen controls do.
 reset(nil)
 local tts = { playing = true }
 function tts:isPlaying() return self.playing end
@@ -324,7 +288,7 @@ expect({ "fwd:15" }, "after reinstall")
 reset("playing")
 function plugin.media_sync:skipForward() error("seek failed") end
 local ok = pcall(click, KEY_NEXTSONG)
-assert(ok, "a failing headphone skip must not escape the key handler")
+check(ok, "a failing headphone skip must not escape the key handler")
 click(KEY_PREVIOUSSONG)
 expect({ "back:15" }, "next press after a failed skip")
 
@@ -337,40 +301,106 @@ bar.on_volume = function() end
 bar._applyVolume = function(_, delta) steps[#steps + 1] = delta end
 click(115)
 click(114)
-assert(Input.event_map[115] == "MediaVolumeUp" and Input.event_map[114] == "MediaVolumeDown", "volume keys mapped")
-assert(steps[1] == 10 and steps[2] == -10 and #steps == 2, "up and down one step each")
+check(Input.event_map[115] == "MediaVolumeUp" and Input.event_map[114] == "MediaVolumeDown", "volume keys mapped")
+check(steps[1] == 10 and steps[2] == -10 and #steps == 2, "up and down one step each")
 plugin.media_sync.state = "stopped"
 click(115)
-assert(#steps == 2, "no narration: nothing")
+check(#steps == 2, "no narration: nothing")
 
--- Use the real Play callback with an already prepared, stopped track.
-do
-    local waiting
-    local ms = Sync:new{plugin = {
-        _startReaderAudiobook = function(_, start, queued)
-            assert(queued, "Play must remember the stopped track while headphones connect")
-            waiting = start
-        end,
-    }}
-    local noop = function() end
-    ms.overlay_mode = true
-    ms.media_engine = {current_path = "track.m4b", getVolume = function() return 75 end}
-    ms.getSpeed = function() return 1 end
-    ms._refreshLineView, ms._refreshPlaybackBarTitles, ms._reserveMiniBarSpace = noop, noop, noop
-    local loadFile = dofile
-    dofile = function(path)
-        if path:find("audiobookplayer", 1, true) then
-            return {new = function(_, options) options.show = noop; return options end}
-        end
-        return loadFile(path)
+-- Bookmark sentence shows the page's dog-ear at once, as the reader's own bookmark toggle does: one refresh of
+-- the dog-ear, only when the mark changes. From here on the world is the speed tests': the real sync loop and
+-- engine on a virtual clock.
+local W = T.use("speed-world")
+local case, MediaSync = W.case, W.MediaSync
+check = W.check
+
+local function bookmarkWorld(on_current_page)
+    local dirty = {}
+    W.UI.setDirty = function(_, widget, fn)
+        local mode, region = fn()
+        dirty[#dirty + 1] = { widget = widget, mode = mode, region = region }
     end
-    ms:showPlaybackBar()
-    dofile = loadFile
-    ms.playback_bar.on_play_pause()
-    assert(waiting and ms.state == ms.STATE.STOPPED)
-    ms._chain_generation = ms._chain_generation + 1
-    waiting()
-    assert(ms.state == ms.STATE.STOPPED, "a superseded track must stay stopped")
+    local view = { dialog = "reader", dogear_visible = false, footer_updates = 0 }
+    view.dogear = { getRefreshRegion = function() return "dogear" end }
+    view.footer = { maybeUpdateFooter = function() view.footer_updates = view.footer_updates + 1 end }
+    local events = {}
+    local ui = {
+        view = view,
+        document = { getNormalizedXPointer = function(_, link) return "/body/p[" .. link .. "]" end },
+        annotation = { annotations = {} },
+        handleEvent = function(_, e) events[#events + 1] = e.name end,
+    }
+    function ui.annotation:addItem(item)
+        self.annotations[#self.annotations + 1] = item
+        return #self.annotations
+    end
+    ui.bookmark = { setDogearVisibility = function()
+        view.dogear_visible = on_current_page and #ui.annotation.annotations > 0
+    end }
+    local ms = setmetatable({
+        plugin = { ui = ui },
+        overlay_mode = true,
+        timing_data = { { fragment_id = "s1" }, { fragment_id = "s2" } },
+        _current_sentence_idx = 1,
+    }, { __index = MediaSync })
+    return ms, view, dirty, events
 end
 
-print("kobo-media-buttons: ok")
+case("Bookmark sentence shows the dog-ear at once, with one refresh", function()
+    local ms, view, dirty, events = bookmarkWorld(true)
+    check(ms:bookmarkCurrentSentence() == true, "bookmarked")
+    check(events[1] == "AnnotationsModified", "the annotation event")
+    check(view.dogear_visible == true, "the dog-ear is on")
+    check(#dirty == 1 and dirty[1].widget == "reader" and dirty[1].mode == "ui"
+        and dirty[1].region == "dogear", "one dog-ear refresh")
+    check(view.footer_updates == 1, "the footer count")
+    -- A second sentence on the same page: the mark is already there.
+    ms._current_sentence_idx = 2
+    check(ms:bookmarkCurrentSentence() == true)
+    check(#dirty == 1 and view.footer_updates == 1, "no refresh when the dog-ear does not change")
+    check(ms:bookmarkCurrentSentence() == false, "the same sentence twice: no duplicate")
+end)
+
+case("Bookmark sentence on another page: no dog-ear refresh", function()
+    local ms, view, dirty = bookmarkWorld(false)
+    check(ms:bookmarkCurrentSentence() == true)
+    check(view.dogear_visible == false and #dirty == 0, "the shown page has no mark")
+end)
+
+case("the default Button press seeks and updates the highlight without a full refresh", function()
+    local s = W.session(W.sampleBook())
+    s:start()
+    s:run(0.5)
+    local dirty_all = 0
+    W.UI.setDirty = function(_, widget, mode)
+        if widget == "all" and mode == "ui" then dirty_all = dirty_all + 1 end
+    end
+    local press = buttons.selects.press.choices[1]
+    check(press.id == "sentence", "sentence is the default press")
+    local player = { plugin = s.app }
+    local timing = s.book.parts[1].timing
+    press.run(player, { forward = true })
+    s:run(0.5)
+    check(s.painted == timing[2].fragment_id, "the highlight advanced")
+    press.run(player, { forward = false })
+    s:run(0.5)
+    check(s.painted == timing[1].fragment_id, "the highlight moved back")
+    check(dirty_all == 0, "sentence steps queued " .. dirty_all .. " full refreshes")
+    s.ms:seekToTime(timing[2].start_time)
+    check(dirty_all == 1, "a direct seek still requests the full refresh")
+
+    local book = s.book
+    local next_part = book.parts[2]
+    local at = timing[#timing].start_time + 0.3
+    local cross = W.session(book, { at = at })
+    cross:start()
+    cross:run(0.3)
+    dirty_all = 0
+    press.run({ plugin = cross.app }, { forward = true })
+    cross:run(0.8)
+    check(cross.engine.current_path == next_part.path, "the next audio part started")
+    check(cross.painted == next_part.timing[1].fragment_id, "the highlight followed across parts")
+    check(dirty_all == 0, "the delayed sentence seek also skips the full refresh")
+end)
+
+T.finish()

@@ -10,17 +10,115 @@ local Network = require("ui/network/manager")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local datetime = require("datetime")
+local ffi = require("ffi")
+local logger = require("logger")
 local _ = require("gettext")
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local Press = dofile(directory .. "KoboPressFeedback.lua")
-Press.zone = "status"
 local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 -- The painted battery is optional. If its file fails to load, or a mark
 -- cannot be made, the bar shows the plain percentage instead.
 local battery_loaded, Battery = pcall(dofile, directory .. "KoboBatteryIcon.lua")
 if not battery_loaded or type(Battery) ~= "table" or type(Battery.new) ~= "function" then Battery = nil end
 local Screen = Device.screen
+
+-- On the Libra Colour, finish the preceding display update before a
+-- status-driven repaint. A narrow refresh can overlap a popup or Home paint.
+local function finishScreenUpdate()
+    if Device.model == "Kobo_monza" and Screen.isColorEnabled and Screen:isColorEnabled()
+            and UIManager.waitForVSync then
+        UIManager:waitForVSync()
+    end
+end
+
+-- The status bar's refresh on Home. The Kobo dithers the Home background again in the area of every update that asks
+-- for dithering. The background's dots move beside whatever changed there and show as streaks, most of all when the
+-- time also shifts sideways. So the status bar's own updates on Home in Light mode go out without dithering: the
+-- clock and every other mark.
+-- It keeps the color strength KOReader gives dithered updates, because without it the area turns visibly lighter
+-- or darker. Area, waveform and the number of updates stay as they are. The Bluetooth mark's color refresh
+-- (queueHomeColorRefresh) is not one of them.
+-- Its former switch is gone, and a value saved for it goes at the next start.
+if G_reader_settings:readSetting("fern_clock_calm_trial") ~= nil then
+    G_reader_settings:delSetting("fern_clock_calm_trial")
+end
+local calm_updates = {} -- the status bar's own updates waiting in KOReader's queue: by their place, the repaint
+local calm_repaint -- stands for the next repaint, once an update waits for it
+local calm_ended -- KOReader's code did not do what this expects: its own refresh until the next start
+local calm_refresh, own_refresh -- Fern's function in place of KOReader's while one of them waits, and what was there
+local function place(x, y, w, h) return table.concat({ x, y, w, h }, ",") end
+
+-- After a repaint: what was asked for since then still waits for its own. Without a repaint: nothing waits any more.
+local function endCalmUpdates(repaint)
+    for at, waits_for in pairs(calm_updates) do
+        if not repaint or waits_for == repaint then calm_updates[at] = nil end
+    end
+    if next(calm_updates) then return end
+    if calm_refresh and rawget(Screen, "refreshUIImp") == calm_refresh then
+        Screen.refreshUIImp, calm_refresh = own_refresh, nil
+    end
+end
+
+local function takeRefresh()
+    local stock = Screen.refreshUIImp
+    own_refresh = rawget(Screen, "refreshUIImp")
+    calm_refresh = function(fb, x, y, w, h, dither)
+        local at = place(x, y, w, h)
+        if not (dither and calm_updates[at]) then return stock(fb, x, y, w, h, dither) end
+        calm_updates[at] = nil
+        -- KOReader ties the color strength to dithering and to its color waveforms. For this one update it
+        -- sees a screen that cannot dither, and a color waveform at the first question, which only decides the
+        -- color strength. The later ones decide Night mode and flashing and get the true answer.
+        local asked = false
+        local calm_fb = setmetatable({
+            device = setmetatable({ canHWDither = function() return false end }, { __index = fb.device }),
+            _isKaleidoWaveFormMode = function(_, waveform)
+                if not asked then
+                    asked = true
+                    return true
+                end
+                return fb:_isKaleidoWaveFormMode(waveform)
+            end,
+        }, { __index = fb, __newindex = fb })
+        local data = fb.update_data
+        local flags, marker = data.flags, fb.marker
+        local ok, err = pcall(stock, calm_fb, x, y, w, h, dither)
+        local sent = fb.marker ~= marker -- each update KOReader sends takes a new marker
+        local expected = ok and sent and data.flags == fb.CFA_PROCESSING_FLAG and data.dither_mode == 0
+            and data.update_mode == 0
+        data.flags = flags -- the next update has the color strength it would have had
+        if expected then return end
+        calm_ended = true
+        endCalmUpdates()
+        logger.warn("Status bar: KOReader's own refresh until restart:", ok and "an unexpected update" or err)
+        if not sent then return stock(fb, x, y, w, h, dither) end
+    end
+    Screen.refreshUIImp = calm_refresh
+end
+
+-- Before each update the status bar asks for.
+local function calmUpdate(bar, region)
+    if bar.reader or Screen.night_mode then return end
+    if calm_ended or Device.model ~= "Kobo_monza" or type(Screen.refreshUIImp) ~= "function"
+            or type(Screen._isKaleidoWaveFormMode) ~= "function" or not Screen.update_data
+            or (Screen.CFA_PROCESSING_FLAG or 0) == 0 or not Screen:isColorEnabled() then
+        return
+    end
+    if not calm_refresh then takeRefresh() end
+    -- KOReader calls this function in the repaint that sends the waiting updates, so the next tick comes after it.
+    -- A task that was due earlier runs before that tick and can ask for an update of the repaint after this one.
+    if not calm_repaint then
+        local repaint = {}
+        calm_repaint = repaint
+        UIManager:setDirty(nil, function()
+            calm_repaint = nil
+            UIManager:nextTick(endCalmUpdates, repaint)
+        end)
+    end
+    calm_updates[place(region.x, region.y, region.w, region.h)] = calm_repaint
+end
+
 local StatusBar = InputContainer:extend{}
 local wifi_icons = { connected = "wifi", joining = "wifi-idle", idle = "wifi-idle", off = "wifi-off" }
 local bluetooth_icons = { ready = "bluetooth", linked = "bluetooth", connected = "bluetooth",
@@ -33,6 +131,9 @@ local icon_bounds = {}
 -- same position when there is no transient notice.
 local SIGN_SECONDS = 5
 local signGlyph -- defined below, with the sign's font size
+-- While a Sync the reader asked for works, its sign turns: four pictures, each 45° further, after which the two
+-- arrows look the same again. The time is what the screen needs for one of them, so that two never overlap.
+local TURN_SECONDS, TURN_STEPS = 0.4, 4
 local Sign = package.loaded.kobo_status_sign
 if not Sign then
     Sign = { bars = setmetatable({}, { __mode = "k" }) }
@@ -73,16 +174,56 @@ if not Sign then
             notify()
         end
     end
+    -- The sync sign turns from here on, its first picture on the way to the screen before this returns. A notice
+    -- that comes meanwhile shows for its time. working: says whether Sync still works, asked before each picture.
+    -- Without it the turning ends. quiet: and nothing is painted, because Home is leaving the screen.
+    function Sign.turn(working, quiet, reader)
+        local key = reader and "book_turn" or "turning"
+        if working and Sign[key] then
+            Sign[key].working = working
+        elseif working then
+            local bar
+            for candidate in pairs(Sign.bars) do
+                if candidate.startTurn and (not not candidate.reader) == (not not reader) and candidate:isShown() then bar = candidate end
+            end
+            local before = bar and bar:picture()
+            if Sign.current and Sign.current.expire then UIManager:unschedule(Sign.current.expire) end
+            Sign.current = nil
+            local kind = Sign.kinds.sync
+            Sign[key] = { kind = "sync", glyph = kind.glyph, text = kind.text, working = working }
+            if bar then bar:startTurn(before) end
+        elseif Sign[key] then
+            Sign[key] = nil
+            for bar in pairs(Sign.bars) do
+                if bar.endTurn and (not not bar.reader) == (not not reader) then bar:endTurn(quiet) end
+            end
+        end
+    end
+    -- Sync now owns its own lifetime. A result from an earlier book
+    -- cannot stop a new request, or a catalog refresh on Home.
+    function Sign.turnBook(working)
+        local function current() return working() end
+        Sign.turn(current, false, true)
+        return function()
+            if Sign.book_turn and Sign.book_turn.working == current then Sign.turn(nil, false, true) end
+        end
+    end
     package.loaded.kobo_status_sign = Sign
 end
 StatusBar.Sign = Sign
+
+local function activeTurn(bar)
+    if bar.reader then return Sign.book_turn end
+    return Sign.turning
+end
 
 function Sign.canShow()
     if not UIManager.getTopmostVisibleWidget then return false end
     local top = UIManager:getTopmostVisibleWidget()
     if not top then return false end
     for bar in pairs(Sign.bars) do
-        if bar:isShown() and not bar.date_sign and (bar.sign_room or 0) > 0 then
+        -- The turning sync sign would hide a lasting one until the Sync ends.
+        if bar:isShown() and not bar.date_sign and not activeTurn(bar) and (bar.sign_room or 0) > 0 then
             local panel = bar.host._kobo_panel
             -- The Home menu forwards header taps to the underlying bar.
             if top == bar.show_parent or (panel and panel.forward_outside and top == panel.show_parent) then
@@ -228,11 +369,11 @@ local function setClock(slot, time, show_period)
     if period then period = period:gsub("^%s+", "") end
     -- Keep prefix-based and other localized time formats whole.
     local width = show_period and not period and 210 or 168
-    local label = clockText(digits or time, "noto/NotoSerif-Bold.ttf", referencePixels(51),
+    local label = clockText(digits or time, "noto/NotoSerif-Bold.ttf", referencePixels(53),
         referencePixels(width), true)
     local suffix
     if period then
-        suffix = clockText(period, "cfont", referencePixels(35), referencePixels(65))
+        suffix = clockText(period, "cfont", referencePixels(37), referencePixels(65))
         slot.period_y = label:getBaseline() - suffix:getBaseline()
         slot.period_ink = inkBounds(suffix, 255, math.ceil(suffix:getSize().h / 2))
     else
@@ -278,11 +419,17 @@ function StatusBar:layout(changed)
     local clock_end = middle + reference(124)
     local screen_start = centers[SCREEN] - px(11)
     local sign_from, sign_to = clock_end + px(0.5), screen_start - px(0.5)
+    local clock_center = middle - reference(5)
+    local top, bottom = clock.refresh_ink.top, clock.refresh_ink.bottom
     if clock.period then
-        clock.label_x = middle + reference(46) - clock.label_ink.right
-        clock.period_x = middle + reference(58)
+        clock.label_x = clock_center + reference(34) - clock.label_ink.right
+        clock.period_x = clock_center + reference(46)
+        top = math.min(top, clock.period_y + clock.period_ink.top)
+        bottom = math.max(bottom, clock.period_y + clock.period_ink.bottom)
+    else
+        center(clock, clock_center)
     end
-    clock.label_y = math.floor((self.dimen.h - clock.label:getSize().h) / 2)
+    clock.label_y = math.floor((self.dimen.h - top - bottom) / 2)
     local previous_ink, refresh_ink = clock.ink_region, clock.refresh_ink
     clock.ink_region = { x = clock.label_x + refresh_ink.left, y = clock.label_y + refresh_ink.top,
         w = refresh_ink.right - refresh_ink.left, h = refresh_ink.bottom - refresh_ink.top }
@@ -294,9 +441,10 @@ function StatusBar:layout(changed)
         x = clock.period_x + period_ink.left, y = clock.label_y + clock.period_y + period_ink.top,
         w = period_ink.right - period_ink.left, h = period_ink.bottom - period_ink.top,
     }
-    local period_redraw = changed and old_period ~= clock.period_text and union(old_period_ink, clock.period_region)
+    local period_moved = old_period_ink and clock.period_region and old_period_ink.y ~= clock.period_region.y
+    local period_redraw = changed and (old_period ~= clock.period_text or period_moved)
+        and union(old_period_ink, clock.period_region)
     self.sign_room = math.max(0, sign_to - sign_from)
-    local sign_center = middle + reference(151)
     -- A sign made before the first layout (or before a rotation) is sized
     -- again for the room it really has.
     if sign.key and sign.built_room ~= self.sign_room then
@@ -304,8 +452,27 @@ function StatusBar:layout(changed)
         self:updateSign(changed or {})
     end
     sign.icon_x, sign.label_x = nil, nil
+    local previous_sign, sign_edge = sign.ink_region, clock_end
+    sign.ink_region, sign.turn_box = nil, nil
     if sign.icon and not sign.label then
-        sign.icon_x = math.floor(sign_center - (sign.icon_ink.left + sign.icon_ink.right) / 2)
+        local ink = sign.icon_ink
+        local time_ink = clock.period_region or clock.ink_region
+        sign.icon_x = math.max(
+            middle + reference(138) - math.floor((ink.left + ink.right + 1) / 2),
+            time_ink.x + time_ink.w + reference(3))
+        sign_edge = math.min(clock_end, sign.icon_x)
+        local pad = px(2)
+        sign.ink_region = { x = sign.icon_x,
+            y = math.floor((self.dimen.h - sign.icon_size) / 2) - pad,
+            w = sign.icon_size + pad, h = sign.icon_size + 2 * pad }
+        if sign.sign.working then
+            -- Turned, the arrow tips reach a little further on every side.
+            local tips = reference(3)
+            local side = sign.icon_size + 2 * tips
+            sign.turn_box = { x = sign.icon_x - tips, y = math.floor((self.dimen.h - sign.icon_size) / 2) - tips,
+                w = side, h = side }
+            sign.ink_region = union(sign.ink_region, sign.turn_box)
+        end
     elseif sign.stacked and sign.icon and sign.label then
         local middle = math.floor((sign_from + sign_to) / 2)
         sign.icon_x = middle - math.floor(sign.icon_size / 2)
@@ -329,20 +496,13 @@ function StatusBar:layout(changed)
         local slot = slots[i]
         local previous = slot.region
         local moved = previous.x ~= from or previous.w ~= to - from
+            or i == SIGN and previous_sign and sign.ink_region and previous_sign.x ~= sign.ink_region.x
         local redraw = changed and (changed[i] or moved)
-        if (moved or redraw) and Press.isDown(self, slot) then
-            local press_region = Press.cancel(self)
-            spans[#spans + 1] = { x = press_region.x - self.dimen.x, y = press_region.y - self.dimen.y,
-                w = press_region.w, h = press_region.h }
-        end
         if i ~= CLOCK and redraw and (previous.w > 0 or to > from) then
             local x = math.min(previous.x, from)
             local rect = { x = x, y = 0, w = math.max(previous.x + previous.w, to) - x, h = previous.h }
             if i == SIGN and (not sign.label) and not sign.was_text then
-                local size = sign.icon_size + px(3)
-                rect.x = sign_center - math.floor(size / 2)
-                rect.y = math.floor((self.dimen.h - size) / 2)
-                rect.w, rect.h = size, size
+                rect = union(previous_sign, sign.ink_region) or rect
             end
             spans[#spans + 1] = rect
         end
@@ -357,9 +517,9 @@ function StatusBar:layout(changed)
         region(i, edge, ending)
         edge = ending
     end
-    region(CLOCK, clock_left, clock_end)
+    region(CLOCK, clock_left, sign_edge)
     -- An empty sign has no touch area.
-    region(SIGN, clock_end, (sign.icon or sign.label) and screen_start or clock_end)
+    region(SIGN, sign_edge, (sign.icon or sign.label) and screen_start or sign_edge)
     sign.was_text = sign.label ~= nil
     if clock_redraw then spans[#spans + 1] = clock_redraw end
     if period_redraw then spans[#spans + 1] = period_redraw end
@@ -368,6 +528,14 @@ function StatusBar:layout(changed)
         local ending = i == SEARCH and self.width or midpoint(centers[i], centers[i + 1])
         region(i, edge, ending)
         edge = ending
+    end
+    -- Save battery under a full-screen list. KOReader skips this paint but
+    -- would still refresh the screen. Keep the layout ready for its return.
+    if #spans > 0 and not self.reader and UIManager.topdown_widgets_iter then
+        for window in UIManager:topdown_widgets_iter() do
+            if window == self.show_parent then break end
+            if window.covers_fullscreen and not window.invisible then return end
+        end
     end
     table.sort(spans, function(a, b) return a.x < b.x end)
     local merged = {}
@@ -379,10 +547,21 @@ function StatusBar:layout(changed)
             merged[#merged + 1] = span
         end
     end
+    if #merged > 0 then finishScreenUpdate() end
+    local progress = not self.reader and package.loaded.fern_home_progress
+    local bluetooth = slots[BLUETOOTH].region
     for _, span in ipairs(merged) do
-        UIManager:setDirty(self.show_parent, "ui", Geom:new{
+        local region = Geom:new{
             x = self.dimen.x + span.x, y = self.dimen.y + span.y, w = span.w, h = span.h,
-        })
+        }
+        local is_bluetooth = changed and changed[BLUETOOTH] and #merged == 1
+            and span.x == bluetooth.x and span.y == 0 and span.w == bluetooth.w and span.h == bluetooth.h
+        if is_bluetooth and progress and progress.queueHomeColorRefresh
+                and progress.queueHomeColorRefresh(self.host.file_chooser, self.show_parent, function() return region end) then
+            return
+        end
+        calmUpdate(self, region)
+        UIManager:setDirty(self.show_parent, "ui", region)
     end
 end
 
@@ -394,7 +573,7 @@ function StatusBar:init()
     for i = BACK, SIGN do
         self.slots[i] = {
             region = Geom:new{x = 0, y = 0, w = 0, h = self.dimen.h - 1},
-            icon_size = i == BATTERY and self.pixels(18) or i == SIGN and referencePixels(47) or self.iconSize(),
+            icon_size = i == BATTERY and self.pixels(18) or i == SIGN and referencePixels(41) or self.iconSize(),
         }
     end
     -- The battery is painted at its slot size with the percentage inside
@@ -421,7 +600,17 @@ function StatusBar:init()
     end
     local actions = {
         self.back,
-        function() self.host:handleEvent(Event:new("ShowBatteryStatistics")) end,
+        function()
+            -- Only this slot opens the summary. Settings still opens the table directly.
+            if self.power.batt_capacity_file and self.power.is_charging_file then
+                local ok, window = pcall(function()
+                    local B = package.loaded.fern_battery_window or dofile(directory .. "FernBatteryWindow.lua")
+                    return B.open(self.host, self.power)
+                end)
+                if ok and window then return end
+            end
+            self.host:handleEvent(Event:new("ShowBatteryStatistics"))
+        end,
         function() open("wifi") end, function() open("bluetooth") end,
         function()
             if not self:isShown() or self.clock_popup then return end
@@ -449,19 +638,29 @@ function StatusBar:init()
                 self:signChanged()
                 return
             end
-            local sign = Sign.current or Sign.persistent
+            local sign = Sign.current or Sign.persistent -- also while the turning sync sign covers that one
             if not sign then return end
             if sign == Sign.current then Sign.clear() end
             if sign.on_tap then
                 sign.on_tap()
             elseif sign.detail then
-                UIManager:show(require("ui/widget/infomessage"):new{ text = sign.detail })
+                local ok = pcall(function()
+                    local W = package.loaded.fern_window or dofile(directory .. "FernWindow.lua")
+                    local sync = sign.kind == "sync-failed" or sign.kind == "sync"
+                    W.notice{ title = sync and _("Storyteller") or sign.text,
+                        icon = sign.kind == "sync-failed" and "book-action-warning" or nil,
+                        text = sign.detail, cancel = { label = _("Close") } }
+                end)
+                if not ok then UIManager:show(require("ui/widget/infomessage"):new{ text = sign.detail }) end
             end
         end,
     }
     for i, action in ipairs(actions) do self.slots[i].action = action end
     Sign.bars[self] = true
     setIcon(self.slots[SEARCH], "fern-search")
+    if self.reader then setIcon(self.slots[BACK], "home") end
+    self.home_expire = function() self:liftHome() end
+    self.turn_next = function() self:turnNext() end
     self.poll = function()
         self.scheduled = false
         if self:isShown() then
@@ -471,14 +670,6 @@ function StatusBar:init()
             self:stop()
         end
     end
-    Press.attach(self, self.show_parent, function(bar, pos)
-        local slot = pos and bar:isShown() and bar:slotAt(pos)
-        if slot and (slot ~= bar.slots[ROTATION] or Device:hasGSensor()) then
-            local region = bar:pressChip(slot, slot.region.h)
-            region.x, region.y = bar.dimen.x + region.x, bar.dimen.y + region.y
-            return slot, region
-        end
-    end, false, true, true)
     -- The Kobo can report the old charging state for a few seconds after a
     -- plug or unplug event: read the battery again shortly after.
     self.charge_recheck = function()
@@ -486,22 +677,30 @@ function StatusBar:init()
         if self:isShown() and not self.suspended then
             if self.power.invalidateCapacityCache then self.power:invalidateCapacityCache() end
             self:refresh(true)
+            -- Reuse the existing delayed plug checks if the window is open.
+            local popup = package.loaded.fern_battery_window
+            if popup and popup.update then popup.update() end
             if self.charge_rechecks > 0 then UIManager:scheduleIn(4, self.charge_recheck) end
         end
     end
     self.radio_update = function()
+        local known
         if self:isShown() then
             if self.resuming then
                 self:syncBluetooth()
                 if self.bluetooth and self.bluetooth.clearAudioDeviceCache then
                     self.bluetooth:clearAudioDeviceCache()
                 end
-                self:refresh(true)
+                known = self.popups.status(self.host, true)
+                self:refresh(true, false, known)
             else
                 self:refreshRadios(true)
             end
         end
-        self.radio_pending, self.resuming = false, false
+        self.radio_pending, self.resuming = known ~= nil, false
+        -- After a wake the picture comes first, then the question. This is a task itself: one planned
+        -- with nextTick from here can still run before the picture.
+        if known then UIManager:scheduleIn(0.001, self.radio_update) end
     end
 end
 
@@ -543,10 +742,10 @@ function StatusBar:schedule()
 end
 
 function StatusBar:cancelUpdates()
-    Press.cancel(self, true)
     UIManager:unschedule(self.poll)
     UIManager:unschedule(self.radio_update)
     UIManager:unschedule(self.charge_recheck)
+    UIManager:unschedule(self.turn_next)
     self.scheduled = false
     self.radio_pending, self.resuming = false, false
 end
@@ -556,15 +755,21 @@ function StatusBar:stop()
     Sign.bars[self] = nil
     self.active, self.suspended = false, false
     self:cancelUpdates()
+    self:freeTurn()
+    -- The window goes, and what takes its place is drawn over the mark.
+    self.home_pressed = nil
+    UIManager:unschedule(self.home_expire)
     unobserve(Network, self)
     unobserve(self.network_picker, self)
     unobserve(self.bluetooth, self)
     self.bluetooth, self.bluetooth_request = nil, nil
 end
 
-function StatusBar:updateRadios(changed)
+-- states: the marks as last seen, for a picture that doesn't wait. Without them the radios are asked, which
+-- starts a few programs and holds up the picture.
+function StatusBar:updateRadios(changed, states)
     self.bluetooth_request = self.bluetooth and self.bluetooth._restore_request
-    local states = self.popups.status(self.host) or {}
+    states = states or self.popups.status(self.host) or {}
     local wifi = Network.pending_connectivity_check and "joining" or states.wifi
     changed[WIFI] = setIcon(self.slots[WIFI], wifi_icons[wifi] or "wifi-off")
     local slot = self.slots[BLUETOOTH]
@@ -582,11 +787,12 @@ end
 -- The date fallback is a clock action. Timed notices expire independently.
 function StatusBar:updateSign(changed, ticking)
     if ticking then self.date_sign = nil end
-    local sign = self.date_sign or Sign.current or Sign.persistent
+    local sign = self.date_sign or Sign.current or activeTurn(self) or Sign.persistent
     local slot = self.slots[SIGN]
     local key = sign and ((sign.glyph or "") .. "\0" .. (sign.badge or "") .. "\0" .. sign.text) or false
     if slot.key == key and slot.sign == sign then return false end
     slot.key, slot.sign = key, sign
+    self:freeTurn()
     if slot.icon then slot.icon:free() end
     if slot.badge then slot.badge:free() end
     if slot.label then slot.label:free() end
@@ -648,9 +854,133 @@ function StatusBar:signChanged()
     if self:updateSign(changed) then self:layout(changed) end
 end
 
-function StatusBar:refresh(dirty, ticking)
+-- ── The turning sync sign ───────────────────────────────────────────────
+-- Only its small square is painted, straight on the screen: what lies under it, kept from the bar's last paint,
+-- and the next picture. Every other paint of the bar draws the picture that is up.
+local function takeSquare(bb, x, y, box, square)
+    square = square or Blitbuffer.new(box.w, box.h, bb:getType())
+    square:setInverse(bb:getInverse())
+    square:blitFrom(bb, 0, 0, x + box.x, y + box.y, box.w, box.h)
+    return square
+end
+
+local function pixelsAt(bb, x, y, box)
+    local square = takeSquare(bb, x, y, box)
+    local pixels = ffi.string(square.data, square.stride * box.h)
+    square:free()
+    return pixels
+end
+
+function StatusBar:freeTurn()
+    local slot = self.slots[SIGN]
+    if slot.turn_under then slot.turn_under:free() end
+    for _, icon in pairs(slot.turn_icons or {}) do icon:free() end
+    slot.turn_under, slot.turn_icons, slot.turn_shown = nil, nil, nil
+end
+
+function StatusBar:paintTurn(bb, x, y)
+    local slot, step = self.slots[SIGN], self.turn_step or 0
+    local box = slot.turn_box
+    if step == 0 then
+        slot.icon:paintTo(bb, x + slot.icon_x, y + math.floor((self.dimen.h - slot.icon_size) / 2))
+    else
+        slot.turn_icons = slot.turn_icons or {}
+        if not slot.turn_icons[step] then
+            slot.turn_icons[step] = IconWidget:new{ file = signGlyph("sync-turned-" .. step * 180 / TURN_STEPS),
+                width = box.w, height = box.h, alpha = true }
+        end
+        slot.turn_icons[step]:paintTo(bb, x + box.x, y + box.y)
+    end
+    slot.turn_shown = pixelsAt(bb, x, y, box)
+end
+
+function StatusBar:planTurn()
+    UIManager:unschedule(self.turn_next)
+    if activeTurn(self) and self:isShown() then
+        UIManager:scheduleIn(TURN_SECONDS, self.turn_next)
+    end
+end
+
+-- The time of a picture counts from the moment it goes to the screen.
+function StatusBar:sendTurn(area)
+    local region = Geom:new{ x = self.dimen.x + area.x, y = self.dimen.y + area.y, w = area.w, h = area.h }
+    calmUpdate(self, region)
+    UIManager:setDirty(nil, function()
+        self.turn_marker = Screen.marker and Screen.marker + 1
+        self:planTurn()
+        return "ui", region, self.show_parent.dithered -- as every paint of Home
+    end)
+end
+
+function StatusBar:turnNext()
+    local turning = activeTurn(self)
+    if not turning then return end
+    if not turning.working() then return Sign.turn(nil, false, self.reader) end
+    if not self:isShown() then return end -- the next paint of the bar goes on
+    self:planTurn()
+    local slot = self.slots[SIGN]
+    if slot.sign ~= turning or not slot.turn_under then return end
+    -- Left out: a picture that could meet another update of the screen, or stand in the way of the tap that a
+    -- finger just began. A finger that stays doesn't hold up the one after it.
+    local fingers, marker = Device.input.gesture_detector.contact_count, Screen.marker
+    local busy = marker ~= self.turn_marker or fingers > (self.turn_fingers or 0)
+    self.turn_marker, self.turn_fingers = marker, fingers
+    if busy then return end
+    -- Something lies over the sign when its pixels are not the ones painted last.
+    local bb, x, y, box = Screen.bb, self.dimen.x, self.dimen.y, slot.turn_box
+    if pixelsAt(bb, x, y, box) ~= slot.turn_shown then return end
+    self.turn_step = ((self.turn_step or 0) + 1) % TURN_STEPS
+    bb:blitFrom(slot.turn_under, x + box.x, y + box.y, 0, 0, box.w, box.h)
+    self:paintTurn(bb, x, y)
+    self:sendTurn(box)
+end
+
+-- The bar as it is painted now, away from the screen.
+function StatusBar:picture()
+    local x, y = self.dimen.x, self.dimen.y
+    local bb = Blitbuffer.new(x + self.width, y + self.dimen.h, Screen.bb:getType())
+    bb:setInverse(Screen.bb:getInverse())
+    self:paintTo(bb, x, y)
+    return bb
+end
+
+-- before: the bar's picture without the turning sign.
+function StatusBar:startTurn(before)
+    local slot, x, y = self.slots[SIGN], self.dimen.x, self.dimen.y
+    local old, text = slot.ink_region, slot.label
+    self.date_sign, self.turn_step = nil, 0
+    finishScreenUpdate()
+    if text then
+        self:signChanged()
+    else
+        self:updateSign({})
+        self:layout()
+        local area = union(old, slot.ink_region)
+        -- The whole bar has to be in sight: beside the clock, an open Search field looks as empty as the bar.
+        local whole = { x = 0, y = 0, w = self.width, h = self.dimen.h }
+        if pixelsAt(before, x, y, whole) == pixelsAt(Screen.bb, x, y, whole) then
+            local after = self:picture()
+            Screen.bb:blitFrom(after, x + area.x, y + area.y, x + area.x, y + area.y, area.w, area.h)
+            after:free()
+            self:sendTurn(area)
+        else -- the windows paint in their order
+            local region = Geom:new{ x = x + area.x, y = y + area.y, w = area.w, h = area.h }
+            calmUpdate(self, region)
+            UIManager:setDirty(self.show_parent, "ui", region)
+        end
+    end
+    before:free()
+    UIManager:forceRePaint()
+end
+
+function StatusBar:endTurn(quiet)
+    UIManager:unschedule(self.turn_next)
+    if not quiet then self:signChanged() end
+end
+
+function StatusBar:refresh(dirty, ticking, states)
     local changed = {}
-    self:updateRadios(changed)
+    self:updateRadios(changed, states)
     self:updateSign(changed, ticking)
     local slots = self.slots
     -- True only when the level, the charging state or a battery setting changed.
@@ -672,13 +1002,110 @@ function StatusBar:refresh(dirty, ticking)
     end
 end
 
-function StatusBar:paintTo(bb, x, y)
-    if self.dimen.x ~= x or self.dimen.y ~= y then Press.cancel(self, true) end
-    self.dimen.x, self.dimen.y = x, y
+-- The open panel this bar belongs to.
+function StatusBar:attachedPanel()
     local panel = self.host and self.host._kobo_panel
-    local attached = panel and panel.visible and (not self.reader or panel.show_parent == self.show_parent)
-    local back_changed = self.reader and setIcon(self.slots[BACK], attached and "fern-return" or "home")
-    -- Draw current state on the first paint after mounting. Passive changes
+    if panel and panel.visible and (not self.reader or panel.show_parent == self.show_parent) then return panel end
+end
+
+-- The Home control while it is pressed: its whole square, inside the separators, in black with a white house.
+function StatusBar:paintHomePress(bb, x, y, w, h)
+    local slot = self.slots[BACK]
+    bb:paintRect(x, y, w, h, Blitbuffer.COLOR_WHITE)
+    slot.icon:paintTo(bb, x + slot.icon_x, y + math.floor((self.dimen.h - slot.icon_size) / 2))
+    bb:invertRect(x, y, w, h)
+end
+
+function StatusBar:pressHome(panel)
+    if not self.home_pressed then
+        finishScreenUpdate()
+        local line = panel.rail_line_w
+        local box = Geom:new{ x = self.dimen.x, y = self.dimen.y, w = panel.rail_w - line, h = self.dimen.h - line }
+        self.home_pressed = box
+        self:paintHomePress(Screen.bb, box.x, box.y, box.w, box.h)
+        UIManager:setDirty(nil, "fast", box)
+    end
+    -- By then a finger still down is a long press. This is for a touch whose end never gets here: a window
+    -- opened over the panel, or KOReader dropped the tap as a bounce.
+    local hold = G_reader_settings:readSetting("ges_hold_interval_ms") or 500
+    UIManager:unschedule(self.home_expire)
+    UIManager:scheduleIn(hold / 1000 + 0.5, self.home_expire)
+end
+
+function StatusBar:liftHome()
+    local box = self.home_pressed
+    if not box then return end
+    self.home_pressed = nil
+    UIManager:unschedule(self.home_expire)
+    -- The Sleep screen hides the mark, and the bar is painted again when it closes.
+    local top = UIManager:getTopmostVisibleWidget()
+    if top and top.covers_fullscreen then return end
+    finishScreenUpdate()
+    UIManager:setDirty(self.show_parent, "ui", box)
+end
+
+-- KOReader makes one two_finger_hold of a long press beside a resting thumb, at the point halfway between them.
+-- So this looks where the fingers are.
+function StatusBar:fingerOnHome()
+    local detector = Device.input.gesture_detector
+    for _, contact in pairs(detector.active_contacts) do
+        local at = contact.current_tev
+        local gesture = detector:adjustGesCoordinate({ ges = "hold", pos = Geom:new{ x = at.x, y = at.y, w = 0, h = 0 } })
+        if self:slotAt(gesture.pos) == self.slots[BACK] then return true end
+    end
+end
+
+-- A long press goes Home while its finger is still down. KOReader's detector then drops all that the fingers on
+-- the screen still do, the lift included, so that none of it reaches Home.
+function StatusBar:holdHome()
+    self.home_held = nil
+    for _, contact in pairs(Device.input.gesture_detector.active_contacts) do
+        if contact.voidState then
+            contact.mt_gesture = nil -- with it, the lift of two fingers would still be a gesture
+            contact:setState(contact.voidState)
+        end
+    end
+    finishScreenUpdate()
+    self.slots[BACK].action()
+    return true
+end
+
+-- The bar sees every gesture before the panel does. The Home control is marked on touch, and whatever comes next
+-- lifts the mark, except the tap that ends there or the long press: then it stays until Home is drawn.
+function StatusBar:onGesture(gesture)
+    if self.active and self.reader then
+        local on_home = self:slotAt(gesture.pos) == self.slots[BACK]
+        if gesture.ges == "touch" then
+            local panel = self:attachedPanel()
+            local contacts = on_home and Device.input.gesture_detector.contact_count or 0
+            -- KOReader may still make a tap of the finger on the control when another one lands after it. That tap
+            -- doesn't count. A thumb that rested on the screen before does no harm, nor does a mark left behind.
+            local later = self.home_pressed and (not on_home or contacts > self.home_contacts)
+            self.home_spoiled = later or self.home_spoiled and not on_home
+            local counts = on_home and not self.home_spoiled
+            -- For the long press, also in KOReader's own menu, which has no mark.
+            self.home_held = counts and not (self.home_held and contacts > self.home_contacts)
+            if counts then self.home_contacts = contacts end
+            if panel and counts then
+                self:pressHome(panel)
+            else
+                self:liftHome()
+            end
+        elseif self.home_held and (gesture.ges == "hold" and on_home
+                or gesture.ges == "two_finger_hold" and self:fingerOnHome()) then
+            return self:holdHome()
+        elseif not (gesture.ges == "tap" and on_home) then
+            self:liftHome()
+        end
+    end
+    return InputContainer.onGesture(self, gesture)
+end
+
+function StatusBar:paintTo(bb, x, y)
+    self.dimen.x, self.dimen.y = x, y
+    local panel = self:attachedPanel()
+    -- Draw current state on the first paint after mounting, with the radios' marks
+    -- as last seen: they are asked right after this picture. Passive changes
     -- after that are refreshed through the matching event or minute tick.
     if not self.active then
         self.active = true
@@ -690,8 +1117,12 @@ function StatusBar:paintTo(bb, x, y)
         observe(Network, {"obtainIP", "releaseIP"}, self)
         observe(self.network_picker, {"onCloseWidget"}, self)
         self:syncBluetooth()
-        self:refresh(false)
-        back_changed = false
+        local known = self.popups.status(self.host, true)
+        self:refresh(false, false, known)
+        if known and not known.fresh then
+            self.radio_pending = true
+            UIManager:nextTick(self.radio_update)
+        end
     elseif not self.suspended and self:syncBluetooth() then
         -- This paint may serve only part of the bar (a press, the battery):
         -- queue the refresh of every mark that changed or moved.
@@ -701,15 +1132,17 @@ function StatusBar:paintTo(bb, x, y)
     if self:updateSign(notice_changed) then self:layout(notice_changed) end
     local screen_changed = setIcon(self.slots[SCREEN], Screen.night_mode and "moon" or "fern-screen")
     local rotation_changed = setIcon(self.slots[ROTATION], rotationLocked() and "lock" or "lock-open")
-    if back_changed or screen_changed or rotation_changed then
-        self:layout({ [BACK] = back_changed, [SCREEN] = screen_changed, [ROTATION] = rotation_changed })
+    if screen_changed or rotation_changed then
+        self:layout({ [SCREEN] = screen_changed, [ROTATION] = rotation_changed })
     end
     -- A changed battery setting shows on this paint, without a power read. The
     -- paint may serve a smaller region, so queue the battery's own refresh.
     local mark = self.slots[BATTERY].icon
     if mark and mark:restyle() then
-        local region = self.slots[BATTERY].region
-        UIManager:setDirty(self.show_parent, "ui", Geom:new{x = x + region.x, y = y, w = region.w, h = region.h})
+        local slot = self.slots[BATTERY].region
+        local region = Geom:new{x = x + slot.x, y = y, w = slot.w, h = slot.h}
+        calmUpdate(self, region)
+        UIManager:setDirty(self.show_parent, "ui", region)
     end
     self:schedule()
     local notice = Sign.current
@@ -719,7 +1152,7 @@ function StatusBar:paintTo(bb, x, y)
         end
         UIManager:scheduleIn(notice.seconds, notice.expire)
     end
-    if attached then
+    if panel then
         local theme = Theme.resolved()
         local rgb = Screen.isColorEnabled and Screen:isColorEnabled()
         local paint = rgb and bb.paintRectRGB32 or bb.paintRect
@@ -744,7 +1177,11 @@ function StatusBar:paintTo(bb, x, y)
         local label = slot.label
         local label_size = label and label:getSize()
         local stacked = slot.stacked and icon and label
-        if icon and slot.icon_x then
+        if i == SIGN and slot.turn_box then
+            slot.turn_under = takeSquare(bb, x, y, slot.turn_box, slot.turn_under)
+            self:paintTurn(bb, x, y)
+            self:planTurn()
+        elseif icon and slot.icon_x then
             local iy = y + math.floor((self.dimen.h - slot.icon_size - (stacked and label_size.h or 0)) / 2)
             icon:paintTo(bb, x + slot.icon_x, iy)
             if i == BLUETOOTH and slot.linked then
@@ -776,34 +1213,9 @@ function StatusBar:paintTo(bb, x, y)
             end
             label:paintTo(bb, x + slot.label_x, ly)
         end
-        local chip = Press.region(self, slot)
-        if chip then
-            Press.paintRounded(bb, chip.x, chip.y, chip.w, chip.h, self.pixels(5))
-        end
     end
-end
-
--- Icons have the same padding as the Home footer. Their rounded background
--- follows visible ink and can extend past the touch target.
-function StatusBar:pressChip(slot, height)
-    if slot.icon and not slot.label and slot ~= self.slots[BATTERY] and slot ~= self.slots[SIGN] then
-        local y = math.floor((self.dimen.h - slot.icon_size) / 2)
-        return Geom:new(Press.iconRegion(slot.icon_ink, slot.icon_x, y, 0, height, self.pixels))
-    end
-    local region = slot.region
-    local l, r
-    if slot.icon and slot.icon_x then l, r = slot.icon_x + slot.icon_ink.left, slot.icon_x + slot.icon_ink.right end
-    if slot.label and slot.label_x then
-        local a, b = slot.label_x + slot.label_ink.left, slot.label_x + slot.label_ink.right
-        l, r = l and math.min(l, a) or a, r and math.max(r, b) or b
-    end
-    local h = math.min(height, self.pixels(30))
-    local y = math.floor((height - h) / 2)
-    if not l then return Geom:new{ x = region.x, y = y, w = region.w, h = h } end
-    local w = math.min(region.w, r - l + 2 * self.pixels(5))
-    local cx = math.floor((l + r) / 2)
-    local x = math.max(region.x, math.min(cx - math.floor(w / 2), region.x + region.w - w))
-    return Geom:new{ x = x, y = y, w = w, h = h }
+    local pressed = panel and self.home_pressed
+    if pressed then self:paintHomePress(bb, x, y, pressed.w, pressed.h) end
 end
 
 function StatusBar:slotAt(pos)
@@ -819,12 +1231,17 @@ end
 function StatusBar:onStatusTap(_, gesture)
     if not self.active then return end
     local slot = self:slotAt(gesture.pos)
-    if slot then slot.action() end
+    if slot == self.slots[BACK] and self.home_spoiled then return true end
+    if slot then
+        finishScreenUpdate()
+        slot.action()
+    end
     return true
 end
 
 function StatusBar:onStatusHold(_, gesture)
     if self.active and self.back_hold and gesture.pos.x < self.dimen.x + self.slots[self.first_slot].region.w then
+        finishScreenUpdate()
         self.back_hold()
         return true
     end
@@ -851,6 +1268,8 @@ StatusBar.onFernBluetoothPowerChanged = StatusBar.onNetworkConnecting
 
 function StatusBar:onSuspend()
     if self.active then
+        self.home_held = nil
+        self:liftHome()
         self.suspended = true
         self:cancelUpdates()
     end
@@ -859,6 +1278,7 @@ end
 function StatusBar:onResume()
     self.suspended = false
     if not self:isShown() then return end
+    self:planTurn() -- only while a Sync still works
     UIManager:unschedule(self.poll)
     self.scheduled = false
     self.resuming = true

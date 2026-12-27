@@ -4,8 +4,7 @@
 -- the hourglass (opening-before-*):
 --   *-day            Sage, a cover, a one-line title and its author
 --   *-night          hardware-style night (painted inverted, saved with the
---                    inverse flag cleared), Keep palette hues off
---   *-night-hues     night with Keep palette hues
+--                    inverse flag cleared)
 --   *-terracotta     the Terracotta palette
 --   *-gray           color rendering off
 --   *-not-indexed    no book info: no cover or author, the title from the
@@ -196,7 +195,6 @@ package.loaded.kobo_book_info = {
 local Theme = package.loaded.kobo_theme or package.loaded.kobo_theme_fallback
 local function setMode(m)
     G_reader_settings:saveSetting("kobo_theme_palette", m.palette or "sage")
-    G_reader_settings:saveSetting("kobo_theme_night_hues", m.hues or false)
     KOBO_COLOR = not m.gray
     screen.night_mode = m.night or false
     G_reader_settings:saveSetting("night_mode", screen.night_mode)
@@ -292,7 +290,6 @@ end
 
 capture(prefix .. "-day", {}, BOOK)
 capture(prefix .. "-night", { night = true }, BOOK)
-capture(prefix .. "-night-hues", { night = true, hues = true }, BOOK)
 capture(prefix .. "-terracotta", { palette = "terracotta" }, BOOK)
 capture(prefix .. "-gray", { gray = true }, BOOK)
 capture(prefix .. "-not-indexed", {}, UNINDEXED)

@@ -1,6 +1,6 @@
 Fern drew the adjusted icons for the status bar and Home footer.
 `arrow-down-wide-narrow`, `bluetooth`, `bluetooth-idle`, `bluetooth-off`,
-`cloud`, `cloud-off`, `fern-return`, `fern-screen`, `fern-search`, `fern-up`,
+`cloud`, `cloud-off`, `fern-screen`, `fern-search`, `fern-up`,
 `lock`, `lock-open`, `more`, `refresh-cw`, `wifi`, `wifi-idle`, `wifi-off`.
 
 Fern drew the earlier Round `arrow_upward`, `light_mode` and `search` icons.

@@ -806,14 +806,16 @@ end
 
 --[[--
 Stop persistent Piper servers.
+engine.none_left (see TTSEngine:forceKillAll) leaves only the state to reset.
 --]]
 function PiperQueue:stopServers()
+    local none_left = self.engine.none_left
     -- No early return: even if we think servers aren't running, there may
     -- be orphan processes from a previous crash.  Always kill by PID file
     -- and killall to be safe.  Sweep the larger legacy pool so slots from a
     -- backend switch are reaped too.
     dlog("piper-stop")
-    for i = 1, math.max(SERVER_COUNT, _pool_count(self.engine)) do
+    for i = 1, none_left and 0 or math.max(SERVER_COUNT, _pool_count(self.engine)) do
         local server = self._servers and self._servers[i]
         if server and server.pid then
             os.execute(string.format("kill %d 2>/dev/null", server.pid))
@@ -835,9 +837,11 @@ function PiperQueue:stopServers()
         os.execute(string.format('rm -f "%s" "%s.pid" "%s.piper_pid" "%s.sh" "%s.log"',
             fifo, fifo, fifo, fifo, fifo))
     end
-    os.execute("killall -9 piper snt_server snt_jp_server 2>/dev/null")
-    -- Kill wrapper shells that may be orphaned (reparented to init)
-    os.execute("pkill -9 -f 'piper_server_.*\\.sh' 2>/dev/null")
+    if not none_left then
+        os.execute("killall -9 piper snt_server snt_jp_server 2>/dev/null")
+        -- Kill wrapper shells that may be orphaned (reparented to init)
+        os.execute("pkill -9 -f 'piper_server_.*\\.sh' 2>/dev/null")
+    end
     self._servers = {}
     self._servers_running = false
     self._servers_starting = false
@@ -1810,6 +1814,7 @@ nice-wrapped piper command pattern.  When servers are NOT running,
 kills all piper processes unconditionally.
 --]]
 function PiperQueue:killOrphanProcesses()
+    if self.engine.none_left then return end
     if self._servers_running then
         -- Servers are managed — don't kill them.
         -- Per-process fallback piper instances are unlikely when servers

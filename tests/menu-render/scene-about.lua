@@ -3,16 +3,16 @@
 -- (the Status Bar's marks) and a private KOBO_RENDER_OUT.
 -- Scenes:
 --   about-home-*        the page opened from Home (More › About Fern): Sage
---                       at Strong (the default) in color, night, night with
---                       "Keep palette hues", grayscale, Rose and Teal
+--                       at Strong (the default) in color, night, grayscale, Rose and Teal
 --   about-reader        the page in a book, opened from the header pill
 --   home-settings       Home Settings with its eleven rows on one page
 --   reader-settings-*   a book's Settings tab, pages 1 and 2
---   home-more, reader-more-*  About Fern below Power options, with Plugins
+--   home-more, reader-more-p1  About Fern below Power options, with Plugins,
+--                       each on one page
 --   help-about          More › Help › About: the same page
 --   pill-*              the header: the pill on Home's Library tab, in a book,
---                       pressed, the mockup's long title (it fits), the frond
---                       alone on a longer one, at night and in Rose
+--                       the mockup's long title (it fits), the frond alone
+--                       on a longer one, at night and in Rose
 --                       (each also as a "-zoom" crop of the header)
 -- Each scene prints KOBO_GEOM with the panel's size and page count; the About
 -- scenes print KOBO_ABOUT with the space the page uses and has, and KOBO_BAD
@@ -216,7 +216,8 @@ local function zoom(name, panel)
     crop:free()
 end
 
--- opts: look, color, night, page, more (expected last row on this page), pressed, zoom, pill ("full", "solo" or "none").
+-- opts: look, color, night, page, pages (expected page count), more (expected last row on this page), zoom,
+-- pill ("full", "solo" or "none").
 local function panelScene(name, host, tab_index, path, opts)
     opts = opts or {}
     look(opts.look)
@@ -226,11 +227,6 @@ local function panelScene(name, host, tab_index, path, opts)
     underlay(host)
     panel:paintTo(screen.bb, 0, 0)
     local pill = pillOf(panel)
-    if opts.pressed and pill then
-        local _, region = pill:pressTarget()
-        panel._button_press = { down = true, target = pill, region = region }
-        panel:paintTo(screen.bb, 0, 0)
-    end
     local d = panel.dimen
     print(string.format("KOBO_GEOM %s panel=%d,%d,%d,%d pages=%s/%s rows=%d title=%q pill=%s", name, d.x, d.y,
         d.w, d.h, tostring(panel.page), tostring(panel.page_num), panel.perpage, panel:pageTitle(),
@@ -240,6 +236,9 @@ local function panelScene(name, host, tab_index, path, opts)
     local want = opts.pill or "full"
     local got = pill and (pill.solo and "solo" or "full") or "none"
     if got ~= want then print("KOBO_BAD " .. name .. ": pill " .. got .. ", want " .. want) end
+    if opts.pages and panel.page_num ~= opts.pages then
+        print("KOBO_BAD " .. name .. ": " .. tostring(panel.page_num) .. " pages, want " .. opts.pages)
+    end
     if opts.more then
         local rows = panel.parts.rows
         local last = rows[panel.perpage].widget.item
@@ -268,7 +267,6 @@ local function panelScene(name, host, tab_index, path, opts)
         zoom(name, panel)
         screen.bb:setInverse(0)
     end
-    panel._button_press = nil
     panel:freeWidgets()
 end
 
@@ -276,8 +274,6 @@ local MORE_ABOUT = { "About Fern" }
 local NONE = "none"
 scene("about-home-sage", panelScene, "home", 3, MORE_ABOUT, { pill = NONE })
 scene("about-home-sage-night", panelScene, "home", 3, MORE_ABOUT, { night = true, pill = NONE })
-scene("about-home-sage-night-hues", panelScene, "home", 3, MORE_ABOUT,
-    { look = { night_hues = true }, night = true, pill = NONE })
 scene("about-home-sage-gray", panelScene, "home", 3, MORE_ABOUT, { color = false, pill = NONE })
 scene("about-home-rose", panelScene, "home", 3, MORE_ABOUT,
     { look = { palette = "rose", intensity = "strong" }, pill = NONE })
@@ -286,22 +282,18 @@ scene("about-home-teal-vivid", panelScene, "home", 3, MORE_ABOUT,
 scene("about-reader", panelScene, "reader", 1, { function(panel) panel:openAbout() end }, { pill = NONE })
 scene("help-about", panelScene, "home", 3, { "Help", "About" }, { pill = NONE })
 scene("home-more", panelScene, "home", 3, nil, { more = "About Fern" })
-scene("reader-more-p1", panelScene, "reader", 5, nil, { more = "About Fern" })
-scene("reader-more-p2", panelScene, "reader", 5, nil, { page = 2, more = "Storyteller" })
+-- One page: Storyteller is a row of Libraries & services, not of More.
+scene("reader-more-p1", panelScene, "reader", 5, nil, { more = "About Fern", pages = 1 })
 scene("home-settings", panelScene, "home", 2, nil, {})
 scene("home-settings-night", panelScene, "home", 2, nil, { night = true })
 scene("reader-settings-p1", panelScene, "reader", 4, nil, {})
 scene("reader-settings-p2", panelScene, "reader", 4, nil, { page = 2 })
 scene("pill-home-library", panelScene, "home", 1, nil, { zoom = true })
-scene("pill-home-library-pressed", panelScene, "home", 1, nil, { zoom = true, pressed = true })
 scene("pill-reader-book", panelScene, "reader", 1, nil, { zoom = true })
-scene("pill-reader-book-pressed", panelScene, "reader", 1, nil, { zoom = true, pressed = true })
 -- The mockup's long title fits beside the full pill in the device's serif; a
 -- longer one gets the frond alone.
 scene("pill-language-title", panelScene, "home", 2, { "Language, time & units" }, { zoom = true })
 scene("pill-long-title", panelScene, "reader", 5, { "Dictionaries & translation" }, { zoom = true, pill = "solo" })
-scene("pill-long-title-pressed", panelScene, "reader", 5, { "Dictionaries & translation" },
-    { zoom = true, pill = "solo", pressed = true })
 scene("pill-home-library-night", panelScene, "home", 1, nil, { zoom = true, night = true })
 scene("pill-home-library-rose", panelScene, "home", 1, nil,
     { zoom = true, look = { palette = "rose", intensity = "strong" } })

@@ -35,24 +35,24 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 
 <p align="center">
   <img src="docs/screenshots/home.png" alt="Home with the current book, Hardcover covers, and Reading progress ribbons" width="220">
-  <img src="docs/screenshots/home-library.png" alt="Library settings open over Home" width="220">
+  <img src="docs/screenshots/home-library.png" alt="Home panel with Continue reading, Rows & columns, and Covers & shelves" width="220">
   <img src="docs/screenshots/reading-highlight.png" alt="Narration highlighting the current sentence" width="220">
   <br>
   <img src="docs/screenshots/player-bar.png" alt="Bottom player on a book page" width="220">
   <img src="docs/screenshots/lock-screen.png" alt="Listening lock screen with playback controls" width="220">
-  <img src="docs/screenshots/theme-colors.png" alt="Theme and color settings" width="220">
+  <img src="docs/screenshots/theme-colors.png" alt="Theme & colors with Sage selected in the palette grid" width="220">
 </p>
 
-[See all ten screenshots and illustrations](docs/screenshots.md).
+[See all ten pictures](docs/screenshots.md).
 
 ## ✨ Features
 
 **🎧 Read-along with Storyteller**
 
 - Audiobook plays while the page follows the narrator, sentence by sentence
-- Double-tap any sentence to start there; **Return to narration** brings you back after browsing
-- Narrated sentences never split across a page break
-- **Audio → Dim text → Only ahead** keeps text you’ve already heard dark. **All around** is the default
+- Double-tap a word with narration to start there. **Return to narration** brings you back after browsing
+- In read-along books with Storyteller 3 sentence markers, Fern moves a sentence to the next page if it would split and fits there
+- **Audio → Narration highlight → Dim text → Only ahead** keeps text you’ve already heard dark. **All around** is the default
 - Your Storyteller library on Home: tap to download, resumable, verified
 - Reading position syncs when you open and close a book. **Automatically sync** is also on by default after you sign in
 - A bottom player with chapter, speed and volume controls, plus a minified player with an up-chevron button to open the bottom player
@@ -60,13 +60,13 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 
 **🎧 Headphones**
 
-- Pair, reconnect and rename headphones in the Bluetooth popup
+- Pair or reconnect headphones in the Bluetooth popup. Choose **Rename…** to change their name
 - Bluetooth turns on by itself for read-along books and after wake. Fern leaves AirPods alone when it detects playback or a call on another device
 - Press Play once. If **Choose a device** opens, narration starts as soon as headphones are ready
 
 **📚 Menus made for e-ink**
 
-- Swipe down from the top edge for one panel, with a rail for Library, Settings, Book, Text, Audio and More
+- Swipe down from the top edge for one panel. Its rail starts with **Home** on Home or **Book** and **Layout** in a book. Both have **Audio**, **Accounts**, **Settings** and **More**
 - Tap the clock in the status bar for the time, date and calendar. New installs default to AM/PM and offer a 24-hour option.
 - Short sheets beside a selection, word, link, highlight, note or book
 - Common values like font size, margins and speed adjust in place
@@ -75,18 +75,20 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 
 **🏠 Home**
 
-- **Show current book** puts your last book on the first page once, with its full cover and up to two lines each for the title and author. **Hardcover** adds depth to covers and ledges. Both are on by default under **Settings → Library → Cover grid layout**. Switch between Portrait and Landscape on that page to adjust each layout.
+- **Show current book** in the **Home** panel puts your last book on the first page once, with its full cover and up to two lines each for the title and author. **Hardcover** under **Home → Covers & shelves** adds depth to covers and ledges. Both are on by default. Open **Home → Rows & columns** and choose **Portrait** or **Landscape** to adjust each layout.
 - Choose inset Wood or Grayscale shelves independently of the Home background, which offers 72 paper patterns, plain colors and grain.
 - The cover grid defaults to 4 × 3 in portrait and 5 × 2 in landscape. **Reading progress** is on by default and shows an ivory ribbon or a finished-book seal.
 - Tap the page count in the Home footer to jump to a page. It stays hidden when everything fits on one page.
 - The Home background fills the screen behind the status bar and Home footer. Both use matching Round controls, including Orbit for rotation and Tiles for More. Open the panel to see the status bar match the rail.
 - The status bar shows the clock, battery, Wi-Fi, Bluetooth and light. If you switched Wi-Fi or Bluetooth off, tap its icon on Home to turn it on. Tap again for controls. You can cancel a Wi-Fi scan while it runs.
+- When USB is unplugged during sleep, Fern checks Bluetooth shutdown before the Kobo enters kernel sleep.
+- Settings uses distinct icons for neighboring controls on Home and in books, with shared icons for related choices and detected headphones.
 
 **🎨 Theme & colors**
 
-- 28 palettes in three intensities, tuned for the Kaleido color screen
+- 12 built-in palettes and three intensities, tuned for the Kaleido color screen. Use **Add a color** to make your own
 - Tinted menus and edge scroll bars, palette-matched shelves and highlights
-- E-ink contrast boost and a separate night palette
+- E-ink contrast boost. Choose **Set Light and Night separately** to give Night mode its own palette
 
 **🔋 Battery**
 
@@ -98,7 +100,7 @@ Around that, Fern redesigns the reader for e-ink: one quiet panel, short sheets 
 - A Fern tab in the Kobo Home bar: tap to open, hold for the NickelMenu list
 - Opening Fern starts Bluetooth and tries to join your saved network unless you turned Wi-Fi off. After sleep, Fern gives Bluetooth the first six seconds when both radios need to start.
 
-Tap **Fern** in the panel header to open **About Fern** and see the version, KOReader base and credits.
+Tap **Fern** in the panel header to open **About Fern** and see the Fern and KOReader versions and credits.
 
 ## 📱 Compatibility
 
@@ -127,7 +129,7 @@ Before you start:
 - [ ] Kobo charged above 50%, connected by USB, and **Connect** tapped on its screen.
 - [ ] The Kobo shows up as a drive (macOS `/Volumes/KOBOeReader`, a drive letter on Windows, a mount on Linux).
 - [ ] The agent has file access to that drive and a folder for the backup.
-- [ ] Your Storyteller server address and login at hand. You approve the login on a phone or computer where you're signed in to Storyteller; never paste a password or token into the chat.
+- [ ] Have your server address ready. Approve sign-in on a phone or computer where you're signed in to Storyteller; never paste a password or token into the chat.
 - [ ] When it finishes: eject safely, unplug, and let the Kobo restart.
 
 ### 🔧 Install by hand
@@ -135,20 +137,20 @@ Before you start:
 1. Check that you have a Kobo Libra Colour on firmware 6.0.x.
 2. Back up `.adds/` and `.kobo/Kobo/Kobo eReader.conf` from the Kobo.
 3. For a fresh install, follow the [install guide](docs/install.md#-install-by-hand) to set up stock [KOReader v2026.07.1](https://github.com/koreader/koreader/releases/tag/v2026.07.1) and the [Audiobook Read-Along v0.6.20](https://github.com/stradichenko/audiobook.koplugin/releases/tag/v0.6.20) bundle.
-4. Download `Fern-0.3.1-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
-5. Exit Fern (or KOReader on a fresh install). Connect your Kobo by USB and tap **Connect**. Merge the extracted `.adds/` and `.kobo/` folders into the Kobo's existing folders. Check the copied files against `SHA256SUMS` before ejecting.
+4. Download `Fern-0.4.0-libra-colour.zip` and its `.sha256` file from [Releases](../../releases). Check the ZIP before extracting it.
+5. Exit Fern (or KOReader on a fresh install). Connect your Kobo by USB and tap **Connect**. Follow the [install guide](docs/install.md#-install-by-hand) to check existing files and copy the package. Check the copied files against `SHA256SUMS` before ejecting.
 6. Eject safely, unplug and let the Kobo restart, then tap **Fern** on Kobo Home.
-7. To read along, connect [Storyteller](docs/storyteller.md).
+7. For read-along books, connect [Storyteller](docs/storyteller.md).
 
 ### 🔄 Update an existing Fern install
 
-Back up first, then follow steps 4–6 to merge the 0.3 package into your existing Fern install. If you had turned **Automatically sync** off, turn it off again after updating to keep that choice.
+Back up first. Follow [Update Fern](docs/install.md#-update-fern) to compare both packages and remove only unchanged, backed-up files that Fern retired. Afterward check that **Automatically sync** is set the way you want it. An off from an older version may not have carried over.
 
 The full guide, with every file Fern installs, verification and first-run settings, is **[docs/install.md](docs/install.md)**.
 
 ## 🔙 Rollback
 
-Fern is built to be removed. Restore your `.adds/` backup, or reinstall the stock KOReader ZIP over `.adds/koreader`, and install the stock NickelMenu package to drop the Fern tab. Each user patch can also be removed on its own by deleting its file. Step by step: [docs/install.md](docs/install.md#-rollback).
+Fern is built to be removed. Follow the [rollback steps](docs/install.md#-rollback) to restore your backup or return to stock KOReader and NickelMenu. Each user patch can also be removed on its own by deleting its file.
 
 ## 🔨 Building and tests
 
@@ -156,7 +158,7 @@ No device is needed to work on Fern.
 
 ```sh
 tests/run-host.sh            # host tests (LuaJIT and Python 3)
-tests/run-host.sh --fork     # also the audiobook plugin's tests
+tests/run-host.sh --fork     # also the Audiobook Read-Along tests
 tests/run-host.sh --render   # render the menus with the real reader widgets (QEMU)
 ```
 
@@ -173,15 +175,15 @@ python3 -B release/build-release.py --tree . --version <version> --out dist \
 
 ```text
 patches/            user patches: panel, sheets, Home, status bar, fixes
-  kobo-menu-icons/  menu glyphs · kobo-popup-icons/ · storyteller-home/
+  kobo-menu-icons/  menu glyphs · kobo-popup-icons/ · fern-shelf-icons/ · storyteller-home/
   *.patch           changes to upstream files and plugins
 forks/
   audiobook.koplugin/   read-along player, Choose a device dialog (AGPL-3.0)
   NickelMenu/           Fern tab: tap to open, hold for the menu (MIT)
 nickelmenu/         Kobo Home entry, Fern tab config, Wi-Fi and Bluetooth helpers
-assets/ icons/      Home backgrounds, shelves, Lucide and Material icons
-styles/ settings/   style tweak and menu order
-renderer/           reproducible build of the EPUB renderer, plus the CREngine patches (GPL-2.0)
+assets/ icons/      Home backgrounds, shelves and Lucide icons
+settings/           menu order
+renderer/           reproducible CREngine build and patches (GPL-2.0)
 tests/              host tests and the menu render harness
 recovery/           reversible USB transfer tool with exact rollback
 release/            release package builder
@@ -197,15 +199,17 @@ Fern is a fork of [KOReader](https://github.com/koreader/koreader), licensed und
 | Reader | [koreader/koreader](https://github.com/koreader/koreader) v2026.07.1 | AGPL-3.0 |
 | Audiobook Read-Along | [stradichenko/audiobook.koplugin](https://github.com/stradichenko/audiobook.koplugin) v0.6.20 | AGPL-3.0 |
 | Fern tab | [nicoverbruggen/NickelMenu](https://github.com/nicoverbruggen/NickelMenu) fork-v1.5, a fork of [pgaskin/NickelMenu](https://github.com/pgaskin/NickelMenu) | MIT |
-| EPUB renderer | [koreader/crengine](https://github.com/koreader/crengine) | GPL-2.0 |
+| CREngine | [koreader/crengine](https://github.com/koreader/crengine) | GPL-2.0 |
 | Storyteller Sync | [Sirozha1337/storytellersync.koplugin](https://github.com/Sirozha1337/storytellersync.koplugin) 1.2.0 | MIT |
-| Icons | [Lucide](https://lucide.dev) · [Material Symbols](https://github.com/google/material-design-icons) | ISC · Apache-2.0 |
+| Icons | [Lucide](https://lucide.dev) · [Material Icons Round](https://github.com/google/material-design-icons) | ISC · Apache-2.0 |
 
 Full credits are in [NOTICE](NOTICE). Changes by release are in [CHANGELOG.md](CHANGELOG.md).
 
+The [design reference](docs/agents/design-reference.md) shows the screens Fern has today. Download the project, keep `atlas-pictures/` beside `atlas.html`, and open `atlas.html` in a browser.
+
 ## 🤖 AI disclaimer
 
-Fern was developed with substantial help from AI coding assistants. Every change was reviewed, tested in an emulator and a render harness, and used on the author's own Kobo Libra Colour. It is still a personal project: **use it at your own risk**, and keep a backup.
+Fern was developed with substantial help from AI coding assistants. Fern has host tests and a menu render harness. These checks cannot confirm how every change works on a Kobo. It is still a personal project: **use it at your own risk**, and keep a backup.
 
 Fern is not affiliated with, endorsed by or supported by KOReader, Kobo or Rakuten.
 
@@ -216,7 +220,7 @@ Fern is not affiliated with, endorsed by or supported by KOReader, Kobo or Rakut
 - **Patrick Gaskin** and **Nico Verbruggen**, for NickelMenu and its firmware 6 fork.
 - The **Storyteller** project, for making read-along books something you can own.
 - **Sirozha1337**, for Storyteller Sync.
-- The **Lucide** and **Material Symbols** teams, for the icons.
+- The **Lucide** team, for the icons.
 
 ---
 

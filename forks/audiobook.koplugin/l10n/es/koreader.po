@@ -22,10 +22,8 @@ msgid ""
 "\n"
 "Features:\n"
 "• Word-by-word highlighting as text is read\n"
-"• Sentence highlighting option\n"
 "• Multiple TTS engine support (espeak-ng, Piper neural, sanoTTS neural, Pico, Flite, Festival, Android, platform-native helper)\n"
 "• Adjustable speech rate (0.25x to 2.0x), pitch, and volume\n"
-"• Auto-advance pages\n"
 "• Multiple highlight styles (background, underline, box, invert)\n"
 "• Bluetooth audio and headset media button support\n"
 "• Audio file playback with scrubber seek, chapter navigation, and time display\n"
@@ -42,10 +40,8 @@ msgstr ""
 "\n"
 "Funciones:\n"
 "• Resaltado palabra por palabra mientras se lee el texto\n"
-"• Opción de resaltado de oraciones\n"
 "• Varios motores TTS (espeak-ng, Piper neural, sanoTTS neuronal, Pico, Flite, Festival, Android, asistente nativo de la plataforma)\n"
 "• Velocidad de habla ajustable (0,25× a 2,0×), tono y volumen\n"
-"• Avance automático de páginas\n"
 "• Varios estilos de resaltado (fondo, subrayado, cuadro, inversión)\n"
 "• Audio Bluetooth y botones multimedia de auriculares\n"
 "• Reproducción de archivos de audio con búsqueda, navegación por capítulos y visualización del tiempo\n"
@@ -1218,22 +1214,6 @@ msgstr "Invertir"
 #: main.lua:884
 msgid "Highlight style: %1"
 msgstr "Estilo de resaltado: %1"
-
-#: main.lua:892
-msgid "Auto-advance pages"
-msgstr "Avance automático de páginas"
-
-#: main.lua:902
-msgid "Highlight sentences"
-msgstr "Resaltar oraciones"
-
-#: main.lua:907
-msgid "Highlight words"
-msgstr ""
-
-#: main.lua:924
-msgid "Paint the word being narrated as a moving highlight inside the sentence highlight. Off by default: word highlighting needs one e-ink refresh per spoken word, and on slower devices those refreshes can skip words or flash, so sentence-only highlighting reads better there. The current word still appears as text in the read-along bar."
-msgstr ""
 
 #: main.lua:912
 msgid "Group short cues (e-ink)"
@@ -3493,14 +3473,6 @@ msgid "Later"
 msgstr "Más tarde"
 
 
-#: main.lua:1140
-msgid "Large player bar"
-msgstr ""
-
-#: main.lua:1147
-msgid "A taller player bar with bigger buttons that are easier to hit. Off by default. Applies the next time playback starts."
-msgstr ""
-
 #: main.lua:1150
 msgid "Line-by-line view in the full-screen player"
 msgstr ""
@@ -3525,48 +3497,12 @@ msgstr ""
 msgid "Extracted audiobook audio is kept here so a book reopens quickly. Cleanup runs automatically for books unused for 60 days, when the caches exceed 2 GB in total, or when the card is low on space. The open book is never removed. Tap to clean up now."
 msgstr ""
 
-#: audiobookplayer.lua:1625
-msgid "Play / pause"
-msgstr ""
-
-#: audiobookplayer.lua:1627
-msgid "Volume down"
-msgstr ""
-
-#: audiobookplayer.lua:1628
-msgid "Volume up"
-msgstr ""
-
-#: audiobookplayer.lua:1629
-msgid "— Title and time —"
-msgstr ""
-
-#: audiobookplayer.lua:1630
-msgid "Sync earlier"
-msgstr ""
-
-#: audiobookplayer.lua:1631
-msgid "Sync later"
-msgstr ""
-
 #: audiobookplayer.lua:1632
 msgid "Speed (text-to-speech)"
 msgstr ""
 
-#: audiobookplayer.lua:1633
-msgid "Settings (text-to-speech)"
-msgstr ""
-
 #: audiobookplayer.lua:1634
 msgid "Go to the line being read"
-msgstr ""
-
-#: main.lua:536 main.lua:1204
-msgid "Arrange the bar's buttons"
-msgstr ""
-
-#: main.lua:1212
-msgid "Tap an item, then move it with the arrows. Buttons above \"Title and time\" sit to its left, those below it to its right; ✕ stays at the end. Each bar shows only the buttons that apply to it. Large player bar only."
 msgstr ""
 
 #: main.lua:2046

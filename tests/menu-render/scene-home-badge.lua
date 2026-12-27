@@ -7,7 +7,7 @@
 -- flat colors, gradients and patterns with made-up titles: no real book art.
 -- Pages: each state (available, queued, downloading, local), a mixed page in color,
 -- grayscale (an 8-bit screen) and night, the 4 x 3 size and three other Fern
--- palettes. It checks that a download percentage matches Reading progress
+-- palettes. It checks that a download percentage differs from Reading progress
 -- and that progress repaints change pixels only within the recorded box.
 -- Run with KOBO_RENDER_SCRIPT=scene-home-badge.lua and a private KOBO_RENDER_OUT.
 io.stdout:setvbuf("line")
@@ -273,8 +273,8 @@ for _, n in ipairs({ 2, 4, 7, 11 }) do
             local reading = BB.new(g.w, g.h, BB.TYPE_BBRGB32)
             reading:blitFrom(cover(n, g.w, g.h), 0, 0, 0, 0, g.w, g.h)
             Progress.paint(reading, { x = 0, y = 0, w = g.w, h = g.h }, { part = 0.4 })
-            expect(ffi.C.memcmp(bb.data, reading.data, bb.stride * bb.h) == 0,
-                "download and Reading progress percentages differ")
+            expect(ffi.C.memcmp(bb.data, reading.data, bb.stride * bb.h) ~= 0,
+                "download and Reading progress look identical")
             reading:free()
         end
         if previous then

@@ -12,7 +12,7 @@
 -- Two output clocks, as on Kobo:
 --   "pulse" (the reference device): paplay --verbose prints the server's
 --           stream time; the stream appends "Time: N sec" lines to the
---           engine's clock file and the engine parses them.
+--           engine's clock file (kept in memory) and the engine parses them.
 --   "wall"  (BlueALSA/aplay Kobos): no clock feed; the engine estimates the
 --           position from elapsed time and its speed. Audio reaches the ear
 --           position_latency_s (content seconds) after the decode position.
@@ -29,7 +29,9 @@ local function noop() end
 local clock_ms = 0
 local function now() return clock_ms / 1000 end
 local timers, seq = {}, 0
-local timer_errors = {}
+-- What went wrong while time ran: errors in timers, and what the checker saw. W.case reports them at its end, so
+-- neither a new session nor a helper that is not called loses one.
+local timer_errors, seen_wrong = {}, {}
 local UI = {}
 function UI:scheduleIn(delay, fn)
     seq = seq + 1
@@ -42,7 +44,9 @@ function UI:unschedule(fn)
         if timers[i].fn == fn then table.remove(timers, i) end
     end
 end
-function UI:getTime() return now() end
+-- In KOReader's own unit, a whole number of microseconds: a time that is
+-- compared with plain seconds goes as wrong here as on a Kobo.
+function UI:getTime() return clock_ms * 1000 end
 UI.setDirty, UI.show, UI.forceRePaint = noop, noop, noop
 function UI:close(widget)
     if type(widget) == "table" and widget.onCloseWidget then pcall(widget.onCloseWidget, widget) end
@@ -73,16 +77,160 @@ local Device = setmetatable({
 }, {__index = function() return function() return false end end})
 package.loaded.device = Device
 package.loaded["ui/uimanager"] = UI
-package.loaded.logger = setmetatable({}, {__index = function() return noop end})
-package.loaded["ui/time"] = {now = now, s = function(n) return n end, ms = function(n) return n / 1000 end,
-    to_ms = function(x) return x * 1000 end, to_s = function(x) return x end}
+package.loaded.logger = {dbg = noop, info = noop, warn = noop, err = noop}
+package.loaded["ui/time"] = {now = function() return clock_ms * 1000 end, s = function(n) return math.floor(n * 1e6) end,
+    ms = function(n) return math.floor(n * 1e3) end, to_ms = function(x) return math.floor(x / 1e3 + 0.5) end,
+    to_s = function(x) return x / 1e6 end}
 package.loaded.audiobook_gettext = function(x) return x end
 package.loaded["ui/geometry"] = {new = function(_, v) return v or {} end}
 package.loaded["ui/event"] = {new = function(_, name, ...) return {name = name, args = {...}} end}
 package.loaded["ui/widget/infomessage"] = {new = function(_, o) return o end}
-package.loaded["ffi/util"] = {template = function(s) return s end}
+package.loaded["ffi/util"] = {template = function(text, ...) -- as stock's
+    local args = {...}
+    if select("#", ...) == 0 then return text end
+    return (text:gsub("%%([1-9][0-9]?)", function(i) return args[tonumber(i)] end))
+end}
 package.loaded.ffi = {C = {kill = function() return 0 end}, cdef = noop, new = function() return {} end,
     errno = function() return 0 end, os = "Linux"}
+
+-- Clock files --------------------------------------------------------------------
+-- A stream writes its clock file every 10 ms of virtual time. Their text stays
+-- in memory: io.open and os.remove answer for these paths only (W.tmp ..
+-- "/pulse-time-..."), as for a file whose writes are flushed at once: every
+-- handle on a path shares its text, each has its own position, "a" writes at the
+-- end, "w" empties the file for all of them, and a removed file lives on in the
+-- handles it has. W.session compares that with a real file once. Any other mode,
+-- read or function that takes a path is an error, so a new way of reading the
+-- clock shows up here.
+local CLOCK_NAME = "/pulse-time-"
+local clock_files = {}  -- path -> {size, chunks = {{from = offset, text}, ...}}
+local real_open, real_remove = io.open, os.remove
+local function isClock(path)
+    return type(path) == "string" and W.tmp and path:sub(1, #W.tmp + #CLOCK_NAME) == W.tmp .. CLOCK_NAME
+end
+local ClockFile = {}
+ClockFile.__index = ClockFile
+local function open(self, reads)
+    if self.closed then error("attempt to use a closed file", 3) end
+    if reads ~= nil and self.reads ~= reads then
+        error("a clock file opened for " .. (self.reads and "reading" or "writing"), 3)
+    end
+    return self.file
+end
+function ClockFile:seek(whence, offset)
+    local file = open(self)
+    local base = assert(({set = 0, cur = self.at, ["end"] = file.size})[whence or "cur"], "seek: " .. tostring(whence))
+    assert(base + (offset or 0) >= 0, "seek before the start")
+    self.at = base + (offset or 0)
+    return self.at
+end
+function ClockFile:read(what, ...)
+    local file = open(self, true)
+    assert(select("#", ...) == 0 and (what == "*a" or type(what) == "number" and what > 0), "read: " .. tostring(what))
+    local stop = what == "*a" and file.size or math.min(file.size, self.at + what)
+    if self.at >= stop then return what == "*a" and "" or nil end
+    local chunks, i = file.chunks, #file.chunks
+    while chunks[i].from > self.at do i = i - 1 end
+    local first, parts = chunks[i].from, {}
+    for k = i, #chunks do
+        if chunks[k].from >= stop then break end
+        parts[#parts + 1] = chunks[k].text
+    end
+    local text = table.concat(parts):sub(self.at - first + 1, stop - first)
+    self.at = stop
+    return text
+end
+function ClockFile:write(...)
+    local file = open(self, false)
+    local text = table.concat({...}) -- strings and numbers, as a file takes them
+    if #text == 0 then return true end
+    if self.appends then self.at = file.size end
+    if self.at ~= file.size then
+        -- Another handle emptied the file or wrote to it: over what is there, zeros up to it.
+        local parts = {}
+        for i, chunk in ipairs(file.chunks) do parts[i] = chunk.text end
+        local all = table.concat(parts)
+        all = all .. ("\0"):rep(self.at - #all)
+        file.chunks = {{from = 0, text = all:sub(1, self.at) .. text .. all:sub(self.at + #text + 1)}}
+        file.size = #file.chunks[1].text
+    else
+        file.chunks[#file.chunks + 1] = {from = file.size, text = text}
+        file.size = file.size + #text
+    end
+    self.at = self.at + #text
+    return true
+end
+function ClockFile:flush() open(self); return true end
+function ClockFile:close() open(self); self.closed = true; return true end
+io.open = function(path, mode, ...)
+    if not isClock(path) then return real_open(path, mode, ...) end
+    mode = (mode or "r"):gsub("b", "")
+    assert(mode == "r" or mode == "w" or mode == "a", "a clock file opened as " .. mode)
+    local file = clock_files[path]
+    if mode == "r" and not file then return nil, path .. ": No such file or directory", 2 end
+    if not file then
+        file = {size = 0, chunks = {}}
+        clock_files[path] = file
+    elseif mode == "w" then
+        file.size, file.chunks = 0, {}
+    end
+    return setmetatable({file = file, at = 0, reads = mode == "r", appends = mode == "a"}, ClockFile)
+end
+os.remove = function(path)
+    if not isClock(path) then return real_remove(path) end
+    if not clock_files[path] then return nil, path .. ": No such file or directory", 2 end
+    clock_files[path] = nil
+    return true
+end
+for _, at in ipairs{{io, "lines"}, {io, "input"}, {io, "output"}, {os, "rename"}} do
+    local real = at[1][at[2]]
+    at[1][at[2]] = function(path, ...)
+        if isClock(path) or isClock((...)) then error("a clock file is in memory: no " .. at[2] .. " for it", 2) end
+        return real(path, ...)
+    end
+end
+
+-- What a file at `path` does while several handles are on it.
+local function clockFileStory(path)
+    local story = {}
+    local function note(what, ...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[i] = ("%q"):format(tostring((select(i, ...)))) end
+        story[#story + 1] = what .. ": " .. table.concat(parts, " ")
+    end
+    local function write(f, ...) note("write", f:write(...)); f:flush() end
+    local function contents(what)
+        local f = io.open(path, "rb")
+        note(what, f:seek("end"), f:seek("set"), f:read("*a"), f:read("*a"), f:read(1))
+        f:close()
+    end
+    local first = io.open(path, "w")
+    write(first, "o", "ld", 1)
+    local reader, writer = io.open(path, "r"), io.open(path, "a")
+    io.open(path, "w"):close()
+    write(writer, "new")
+    note("a reader from before the file was emptied", reader:read("*a"))
+    contents("a new reader")
+    write(writer, " and", " more")
+    note("the first reader goes on", reader:read(4), reader:read("*a"), reader:seek())
+    io.open(path, "w"):close()
+    note("a reader past the end", reader:read(1), reader:read("*a"), reader:seek())
+    contents("emptied")
+    write(first, "x") -- still at its own position, 4
+    contents("written past the end")
+    note("remove", os.remove(path))
+    write(writer, "y")
+    note("the removed file", reader:seek("set", 4), reader:read("*a"), io.open(path, "r") == nil, (os.remove(path)))
+    note("close", first:close(), reader:close(), writer:close(), pcall(writer.close, writer))
+    return table.concat(story, "\n")
+end
+local clock_checked
+local function checkClockFiles()
+    if clock_checked or not W.tmp then return end
+    clock_checked = true
+    local real, memory = clockFileStory(W.tmp .. "/clock-check"), clockFileStory(W.tmp .. CLOCK_NAME .. "check")
+    assert(real == memory, "a clock file in memory is not a file:\n" .. real .. "\n--- in memory:\n" .. memory)
+end
 
 local MediaEngine, MediaSync
 function W.load(root)
@@ -94,157 +242,52 @@ function W.load(root)
 end
 W.now = now
 function W.timers() return timers end
+function W.timerErrors() return timer_errors end
 
--- A book: parts of cues. Each cue: {id, dur, doc, page, page_to?}.
+-- A book: parts of cues. Each cue: {id, dur, doc, page, page_to?, frag?, gap?}.
+-- `gap`: seconds without a cue before it (narration goes on there). `tail` of a
+-- part: seconds of its audio file after its last cue.
 -- Times are kept on the 10 ms grid so boundaries fall exactly on a step.
+-- `id` names the cue in a test and is the only one of its kind; `frag` is the
+-- identifier in the book, which real books repeat in every chapter file (the
+-- same as `id` when left out). book.cueOf finds the cue of one of the app's
+-- own entries: by its chapter file and identifier together. A chapter file
+-- outside OPS/text/ is named with its folder ("one/chapter.xhtml").
 function W.book(parts)
     local book = {parts = {}, by_path = {}, cue_by_id = {}, chapters = {}}
+    local by_ref = {}
+    local function ref(doc, frag) return tostring(doc):gsub("^OPS/", ""):gsub("^text/", "") .. "#" .. tostring(frag) end
+    function book.cueOf(entry)
+        if entry.text_doc then return by_ref[ref(entry.text_doc, entry.fragment_id)] end
+        return book.cue_by_id[entry.fragment_id]
+    end
     local order = 0
     for _, part in ipairs(parts) do
         local t, timing = 0, {}
         for i, c in ipairs(part.cues) do
             local dur_ms = math.floor(c.dur * 1000 + 0.5)
-            local e = {start_time = t / 1000, end_time = (t + dur_ms) / 1000, text = c.id, fragment_id = c.id,
-                text_doc = c.doc, audio_path = part.path, page = c.page, page_to = c.page_to, idx = i,
+            t = t + math.floor((c.gap or 0) * 1000 + 0.5)
+            local e = {start_time = t / 1000, end_time = (t + dur_ms) / 1000, text = c.id, id = c.id,
+                fragment_id = c.frag or c.id, text_doc = c.doc, audio_path = part.path, page = c.page, page_to = c.page_to, idx = i,
                 order = order + i}
             timing[i] = e
             book.cue_by_id[c.id] = e
+            assert(not by_ref[ref(c.doc, e.fragment_id)], "one identifier twice in a chapter file")
+            by_ref[ref(c.doc, e.fragment_id)] = e
             t = t + dur_ms
         end
         order = order + #part.cues
-        local p = {path = part.path, timing = timing, duration = t / 1000}
+        local p = {path = part.path, timing = timing, duration = t / 1000 + (part.tail or 0)}
         book.parts[#book.parts + 1] = p
         book.by_path[part.path] = p
     end
     return book
 end
 
--- Live-speed streams (setting live_speed_player) ---------------------------------
--- A stream keeps segments {t = output time, p = media position, s = speed};
--- a restart-player stream has one. A live stream's decoder runs `lead`
--- output seconds ahead of what is heard. An immediate command "Catempo -1
--- tempo s" switches where the decoder is when ffmpeg takes it: at once, or
--- `take_delay` seconds later (faults: ffmpeg busy, as the Kobo with
--- Bluetooth was), and the probe reports that point `report_delay` seconds
--- after (never with no_landing). A timed command "Catempo t tempo s" read
--- before the decoder reaches media time start + t switches there exactly;
--- one read later switches where the decoder is (a late landing).
+-- Media position `T` output seconds into a stream, and its speed.
 local function mediaAt(st, T)
-    local seg = st.segs[1]
-    for i = 2, #st.segs do
-        if st.segs[i].t <= T then seg = st.segs[i] else break end
-    end
-    return seg.p + (T - seg.t) * seg.s, seg.s
+    return st.start + T * st.speed, st.speed
 end
-
-local function switchAt(st, T, s_new)
-    local p = mediaAt(st, T)
-    local last = st.segs[#st.segs]
-    if math.abs(last.p - p) < 1e-9 then
-        last.s = s_new
-    else
-        st.segs[#st.segs + 1] = {t = T, p = p, s = s_new}
-    end
-    return p
-end
-
-local function landQueued(st)
-    while st.queue[1] do
-        local q = st.queue[1]
-        if mediaAt(st, st.played + st.lead) < q.p - 1e-9 then return end
-        table.remove(st.queue, 1)
-        local last = st.segs[#st.segs]
-        if math.abs(last.p - q.p) < 1e-9 then
-            last.s = q.s
-        else
-            st.segs[#st.segs + 1] = {t = last.t + (q.p - last.p) / last.s, p = q.p, s = q.s}
-        end
-    end
-end
-
--- Immediate commands ffmpeg takes now (their time has come).
-local function takeImmediate(st)
-    local pending = st.immediate
-    while pending and pending[1] and pending[1].at <= now() + 1e-9 do
-        local c = table.remove(pending, 1)
-        local p = switchAt(st, st.played + st.lead, c.s)
-        if c.rec then
-            st.reports[#st.reports + 1] = {rec = c.rec, pts = p - st.start, at = now() + (c.report_delay or 0)}
-        end
-    end
-end
-
-local function readCommand(st, line, rec, faults)
-    local t, s = line:match("^Catempo (%S+) tempo (%S+)\n$")
-    if t and tonumber(t) < 0 then
-        st.immediate = st.immediate or {}
-        st.immediate[#st.immediate + 1] = {s = tonumber(s), rec = type(rec) == "table" and rec or nil,
-            at = now() + (faults.take_delay or 0), report_delay = faults.report_delay}
-        takeImmediate(st)
-        return true
-    elseif t then
-        landQueued(st)
-        local p, s_new = st.start + tonumber(t), tonumber(s)
-        local decoder = st.played + st.lead
-        if mediaAt(st, decoder) <= p + 1e-9 then
-            local i = #st.queue + 1
-            while i > 1 and st.queue[i - 1].p > p do i = i - 1 end
-            table.insert(st.queue, i, {p = p, s = s_new})
-        else
-            st.late = (st.late or 0) + 1
-            st.segs[#st.segs + 1] = {t = decoder, p = mediaAt(st, decoder), s = s_new}
-        end
-        return true
-    end
-    local v = line:match("^cvolume %-1 volume (%S+)\n$")
-    if v then
-        st.volume = tonumber(v)
-        st.volume_changes = (st.volume_changes or 0) + 1
-        return true
-    end
-    return false
-end
-
--- The control FIFO and ffmpeg's log, simulated. faults: write_fails (F2),
--- ignores (ffmpeg reads nothing, F3), refuses (F4), refuses_after = n (F4
--- from the command after the nth), take_delay and report_delay (seconds),
--- no_landing (the probe never reports a landing).
-local function simControl(st, faults)
-    faults = faults or {}
-    st.reports = st.reports or {}
-    local ctl = {sent = 0, prompts = 0, sim = true, lines = {}, landed = {}}
-    function ctl:send(line, rec)
-        if faults.write_fails then return false end
-        self.sent = self.sent + 1
-        self.lines[#self.lines + 1] = line
-        local refused = faults.refuses_after and self.sent > faults.refuses_after
-        if not (faults.ignores or faults.refuses or refused) then
-            assert(readCommand(st, line, rec, faults), "the stream cannot read " .. line)
-        end
-        return true
-    end
-    function ctl:poll()
-        if faults.ignores then return end
-        self.prompts = self.sent
-        if faults.refuses and self.sent > 0 then self.failed = "queue" end
-        if faults.refuses_after and self.sent > faults.refuses_after then self.failed = "queue" end
-        takeImmediate(st)
-        if faults.no_landing then
-            -- ffmpeg replied (it took the change); the probe shows nothing after.
-            self.awaiting = #st.reports > 0 or nil
-            return
-        end
-        while st.reports[1] and st.reports[1].at <= now() + 1e-9 do
-            local r = table.remove(st.reports, 1)
-            r.rec.pts = r.pts
-            self.landed[#self.landed + 1] = r.rec
-        end
-    end
-    function ctl:pending() return #st.reports > 0 or (st.immediate ~= nil and #st.immediate > 0) end
-    function ctl:close() self.closed = true end
-    return ctl
-end
-W.mediaAt = mediaAt
 
 -- Cue i's page at content position pos (a spanning cue turns at its middle).
 local function cuePage(e, pos)
@@ -254,35 +297,32 @@ end
 local function onPage(e, page)
     return page >= e.page and page <= (e.page_to or e.page)
 end
+-- Outside every cue: the last one that has started, or the first one.
 local function findCue(timing, pos)
-    for i, e in ipairs(timing) do
-        if pos >= e.start_time and pos < e.end_time then return e, i end
+    for i = #timing, 2, -1 do
+        if pos >= timing[i].start_time then return timing[i], i end
     end
-    return timing[#timing], #timing
+    return timing[1], 1
 end
 
 -- A session: engine + sync + view for one book ----------------------------------
 -- opts: mode ("pulse" | "wall"), latency (wall only), speed (saved setting),
---       settings (plugin settings), start (part index), at (start position),
---       decoder_lead and faults (live-speed streams, see simControl).
--- FERN_LIVE_SPEED=1 in the environment turns the live-speed player on for
--- every session that does not set it, to run any world-based test with it.
+--       settings (plugin settings), start (part index), at (start position).
 function W.session(book, opts)
     opts = opts or {}
-    timers, timer_errors = {}, {}
+    checkClockFiles()
+    timers = {}
     local mode = opts.mode or "pulse"
     local tmp = assert(W.tmp, "set W.tmp to a temporary directory")
     local settings = {playback_speed = opts.speed or 1.0}
-    if os.getenv("FERN_LIVE_SPEED") == "1" then settings.live_speed_player = true end
     for k, v in pairs(opts.settings or {}) do settings[k] = v end
 
-    local s = {book = book, mode = mode, settings = settings, streams = {}, events = {}, controls = {},
-        faults = opts.faults,
+    local s = {book = book, mode = mode, settings = settings, streams = {}, events = {},
         gotos = 0, page = 1, painted = nil, label = nil, violations = {}, paint_log = {}, mark_from = 1}
     local function violate(msg)
-        if #s.violations < 40 then
-            s.violations[#s.violations + 1] = string.format("t=%.2f %s", now(), msg)
-        end
+        msg = string.format("t=%.2f %s", now(), msg)
+        if #s.violations < 40 then s.violations[#s.violations + 1] = msg end
+        if #seen_wrong < 40 then seen_wrong[#seen_wrong + 1] = msg end
     end
     s.violate = violate
 
@@ -294,7 +334,7 @@ function W.session(book, opts)
         _hideReturnToReadAloudButton = noop, _showReturnToReadAloudButton = noop,
         notifyAudioPlaying = noop, notifyAudioPaused = noop, _ensureBtMediaControl = noop,
         _saveCurrentAlignedProgress = noop, _flushSmilXPointerCache = noop, _cancelOverlayLoad = noop,
-        _smil_by_file = {},
+        _smil_by_file = {}, _smil_parser = {partReady = function() return true end},
     }
     for path, p in pairs(book.by_path) do app._smil_by_file[path] = {timing = p.timing, chapters = {}} end
     s.app = app
@@ -306,12 +346,12 @@ function W.session(book, opts)
         end}
     local hm = {
         highlightSentence = function(_, cue)
-            local e = book.cue_by_id[cue.fragment_id]
+            local e = book.cueOf(cue)
             if e and onPage(e, s.page) then
-                s.painted = cue.fragment_id
+                s.painted = e.id
                 local last = s.paint_log[#s.paint_log]
-                if not last or last.id ~= cue.fragment_id then
-                    s.paint_log[#s.paint_log + 1] = {id = cue.fragment_id, t = now(), order = e.order}
+                if not last or last.id ~= e.id then
+                    s.paint_log[#s.paint_log + 1] = {id = e.id, t = now(), order = e.order}
                 end
                 return true
             end
@@ -344,11 +384,10 @@ function W.session(book, opts)
     end
     engine._playFfmpegPipe = function(self, gen)
         local offset = self._seek_offset or 0
-        -- The gain the real decode command carries (unity with device volume).
+        -- The gain the real decode command carries (unity with the volume on the device).
         local gain = self._decodeGain and self:_decodeGain() or self._volume or 1
         local st = {file = self.current_path, start = offset, speed = self._playback_speed or 1, volume = gain,
-            played = 0, played_ms = 0, gen = gen, spawned_at = now(), latency = 0, lead = 0, queue = {}}
-        st.segs = {{t = 0, p = offset, s = st.speed}}
+            played = 0, played_ms = 0, gen = gen, spawned_at = now(), latency = 0}
         if mode == "pulse" then
             -- As _playFfmpegPipe's PulseAudio branch: clock from the stream time.
             st.clock = tmp .. "/pulse-time-" .. gen .. "-" .. #s.streams
@@ -356,14 +395,6 @@ function W.session(book, opts)
                 or {path = st.clock, start = offset, last = offset, speed = self._playback_speed or 1}
             os.remove(st.clock)
             self.position_latency_s = 0
-            -- The live-speed player: a control on the stream and a piecewise clock.
-            if self._liveSpeedEnabled and self:_liveSpeedEnabled() then
-                self:_startLiveClock(self._pulse_clock)
-                st.live, st.lead = true, opts.decoder_lead or 1.2
-                self._speed_ctl = simControl(st, s.faults)
-                self._speed_ctl.has_volume = self._volume_mode ~= "device"
-                s.controls[#s.controls + 1] = self._speed_ctl
-            end
         else
             self.position_latency_s = opts.latency or 1.7
             st.latency = self.position_latency_s
@@ -383,25 +414,29 @@ function W.session(book, opts)
     }
     ms.showPlaybackBar = function(self) self.playback_bar = s.bar_override or s.bar end
     for _, name in ipairs{"_reserveMiniBarSpace", "_releaseMiniBarSpace", "_refreshPlaybackTimeUi",
-            "_cacheResolvedXPointer", "_refreshLineView", "_refreshPlaybackBarTitles", "_startPositionPoller"} do
+            "_cacheResolvedXPointer", "_refreshPlaybackBarTitles", "_startPositionPoller"} do
         ms[name] = noop
     end
     ms._shouldKeepOverlayBar = function() return false end
-    ms._gotoSmilFragment = function(_, _, id)
-        local e = book.cue_by_id[id]
+    ms._gotoSmilFragment = function(_, text_doc, id)
+        local e = book.cueOf{text_doc = text_doc, fragment_id = id}
         if not e then return false end
         s.gotos = s.gotos + 1
         s.page = e.page
         return true
     end
     ms._sentencePageBreakFraction = function(_, sentence)
-        local e = book.cue_by_id[sentence.fragment_id]
+        local e = book.cueOf(sentence)
         if e and e.page_to and s.page == e.page then return 0.5 end
         return nil
     end
-    app._playAudioFile = function(_, path, playlist)
+    -- As main.lua's overlay branch: opts.paused_at holds the part paused
+    -- there, opts.start_at starts it playing there.
+    app._playAudioFile = function(_, path, playlist, _, o)
         local p = book.by_path[path]
-        ms:start(path, p.timing, {}, nil, playlist or ms.playlist_files, path)
+        local paused_at = o and o.paused_at
+        ms:start(path, p.timing, {}, nil, playlist or ms.playlist_files, path,
+            paused_at or (o and o.start_at), paused_at and {start_paused = true} or nil)
     end
     local playlist = {}
     for i, p in ipairs(book.parts) do playlist[i] = {path = p.path, name = tostring(i)} end
@@ -426,14 +461,14 @@ function W.session(book, opts)
     local function stepAudio(dt)
         local st = engine._sim_stream
         if not (st and engine.is_playing and not engine.is_paused) then return end
+        -- A failed worker produces no more audio while the watcher catches up.
+        if st.process and st.process.ended then return end
         local dur = book.by_path[st.file].duration
         local decode_before = (mediaAt(st, st.played))
         if decode_before >= dur and not st.ended then return end
         -- Whole milliseconds, so the clock feed and the truth agree exactly.
         st.played_ms = st.played_ms + math.floor(dt * 1000 + 0.5)
         st.played = st.played_ms / 1000
-        landQueued(st)
-        if st.immediate then takeImmediate(st) end
         local decode = math.min(dur, (mediaAt(st, st.played)))
         if mode == "pulse" then
             local f = assert(io.open(st.clock, "a"))
@@ -457,7 +492,10 @@ function W.session(book, opts)
         end
         if decode >= dur and not st.ended then
             st.ended = true
-            -- The completion watcher: the process exits, playback completes.
+            -- The process exits. With a process of its own (start-world.lua)
+            -- the app's watcher finds that out; without one nothing would, so
+            -- playback completes here.
+            if st.process then st.process.ended = true; return end
             UI:scheduleIn(0.2, function()
                 if engine._sim_stream ~= st or not engine.is_playing then return end
                 engine.is_playing, engine.is_paused, engine._sim_stream = false, false, nil
@@ -481,7 +519,7 @@ function W.session(book, opts)
             if d > s.max.drift then s.max.drift = d end
         end
         -- Highlight: a wrong sentence, or none at all.
-        if s.painted and s.painted ~= cue.fragment_id then
+        if s.painted and s.painted ~= cue.id then
             runs.wrong = runs.wrong + dt
         else
             runs.wrong = 0
@@ -500,6 +538,13 @@ function W.session(book, opts)
             stepAudio(STEP_MS / 1000)
             runDue()
             check(STEP_MS / 1000)
+        end
+    end
+    -- The app is busy: time passes and the audio plays on, but no timer runs.
+    function s:hold(seconds)
+        for _ = 1, math.floor(seconds * 1000 / STEP_MS + 0.5) do
+            clock_ms = clock_ms + STEP_MS
+            stepAudio(STEP_MS / 1000)
         end
     end
     -- Run until the heard position reaches pos (in the current file).
@@ -534,7 +579,7 @@ function W.session(book, opts)
                             local b = findCue(p.timing, math.max(st.heard_from, prev.heard_to))
                             issues[#issues + 1] = string.format("%s %.2f s at %.2f s (%s..%s)",
                                 jump < 0 and "replayed" or "skipped", math.abs(jump), prev.heard_to,
-                                a.fragment_id, b.fragment_id)
+                                a.id, b.id)
                         end
                     else
                         local prev_dur = book.by_path[prev.file].duration
@@ -552,11 +597,11 @@ function W.session(book, opts)
 
     -- Sync assertions after a scenario. label: scenario name.
     function s:assertSync(label, lim)
+        W.counted()
         lim = lim or {}
         local errs = {}
         for _, v in ipairs(self.violations) do errs[#errs + 1] = v end
         for _, v in ipairs(self:continuity()) do errs[#errs + 1] = v end
-        for _, e in ipairs(timer_errors) do errs[#errs + 1] = "error in a timer: " .. e end
         -- The highlight only moves forward (a replayed sentence would light up again).
         for i = 2, #self.paint_log do
             local a, b = self.paint_log[i - 1], self.paint_log[i]
@@ -589,6 +634,7 @@ function W.session(book, opts)
 
     -- The speed heard must become v within `within` seconds (else a violation).
     function s:expectSpeed(v, within, what)
+        W.counted()
         local waited = 0
         while waited < (within or 1.5) do
             local heard = self:audibleSpeed()
@@ -603,10 +649,11 @@ function W.session(book, opts)
     end
     -- What the reader sees now is what they hear: sentence and page.
     function s:expectView(what)
+        W.counted()
         local _, c, page = self:heard()
-        if self.painted ~= c.fragment_id or self.page ~= page then
+        if self.painted ~= c.id or self.page ~= page then
             violate(string.format("%s: hearing %s on page %d, view shows %s on page %d", what,
-                c.fragment_id, page, tostring(self.painted), self.page))
+                c.id, page, tostring(self.painted), self.page))
         end
     end
     -- Switch to another book's file: it opens on its first page, from its start.
@@ -644,31 +691,53 @@ function W.sampleBook()
     }
 end
 
--- Collect scenario results; print a summary; exit 1 when one failed.
-function W.runner(title)
-    local r = {failed = {}, passed = 0, skipped = {}}
-    function r.case(name, fn)
+-- On Fern's shared library: T.use("speed-world") is this world with the plugin under
+-- test loaded and an empty folder in W.tmp, and with
+--   W.check(ok, message)  a counted check; the first one that fails ends its case
+--   W.case(name, fn)      one scenario; after a failure the next one still runs. It fails when it checked
+--                         nothing, when a timer ended in an error, and when the checker saw something wrong
+--                         (s.violate), whether or not the case asks. assertSync, expectSpeed and expectView
+--                         count as checks. An error in a timer outside a case fails the test at its end.
+-- The world replaces LuaJIT's ffi: take T.stock() and T.use("process") before it.
+return setmetatable(W, {__call = function(_, T)
+    W.tmp = T.folder()
+    W.load(T.plugin())
+    function W.counted() T.checks = T.checks + 1 end
+    function W.check(ok, message)
+        W.counted()
+        if not ok then error(tostring(message or "a check failed"), 2) end
+        return ok
+    end
+    local function takeTimerErrors()
+        local found = timer_errors
+        timer_errors = {}
+        for i, err in ipairs(found) do found[i] = "error in a timer: " .. tostring(err) end
+        return found
+    end
+    local outside = {} -- errors of timers that ran in no case
+    local function keepOutside()
+        for _, err in ipairs(takeTimerErrors()) do outside[#outside + 1] = err end
+    end
+    function W.case(name, fn)
+        keepOutside()
+        seen_wrong = {}
+        local before = T.checks
         local ok, err = xpcall(fn, function(e)
             if type(e) == "string" and e:find("\n", 1, true) then return e end
             return debug.traceback(e, 2)
         end)
-        if ok then
-            r.passed = r.passed + 1
-            print("ok    " .. name)
+        local wrong = takeTimerErrors()
+        if not ok then
+            table.insert(wrong, 1, tostring(err))
         else
-            r.failed[#r.failed + 1] = name
-            print("FAIL  " .. name .. "\n    " .. tostring(err))
+            for _, seen in ipairs(seen_wrong) do wrong[#wrong + 1] = seen end
+            if T.checks == before then wrong[#wrong + 1] = "the case checked nothing" end
         end
+        if #wrong > 0 then T.failed(name .. ": " .. table.concat(wrong, "\n    ")) end
     end
-    function r.skip(name, why)
-        r.skipped[#r.skipped + 1] = name
-        print("SKIP  " .. name .. ": " .. why)
-    end
-    function r.finish()
-        print(string.format("%s: %d passed, %d failed, %d skipped", title, r.passed, #r.failed, #r.skipped))
-        if #r.failed > 0 then os.exit(1) end
-    end
-    return r
-end
-
-return W
+    T.atexit(function()
+        keepOutside()
+        for _, err in ipairs(outside) do T.failed("outside a case: " .. err) end
+    end)
+    return W
+end})

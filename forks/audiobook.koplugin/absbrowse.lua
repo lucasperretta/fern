@@ -1,7 +1,9 @@
 --[[--
-Audiobookshelf Library Browser UI
-KOReader menu widgets for browsing ABS libraries and items.
-Follows the menu patterns from menubuilder.lua and mediasync.lua.
+Audiobookshelf: the panel's rows, and the screens for libraries, items, downloads and sign-in.
+
+The lists cover the screen and stay open below what a tap opens, so Back returns to the same place.
+They, the item's window, the questions and the notices are drawn with Fern's window, and a request
+shows Fern's wait card. Without Fern's patches KOReader's own widgets stand in for them.
 
 @module absbrowse
 --]]
@@ -12,73 +14,391 @@ local UIManager = require("ui/uimanager")
 local InfoMessage = require("ui/widget/infomessage")
 local logger = require("logger")
 local Screen = require("device").screen
-local Menu = require("ui/widget/menu")
-local CenterContainer = require("ui/widget/container/centercontainer")
-local InputContainer = require("ui/widget/container/inputcontainer")
-local Geom = require("ui/geometry")
 
 local ABSBrowse = {}
+local floor, max, min = math.floor, math.max, math.min
 
---- Wrap a Menu in a full-screen, tap-outside-to-dismiss InputContainer window.
--- Centralises the boilerplate that was previously triplicated across the
--- library, detail, and search views.  Returns the window (whose menu is
--- `menu`) already sized; the caller shows it with UIManager:show().
--- @param menu Menu   the menu widget to embed
--- @param menu_h_ratio number  window height as a fraction of screen height
--- @return InputContainer
-function ABSBrowse._wrapMenu(menu, menu_h_ratio)
-    menu_h_ratio = menu_h_ratio or 0.75
-    local menu_w = Screen:getWidth() * 0.85
-    local menu_h = Screen:getHeight() * menu_h_ratio
+-- As in main.lua: the plugin also runs without Fern's patches.
+local function fernModule(name)
+    local key = "fern_" .. name:lower()
+    if package.loaded[key] then return package.loaded[key] end
+    local ok, module = pcall(function()
+        return dofile(require("datastorage"):getDataDir() .. "/patches/Fern" .. name .. ".lua")
+    end)
+    if ok and type(module) == "table" then return module end
+end
 
-    local centered = CenterContainer:new{
-        dimen = Screen:getSize(),
-        menu,
-    }
-    local window = InputContainer:new{
-        dimen = Screen:getSize(),
-        centered,
-    }
-    local menu_rect = Geom:new{
-        x = math.floor((Screen:getWidth() - menu_w) / 2),
-        y = math.floor((Screen:getHeight() - menu_h) / 2),
-        w = menu_w,
-        h = menu_h,
-    }
+local function load(plugin, name)
+    local ok, module = pcall(dofile, (plugin.path and plugin.path .. "/" or "./") .. name .. ".lua")
+    return ok and module or nil
+end
 
-    function window:onTap(arg, ges_ev)
-        if ges_ev.pos:notIntersectWith(menu_rect) then
-            UIManager:close(self)
-            return true
+-- What the plugin's restarts share: the items being saved, because a hidden download goes on in the
+-- next book, and the open lists and item windows, which show it when one ends.
+local shared = package.loaded.fern_abs or { saving = {}, views = setmetatable({}, { __mode = "k" }) }
+package.loaded.fern_abs = shared
+
+local function newCache(plugin)
+    local ABSCache = load(plugin, "abscache")
+    return ABSCache and ABSCache:new{ plugin_dir = plugin.path or "." }
+end
+
+-- ---------------------------------------------------------------------------
+-- Notices, questions and waits
+-- ---------------------------------------------------------------------------
+
+local function tell(text, timeout)
+    local W = fernModule("Window")
+    if W then return W.notice{ text = text, timeout = timeout or 3 } end
+    UIManager:show(InfoMessage:new{ text = text, timeout = timeout or 3 })
+end
+
+-- A problem that stays until the reader has read it.
+local function warn(title, text)
+    local W = fernModule("Window")
+    if W then
+        UIManager:show(W.frame{ title = title, icon = "book-action-warning", body = text,
+            actions = { { label = _("Close"), cancel = true, id = "close" } } })
+    else UIManager:show(InfoMessage:new{ text = title .. "\n\n" .. text }) end
+end
+
+local function ask(title, text, label, run)
+    local W = fernModule("Window")
+    if W then return W.question{ title = title, consequence = text, primary = W.primary(label, run) } end
+    UIManager:show(require("ui/widget/confirmbox"):new{ text = title .. "\n" .. text, ok_text = label, ok_callback = run })
+end
+
+local function signedOut(err) return err == _("Authentication failed. Please log in again.") end
+
+local NO_SPACE = "No space left on device" -- the system's words, which the client passes on
+
+-- What went wrong, for the reader, and whether trying again can help.
+local function trouble(err)
+    local function starts(text) return err:find(text, 1, true) == 1 end
+    if err and err:find(NO_SPACE, 1, true) then
+        return _("There is not enough space on the Kobo. Free some, then download it again."), false
+    elseif not err or starts(_("Network error: ")) then
+        return _("No response from the server. Check Wi-Fi, then tap Retry."), true
+    elseif signedOut(err) or err == _("Authentication failed.") then
+        return _("Log out, then log in to Audiobookshelf again."), false
+    elseif starts(_("Cannot open destination file: ")) or starts(_("Cannot reopen destination file: ")) then
+        return _("The Kobo could not save the file."), false
+    end
+    local code = tonumber(err:match("HTTP.-(%d%d%d)")) or 0
+    if code >= 500 or code == 408 or code == 429 then
+        return T(_("The server has a problem (error %1). Try again later."), code), true
+    elseif code == 404 then
+        return _("The server could not find it. Refresh the list, or check the server URL."), false
+    elseif code >= 400 then return T(_("The server refused it (error %1)."), code), false end
+    return err, true
+end
+
+-- The book or Home the request was made from. Its answer opens nothing once that one closed.
+local function opened(plugin)
+    local ui = plugin.ui
+    local document, shown = ui and ui.document, ui and UIManager:isWidgetShown(ui)
+    return function()
+        return plugin.ui == ui and (ui and ui.document) == document and (not shown or UIManager:isWidgetShown(ui))
+    end
+end
+
+-- The wait card of one job: { kind, title, detail }. Returns show(state, o), which draws it as
+-- "waiting", "failed" (o.title, o.err, o.retry, o.close) or "complete" (o.result), or takes it away.
+-- Retry shows only where trying again can help.
+local function wait(job)
+    local Wait = fernModule("Wait")
+    if Wait then
+        return function(state, o)
+            o = o or {}
+            job.current, job.total = o.current or job.current, o.total or job.total
+            -- Hidden, it says that it is done as Fern's other downloads do, over whatever is open by now.
+            if state == "complete" and job.hidden then
+                Wait.show(job, "closed")
+                local Sign = package.loaded.kobo_status_sign
+                if Sign and Sign.show then return Sign.show{ kind = "download", detail = job.detail } end
+                return tell(o.result)
+            end
+            job.failure, job.result, job.help, job.retry = o.title, o.result, nil, false
+            if state == "failed" then
+                job.help, job.retry = trouble(o.err)
+                job.retry = job.retry and o.retry ~= nil
+            end
+            Wait.show(job, state, function(id) if o[id] then o[id]() end end)
         end
-        return false
+    end
+    local busy
+    return function(state, o)
+        if busy then UIManager:close(busy); busy = nil end
+        if state == "waiting" then
+            local text = job.title .. (job.detail and "\n" .. job.detail or "")
+            if o and o.total then text = text .. "\n" .. o.current .. " / " .. o.total end
+            busy = InfoMessage:new{ text = text }
+            UIManager:show(busy)
+        elseif state == "failed" then
+            local help, again = trouble(o.err)
+            local text = o.title .. "\n" .. help
+            UIManager:show(again and require("ui/widget/confirmbox"):new{ text = text, ok_text = _("Retry"),
+                ok_callback = o.retry, cancel_callback = o.close } or InfoMessage:new{ text = text })
+        elseif state == "complete" then UIManager:show(InfoMessage:new{ text = o.result, timeout = 3 }) end
+    end
+end
+
+-- Ask the server behind a wait card. The request blocks, so it starts once the card is drawn.
+-- answer(err) may take a failure for itself by returning true.
+local function request(plugin, job, failure, work, done, answer)
+    local alive = opened(plugin)
+    local function run()
+        local show = wait{ kind = job.kind, title = job.title }
+        show("waiting")
+        UIManager:scheduleIn(0.1, function()
+            if not alive() then return show("closed") end
+            local value, err = work()
+            if value then
+                show("closed")
+                return done(value)
+            end
+            logger.warn("ABSBrowse:", job.kind, err)
+            if answer and answer(err) then return show("closed") end
+            show("failed", { title = failure, err = err, retry = run })
+        end)
+    end
+    run()
+end
+
+-- ---------------------------------------------------------------------------
+-- Lists
+-- ---------------------------------------------------------------------------
+
+local function points(px) return max(8, floor(px * 100 / Screen:scaleBySize(100) + 0.5)) end
+
+-- The plugin's open lists, the first one opened below, and in "menu" the panel page they came from.
+local function lists(plugin)
+    plugin._abs_lists = plugin._abs_lists or {}
+    return plugin._abs_lists
+end
+
+function ABSBrowse._closeLists(plugin)
+    local open = lists(plugin)
+    plugin._abs_lists = nil
+    for i = #open, 1, -1 do open[i]:close() end
+    if open.menu then open.menu:updateItems() end
+    return open.menu
+end
+
+-- Whatever shows once something changed: the list on top, or the panel page.
+local function refreshTop(plugin)
+    local open = lists(plugin)
+    if open[#open] then open[#open]:refresh()
+    elseif open.menu then
+        open.menu:updateItems()
+        open.menu = nil
+    end
+end
+
+-- An item was saved or deleted. Every open list and item window shows it.
+local function itemsChanged(plugin)
+    for view in pairs(shared.views) do view:reload() end
+    if #lists(plugin) == 0 then refreshTop(plugin) end
+end
+
+-- Remember an open list. The index may have been written by a download of another book.
+local function keep(view, s, open)
+    open[#open + 1], shared.views[view] = view, true
+    function view:reload()
+        if s.cache then s.cache:_loadIndex() end
+        if open[#open] == view then view:refresh() end
+    end
+end
+
+local HEAD, FOOT = 143, 127
+
+local function draw(view)
+    local s, w, h = view.spec, Screen:getWidth(), Screen:getHeight()
+    local Text = require("ui/widget/textwidget")
+    local Font = require("ui/font")
+    local ink = (debug.getinfo(view.W.frame, "S").source:match("^@(.*/)") or "./") .. "kobo-menu-icons/ink/"
+    local function line(text, size, x, y, width, o) -- one line; a longer one ends in "…"
+        local label = Text:new{ text = text, face = Font:getFace(o.face or "cfont", points(size)), max_width = width,
+            fgcolor = view:color(o.fg or "ink") }
+        local size_ = label:getSize()
+        view:place(label, o.right and x + width - size_.w or o.center and x + (width - size_.w) / 2 or x, y - size_.h / 2)
+        return size_.w
+    end
+    view:rect(0, 0, w, h, "paper")
+
+    line("←", 46, 20, HEAD / 2, 96, { center = true })
+    view:target("back", 20, 22, 96, 96, function() view:onBack() end)
+    line(s.title, 54, 136, s.sub and 52 or HEAD / 2, w - 276, { face = "NotoSerif-Bold.ttf" })
+    if s.sub then line(s.sub, 31, 136, 108, w - 276, { fg = "muted" }) end
+    view:icon("x", 48, w - 96, 46, "ink")
+    view:target("close", w - 120, 22, 96, 96, function() ABSBrowse._closeLists(s.plugin) end)
+    view:rect(0, HEAD - 3, w, 3, "line")
+
+    local items, buttons = s.items(), s.buttons and s.buttons() or {}
+    local tall = s.tall or 109
+    local each = max(1, floor((h - HEAD - FOOT) / tall))
+    local before, after = 0, 0 -- pages of the server's other parts
+    if s.parts then before, after = s.parts(each) end
+    local pages = max(1, math.ceil(#items / each))
+    view.page = max(1, min(pages, view.page or 1))
+    local total = before + pages + after
+
+    local y = HEAD
+    for i = (view.page - 1) * each + 1, min(#items, view.page * each) do
+        local row = s.row(items[i])
+        local left, right = 52, w - 52
+        if row.icon then
+            view:icon(ink .. row.icon .. ".svg", 48, left, y + (tall - 51) / 2, "accent")
+            left = left + 74
+        end
+        if row.arrow then
+            view:icon(ink .. "arrow.svg", 34, right - 34, y + (tall - 37) / 2, "muted")
+            right = right - 46
+        end
+        if row.tick then
+            view:icon(ink .. "check.svg", 44, right - 44, y + (tall - 47) / 2, "accent")
+            right = right - 58
+        end
+        if row.count then right = right - 24 - line(tostring(row.count), 33, right - 160, y + (tall - 3) / 2, 160, { fg = "muted", right = true }) end
+        local middle = y + (tall - 3) / 2
+        line(row.text, 38, left, row.sub and row.sub ~= "" and middle - 23 or middle, right - left - 24, {})
+        if row.sub and row.sub ~= "" then
+            -- A long author is shortened, never the length after it.
+            local room, author, length = right - left - 24, row.author, row.length
+            if author and length and view:textWidth(row.sub, 31) > room then
+                length = " · " .. length
+                local used = line(author, 31, left, middle + 27, room - view:textWidth(length, 31), { fg = "muted" })
+                line(length, 31, left + used, middle + 27, room, { fg = "muted" })
+            else line(row.sub, 31, left, middle + 27, room, { fg = "muted" }) end
+        end
+        if i < #items and i < view.page * each then view:rect(44, y + tall - 3, w - 88, 3, "rule") end
+        view:target("row:" .. i, 44, y, w - 88, tall, row.run, true, row.hold)
+        y = y + tall
     end
 
-    function window:onSwipe(arg, ges_ev)
-        if ges_ev.pos:notIntersectWith(menu_rect) then
-            UIManager:close(self)
-            return true
+    if #items == 0 then
+        local e = s.empty()
+        local middle = HEAD + (h - HEAD - (#buttons > 0 and FOOT or 0)) / 2
+        view:icon(ink .. e.icon .. ".svg", 96, (w - 96) / 2, middle - 126, "accent")
+        line(e.title, 48, 60, middle + 24, w - 120, { face = "NotoSerif-Bold.ttf", center = true })
+        if e.text then
+            local box = view:box(e.text, 38, w - 200, { align = "center", fg = "muted" })
+            view:place(box, 100, middle + 64)
         end
-        -- Drive Menu pagination explicitly and force a full-screen refresh.
-        -- Letting the event propagate sometimes leaves the new page invisible
-        -- on e-ink until the next suspend/resume cycle.
-        local direction = ges_ev.direction
-        if direction == "west" then
-            menu:onNextPage()
-        elseif direction == "east" then
-            menu:onPrevPage()
-        else
-            return false
+    end
+
+    if #buttons == 0 and total == 1 then return w, h end
+    view:rect(0, h - FOOT, w, 3, "line")
+    local x = 30
+    for _i, b in ipairs(buttons) do
+        local label = Text:new{ text = b.label, face = Font:getFace(b.primary and "tfont" or "cfont", points(35)),
+            fgcolor = view:color(b.primary and "white" or "ink") }
+        local width = label:getSize().w + 58
+        view:rect(x, h - 108, width, 92, b.primary and "fill" or "edge", 18, not b.primary and 3 or nil)
+        view:place(label, x + 29, h - 62 - label:getSize().h / 2)
+        view:target(b.id, x, h - 108, width, 92, b.run)
+        x = x + width + 18
+    end
+    if total > 1 then
+        local at = before + view.page
+        local left = #buttons > 0 and w - 30 - 330 or floor(w / 2) - 165
+        line(at .. " / " .. total, 33, left + 96, h - 62, 138, { fg = "muted", center = true })
+        for i, id in ipairs({ "prev", "next" }) do
+            local step = i == 1 and -1 or 1
+            local active = at + step >= 1 and at + step <= total
+            local px = i == 1 and left or left + 234
+            line(i == 1 and "←" or "→", 46, px, h - 62, 96, { center = true, fg = active and "muted" or "disabled" })
+            view:target(id, px, h - 110, 96, 96, function()
+                local to = view.page + step
+                if to < 1 or to > pages then return s.turn(step) end
+                view.page = to
+                view:refresh()
+            end, active)
         end
-        UIManager:setDirty(nil, "ui")
+    end
+    return w, h
+end
+
+--- Open a list over the whole screen.
+-- @param s table  plugin, cache, title, sub, items(), row(item) with { text, sub, author, length, count, icon, arrow, tick, run,
+--   hold }, empty() with { icon, title, text }, buttons() with { id, label, primary, run }, tall. For a list
+--   the server sends in parts: parts(rows a page) returns the pages before and after this one, and
+--   turn(-1 or 1) asks for the next part.
+local function openList(s)
+    local W = fernModule("Window")
+    local open = lists(s.plugin)
+    if not W then
+        -- KOReader's menu, built again whenever something changed. The buttons come first, as rows.
+        local view = { spec = s }
+        local function items()
+            local list = {}
+            for _i, b in ipairs(s.buttons and s.buttons() or {}) do list[#list + 1] = { text = b.label, callback = b.run } end
+            local found = s.items()
+            local before, after = 0, 0
+            if s.parts then before, after = s.parts(100) end
+            if before > 0 then list[#list + 1] = { text = _("← Previous page"), callback = function() s.turn(-1) end } end
+            for _i, item in ipairs(found) do
+                local row = s.row(item)
+                list[#list + 1] = { text = row.text .. (row.tick and " ✓" or ""), mandatory = row.sub, callback = row.run, hold_run = row.hold }
+            end
+            if #found == 0 then list[#list + 1] = { text = s.empty().title } end
+            if after > 0 then list[#list + 1] = { text = _("Next page →"), callback = function() s.turn(1) end } end
+            return list
+        end
+        local menu
+        menu = require("ui/widget/menu"):new{ title = s.title, item_table = items(), is_borderless = true,
+            width = Screen:getWidth(), height = Screen:getHeight(), close_callback = function() view:close() end }
+        function menu:onMenuHold(item) if item.hold_run then item.hold_run() end; return true end
+        function view:refresh() menu:switchItemTable(s.title, items()) end
+        function view:close()
+            for i = #open, 1, -1 do if open[i] == view then table.remove(open, i) end end
+            UIManager:close(menu)
+            if s.plugin._abs_lists == open then refreshTop(s.plugin) end
+        end
+        keep(view, s, open)
+        UIManager:show(menu)
+        return view
+    end
+
+    local group = require("device").input.group
+    local view = W._row(function() return Screen:getWidth(), Screen:getHeight() end)
+    view.W, view.spec, view.build = W, s, draw
+    view.covers_fullscreen, view.covers_header = true, true
+    view.key_events = { Back = {{ group.Back }}, Next = {{ "Tab" }, { "Right" }, { "Down" }},
+        Previous = {{ "Shift", "Tab" }, { "Left" }, { "Up" }}, Activate = {{ "Press" }, { "Enter" }} }
+    if group.PgFwd then view.key_events.PageForward = {{ group.PgFwd }} end
+    if group.PgBack then view.key_events.PageBack = {{ group.PgBack }} end
+    function view:onBack() return self:close() end
+    function view:onPageForward() return self:activate("next") end
+    function view:onPageBack() return self:activate("prev") end
+    function view:onSetDimensions() self:refresh() end
+    local tap = view.onGesture
+    function view:onGesture(ev)
+        if ev.ges ~= "swipe" then tap(self, ev)
+        elseif ev.direction == "west" then self:activate("next")
+        elseif ev.direction == "east" then self:activate("prev") end
         return true
     end
-
-    menu.close_callback = function()
-        UIManager:close(window)
+    local close = view.onCloseWidget
+    function view:onCloseWidget()
+        if self.closed then return end
+        close(self)
+        UIManager:setDirty(nil, "ui", self.dimen)
+        for i = #open, 1, -1 do if open[i] == self then table.remove(open, i) end end
+        -- The list below shows again. A download or a deletion may have changed its marks.
+        if s.plugin._abs_lists == open then refreshTop(s.plugin) end
     end
+    view:layout()
+    keep(view, s, open)
+    UIManager:show(view)
+    return view
+end
 
-    return window
+-- The lists belong to one user of one server. Another sign-in starts without them.
+local function forget(plugin)
+    plugin._abs_page_cache, plugin._abs_all_items = nil, nil
+    plugin:setSetting("abs_browse_library_id", "")
+    plugin:setSetting("abs_browse_page", "0")
 end
 
 -- ---------------------------------------------------------------------------
@@ -94,30 +414,17 @@ This is a factory function called each time the menu opens (sub_item_table_func)
 function ABSBrowse.buildMainMenu(plugin)
     local menu = {}
 
-    -- Load modules dynamically (same pattern as main.lua Phase 1)
-    local pp = plugin.path and (plugin.path .. "/") or "./"
-    local ABSClient, ABSCache, ABSSync
-    pcall(function()
-        ABSClient = dofile(pp .. "absclient.lua")
-        ABSCache = dofile(pp .. "abscache.lua")
-        ABSSync = dofile(pp .. "abssync.lua")
-    end)
-
     local is_logged_in = plugin:getSetting("abs_api_token", "") ~= ""
-    local server_url = plugin:getSetting("abs_server_url", "")
-
-    local cache = nil
-    if ABSCache then
-        cache = ABSCache:new{ plugin_dir = pp:sub(1, -2) }
-    end
+    local cache = newCache(plugin)
 
     -- ── Server status / settings ──
     table.insert(menu, {
         text_func = function()
+            local server_url = plugin:getSetting("abs_server_url", "")
             if not server_url or server_url == "" then
                 return _("Server: not configured")
             end
-            if is_logged_in then
+            if plugin:getSetting("abs_api_token", "") ~= "" then
                 return T(_("Server: %1 (connected)"), server_url)
             else
                 return T(_("Server: %1 (not logged in)"), server_url)
@@ -145,7 +452,7 @@ function ABSBrowse.buildMainMenu(plugin)
         table.insert(menu, {
             text = _("Log in…"),
             enabled_func = function()
-                return server_url ~= ""
+                return plugin:getSetting("abs_server_url", "") ~= ""
             end,
             keep_menu_open = true,
             callback = function(touchmenu_instance)
@@ -159,8 +466,8 @@ function ABSBrowse.buildMainMenu(plugin)
         table.insert(menu, {
             text = _("Browse libraries…"),
             keep_menu_open = true,
-            callback = function()
-                ABSBrowse._browseLibraries(plugin)
+            callback = function(touchmenu_instance)
+                ABSBrowse._browseLibraries(plugin, cache, touchmenu_instance)
             end,
         })
     end
@@ -205,16 +512,10 @@ function ABSBrowse.buildMainMenu(plugin)
             text = _("Log out"),
             keep_menu_open = true,
             callback = function()
+                -- The user's id stays: a position recorded from now on waits for that user (abssync.lua).
                 plugin:setSetting("abs_api_token", "")
-                plugin:setSetting("abs_user_id", "")
-                plugin:setSetting("abs_browse_library_id", "")
-                plugin:setSetting("abs_browse_page", "0")
-                plugin._abs_page_cache = nil
-                plugin._abs_all_items = nil
-                UIManager:show(InfoMessage:new{
-                    text = _("Logged out from Audiobookshelf."),
-                    timeout = 2,
-                })
+                forget(plugin)
+                tell(_("Logged out from Audiobookshelf."), 2)
             end,
         })
     end
@@ -234,438 +535,220 @@ function ABSBrowse.buildMainMenu(plugin)
 end
 
 -- ---------------------------------------------------------------------------
--- Server settings dialog
+-- Server address and login
 -- ---------------------------------------------------------------------------
+
+local function address(text) return (text:gsub("^%s+", ""):gsub("[/%s]+$", "")) end
 
 function ABSBrowse._showServerSettings(plugin, touchmenu_instance)
-    local InputDialog = require("ui/widget/inputdialog")
-    local current_url = plugin:getSetting("abs_server_url", "")
-
     local dialog
-    dialog = InputDialog:new{
-        title = _("Audiobookshelf Server URL"),
-        input = current_url,
-        input_hint = _("http://192.168.1.100:13378"),
-        description = _("Enter the URL of your Audiobookshelf server."),
-        buttons = {
-            {
-                {
-                    text = _("Cancel"),
-                    callback = function()
-                        UIManager:close(dialog)
-                    end,
-                },
-                {
-                    text = _("Save"),
-                    is_enter_default = true,
-                    callback = function()
-                        local url = dialog:getInputText()
-                        -- Strip trailing slash
-                        url = url:gsub("/+$", "")
-                        plugin:setSetting("abs_server_url", url)
-                        UIManager:close(dialog)
-                        -- Refresh the parent menu so the new URL appears immediately
-                        if touchmenu_instance then
-                            touchmenu_instance:updateItems()
-                        end
-                        UIManager:show(InfoMessage:new{
-                            text = _("Server URL saved."),
-                            timeout = 2,
-                        })
-                    end,
-                },
-            },
-        },
+    dialog = require("ui/widget/inputdialog"):new{
+        title = _("Server URL"),
+        input = plugin:getSetting("abs_server_url", ""),
+        input_hint = "http://192.168.1.100:13378",
+        buttons = {{
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = _("Save"), is_enter_default = true, callback = function()
+                local url = address(dialog:getInputText())
+                -- The sign-in belongs to the former server and never goes to another one.
+                if url ~= address(plugin:getSetting("abs_server_url", "") or "") then
+                    plugin:setSetting("abs_api_token", "")
+                    plugin:setSetting("abs_user_id", "")
+                    plugin:setSetting("abs_username", "")
+                    forget(plugin)
+                end
+                plugin:setSetting("abs_server_url", url)
+                UIManager:close(dialog)
+                if touchmenu_instance then touchmenu_instance:updateItems() end
+                tell(_("Server URL saved."), 2)
+            end },
+        }},
     }
     UIManager:show(dialog)
+    dialog:onShowKeyboard()
 end
 
--- ---------------------------------------------------------------------------
--- Login dialog
--- ---------------------------------------------------------------------------
+-- Why a login failed, for the line below the fields.
+local function loginError(err)
+    if signedOut(err) then return _("Login failed: wrong name or password.") end
+    if err and err:find(_("Network error: "), 1, true) == 1 then
+        return _("Login failed: no response from the server. Check Wi-Fi.")
+    end
+    return _("Login failed: ") .. (err or _("unknown error"))
+end
 
-function ABSBrowse._showLoginDialog(plugin, touchmenu_instance)
+--- Ask for the name and the password. The form stays open until the server accepts them.
+-- @param done function|nil  runs once logged in
+function ABSBrowse._showLoginDialog(plugin, touchmenu_instance, done)
     local server_url = plugin:getSetting("abs_server_url", "")
-    if not server_url or server_url == "" then
-        UIManager:show(InfoMessage:new{
-            text = _("Please configure the server URL first."),
-            timeout = 3,
-        })
-        return
+    if not server_url or server_url == "" then return tell(_("Please configure the server URL first.")) end
+    local ABSClient = load(plugin, "absclient")
+    if not ABSClient then return tell(_("Could not load ABS client module.")) end
+
+    local dialog, asking
+    local function login()
+        if asking then return end
+        asking = true
+        local fields = dialog:getFields()
+        local alive = opened(plugin)
+        local show = wait{ kind = "login", title = _("Logging in…") }
+        show("waiting")
+        UIManager:scheduleIn(0.1, function()
+            asking = nil
+            if not (alive() and UIManager:isWidgetShown(dialog)) then return show("closed") end
+            local token, user, err = ABSClient:new{ server_url = server_url }:login(fields[1] or "", fields[2] or "")
+            show("closed")
+            if not token then
+                local text, Fields = loginError(err), package.loaded.fern_fields
+                if not (Fields and Fields.fail and pcall(Fields.fail, dialog, text)) then tell(text, 5) end
+                return
+            end
+            UIManager:close(dialog)
+            local id = user and user.id or ""
+            if id == "" or id ~= plugin:getSetting("abs_user_id", "") then forget(plugin) end
+            plugin:setSetting("abs_user_id", id, true)
+            plugin:setSetting("abs_username", fields[1] or "", true)
+            plugin:setSetting("abs_api_token", token)
+            -- "Log in" becomes "Log out", and the libraries appear.
+            if touchmenu_instance then touchmenu_instance:updateItems() end
+            if done then return done() end
+            tell(_("Logged in successfully."), 2)
+        end)
     end
-
-    local ABSClient
-    local pp = plugin.path and (plugin.path .. "/") or "./"
-    pcall(function()
-        ABSClient = dofile(pp .. "absclient.lua")
-    end)
-    if not ABSClient then
-        UIManager:show(InfoMessage:new{
-            text = _("Could not load ABS client module."),
-            timeout = 3,
-        })
-        return
-    end
-
-    local InputDialog = require("ui/widget/inputdialog")
-    local MultiInputDialog = require("ui/widget/multiinputdialog")
-
-    -- Use MultiInputDialog for username + password
-    local dialog
-    dialog = MultiInputDialog:new{
-        title = T(_("Log in to %1"), server_url),
+    dialog = require("ui/widget/multiinputdialog"):new{
+        title = _("Audiobookshelf"),
         fields = {
-            {
-                text = "",
-                hint = _("Username"),
-            },
-            {
-                text = "",
-                hint = _("Password"),
-                text_type = "password",
-            },
+            { description = _("Username"), text = "" },
+            { description = _("Password"), text = "", text_type = "password" },
         },
-        buttons = {
-            {
-                {
-                    text = _("Cancel"),
-                    callback = function()
-                        UIManager:close(dialog)
-                    end,
-                },
-                {
-                    text = _("Log in"),
-                    is_enter_default = true,
-                    callback = function()
-                        local fields = dialog:getFields()
-                        local username = fields[1] or ""
-                        local password = fields[2] or ""
-                        UIManager:close(dialog)
-
-                        local busy = InfoMessage:new{
-                            text = _("Logging in…"),
-                            timeout = 0,
-                        }
-                        UIManager:show(busy)
-
-                        -- Defer login to let the busy dialog render
-                        UIManager:scheduleIn(0.1, function()
-                            local client = ABSClient:new{ server_url = server_url }
-                            local token, user, err = client:login(username, password)
-
-                            UIManager:close(busy)
-
-                            if token then
-                                plugin:setSetting("abs_api_token", token)
-                                if user and user.id then
-                                    plugin:setSetting("abs_user_id", user.id)
-                                end
-                                -- Refresh the parent menu so "Log in" becomes "Log out"
-                                -- and new options (Browse libraries, etc.) appear
-                                if touchmenu_instance then
-                                    touchmenu_instance:updateItems()
-                                end
-                                UIManager:show(InfoMessage:new{
-                                    text = _("Logged in successfully."),
-                                    timeout = 2,
-                                })
-                            else
-                                UIManager:show(InfoMessage:new{
-                                    text = _("Login failed: ") .. (err or _("unknown error")),
-                                    timeout = 5,
-                                })
-                            end
-                        end)
-                    end,
-                },
-            },
-        },
+        buttons = {{
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = _("Log in"), is_enter_default = true, callback = login },
+        }},
     }
     UIManager:show(dialog)
+    dialog:onShowKeyboard()
 end
 
 -- ---------------------------------------------------------------------------
--- Library browser
+-- Libraries
 -- ---------------------------------------------------------------------------
 
-function ABSBrowse._browseLibraries(plugin)
+local function notConnected(plugin, cache)
+    openList{ plugin = plugin, title = _("Libraries"), items = function() return {} end,
+        empty = function()
+            return { icon = "cloud", title = _("Not connected"), text = _("Log in to Audiobookshelf first.") }
+        end,
+        buttons = function()
+            return { { id = "login", label = _("Log in"), primary = true, run = function()
+                ABSBrowse._showLoginDialog(plugin, nil, function()
+                    ABSBrowse._browseLibraries(plugin, cache, ABSBrowse._closeLists(plugin))
+                end)
+            end } }
+        end }
+end
+
+function ABSBrowse._browseLibraries(plugin, cache, touchmenu_instance)
+    lists(plugin).menu = touchmenu_instance
     local server_url = plugin:getSetting("abs_server_url", "")
     local token = plugin:getSetting("abs_api_token", "")
+    if not server_url or server_url == "" or not token or token == "" then return notConnected(plugin, cache) end
+    local ABSClient = load(plugin, "absclient")
+    if not ABSClient then return tell(_("Could not load ABS client module.")) end
+    cache = cache or newCache(plugin)
+    if cache then cache:_loadIndex() end -- a hidden download may have ended since the panel page was built
 
-    if not server_url or server_url == "" or not token or token == "" then
-        UIManager:show(InfoMessage:new{
-            text = _("Not connected to an Audiobookshelf server."),
-            timeout = 3,
-        })
-        return
-    end
-
-    local ABSClient
-    local pp = plugin.path and (plugin.path .. "/") or "./"
-    pcall(function()
-        ABSClient = dofile(pp .. "absclient.lua")
-    end)
-    if not ABSClient then
-        UIManager:show(InfoMessage:new{
-            text = _("Could not load ABS client module."),
-            timeout = 3,
-        })
-        return
-    end
-
-    local busy = InfoMessage:new{
-        text = _("Loading libraries…"),
-        timeout = 0,
-    }
-    UIManager:show(busy)
-
-    UIManager:scheduleIn(0.1, function()
-        local client = ABSClient:new{ server_url = server_url, token = token }
-        local libraries, err = client:getLibraries()
-
-        UIManager:close(busy)
-
-        if not libraries then
-            UIManager:show(InfoMessage:new{
-                text = _("Failed to load libraries: ") .. (err or _("unknown error")),
-                timeout = 5,
-            })
-            return
-        end
-
-        if #libraries == 0 then
-            UIManager:show(InfoMessage:new{
-                text = _("No libraries found on this server."),
-                timeout = 3,
-            })
-            return
-        end
-
-        -- Build menu items
-        local menu_items = {}
-        for idx, lib in ipairs(libraries) do
-            local lib_id, lib_name = lib.id, lib.name
-            table.insert(menu_items, {
-                text = lib.name or _("Unnamed Library"),
-                callback = function()
-                    -- Restore the remembered page for this library so a
-                    -- re-entry returns to where the user was, not page 0.
-                    local page = 0
-                    if plugin:getSetting("abs_browse_library_id", "") == lib_id then
-                        page = tonumber(plugin:getSetting("abs_browse_page", "0")) or 0
-                    end
-                    ABSBrowse._showLibraryItems(plugin, client, lib_id, lib_name, page)
-                end,
-            })
-        end
-
-        local menu = Menu:new{
-            title = _("Libraries"),
-            item_table = menu_items,
-            width = Screen:getWidth() * 0.8,
-            height = Screen:getHeight() * 0.7,
-        }
-
-        local centered = CenterContainer:new{
-            dimen = Screen:getSize(),
-            menu,
-        }
-
-        local window = InputContainer:new{
-            dimen = Screen:getSize(),
-            centered,
-        }
-
-        local menu_w = Screen:getWidth() * 0.8
-        local menu_h = Screen:getHeight() * 0.7
-        local menu_rect = Geom:new{
-            x = math.floor((Screen:getWidth() - menu_w) / 2),
-            y = math.floor((Screen:getHeight() - menu_h) / 2),
-            w = menu_w,
-            h = menu_h,
-        }
-
-        function window:onTap(arg, ges_ev)
-            if ges_ev.pos:notIntersectWith(menu_rect) then
-                UIManager:close(self)
-                return true
-            end
-            return false
-        end
-
-        function window:onSwipe(arg, ges_ev)
-            if ges_ev.pos:notIntersectWith(menu_rect) then
-                UIManager:close(self)
-                return true
-            end
-            -- Drive Menu pagination explicitly and force a full-screen refresh.
-            -- Letting the event propagate sometimes leaves the new page invisible
-            -- on e-ink until the next suspend/resume cycle.
-            local direction = ges_ev.direction
-            if direction == "west" then
-                menu:onNextPage()
-            elseif direction == "east" then
-                menu:onPrevPage()
-            else
-                return false
-            end
-            UIManager:setDirty(nil, "ui")
-            return true
-        end
-
-        menu.close_callback = function()
-            UIManager:close(window)
-        end
-
-        UIManager:show(window)
+    local client = ABSClient:new{ server_url = server_url, token = token }
+    request(plugin, { kind = "abslib", title = _("Loading libraries…") }, _("Failed to load libraries."), function()
+        return client:getLibraries()
+    end, function(libraries)
+        openList{ plugin = plugin, cache = cache, title = _("Libraries"),
+            empty = function() return { icon = "headphones", title = _("No libraries found on this server.") } end,
+            items = function() return libraries end,
+            row = function(lib)
+                local first = plugin._abs_page_cache and plugin._abs_page_cache[lib.id .. ":0"]
+                return { text = lib.name or _("Unnamed Library"), icon = "headphones", arrow = true,
+                    -- The server names a library's size only with its items.
+                    count = first and first.total, run = function()
+                        -- The remembered part, so a new visit returns to where the reader was.
+                        local page = plugin:getSetting("abs_browse_library_id", "") == lib.id
+                            and tonumber(plugin:getSetting("abs_browse_page", "0")) or 0
+                        ABSBrowse._showLibraryItems(plugin, client, cache, lib.id, lib.name, page)
+                    end }
+            end }
+    end, function(err)
+        if not signedOut(err) then return end
+        notConnected(plugin, cache)
+        return true
     end)
 end
 
 -- ---------------------------------------------------------------------------
--- Library items list
+-- Items of a library
 -- ---------------------------------------------------------------------------
 
-function ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-    page = page or 0
-    local page_size = 100
+local PART = 100 -- items the server sends at a time
 
-    -- In-memory page cache (per session) so page turns and the post-download
-    -- refresh re-render without a network round-trip.  Invalidated on logout.
-    plugin._abs_page_cache = plugin._abs_page_cache or {}
-    local cache_key = library_id .. ":" .. page
+local function itemRow(plugin, client, cache, item)
+    local media = item.media or {}
+    local meta = media.metadata or {}
+    local author, length = meta.authorName or "", ABSBrowse._formatDuration(media.duration)
+    if author == "" then author = nil end
+    if length == "" then length = nil end
+    return { text = meta.title or _("Untitled"), author = author, length = length,
+        sub = author and length and author .. " · " .. length or author or length,
+        tick = cache and cache:isDownloaded(item.id) or false,
+        run = function() ABSBrowse._showItemDetail(plugin, client, cache, item) end }
+end
 
-    local cached = plugin._abs_page_cache[cache_key]
-    local busy
-    if not cached then
-        busy = InfoMessage:new{
-            text = _("Loading items…"),
-            timeout = 0,
-        }
-        UIManager:show(busy)
+function ABSBrowse._showLibraryItems(plugin, client, cache, library_id, library_name, page)
+    local view, data
+    -- Parts already seen are kept until the list is refreshed or the reader logs out.
+    local function part(number, use)
+        plugin._abs_page_cache = plugin._abs_page_cache or {}
+        local key = library_id .. ":" .. number
+        local function take(found)
+            plugin._abs_page_cache[key] = found
+            -- The library may have become shorter than the remembered part.
+            if #(found.results or {}) == 0 and number > 0 then return part(0, use) end
+            page, data = number, found
+            plugin:setSetting("abs_browse_library_id", library_id)
+            plugin:setSetting("abs_browse_page", tostring(number))
+            use()
+        end
+        if plugin._abs_page_cache[key] then return take(plugin._abs_page_cache[key]) end
+        request(plugin, { kind = "abslib", title = _("Loading items…") }, _("Failed to load items."), function()
+            return client:getLibraryItems(library_id, PART, number)
+        end, take)
     end
-
-    UIManager:scheduleIn(0.1, function()
-        local data, err = cached
-        if not data then
-            data, err = client:getLibraryItems(library_id, page_size, page)
-            if busy then UIManager:close(busy) end
-            if data then plugin._abs_page_cache[cache_key] = data end
+    local function show(at)
+        return function()
+            view.page = at
+            view:refresh()
         end
-
-        if not data then
-            UIManager:show(InfoMessage:new{
-                text = _("Failed to load items: ") .. (err or _("unknown error")),
-                timeout = 5,
-            })
-            return
-        end
-
-        local items = data.results or {}
-        if #items == 0 then
-            UIManager:show(InfoMessage:new{
-                text = _("No items in this library."),
-                timeout = 3,
-            })
-            return
-        end
-
-        -- Remember where the user is so re-entering the library (and the
-        -- post-download refresh) returns here instead of page 0.
-        plugin:setSetting("abs_browse_library_id", library_id)
-        plugin:setSetting("abs_browse_page", tostring(page))
-
-        -- Load cache to check download status
-        local ABSCache
-        local pp = plugin.path and (plugin.path .. "/") or "./"
-        pcall(function()
-            ABSCache = dofile(pp .. "abscache.lua")
-        end)
-        local cache = ABSCache and ABSCache:new{ plugin_dir = pp:sub(1, -2) }
-
-        -- Forward declaration so page-turn closures can close over the window.
-        local window
-        local menu_items = {}
-
-        -- Search entry
-        table.insert(menu_items, {
-            text = _("Search library…"),
-            callback = function()
-                UIManager:close(window)
-                ABSBrowse._showSearchDialog(plugin, client, library_id, library_name, page)
+    end
+    part(page or 0, function()
+        view = openList{ plugin = plugin, cache = cache, title = library_name or _("Library Items"), tall = 140,
+            empty = function() return { icon = "headphones", title = _("No items in this library.") } end,
+            items = function() return data.results or {} end,
+            row = function(item) return itemRow(plugin, client, cache, item) end,
+            parts = function(each)
+                local rest = max(0, (tonumber(data.total) or 0) - (page + 1) * PART)
+                local full = math.ceil(PART / each)
+                return page * full, floor(rest / PART) * full + math.ceil(rest % PART / each)
             end,
-        })
-
-        -- Refresh entry: drop cached pages and reload the current one.
-        table.insert(menu_items, {
-            text = _("Refresh list"),
-            callback = function()
-                plugin._abs_page_cache = {}
-                plugin._abs_all_items = nil
-                UIManager:close(window)
-                ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-            end,
-        })
-
-        -- Previous page entry
-        if page > 0 then
-            table.insert(menu_items, {
-                text = _("← Previous page"),
-                callback = function()
-                    UIManager:close(window)
-                    ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page - 1)
-                end,
-            })
-        end
-
-        for idx, item in ipairs(items) do
-            local meta = item.media and item.media.metadata or {}
-            local title = meta.title or _("Untitled")
-            local author = meta.authorName or ""
-            local duration = item.media and item.media.duration or 0
-            local dur_str = ABSBrowse._formatDuration(duration)
-
-            local is_downloaded = cache and cache:isDownloaded(item.id)
-            local status_str = is_downloaded and _(" ✓") or ""
-
-            -- Capture item in a factory to avoid Lua 5.1 closure reuse bug.
-            -- The refresh callback returns to THIS page after a download so
-            -- the user keeps their place instead of being sent back to page 0.
-            local function make_callback(it, downloaded)
-                return function()
-                    ABSBrowse._showItemDetail(plugin, client, it, cache, downloaded, function()
-                        UIManager:close(window)
-                        ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-                    end)
-                end
-            end
-
-            table.insert(menu_items, {
-                text = title .. (author ~= "" and "  — " .. author or "") .. "  (" .. dur_str .. ")" .. status_str,
-                callback = make_callback(item, is_downloaded),
-            })
-        end
-
-        -- Next page entry
-        local total = tonumber(data.total) or #items
-        if (page + 1) * page_size < total then
-            table.insert(menu_items, {
-                text = _("Next page →"),
-                callback = function()
-                    UIManager:close(window)
-                    ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page + 1)
-                end,
-            })
-        end
-
-        local menu = Menu:new{
-            title = library_name or _("Library Items"),
-            item_table = menu_items,
-            width = Screen:getWidth() * 0.85,
-            height = Screen:getHeight() * 0.75,
-        }
-
-        window = ABSBrowse._wrapMenu(menu, 0.75)
-        UIManager:show(window)
+            turn = function(step) part(page + step, show(step > 0 and 1 or math.huge)) end,
+            buttons = function()
+                return {
+                    { id = "search", label = _("Search"), primary = true, run = function()
+                        ABSBrowse._showSearchDialog(plugin, client, cache, library_id)
+                    end },
+                    { id = "refresh", label = _("Refresh list"), run = function()
+                        plugin._abs_page_cache, plugin._abs_all_items = nil, nil
+                        part(page, show(view.page))
+                    end },
+                }
+            end }
     end)
 end
 
@@ -730,663 +813,419 @@ function ABSBrowse._filterLibraryItems(items, query)
     return out
 end
 
---- Run a library search: fetch the whole library once per session, then
--- filter locally.  The server quick-search endpoint caps at 12 fuzzy
--- matches with no offset, which hid most results on large libraries
--- (issue #65).  The bulk list also pre-fills the page cache so page turns
--- after a search are instant.
-function ABSBrowse._runSearch(plugin, client, library_id, library_name, query, page)
+--- Search a library: fetch it whole once per session, then filter here. The server's own quick
+-- search stops at 12 fuzzy matches, which hid most results on large libraries (issue #65). The
+-- whole list also fills the parts the item list shows.
+function ABSBrowse._runSearch(plugin, client, cache, library_id, query)
     local all = plugin._abs_all_items
     if all and all.library_id == library_id then
-        -- Already have the full list for this library: filter immediately.
-        ABSBrowse._finishSearch(plugin, client, library_id, library_name, query, page, all)
-        return
+        return ABSBrowse._showSearchResults(plugin, client, cache, library_id, query, all.items)
     end
-
-    local busy = InfoMessage:new{
-        text = T(_("Searching for %1…"), query),
-        timeout = 0,
-    }
-    UIManager:show(busy)
-    UIManager:scheduleIn(0.1, function()
-        local data, err = client:getAllLibraryItems(library_id)
-        UIManager:close(busy)
-        if not data then
-            UIManager:show(InfoMessage:new{
-                text = _("Search failed: ") .. (err or _("unknown error")),
-                timeout = 5,
-            })
-            ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-            return
-        end
-
+    request(plugin, { kind = "abssearch", title = T(_("Searching for “%1”…"), query) }, _("Search failed."), function()
+        return client:getAllLibraryItems(library_id)
+    end, function(data)
         local items = data.results or {}
-        local total = tonumber(data.total) or #items
+        local total = tonumber(data.total) or 0
         if total <= 0 then total = #items end
-        all = { library_id = library_id, items = items, total = total }
-        plugin._abs_all_items = all
-
-        -- Pre-fill every page of the browse cache from the bulk list
-        -- (minified items; the detail view re-fetches audio file lists).
-        local page_size = 100
-        local npages = math.ceil(#items / page_size)
-        if npages < 1 then npages = 1 end
+        plugin._abs_all_items = { library_id = library_id, items = items, total = total }
         plugin._abs_page_cache = plugin._abs_page_cache or {}
-        for p = 0, npages - 1 do
+        for first = 1, #items, PART do
             local slice = {}
-            local last = math.min((p + 1) * page_size, #items)
-            for i = p * page_size + 1, last do
-                table.insert(slice, items[i])
-            end
-            if #slice > 0 then
-                plugin._abs_page_cache[library_id .. ":" .. p] = { results = slice, total = total }
-            end
+            for i = first, min(first + PART - 1, #items) do slice[#slice + 1] = items[i] end
+            plugin._abs_page_cache[library_id .. ":" .. (first - 1) / PART] = { results = slice, total = total }
         end
-
-        ABSBrowse._finishSearch(plugin, client, library_id, library_name, query, page, all)
+        ABSBrowse._showSearchResults(plugin, client, cache, library_id, query, items)
     end)
 end
 
---- Filter the bulk list and open the results view (or report no matches).
-function ABSBrowse._finishSearch(plugin, client, library_id, library_name, query, page, all)
-    local results = ABSBrowse._filterLibraryItems(all.items, query)
-    if #results == 0 then
-        UIManager:show(InfoMessage:new{
-            text = T(_("No results for: %1"), query),
-            timeout = 3,
-        })
-        ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-        return
-    end
-    ABSBrowse._showSearchResults(plugin, client, library_id, library_name, query, results, page, 0)
-end
-
---- Prompt for a free-text query and search the library.
-function ABSBrowse._showSearchDialog(plugin, client, library_id, library_name, page)
-    local InputDialog = require("ui/widget/inputdialog")
+--- Ask what to look for.
+-- @param before table|nil  the results that asked again: { query, view }. They close once a new search starts.
+function ABSBrowse._showSearchDialog(plugin, client, cache, library_id, before)
     local dialog
-    dialog = InputDialog:new{
-        title = T(_("Search %1"), library_name or _("Library")),
+    dialog = require("ui/widget/inputdialog"):new{
+        title = _("Search"),
+        input = before and before.query or "",
         input_hint = _("Title, author, or series"),
-        buttons = {
-            {
-                {
-                    text = _("Cancel"),
-                    callback = function()
-                        UIManager:close(dialog)
-                        ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-                    end,
-                },
-                {
-                    text = _("Search"),
-                    is_enter_default = true,
-                    callback = function()
-                        local query = dialog:getInputText()
-                        UIManager:close(dialog)
-                        if not query or query == "" then
-                            ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-                            return
-                        end
-                        ABSBrowse._runSearch(plugin, client, library_id, library_name, query, page)
-                    end,
-                },
-            },
-        },
+        buttons = {{
+            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = _("Search"), is_enter_default = true, callback = function()
+                local query = (dialog:getInputText() or ""):match("^%s*(.-)%s*$")
+                if query == "" then return end
+                UIManager:close(dialog)
+                if before then before.view:close() end
+                ABSBrowse._runSearch(plugin, client, cache, library_id, query)
+            end },
+        }},
     }
     UIManager:show(dialog)
+    dialog:onShowKeyboard()
 end
 
---- Render search results (already filtered) with local pagination, so a
--- query matching hundreds of titles ("The", an author name) stays browsable.
--- Downloading from here re-renders the current results page, and
--- "Back to library" returns to the page the search was launched from.
-function ABSBrowse._showSearchResults(plugin, client, library_id, library_name, query, results, page, results_page)
-    results_page = results_page or 0
-    local page_size = 100
+function ABSBrowse._showSearchResults(plugin, client, cache, library_id, query, items)
+    local results = ABSBrowse._filterLibraryItems(items, query)
+    local view
+    view = openList{ plugin = plugin, cache = cache, title = _("Search"), sub = "“" .. query .. "”", tall = 140,
+        empty = function() return { icon = "search", title = _("No results.") } end,
+        items = function() return results end,
+        row = function(item) return itemRow(plugin, client, cache, item) end,
+        buttons = function()
+            return #results == 0 and { { id = "again", label = _("Search again"), primary = true, run = function()
+                ABSBrowse._showSearchDialog(plugin, client, cache, library_id, { query = query, view = view })
+            end } } or {}
+        end }
+end
 
-    -- Load cache to check download status
-    local ABSCache
-    local pp = plugin.path and (plugin.path .. "/") or "./"
-    pcall(function()
-        ABSCache = dofile(pp .. "abscache.lua")
+-- ---------------------------------------------------------------------------
+-- One item
+-- ---------------------------------------------------------------------------
+
+-- The cover a window shows: { widget, width } at its height, or nil. Audiobook covers are often square.
+-- It has the depth of Fern's covers, unless the reader turned that off.
+local function coverImage(W, path, height)
+    local ok, widget, width = pcall(function()
+        local picture = require("ui/renderimage"):renderImageFile(path, false)
+        if not picture then return end
+        local wide = max(60, min(300, floor(height * picture:getWidth() / picture:getHeight())))
+        local bound, fit = pcall(dofile, (debug.getinfo(W.frame, "S").source:match("^@(.*/)") or "./") .. "FernHardcoverCover.lua")
+        local cover = bound and fit(picture, wide, height)
+            or require("ui/widget/imagewidget"):new{ image = picture, image_disposable = false, width = wide, height = height, scale_factor = 0 }
+        local free = cover.free
+        function cover:free(...)
+            free(self, ...)
+            picture:free()
+        end
+        return cover, wide
     end)
-    local cache = ABSCache and ABSCache:new{ plugin_dir = pp:sub(1, -2) }
+    if ok and widget then return widget, width end
+end
 
-    local window
-    local menu_items = {}
+function ABSBrowse._showItemDetail(plugin, client, cache, item)
+    local media = item.media or {}
+    local meta = media.metadata or {}
+    local title, author = meta.title or _("Untitled"), meta.authorName or ""
+    local here, about, cover
+    local function look()
+        here = cache and cache:isDownloaded(item.id) or false
+        cover = here and cache:getCoverPath(item.id) or nil
+        local facts = { ABSBrowse._formatDuration(media.duration) }
+        if facts[1] == "" then facts[1] = nil end
+        local size = tonumber(item.size or media.size)
+        if size and size > 0 and not here then facts[#facts + 1] = ABSBrowse._formatSize(size) end
+        about = table.concat(facts, " · ")
+    end
+    look()
 
-    table.insert(menu_items, {
-        text = _("← Back to library"),
-        callback = function()
-            UIManager:close(window)
-            ABSBrowse._showLibraryItems(plugin, client, library_id, library_name, page)
-        end,
-    })
+    local function play() ABSBrowse._playCachedItem(plugin, cache, item.id) end
+    local function delete() ABSBrowse._deleteCachedItem(plugin, cache, item.id) end
+    local function download() ABSBrowse._downloadItem(plugin, client, cache, item) end
 
-    -- Previous results page
-    if results_page > 0 then
-        table.insert(menu_items, {
-            text = _("← Previous page"),
-            callback = function()
-                UIManager:close(window)
-                ABSBrowse._showSearchResults(plugin, client, library_id, library_name, query, results, page, results_page - 1)
-            end,
-        })
+    local W = fernModule("Window")
+    if not W then
+        local dialog
+        local function button(text, run)
+            return { text = text, callback = function() UIManager:close(dialog); if run then run() end end }
+        end
+        dialog = require("ui/widget/buttondialog"):new{ title = table.concat({ title, author, about }, "\n"),
+            buttons = { here and { button(_("Delete"), delete), button(_("Play"), play) }
+                or { button(_("Close")), button(_("Download"), download) } } }
+        return UIManager:show(dialog)
     end
 
-    local first = results_page * page_size + 1
-    local last = math.min(#results, first + page_size - 1)
-    for idx = first, last do
-        local item = results[idx]
-        local meta = item.media and item.media.metadata or {}
-        local title = meta.title or _("Untitled")
-        local author = meta.authorName or ""
-        local duration = item.media and item.media.duration or 0
-        local dur_str = ABSBrowse._formatDuration(duration)
-
-        local is_downloaded = cache and cache:isDownloaded(item.id)
-        local status_str = is_downloaded and _(" ✓") or ""
-
-        -- Capture item in a factory to avoid Lua 5.1 closure reuse bug.
-        -- The refresh callback re-renders from the in-memory results, so the
-        -- ✓ appears without any network traffic.
-        local function make_callback(it, downloaded)
-            return function()
-                ABSBrowse._showItemDetail(plugin, client, it, cache, downloaded, function()
-                    UIManager:close(window)
-                    ABSBrowse._showSearchResults(plugin, client, library_id, library_name, query, results, page, results_page)
-                end)
+    local function actions()
+        if here then return { { label = _("Delete"), id = "delete", run = delete }, W.primary(_("Play"), play) } end
+        return { { label = _("Close"), id = "cancel", cancel = true }, W.primary(_("Download"), download) }
+    end
+    -- Only a cover that is on the Kobo: the reader would wait, and the narration highlight stop, for
+    -- one from the server.
+    local win = W.frame{ title = title, actions = actions(),
+        buildBody = function(self, x, y, width, m)
+            local left, picture, wide = x + 8, nil, nil
+            if cover then picture, wide = coverImage(W, cover, 230) end
+            if picture then
+                self:place(picture, left, y + 30)
+                left = left + wide + 36
             end
-        end
-
-        table.insert(menu_items, {
-            text = title .. (author ~= "" and "  — " .. author or "") .. "  (" .. dur_str .. ")" .. status_str,
-            callback = make_callback(item, is_downloaded),
-        })
+            local room = x + width - 8 - left
+            local name = author ~= "" and self:box(author, m.text, room, { height = 150 })
+            local facts = about ~= "" and self:box(about, m.text, room, { fg = "muted" })
+            local tall = (name and name:getSize().h or 0) + (facts and facts:getSize().h or 0)
+            local height = max(picture and 230 or 0, tall)
+            local top = y + 30 + (height - tall) / 2
+            if name then
+                self:place(name, left, top)
+                top = top + name:getSize().h
+            end
+            if facts then self:place(facts, left, top) end
+            return height + 60
+        end }
+    -- A download that ends, or a deletion, changes what the open window offers.
+    function win:reload()
+        if self.closed then return end
+        local before = here
+        if cache then cache:_loadIndex() end
+        look()
+        if here == before then return end
+        self.spec.actions = actions()
+        self:refresh()
     end
-
-    -- Next results page
-    if last < #results then
-        table.insert(menu_items, {
-            text = _("Next page →"),
-            callback = function()
-                UIManager:close(window)
-                ABSBrowse._showSearchResults(plugin, client, library_id, library_name, query, results, page, results_page + 1)
-            end,
-        })
-    end
-
-    local menu = Menu:new{
-        title = T(_("Search: %1 (%2)"), query, #results),
-        item_table = menu_items,
-        width = Screen:getWidth() * 0.85,
-        height = Screen:getHeight() * 0.75,
-    }
-
-    window = ABSBrowse._wrapMenu(menu, 0.75)
-    UIManager:show(window)
+    shared.views[win] = true
+    UIManager:show(win)
 end
 
 -- ---------------------------------------------------------------------------
--- Item detail view
--- ---------------------------------------------------------------------------
-
-function ABSBrowse._showItemDetail(plugin, client, item, cache, is_downloaded, refresh_callback)
-    -- Forward declaration so callbacks can close over the window (closed on
-    -- download so the refreshed library list isn't stacked underneath).
-    local window
-    local meta = item.media and item.media.metadata or {}
-    local title = meta.title or _("Untitled")
-    local author = meta.authorName or ""
-    local duration = item.media and item.media.duration or 0
-    local chapters = item.media and item.media.chapters or {}
-    local audio_files = item.media and item.media.audioFiles or {}
-
-    -- The /api/libraries/{id}/items endpoint returns lightweight items that
-    -- often omit audioFiles.  Fetch full details if needed.
-    local has_audio_files = audio_files and #audio_files > 0
-
-    -- Build a compact title with metadata
-    local menu_title = title
-    if author ~= "" then
-        menu_title = menu_title .. "  — " .. author
-    end
-
-    local menu_items = {}
-
-    -- Action buttons ONLY — no metadata lines that push them off-screen.
-    -- Emoji are avoided; some e-ink fonts do not render them.
-    if is_downloaded then
-        table.insert(menu_items, {
-            text = _("Play"),
-            callback = function(touchmenu_instance)
-                if touchmenu_instance then touchmenu_instance:closeMenu() end
-                ABSBrowse._playCachedItem(plugin, cache, item.id)
-            end,
-        })
-        table.insert(menu_items, {
-            text = _("Delete from device"),
-            callback = function()
-                ABSBrowse._deleteCachedItem(plugin, cache, item.id)
-            end,
-        })
-    else
-        local btn_text
-        if has_audio_files then
-            btn_text = T(_("Download (%1 files, %2)"), #audio_files, ABSBrowse._formatDuration(duration))
-        else
-            btn_text = _("Download")
-        end
-        table.insert(menu_items, {
-            text = btn_text,
-            -- Stay enabled even when the list item omitted audioFiles:
-            -- the callback re-fetches full details first (_fetchAndDownload).
-            -- Disabled here meant "Download" was greyed out exactly when the
-            -- lightweight list response lacked the file list.
-            enabled = true,
-            callback = function()
-                -- Close the detail window before the refresh so the re-opened
-                -- library list isn't stacked underneath a zombie window.
-                local function after_download()
-                    UIManager:close(window)
-                    if refresh_callback then refresh_callback() end
-                end
-                if has_audio_files then
-                    ABSBrowse._downloadItem(plugin, client, item, cache, after_download)
-                else
-                    -- Fetch full details then try download
-                    ABSBrowse._fetchAndDownload(plugin, client, item, cache, after_download)
-                end
-            end,
-        })
-    end
-
-    -- Show a short info toast with metadata so the user still sees details,
-    -- but keep the menu itself minimal so buttons are always visible.
-    UIManager:show(InfoMessage:new{
-        text = menu_title .. "\n" .. T(_("Chapters: %1  •  Duration: %2"), #chapters, ABSBrowse._formatDuration(duration)),
-        timeout = 3,
-    })
-
-    local menu = Menu:new{
-        title = menu_title,
-        item_table = menu_items,
-        width = Screen:getWidth() * 0.85,
-        height = Screen:getHeight() * 0.5,
-    }
-
-    window = ABSBrowse._wrapMenu(menu, 0.5)
-    UIManager:show(window)
-end
-
--- ---------------------------------------------------------------------------
--- Downloaded items list
+-- Downloaded items
 -- ---------------------------------------------------------------------------
 
 function ABSBrowse._showDownloadedItems(plugin, cache, touchmenu_instance)
-    if not cache then
-        return
-    end
-
-    local items = cache:listCachedItems()
-    if #items == 0 then
-        UIManager:show(InfoMessage:new{
-            text = _("No downloaded items."),
-            timeout = 2,
-        })
-        return
-    end
-
-    local menu_items = {}
-    for idx, item in ipairs(items) do
-        local dur_str = ABSBrowse._formatDuration(item.duration or 0)
-
-        -- Capture item_id in a factory to avoid Lua 5.1 closure reuse bug
-        local function make_play_callback(item_id)
-            return function(touchmenu_instance)
-                if touchmenu_instance then touchmenu_instance:closeMenu() end
-                ABSBrowse._playCachedItem(plugin, cache, item_id)
-            end
-        end
-
-        local function make_delete_callback(it)
-            return function()
-                local ConfirmBox = require("ui/widget/confirmbox")
-                UIManager:show(ConfirmBox:new{
-                    text = T(_("Delete %1 from device?\nThis will remove the downloaded audio files."), it.title),
-                    ok_text = _("Delete"),
-                    ok_callback = function()
-                        cache:deleteItem(it.id)
-                        UIManager:show(InfoMessage:new{
-                            text = _("Item deleted."),
-                            timeout = 2,
-                        })
-                        -- Refresh the menu by closing and reopening
-                        UIManager:close(window)
-                        ABSBrowse._showDownloadedItems(plugin, cache)
-                    end,
-                })
-            end
-        end
-
-        table.insert(menu_items, {
-            text = item.title .. (item.author ~= "" and "  — " .. item.author or "") .. "  (" .. dur_str .. ")",
-            callback = make_play_callback(item.id),
-            _abs_item_id = item.id,
-            _abs_item_title = item.title,
-        })
-    end
-
-    local menu = Menu:new{
-        title = _("Downloaded Items"),
-        item_table = menu_items,
-        width = Screen:getWidth() * 0.85,
-        height = Screen:getHeight() * 0.75,
-    }
-
-    function menu:onMenuHold(item)
-        if item and item._abs_item_id then
-            local ConfirmBox = require("ui/widget/confirmbox")
-            UIManager:show(ConfirmBox:new{
-                text = T(_("Delete %1 from device?\nThis will remove the downloaded audio files."), item._abs_item_title or _("this item")),
-                ok_text = _("Delete"),
-                ok_callback = function()
-                    cache:deleteItem(item._abs_item_id)
-                    -- Clear "last played" if it was this item
-                    local last_id = plugin:getSetting("abs_last_item_id", "")
-                    if last_id == item._abs_item_id then
-                        plugin:setSetting("abs_last_item_id", "")
-                    end
-                    UIManager:show(InfoMessage:new{
-                        text = _("Item deleted."),
-                        timeout = 2,
-                    })
-                    -- Refresh the downloaded-items menu
-                    UIManager:close(window)
-                    ABSBrowse._showDownloadedItems(plugin, cache, touchmenu_instance)
-                    -- Refresh the parent menu so counts and "Continue listening" update
-                    if touchmenu_instance and touchmenu_instance.updateItems then
-                        touchmenu_instance:updateItems()
-                    end
-                end,
-            })
-        end
-        return true
-    end
-
-    local centered = CenterContainer:new{
-        dimen = Screen:getSize(),
-        menu,
-    }
-
-    local window = InputContainer:new{
-        dimen = Screen:getSize(),
-        centered,
-    }
-
-    local menu_w = Screen:getWidth() * 0.85
-    local menu_h = Screen:getHeight() * 0.75
-    local menu_rect = Geom:new{
-        x = math.floor((Screen:getWidth() - menu_w) / 2),
-        y = math.floor((Screen:getHeight() - menu_h) / 2),
-        w = menu_w,
-        h = menu_h,
-    }
-
-    function window:onTap(arg, ges_ev)
-        if ges_ev.pos:notIntersectWith(menu_rect) then
-            UIManager:close(self)
-            return true
-        end
-        return false
-    end
-
-    function window:onSwipe(arg, ges_ev)
-        if ges_ev.pos:notIntersectWith(menu_rect) then
-            UIManager:close(self)
-            return true
-        end
-        -- Drive Menu pagination explicitly and force a full-screen refresh.
-        -- Letting the event propagate sometimes leaves the new page invisible
-        -- on e-ink until the next suspend/resume cycle.
-        local direction = ges_ev.direction
-        if direction == "west" then
-            menu:onNextPage()
-        elseif direction == "east" then
-            menu:onPrevPage()
-        else
-            return false
-        end
-        UIManager:setDirty(nil, "ui")
-        return true
-    end
-
-    menu.close_callback = function()
-        UIManager:close(window)
-    end
-
-    UIManager:show(window)
+    if not cache then return end
+    cache:_loadIndex()
+    lists(plugin).menu = touchmenu_instance
+    openList{ plugin = plugin, cache = cache, title = _("Downloaded items"), tall = 140,
+        empty = function()
+            return { icon = "download", title = _("No downloaded items"), text = _("Choose an item in a library to save it.") }
+        end,
+        items = function() return cache:listCachedItems() end,
+        row = function(item)
+            local row = itemRow(plugin, nil, nil, { id = item.id,
+                media = { duration = item.duration, metadata = { title = item.title, authorName = item.author } } })
+            row.run = function() ABSBrowse._playCachedItem(plugin, cache, item.id) end
+            row.hold = function() ABSBrowse._deleteCachedItem(plugin, cache, item.id) end
+            return row
+        end }
 end
 
 -- ---------------------------------------------------------------------------
 -- Download logic
 -- ---------------------------------------------------------------------------
 
---[[--
-Fetch full item details from ABS then start download.
-Used when the lightweight list view does not include audioFiles.
---]]
-function ABSBrowse._fetchAndDownload(plugin, client, item, cache, refresh_callback)
-    local busy = InfoMessage:new{
-        text = T(_("Fetching details for %1…"), item.media and item.media.metadata and item.media.metadata.title or _("item")),
-        timeout = 0,
-    }
-    UIManager:show(busy)
-
-    UIManager:scheduleIn(0.1, function()
-        local full_item, err = client:getItemDetails(item.id)
-        UIManager:close(busy)
-
-        if not full_item then
-            UIManager:show(InfoMessage:new{
-                text = _("Could not fetch item details: ") .. (err or _("unknown error")),
-                timeout = 5,
-            })
-            return
-        end
-
-        -- Merge full details into the lightweight item
-        item.media = full_item.media or item.media
-        ABSBrowse._downloadItem(plugin, client, item, cache, refresh_callback)
-    end)
+-- Audio files live in different fields depending on the server's version and the item's type. The
+-- list of a library often leaves them out.
+local function audioFiles(media)
+    for _i, files in ipairs({ media.audioFiles or {}, media.tracks or {} }) do
+        if #files > 0 then return files end
+    end
+    local files = {}
+    for _i, part in ipairs(media.parts or {}) do
+        for _j, file in ipairs(part.audioFiles or {}) do files[#files + 1] = file end
+    end
+    return files
 end
 
-function ABSBrowse._downloadItem(plugin, client, item, cache, refresh_callback)
-    if not cache then
-        UIManager:show(InfoMessage:new{
-            text = _("Cache manager not available."),
-            timeout = 3,
-        })
-        return
-    end
+-- /api/items/{id}/file/{ino}/download needs the Bearer token, which ABSClient sends.
+local function fileUrl(client, item_id, af)
+    local path = af.path or af.metadata and af.metadata.path
+    if af.ino then return client.server_url .. "/api/items/" .. item_id .. "/file/" .. af.ino .. "/download"
+    elseif af.contentUrl then return client.server_url .. af.contentUrl
+    elseif af.url then return client.server_url .. af.url
+    elseif path then return client.server_url .. "/s/item/" .. item_id .. "/" .. path:gsub(".*/", "") end
+end
 
-    -- Audio files may live in different fields depending on ABS version/item type.
-    local audio_files = {}
+local function exists(path)
+    local f = io.open(path, "rb")
+    if f then f:close() end
+    return f ~= nil
+end
+
+-- An error for the log, without the path of the file.
+local function unnamed(err) return (tostring(err):gsub(": /.-: ", ": ")) end
+
+-- Whether nothing fits on the Kobo any more. The index and the end of a file are then lost without an error.
+local function full(dir)
+    local ok, usage = pcall(function() return require("util").diskUsage(dir) end)
+    return ok and usage.available and usage.available < 1048576 or false
+end
+
+--- Save an item's audio on the Kobo, one file at a time.
+-- Each file blocks until it is there, so the wait card is drawn before it. Between two files the
+-- reader can hide the card. Nothing starts playing at the end.
+-- A file gets its name only once all are complete, and a failure after that puts back what was saved.
+function ABSBrowse._downloadItem(plugin, client, cache, item)
+    if not cache then return tell(_("Cache manager not available.")) end
     local media = item.media or {}
-    if media.audioFiles and #media.audioFiles > 0 then
-        audio_files = media.audioFiles
-    elseif media.tracks and #media.tracks > 0 then
-        audio_files = media.tracks
-    elseif media.parts then
-        for pidx, part in ipairs(media.parts) do
-            if part.audioFiles then
-                for aidx, af in ipairs(part.audioFiles) do
-                    table.insert(audio_files, af)
-                end
-            end
+    local title = media.metadata and media.metadata.title or _("item")
+    local files = audioFiles(media)
+    local dir, item_dir, staging, names, begin
+
+    -- The names on the Kobo. Two tracks of the same name, as on two discs, each keep their file. The
+    -- Kobo's disk takes capitals and small letters for the same.
+    local function nameFiles()
+        local taken = {}
+        names = {}
+        for index, af in ipairs(files) do
+            local filename = af.metadata and af.metadata.filename or af.path or ""
+            local one = filename:match("[^/\\]+$")
+            if not one or one == "." or one == ".." then one = "track_" .. index .. ".mp3" end
+            while taken[one:lower()] do one = index .. " - " .. one end
+            taken[one:lower()], names[index] = true, one
         end
     end
+    local function partName(index)
+        return index .. ".part" .. (names[index]:match("%.%w+$") or "")
+    end
+    local function part(index) return staging .. "/" .. partName(index) end
 
-    if #audio_files == 0 then
-        UIManager:show(InfoMessage:new{
-            text = _("No audio files available for this item.\n\nThe server may not have scanned this book yet, or the files may be missing."),
-            timeout = 5,
-        })
-        return
+    -- Remove parts from the former layout, except paths listed as saved tracks.
+    local function discardLegacyParts()
+        local saved = {}
+        for _, path in ipairs(cache:getAudioPaths(item.id) or {}) do saved[path:lower()] = true end
+        for index = 1, #files do
+            local path = dir .. "/" .. partName(index)
+            if not saved[path:lower()] then os.remove(path) end
+        end
+        os.remove(item_dir .. "/cover.jpg.part")
     end
 
-    -- Update the item's audioFiles so the rest of the flow uses the resolved list
-    item.media = item.media or {}
-    item.media.audioFiles = audio_files
+    -- Take away what an unfinished download left.
+    local function discard()
+        if shared.saving[item.id] then return end -- another one writes there now
+        collectgarbage() -- a full disk leaves its file open, and an open file keeps its space
+        for index = 1, #files do os.remove(part(index)) end
+        os.remove(staging .. "/cover.jpg.part")
+        os.remove(staging)
+    end
 
-    -- Show busy dialog
-    local busy = InfoMessage:new{
-        text = T(_("Downloading %1…\nPreparing…"), item.media.metadata and item.media.metadata.title or _("item")),
-        timeout = 0,
-    }
-    UIManager:show(busy)
-    UIManager:forceRePaint()
+    local function failed(show, index, text, err)
+        shared.saving[item.id] = nil
+        logger.err("ABSBrowse: download failed:", item.id, text, unnamed(err))
+        local _help, again = trouble(err)
+        if not again then discard() end
+        show("failed", { title = text, err = err, close = discard, retry = function() begin(index) end })
+    end
 
-    local item_dir = cache:getItemCacheDir(item.id)
-    local audio_dir = cache:getItemAudioDir(item.id)
-    local downloaded_paths = {}
-    local audio_durations = {}
-    local failed = false
+    local function stop(show, text, why)
+        shared.saving[item.id] = nil
+        discard()
+        show("closed")
+        warn(text, why)
+    end
 
-    -- Download audio files one by one
-    local function downloadNext(idx)
-        if failed then
-            UIManager:close(busy)
-            return
+    local function finish(show)
+        local cover = item_dir .. "/cover.jpg"
+        local new = staging .. "/cover.jpg.part"
+        local ok, err = client:downloadFile(client:getCoverUrl(item.id), new)
+        if not ok then
+            os.remove(new)
+            logger.err("ABSBrowse: cover download failed:", item.id, unnamed(err))
         end
-
-        if idx > #audio_files then
-            -- All audio files done; download cover
-            ABSBrowse._downloadCover(client, item.id, item_dir .. "/cover.jpg", function(cover_ok, cover_path)
-                -- Extract chapters via m4bparser if possible
-                local chapters = item.media and item.media.chapters or {}
-                if #downloaded_paths > 0 and #chapters == 0 then
-                    local ok, MetadataParser = pcall(dofile, plugin.path .. "/m4bparser.lua")
-                    if ok and MetadataParser then
-                        local parser = MetadataParser:new{ plugin_dir = plugin.path }
-                        chapters = parser:parse(downloaded_paths[1]) or {}
-                    end
-                end
-
-                -- Add to cache index
-                cache:addItem(item, downloaded_paths, cover_ok and cover_path or nil, audio_durations)
-
-                -- Keep the busy banner visible briefly so the user sees the
-                -- download is complete before the UI unfreezes.
-                UIManager:scheduleIn(1.5, function()
-                    UIManager:close(busy)
-                    UIManager:show(InfoMessage:new{
-                        text = T(_("Downloaded: %1"), item.media.metadata.title or _("item")),
-                        timeout = 3,
-                    })
-                    -- Return to the page the user came from (not page 0).
-                    if refresh_callback then refresh_callback() end
-                end)
+        if full(dir) then
+            os.remove(new)
+            return failed(show, #files, T(_("Download failed for file %1."), #files), NO_SPACE)
+        end
+        media.chapters = media.chapters or {}
+        if #media.chapters == 0 then
+            local MetadataParser = load(plugin, "m4bparser")
+            local parsed, chapters = pcall(function()
+                return MetadataParser:new{ plugin_dir = plugin.path }:parse(part(1))
             end)
-            return
+            media.chapters = parsed and chapters or {}
         end
 
-        local af = audio_files[idx]
-
-        -- Build the download URL. The authenticated ABS API endpoint
-        -- /api/items/{id}/file/{ino}/download requires a Bearer token.
-        -- Fall back to contentUrl or other patterns if ino is unavailable.
-        local file_url = nil
-        if af.ino then
-            file_url = client.server_url .. "/api/items/" .. item.id .. "/file/" .. af.ino .. "/download"
-        elseif af.contentUrl then
-            file_url = client.server_url .. af.contentUrl
-        elseif af.url then
-            file_url = client.server_url .. af.url
-        elseif af.path then
-            file_url = client.server_url .. "/s/item/" .. item.id .. "/" .. af.path:gsub(".*/", "")
-        elseif af.metadata and af.metadata.path then
-            file_url = client.server_url .. "/s/item/" .. item.id .. "/" .. af.metadata.path:gsub(".*/", "")
-        end
-
-        if not file_url then
-            logger.err("ABSBrowse: cannot determine URL for audio file", idx, "fields:", table.concat({"ino=" .. tostring(af.ino), "contentUrl=" .. tostring(af.contentUrl), "url=" .. tostring(af.url), "path=" .. tostring(af.path)}, " "))
-            failed = true
-            UIManager:close(busy)
-            UIManager:show(InfoMessage:new{
-                text = T(_("Cannot download file %1: missing URL."), idx),
-                timeout = 5,
-            })
-            return
-        end
-
-        local dest_name = (af.metadata and af.metadata.filename) or (af.path and af.path:gsub(".*/", "")) or ("track_" .. idx .. ".mp3")
-        local dest_path = audio_dir .. "/" .. dest_name
-
-        -- Update busy dialog and force an immediate e-ink refresh so the user
-        -- sees the progress text before the blocking download freezes the UI.
-        busy.text = T(_("Downloading %1…\nFile %2 / %3"),
-            item.media.metadata.title or _("item"),
-            idx,
-            #audio_files)
-        UIManager:setDirty(busy, function()
-            return "ui", busy.dimen
-        end)
-        UIManager:forceRePaint()
-
-        -- Download via ABSClient so the Bearer token is sent automatically.
-        -- This avoids needing curl/wget on the device.
-        -- NOTE: socket.http blocks the UI thread; the screen is frozen until
-        -- the file finishes downloading.  The dialog above tells the user why.
-        local ok, err = client:downloadFile(file_url, dest_path)
-        if ok then
-            table.insert(downloaded_paths, dest_path)
-            -- ABS reports audio file durations in milliseconds; keep them
-            -- (seconds) aligned with downloaded_paths for global-position
-            -- mapping across multi-file items.
-            if af.duration then
-                table.insert(audio_durations, af.duration / 1000)
-            else
-                table.insert(audio_durations, nil)
+        -- What was saved steps aside until the index names the new files.
+        local moves = {}
+        local function move(from, to)
+            local one = { from = from, to = to }
+            if exists(to) then
+                local backup = staging .. "/" .. (#moves + 1) .. ".old"
+                local aside, why = os.rename(to, backup)
+                if not aside then return nil, why end
+                one.old = backup
             end
-            logger.warn("ABSBrowse: downloaded", dest_path)
-            UIManager:scheduleIn(0.1, function()
-                downloadNext(idx + 1)
-            end)
+            moves[#moves + 1] = one
+            local done, why = os.rename(from, to)
+            one.new = done
+            return done, why
+        end
+        local function undo(index, text, why)
+            for i = #moves, 1, -1 do
+                local one = moves[i]
+                if one.new then os.rename(one.to, one.from) end
+                if one.old then os.rename(one.old, one.to) end
+            end
+            os.remove(new)
+            why = tostring(why)
+            if not why:find(NO_SPACE, 1, true) then why = _("Cannot open destination file: ") .. why:match("[^:]*$") end
+            failed(show, index, text, why)
+        end
+
+        local paths, durations = {}, {}
+        for index, af in ipairs(files) do
+            paths[index] = dir .. "/" .. names[index]
+            ok, err = move(part(index), paths[index])
+            if not ok then return undo(index, T(_("Download failed for file %1."), index), err) end
+            -- ABS reports audio file durations in milliseconds; keep them (seconds) aligned with
+            -- the paths for global-position mapping across multi-file items.
+            table.insert(durations, af.duration and af.duration / 1000 or nil)
+        end
+        if exists(new) then
+            ok, err = move(new, cover)
+            if not ok then return undo(#files, _("Could not save the cover."), err) end
+        end
+        -- The index is written whole. Read it again, so a change made elsewhere meanwhile stays.
+        cache:_loadIndex()
+        ok, err = cache:addItem(setmetatable({ media = media }, { __index = item }), paths, exists(cover) and cover or nil, durations)
+        if not ok then return undo(#files, _("Could not save the list of downloaded items."), err) end
+        for _i, one in ipairs(moves) do if one.old then os.remove(one.old) end end
+        os.remove(staging)
+        shared.saving[item.id] = nil
+        itemsChanged(plugin)
+        show("complete", { result = _("Downloaded"), current = #files })
+    end
+
+    -- From file number "index" on. Retry comes back to the one that failed.
+    local function step(show, index)
+        if #files == 0 then
+            local whole, err = client:getItemDetails(item.id)
+            if not whole then return failed(show, index, _("Could not fetch item details."), err) end
+            media = whole.media or media
+            files = audioFiles(media)
+            nameFiles()
+            cache:_loadIndex()
+            discardLegacyParts()
+            if #files == 0 then
+                return stop(show, _("No audio files available for this item."),
+                    _("The server may not have scanned this book yet, or the files may be missing."))
+            end
+        elseif index > #files then return finish(show)
         else
-            failed = true
-            logger.err("ABSBrowse: download failed:", err)
-            UIManager:close(busy)
-            UIManager:show(InfoMessage:new{
-                text = T(_("Download failed for file %1: %2"), idx, err or _("unknown error")),
-                timeout = 5,
-            })
+            local url = fileUrl(client, item.id, files[index])
+            if not url then
+                return stop(show, T(_("Download failed for file %1."), index), _("The server gives no address for this file."))
+            end
+            local ok, err = client:downloadFile(url, part(index))
+            if not ok then return failed(show, index, T(_("Download failed for file %1."), index), err) end
+            logger.warn("ABSBrowse: downloaded", item.id, index)
+            index = index + 1
         end
+        show("waiting", { current = index - 1, total = #files })
+        UIManager:scheduleIn(0.1, function() step(show, index) end)
     end
 
-    -- Start downloading
-    UIManager:scheduleIn(0.1, function()
-        downloadNext(1)
-    end)
-end
-
-function ABSBrowse._downloadCover(client, item_id, dest_path, callback)
-    local cover_url = client:getCoverUrl(item_id)
-
-    -- Download via ABSClient so the Bearer token is sent automatically.
-    local ok, err = client:downloadFile(cover_url, dest_path)
-    if not ok then
-        logger.err("ABSBrowse: cover download failed:", err)
+    function begin(index)
+        if shared.saving[item.id] then return tell(_("This item is already downloading.")) end
+        -- The window may be older than a download that ended.
+        cache:_loadIndex()
+        if cache:isDownloaded(item.id) then return ABSBrowse._showItemDetail(plugin, client, cache, item) end
+        shared.saving[item.id] = true
+        dir = cache:getItemAudioDir(item.id)
+        item_dir = cache:getItemCacheDir(item.id)
+        staging = item_dir .. "/download"
+        discardLegacyParts()
+        os.execute("mkdir -p '" .. staging:gsub("'", "'\\''") .. "'")
+        -- The files before it may have gone since they came.
+        for i = index - 1, 1, -1 do if not exists(part(i)) then index = i end end
+        local show = wait{ kind = "absdown", title = _("Downloading…"), detail = title }
+        show("waiting", #files > 0 and { current = index - 1, total = #files } or nil)
+        UIManager:scheduleIn(0.1, function() step(show, index) end)
     end
-    if callback then
-        callback(ok, ok and dest_path or nil)
-    end
+    nameFiles()
+    begin(1)
 end
 
 -- ---------------------------------------------------------------------------
 -- Play cached item
 -- ---------------------------------------------------------------------------
 
+-- Play an item that is on the Kobo. The lists, and the panel page they came from, close.
 function ABSBrowse._playCachedItem(plugin, cache, item_id)
     if not cache or not plugin then
         return
@@ -1396,41 +1235,32 @@ function ABSBrowse._playCachedItem(plugin, cache, item_id)
     -- the error here lets the user know why playback is unavailable instead
     -- of silently doing nothing.
     if not plugin._init_ok or not plugin.media_sync then
-        UIManager:show(InfoMessage:new{
-            text = _("Playback unavailable. The media player failed to initialize. Please restart Fern and, if the problem persists, generate a bug report."),
-            timeout = 5,
-        })
+        tell(_("Playback unavailable. The media player failed to initialize. Please restart Fern and, if the problem persists, generate a bug report."), 5)
         return
     end
 
     local item = cache:getItem(item_id)
     if not item then
-        UIManager:show(InfoMessage:new{
-            text = _("Item not found in cache."),
-            timeout = 3,
-        })
+        tell(_("Item not found in cache."))
         return
     end
 
     local audio_path = cache:getFirstAudioPath(item_id)
     if not audio_path then
-        UIManager:show(InfoMessage:new{
-            text = _("No audio file available for this item."),
-            timeout = 3,
-        })
+        tell(_("No audio file available for this item."))
         return
     end
 
     -- Check if file exists
     local f = io.open(audio_path, "r")
     if not f then
-        UIManager:show(InfoMessage:new{
-            text = _("Audio file missing. Please re-download."),
-            timeout = 3,
-        })
+        warn(_("Audio file missing"), _("Download it again."))
         return
     end
     f:close()
+
+    local menu = ABSBrowse._closeLists(plugin)
+    if menu then menu:closeMenu() end
 
     -- Update "last played" settings
     plugin:setSetting("abs_last_item_id", item_id)
@@ -1491,10 +1321,7 @@ function ABSBrowse._playCachedItem(plugin, cache, item_id)
         if plugin._doPlayAudioFile then
             plugin:_doPlayAudioFile(audio_path, nil, 0, item_id, metadata)
         else
-            UIManager:show(InfoMessage:new{
-                text = _("Playback not available."),
-                timeout = 3,
-            })
+            tell(_("Playback not available."))
         end
     end
 end
@@ -1504,25 +1331,24 @@ end
 -- ---------------------------------------------------------------------------
 
 function ABSBrowse._deleteCachedItem(plugin, cache, item_id)
-    if not cache then
-        return
+    if not cache then return end
+    local function busy()
+        if not shared.saving[item_id] then return false end
+        tell(_("This item is downloading. You can delete it when that ends."))
+        return true
     end
-
-    local ConfirmBox = require("ui/widget/confirmbox")
+    if busy() then return end
     local item = cache:getItem(item_id)
-    local title = item and item.title or _("this item")
-
-    UIManager:show(ConfirmBox:new{
-        text = T(_("Delete %1 from device?\nThis will remove the downloaded audio files."), title),
-        ok_text = _("Delete"),
-        ok_callback = function()
+    ask(T(_("Delete “%1”?"), item and item.title or _("this item")), _("This removes the downloaded audio files from the Kobo."),
+        _("Delete"), function()
+            if busy() then return end -- it may have started below the question
+            cache:_loadIndex()
             cache:deleteItem(item_id)
-            UIManager:show(InfoMessage:new{
-                text = _("Item deleted."),
-                timeout = 2,
-            })
-        end,
-    })
+            -- "Continue listening" has nothing to continue.
+            if plugin:getSetting("abs_last_item_id", "") == item_id then plugin:setSetting("abs_last_item_id", "") end
+            itemsChanged(plugin)
+            tell(_("Item deleted."), 2)
+        end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -1532,58 +1358,32 @@ end
 function ABSBrowse._manualSync(plugin)
     local server_url = plugin:getSetting("abs_server_url", "")
     local token = plugin:getSetting("abs_api_token", "")
-
     if not server_url or server_url == "" or not token or token == "" then
-        UIManager:show(InfoMessage:new{
-            text = _("Not connected to an Audiobookshelf server."),
-            timeout = 3,
-        })
-        return
+        return tell(_("Not connected to an Audiobookshelf server."))
     end
+    local ABSClient, ABSSync, cache = load(plugin, "absclient"), load(plugin, "abssync"), newCache(plugin)
+    if not ABSClient or not ABSSync or not cache then return tell(_("Could not load ABS modules.")) end
 
-    local ABSClient, ABSCache, ABSSync
-    local pp = plugin.path and (plugin.path .. "/") or "./"
-    pcall(function()
-        ABSClient = dofile(pp .. "absclient.lua")
-        ABSCache = dofile(pp .. "abscache.lua")
-        ABSSync = dofile(pp .. "abssync.lua")
-    end)
-
-    if not ABSClient or not ABSCache or not ABSSync then
-        UIManager:show(InfoMessage:new{
-            text = _("Could not load ABS modules."),
-            timeout = 3,
-        })
-        return
+    local function run()
+        local show = wait{ kind = "absprog", title = _("Syncing progress…") }
+        show("waiting")
+        UIManager:scheduleIn(0.1, function()
+            local client = ABSClient:new{ server_url = server_url, token = token }
+            -- abssync answers "some items" to any failure, and "synced" when it could not even ask.
+            -- An item the server doesn't know yet is no failure.
+            local lost
+            local ask_server = client._request
+            function client:_request(...)
+                local data, err, more = ask_server(self, ...)
+                if not data and err and err ~= _("Not found (HTTP 404).") then lost = err end
+                return data, err, more
+            end
+            local ok, err = ABSSync:new{ plugin = plugin, plugin_dir = plugin.path or "." }:syncAllLocalItems(client, cache)
+            if ok and not lost then show("complete", { result = _("Progress synced successfully.") })
+            else show("failed", { title = _("Sync failed."), err = lost or err, retry = run }) end
+        end)
     end
-
-    local busy = InfoMessage:new{
-        text = _("Syncing progress…"),
-        timeout = 0,
-    }
-    UIManager:show(busy)
-
-    UIManager:scheduleIn(0.1, function()
-        local client = ABSClient:new{ server_url = server_url, token = token }
-        local cache = ABSCache:new{ plugin_dir = pp:sub(1, -2) }
-        local sync = ABSSync:new{ plugin = plugin, plugin_dir = pp:sub(1, -2) }
-
-        local ok, err = sync:syncAllLocalItems(client, cache)
-
-        UIManager:close(busy)
-
-        if ok then
-            UIManager:show(InfoMessage:new{
-                text = _("Progress synced successfully."),
-                timeout = 2,
-            })
-        else
-            UIManager:show(InfoMessage:new{
-                text = _("Sync failed: ") .. (err or _("unknown error")),
-                timeout = 5,
-            })
-        end
-    end)
+    run()
 end
 
 -- ---------------------------------------------------------------------------
@@ -1591,13 +1391,18 @@ end
 -- ---------------------------------------------------------------------------
 
 function ABSBrowse._formatDuration(seconds)
-    seconds = math.floor(seconds or 0)
-    local hours = math.floor(seconds / 3600)
-    local mins = math.floor((seconds % 3600) / 60)
-    if hours > 0 then
-        return string.format("%dh %02dm", hours, mins)
-    end
-    return string.format("%dm", mins)
+    local minutes = floor((tonumber(seconds) or 0) / 60)
+    local hours = floor(minutes / 60)
+    if minutes < 1 then return "" end
+    if hours == 0 then return T(_("%1 min"), minutes) end
+    if minutes % 60 == 0 then return T(_("%1 h"), hours) end
+    return T(_("%1 h %2 min"), hours, minutes % 60)
+end
+
+function ABSBrowse._formatSize(bytes)
+    local mb = bytes / 1048576
+    if mb >= 1000 then return T(_("%1 GB"), ("%.1f"):format(mb / 1024)) end
+    return T(_("%1 MB"), max(1, floor(mb + 0.5)))
 end
 
 return ABSBrowse

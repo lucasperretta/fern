@@ -1,6 +1,9 @@
--- run-host: {fork} {tmp}
+-- run-host:
+-- covers: forks/audiobook.koplugin/audiobookplayer.lua forks/audiobook.koplugin/mediaengine.lua
+-- covers: forks/audiobook.koplugin/mediasync.lua forks/audiobook.koplugin/miniicon.lua
+-- covers: forks/audiobook.koplugin/speedprefs.lua forks/audiobook.koplugin/utils.lua
+-- tier: read-along
 -- The narration bar's delayed speed apply keeps read-along in sync.
--- Arguments: the plugin dir and an empty temporary directory.
 --
 -- AudiobookPlayer:requestSpeed (the speed button, the dial, chips) shows a
 -- speed at once and applies it through on_speed after the last change;
@@ -12,11 +15,9 @@
 --   - quick taps within the delay restart the pipeline once, at the last speed;
 --   - a change, then pause or Play on the bar, a headphone pause, ✕, closing
 --     the book, a book change, or the next audio part.
--- Skips every case, with a message, while the player has no requestSpeed.
-local root = assert(arg[1], "pass the plugin dir") .. "/"
-local W = dofile(root .. "tests/support/speed-world.lua").load(root)
-W.tmp = assert(arg[2], "pass an empty temporary directory")
-local R = W.runner("speed request")
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local W = T.use("speed-world")
+local check = W.check
 
 -- KOReader widgets the player builds at load: inert classes.
 local function class(base)
@@ -43,11 +44,7 @@ package.loaded["ffi/blitbuffer"] = setmetatable({}, {__index = function() return
 table.insert(package.loaders, function(name)
     if name:match("^ui/") then return function() return Widget end end
 end)
-local ok_load, Player = pcall(dofile, root .. "audiobookplayer.lua")
-if not ok_load then
-    print("could not load audiobookplayer.lua: " .. tostring(Player))
-    os.exit(1)
-end
+local Player = dofile(T.plugin() .. "/audiobookplayer.lua")
 
 local book = W.sampleBook()
 local function cue(id) return assert(book.cue_by_id[id], id) end
@@ -72,31 +69,19 @@ local function newBar(s)
     p.setPlaying = function(self, playing) self.is_playing = playing end
     p.updatePlayState = p.setPlaying
     for _, name in ipairs{"updateProgress", "updateTimeDisplay", "updateChapterTitle", "setReturnHint",
-            "setLines", "setLoadingText", "_closeSyncOverlay", "_dropReturnSwallow"} do
+            "setLoadingText", "_closeSyncOverlay", "_dropReturnSwallow"} do
         p[name] = function() end
     end
     return p
 end
 
--- Every case runs with the restart player, then with the live-speed player
--- (setting live_speed_player): there an applied change while playing
--- restarts nothing and is heard after about the engine's lead (1.5 s).
-local LIVE = false
-local LEAD = 1.5
-local function heardWithin(restart_within) return LIVE and restart_within + LEAD or restart_within end
-local function case(name, fn) R.case((LIVE and "live " or "") .. name, fn) end
-
 local function session(opts)
     opts = opts or {}
-    if LIVE then
-        opts.settings = opts.settings or {}
-        opts.settings.live_speed_player = true
-    end
     local s = W.session(book, opts)
     s.bar_override = newBar(s)
     s:start()
     s.p = s.ms.playback_bar
-    assert(s.p == s.bar_override, "the session uses the narration bar")
+    check(s.p == s.bar_override, "the session uses the narration bar")
     s.ms.playlist_files = nil
     return s
 end
@@ -111,40 +96,29 @@ local function expectAgreed(s, v, what)
     end
 end
 
-if type(Player.requestSpeed) ~= "function" or type(Player.flushSpeed) ~= "function" then
-    R.skip("all cases", "AudiobookPlayer has no requestSpeed/flushSpeed yet (the bar's speed contract)")
-    R.finish()
-    return
-end
-
-local function cases()
-case("D1. quick taps collapse into one restart", function()
+W.case("D1. quick taps collapse into one restart", function()
     local s = session()
     s:run(4)
     local spawned = #s.streams
     for _, v in ipairs{1.1, 1.3, 1.5, 2.0} do
         s.p:requestSpeed(v)
-        assert(s.p.playback_speed == v, "the label shows " .. v .. " at once")
+        check(s.p.playback_speed == v, "the label shows " .. v .. " at once")
         s:run(0.3)
-        assert(#s.streams == spawned and s:audibleSpeed() == 1, "nothing restarts while taps keep coming")
+        check(#s.streams == spawned and s:audibleSpeed() == 1, "nothing restarts while taps keep coming")
     end
     s:run(0.3)                                   -- 0.6 s after the last tap
-    assert(#s.streams == spawned, "still waiting 0.6 s after the last tap")
-    s:expectSpeed(2.0, heardWithin(0.8), "after the delay")
+    check(#s.streams == spawned, "still waiting 0.6 s after the last tap")
+    s:expectSpeed(2.0, 0.8, "after the delay")
     s:run(6)
-    local want = LIVE and 0 or 1
-    if #s.streams - spawned ~= want then
-        s.violate(string.format("%d pipeline restarts for four taps, want %d", #s.streams - spawned, want))
-    end
-    if LIVE and s.engine._speed_ctl.sent ~= 1 then
-        s.violate(string.format("%d live commands for four taps, want one", s.engine._speed_ctl.sent))
+    if #s.streams - spawned ~= 1 then
+        s.violate(string.format("%d pipeline restarts for four taps, want 1", #s.streams - spawned))
     end
     expectAgreed(s, 2.0, "after the delay")
     s:expectView("6 s later")
     s:assertSync("D1. quick taps collapse into one restart")
 end)
 
-case("D2. tap away and back: no restart", function()
+W.case("D2. tap away and back: no restart", function()
     local s = session()
     s:run(4)
     local spawned = #s.streams
@@ -152,29 +126,29 @@ case("D2. tap away and back: no restart", function()
     s:run(0.2)
     s.p:requestSpeed(1.0)
     s:run(2)
-    assert(#s.streams == spawned and s:audibleSpeed() == 1, "back to the speed playing: nothing restarts")
+    check(#s.streams == spawned and s:audibleSpeed() == 1, "back to the speed playing: nothing restarts")
     expectAgreed(s, 1.0, "back to 1×")
     s:assertSync("D2. tap away and back: no restart")
 end)
 
-case("D3. change, then pause on the bar", function()
+W.case("D3. change, then pause on the bar", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
     s:run(0.3)
     s.p:onPlayPause()
-    assert(s.ms.state == s.ms.STATE.PAUSED)
+    check(s.ms.state == s.ms.STATE.PAUSED, "the bar pauses")
     s:run(2)
     expectAgreed(s, 1.5, "paused")
     s:expectView("paused")
     s.p:onPlayPause()
-    s:expectSpeed(1.5, heardWithin(1.5), "after Play")
+    s:expectSpeed(1.5, 1.5, "after Play")
     s:run(5)
     s:expectView("5 s after Play")
     s:assertSync("D3. change, then pause on the bar")
 end)
 
-case("D4. change, then pause from the headphones", function()
+W.case("D4. change, then pause from the headphones", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -184,12 +158,12 @@ case("D4. change, then pause from the headphones", function()
     expectAgreed(s, 1.5, "paused")
     s:expectView("paused")
     s.ms:resume()
-    s:expectSpeed(1.5, heardWithin(1.5), "after Play")
+    s:expectSpeed(1.5, 1.5, "after Play")
     s:run(5)
     s:assertSync("D4. change, then pause from the headphones")
 end)
 
-case("D5. change while paused, then Play on the bar", function()
+W.case("D5. change while paused, then Play on the bar", function()
     local s = session()
     s:run(6.4)
     s.p:onPlayPause()
@@ -216,7 +190,7 @@ local function expectStopped(s, heard, what)
     end
 end
 
-case("D6. change, then ✕", function()
+W.case("D6. change, then ✕", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -228,7 +202,7 @@ case("D6. change, then ✕", function()
     s:assertSync("D6. change, then ✕")
 end)
 
-case("D7. change, then close the book", function()
+W.case("D7. change, then close the book", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -240,7 +214,7 @@ case("D7. change, then close the book", function()
     s:assertSync("D7. change, then close the book")
 end)
 
-case("D8. change, then a book change", function()
+W.case("D8. change, then a book change", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
@@ -249,7 +223,7 @@ case("D8. change, then a book change", function()
     s.ms:stop(nil, {drop_chrome = true})
     local other = s:openBook("/c/other.mp4")
     s.bar_override = newBar(s)
-    assert(s.ms:start(other.path, other.timing, {}, nil, nil, other.path))
+    check(s.ms:start(other.path, other.timing, {}, nil, nil, other.path))
     s.p = s.ms.playback_bar
     local first = #s.streams
     s:run(2)
@@ -264,14 +238,14 @@ case("D8. change, then a book change", function()
     s:assertSync("D8. change, then a book change")
 end)
 
-case("D9. change just before the next audio part", function()
+W.case("D9. change just before the next audio part", function()
     local s = session()
     s.ms.playlist_files = {{path = "/b/one.mp4", name = "1"}, {path = "/b/two.mp4", name = "2"}}
     s.ms.current_playlist_idx = 1
     s:runTo(book.by_path["/b/one.mp4"].duration - 0.3)
     s.p:requestSpeed(1.5)                        -- applies after the part change
     s:run(1.5)
-    assert(s.engine.current_path == "/b/two.mp4", "the next part started")
+    check(s.engine.current_path == "/b/two.mp4", "the next part started")
     s:expectSpeed(1.5, 1, "in the next part")
     s:run(5)
     expectAgreed(s, 1.5, "in the next part")
@@ -279,35 +253,35 @@ case("D9. change just before the next audio part", function()
     s:assertSync("D9. change just before the next audio part")
 end)
 
-case("D11. the delayed apply, then pause on the bar at once", function()
+W.case("D11. the delayed apply, then pause on the bar at once", function()
     local s = session()
     s:run(6.4)
     s.p:requestSpeed(1.5)
     s:run(0.8)                                   -- applied 0.1 s ago: the pipeline is restarting
     s.p:onPlayPause()
-    assert(s.ms.state == s.ms.STATE.PAUSED)
+    check(s.ms.state == s.ms.STATE.PAUSED, "the bar pauses")
     s:run(2)                                     -- the restart was due in this window
     expectAgreed(s, 1.5, "paused")
     s:expectView("paused")
     s.p:onPlayPause()
-    s:expectSpeed(1.5, heardWithin(1.5), "after Play")
+    s:expectSpeed(1.5, 1.5, "after Play")
     s:run(4)
     s:assertSync("D11. the delayed apply, then pause on the bar at once")
 end)
 
-case("D10. change right at a sentence boundary", function()
+W.case("D10. change right at a sentence boundary", function()
     local s = session()
     s:runTo(cue("a4").start_time - 0.7)          -- applies exactly as a4 starts
     s.p:requestSpeed(1.25)
     s:run(0.7)
     s.paint_from = W.now()
-    s:expectSpeed(1.25, heardWithin(1))
+    s:expectSpeed(1.25, 1)
     s:run(5)
     s:expectView("5 s later")
     s:assertSync("D10. change right at a sentence boundary")
 end)
 
-case("D12. stopped: panel taps write the settings once, after they settle", function()
+W.case("D12. stopped: panel taps write the settings once, after they settle", function()
     local s = session()
     s:run(3)
     s.ms:stop()
@@ -324,24 +298,24 @@ case("D12. stopped: panel taps write the settings once, after they settle", func
             s.ms:setSpeed(v, true)               -- the panel's stepper, stopped
             s:run(0.3)
         end
-        assert(flushes == 0, "no settings write per tap")
-        assert(s.settings.playback_speed == 1.2 and s.engine:getSpeed() == 1.2, "the speed is kept at once")
+        check(flushes == 0, "no settings write per tap")
+        check(s.settings.playback_speed == 1.2 and s.engine:getSpeed() == 1.2, "the speed is kept at once")
         s:run(s.ms.SETTINGS_FLUSH_DELAY + 0.1)
-        assert(flushes == 1, "one write once the taps settle, got " .. flushes)
+        check(flushes == 1, "one write once the taps settle, got " .. flushes)
         s.ms:setSpeed(1.25, true)
         s.ms:flushPendingSettings()              -- the book closes right after
-        assert(flushes == 2 and s.settings.playback_speed == 1.25, "closing writes the waiting speed")
+        check(flushes == 2 and s.settings.playback_speed == 1.25, "closing writes the waiting speed")
         s:run(s.ms.SETTINGS_FLUSH_DELAY + 1)
-        assert(flushes == 2, "and leaves no timer behind")
+        check(flushes == 2, "and leaves no timer behind")
         s.ms:flushPendingSettings()
-        assert(flushes == 2, "nothing waits: no write")
-        for _, w in ipairs(writes) do assert(w == "deferred", "every tap saved without a flush") end
+        check(flushes == 2, "nothing waits: no write")
+        for _, w in ipairs(writes) do check(w == "deferred", "every tap saved without a flush") end
     end)
     G_reader_settings = saved_global
-    assert(ok, err)
+    check(ok, err)
 end)
 
-case("D13. the bar's clock says what its time left covers", function()
+W.case("D13. the bar's clock says what its time left covers", function()
     local s = session()
     local seen = {}
     s.p.updateTimeDisplay = function(_, pos, dur, force, scope) seen[#seen + 1] = scope or "none" end
@@ -349,22 +323,15 @@ case("D13. the bar's clock says what its time left covers", function()
     s.ms._refreshPlaybackTimeUi = W.MediaSync._refreshPlaybackTimeUi   -- the world stubs it
     s.ms._overlayChapterProgress = function() return nil end
     s.ms:_refreshPlaybackTimeUi()
-    assert(seen[#seen] == "book", "one audio file, no read-along chapter: the book, got " .. tostring(seen[#seen]))
+    check(seen[#seen] == "book", "one audio file, no read-along chapter: the book, got " .. tostring(seen[#seen]))
     s.ms._overlayChapterProgress = function() return 30, 600 end
     s.ms:_refreshPlaybackTimeUi()
-    assert(seen[#seen] == "chapter", "read-along: the chapter")
+    check(seen[#seen] == "chapter", "read-along: the chapter")
     s.ms._overlayChapterProgress = function() return nil end
     s.ms.playlist_files = {{path = "a"}, {path = "b"}}
     s.ms:_refreshPlaybackTimeUi()
-    assert(seen[#seen] == "none", "one part of several files: no scope")
+    check(seen[#seen] == "none", "one part of several files: no scope")
     s.ms.playlist_files = nil
 end)
 
-end
-
-for _, live in ipairs{false, true} do
-    LIVE = live
-    cases()
-end
-
-R.finish()
+T.finish()

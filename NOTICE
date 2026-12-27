@@ -47,7 +47,8 @@ CREngine (crengine)
   whose parts carry their own licenses.
   renderer/patches holds Fern's three changes: whole narrated
   sentences on one page, an ARM glyph-cache alignment fix, and
-  fixes to the sentence page planning.
+  fixes to the sentence page planning, with faster opening of books
+  and safer saved page layouts.
 
 Storyteller Sync (storytellersync.koplugin)
   https://github.com/Sirozha1337/storytellersync.koplugin
@@ -63,6 +64,15 @@ Storyteller
   Storyteller code is included.
 
 
+Agent skills
+------------
+
+Prototype skill (skills/engineering/prototype)
+  https://github.com/mattpocock/skills  MIT License. Copyright (c) 2026 Matt Pocock.
+  Parts of .claude/skills/show-options are shortened and changed from it. That
+  folder's LICENSE-NOTICE.md names them and has the license text.
+
+
 Icons, fonts and artwork
 ------------------------
 
@@ -72,15 +82,14 @@ Lucide icons, v0.468.0
   of Feather (MIT). All other copyright (c) for Lucide are held by Lucide
   Contributors 2022.
   Used, some redrawn at a finer stroke or recolored, in icons/lucide-fine,
-  patches/kobo-menu-icons, patches/kobo-popup-icons and the audiobook fork's
-  icons/lucide-fine and icons/kobo-menu. Each folder has the license text and a
-  SOURCE.txt.
+  patches/kobo-menu-icons, patches/kobo-popup-icons, patches/fern-shelf-icons
+  and the audiobook fork's icons/lucide-fine and icons/kobo-menu. Each folder has
+  a SOURCE.txt and the license text, which patches/fern-shelf-icons shares with
+  patches/kobo-popup-icons.
 
-Material Icons and Material Symbols
+Material Icons
   https://github.com/google/material-design-icons  Apache License 2.0. Google.
-  icons/material-home (Material Icons Round and the Material Symbols Rounded
-  battery family; changes are listed in its SOURCE.txt and BATTERY-SOURCE.txt)
-  and the audiobook fork's icons/material-round (unchanged).
+  The audiobook fork's icons/material-round (Material Icons Round, unchanged).
 
 Noto fonts
   https://fonts.google.com/noto  SIL Open Font License 1.1.

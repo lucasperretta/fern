@@ -1653,9 +1653,8 @@ end
 Show a PathChooser to select the platform-native helper executable.
 --]]
 function MenuBuilder._showNativeHelperPathChooser(plugin, touchmenu_instance)
-    local PathChooser = require("ui/widget/pathchooser")
     local home_dir = require("datastorage").getDataDir() or "/mnt"
-    UIManager:show(PathChooser:new{
+    plugin:_choosePath{
         title = _("Select native TTS helper"),
         path = home_dir,
         select_file = true,
@@ -1672,7 +1671,7 @@ function MenuBuilder._showNativeHelperPathChooser(plugin, touchmenu_instance)
                 timeout = 2,
             })
         end,
-    })
+    }
 end
 
 --[[--

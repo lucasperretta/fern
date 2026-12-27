@@ -1,5 +1,5 @@
 --[[--
-State machine for the Choose headphones dialog.
+State machine for the Choose a device dialog.
 
 Pure Lua: no KOReader widgets are required here, so host tests drive every
 transition with stubs. The view (headphonedialog.lua) renders `self.state`
@@ -8,7 +8,7 @@ and calls the public actions below; btui.lua supplies the Bluetooth hooks.
 States
   choose     list paired and discovered headphones (empty list = "No headphones found")
   scanning   discovery is running; Back returns to choose
-  pairing    a discovered device is being paired (bt:pair blocks the UI thread)
+  pairing    a discovered device is being paired in the background
   connecting the link and its usable stereo route are being confirmed; only Cancel
   failed     the attempt ended without usable stereo, or pairing was refused
              (failure_kind "pairing"); Retry or Choose another pair
@@ -119,7 +119,7 @@ function Picker:close(reason)
     if self.state == "closed" then return false end
     local was = self.state
     self:_bump()
-    if ATTEMPT[was] then call(self.opts.cancel_connect) end
+    if ATTEMPT[was] then call(self.opts.cancel_connect, reason or "cancel") end
     if was == "scanning" then call(self.opts.cancel_scan) end
     self.state = "closed"
     -- The stored reason is the one reported: no reason means a cancel.
@@ -157,6 +157,10 @@ function Picker:select(dev)
     end
     call(self.opts.connect, dev, function(ok, err, kind)
         if generation ~= self.generation or not ATTEMPT[self.state] then return false end
+        if not self:_queuedValid() then
+            self:close("stale")
+            return false
+        end
         if ok then
             -- Dismiss before the caller starts playback, so no stale frame remains.
             local was = self.state

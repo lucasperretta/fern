@@ -35,20 +35,12 @@ menu_item :main :⊘ Wi-Fi and Bluetooth off :nickel_wifi :disable
   chain_success :nickel_bluetooth :disable
   chain_success :dbg_toast :Wi-Fi and Bluetooth are turning off.
 
-# Restarts the Kobo cleanly. Needs a second tap 1 to 10 seconds after the first, because
-# NickelMenu has no yes/no dialog. The first tap only shows the reminder.
-menu_item :main :↻ Restart Kobo :cmd_output :2000 :quiet :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh confirm restart
-  chain_success :skip :2
-  chain_failure :dbg_toast :Tap Restart Kobo again within 10 seconds to restart.
-  chain_always :skip :-1
-  chain_success :power :reboot
+# Restarts the Kobo cleanly, as soon as the row is tapped. Keep this row and Power off
+# out of the last two rows, next to the finger that opens the list (README.md).
+menu_item :main :↻ Restart Kobo :power :reboot
 
-# Powers the Kobo off cleanly. Same two-tap confirmation as Restart.
-menu_item :main :◯ Power off :cmd_output :2000 :quiet :exec /bin/sh /mnt/onboard/.adds/fern-tools/tools.sh confirm poweroff
-  chain_success :skip :2
-  chain_failure :dbg_toast :Tap Power off again within 10 seconds to power off.
-  chain_always :skip :-1
-  chain_success :power :shutdown
+# Powers the Kobo off cleanly, as soon as the row is tapped.
+menu_item :main :◯ Power off :power :shutdown
 
 # ---------------------------------------------------------------------------
 # Optional. Safe mode, page cache and menu log are switched on. The rest are off

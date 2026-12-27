@@ -25,8 +25,9 @@ Every length uses one scale factor, so the grid keeps Home's aspect ratio.
 Refresh: one regional update opens the panel or turns a page. It takes
 Home's "full" with dithering when the page shows covers and "ui" otherwise.
 A page turn updates the grid and pager together, leaving the header alone.
-A late cover repaints its own tile with "ui". Closing takes Home's own
-close cleanup. The only timer is the
+A late cover repaints its own tile with "ui". A rename, delete or move
+in the open folder takes the panel's one update too (panel:reload). Closing takes
+Home's own close cleanup. The only timer is the
 cover extraction check, which runs while an extraction this panel started is
 going and stops when the panel closes.
 
@@ -240,7 +241,11 @@ function Grid:paintTo(bb, x, y)
         r.x, r.y = r.x + x, r.y + y
         local cached = self.cache[item.path]
         if cached == nil and item.is_file then
-            local image = coverOf(item.path)
+            local image, owned
+            if self.cover_of then image, owned = self.cover_of(item) end
+            if not image and (not item.storyteller_book or item.storyteller_local) then
+                image, owned = coverOf(item.path), nil
+            end
             cached = { none = true }
             if image then
                 local depth, rise = 0, 0
@@ -249,6 +254,7 @@ function Grid:paintTo(bb, x, y)
                 if ok and scaled then
                     cached = { bb = scaled, dx = dx, dy = dy, depth = depth, rise = rise }
                 end
+                if owned and scaled ~= image then image:free() end
             end
             self.cache[item.path] = cached
         end
@@ -262,12 +268,19 @@ function Grid:paintTo(bb, x, y)
             if binding then item._fern_ribbon_rise = rise end
             if binding then binding.back(bb, cx, cy, cw, ch, depth, rise) end
             bb:blitFrom(cached.bb, cx, cy, cached.dx, cached.dy, cw, ch)
+            -- Night mode inverts the whole screen: inverted once more, a cover keeps its
+            -- colors, as on Home (KOReader's image widget does the same).
+            if self.night_covers and Screen.night_mode then bb:invertRect(cx, cy, cw, ch) end
             if binding then binding.front(bb, cx, cy, cw, ch, depth, rise) end
             item._fern_bounds = Geom:new{ x = cx, y = cy, w = cw, h = ch }
             self.has_cover = true
         else
             self:paintPlaceholder(bb, r, item, colors)
             item._fern_bounds = r
+        end
+        if self.badges and item.storyteller_book and self.tile_painter and self.tile_painter.paintBadge then
+            self.tile_painter.paintBadge({ entry = item, _storyteller_frame = { dimen = item._fern_bounds },
+                _fern_ribbon_rise = item._fern_ribbon_rise }, self.badges, bb)
         end
         if item.is_file and self.manager.selected_files and self.manager.selected_files[item.path] then
             local tile = self.tile_painter
@@ -410,9 +423,15 @@ local function listFolder(chooser, path)
     return list
 end
 
--- Books the cover cache has never seen: extract them in the background, as
+-- A book whose extraction is still to come or still running: the worker writes an
+-- unfinished row first (in_progress > 0), and the whole row when it is done.
+local function unfinished(info)
+    return info == nil or (tonumber(info.in_progress) or 0) > 0
+end
+
+-- Books the cover cache does not have yet: extract them in the background, as
 -- Home's grid does for its own page, at Home's tile size so Home reuses them.
--- Returns the extraction list (nil when nothing is missing) and the manager.
+-- Returns the extraction list and the manager (nil without the Cover Browser).
 local function missingCovers(items, grid)
     local ok, manager = pcall(require, "bookinfomanager")
     if not ok or not manager or not manager.extractInBackground then return end
@@ -421,13 +440,12 @@ local function missingCovers(items, grid)
     for __, item in ipairs(items) do
         if item.is_file and DocumentRegistry:hasProvider(item.path) then
             local found, info = pcall(manager.getBookInfo, manager, item.path, false)
-            if found and info == nil then
+            if found and unfinished(info) then
                 missing[#missing + 1] = { filepath = item.path,
                     cover_specs = { max_cover_w = grid.iw, max_cover_h = grid.ih } }
             end
         end
     end
-    if #missing == 0 then return end
     return missing, manager
 end
 
@@ -450,11 +468,93 @@ local function watchCoverSettings()
     end
 end
 
+-- Runs a list refresh of `window` and holds back the screen refreshes it asks
+-- for on that window. Returns the function that asks for them after all.
+local function holdRefreshes(window, fn, ...)
+    local held, setDirty, active = {}, UIManager.setDirty, true
+    local function hold(um, widget, ...)
+        if not (active and widget == window) then return setDirty(um, widget, ...) end
+        held[#held + 1] = { ... }
+    end
+    UIManager.setDirty = hold
+    local ok, result = pcall(fn, ...)
+    -- Another wrapper put on setDirty meanwhile stays; ours only passes through.
+    active = false
+    if UIManager.setDirty == hold then UIManager.setDirty = setDirty end
+    local function release()
+        for __, call in ipairs(held) do UIManager:setDirty(window, unpack(call, 1, 3)) end
+    end
+    if not ok then
+        release()
+        error(result, 0)
+    end
+    return release, result
+end
+
 local function signature(items)
     local names = {}
     for i, item in ipairs(items) do names[i] = item.path end
     return table.concat(names, "\n")
 end
+
+-- Adds Home's grid, scaled down to fit, to the page a sheet is building. The
+-- Home folder view and a book sheet's More in this series page share it.
+-- spec: title, items, page, manager and grid (M.homeGrid), and optionally back
+-- (the header has Back in place of a glyph), cover_of(item) → image, owned (a
+-- cover that is not in the cover cache; owned: free it after use) and badges
+-- (the controller paintBadge asks, for books that are not on the Kobo) and
+-- night_covers (covers keep their colors in Night mode).
+local function addGrid(p, spec)
+    local grid, items = spec.grid, spec.items
+    local tile_loader = loadfile(patch_dir .. "storyteller-home/StorytellerHomeTile.lua")
+    local tile_ok, tile_painter = pcall(function() return tile_loader and tile_loader() end)
+    -- The header as the sheet draws it: one or two title lines.
+    local border = math.max(1, p:u(1.5))
+    local width = math.min(math.floor(p.dimen.w * 0.85 + 0.5), p:u(425), p.dimen.w - 2 * p:u(8)) - 2 * border
+    local lead = spec.back and p:u(2) + p:u(48) or p:u(14) + p:u(31)
+    local title_width = width - lead - p:u(46) - math.floor((p:u(47) - p:u(40)) / 2)
+    local probe = p:box(spec.title, 21, title_width, true, nil, 2, nil, true)
+    local header_h = math.max(p:u(52), probe:getSize().h + p:u(20))
+    probe:free()
+    local per = grid.cols * grid.rows
+    local pages = math.max(1, math.ceil(#items / per))
+    -- The pager row is a 9 mm target (a tap on either half turns the page).
+    local pager_h = pages > 1 and p:u(42) or 0
+    local room = p.band.h - p:u(8) - header_h - p:hairline() - 2 * border - pager_h - 2
+    local scale = math.min(p.body_width / grid.w, room / grid.h)
+    local gw, gh = math.floor(grid.w * scale), math.floor(grid.h * scale)
+    local view = Grid:new{
+        width = p.body_width, height = gh + pager_h, pager_h = pager_h,
+        grid = grid, s = scale, ox = math.floor((p.body_width - gw) / 2), oy = 0,
+        tw = math.max(1, math.floor(grid.iw * scale)), th = math.max(1, math.floor(grid.ih * scale)),
+        radius = math.floor(Screen:scaleBySize(4) * scale + 0.5), unit = p:u(1),
+        -- `p`, not the caller's panel: a sheet builds its first page inside new.
+        items = items, page = math.min(spec.page or 1, pages), pages = pages, panel = p, manager = spec.manager,
+        colors = p.colors, tile_painter = tile_ok and tile_painter or nil,
+        cover_of = spec.cover_of, badges = spec.badges, night_covers = spec.night_covers,
+    }
+    p:add(view, nil, 0)
+    return view
+end
+M.addGrid = addGrid
+
+-- A screen update has one waveform and dither flag for the whole rectangle.
+-- Keep the covers' waveform and update the adjoining pager in the same call.
+-- grid_only: a page turn, the grid and the pager. `old`: the sheet's bounds
+-- before a rebuild, refreshed with the new ones.
+local function refreshGrid(panel, view, grid_only, old)
+    UIManager:setDirty(panel, function()
+        local bounds = panel:bounds()
+        if grid_only and view and view.dimen and view.dimen.x then
+            local top = math.max(bounds.y, view:gridRect().y)
+            bounds = Geom:new{ x = bounds.x, y = top, w = bounds.w, h = bounds.y + bounds.h - top }
+        end
+        if old then bounds = bounds:combine(old) end
+        if view and view.has_cover then return "full", bounds, true end
+        return "ui", bounds
+    end)
+end
+M.refreshGrid = refreshGrid
 
 function M.open(chooser, entry)
     local s = sheets()
@@ -464,10 +564,9 @@ function M.open(chooser, entry)
     local manager = chooser.ui
     local items = listFolder(chooser, path)
     local grid = M.homeGrid(chooser)
-    local tile_loader = loadfile(patch_dir .. "storyteller-home/StorytellerHomeTile.lua")
-    local tile_ok, tile_painter = pcall(function() return tile_loader and tile_loader() end)
     local name = path:match("([^/]+)$") or path
     local panel
+    local window = chooser.show_parent or manager -- Home's, under the panel
     local state = { page = 1 }
     panel = s.Sheet:new{
         title = name,
@@ -477,55 +576,22 @@ function M.open(chooser, entry)
         modal = false,
         context = { ui = manager },
         build = function(p)
-            -- The header as the sheet draws it: one or two title lines.
-            local border = math.max(1, p:u(1.5))
-            local width = math.min(math.floor(p.dimen.w * 0.85 + 0.5), p:u(425), p.dimen.w - 2 * p:u(8)) - 2 * border
-            local title_width = width - p:u(14) - p:u(46) - math.floor((p:u(47) - p:u(40)) / 2) - p:u(31)
-            local probe = p:box(name, 21, title_width, true, nil, 2, nil, true)
-            local header_h = math.max(p:u(52), probe:getSize().h + p:u(20))
-            probe:free()
-            local per = grid.cols * grid.rows
-            local pages = math.max(1, math.ceil(#items / per))
-            state.page = math.min(state.page, pages)
-            -- The pager row is a 9 mm target (a tap on either half turns the page).
-            local pager_h = pages > 1 and p:u(42) or 0
-            local room = p.band.h - p:u(8) - header_h - p:hairline() - 2 * border - pager_h - 2
-            local scale = math.min(p.body_width / grid.w, room / grid.h)
-            local gw, gh = math.floor(grid.w * scale), math.floor(grid.h * scale)
-            local view = Grid:new{
-                width = p.body_width, height = gh + pager_h, pager_h = pager_h,
-                grid = grid, s = scale, ox = math.floor((p.body_width - gw) / 2), oy = 0,
-                tw = math.max(1, math.floor(grid.iw * scale)), th = math.max(1, math.floor(grid.ih * scale)),
-                radius = math.floor(Screen:scaleBySize(4) * scale + 0.5), unit = p:u(1),
-                items = items, page = state.page, pages = pages, panel = panel, manager = manager,
-                colors = p.colors, tile_painter = tile_ok and tile_painter or nil,
-            }
             if state.view then state.view:free() end
-            state.view = view
-            p:add(view, nil, 0)
+            state.view = addGrid(p, { title = name, items = items, page = state.page, manager = manager, grid = grid,
+                night_covers = true })
+            state.page = state.view.page
         end,
         closed = function()
             if open_folder == state.forget then open_folder = nil end
             if state.view then state.view:free() end
             if state.extracting then UIManager:unschedule(state.extracting); state.extracting = nil end
             if manager._fern_folder == panel then manager._fern_folder = nil end
+            state.releaseHome()
             -- Take back the refresh hook if nothing wrapped it since.
             if rawget(chooser, "refreshPath") == state.refresh_hook then chooser.refreshPath = state.own_refresh end
         end,
     }
-    -- A screen update has one waveform and dither flag for the whole rectangle.
-    -- Keep the covers' waveform and update the adjoining pager in the same call.
-    local function refreshPanel(grid_only)
-        UIManager:setDirty(panel, function()
-            local view, bounds = state.view, panel:bounds()
-            if grid_only and view and view.dimen and view.dimen.x then
-                local top = math.max(bounds.y, view:gridRect().y)
-                bounds = Geom:new{ x = bounds.x, y = top, w = bounds.w, h = bounds.y + bounds.h - top }
-            end
-            if view and view.has_cover then return "full", bounds, true end
-            return "ui", bounds
-        end)
-    end
+    local function refreshPanel(grid_only, old) refreshGrid(panel, state.view, grid_only, old) end
     function panel:onShow()
         self.visible = true
         refreshPanel(false)
@@ -574,6 +640,8 @@ function M.open(chooser, entry)
         -- Home's own hold: the book sheet for a book, the folder sheet for a folder.
         chooser:onMenuHold(item)
     end
+    -- The books in the folder, for a book sheet's More in this series.
+    function panel:books() return items end
     function panel:selectAllFiles()
         local selected = manager.selected_files
         for _, item in ipairs(items) do
@@ -582,37 +650,34 @@ function M.open(chooser, entry)
         if chooser.updatePageInfo then chooser:updatePageInfo() end
         self:repaintGrid()
     end
-    -- A book sheet that changed the folder (rename, delete, move) leaves fresh tiles.
+    -- A book sheet that changed the folder (rename, delete, move) leaves fresh
+    -- tiles. Returns whether it did.
+    --
+    -- One update, the panel's own. UIManager merges every refresh of a frame that
+    -- touches another one into one rectangle with the strongest waveform:
+    -- - Home's list refresh asks for "full" on the whole screen (the cover grid)
+    --   and "ui" on the list (Cover Browser). Either would stretch the panel's
+    --   "full" over the screen, so the hook below leaves both out. Home is only
+    --   painted, under the panel; the cover grid refreshes it when the panel closes.
+    -- - The dialog, keyboard and sheet that led here close in the same frame.
+    --   Their areas join the panel's update, so nothing here may drain the queue
+    --   early (forceRePaint): the panel would refresh over them a second time.
+    -- - A smaller panel uncovers strips of Home that touch it. They would merge
+    --   with it as well, so its update covers the old bounds from the start.
     function panel:reload()
         local fresh = listFolder(chooser, path)
-        if signature(fresh) == signature(items) then return end
+        if signature(fresh) == signature(items) then return false end
         items = fresh
-        -- Rebuild without committing a separate refresh for the panel.
+        -- A rebuild queues a refresh of its own only while the panel is visible.
         local old = self:bounds()
         self.visible = false
-        self:refresh()
+        self:rebuild()
         self.visible = true
-        local new = self:bounds()
-        if not new:contains(old) then
-            -- Home shows again where the smaller panel no longer is: those
-            -- strips first, in their own pass, dithered as Home is. Above and
-            -- below the panel they never touch each other.
-            local strips = {}
-            if new.x <= old.x and new.x + new.w >= old.x + old.w then
-                if new.y > old.y then
-                    strips[#strips + 1] = Geom:new{ x = old.x, y = old.y, w = old.w, h = new.y - old.y }
-                end
-                local old_bottom, new_bottom = old.y + old.h, new.y + new.h
-                if old_bottom > new_bottom then
-                    strips[#strips + 1] = Geom:new{ x = old.x, y = new_bottom, w = old.w, h = old_bottom - new_bottom }
-                end
-            else
-                strips[1] = old
-            end
-            for __, strip in ipairs(strips) do UIManager:setDirty("all", "ui", strip) end
-            UIManager:forceRePaint()
-        end
-        refreshPanel(false)
+        UIManager:setDirty(window)
+        refreshPanel(false, old)
+        -- On the next tick, after the extraction Home's list refresh may start then.
+        state.queueCovers(true)
+        return true
     end
     -- Page buttons turn the folder's pages; Back still closes.
     if Device:hasKeys() then
@@ -626,64 +691,118 @@ function M.open(chooser, entry)
     state.own_refresh = rawget(chooser, "refreshPath")
     state.refresh_hook = function(c, ...)
         local fn = state.own_refresh or FileChooser.refreshPath
-        local result = fn(c, ...)
-        if manager._fern_folder == panel and panel.visible then panel:reload() end
+        if manager._fern_folder ~= panel or not panel.visible then return fn(c, ...) end
+        local release, result = holdRefreshes(window, fn, c, ...)
+        -- The folder did not change: Home takes the refreshes it asked for.
+        if not (manager._fern_folder == panel and panel.visible and panel:reload()) then release() end
         return result
     end
     chooser.refreshPath = state.refresh_hook
     -- Covers Home has not extracted yet: each tile repaints alone, with "ui"
     -- (dithered, as Home's late covers), when its cover is in. A cover for
     -- another page shows when that page is turned to.
-    -- An extraction already running (Home's own page) is left to finish
-    -- first: starting another would stop it.
-    local missing, bim = missingCovers(items, grid)
-    if missing then
+    -- One extraction at a time, since starting another stops the one that runs:
+    -- the folder waits for a running one, and Home's request waits as well.
+    -- Runs when the folder opens and again after a reload: covers are known by
+    -- path, so a renamed book needs its cover extracted again.
+    function state.queueCovers(next_tick)
+        if state.extracting then UIManager:unschedule(state.extracting); state.extracting = nil end
+        local missing, bim = missingCovers(items, grid)
+        if not missing then return end
         local waiting = {}
         for __, entry in ipairs(missing) do waiting[entry.filepath] = true end
-        local check
-        local function launch()
-            state.extracting = nil
-            if manager._fern_folder ~= panel then return end
-            if bim:isExtractingInBackground() then
-                state.extracting = launch
-                UIManager:scheduleIn(1, launch)
-                return
+        -- Repaints the tiles whose covers are in.
+        -- Save battery while the worker runs. An unseen tile reads its
+        -- cover on first paint. A cached placeholder needs invalidating
+        -- even off the page. Check everything before either job starts.
+        local function settle(all)
+            local view, visible = state.view, {}
+            if view then
+                local first, last = view:pageItems()
+                for index = first, last do visible[view.items[index].path] = index end
             end
-            local ok_launch, launched = pcall(bim.extractInBackground, bim, missing)
-            if not ok_launch or launched == false then return end
-            state.extracting = check
-            UIManager:scheduleIn(1, check)
-        end
-        check = function()
-            state.extracting = nil
-            if manager._fern_folder ~= panel then return end
-            local still = bim:isExtractingInBackground()
-            local view = state.view
             for file in pairs(waiting) do
+                local index = visible[file]
+                if not all and not index and not (view and view.cache[file]) then goto continue end
                 local found, info = pcall(bim.getBookInfo, bim, file, false)
-                if found and info then
+                if found and not unfinished(info) then
                     waiting[file] = nil
-                    if info.has_cover and not info.ignore_cover and view then
-                        local cached = view.cache[file]
-                        if cached and cached.bb then cached.bb:free() end
+                    -- A page turn may already have painted the finished cover.
+                    local cached = view and view.cache[file]
+                    if cached and cached.none and info.has_cover and not info.ignore_cover then
                         view.cache[file] = nil
-                        local first, last = view:pageItems()
-                        for index = first, last do
-                            if view.items[index] and view.items[index].path == file and panel.visible then
-                                UIManager:setDirty(panel, function()
-                                    return "ui", view:screenTile(index), true
-                                end)
-                            end
+                        if index and panel.visible then
+                            UIManager:setDirty(panel, function()
+                                return "ui", view:screenTile(index), true
+                            end)
                         end
                     end
                 end
-            end
-            if still and next(waiting) then
-                state.extracting = check
-                UIManager:scheduleIn(1, check)
+                ::continue::
             end
         end
-        state.launch = launch
+        local asked
+        local function step(opening)
+            state.extracting = nil
+            if manager._fern_folder ~= panel then return end
+            local running = bim:isExtractingInBackground()
+            -- The synchronous opening scan just found every missing cover.
+            if not opening or running then settle(not running) end
+            if not running then
+                if asked or not next(waiting) then return state.askForHome() end
+                asked = true
+                local list = {}
+                for __, entry in ipairs(missing) do
+                    if waiting[entry.filepath] then list[#list + 1] = entry end
+                end
+                local ok_launch, launched = pcall(bim.extractInBackground, bim, list)
+                if not ok_launch or launched == false then return state.askForHome() end
+            elseif not next(waiting) and not state.home_files then
+                return
+            end
+            state.extracting = step
+            UIManager:scheduleIn(1, step)
+        end
+        state.step = step
+        if next_tick then
+            state.extracting = step
+            UIManager:nextTick(step)
+        else
+            step(true)
+        end
+    end
+    -- Home asks on the tick after its list refresh. While an extraction runs, keep
+    -- its request for later; `askForHome` sends it and has Home look for the covers.
+    local bim_ok, bim = pcall(require, "bookinfomanager")
+    local extract = bim_ok and type(bim) == "table" and bim.extractInBackground
+    -- Any other list's request (an image picker's) goes straight through.
+    local function hold(self, files)
+        local first, own = files[1], chooser.items_to_update and chooser.items_to_update[1]
+        -- Home's request carries the cover_specs tables of its own waiting tiles.
+        if not (first and own and first.filepath == own.filepath and first.cover_specs == own.cover_specs)
+                or not self:isExtractingInBackground() then
+            return extract(self, files)
+        end
+        state.home_files = files
+        if state.step and not state.extracting then
+            state.extracting = state.step
+            UIManager:scheduleIn(1, state.step)
+        end
+        return true
+    end
+    if extract then bim.extractInBackground = hold end
+    function state.askForHome()
+        local files, poll = state.home_files, chooser.items_update_action
+        state.home_files = nil
+        -- Home drops `poll` when it needs nothing more or closes for a book.
+        if not (files and poll) then return end
+        extract(bim, files)
+        UIManager:unschedule(poll)
+        UIManager:scheduleIn(1, poll)
+    end
+    function state.releaseHome()
+        if extract and bim.extractInBackground == hold then bim.extractInBackground = extract end
+        if state.home_files then UIManager:nextTick(state.askForHome) end
     end
     -- A cover setting changed for a book on the folder's page: its tile alone, as a late cover.
     state.forget = function(file)
@@ -705,7 +824,7 @@ function M.open(chooser, entry)
     watchCoverSettings()
     open_folder = state.forget
     manager._fern_folder = panel
-    if state.launch then state.launch() end
+    state.queueCovers()
     UIManager:show(panel)
     return true
 end

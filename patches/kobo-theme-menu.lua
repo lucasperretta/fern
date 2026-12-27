@@ -1,18 +1,4 @@
---[[
-Theme & colors: the panel page that picks the palette, how strong the color is
-and where it appears (approved preview: docs/menu-redesign/theme.html; notes:
-docs/menu-redesign/theme-notes.md).
-
-The page lives in the attached panel, in the Settings tab at Home and in
-a book. Every control stores a setting through KoboTheme.lua
-and the panel repaints with the new tokens at once. Rows that the stock panel
-cannot draw (the palette card, the quick chips, the live preview, the palette
-tiles and the intensity levels) are widgets the panel pages like its own rows
-(item.kobo_widget).
-
-Shared by kobo-menu-screens.lua: `dofile(...)(Kobo).row(native)` is the
-Theme & colors row.
-]]
+-- Theme & colors in Settings on Home and in a book. See docs/menu-redesign/theme-notes.md.
 local Device = require("device")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local TextBoxWidget = require("ui/widget/textboxwidget")
@@ -26,9 +12,9 @@ local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 return function(Kobo)
 local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboTheme.lua")
 local kit = Kobo.kit
-local u, ut, rect, face, icon = kit.u, kit.ut, kit.rect, kit.face, kit.icon
+local u, ut, face, icon = kit.u, kit.ut, kit.face, kit.icon
 local fill, fillRound, outline, token = kit.fill, kit.fillRound, kit.outline, kit.token
-local TextWidget, MEDIUM, Press, insetTint = kit.TextWidget, kit.MEDIUM, kit.Press, kit.insetTint
+local TextWidget, MEDIUM = kit.TextWidget, kit.MEDIUM
 local Row = Kobo.Row
 local icon_dir = directory .. "kobo-menu-icons/"
 local floor, max, min = math.floor, math.max, math.min
@@ -52,23 +38,30 @@ local function page(title, build)
     return list
 end
 
--- Whether anything outside the panel shows the theme right now: colored bars,
--- toned shelves, or the battery's Soft fill in the Status Bar.
-local function showsOutside()
-    return Theme.get("bars") or Theme.get("shelves")
+-- In a book the panel paints its own status bar. Only the visible reading
+-- footer uses the bar tint below it, and shelves belong to Home.
+local function barsVisible(panel)
+    if panel.host ~= "reader" then return true end
+    local view = panel.ui and panel.ui.view
+    return view and view.footer_visible or false
+end
+
+local function showsOutside(panel)
+    return (barsVisible(panel) and Theme.get("bars")) or (panel.host ~= "reader" and Theme.get("shelves"))
         or (Theme.batteryGet("style") == "inside" and Theme.batteryGet("contrast") == "soft")
 end
 
 -- Whether a change of setting `name` (nil: Restore the default look) alters
--- something outside the panel. `before` is showsOutside() before the change.
+-- something outside the panel. `before` is showsOutside(panel) before the change.
 -- The bars, shelves and Soft fill paint with the palette and intensity (the
--- night palette and night hues only in night mode); the other settings show
--- only in the panel, or in sheets and presses that are not on screen now.
-local function altersOutside(name, before)
-    if name == "bars" or name == "shelves" then return true end
-    if name == nil or name == "palette" or name == "intensity" then return before or showsOutside() end
-    if name == "night_palette" or name == "night_hues" then
-        return Theme.night() and (before or showsOutside())
+-- Night palette and its intensity only in Night mode); the other settings show
+-- only in the panel, or in sheets that are not on screen now.
+local function altersOutside(panel, name, before)
+    if name == "bars" then return barsVisible(panel) end
+    if name == "shelves" then return panel.host ~= "reader" end
+    if name == nil or name == "palette" or name == "intensity" then return before or showsOutside(panel) end
+    if name == "night_palette" or name == "night_intensity" then
+        return Theme.night() and (before or showsOutside(panel))
     end
     return false
 end
@@ -107,8 +100,8 @@ local function sync(panel, outside, updating)
 end
 
 local function set(panel, name, value, updating)
-    local before = showsOutside()
-    if Theme.set(name, value) then sync(panel, altersOutside(name, before), updating) end
+    local before = showsOutside(panel)
+    if Theme.set(name, value) then sync(panel, altersOutside(panel, name, before), updating) end
 end
 
 -- ── Drawing ─────────────────────────────────────────────────────────────
@@ -117,23 +110,13 @@ local function disc(bb, x, y, d, c)
 end
 
 -- A palette chip: the tint with the accent at its center.
-local function chip(bb, x, y, size, tint, accent, selected)
-    if selected then
-        -- A paper gap and an accent ring, as in the preview.
-        local ring, gap = max(2, u(3.5)), max(1, u(2))
-        disc(bb, x - ring, y - ring, size + 2 * ring, token(accent))
-        disc(bb, x - gap, y - gap, size + 2 * gap, colors().paper)
-    end
+local function chip(bb, x, y, size, tint, accent)
     disc(bb, x, y, size, token(Theme.rounded(Theme.mix(tint, { 0, 0, 0 }, 0.13))))
     local rim = max(1, u(0.5))
     disc(bb, x + rim, y + rim, size - 2 * rim, token(tint))
     local dot = floor(size * 0.46)
     local inset = floor((size - dot) / 2)
     disc(bb, x + inset, y + inset, dot, token(accent))
-end
-
-local function currentTokens()
-    return Theme.tokens(Theme.get("palette"), Theme.get("intensity"))
 end
 
 -- Base of the self-drawn rows: parts are placed widgets, as in the panel's Row.
@@ -161,6 +144,7 @@ function Block:paintTo(bb, x, y)
 end
 
 function Block:free()
+    self._painted = false
     for _, part in ipairs(self.parts or {}) do part.widget:free() end
 end
 
@@ -176,19 +160,6 @@ function Block:zoneAt(pos, zones)
     end
 end
 
-function Block:zoneRegion(zone)
-    return rect(self.dimen.x + zone.x, self.dimen.y + zone.y, zone.w, zone.h)
-end
-
--- A small accent caption above a group (the preview's .label).
-local Label = Block:extend{}
-
-function Label:init()
-    self:setup(u(32))
-    self:add(TextWidget:new{ text = self.text, face = face(u(12)), bold = true, fgcolor = colors().green,
-        max_width = self.width }, 0, u(13))
-end
-
 -- A muted paragraph (the preview's .note).
 local Note = Block:extend{}
 
@@ -200,283 +171,299 @@ function Note:init()
     self:add(text, 0, u(9))
 end
 
--- The palette card: three swatches, the palette's name, its family and level.
-local PaletteCard = Block:extend{ enabled = true }
+-- One widget per grid row lets the panel page long names and extra colors.
+local Strip = Block:extend{ enabled = true }
 
-function PaletteCard:init()
+function Strip:init()
     local p = colors()
-    self.top, self.box_h = u(10), ut(82)
-    self:setup(self.top + self.box_h + u(4))
-    local palette = Theme.palettes[Theme.get("palette")]
-    local level = Theme.level[Theme.get("intensity")]
-    local pad, fan = u(11), u(56)
-    self.fan = { x = pad, y = self.top + floor((self.box_h - fan) / 2), size = fan }
-    local x = pad + fan + u(12)
-    local glyph = u(20)
-    local text_w = self.width - x - pad - glyph - u(8)
-    local lines = {
-        TextWidget:new{ text = _("Palette"), face = face(u(12)), bold = true, fgcolor = p.green, max_width = text_w },
-        TextWidget:new{ text = palette.name, face = face(u(23), true), fgcolor = p.ink, max_width = text_w },
-        TextWidget:new{ text = T(_("%1 · %2 intensity"), palette.family, level.name), face = face(u(13)),
-            fgcolor = p.muted, max_width = text_w },
-    }
-    local middle = self.top + self.box_h / 2
-    for i, offset in ipairs{ -24, 0, 24 } do
-        local line = lines[i]
-        local center = middle + (offset < 0 and -ut(-offset) or ut(offset))
-        self:add(line, x, floor(center - line:getSize().h / 2 + 0.5))
-    end
-    self:add(icon("arrow", glyph, "green"), self.width - pad - glyph, self.top + floor((self.box_h - glyph) / 2))
-end
-
-function PaletteCard:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    local p = colors()
-    local top = y + self.top
-    fillRound(bb, x, top, self.width, self.box_h, p.card, u(6))
-    outline(bb, x, top, self.width, self.box_h, max(1, u(1)), p.card_line, u(6))
-    -- The fan: tint, card and accent circles with a white edge.
-    local t = currentTokens()
-    local f = self.fan
-    local white, edge = token(Theme.WHITE), max(1, u(1.5))
-    local function swatch(dx, dy, d, c)
-        disc(bb, x + f.x + dx, y + f.y + dy, d, token(Theme.rounded(Theme.mix(c, { 0, 0, 0 }, 0.2))))
-        disc(bb, x + f.x + dx + 1, y + f.y + dy + 1, d - 2, white)
-        disc(bb, x + f.x + dx + 1 + edge, y + f.y + dy + 1 + edge, d - 2 - 2 * edge, token(c))
-    end
-    local big, small = floor(f.size * 0.62), floor(f.size * 0.58)
-    swatch(0, 0, big, t.tint)
-    swatch(f.size - big, floor(f.size * 0.12), big, t.card)
-    swatch(floor(f.size * 0.21), f.size - small, small, t.accent)
-    self:paintParts(bb, x, y)
-    self._painted = true
-    if Press.isDown(self.panel, self) then insetTint(bb, x, top, self.width, self.box_h, u(6)) end
-end
-
-function PaletteCard:pressTarget()
-    return self, rect(self.dimen.x, self.dimen.y + self.top, self.width, self.box_h)
-end
-
-function PaletteCard:onTapSelect()
-    if self._painted then self.open() end
-    return true
-end
-
--- Eight quick-pick chips and "All 28".
-local Chips = Block:extend{ enabled = true }
-
-function Chips:init()
-    local p = colors()
-    self:setup(u(4) + u(35) + u(10))
-    local size, gap = u(35), u(7)
+    local height = u(self.columns == 6 and 80 or 84)
     self.zones = {}
-    for i, id in ipairs(Theme.quick) do
-        local x = (i - 1) * (size + gap)
-        self.zones[i] = { id = id, x = x, y = u(4), w = size, h = size,
-            hit = { x = x - floor(gap / 2), y = 0, w = size + gap, h = self.height } }
-    end
-    local arrow = u(14)
-    local label = TextWidget:new{ text = T(_("All %1"), #Theme.order), face = face(u(14)), fgcolor = p.muted }
-    local label_w = label:getSize().w
-    local left = self.width - arrow - u(2) - label_w
-    self:add(label, left, u(4) + floor((size - label:getSize().h) / 2))
-    self:add(icon("arrow", arrow, "soft"), self.width - arrow, u(4) + floor((size - arrow) / 2))
-    local chips_end = #Theme.quick * (size + gap)
-    local all_x = max(chips_end, left - u(10))
-    self.all = { all = true, x = left - u(6), y = u(4), w = self.width - left + u(6), h = size,
-        hit = { x = all_x, y = 0, w = self.width - all_x, h = self.height } }
-    self.zones[#self.zones + 1] = self.all
-end
-
-function Chips:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    local selected, level = Theme.get("palette"), Theme.get("intensity")
-    for _, zone in ipairs(self.zones) do
-        if zone.id then
-            local t = Theme.tokens(zone.id, level)
-            chip(bb, x + zone.x, y + zone.y, zone.w, t.tint, t.accent, zone.id == selected)
-        end
-    end
-    self:paintParts(bb, x, y)
-    fill(bb, x, y + self.height - max(1, u(1)), self.width, max(1, u(1)), colors().row_line)
-    self._painted = true
-    for _, zone in ipairs(self.zones) do
-        if Press.isDown(self.panel, zone) then
-            insetTint(bb, x + zone.x, y + zone.y, zone.w, zone.h, zone.all and u(4) or floor(zone.w / 2), 0)
-        end
-    end
-end
-
-function Chips:pressTarget(pos)
-    local zone = self:zoneAt(pos, self.zones)
-    if zone then return zone, self:zoneRegion(zone) end
-end
-
-function Chips:onTapSelect(_, ges)
-    if not self._painted then return true end
-    local zone = ges and ges.pos and self:zoneAt(ges.pos, self.zones)
-    if not zone then return true end
-    if zone.all then self.open() else self.pick(zone.id) end
-    return true
-end
-
--- The live preview: a mini rail, a normal row, a pressed row and a ✓ row.
-local Specimen = Block:extend{ enabled = true }
-
-function Specimen:init()
-    local p = colors()
-    local row_h, border = ut(41), max(1, u(1))
-    self.top, self.box_h = u(2), 3 * row_h + 2 * border
-    self:setup(self.top + self.box_h + u(6))
-    self.rail_w = u(48)
-    local glyph = u(17)
-    local cell = floor((self.box_h - 2 * border - 2 * u(5)) / 3)
-    self.cells = {}
-    for i, entry in ipairs{ { "library", "rail" }, { "gear", "rail-active" }, { "ellipsis", "rail" } } do
-        local cy = self.top + border + u(5) + (i - 1) * cell
-        self.cells[i] = { y = cy, h = cell - u(2), active = i == 2 }
-        self:add(icon(entry[1], glyph, entry[2]), floor((self.rail_w - glyph) / 2), cy + floor((cell - u(2) - glyph) / 2))
-    end
-    local left, pad = self.rail_w + u(10), u(10)
-    local right = self.width - pad
-    self.rows = {}
-    local specs = {
-        { glyph = "clock", text = _("Recently opened"), trailing = "arrow" },
-        { glyph = "layers", text = _("Collections"), tag = _("· pressed"), trailing = "arrow", pressed = true },
-        { text = "Bookerly", trailing = "check" },
-    }
-    for i, spec in ipairs(specs) do
-        local ry = self.top + border + (i - 1) * row_h
-        local zone = { x = self.rail_w, y = ry, w = self.width - self.rail_w - border, h = row_h, pressed = spec.pressed }
-        self.rows[i] = zone
-        local text_x = left
-        if spec.glyph then
-            self:add(icon(spec.glyph, glyph, "green"), left, ry + floor((row_h - glyph) / 2))
-            text_x = left + glyph + u(10)
-        end
-        local name = TextWidget:new{ text = spec.text, face = face(u(14.5)), bold = MEDIUM, fgcolor = p.ink }
-        local name_w = self:add(name, text_x, ry + floor((row_h - name:getSize().h) / 2)).w
-        if spec.tag then
-            local tag = TextWidget:new{ text = spec.tag, face = face(u(10.5)), fgcolor = p.muted }
-            self:add(tag, text_x + name_w + u(5), ry + floor((row_h - tag:getSize().h) / 2))
-        end
-        if spec.trailing == "check" then
-            self:add(icon("check", u(20), "check"), right - u(20), ry + floor((row_h - u(20)) / 2))
-        else
-            self:add(icon("arrow", u(14), "soft"), right - u(14), ry + floor((row_h - u(14)) / 2))
-        end
-    end
-end
-
-function Specimen:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    local p = colors()
-    local top, h, r, border = y + self.top, self.box_h, u(6), max(1, u(1))
-    fillRound(bb, x, top, self.width, h, p.paper, r)
-    -- The rail keeps the frame's rounded left corners.
-    fillRound(bb, x, top, self.rail_w + r, h, p.rail, r)
-    fill(bb, x + self.rail_w, top, r, h, p.paper)
-    for _, cell in ipairs(self.cells) do
-        if cell.active then
-            fill(bb, x + border, y + cell.y, self.rail_w - border, cell.h, p.rail_active)
-            fill(bb, x + border, y + cell.y, u(3), cell.h, p.mark)
-        end
-    end
-    fill(bb, x + self.rail_w - border, top, border, h, p.rail_line)
-    for i = 1, #self.rows - 1 do
-        local row = self.rows[i]
-        fill(bb, x + self.rail_w + u(10), y + row.y + row.h - border, self.width - self.rail_w - 2 * u(10), border,
-            p.row_line)
-    end
-    self:paintParts(bb, x, y)
-    for _, row in ipairs(self.rows) do
-        if row.pressed or Press.isDown(self.panel, row) then
-            Press.paint(bb, x + row.x, y + row.y, row.w, row.h)
-        end
-    end
-    outline(bb, x, top, self.width, h, border, p.card_line, r)
-    self._painted = true
-end
-
-function Specimen:pressTarget(pos)
-    local zone = self:zoneAt(pos, self.rows)
-    if zone and not zone.pressed then return zone, self:zoneRegion(zone) end
-end
-
--- One palette family: its name and a grid of tiles, each painted with its own
--- tint, line and accent. The chosen tile has an accent border and a ✓ badge.
-local Family = Block:extend{ enabled = true, columns = 4 }
-
-function Family:init()
-    local p = colors()
-    local list = self.family.palettes
-    local gap, tile_h = u(7), u(66)
-    local rows = math.ceil(#list / self.columns)
-    local label_h = u(32)
-    self:setup(label_h + u(4) + rows * tile_h + (rows - 1) * gap + u(6))
-    self:add(TextWidget:new{ text = self.family.name, face = face(u(12)), bold = true, fgcolor = p.green,
-        max_width = self.width }, 0, u(13))
-    local tile_w = floor((self.width - (self.columns - 1) * gap) / self.columns)
-    self.zones = {}
-    local level = Theme.get("intensity")
-    for i, palette in ipairs(list) do
-        local column, line = (i - 1) % self.columns, floor((i - 1) / self.columns)
-        local zone = { id = palette.id, x = column * (tile_w + gap), y = label_h + u(4) + line * (tile_h + gap),
-            w = tile_w, h = tile_h, tokens = Theme.tokens(palette.id, level) }
+    local size = u(56)
+    for i, id in ipairs(self.ids) do
+        local left = floor((i - 1) * self.width / self.columns)
+        local width = floor(i * self.width / self.columns) - left
+        local selected = id == Theme.activePalette()
+        local palette = Theme.palettes[id]
+        local wide = self.columns == 6
+        local font = face(u(wide and #palette.name > 11 and 12.5 or 16))
+        local label = TextBoxWidget:new{ text = palette.name, face = font, bold = selected,
+            height = wide and 2 * floor(font.size * 1.1 + 0.5) or nil,
+            height_adjust = true, height_overflow_show_ellipsis = true,
+            width = width - u(4), alignment = "center", fgcolor = p.ink, bgcolor = p.paper, line_height = 0.1 }
+        local zone = { x = left, y = 0, w = width, id = id, label = label, selected = selected,
+            color = palette.square or Theme.tokens(id, Theme.activeLevel()).accent }
         self.zones[i] = zone
-        local name = TextWidget:new{ text = palette.name, face = face(u(13)), bold = true, fgcolor = p.ink,
-            max_width = tile_w - 2 * u(6) }
-        self:add(name, zone.x + u(6), zone.y + tile_h - u(6) - name:getSize().h)
+        height = max(height, u(12) + size + label:getSize().h)
+    end
+    self:setup(height)
+    for _, z in ipairs(self.zones) do
+        z.h = height
+        z.left = z.x + floor((z.w - size) / 2)
+        self:add(z.label, z.x + u(2), u(10) + size)
+        if z.selected then
+            self:add(Theme.tintedIcon(icon_dir .. "ink/check.svg", u(16), Theme.INK), z.left + size - u(10), u(2))
+        end
     end
 end
 
-function Family:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    local selected = self.selected()
-    local r = u(7)
-    for _, zone in ipairs(self.zones) do
-        local t = zone.tokens
-        local zx, zy = x + zone.x, y + zone.y
-        local accent = token(t.accent)
-        fillRound(bb, zx, zy, zone.w, zone.h, token(t.tint), r)
-        if zone.id == selected then
-            outline(bb, zx, zy, zone.w, zone.h, max(2, u(2)), accent, r)
-        else
-            outline(bb, zx, zy, zone.w, zone.h, max(1, u(1)), token(t.card_line), r)
-        end
-        local dot = u(15)
-        disc(bb, zx + u(6), zy + u(7), dot, accent)
-        local bar_x = zx + u(6) + dot + u(3)
-        local bar_end = zx + zone.w - u(6) - (zone.id == selected and u(19) or 0)
-        if bar_end > bar_x then
-            fillRound(bb, bar_x, zy + u(7) + floor((dot - u(3)) / 2), bar_end - bar_x, max(2, u(3)),
-                token(Theme.rounded(Theme.mix(t.accent, t.tint, 0.15))), u(1))
-        end
-        if zone.id == selected then
-            local badge = u(17)
-            local bx, by = zx + zone.w - u(4) - badge, zy + u(4)
-            disc(bb, bx, by, badge, accent)
-            self.check = self.check or Theme.tintedIcon(icon_dir .. "ink/check.svg", u(12), Theme.WHITE)
-            local size = self.check:getSize()
-            self.check:paintTo(bb, bx + floor((badge - size.w) / 2), by + floor((badge - size.h) / 2))
+function Strip:paintTo(bb, x, y)
+    local p, size = colors(), u(56)
+    for _, z in ipairs(self.zones) do
+        local left, top = x + z.left, y + u(5)
+        fillRound(bb, left, top, size, size, token(z.color), u(5))
+        outline(bb, left, top, size, size, u(1), z.selected and p.paper or p.muted, u(5))
+        if z.selected then
+            local gap = u(4.5)
+            outline(bb, left - gap, top - gap, size + 2 * gap, size + 2 * gap, u(2.5), p.ink, u(9))
+            disc(bb, left + size - u(13), y, u(22), p.ink)
+            disc(bb, left + size - u(11.5), y + u(1.5), u(19), token(Theme.WHITE))
         end
     end
-    self:paintParts(bb, x, y)
-    self._painted = true
-    for _, zone in ipairs(self.zones) do
-        if Press.isDown(self.panel, zone) then insetTint(bb, x + zone.x, y + zone.y, zone.w, zone.h, r, 0) end
+    if self.bottom then fill(bb, x, y + self.height - u(1), self.width, u(1), p.row_line) end
+    Block.paintTo(self, bb, x, y)
+end
+
+function Strip:onTapSelect(_, ges)
+    if not self._painted or self.panel.closed or self.generation ~= Theme.generation then return true end
+    local z = ges and ges.pos and self:zoneAt(ges.pos, self.zones)
+    if z and Theme.choose(z.id) then sync(self.panel, showsOutside(self.panel)) end
+    return true
+end
+
+-- The draft belongs to this editor only. Color identity is its RGB value.
+local function rgb(tones)
+    local h, s, l = tones[1], tones[2] / 100, tones[3] / 100
+    local a = s * min(l, 1 - l)
+    local function channel(n)
+        local k = (n + h / 30) % 12
+        return floor(255 * (l - a * max(-1, min(k - 3, 9 - k, 1))) + 0.5)
     end
+    return string.format("#%02x%02x%02x", channel(0), channel(8), channel(4))
 end
 
-function Family:pressTarget(pos)
-    local zone = self:zoneAt(pos, self.zones)
-    if zone then return zone, self:zoneRegion(zone) end
+local function hsl(id)
+    local c = Theme.palettes[id].square
+    local r, g, b = c[1] / 255, c[2] / 255, c[3] / 255
+    local hi, lo = max(r, g, b), min(r, g, b)
+    local d, l = hi - lo, (hi + lo) / 2
+    local h = d == 0 and 0 or hi == r and ((g - b) / d) % 6 or hi == g and (b - r) / d + 2 or (r - g) / d + 4
+    local s = d == 0 and 0 or d / (1 - math.abs(2 * l - 1))
+    return { floor(h * 60 + 0.5) % 360, floor(s * 100 + 0.5), floor(l * 100 + 0.5) }
 end
 
-function Family:onTapSelect(_, ges)
-    if not self._painted then return true end
-    local zone = ges and ges.pos and self:zoneAt(ges.pos, self.zones)
-    if zone then self.pick(zone.id) end
+local function draft(id)
+    if id then return { name = Theme.palettes[id].name, tones = hsl(id), id = id } end
+    local used, n = {}, 1
+    for _, key in ipairs(Theme.grid()) do used[Theme.palettes[key].name:lower()] = true end
+    while used[T(_("My color %1"), n):lower()] do n = n + 1 end
+    local tones = { (20 + 80 * #Theme.customColors()) % 360, 55, 35 }
+    while Theme.palettes[rgb(tones)] do tones[1] = (tones[1] + 5) % 360 end
+    return { name = T(_("My color %1"), n), tones = tones, id = rgb(tones) }
+end
+
+local function editColor(panel, id)
+    local function load(name)
+        local ok, module = pcall(dofile, directory .. name .. ".lua")
+        if ok then return module end
+    end
+    local W = package.loaded.fern_window or load("FernWindow")
+    local N = package.loaded.fern_number or load("FernNumber")
+    if not W or not N then
+        UIManager:show(require("ui/widget/infomessage"):new{ text = _("Color editor unavailable.") })
+        return
+    end
+    if not id and #Theme.customColors() >= 12 then
+        return W.notice{ title = _("Add a color"), text = _("You have 12 colors of your own, and there is room for 12. To add another, choose one of yours, tap Edit color and delete it.") }
+    end
+    local generation, mode, owner = Theme.generation, Theme.night(), panel.item_table
+    local function current()
+        return not panel.closed and panel.item_table == owner and generation == Theme.generation and mode == Theme.night()
+    end
+    local data = draft(id)
+    -- The controls round HSL to integers. Keep the exact source RGB at the starting values.
+    local hue, strength, lightness = unpack(data.tones)
+    local metrics = W.metrics()
+    local width = metrics.width - 2 * (metrics.inset + metrics.edge)
+    local function open(errorText)
+        if not current() then return end
+        local body = require("ui/widget/verticalgroup"):new{}
+        local window, closed, canceled
+        local name = Block:new{ width = width, enabled = true }
+        name:setup(ut(68))
+        function name:getSize() return self.dimen end
+        function name:paintTo(bb, x, y)
+            self.dimen.x, self.dimen.y = x, y
+            fillRound(bb, x, y + u(6), u(52), u(52), token(Theme.triple(tonumber(data.id:sub(2), 16))), u(5))
+            local count = select(2, data.name:gsub("[^\128-\191]", ""))
+            for i, text in ipairs{ data.name, T(_("Up to 24 characters · %1 used"), count) } do
+                local label = TextWidget:new{ text = text, face = face(u(i == 1 and 16 or 13)),
+                    max_width = width - u(68), fgcolor = i == 1 and colors().ink or colors().muted }
+                label:paintTo(bb, x + u(64), y + ut(i == 1 and 10 or 35))
+                label:free()
+            end
+            self._painted = true
+        end
+        function name:onTapSelect()
+            if closed or not current() or not self._painted then return true end
+            local dialog
+            local function close() UIManager:close(dialog) end
+            dialog = require("ui/widget/inputdialog"):new{
+                title = _("Name"), input = data.name, allow_newline = false,
+                modal = true, -- the editor is: a plain dialog would open behind it
+                buttons = { { { text = _("Cancel"), id = "close", callback = close },
+                    { text = _("Set"), is_enter_default = true, callback = function()
+                        local value = dialog:getInputText()
+                        close()
+                        if not closed and current() then data.name = value; window:refresh() end
+                    end } } },
+            }
+            UIManager:show(dialog)
+            dialog:onShowKeyboard()
+            return true
+        end
+        body[1] = name
+        if errorText then
+            body[#body + 1] = TextBoxWidget:new{ text = errorText, face = face(u(14)), width = width,
+                fgcolor = colors().ink, bgcolor = colors().paper }
+        end
+        for i, spec in ipairs{ { _("Hue"), 0, 355 }, { _("Strength"), 10, 100 }, { _("Lightness"), 15, 60 } } do
+            local row = N.row{
+                label = spec[1], width = width, min = min(spec[2], data.tones[i]), max = max(spec[3], data.tones[i]), step = 5,
+                get = function() return data.tones[i] end,
+                set = function(value)
+                    if closed or not current() then return end
+                    data.tones[i] = value
+                    local h, s, l = unpack(data.tones)
+                    data.id = h == hue and s == strength and l == lightness and id or rgb(data.tones)
+                    window:refresh()
+                end,
+                format = function(v) return tostring(v) .. (i == 1 and "°" or "%") end,
+            }
+            body[#body + 1] = row
+        end
+        local actions = {}
+        local known = false
+        for _, entry in ipairs(Theme.customColors()) do if entry.id == id then known = true end end
+        if known then
+            actions[1] = { id = "delete", label = _("Delete"), run = function()
+                if canceled or not current() then return end
+                local restore = Theme.deleteColor(id)
+                if not restore then return end
+                sync(panel, showsOutside(panel))
+                local Undo = undo()
+                if Undo then Undo.show{ text = T(_("%1 deleted"), data.name), undo = function()
+                    if restore() then
+                        if shown(panel) then sync(panel, showsOutside(panel)) else UIManager:setDirty("all", "ui") end
+                    end
+                end } end
+            end }
+        end
+        actions[#actions + 1] = { label = _("Cancel"), cancel = true }
+        actions[#actions + 1] = W.primary(_("Save"), function()
+            if canceled or not current() then return end
+            local ok, message = Theme.saveColor(id, data.id, data.name)
+            if not ok then return open(message) end
+            sync(panel, showsOutside(panel), true)
+            panel:updateItems(nil, "fern_theme_selected")
+        end)
+        window = W.frame{ title = id and _("Edit color") or _("Add a color"), body = body,
+            actions = actions, onClose = function(reason)
+                closed = true
+                canceled = reason ~= "primary" and reason ~= "delete"
+            end }
+        UIManager:show(window)
+    end
+    open()
+end
+local Header = Block:extend{ enabled = true }
+function Header:init()
+    local p = colors()
+    local gap = u(6)
+    local half = floor((self.width - gap) / 2)
+    self.zones = {}
+    self:setup(max(u(54), ut(54)) + u(3) + max(u(44), ut(44)))
+    local function button(x, y, width, h, label, glyph, action, on, sub, dark)
+        local w = width - u(12)
+        local text = TextWidget:new{ text = label, face = face(u(16)), bold = on, fgcolor = p.ink,
+            max_width = w - (glyph and u(28) or 0) - (on and u(26) or 0) }
+        local th = text:getSize().h
+        local line = sub and TextWidget:new{ text = sub.name, face = face(u(13)), fgcolor = p.ink,
+            max_width = w - u(54) - u(18) }
+        local text_width = max(text:getSize().w, line and line:getSize().w + u(18) or 0)
+        local left = x + floor((width - text_width
+            - (glyph and u(28) or 0) - (on and u(26) or 0)) / 2)
+        if glyph then
+            self:add(icon(glyph, u(20), on and "ink" or "green"), left, y + floor((h - u(20)) / 2))
+            left = left + u(28)
+        end
+        local top = y + floor((h - th - (line and line:getSize().h or 0)) / 2)
+        self:add(text, left, top)
+        local z = { x = x, y = y, w = width, h = h, on = on, action = action }
+        if line then
+            z.dot = { x = left, y = top + th + floor((line:getSize().h - u(12)) / 2),
+                color = sub.square or Theme.tokens(sub.id, Theme.activeLevel(dark)).accent }
+            self:add(line, left + u(18), top + th)
+        end
+        if on then self:add(icon("check", u(18), "ink"), left + text_width + u(8), y + floor((h - u(18)) / 2)) end
+        self.zones[#self.zones + 1] = z
+    end
+    local night, apart = Theme.night(), Theme.separate()
+    local mode_h = max(u(54), ut(54))
+    for i, label in ipairs{ _("Light"), _("Night") } do
+        local dark = i == 2
+        button((i - 1) * (half + gap), 0, half, mode_h, label, dark and "moon" or "sun", function()
+            if dark == Theme.night() then return end
+            UIManager:broadcastEvent(require("ui/event"):new("SetNightMode", dark))
+            if dark == Theme.night() then
+                if self.generation == Theme.generation then Theme.modeChanged() end
+                sync(self.panel, false)
+            end
+        end, dark == night, apart and Theme.palettes[Theme.activePalette(dark)], dark)
+    end
+    local y, right = mode_h + u(3), self.width
+    local chosen = Theme.palettes[Theme.activePalette()]
+    local function command(label, glyph, id)
+        local text = TextWidget:new{ text = label, face = face(u(16)) }
+        local width = min(text:getSize().w + u(glyph and 46 or 20), floor(self.width * 0.34))
+        text:free()
+        right = right - width
+        button(right, y, width, self.height - y, label, glyph, function() editColor(self.panel, id) end)
+        right = right - u(8)
+    end
+    command(_("Add a color"), "plus")
+    if chosen.custom then command(_("Edit color"), nil, chosen.id) end
+    local title = not apart and _("Palette for Light and Night") or night and _("Palette for Night only")
+        or _("Palette for Light only")
+    local head = TextBoxWidget:new{ text = title, face = face(u(12)), bold = true, width = right,
+        fgcolor = p.green, bgcolor = p.paper }
+    local line = TextBoxWidget:new{ text = chosen.name, face = face(u(15)), width = right,
+        fgcolor = p.ink, bgcolor = p.paper }
+    local h = head:getSize().h + line:getSize().h
+    self.height = max(self.height, y + h + u(6))
+    self.dimen.h = self.height
+    local top = y + floor((self.height - y - h) / 2)
+    self:add(head, 0, top)
+    self:add(line, 0, top + head:getSize().h)
+end
+
+function Header:paintTo(bb, x, y)
+    local p = colors()
+    for _, z in ipairs(self.zones) do
+        if z.on then fillRound(bb, x + z.x, y + z.y, z.w, z.h, p.rail_active, u(5)) end
+        if z.dot then
+            disc(bb, x + z.dot.x, y + z.dot.y, u(12), p.ink)
+            disc(bb, x + z.dot.x + u(1), y + z.dot.y + u(1), u(12) - 2 * u(1), token(z.dot.color))
+        end
+        outline(bb, x + z.x, y + z.y, z.w, z.h, z.on and u(2) or u(1), z.on and p.ink or p.card_line, u(5))
+    end
+    Block.paintTo(self, bb, x, y)
+end
+
+function Header:onTapSelect(_, ges)
+    if self._painted and not self.panel.closed and self.generation == Theme.generation then
+        local z = ges and ges.pos and self:zoneAt(ges.pos, self.zones)
+        if z then z.action() end
+    end
     return true
 end
 
@@ -514,7 +501,7 @@ end
 function Level:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local p = colors()
-    local t = Theme.tokens(Theme.get("palette"), self.level.id)
+    local t = Theme.tokens(Theme.activePalette(), self.level.id)
     local bar, gap = self.bar, u(4)
     local bx = x
     for _, segment in ipairs{ { 0.38, t.tint }, { 0.20, t.card }, { 0.08, t.accent } } do
@@ -533,60 +520,11 @@ function Level:paintTo(bb, x, y)
         fill(bb, x, y + self.height - max(1, u(1)), self.width, max(1, u(1)), p.row_line)
     end
     self._painted = true
-    if Press.isDown(self.panel, self) then Press.paint(bb, x, y, self.width, self.height) end
 end
 
 function Level:onTapSelect()
-    if self._painted then self.pick(self.level.id) end
+    if self._painted and not self.panel.closed then self.pick(self.level.id) end
     return true
-end
-
--- A panel row with a small caption under its label, and optional dots under a
--- stepper's value. Taps, holds, checks and steppers are the panel Row's own.
-local CaptionRow = Row:extend{}
-
-function CaptionRow:init()
-    Row.init(self)
-    local item = self.item
-    local p = colors()
-    local caption = item.kobo_caption
-    if type(caption) == "function" then caption = caption() end
-    if caption and caption ~= "" then
-        local label = self.parts[#self.parts]
-        local label_h = label.widget:getSize().h
-        local widget = TextWidget:new{ text = caption, face = face(u(13)),
-            fgcolor = self.enabled and p.muted or p.disabled, max_width = label.widget.width }
-        local top = floor((self.height - label_h - widget:getSize().h) / 2)
-        label.y = top
-        self.parts[#self.parts + 1] = { widget = widget, x = label.x, y = top + label_h }
-    end
-    local dots = item.kobo_dots and item.kobo_dots()
-    if dots then
-        for _, part in ipairs(self.parts) do
-            if part.widget.text == self.shown_value and part ~= self.parts[#self.parts] and part.widget.face then
-                local size = part.widget:getSize()
-                local dot, gap = max(3, u(6)), max(1, u(3))
-                local total = dots.total * dot + (dots.total - 1) * gap
-                part.y = floor((self.height - size.h - gap - dot) / 2)
-                self.dots = { x = part.x + floor((size.w - total) / 2), y = part.y + size.h + gap, size = dot, gap = gap,
-                    on = dots.on, total = dots.total }
-                break
-            end
-        end
-    end
-end
-
-function CaptionRow:paintTo(bb, x, y)
-    local dots = self.dots
-    if dots then
-        local accent = token(Theme.resolved().accent)
-        for i = 1, dots.total do
-            local dx = x + dots.x + (i - 1) * (dots.size + dots.gap)
-            disc(bb, dx, y + dots.y, dots.size, accent)
-            if i > dots.on then disc(bb, dx + 1, y + dots.y + 1, dots.size - 2, colors().paper) end
-        end
-    end
-    Row.paintTo(self, bb, x, y)
 end
 
 -- ── Rows ────────────────────────────────────────────────────────────────
@@ -595,140 +533,84 @@ local function widget(build)
     return { kobo_widget = build, ignored_by_menu_search = true }
 end
 
-local function label(text)
-    return widget(function(_panel, width) return Label:new{ width = width, text = text } end)
-end
-
 local function note(text)
     return widget(function(_panel, width) return Note:new{ width = width, text = text } end)
 end
 
--- A panel row drawn with a caption (and stepper dots). `indent` aligns a row
--- without a glyph with the iconed rows around it.
-local function captioned(item, caption, indent)
-    item.kobo_caption = caption
+-- Grow captions to their measured height, including on larger type.
+local function scopeRow(text, caption, glyph, checked, toggle)
+    local item = { text = text, kobo_caption = caption, kobo_icon = glyph, checked_func = checked, callback = toggle }
     item.kobo_widget = function(panel, width)
-        item.kobo_panel = panel
-        return CaptionRow:new{ panel = panel, item = item, width = width, height = panel.row_h, indent = indent }
+        local row = Row:new{ panel = panel, item = item, width = width, height = panel.row_h }
+        local label = row.parts[#row.parts]
+        local p = colors()
+        local note = TextBoxWidget:new{ text = caption, face = face(u(13)), width = label.widget.width,
+            fgcolor = p.muted, bgcolor = p.paper, line_height = 0.12 }
+        local height = label.widget:getSize().h + note:getSize().h
+        -- Beside a taller row in two columns the panel asks for its height.
+        function row.grow(this, to)
+            local extra = max(0, to - this.height)
+            for _, part in ipairs(this.parts) do part.y = part.y + floor(extra / 2) end
+            this.height = this.height + extra
+            this.dimen.h = this.height
+        end
+        row:grow(height + u(8))
+        label.y = floor((row.height - height) / 2)
+        row.parts[#row.parts + 1] = { widget = note, x = label.x, y = label.y + label.widget:getSize().h }
+        return row
     end
     return item
 end
 
-local function radio(text, caption, checked, choose)
-    return captioned({
-        text = text, radio = true, checked_func = checked,
-        callback = function(panel) choose(panel) end,
-    }, caption, false)
-end
-
-local function checkbox(text, caption, checked, toggle)
-    return captioned({
-        text = text, kobo_icon = false, checked_func = checked,
-        callback = function(panel) toggle(panel) end,
-    }, caption, false)
-end
-
-local function switch(text, caption, name)
-    return checkbox(text, caption, function() return Theme.get(name) end,
-        function(panel) set(panel, name, not Theme.get(name), true) end)
-end
-
--- ── Pages ───────────────────────────────────────────────────────────────
-local function palettePage(title, selected, pick, lead)
-    return page(title, function()
-        local rows = {}
-        for _, row in ipairs(lead or {}) do rows[#rows + 1] = row end
-        for _, family in ipairs(Theme.families) do
-            rows[#rows + 1] = widget(function(panel, width)
-                return Family:new{ panel = panel, width = width, family = family, selected = selected,
-                    pick = function(id) pick(panel, id) end }
-            end)
-        end
-        -- R17: no standing note; the tiles show their tint, and the choice shows at once.
-        return rows
-    end)
+local function intensityTitle()
+    if not Theme.separate() then return _("Intensity") end
+    return Theme.night() and _("Intensity for Night only") or _("Intensity for Light only")
 end
 
 local function intensityPage()
-    return page(_("Intensity"), function()
+    return page(intensityTitle(), function()
         -- R17: one line that states what the screen can't show (how the tint reads on the device).
         local rows = { note(_("Stronger levels show more tint on color e-ink.")) }
         for _, level in ipairs(Theme.levels) do
             rows[#rows + 1] = widget(function(panel, width)
                 return Level:new{ panel = panel, width = width, level = level,
-                    selected = function() return Theme.get("intensity") end,
-                    pick = function(id) set(panel, "intensity", id) end }
+                    selected = function() return Theme.activeLevel() end,
+                    pick = function(id) set(panel, Theme.night() and Theme.separate() and "night_intensity" or "intensity", id) end }
             end)
         end
         return rows
     end)
 end
 
+local scopes = {
+    { "icons", _("Icons take the accent color"), "grid" },
+    { "rail", _("A bar beside the open tab"), "mark" },
+    { "checks", _("Checked boxes and choices"), "list-checks" },
+    { "labels", _("Small titles on cards"), "type" },
+    { "surfaces", _("Off uses neutral paper grays"), "layers", _("Tint the selected tab and cards") },
+    { "background", _("A soft wash of the palette instead of plain white or black"), "brush", _("Tint menu and sheet backgrounds") },
+    { "bars", _("Plain bars, as in a folder, and the reading footer. Home artwork and the open panel keep theirs."),
+        "footer", _("Color the top and bottom bars") },
+    { "shelves", _("Wood palettes keep the real wood"), "shelf", _("Shelves follow the palette") },
+    { "highlight", _("New highlights only; saved ones keep their color"), "highlight", _("Highlights follow the palette") },
+    { "contrast", _("Makes tinted text and icons stand out slightly more"), "contrast", _("Contrast boost") },
+}
+
 local function applyPage()
     return page(_("Where colors apply"), function()
-        local rows = { label(_("Press highlight")) }
-        for _, scope in ipairs(Theme.scopes) do
-            rows[#rows + 1] = radio(scope.name, scope.desc, function() return Theme.get("press") == scope.id end,
-                function(panel) set(panel, "press", scope.id, true) end)
+        local rows = {}
+        for i, spec in ipairs(scopes) do
+            local name, caption, glyph, label = unpack(spec)
+            local function checked()
+                if label then return Theme.get(name) end
+                return Theme.get("accent")[name]
+            end
+            rows[i] = scopeRow(label or Theme.accents[i][2], caption, glyph, checked, function(panel)
+                if label then set(panel, name, not checked(), true)
+                elseif Theme.setAccent(name, not checked()) then sync(panel, false, true) end
+            end)
         end
-        rows[#rows + 1] = label(_("Accent color on"))
-        for _, accent in ipairs(Theme.accents) do
-            rows[#rows + 1] = checkbox(accent[2], nil, function() return Theme.get("accent")[accent[1]] end,
-                function(panel)
-                    if Theme.setAccent(accent[1], not Theme.get("accent")[accent[1]]) then sync(panel, false, true) end
-                end)
-        end
-        rows[#rows + 1] = label(_("Soft surfaces"))
-        rows[#rows + 1] = switch(_("Tint the selected tab and cards"), _("Off uses neutral paper grays"), "surfaces")
         return rows
-    end)
-end
-
-local function extrasPage()
-    return page(_("More color"), function()
-        return {
-            label(_("Backgrounds and bars")),
-            switch(_("Tint menu and sheet backgrounds"), _("A soft wash of the palette instead of white"), "background"),
-            switch(_("Color the top and bottom bars"), _("Applies to plain bars and the reading footer. Home artwork and the open panel keep their own colors."), "bars"),
-            label(_("Library and reading")),
-            switch(_("Shelves follow the palette"), _("Wood palettes keep the real wood"), "shelves"),
-            switch(_("Highlights follow the palette"), _("New highlights only; saved ones keep their color"),
-                "highlight"),
-            label(_("E-ink")),
-            switch(_("Contrast boost"), _("Darkens tinted text and icons slightly"), "contrast"),
-        }
-    end)
-end
-
-local function nightPaletteName()
-    local id = Theme.get("night_palette")
-    return id and Theme.palettes[id].name or _("Same as day")
-end
-
-local function nightPage()
-    return page(_("Grayscale & night"), function()
-        return {
-            label(_("Night mode")),
-            radio(_("Invert like the page"), _("Pine icons turn rose, the sage press plum"),
-                function() return not Theme.get("night_hues") end,
-                function(panel) set(panel, "night_hues", false, true) end),
-            radio(_("Keep palette hues"), _("Icons and presses keep their day colors"),
-                function() return Theme.get("night_hues") end,
-                function(panel) set(panel, "night_hues", true, true) end),
-            captioned({
-                text = _("Night palette"), kobo_icon = false, mandatory_func = nightPaletteName,
-                sub_item_table_func = function()
-                    return palettePage(_("Night palette"),
-                        function() return Theme.get("night_palette") or nil end,
-                        function(panel, id) set(panel, "night_palette", id) end,
-                        { radio(_("Same as day"), _("One palette for day and night"),
-                            function() return not Theme.get("night_palette") end,
-                            function(panel) set(panel, "night_palette", false, true) end) })
-                end,
-            }, _("Used automatically in night mode"), false),
-            label(_("Color rendering off")),
-            note(_("Icons switch to ink and the press darkens by the intensity amount. Palettes still change the gray of the selected tab and cards slightly.")),
-        }
     end)
 end
 
@@ -757,99 +639,81 @@ local function batteryName(which)
 end
 
 local function levelName()
-    return Theme.level[Theme.get("intensity")].name
+    return Theme.level[Theme.activeLevel()].name
 end
 
-local function scopeName()
-    for _, scope in ipairs(Theme.scopes) do
-        if scope.id == Theme.get("press") then return scope.name end
-    end
-end
-
-local function extrasSummary()
-    local on = 0
-    for _, name in ipairs{ "background", "bars", "shelves", "highlight", "contrast" } do
-        if Theme.get(name) then on = on + 1 end
-    end
+local function countOn(on)
     return on == 0 and _("Off") or T(_("%1 on"), on)
 end
 
-local function mainPage()
-    return page(_("Theme & colors"), function()
-        local palette_item = { text = _("Palette"), sub_item_table_func = function()
-            return palettePage(_("Palette"), function() return Theme.get("palette") end,
-                function(panel, id) set(panel, "palette", id) end)
-        end }
-        local function openPalettes(panel) panel:onMenuSelect(palette_item) end
-        local intensity_item = { text = _("Intensity"), sub_item_table_func = intensityPage }
-        local intensity
-        intensity = captioned({
-            text = _("Intensity"), kobo_icon = "droplet", keep_menu_open = true,
-            callback = function(panel) panel:onMenuSelect(intensity_item) end,
-            kobo_dots = function()
-                return { on = Theme.level[Theme.get("intensity")].index, total = #Theme.levels }
-            end,
-            kobo_stepper = {
-                value = levelName,
-                widest = (function()
-                    local widest = ""
-                    for _, level in ipairs(Theme.levels) do
-                        if #level.name > #widest then widest = level.name end
-                    end
-                    return widest
-                end)(),
-                step = function(direction)
-                    local index = Theme.level[Theme.get("intensity")].index + (direction == "-" and -1 or 1)
-                    local level = Theme.levels[index]
-                    local panel = intensity.kobo_panel
-                    if level then set(panel, "intensity", level.id) elseif panel then panel.refresh_row = nil end
-                end,
-            },
-        }, _("Compare levels ›"), true)
-        local rows = {
-            widget(function(panel, width)
-                return PaletteCard:new{ panel = panel, width = width, open = function() openPalettes(panel) end }
-            end),
-            label(_("Quick pick")),
-            widget(function(panel, width)
-                return Chips:new{ panel = panel, width = width, open = function() openPalettes(panel) end,
-                    pick = function(id) set(panel, "palette", id) end }
-            end),
-            label(_("Preview")),
-            widget(function(panel, width) return Specimen:new{ panel = panel, width = width } end),
-            intensity,
-            { text = _("Where colors apply"), kobo_icon = "tap", mandatory_func = scopeName,
-                sub_item_table_func = applyPage },
-            { text = _("More color"), kobo_icon = "layers", mandatory_func = extrasSummary,
-                sub_item_table_func = extrasPage },
-            { text = _("Grayscale & night"), kobo_icon = "moon",
-                mandatory_func = function() return Theme.get("night_hues") and _("Keep hues") or _("Invert") end,
-                sub_item_table_func = nightPage },
-            { text = _("Battery style"), kobo_icon = "battery", mandatory_func = function() return batteryName("style") end,
-                sub_item_table_func = function() return batteryPage("style", _("Battery style")) end },
-            { text = _("Number contrast"), kobo_icon = "contrast",
+-- What "Where colors apply" shows: how many of its page's checks are on.
+local function applySummary()
+    local accent, on = Theme.get("accent"), 0
+    for _, part in ipairs(Theme.accents) do
+        if accent[part[1]] then on = on + 1 end
+    end
+    for _, spec in ipairs(scopes) do
+        if spec[4] and Theme.get(spec[1]) then on = on + 1 end
+    end
+    return countOn(on)
+end
+
+-- `night`: the native Night mode row. The Light and Night buttons are its place in the panel.
+local function mainPage(night)
+    local main = page(_("Theme & colors"), function()
+        local rows = { setmetatable({ text = _("Night mode"), kobo_widget = function(panel, width)
+            return Header:new{ panel = panel, width = width, generation = Theme.generation }
+        end }, { __index = night }) }
+        local ids, selected = Theme.grid(), Theme.activePalette()
+        local cols = Screen:getWidth() > Screen:getHeight() and 6 or 4
+        for first = 1, #ids, cols do
+            local line = { unpack(ids, first, min(first + cols - 1, #ids)) }
+            rows[#rows + 1] = widget(function(panel, width)
+                return Strip:new{ panel = panel, width = width, generation = Theme.generation,
+                    ids = line, columns = cols, bottom = first + cols > #ids }
+            end)
+            -- Menu search finds the squares by their first line.
+            if first == 1 then rows[#rows].text, rows[#rows].ignored_by_menu_search = _("Palette"), nil end
+            for _, id in ipairs(line) do
+                if id == selected then rows[#rows].menu_item_id = "fern_theme_selected" end
+            end
+        end
+        rows[#rows + 1] = { text = intensityTitle(), kobo_icon = "contrast", mandatory_func = levelName,
+            sub_item_table_func = intensityPage }
+        rows[#rows + 1] = { text = _("Set Light and Night separately"), kobo_icon = "half-day",
+            checked_func = Theme.separate, callback = function(panel)
+                if Theme.setSeparate(not Theme.separate()) then sync(panel, Theme.night() and showsOutside(panel), true) end
+            end }
+        rows[#rows + 1] = { text = _("Where colors apply"), kobo_icon = "brush", mandatory_func = applySummary,
+            sub_item_table_func = applyPage }
+        rows[#rows + 1] = { text = _("Battery style"), kobo_icon = "battery",
+            mandatory_func = function() return batteryName("style") end,
+            sub_item_table_func = function() return batteryPage("style", _("Battery style")) end }
+        if Theme.batteryGet("style") == "inside" then
+            rows[#rows + 1] = { text = _("Number contrast"), kobo_icon = "type",
                 mandatory_func = function() return batteryName("contrast") end,
-                enabled_func = function() return Theme.batteryGet("style") == "inside" end,
                 help_text = _("Number contrast applies to the percentage inside the battery."),
-                sub_item_table_func = function() return batteryPage("contrast", _("Number contrast")) end },
-        }
+                sub_item_table_func = function() return batteryPage("contrast", _("Number contrast")) end }
+        end
         if not Theme.isDefault() then
             -- No caption (R17): the reset acts at once and the Undo names it.
             rows[#rows + 1] = {
                 text = _("Restore the default look"), kobo_icon = "refresh", keep_menu_open = true,
                 callback = function(panel)
-                    local before = showsOutside()
+                    local before = showsOutside(panel)
                     local saved = Theme.snapshot()
                     if not Theme.reset() then return end
-                    sync(panel, altersOutside(nil, before))
+                    sync(panel, altersOutside(panel, nil, before))
                     -- Reversible (U1): no question first, the shared Undo after.
                     local Undo = undo()
                     if Undo then
+                        local generation = Theme.generation
                         Undo.show{ text = _("Default look restored"), undo = function()
-                            local was = showsOutside()
+                            if generation ~= Theme.generation then return end
+                            local was = showsOutside(panel)
                             if Theme.restore(saved) then
-                                sync(shown(panel), altersOutside(nil, was))
-                                if not shown(panel) and altersOutside(nil, was) then
+                                sync(shown(panel), altersOutside(panel, nil, was))
+                                if not shown(panel) and altersOutside(panel, nil, was) then
                                     UIManager:setDirty("all", "ui")
                                 end
                             end
@@ -860,19 +724,22 @@ local function mainPage()
         end
         return rows
     end)
+    main.kobo_theme_grid = true
+    return main
 end
 
 -- The Theme & colors row: its value is a swatch and the name of the palette
--- in use (the night palette in night mode, when one is chosen).
-function M.row()
+-- in use (the night palette in night mode, when one is chosen). `native` finds a live menu item.
+function M.row(native)
+    local night = native and native("night_mode")
     return {
         text = _("Theme & colors"), kobo_icon = "palette",
         mandatory_func = function() return Theme.palettes[Theme.activePalette()].name end,
         kobo_swatch = function(bb, x, y, size)
-            local t = Theme.tokens(Theme.activePalette(), Theme.get("intensity"))
+            local t = Theme.tokens(Theme.activePalette(), Theme.activeLevel())
             chip(bb, x, y, size, t.tint, t.accent)
         end,
-        sub_item_table_func = mainPage,
+        sub_item_table_func = function() return mainPage(night) end,
     }
 end
 

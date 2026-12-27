@@ -1,30 +1,50 @@
 # 🤝 Coordination and review
 
-Read this before dispatching delegates, writing a delegate brief or running a review. It is for the coordinator, the primary thread of a session.
+## 🔁 Full loop
+
+The `build-and-review` skill has the steps. Fern adds:
+
+- **Before the brief,** check that it can be done, and show the human the approaches worth comparing, with pros, cons, unknowns and your recommendation.
+- **The reviewer brief** also names the approved reference and the `fern-review` skill, whose report form counts.
+- **At the end,** commit, install only if a permission covers it, after the install's own check, merge, and say what the human still tests.
+
+## ⏱️ Pace and pauses
+
+- **Pausing for capacity.** Before you put off heavy work, note its owner, branch, evidence, reason and next action in the working file. Reread it when a heavy job ends, capacity returns or you resume; settle each at the end.
+- **Large steps.** Set each one's first useful result and how long preparing may take. When that time is up, keep what was learned, then simplify, change course or stop.
 
 ## 🚦 Dispatch
 
-- Run all ready, independent work in parallel, as many delegates as capacity allows. Each delegate gets a named owner, a file boundary, the interfaces it shares with other delegates (for the menu panel, the [implementation contracts](../menu-redesign/README.md#-implementation-contracts)) and acceptance criteria.
-- Wait only for a real dependency or a shared-file conflict, and advance unrelated work meanwhile.
-- Choose each delegate's model and effort to fit its task, unless the human named them. Honor any requested worker count.
-- When a message to the human names a delegate's model and effort, mark them: 🟠 Anthropic, 🔵 OpenAI; ⚪ low, 🟢 medium, 🔴 high, 🟣 extra-high effort.
+The rules of the `build-and-review` skill ([its steps](../../.claude/skills/build-and-review/references/lead.md)) for wide searches (step 1), splitting work (step 3), models and providers (step 4) hold for every delegate, not only in a change.
+
+- Run all ready, authorized work side by side, as far as capacity allows. Only a real dependency, a shared file, decision or cause makes it wait.
+- Give a wide search to a read-only delegate, and open the sources that matter yourself.
+
+- A brief names the interfaces its part shares with others; for the panel, the [implementation contracts](../menu-redesign/README.md#-implementation-contracts).
+- When an approved plan moves work to another provider, record why and tell the human.
 
 ## 📋 Delegate briefs
 
-Paste this block into every brief as it is:
+Every brief, also for a search or a preview, holds every requirement and keeps facts and guesses apart. It asks the delegate to say at once if a source is missing, and at the end what was not checked. It never mentions scoring, tests kept aside or later reviews. Add the lines for the role (a device operator: its session's rules instead of the Kobo line):
 
 ```text
-- In a shared checkout, don't commit, switch branches, stash or reset. Re-read a file right before each edit.
-- Reviewers don't edit; they read revisions with `git show` or `git archive`.
+Everyone:
+- Don't commit, switch branches, stash or reset. Re-read a file right before each edit.
 - Never read from or write to a Kobo, over USB or SSH, and never touch a mounted Kobo volume (/Volumes, /media, /run/media or a drive letter).
-- Run tests/run-host.sh with the pinned LuaJIT and stock KOReader tree given through LUAJIT and KOREADER_STOCK (both from tests/setup-host.sh), and, when anything visible changed, the render harness (tests/menu-render/README.md) with a private output folder.
-- Report findings with file:line, a concrete scenario and a severity.
-- Use GLOSSARY.md terms in everything you write, and run python3 tests/glossary-check.py on your report and any text you add.
+- Use GLOSSARY.md terms, and run python3 tests/glossary-check.py on your report and added text.
+Builder of code:
+- Plan how to build your part yourself. Return what your limits don't settle as open questions.
+- Run the tests that touch your change and the quick Wi-Fi, Bluetooth and sleep tests, not the full run; render what visibly changed. Name each result and skip.
+Designer of a preview or choice page:
+- Follow docs/agents/design-reference.md, Previews.
+Reviewer:
+- Don't edit; read revisions with `git show` or `git archive`. Follow the fern-review skill (path: AGENTS.md, Task files).
 ```
 
-## 🔎 Blind review
+## 🧭 Changing guidance
 
-- Review each component as soon as it is ready, with a fresh reviewer given only the request, approved reference, baseline, candidate and acceptance criteria, never the implementer's conclusions. The `fern-review` skill says what to check and how to report. Without a delegate tool, say the review was a self-review and ask the human before installing.
-- Verify every finding yourself before acting on it. Reject findings that are wrong, out of scope or not worth the risk, with a one-line reason.
-- Recheck material fixes independently, and review the integrated result before any device transfer.
-- Iterate until every feature passes, then tell the human it's ready to test.
+The `change-guidance` skill has the steps. In Fern:
+
+- **The yes it needs** (`AGENTS.md`, State file and records). For a line you worded, the full difference stands above the skill's card, and "Right away" says that exactly this goes in. Picking it is the yes, with no second card. "Just change it" is the yes too, for that request only; the difference then comes afterward.
+- **Never edit a skill other projects use,** the five shared copies included: write a proposal for its source. The coordinator takes a new version of the five over with `release/shared-skills.py --take` (working repo only).
+- A hook is set up for both programs, in `.claude/settings.json` and `.codex/hooks.json`. Remind the human on a card to approve each change.

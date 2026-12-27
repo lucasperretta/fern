@@ -1987,7 +1987,7 @@ function SyncController:showPlaybackBar()
     end
 
     -- Text-to-speech reuses AudiobookPlayer in tts_mode with the classic bar
-    -- or Large player bar and its own speed and Sleep timer controls.
+    -- and its own speed and Sleep timer controls.
     -- Same hotfix-load convention as MediaSync.
     local AudiobookPlayer
     do
@@ -2038,8 +2038,6 @@ function SyncController:showPlaybackBar()
         chapter_title = "",
         output_name = title,
         tts_mode = true,
-        large_mini_bar = plugin and plugin.getSetting
-            and plugin:getSetting("large_mini_bar", false) or nil,
         start_minimized = true,
         keep_reader_status_bars = keep_footer,
         playback_speed = speech_rate,

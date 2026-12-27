@@ -156,7 +156,7 @@ emit("wifi-stale", sheet)
 mode({})
 local IconWidget = require("ui/widget/iconwidget")
 local size = StatusBar.pixels(21)
-local names = { "wifi", "wifi-pending", "wifi-idle", "wifi-off", "bluetooth", "bluetooth-ready", "light_mode", "search" }
+local names = { "wifi", "wifi-idle", "wifi-off", "bluetooth", "bluetooth-idle", "bluetooth-off", "light_mode", "search" }
 local z = BB.new(size * 4 * #names, size * 4, BB.TYPE_BBRGB32); z:fill(BB.COLOR_WHITE)
 for i, n in ipairs(names) do
     local icon = IconWidget:new{ icon = "lucide-fine/" .. n, width = size, height = size, alpha = true }

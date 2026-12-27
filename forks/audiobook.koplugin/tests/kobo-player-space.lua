@@ -1,13 +1,21 @@
--- LuaJIT kobo-player-space.lua <stock KOReader directory> <audiobook directory>
--- run-host: {stock} {fork}
---
--- R79 "Keep player space" and "Player opens as: No player", with the plugin's
--- real main.lua and mediasync.lua on KOReader's real UIManager and
--- ReaderRolling (partial rerendering on, KOReader's default), as
--- kobo-close-reflow.lua does:
+-- run-host:
+-- covers: forks/audiobook.koplugin/_meta.lua forks/audiobook.koplugin/focusdim.lua
+-- covers: forks/audiobook.koplugin/main.lua forks/audiobook.koplugin/mediasync.lua
+-- covers: forks/audiobook.koplugin/utils.lua forks/audiobook.koplugin/audiobookplayer.lua
+-- tier: read-along
+-- The page's room for the player: "Keep player space" and "Player opens as: No
+-- player" (R79), and a book's close, with the plugin's real main.lua and
+-- mediasync.lua on KOReader's real UIManager and ReaderRolling (partial
+-- rerendering on, KOReader's default). The reader stands in for ReaderUI: same
+-- module order (core modules, then plugins) and ReaderUI:onClose's order
+-- (CloseDocument, drop the document, close the widget). Its typeset module
+-- does what ReaderTypeset:onSetPageMargins does (set the margins, send UpdatePos).
+-- Every Play is the plugin's own start (startMediaPlayback); only the timing,
+-- the audio engine, the audio output's answer and the player's drawing are
+-- stand-ins:
 --   * off (default): the first Play changes the margins live and starts
 --     ReaderRolling's background rerendering (the reload of
---     outputs/book-reopen); Stop changes them back;
+--     outputs/book-reopen, section 1b); Stop changes them back;
 --   * on: a read-along book gets the minified player's strip before its
 --     first layout, and Play and Stop (twice) change no margin and start no
 --     rerendering; the book's close neither;
@@ -19,82 +27,79 @@
 --   * the review's fixes: the older margin lock gives way to No player; a
 --     book that inherited its margin gets it back; No player chosen during
 --     narration gives the page back at once, narration still playing;
---   * closing a book while narration plays stops it.
-local stock, root = assert(arg[1]), assert(arg[2])
-package.path = stock .. "/frontend/?.lua;" .. stock .. "/?.lua;" .. package.path
-local ffi = require("ffi")
-pcall(ffi.cdef, [[
-void *mmap(void *addr, size_t length, int prot, int flags, int fd, long offset);
-int getpid(void);
-]])
-local map_anonymous = ffi.os == "OSX" and 0x1000 or 0x20
-pcall(ffi.cdef, string.format([[
-static const int PROT_READ = 1;
-static const int PROT_WRITE = 2;
-static const int MAP_SHARED = 1;
-static const int MAP_ANONYMOUS = %d;
-]], map_anonymous))
-
-local modules = package.loaded
-local t = 0
+--   * closing a book while narration plays stops it;
+--   * closing a book does not re-typeset it: on close the plugin once released
+--     the mini player's bottom margin with a live SetPageMargins. That started
+--     ReaderRolling's rerendering automation again after its own CloseDocument
+--     had torn it down, and with another book on top for 3 s the timer stepped into
+--       readerrolling.lua:1758: attempt to index field 'document' (a nil value)
+--     and KOReader crashed; standby stayed blocked until then.
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local check = T.check
+local k = T.koreader{ width = 600, height = 800, scale = function(px) return px end, ui = "stock" }
+function k.screen.unscaleBySize(_, px) return px end
+package.loaded.logger.warn = function() end
+T.use("widgets")
+T.module("audiobook_gettext", function(s) return s end)
+local UI, Event = k.ui.manager, require("ui/event")
+local tick = k.ui.advance
 local function noop() end
-local function translate(s) return s end
-local screen = {
-    getWidth = function() return 600 end,
-    getHeight = function() return 800 end,
-    scaleBySize = function(_, px) return px end,
-    unscaleBySize = function(_, px) return px end,
-    beforePaint = noop, afterPaint = noop, bb = {},
-    getSize = function() return {w = 600, h = 800} end,
-}
-for _, mode in ipairs{"A2", "Fast", "UI", "Partial", "NoMergeUI",
-        "NoMergePartial", "FlashUI", "FlashPartial", "Full"} do
-    screen["refresh" .. mode] = noop
-end
-local no = function() return false end
-local device = {
-    screen = screen,
-    input = {inhibitInput = noop, inhibitInputUntil = noop},
-    _UIManagerReady = noop, setIgnoreInput = noop, enableCPUCores = noop,
-    isAndroid = no, isKindle = no, isTouchDevice = no, setAutoStandby = noop,
-    total_standby_time = 0, total_suspend_time = 0,
-}
-modules.device = device
-modules.dbg = setmetatable({}, { __index = function() return noop end })
-modules.logger = modules.dbg
-modules["ffi/util"] = {template = translate, isSubProcessDone = function() return true end,
-    terminateSubProcess = noop}
-modules.util = {}
-modules.gettext = translate
-modules.audiobook_gettext = translate
-modules["ui/time"] = {now = function() return t end, s = function(s) return s end,
-    ms = function(ms) return ms / 1000 end}
-local Event = dofile(stock .. "/frontend/ui/event.lua")
-modules["ui/event"] = Event
-modules["ui/geometry"] = dofile(stock .. "/frontend/ui/geometry.lua")
-modules["ui/hook_container"] = dofile(stock .. "/frontend/ui/hook_container.lua")
-table.pack = table.pack or function(...) return {n = select("#", ...), ...} end
-G_reader_settings = {isTrue = no, nilOrTrue = function() return true end, readSetting = noop}
-local UI = dofile(stock .. "/frontend/ui/uimanager.lua")
-modules["ui/uimanager"] = UI
-
-local Class = {}
-function Class:extend(o) return setmetatable(o or {}, {__index = self}) end
-Class.new = Class.extend
-for _, name in ipairs{"ui/bidi", "ffi/blitbuffer", "ui/widget/confirmbox", "ui/widget/progresswidget",
-        "ui/size", "libs/libkoreader-lfs", "ui/widget/infomessage"} do
-    modules[name] = {}
-end
-modules["ui/widget/infomessage"] = {new = function(_, o) return o end}
-modules["ui/widget/container/inputcontainer"] = Class
-modules["ui/widget/container/widgetcontainer"] = Class
-modules["apps/reader/modules/readerpanning"] = Class:extend{panning_steps = {}}
-local ReaderRolling = dofile(stock .. "/frontend/apps/reader/modules/readerrolling.lua")
+for _, name in ipairs{"setAutoStandby", "setIgnoreInput", "enableCPUCores"} do k.device[name] = noop end
+k.device.input.inhibitInput, k.device.input.inhibitInputUntil = noop, noop
+T.module("ui/widget/infomessage", { new = function(_, o)
+    o.handleEvent, o.paintTo = noop, noop
+    return o
+end })
+-- The background layout runs in a subprocess that is done by the next look.
+require("ffi/util").isSubProcessDone = function() return true end
+require("ffi/util").terminateSubProcess = noop
+local ReaderRolling = require("apps/reader/modules/readerrolling")
+local root = T.plugin()
 local Audiobook = dofile(root .. "/main.lua")
 local MediaSync = dofile(root .. "/mediasync.lua")
 
+-- The book's timing, as the parser reads it from the saved copy, and the
+-- player: a window over the page with nothing drawn in it.
+local TIMING = {
+    {audio_path = "/books/part-1.mp4", start_time = 0, end_time = 4, fragment_id = "s1", text_doc = "c1.xhtml"},
+    {audio_path = "/books/part-1.mp4", start_time = 4, end_time = 600, fragment_id = "s2", text_doc = "c1.xhtml"},
+}
+local Parser = {
+    new = function(self) return setmetatable({}, {__index = self}) end,
+    hasTimingCache = function() return true end,
+    partReady = function() return true end,
+    loadFromEpub = function(self)
+        self._spine_hrefs, self._chapter_titles = {"c1.xhtml"}, {}
+        return TIMING
+    end,
+}
+local windows = {}
+local Player = {new = function(_, o)
+    o._plugin_chrome, o.paintTo, o.handleEvent = true, noop, noop
+    function o:show() self.visible = true; windows[self] = true; UI:show(self) end
+    function o:hide() self.visible = false; windows[self] = nil; UI:close(self) end
+    function o:isVisible() return self.visible end
+    -- Its other calls (setPlaying, updateSleepTimer, isMinimized...) do
+    -- nothing; any other field is not there, as `invisible` for UIManager.
+    return setmetatable(o, {__index = function(_, key)
+        for _, verb in ipairs{"set", "update", "refresh", "apply", "is", "get"} do
+            if tostring(key):match("^" .. verb .. "%u") then return noop end
+        end
+    end})
+end}
+local replaced = {
+    [root .. "/epubmediaoverlay.lua"] = Parser,
+    [root .. "/audiobookplayer.lua"] = Player,
+}
+local real_dofile = dofile
+dofile = function(path) -- luacheck: ignore
+    return replaced[path:gsub("//+", "/")] or real_dofile(path)
+end
+
 -- The plugin's module locals are assigned in init(); hand it the same ones.
-local plugin_locals = {UIManager = UI, Device = device}
+local plugin_locals = {UIManager = UI, Device = k.device, T = require("ffi/util").template, Time = require("ui/time"),
+    InfoMessage = require("ui/widget/infomessage"), Utils = real_dofile(root .. "/utils.lua"), MenuBuilder = {},
+    PLUGIN_PATH = root .. "/", BtUI = {closeHeadphonePicker = noop, stopWatcher = noop, startWatcher = noop}}
 for _, fn in pairs(Audiobook) do
     if type(fn) == "function" then
         for i = 1, 200 do
@@ -102,19 +107,6 @@ for _, fn in pairs(Audiobook) do
             if not name then break end
             if plugin_locals[name] and value == nil then debug.setupvalue(fn, i, plugin_locals[name]) end
         end
-    end
-end
-
-local function tick(seconds)
-    t = t + seconds
-    UI:_checkTasks()
-end
-
-local failures = 0
-local function check(ok, what)
-    if not ok then
-        failures = failures + 1
-        io.stderr:write("FAIL: " .. what .. "\n" .. debug.traceback() .. "\n")
     end
 end
 
@@ -143,6 +135,12 @@ local function newDocument()
     function doc:isRerenderingDelayed() return true end
     function doc:getCurrentPos() return 0 end
     function doc:getXPointer() return "/body/DocFragment[1]/body/p[1].0" end
+    -- One page: both sentences are on it.
+    function doc:getCurrentPage() return 1 end
+    function doc:getVisiblePageCount() return 1 end
+    function doc:getPageFromXPointer() return 1 end
+    function doc:getNormalizedXPointer(xp) return xp end
+    function doc:isXPointerInDocument() return true end
     function doc:getCacheFilePath() return nil end
     function doc:hasCacheFile() return false end
     function doc:getProps() return {title = "Book"} end
@@ -169,7 +167,7 @@ local function openBook(ds)
         reader.document:setPageMargins(margins[1], margins[2], margins[3], margins[4])
         reader:handleEvent(Event:new("UpdatePos"))
     end
-    reader.rolling = ReaderRolling:new{ui = reader, view = reader.view, dialog = reader,
+    reader.rolling = ReaderRolling:extend{ui = reader, view = reader.view, dialog = reader,
         batched_update_count = 0}
     reader.rolling.rendering_hash = reader.document:getDocumentRenderingHash(true)
     reader.rolling.valid_cache_rendering_hash = reader.rolling.rendering_hash
@@ -180,8 +178,16 @@ local function openBook(ds)
             if handler and handler(module, unpack(event.args, 1, event.args.n)) then return true end
         end
     end
-    local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo",
-        getPosition = function() return 5 end, stop = noop}
+    local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo", current_duration = 600,
+        getPosition = function() return 5 end, getDuration = function() return 600 end,
+        load = function(self, path) self.current_path = path; return true end,
+        getSpeed = function() return 1 end, setVolume = noop,
+        stop = function(self) self.is_playing = false end}
+    function engine:play() self.is_playing = true; plugin.starts = plugin.starts + 1; return true end
+    plugin.starts = 0
+    plugin.bt_manager = {supportsAutoReadAlongBluetooth = function() return true end,
+        readAlongPulseSink = function() return "invented_sink" end, isPowered = function() return true end,
+        cancelReadAlongBluetooth = noop}
     plugin.media_sync = MediaSync:new{plugin = plugin, media_engine = engine}
     plugin.media_sync.overlay_mode = true
     plugin.media_sync.state = plugin.media_sync.STATE.STOPPED
@@ -193,13 +199,15 @@ end
 
 local function closeReader(reader)
     reader:handleEvent(Event:new("CloseDocument"))
+    -- A player window left where a check put its own player in its place.
+    for window in pairs(windows) do window:hide() end
     reader.document = nil
     UI:close(reader)
     for _ = 1, 8 do tick(1) end
 end
 
-local function rerenderTasks(reader)
-    local step = reader.rolling._stepRerenderingAutomation
+local function rerenderTasks(reader, step)
+    step = step or reader.rolling._stepRerenderingAutomation
     local count = 0
     for _, task in ipairs(UI._task_queue) do
         if step and task.action == step then count = count + 1 end
@@ -207,12 +215,14 @@ local function rerenderTasks(reader)
     return count
 end
 
--- What a Play does to the layout (MediaSync's start and showPlaybackBar),
--- and a Stop.
+-- Play, through the plugin's own start: the notice, the output check on the
+-- next tick, the timing, MediaSync's start. And Stop.
 local function play(plugin)
-    plugin.media_sync.state = plugin.media_sync.STATE.PLAYING
-    plugin.media_sync:_reserveMiniBarSpace()
-    plugin.media_sync:_reserveMiniBarSpace()
+    local starts = plugin.starts
+    plugin:startMediaPlayback()
+    for _ = 1, 4 do tick(0) end
+    check(plugin.starts == starts + 1 and plugin.media_sync.state == plugin.media_sync.STATE.PLAYING,
+        "Play starts the narration once")
 end
 local function stop(plugin)
     plugin:stopReadAlong()
@@ -232,7 +242,63 @@ check(reader.document.margins_set == 1 and rerenderTasks(reader) == 1,
 stop(plugin)
 check(reader.document.margins_set == 2, "off: Stop changes them back")
 closeReader(reader)
-print("Keep player space off: Play and Stop re-lay out the page, as before")
+
+-- 1b. KNOWN FAULT, held as it is today: with the setting off, the first Play's
+-- margin change leaves KOReader's background rerendering pending, and that
+-- ends by reloading the whole book. The reload needs the book to be the top
+-- window: it waits while the player's window is over the page and comes
+-- seconds after narration stops, or after anything else puts the book on
+-- top. When the fault is fixed, no reload is the right result here.
+do
+    -- Seconds until the book reloads (nil: not within the limit).
+    local function reloadsAfter(limit, from)
+        local before = reader.reloads
+        for s = 1, limit do
+            tick(1)
+            if reader.reloads > before then return s + (from or 0) end
+        end
+    end
+    local function openOff(settings_now)
+        opts = settings_now or {}
+        reader, plugin = openBook(settings())
+        reader.reloads, reader.highlight = 0, {}
+        function reader:reloadDocument(_, seamless)
+            check(seamless, "the reload shows no message")
+            self.reloads = self.reloads + 1
+            self.rolling:tearDownRerenderingAutomation()
+        end
+        reader.rolling._rerenderInBackground = function() return 1 end
+    end
+    openOff()
+    check(not reloadsAfter(60), "off: no reload before Play")
+    play(plugin)
+    check(UI:getTopmostVisibleWidget() == plugin.media_sync.playback_bar, "off: the player is over the page")
+    check(reader.document.margins_set == 1 and rerenderTasks(reader) == 1,
+        "off: the first Play leaves the background rerendering pending")
+    check(not reloadsAfter(120) and rerenderTasks(reader) == 1, "off: the reload waits under the player")
+    stop(plugin)
+    local after = reloadsAfter(60)
+    check(after and after >= 5 and after <= 20,
+        "KNOWN FAULT, off: the first Play reloads the book after Stop (" .. tostring(after) .. " s)")
+    closeReader(reader)
+
+    -- The book on top while narration plays: seconds after that.
+    openOff()
+    play(plugin)
+    UI:close(plugin.media_sync.playback_bar)
+    after = reloadsAfter(60)
+    check(after and after >= 5 and after <= 20 and plugin.media_sync.state == plugin.media_sync.STATE.PLAYING,
+        "KNOWN FAULT, off: the first Play reloads the book while it plays (" .. tostring(after) .. " s)")
+    closeReader(reader)
+
+    openOff{keep_player_space = true}
+    play(plugin)
+    check(not reloadsAfter(60), "on: Play reloads nothing")
+    stop(plugin)
+    check(not reloadsAfter(60), "on: neither does Stop")
+    closeReader(reader)
+    opts = {}
+end
 
 -- 2. On, Minified player (the maintainer's Kobo): the strip from the first
 -- layout; Play and Stop never change a margin.
@@ -267,7 +333,6 @@ for _, mode in ipairs{"bottom", "last"} do
     check(reader.document.margins_set == 0, "on with " .. mode .. ": no margin change")
     closeReader(reader)
 end
-print("Keep player space on: no live margin change on Play or Stop")
 
 -- 3. No player: nothing reserved, Keep player space or not.
 for _, keep in ipairs{false, true} do
@@ -293,7 +358,6 @@ check(ds:readSetting("audiobook_overlay_margin_locked") == nil and ds:readSettin
 play(plugin); stop(plugin)
 check(reader.document.margins_set == 0, "No player: Play and Stop change nothing there")
 closeReader(reader)
-print("No player: the page stays full")
 
 -- 4. Switched in the menu in an open book: one layout, then none.
 opts = {}
@@ -344,7 +408,6 @@ opts.player_opens_as = "none"
 plugin:_applyPlayerOpensAs(was)
 check(reader.document.margins_set == 1 and ds:readSetting("copt_b_page_margin") == 15, "No player chosen: the page full again")
 closeReader(reader)
-print("Switching the settings in an open book: one layout")
 
 -- 5. Open the player: only while narration runs in this book; it opens the bar.
 opts = {player_opens_as = "none"}
@@ -367,7 +430,7 @@ closeReader(reader)
 -- 7. Closing a book while narration runs (main.lua's CloseDocument, MediaSync's
 -- stop) writes none of the player settings, whatever view is open.
 -- It stops narration too (the safety rule's "book closed while playing"),
--- whatever the player showed: kobo-player-safety.lua covers the screen side.
+-- whatever the player showed: kobo-player-forms.lua covers the screen side.
 for _, mode in ipairs{"bottom", "minified", "none", "last"} do
   for _, shown in ipairs{"bar", "corner", "nothing", "lock screen", "locked controls"} do
     opts = {player_opens_as = mode, keep_player_space = true, corner_audio_player = true}
@@ -399,7 +462,6 @@ for _, mode in ipairs{"bottom", "minified", "none", "last"} do
         mode .. ": the settings are as they were")
   end
 end
-print("Closing a book keeps the player settings")
 
 -- 8. Review fixes (R79 review: three majors).
 -- A narration player in this book, as main.lua's _narrationPlayer sees it.
@@ -467,7 +529,6 @@ reader, plugin = openBook(ds)
 check(reader.typeset.unscaled_margins[4] == 15 and marksGone(ds),
     "legacy lock, No player: a book saved with the strip and no original gets the default back")
 closeReader(reader)
-print("Older margin lock with No player: the page stays full")
 
 -- 8b. A book without its own saved margin (it inherits KOReader's default).
 opts = {keep_player_space = true, player_opens_as = "minified"}
@@ -513,7 +574,6 @@ reader, plugin = openBook(ds)
 check(reader.typeset.unscaled_margins[4] == 12, "inherited: the current default (12) comes back")
 G_reader_settings.readSetting = stock_read
 closeReader(reader)
-print("A book that inherited its margin gets it back")
 
 -- 8c. No player chosen while narration plays: the page is full at once,
 -- narration keeps playing and its cue is followed into the new layout.
@@ -564,26 +624,91 @@ check(reader.document.bottom == 15 and resynced() == 1 and plugin.media_sync.sta
 plugin.media_sync.playback_bar = nil
 stop(plugin)
 closeReader(reader)
-print("No player chosen during narration: the page is full at once")
 
--- 6. The menu: Open the player, and the two settings side by side.
-local src = assert(io.open(root .. "/main.lua")):read("*a")
-check(src:find('if self:_narrationPlayer() then return _("Open the player") end', 1, true)
-    and src:find("if self:openNarrationPlayer() then return end\n                    self:startMediaPlayback()", 1, true),
-    "the plugin menu's Play entry becomes Open the player while narration runs")
-local a = src:find('return T(_("Player opens as: %1"), labels[self:_playerOpensAs()])', 1, true)
-local b = src:find('text = _("Keep player space"),', 1, true)
-local c = src:find('return T(_("Corner player opacity: %1%")', 1, true)
-check(a and b and c and a < b and b < c and not src:sub(a, b):find("\n                    {\n                        text", 1, true),
+-- 6. The menu, built: Open the player, and the two settings side by side.
+opts = {player_opens_as = "bottom"}
+reader, plugin = openBook(settings())
+local menu = {}
+plugin:addToMainMenu(menu)
+local function label(item) return item.text or item.text_func() end
+local entry = menu.audiobook.sub_item_table[1]
+local starts = 0
+plugin.startMediaPlayback = function() starts = starts + 1 end
+check(label(entry) == "Play aligned/enriched audiobook", "no narration: the entry plays")
+entry.callback()
+check(starts == 1, "no narration: the entry starts it")
+local opened = 0
+plugin.media_sync.playback_bar = {visible = true, expand = function() opened = opened + 1; return true end}
+plugin.media_sync.state = "playing"
+check(label(entry) == "Open the player", "the plugin menu's Play entry becomes Open the player while narration runs")
+entry.callback()
+check(opened == 1 and starts == 1, "and opens the player instead of starting narration again")
+plugin.media_sync.state, plugin.media_sync.playback_bar = "stopped", nil
+local general
+for _, item in ipairs(menu.audiobook.sub_item_table) do
+    if item.text == "General settings" then general = item.sub_item_table end
+end
+local at
+for i, item in ipairs(general) do if label(item):match("^Player opens as: ") then at = i end end
+local opens_as, space = general[at], general[at + 1]
+check(label(opens_as) == "Player opens as: Bottom player" and label(space) == "Keep player space"
+    and label(general[at + 2]):match("^Corner player opacity: "),
     "Player opens as, then Keep player space, next to each other in General settings")
-for _, label in ipairs{'_("Bottom player")', '_("Minified player")', '_("No player")', '_("Last used")'} do
-    check(select(2, src:sub(a - 400, b):gsub(label:gsub("%p", "%%%0"), "")) >= 1, "choice " .. label)
+local choices = opens_as.sub_item_table_func()
+for i, want in ipairs{"Bottom player", "Minified player", "No player", "Last used"} do
+    check(choices[i].text == want and choices[i].checked_func() == (i == 1), "choice " .. want)
 end
-check(src:sub(a, b):find("help_text = _(", 1, true) and src:sub(b, c):find("help_text = _(", 1, true),
-    "each has a short help text")
+check(opens_as.help_text and space.help_text, "each has a short help text")
+check(space.enabled_func() and not space.checked_func(), "Keep player space: off, and can be switched")
+space.callback()
+check(opts.keep_player_space == true and space.checked_func(), "a tap switches it on")
+choices[3].callback()
+check(opts.player_opens_as == "none" and not space.enabled_func(), "No player chosen: Keep player space has no effect, so it is grayed")
+closeReader(reader)
 
-if failures > 0 then
-    io.stderr:write(failures .. " failure(s)\n")
-    os.exit(1)
-end
-print("kobo-player-space: all checks passed")
+-- 9. Closing a book with narration paused, then another: nothing of the closed
+-- one is typeset or left running.
+opts = {}
+local closed, paused = openBook(settings())
+local closed_doc = closed.document
+paused._audiobook_chrome_margins_applied = true -- applied live at Play
+paused.media_sync.state = paused.media_sync.STATE.PAUSED
+tick(1)
+closed:handleEvent(Event:new("CloseDocument"))
+closed.document = nil
+UI:close(closed)
+check(paused._audiobook_chrome_margins_applied == false, "the close went through the margin release")
+check(closed_doc.margins_set == 0, "closing the book re-typeset it (" .. closed_doc.margins_set .. " margin change)")
+check(closed.rolling._stepRerenderingAutomation == nil and rerenderTasks(closed) == 0,
+    "the closed book's rerendering timer is still scheduled")
+check(UI._prevent_standby_count == 0, "the closed book still blocks standby")
+-- Book B opens under a prompt (Storyteller's reading position); the reader
+-- taps a button that closes it, then keeps reading.
+local next_book = openBook(settings())
+table.remove(next_book.modules) -- without the plugin
+local prompt = {name = "prompt", handleEvent = noop, paintTo = noop}
+UI:show(prompt)
+tick(1)
+UI:close(prompt)
+local ok, err = pcall(function() for _ = 1, 8 do tick(1) end end)
+check(ok, "the closed book's rerendering step crashed the next book: " .. tostring(err))
+closeReader(next_book)
+-- Stopping narration while the book stays open still gives the page its own
+-- margins back at once (the live reflow is kept for that case), and the book's
+-- own close then tears down the rerendering that reflow started.
+reader, plugin = openBook(settings())
+plugin._audiobook_chrome_margins_applied = true
+plugin.media_sync.state = plugin.media_sync.STATE.PAUSED
+local open_doc = reader.document
+plugin:stopReadAlong()
+check(open_doc.margins_set == 1, "Stop while reading restores the margins live")
+local step = reader.rolling._stepRerenderingAutomation
+check(step and rerenderTasks(reader) == 1 and UI._prevent_standby_count == 1, "the reflow rerenders the open book")
+reader:handleEvent(Event:new("CloseDocument"))
+reader.document = nil
+UI:close(reader)
+check(open_doc.margins_set == 1 and reader.rolling._stepRerenderingAutomation == nil and rerenderTasks(reader, step) == 0
+    and UI._prevent_standby_count == 0, "the open book's close tears its rerendering down")
+for _ = 1, 8 do tick(1) end
+
+T.finish()

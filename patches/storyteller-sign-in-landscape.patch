@@ -1,0 +1,455 @@
+diff --git a/StorytellerApi.lua b/StorytellerApi.lua
+--- a/StorytellerApi.lua
++++ b/StorytellerApi.lua
+@@ -50,7 +50,7 @@
+ -- @treturn bool success
+ -- @treturn table|string Parsed JSON body on success, error message on failure
+ -- @treturn int HTTP status code
+-local function httpRequest(url, method, headers, body, timeouts)
++local function httpRequest(url, method, headers, body, timeouts, status_only)
+     local sink = {}
+     local request = {
+         url     = url,
+@@ -89,7 +89,7 @@
+         if ok then
+             parsed = result
+         else
+-            logger.warn("StorytellerApi: JSON decode error:", result)
++            if not status_only then logger.warn("StorytellerApi: JSON decode error:", result) end
+             parsed = content
+         end
+     end
+@@ -103,7 +103,7 @@
+                 err_msg = err_msg .. ": " .. parsed.error_description
+             end
+         end
+-        local reason = type(parsed) == "table" and parsed.error
++        local reason = not status_only and type(parsed) == "table" and parsed.error
+         -- Device sign-in polls answer 400 until the user approves; that is not a failure.
+         if reason ~= "authorization_pending" and reason ~= "slow_down" then
+             reason = type(reason) == "string" and reason:match("^[%w_%-%.]+$") and #reason <= 64 and reason
+@@ -162,10 +162,12 @@
+ -- @string token Bearer token
+ -- @treturn bool success
+ -- @treturn table|string Array of book objects on success, error on failure
+-function StorytellerApi:getBooks(server_url, token)
++-- Fern's book list requests log the HTTP status only. A decoder error
++-- or even a short server error label may contain private text.
++function StorytellerApi:getBooks(server_url, token, status_only)
+     local url = buildUrl(server_url, "/api/v2/books")
+     local headers = commonHeaders(token)
+-    return httpRequest(url, "GET", headers, nil, API_TIMEOUTS)
++    return httpRequest(url, "GET", headers, nil, API_TIMEOUTS, status_only)
+ end
+ 
+ --- Fetch the current reading position for a book.
+diff --git a/StorytellerAuth.lua b/StorytellerAuth.lua
+--- a/StorytellerAuth.lua
++++ b/StorytellerAuth.lua
+@@ -24,12 +24,12 @@
+     return uri
+ end
+ 
+-function StorytellerAuth.createLoginDialog(verification_uri, verification_uri_complete, user_code, close_callback)
++function StorytellerAuth.createLoginDialog(verification_uri, verification_uri_complete, user_code, close_callback, qr_size)
+     local Screen = require("device").screen
+     local screen_w, screen_h = Screen:getWidth(), Screen:getHeight()
+     local qr_widget = QRWidget:new{
+         text = verification_uri_complete or verification_uri,
+-        width = screen_w / 2, -- Reasonable size for QR
++        width = qr_size or screen_w / 2, -- Reasonable size for QR
+     }
+ 
+     local content = VerticalGroup:new{
+@@ -59,11 +59,27 @@
+         }
+     }
+ 
++    -- Fern: in landscape, a code half as wide as the screen pushes Cancel off the screen. Build the dialog once
++    -- more with a code that takes the height the rest leaves, but not less than a seventh of the screen's height
++    -- (15 mm). With a text so long that even this is too much, Cancel still ends up off the screen.
++    local over = dialog.title_group:getSize().h + dialog.buttontable:getSize().h + Size.padding.fullscreen * 2 - screen_h
++    if screen_w > screen_h and over > 0 and not qr_size then
++        qr_size = math.max(qr_widget:getSize().h - over, screen_h / 7)
++        dialog:free()
++        return StorytellerAuth.createLoginDialog(verification_uri, verification_uri_complete, user_code, close_callback, qr_size)
++    end
++
+     return dialog
+ end
+ 
++-- Fern: no more questions to the server, not even the one already scheduled: a new sign-in would revive it.
++local function stopPolling(plugin)
++    plugin.device_auth_polling = false
++    if plugin.device_auth_poll_task then UIManager:unschedule(plugin.device_auth_poll_task) end
++end
++
+ function StorytellerAuth.closeLoginDialog(plugin, dialog, message)
+-    plugin.device_auth_polling = false
++    stopPolling(plugin)
+     UIManager:close(dialog)
+     if not message then
+         return
+@@ -75,7 +91,14 @@
+     })
+ end
+ 
++-- Fern's own windows and row (patches/FernStorytellerAccount.lua). Without that file the dialogs here stay.
++local function byFern(action, plugin)
++    local Account = package.loaded.fern_storyteller_account
++    return Account and Account[action] and Account[action](plugin)
++end
++
+ function StorytellerAuth.startLogin(plugin, menu)
++    if byFern("signIn", plugin) then return end
+     if not plugin.settings.server_url then
+         UIManager:show(InfoMessage:new{
+             text = _("Please set the server URL first."),
+@@ -114,6 +137,8 @@
+     dialog = StorytellerAuth.createLoginDialog(verification_uri, verification_uri_complete, user_code, function()
+         StorytellerAuth.closeLoginDialog(plugin, dialog, nil)
+     end)
++    -- Fern: a page button or a tap outside closes the dialog without Cancel's callback.
++    dialog.tap_close_callback = function() stopPolling(plugin) end
+     UIManager:show(dialog)
+ 
+     -- Start polling
+@@ -132,7 +157,7 @@
+ 
+         if poll_ok and poll_data and poll_data.access_token then
+             -- Success!
+-            plugin.book_sync:cancelKeepKobo()
++            plugin.book_sync:cancelKeepKobo(true)
+             plugin.settings.auth_token = poll_data.access_token
+             plugin:accountChanged()
+             plugin:registerEvents()
+@@ -161,13 +186,16 @@
+     UIManager:scheduleIn(interval, plugin.device_auth_poll_task)
+ end
+ 
+-function StorytellerAuth.logout(plugin, menu)
+-    plugin.book_sync:cancelKeepKobo()
++-- answered: Fern asked and its row says the rest.
++function StorytellerAuth.logout(plugin, menu, answered)
++    if not answered and byFern("signOut", plugin) then return end
++    plugin.book_sync:cancelKeepKobo(true)
+     plugin.settings.auth_token = nil
+     plugin.settings.auto_sync = false
+     plugin:accountChanged()
+     plugin:registerEvents()
+     if menu then menu:updateItems() end
++    if answered then return end
+     UIManager:show(InfoMessage:new{
+         text = _("Logged out of Storyteller."),
+         timeout = 2,
+diff --git a/StorytellerBookLink.lua b/StorytellerBookLink.lua
+--- a/StorytellerBookLink.lua
++++ b/StorytellerBookLink.lua
+@@ -9,56 +9,153 @@
+ 
+ local StorytellerBookLink = {}
+ 
++-- A link can only be used by the sign-in that made it or by another
++-- sign-in whose own list includes the exact UUID. No tokens in the book.
++local UUID, OWNER = "storyteller_book_uuid", "storyteller_book_owner"
++local CHECK, OTHERS = "storyteller_book_check", "storyteller_book_other_links"
++local fields = { UUID, "storyteller_book_title", "storyteller_book_author",
++    "storyteller_book_match", "storyteller_book_unlinked" }
++
++local function account(plugin)
++    local settings = plugin.settings
++    if settings.server_url and settings.auth_token then
++        return require("StorytellerBookSync").accountOf(settings)
++    end
++end
++
++local function same(a, b)
++    return require("StorytellerBookSync").sameAccount(a, b)
++end
++
++local function linkKey(links, key)
++    if links[key] then return key end
++    for owner in pairs(links) do
++        if same(owner, key) then return owner end
++    end
++    return key
++end
++
++-- Remember the original sign-in for unmarked links even if the reader
++-- switches accounts on Home before opening a particular book.
++function StorytellerBookLink.prepare(plugin)
++    local settings, doc = plugin.settings, plugin.ui and plugin.ui.doc_settings
++    local key = account(plugin)
++    if settings.fern_original_link_owner == nil then settings.fern_original_link_owner = key or false end
++    if not doc or not key then return end
++    if doc:readSetting(UUID) and doc:readSetting(OWNER) == nil then
++        doc:saveSetting(OWNER, settings.fern_original_link_owner)
++    end
++    if same(doc:readSetting(OWNER), key) then return end
++    local links = doc:readSetting(OTHERS)
++    local previous = links and links[linkKey(links, key)]
++    if previous then
++        StorytellerBookLink.select(plugin)
++        for _, field in ipairs(fields) do doc:saveSetting(field, previous[field]) end
++    end
++end
++
++-- Only an explicit change of edition needs a second saved link.
++function StorytellerBookLink.select(plugin)
++    local doc, key = plugin.ui.doc_settings, account(plugin)
++    local owner = doc:readSetting(OWNER)
++    if key and owner and not same(owner, key) then
++        local links = doc:readSetting(OTHERS) or {}
++        local saved = {}
++        for _, field in ipairs(fields) do saved[field] = doc:readSetting(field) end
++        links[owner], links[linkKey(links, key)] = saved, nil
++        doc:saveSetting(OTHERS, links)
++    end
++    doc:saveSetting(OWNER, key)
++    doc:saveSetting(CHECK, nil)
++end
++
++-- The second result says a list already ruled out this UUID.
++function StorytellerBookLink.cached(plugin)
++    local doc, key = plugin.ui.doc_settings, account(plugin)
++    -- Home may have received the proof after the book opened.
++    if key and doc:readSetting(OTHERS) then StorytellerBookLink.prepare(plugin) end
++    local uuid = doc:readSetting(UUID)
++    if not uuid or not key then return nil end
++    if same(doc:readSetting(OWNER), key) then return uuid end
++    local check = doc:readSetting(CHECK)
++    if check and same(check.account, key) and check.uuid == uuid then
++        return check.found and uuid or nil, not check.found
++    end
++end
++
++function StorytellerBookLink.verify(plugin, books)
++    local doc, key = plugin.ui.doc_settings, account(plugin)
++    -- Home may have received the proof after the book opened.
++    if key and doc:readSetting(OTHERS) then StorytellerBookLink.prepare(plugin) end
++    local uuid = doc:readSetting(UUID)
++    if not uuid or not key then return nil end
++    if same(doc:readSetting(OWNER), key) then return uuid end
++    local found = false
++    for _, book in ipairs(books) do
++        if book.uuid == uuid then found = true; break end
++    end
++    doc:saveSetting(CHECK, { account = key, uuid = uuid, found = found })
++    return found and uuid or nil
++end
++
++-- A match by name. Fern also keeps what its row says about it (patches/FernBookLink.lua).
++local function link(plugin, books, book)
++    local settings, Fern = plugin.ui.doc_settings, package.loaded.fern_book_link
++    StorytellerBookLink.select(plugin)
++    settings:saveSetting("storyteller_book_uuid", book.uuid)
++    settings:saveSetting("storyteller_book_title", book.title)
++    if Fern then Fern.note(settings, plugin.ui.document.file, books, book) end
++end
++
++-- callback(uuid), or callback(nil, error, HTTP status) when the server did not give its books.
+ function StorytellerBookLink.resolveBookUuid(plugin, callback)
+-    -- 1. Check cache
+-    local cached_uuid = plugin.ui.doc_settings:readSetting("storyteller_book_uuid")
+-    if cached_uuid then
+-        callback(cached_uuid)
++    local cached_uuid, missing = StorytellerBookLink.cached(plugin)
++    if cached_uuid or missing then return callback(cached_uuid) end
++    local linked = plugin.ui.doc_settings:readSetting(UUID)
++    if linked and not require("ui/network/manager"):isConnected() then return callback(nil) end
++
++    -- Fern: Unlink this book stands until the reader chooses an edition.
++    if plugin.ui.doc_settings:readSetting("storyteller_book_unlinked") then return callback(nil) end
++
++    -- 2. Fetch book list and try matching
++    local ok, books, code = Api:getBooks(plugin.settings.server_url, plugin.settings.auth_token, true)
++    if not ok or type(books) ~= "table" then
++        logger.warn("StorytellerSync: Failed to fetch books:", tonumber(code) or 0)
++        callback(nil, books or "Network error", code)
+         return
+     end
+ 
+-    -- 2. Fetch book list and try matching
+-    local ok, books = Api:getBooks(plugin.settings.server_url, plugin.settings.auth_token)
+-    if not ok or type(books) ~= "table" then
+-        logger.warn("StorytellerSync: Failed to fetch books:", books)
+-        callback(nil, books or "Network error")
+-        return
+-    end
+-
+-    -- Try title match
+-    local props = plugin.ui.document:getProps()
+-    local local_title = props and props.title
+-    if local_title and local_title ~= "" then
+-        local lower_title = local_title:lower()
++    -- A matching title on another server is never a substitute for the chosen edition.
++    if linked then return callback(StorytellerBookLink.verify(plugin, books)) end
++
++    -- A title alone cannot distinguish editions. Only a unique size
++    -- match breaks a tie. An ambiguous title also rules out a filename guess.
++    local file = plugin.ui.document.file
++    local function match(name)
++        if not name or name == "" then return false end
++        local first, count, exact, matches = nil, 0, nil, 0
++        local size = file and require("libs/libkoreader-lfs").attributes(file, "size")
+         for _, book in ipairs(books) do
+-            if book.title and book.title:lower() == lower_title then
+-                logger.dbg("StorytellerSync: Matched by title:", book.title)
+-                plugin.ui.doc_settings:saveSetting("storyteller_book_uuid", book.uuid)
+-                plugin.ui.doc_settings:saveSetting("storyteller_book_title", book.title)
+-                callback(book.uuid)
+-                return
+-            end
+-        end
+-    end
+-
+-    -- Try filename match
+-    local file = plugin.ui.document.file
+-    if file then
+-        local util = require("util")
+-        local _, filename = util.splitFilePathName(file)
+-        if filename then
+-            local name_no_ext = filename:match("(.+)%..+$") or filename
+-            local lower_name = name_no_ext:lower()
+-            for _, book in ipairs(books) do
+-                if book.title and book.title:lower() == lower_name then
+-                    logger.dbg("StorytellerSync: Matched by filename:", book.title)
+-                    plugin.ui.doc_settings:saveSetting("storyteller_book_uuid", book.uuid)
+-                    plugin.ui.doc_settings:saveSetting("storyteller_book_title", book.title)
+-                    callback(book.uuid)
+-                    return
++            if book.title and book.title:lower() == name:lower() then
++                first, count = book, count + 1
++                local audio, ebook = book.readaloud, book.ebook
++                if size and (type(audio) == "table" and audio.status == "ALIGNED" and audio.fileSize == size
++                        or type(ebook) == "table" and ebook.fileSize == size) then
++                    exact, matches = book, matches + 1
+                 end
+             end
+         end
++        if count == 0 then return false end
++        local book = count == 1 and first or matches == 1 and exact
++        if book then link(plugin, books, book) end
++        callback(book and book.uuid or nil)
++        return true
++    end
++    local props = plugin.ui.document:getProps()
++    if match(props and props.title) then return end
++    if file then
++        local _, filename = require("util").splitFilePathName(file)
++        if filename and match(filename:match("(.+)%..+$") or filename) then return end
+     end
+ 
+     -- No auto-match — no automatic prompt on book open
+@@ -67,14 +164,23 @@
+ end
+ 
+ function StorytellerBookLink.showBookLinkDialog(plugin)
++    local Fern = package.loaded.fern_book_link
++    if Fern and Fern.choose(plugin) then return end
+     UIManager:show(InfoMessage:new{
+         text = _("Fetching books from server…"),
+         timeout = 1,
+     })
+ 
++    local target, doc = plugin.fern_sync_target, plugin.ui.doc_settings
++    local server, token = plugin.settings.server_url, plugin.settings.auth_token
++    local function current()
++        return not plugin.book_sync.closed and plugin.fern_sync_target == target and plugin.ui.doc_settings == doc
++            and plugin.settings.server_url == server and plugin.settings.auth_token == token
++    end
+     UIManager:scheduleIn(0.5, function()
++        if not current() then return end
+         Device:setIgnoreInput(true)
+-        local ok, books = Api:getBooks(plugin.settings.server_url, plugin.settings.auth_token)
++        local ok, books = Api:getBooks(plugin.settings.server_url, plugin.settings.auth_token, true)
+         Device:setIgnoreInput(false)
+ 
+         if not ok or type(books) ~= "table" then
+@@ -96,7 +202,7 @@
+             return (a.title or "") < (b.title or "")
+         end)
+ 
+-        local current_uuid = plugin.ui.doc_settings:readSetting("storyteller_book_uuid")
++        local current_uuid = StorytellerBookLink.verify(plugin, books)
+         local buttons = {}
+         for _i, book in ipairs(books) do
+             local display_text = book.title or book.uuid
+@@ -107,9 +213,13 @@
+                 {
+                     text = display_text,
+                     callback = function()
++                        if not current() then return end
+                         if book.uuid ~= plugin.ui.doc_settings:readSetting("storyteller_book_uuid") then
++                            plugin.fern_sync_target = {}
++                            if plugin.engine and plugin.engine.cancelQuestion then plugin.engine:cancelQuestion() end
+                             plugin.book_sync:cancelKeepKobo()
+                         end
++                        StorytellerBookLink.select(plugin)
+                         plugin.ui.doc_settings:saveSetting("storyteller_book_uuid", book.uuid)
+                         plugin.ui.doc_settings:saveSetting("storyteller_book_title", book.title or "")
+                         UIManager:close(plugin._book_link_dialog)
+diff --git a/main.lua b/main.lua
+--- a/main.lua
++++ b/main.lua
+@@ -82,6 +82,7 @@
+ -- stored true is kept as the choice, once. A new install gets the default.
+ function StorytellerSync:migrateAutoSync(upgraded)
+     local settings = self.settings
++    if StorytellerBookLink.prepare then StorytellerBookLink.prepare(self) end
+     if settings.auto_sync_migrated then return end
+     if upgraded and settings.auto_sync_choice == nil and settings.auto_sync == true then
+         settings.auto_sync_choice = true
+@@ -215,7 +216,7 @@
+         },
+         {
+             text_func = function()
+-                local uuid = self.ui.doc_settings:readSetting("storyteller_book_uuid")
++                local uuid = StorytellerBookLink.cached(self)
+                 local title = self.ui.doc_settings:readSetting("storyteller_book_title")
+                 if uuid and title then
+                     return T(_("Book Linked (%1 %2)"), uuid:sub(1, 8), title)
+@@ -238,6 +239,9 @@
+ -- ────────────────────────────────────────────────────────────
+ 
+ function StorytellerSync:showServerUrlDialog()
++    -- Fern's own window (patches/FernStorytellerAccount.lua); this one stays without that file.
++    local Account = package.loaded.fern_storyteller_account
++    if Account and Account.serverAddress and Account.serverAddress(self) then return end
+     local dialog
+     dialog = InputDialog:new{
+         title = _("Storyteller server URL"),
+@@ -262,9 +266,12 @@
+                             url = nil
+                         end
+                         if url ~= self.settings.server_url then
+-                            self.book_sync:cancelKeepKobo()
+-                            self.settings.server_url = url
++                            self.book_sync:cancelKeepKobo(true)
++                            local replace = package.loaded.storyteller_home_replace_sign_in
++                            if replace and self.settings.auth_token then replace(self.settings) end
++                            self.settings.server_url, self.settings.auth_token = url, nil
+                             self:accountChanged()
++                            self:registerEvents()
+                         end
+                         UIManager:close(dialog)
+                     end,
+@@ -449,6 +456,9 @@
+ -- Fern: another server URL or account, or signed out: automatic work queued
+ -- for the old one is dropped (the engine also checks this when the work runs).
+ function StorytellerSync:accountChanged()
++    if self.engine and self.engine.cancelQuestion then self.engine:cancelQuestion() end
++    if StorytellerBookLink.prepare then StorytellerBookLink.prepare(self) end
++    self.fern_sync_target = {} -- invalidate taps waiting on Wi-Fi even if the sign-in changes back
+     if self.engine and self.engine.cancelAuto then self.engine:cancelAuto() end
+     if self.book_sync.cancelAuto then self.book_sync:cancelAuto() end
+ end
+@@ -460,6 +470,8 @@
+     if self.engine then
+         self.engine:cleanup()
+     end
++    local Account = package.loaded.fern_storyteller_account
++    if Account and Account.stopSignIn then Account.stopSignIn(self) end -- with its window
+     if self.device_auth_poll_task then
+         UIManager:unschedule(self.device_auth_poll_task)
+         self.device_auth_polling = false

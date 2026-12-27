@@ -7,8 +7,8 @@ taps, holds, pager and refresh; only its look changes to the panel row:
   UI sans (not stock's monospace), the `muted` token's gray and never
   bold; a caller that dims some details (bookmarks after the current
   page) keeps two tones: dimmed muted, the others ink;
-- the current row marked by the one check (✓, in ink, after the detail),
-  not by bold (CS4);
+- the current row marked by the theme's tint and the one check (✓, in the
+  selection color, after the detail), not by bold (CS4);
 - full-width row rules in the one row-rule color (`Lists.ruleColor`), not
   stock's dark gray.
 The file browser's rows (FileChooser and its subclasses, the library
@@ -31,6 +31,7 @@ column shows and which row is current, without touching the row code.
                            false: no right column.
     current(item, menu) -> true for the current row (default: stock's
                            item_table.current).
+    page = true         -> full page with a serif heading and paper behind the rows.
     fern_list = false   -> this Menu keeps the stock look.
 ]]
 local Blitbuffer = require("ffi/blitbuffer")
@@ -70,6 +71,12 @@ function Lists.ruleColor()
     return Blitbuffer.COLOR_GRAY
 end
 local function ink() return gray("ink", Blitbuffer.COLOR_BLACK) end
+
+-- The theme's color for the current row, as in the shared windows.
+local function tone(name, floor)
+    local Fields = package.loaded.fern_fields
+    return type(Fields) == "table" and Fields.tone(name) or floor
+end
 
 -- The options of this menu: a table, or false for the stock look.
 local function optionsOf(menu)
@@ -145,7 +152,24 @@ if ok_menu and type(Menu) == "table" and Menu.init then
     local init = Menu.init
     Menu.init = function(self, ...)
         if rawget(self, "fern_list") == nil and #active > 0 then self.fern_list = active[#active] end
-        return init(self, ...)
+        -- Keep Menu's paging, result line limits, focus and live item updates.
+        local fields = package.loaded.fern_fields
+        local opts = optionsOf(self)
+        if not (opts and opts.page == true and fields and fields.face and fields.onPaper) then return init(self, ...) end
+        self.width, self.height = nil, nil
+        self.is_borderless, self.is_popout = true, false
+        self.title_face = fields.face(54, "NotoSerif-Bold.ttf")
+        self.with_bottom_line, self.bottom_line_color = true, fields.tone("line", true)
+        self.items_font_size = G_reader_settings:readSetting("items_font_size") or fields.face(38).orig_size
+        self.items_mandatory_font_size = fields.face(33).orig_size
+        local result = fields.onPaper(init, self, ...)
+        self[1].background = fields.tone("paper")
+        for _, button in ipairs{ self.page_info_left_chev, self.page_info_text, self.page_info_right_chev } do
+            if button.frame then
+                button.frame.background, button.frame.orig_background = self[1].background, self[1].background
+            end
+        end
+        return result
     end
 else
     logger.warn("Fern lists: no Menu")
@@ -168,7 +192,9 @@ local function restyleItemClass(class)
             if okd and d == false then detail = nil elseif okd and d ~= nil then detail = tostring(d) end
         end
         local current = isCurrent(entry, menu, opts)
+        local tint = current and not self.text_bgcolor and tone("tint") or nil
         if current then self.bold = entry.bold == true end
+        if tint then self.text_bgcolor = tint end
         -- A caller that dims some details (bookmarks after the current page)
         -- keeps that difference in Fern's two text tones: the dimmed details
         -- muted, the others ink (stock: dark gray and black).
@@ -178,12 +204,17 @@ local function restyleItemClass(class)
         local two_tone = dimmed or Lists.twoTone(menu)
         self.mandatory_func, self.mandatory_dim_func, self.mandatory_dim = nil, nil, nil
         self.line_color = Lists.ruleColor()
+        if opts.page == true and package.loaded.fern_fields then
+            self.text_bgcolor = self.text_bgcolor or tone("paper")
+            self.line_color = package.loaded.fern_fields.tone("rule", true)
+        end
         -- The detail in the UI sans, as on the panel and the file rows, not
         -- stock's monospace.
         self.infont = "smallinfofont"
         local spaced = detail and detail ~= "" and (detail .. "\u{2002}") or ""
         self.mandatory = current and (spaced .. Lists.CHECK) or detail
         local result = item_init(self, ...)
+        if tint and self[1] then self[1].background = tint end
         pcall(function()
             if not self.mandatory then return end
             local widget, parent, index = findDetail(self._underline_container or self, self.mandatory, self.info_face, 0)
@@ -198,7 +229,7 @@ local function restyleItemClass(class)
                     group[#group + 1] = TextWidget:new{ text = spaced, face = widget.face, fgcolor = muted(),
                         forced_height = widget.forced_height, forced_baseline = widget.forced_baseline }
                 end
-                group[#group + 1] = TextWidget:new{ text = Lists.CHECK, face = widget.face, fgcolor = ink(),
+                group[#group + 1] = TextWidget:new{ text = Lists.CHECK, face = widget.face, fgcolor = tone("selection", ink()),
                     forced_height = widget.forced_height, forced_baseline = widget.forced_baseline }
                 parent[index] = group
                 widget:free()

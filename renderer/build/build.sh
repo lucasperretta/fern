@@ -51,6 +51,13 @@ for variant in aligned-stock aligned-candidate; do
   actual=$(git -C "$tree" diff HEAD | git patch-id --stable | awk '{print $1}')
   [ "$expected" = "$actual" ] || { echo "$tree differs from the requested source patches" >&2; exit 2; }
 done
+# KOReader's own cre.cpp takes the color conversion patch, in a copy beside it and for the candidate
+# only. Another source, or another result, stops the build.
+verify() { printf '%s  %s\n' "$1" "$2" | shasum -a 256 -c -; }
+verify 904cc845346883de39cf9ff2836b300d50a6a6800a5ae3afb29225e00b9a2a42 base/cre.cpp
+cp base/cre.cpp base/cre-aligned-stock.cpp
+patch -s -o base/cre-aligned-candidate.cpp base/cre.cpp "$script_dir/color-conversion.patch"
+verify e00cdf8c39a046a58d9eb0c0adc770d8464b97a0048ef1be7cf2d5dc46edb3aa base/cre-aligned-candidate.cpp
 python3 fetch_pins.py
 for v in aligned-stock aligned-candidate; do
   python3 prepare_cross.py "$workdir/crengine-$v" "$v"
@@ -59,4 +66,4 @@ for v in aligned-stock aligned-candidate; do
   "$KOBO_LLVM_BIN/llvm-strip" --strip-unneeded -o "dist/$v/libkoreader-cre.so" "build-$v/libkoreader-cre.so"
 done
 python3 abi.py dist/aligned-stock/libkoreader-cre.so dist/aligned-candidate/libkoreader-cre.so
-shasum -a 256 "$patchfile" "$alignment" ${fixes:+"$fixes"} dist/*/libkoreader-cre.so
+shasum -a 256 "$patchfile" "$alignment" ${fixes:+"$fixes"} "$script_dir/color-conversion.patch" dist/*/libkoreader-cre.so

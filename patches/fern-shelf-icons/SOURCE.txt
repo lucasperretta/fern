@@ -1,0 +1,7 @@
+Icons of Collections & favorites and Recently opened (2-fern-collections.lua and
+2-fern-recents.lua), drawn for Fern from the approved library drawing. All are one
+black drawing; Fern paints them in the color of their place.
+
+flag, filter, star, star-fill, return, chevron-up and chevron-down are drawn for Fern. keyboard-hide,
+keyboard-show, more, plus and close follow Lucide's shapes; Lucide's license is in
+../kobo-popup-icons/LICENSE.

@@ -1,0 +1,862 @@
+[
+ {
+  "id": "status-bar",
+  "name": "Status bar",
+  "where": "both",
+  "builder": "patches/kobo-status-bar.lua:1081",
+  "trigger": "Always on Home. In a book it shows above the open panel.",
+  "measurements": "status-bar",
+  "behavior": [
+   "With 12-hour clock on, AM or PM follows the time in smaller type.",
+   "In a book, the Home control, a house with a door, closes the book and goes to Home, after a tap or a long press. Search closes the book too, then opens Search on Home.",
+   "The panel in a book, Home after a book and Home at a wake show the Wi-Fi and Bluetooth marks as last seen. A mark that changed meanwhile corrects itself a moment later."
+  ],
+  "states": [
+   {
+    "tag": "on-home",
+    "reach": "Always on Home",
+    "condition": "Battery, Wi-Fi, Bluetooth, clock, Screen, rotation and Search",
+    "pictures": [
+     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "above-panel",
+    "reach": "Open the panel on Home",
+    "condition": "On Home, above the open panel: the same controls in the same places, on the color of the panel’s rail, with a line below",
+    "builder": "patches/kobo-status-bar.lua:1132",
+    "pictures": [
+     {"asset": "26559e5b698b9606", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59e", "#dfc69c", "#ddc69e", "#dfc5a0"], "bands": [[50, 30, 1128, 56]]}
+    ]
+   },
+   {
+    "tag": "above-panel-in-book",
+    "reach": "Open the panel in a book",
+    "condition": "The Home control, a house with a door, stands at the far left, in front of the battery. Battery, Wi-Fi and Bluetooth sit further right than on Home. The line of the rail runs up through the bar.",
+    "builder": "patches/kobo-status-bar.lua:638",
+    "pictures": [
+     {"asset": "995bb34971ff9444", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59e", "#ddc69e", "#dfc5a0", "#e0c69f"], "bands": [[42, 30, 1136, 56]]}
+    ]
+   },
+   {
+    "tag": "home-pressed",
+    "reach": "Open the panel in a book, then touch the Home control",
+    "condition": "The square of the Home control turns black with a white house at the touch, up to the lines beside and below it. In Night mode it is the other way round.",
+    "builder": "patches/kobo-status-bar.lua:989",
+    "behavior": [
+     "After a tap or a long press the mark stays until Home shows. A long press goes to Home while the finger is still down.",
+     "A swipe, a finger that slides off the control or a second finger that lands after it takes the mark away, and the book stays open."
+    ],
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "radios-off",
+    "condition": "Wi-Fi and Bluetooth are off: both icons are crossed out",
+    "builder": "patches/kobo-status-bar.lua:123",
+    "pictures": [
+     {"asset": "699acc26d3f69255", "kind": "render", "date": "2026-12-26", "note": "The status bar shows both radios off.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59f", "#000000", "#2a9644"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "radio-working",
+    "condition": "The paler Wi-Fi or Bluetooth icon: a radio is joining or connecting, or it is on without a network or device",
+    "builder": "patches/kobo-status-bar.lua:123",
+    "pictures": [
+     {"asset": "a8f3bd2bdd632d7e", "kind": "render", "date": "2026-12-22", "note": "The Wi-Fi icon is the paler one.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [487, 647], "colors": [], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "bluetooth-connected",
+    "reach": "Open the Bluetooth popup from the status bar with a device ready for audio.",
+    "condition": "The Bluetooth indicator is visible above the popup. The device row says “Ready for audio”.",
+    "builder": "patches/FernBluetoothPopup.lua:493",
+    "pictures": [
+     {"asset": "ca5a117bc6925ce7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "rotation-locked",
+    "reach": "Tap the rotation icon until it is locked",
+    "condition": "The rotation arrow with a closed lock inside: the page keeps its orientation",
+    "builder": "patches/kobo-status-bar.lua:1111",
+    "pictures": [
+     {"asset": "ebeebb23b9e26b59", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "rotation-automatic",
+    "reach": "Tap the rotation icon until it is automatic",
+    "condition": "The rotation arrow with a small tilted reader inside: the page turns with the Kobo",
+    "builder": "patches/kobo-status-bar.lua:1111",
+    "pictures": [
+     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "condition": "Night mode is on: a moon takes the place of the sun",
+    "builder": "patches/kobo-status-bar.lua:1110",
+    "pictures": [
+     {"asset": "6132da610a5af74d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 117], "colors": ["#26341f", "#ffffff"], "bands": [[15, 15, 1234, 87]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "The Kobo is turned",
+    "pictures": [
+     {"asset": "25c01b30293a83eb", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1543, 54]]}
+    ]
+   },
+   {
+    "tag": "plain-battery",
+    "reach": "Remove the battery drawing file, then start Fern",
+    "condition": "The percentage as plain text in place of the battery indicator",
+    "builder": "patches/kobo-status-bar.lua:967",
+    "pictures": [
+     {"asset": "3296a9d788c15988", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[75, 32, 1103, 52]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "clock-popup",
+  "name": "Clock popup",
+  "where": "both",
+  "builder": "patches/KoboClockPopup.lua:89",
+  "trigger": "Tap the clock in the status bar",
+  "measurements": "clock-popup",
+  "behavior": [
+   "The time changes in place while the popup is open. After midnight the date and today’s mark change too, and in a new month the popup can become taller or shorter."
+  ],
+  "states": [
+   {
+    "tag": "month",
+    "condition": "A month over five weeks, the most common height: the time, the weekday, the date and the calendar with today marked",
+    "builder": "patches/KoboClockPopup.lua:62",
+    "pictures": [
+     {"asset": "563282b74601a0ad", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [177, 146, 910, 846], "bounds": [177, 146, 910, 836], "backdrop": "Home", "stored": [455, 423], "colors": ["#fffdf6", "#282828", "#31382f", "#3a6452"], "bands": [[238, 210, 781, 92], [257, 398, 745, 26], [396, 488, 588, 34], [280, 584, 716, 34], [243, 648, 754, 96], [266, 776, 731, 34], [266, 872, 383, 34]]}
+    ]
+   },
+   {
+    "tag": "four-weeks",
+    "reach": "Open it in a February of 28 days that starts on a Monday",
+    "condition": "A shorter popup: a February that starts on a Monday fills four rows",
+    "builder": "patches/KoboClockPopup.lua:62",
+    "pictures": [
+     {"asset": "065c365db49cef43", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [177, 146, 910, 740], "stored": [632, 840], "colors": ["#fffdf6", "#282828", "#31382f", "#3a6452"], "bands": [[238, 210, 781, 97], [257, 398, 745, 26], [282, 488, 702, 34], [280, 584, 718, 34], [243, 648, 746, 96], [266, 776, 730, 34]]}
+    ]
+   },
+   {
+    "tag": "six-weeks",
+    "reach": "Open it in a month of 31 days that starts on a Saturday or Sunday, or one of 30 days that starts on a Sunday",
+    "condition": "A taller popup: the month needs six rows",
+    "builder": "patches/KoboClockPopup.lua:62",
+    "pictures": [
+     {"asset": "b47bdef0fac6e0d5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [177, 146, 910, 932], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#3a6452"], "bands": [[238, 210, 781, 97], [257, 398, 745, 26], [963, 488, 13, 34], [280, 584, 703, 34], [280, 648, 740, 96], [268, 776, 728, 34], [266, 872, 730, 34], [266, 968, 156, 34]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "screen-popup",
+  "name": "Frontlight",
+  "where": "both",
+  "builder": "patches/KoboStatusPopups.lua:142 and patches/FernLightWindow.lua:83, 156, 286",
+  "trigger": "Tap the Frontlight icon in the status bar or choose Settings › Screen & light › Frontlight",
+  "measurements": "frontlight-popup",
+  "opens": {"Advanced screen settings": ["page-screen"]},
+  "states": [
+   {
+    "tag": "light-on",
+    "condition": "The two rulers show the current Brightness and Warmth.",
+    "pictures": [
+     {"asset": "894b7430d62914de", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 369, 1120, 942], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#3a6452"], "bands": [[130, 427, 960, 64], [130, 611, 1005, 50], [163, 715, 937, 69], [126, 894, 1009, 46], [167, 998, 925, 69], [135, 1197, 987, 62]]}
+    ]
+   },
+   {
+    "tag": "light-off",
+    "condition": "The Brightness ruler shows Off and Warmth stays visible.",
+    "pictures": [
+     {"asset": "db4ced79fde6bf0d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 369, 1120, 942], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#3a6452"], "bands": [[130, 427, 960, 64], [130, 608, 1005, 53], [163, 715, 937, 69], [126, 894, 1009, 46], [167, 998, 925, 69], [135, 1197, 987, 62]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "condition": "Dark is chosen",
+    "pictures": [
+     {"asset": "93f90446283f87e5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 369, 1120, 942], "stored": [632, 840], "colors": ["#000209", "#cec7d0", "#383542", "#c59bad"], "bands": [[87, 384, 1090, 912]]}
+    ]
+   },
+   {
+    "tag": "scheduled-warmth",
+    "condition": "A schedule adds the next Warmth change below the Warmth ruler.",
+    "pictures": [
+     {"asset": "e06e7095f57cd792", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 303, 1120, 1074], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[130, 361, 960, 64], [130, 545, 1005, 50], [163, 649, 937, 69], [126, 828, 1009, 46], [167, 932, 925, 69], [127, 1110, 1009, 34], [135, 1263, 987, 62]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "Brightness and Warmth have their own rulers. Set Brightness to Off to turn off the light. The first step up restores the last Brightness.",
+   "Night mode toggles the display. Advanced opens related settings."
+  ]
+ },
+ {
+  "id": "battery-indicator",
+  "name": "Battery indicator",
+  "where": "both",
+  "builder": "patches/KoboBatteryIcon.lua:171",
+  "trigger": "Left side of the status bar",
+  "measurements": "battery-indicator",
+  "states": [
+   {
+    "tag": "levels",
+    "condition": "Fill and number at several levels",
+    "pictures": [
+     {"asset": "e14b1e4dcd586a2a", "kind": "render", "date": "2026-12-23", "note": "Simulated charge, 100%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e4d3b5", "#000000", "#e5d4b6"], "bands": [[51, 31, 118, 54]]},
+     {"asset": "25952aa4b51d8728", "kind": "render", "date": "2026-12-23", "note": "Simulated charge, 50%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#000000"], "bands": [[51, 31, 118, 54]]},
+     {"asset": "3bc3819797911ffe", "kind": "render", "date": "2026-12-23", "note": "Simulated charge, 20%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#e3d2b4"], "bands": [[51, 31, 118, 54]]}
+    ]
+   },
+   {
+    "tag": "low",
+    "condition": "Below 15%: red fill. At 0% the battery is empty, with “0”",
+    "pictures": [
+     {"asset": "47802ad8d2eb2925", "kind": "render", "date": "2026-12-23", "note": "Simulated charge, 9%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#e3d2b4"], "bands": [[51, 31, 118, 54]]},
+     {"asset": "04b0d1a9dafac8db", "kind": "render", "date": "2026-12-24", "note": "Simulated charge, 0%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#e3d2b4"], "bands": [[51, 31, 118, 54]]}
+    ]
+   },
+   {
+    "tag": "charging",
+    "condition": "On a charger, also when full: green fill with a bolt before the number, or in the middle with Icon only",
+    "pictures": [
+     {"asset": "183cc1a1e949f1e5", "kind": "render", "date": "2026-12-23", "note": "Simulated charge", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#e3d2b4"], "bands": [[51, 31, 118, 54]]},
+     {"asset": "76e757a42e05bd40", "kind": "render", "date": "2026-12-23", "note": "Simulated charge, with Icon only.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#e3d2b4"], "bands": [[51, 31, 118, 54]]}
+    ]
+   },
+   {
+    "tag": "icon-only",
+    "condition": "Battery style is Icon only",
+    "pictures": [
+     {"asset": "f6e2c08adc3aa4eb", "kind": "render", "date": "2026-12-23", "note": "Simulated charge", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#000000"], "bands": [[51, 31, 118, 54]]}
+    ]
+   },
+   {
+    "tag": "unknown",
+    "reach": "Left side of the status bar while the level cannot be read",
+    "condition": "The Kobo reports no level: an empty battery with “?”",
+    "builder": "patches/KoboBatteryIcon.lua:182",
+    "pictures": [
+     {"asset": "8237ff903502ca15", "kind": "render", "date": "2026-12-23", "note": "Simulated charge", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 214, 110], "stored": [632, 840], "colors": ["#e6d5b7", "#e5d4b6", "#e4d3b5", "#e3d2b4"], "bands": [[51, 31, 118, 54]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "status-sign",
+  "name": "Status sign",
+  "where": "both",
+  "builder": "patches/kobo-status-bar.lua:765",
+  "trigger": "A background event, or a Sync the reader asked for, while the status bar shows",
+  "measurements": "status-bar",
+  "behavior": [
+   "A sign with an icon shows only the icon. Every sign here has one, so its word is never drawn; only the date (status-date) shows text."
+  ],
+  "states": [
+   {
+    "tag": "syncing",
+    "reach": "Choose Sync on Home or Sync now in a book.",
+    "condition": "The sync icon turns beside the clock while a manual Sync or Sync now is running.",
+    "builder": "patches/kobo-status-bar.lua:180–216",
+    "behavior": [
+     "Four pictures make the turn, 45° apart, one every 0.4 seconds. A picture is left out while a finger goes down, while another part of the screen changes, and while a window lies over the icon.",
+     "Another sign that shows for a few seconds takes its place for that time. A lasting one, such as USB, waits behind it, and a tap on the turning icon opens that one’s question. Otherwise the tap does nothing."
+    ],
+    "pictures": [
+     {"asset": "d2045497c963de0a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59e", "#e0c49e", "#ddc69e", "#e0c69f"], "bands": [[42, 30, 1136, 56]]}
+    ]
+   },
+   {
+    "tag": "sync-ok",
+    "reach": "Home footer › Sync completes successfully",
+    "condition": "The sync icon stands still for about 5 seconds. No word and no message box.",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:457",
+    "pictures": [
+     {"asset": "9b189fb29cd1ac42", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "downloaded",
+    "reach": "A download finishes on Home for the current account",
+    "condition": "The download icon for a moment",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:3119",
+    "pictures": [
+     {"asset": "1367f58e7658083d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "timer-ended",
+    "reach": "Let the Sleep timer run out, in a book or on Home",
+    "condition": "The timer icon when the Sleep timer runs out, whether or not something plays. Playback that runs stops with it.",
+    "builder": "forks/audiobook.koplugin/main.lua:4605",
+    "pictures": [
+     {"asset": "3ab2f16fc7a9e127", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "ssh-on",
+    "reach": "SSH starts while the panel is closed",
+    "condition": "The terminal icon after SSH starts; a tap shows the address",
+    "builder": "patches/2-local-ssh.lua:316",
+    "pictures": [
+     {"asset": "94d8e6d6b8acfc74", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   },
+   {
+    "tag": "usb-ready",
+    "reach": "Connect USB with sharing and confirmation enabled",
+    "condition": "The USB icon stays until the cable is out or the prompt is answered. A temporary sign takes precedence.",
+    "builder": "patches/2-fern-system-notices.lua:27",
+    "missing": "It needs a background event. The notices drawn alone don’t show the status sign."
+   },
+   {
+    "tag": "night-mode",
+    "condition": "A sign seen in Night mode",
+    "pictures": [
+     {"asset": "c763e0e2b2edfd95", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#26341f", "#ffffff"], "bands": [[15, 15, 1234, 87]]}
+    ]
+   },
+   {
+    "tag": "sign-in-needed",
+    "reach": "A catalog request needs a new login",
+    "condition": "The sync warning icon; a tap shows the sign-in details",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:461",
+    "missing": "It needs a background event. The notices drawn alone don’t show the status sign."
+   },
+   {
+    "tag": "failed",
+    "reach": "A catalog request fails",
+    "condition": "The sync warning icon for a new problem or an explicit retry. Repeated background failures stay quiet.",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:461",
+    "pictures": [
+     {"asset": "26d5c227f56c1401", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "status-detail",
+  "name": "Status sign details",
+  "where": "both",
+  "builder": "patches/kobo-status-bar.lua:623",
+  "trigger": "Tap a sign that has more to say",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "message",
+    "condition": "The full text with Close. A failed Sync shows a warning triangle and the title Storyteller.",
+    "pictures": [
+     {"asset": "eef923850a71abdd", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 370, 55], [140, 794, 914, 38], [143, 841, 288, 28], [132, 936, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "auto-warmth",
+  "name": "Auto warmth and Night mode",
+  "where": "both",
+  "builder": "plugins/autowarmth.koplugin/main.lua:611",
+  "trigger": "Automatic lighting › Auto warmth and night mode",
+  "measurements": "panel",
+  "opens": {
+   "About auto warmth and night mode": ["auto-warmth/about"],
+   "Activate": ["auto-warmth/activate"],
+   "Location settings": ["auto-warmth/location"],
+   "A row of Location settings": ["auto-warmth-place"],
+   "Fixed schedule settings › a row": ["auto-warmth/time", "auto-warmth/order-question"],
+   "Warmth and night mode settings › a row": ["auto-warmth/warmth", "auto-warmth/night-mode-step"],
+   "Frontlight off during day": ["auto-warmth/frontlight-offset"],
+   "A row that shows its current parameters": ["auto-warmth/sun-times"],
+   "Hold Frontlight off during day or Control": ["auto-warmth/help"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Schedule and options",
+    "missing": "A fixture of the current schedule options is missing."
+   },
+   {
+    "tag": "about",
+    "reach": "Automatic lighting › Auto warmth and night mode › About auto warmth and night mode",
+    "condition": "A long message box, from About auto warmth and night mode",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "4d71c30530b92276", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 336, 1072, 1008], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 382, 962, 38], [135, 428, 825, 38], [132, 520, 574, 38], [135, 612, 578, 38], [135, 658, 639, 29], [135, 704, 537, 38], [134, 796, 898, 38], [133, 842, 854, 38], [132, 888, 892, 38], [134, 935, 226, 28], [132, 1026, 968, 38], [135, 1072, 906, 38]]}
+    ]
+   },
+   {
+    "tag": "location",
+    "reach": "Automatic lighting › Auto warmth and night mode › Location settings",
+    "condition": "Rows for the place the sun times are worked out for",
+    "builder": "plugins/autowarmth.koplugin/main.lua:656",
+    "missing": "A fixture of the current location settings page is missing."
+   },
+   {
+    "tag": "activate",
+    "reach": "Automatic lighting › Auto warmth and night mode › Activate",
+    "condition": "Choices for when the schedule works",
+    "builder": "plugins/autowarmth.koplugin/main.lua:625",
+    "missing": "A fixture of the current activation choices is missing."
+   },
+   {
+    "tag": "time",
+    "reach": "Automatic lighting › Auto warmth and night mode › Fixed schedule settings › a row",
+    "condition": "“Set time”: time picker with Set time and Invalidate",
+    "builder": "plugins/autowarmth.koplugin/main.lua:938",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "1581b0a5be65d027", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 676], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 557, 221, 43], [389, 697, 506, 29], [284, 764, 695, 102], [136, 925, 992, 96], [136, 1049, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "warmth",
+    "reach": "Automatic lighting › Auto warmth and night mode › Warmth and night mode settings › a row",
+    "condition": "“Enter percentage of warmth.”: number editor for one step, with a Night mode check box while the schedule also controls Night mode",
+    "builder": "plugins/autowarmth.koplugin/main.lua:1051",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "night-mode-step",
+    "reach": "Automatic lighting › Auto warmth and night mode › Warmth and night mode settings › a row, while only Night mode is controlled",
+    "condition": "“Night mode” with Turn off, Turn on and Cancel",
+    "builder": "plugins/autowarmth.koplugin/main.lua:1091",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "e5ec2998614f65e0", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 743, 317, 55], [132, 856, 999, 96]]}
+    ]
+   },
+   {
+    "tag": "order-question",
+    "reach": "Set a time that is out of order",
+    "condition": "“This time is before the previous time. Adjust the previous time?” or “This time is after the subsequent time. Adjust the subsequent time?”",
+    "builder": "plugins/autowarmth.koplugin/main.lua:957",
+    "measurements": "question",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "frontlight-offset",
+    "reach": "Automatic lighting › Auto warmth and night mode › Frontlight off during day, with expert mode on",
+    "condition": "“Offset for frontlight off”: number editor in minutes, with Disable",
+    "builder": "plugins/autowarmth.koplugin/main.lua:712",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "sun-times",
+    "reach": "Automatic lighting › Auto warmth and night mode › a row that shows its current parameters",
+    "condition": "A message box with the times of the sun or of the schedule",
+    "builder": "plugins/autowarmth.koplugin/main.lua:1284",
+    "measurements": "message-box",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "help",
+    "reach": "Automatic lighting › Auto warmth and night mode › hold Frontlight off during day or Control",
+    "condition": "A message box about the row: what Frontlight off during day does, or that a tap goes through warmth only, warmth and Night mode, and Night mode only",
+    "builder": "plugins/autowarmth.koplugin/main.lua:753",
+    "measurements": "message-box",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "auto-warmth-place",
+  "name": "Auto warmth location",
+  "where": "both",
+  "builder": "plugins/autowarmth.koplugin/main.lua:842",
+  "trigger": "Auto warmth › Location settings",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "name",
+    "condition": "Name field",
+    "builder": "plugins/autowarmth.koplugin/main.lua:807",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "a0d10063a4abda6f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 341, 409, 43], [136, 462, 992, 98], [136, 589, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "coordinates",
+    "condition": "Two numbers",
+    "pictures": [
+     {"asset": "4bddbffaa9e64097", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 196, 1072, 613], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[148, 250, 334, 43], [139, 381, 126, 26], [136, 418, 992, 84], [139, 530, 158, 34], [153, 595, 79, 28], [136, 680, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "altitude",
+    "condition": "Number editor",
+    "builder": "plugins/autowarmth.koplugin/main.lua:880",
+    "pictures": [
+     {"asset": "577a4217ad5ce0c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[145, 557, 225, 43], [389, 733, 486, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+    ]
+   },
+   {
+    "tag": "action-name",
+    "condition": "Type the name to show for the automatic lighting action.",
+    "pictures": [
+     {"asset": "9f108250f02ab0dc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[145, 341, 348, 43], [136, 462, 992, 98], [137, 589, 990, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "auto-warmth-question",
+  "name": "Night mode changed",
+  "where": "both",
+  "builder": "plugins/autowarmth.koplugin/main.lua:257",
+  "trigger": "Change Night mode while Auto warmth controls it",
+  "measurements": "radio-choice",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Select when Fern should warn again, then choose Apply. Cancel leaves the warning setting as it was.",
+    "pictures": [
+     {"asset": "7c3cf1af5289f127", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 429, 1072, 821], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#3a6452", "#252a24"], "bands": [[136, 478, 566, 55], [140, 608, 638, 38], [142, 697, 976, 38], [144, 807, 826, 38], [144, 917, 546, 38], [142, 1027, 814, 38], [132, 1120, 1000, 96]]}
+    ],
+    "reach": "Change Night mode while Auto warmth can change it on a schedule.",
+    "builder": "patches/2-fern-setting-windows.lua:53"
+   }
+  ]
+ },
+ {
+  "id": "battery-style",
+  "name": "Battery style",
+  "where": "both",
+  "builder": "patches/kobo-theme-menu.lua:617, 685",
+  "trigger": "Theme & colors › Battery style",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Percentage inside or Icon only",
+    "pictures": [
+     {"asset": "797c558d82ef77f4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 1010, 40], [197, 385, 225, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "number-contrast",
+  "name": "Number contrast",
+  "where": "both",
+  "builder": "patches/kobo-theme-menu.lua:617, 690",
+  "trigger": "Theme & colors › Number contrast",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "How the digits stand out",
+    "pictures": [
+     {"asset": "928b5241b78b2f9e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 3], [197, 278, 1010, 40], [197, 385, 185, 37], [197, 492, 360, 37]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "battery-window",
+  "name": "Battery",
+  "where": "both",
+  "builder": "patches/FernBatteryWindow.lua:302",
+  "trigger": "Tap the battery indicator",
+  "measurements": "status-window",
+  "behavior": [
+   "A plug, an unplug and a wake update the open window. The level is not read again while nothing happens.",
+   "Below 15% on battery it says Low battery."
+  ],
+  "opens": {"Battery statistics": ["battery-statistics"]},
+  "states": [
+   {
+    "tag": "on-battery",
+    "condition": "On battery. With enough history, Fern estimates the time left and shows the change since the last charge.",
+    "pictures": [
+     {"asset": "6610bfefce761640", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [125, 644, 563, 47], [126, 747, 299, 100], [123, 906, 364, 47], [123, 971, 825, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "low",
+    "condition": "Below 15%: Low battery",
+    "pictures": [
+     {"asset": "94f08aa166d5ac45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#252a24"], "bands": [[120, 471, 1014, 114], [125, 644, 563, 47], [127, 747, 462, 100], [123, 906, 361, 47], [123, 971, 742, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "zero",
+    "condition": "0%: a real reading, without an estimate",
+    "pictures": [
+     {"asset": "e5cf3366543f3a40", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#272727"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [125, 747, 192, 100], [125, 906, 256, 47], [123, 971, 825, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "zero-charging",
+    "condition": "0% while charging, before any gain: only the charge and Charging",
+    "pictures": [
+     {"asset": "130743e7a41df95c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 477, 1120, 726], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#272727"], "bands": [[120, 504, 1014, 114], [123, 677, 154, 47], [125, 780, 192, 100], [123, 939, 196, 47], [127, 1081, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "charging",
+    "condition": "Estimated time for charging, and the gain so far. Without a sure gain, only the charge and Charging.",
+    "pictures": [
+     {"asset": "2c76c9efdaec0cd1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [125, 644, 607, 47], [126, 747, 288, 99], [123, 906, 326, 47], [125, 971, 814, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "not-charging",
+    "condition": "A cable without an active charge: On the cable · Not charging",
+    "pictures": [
+     {"asset": "0ecacfc72bd17a73", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [125, 747, 270, 100], [123, 906, 599, 47], [125, 971, 811, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "charged",
+    "condition": "100%: Charged · On the cable",
+    "pictures": [
+     {"asset": "19e0196dee672c9f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [128, 747, 345, 100], [123, 906, 500, 47], [125, 971, 811, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "little-use",
+    "condition": "Not enough use yet to work out the time left",
+    "pictures": [
+     {"asset": "21f29df6ef1745e7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 412, 1120, 856], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#525849"], "bands": [[120, 439, 1014, 114], [123, 612, 154, 47], [124, 715, 271, 100], [123, 874, 234, 47], [123, 939, 744, 47], [125, 1004, 984, 47], [127, 1146, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "no-use",
+    "condition": "No use recorded yet",
+    "pictures": [
+     {"asset": "f74ceb0cd2ec3e5a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 416, 1120, 847], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 443, 1014, 114], [123, 616, 154, 47], [125, 719, 270, 100], [123, 878, 234, 47], [125, 943, 882, 47], [124, 999, 417, 47], [127, 1141, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "unknown",
+    "condition": "The Kobo reports no level: ?",
+    "pictures": [
+     {"asset": "6e105aafcfa7c356", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#252a24"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [121, 747, 61, 66], [136, 825, 24, 23], [123, 906, 418, 47], [121, 971, 685, 47], [127, 1113, 992, 50]]}
+    ]
+   },
+   {
+    "tag": "statistics-off",
+    "condition": "The Battery statistics plugin is off: the charge, and no row below",
+    "pictures": [
+     {"asset": "2e3fc331a445c381", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 496, 1120, 688], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#525849"], "bands": [[120, 523, 1014, 114], [123, 696, 154, 47], [125, 799, 270, 100], [123, 958, 350, 36], [121, 1023, 1018, 47], [122, 1079, 287, 36]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "battery-statistics",
+  "name": "Battery statistics",
+  "where": "both",
+  "builder": "patches/FernBatteryWindow.lua:240",
+  "trigger": "Battery indicator › Battery statistics, or Settings › Sleep & power › Battery statistics",
+  "measurements": "status-window",
+  "behavior": ["The charge stays visible with the plugin off. Battery statistics is then unavailable."],
+  "opens": {"Clear battery history…": ["clear-battery-statistics"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Time and use awake and sleeping, the time left and the last charge",
+    "pictures": [
+     {"asset": "ba38023085ea2eb9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 279, 1120, 1122], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 315, 995, 73], [267, 390, 225, 41], [122, 501, 343, 41], [489, 601, 645, 41], [120, 707, 1015, 31], [124, 813, 1012, 31], [124, 919, 1012, 31], [120, 1025, 1015, 31], [124, 1125, 1011, 41], [127, 1270, 992, 59]]}
+    ]
+   },
+   {
+    "tag": "little-history",
+    "condition": "Too little use: the rates and the time left show a dash",
+    "pictures": [
+     {"asset": "b4a83a1a04e2bb7e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 210, 1120, 1260], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 246, 995, 73], [267, 321, 225, 41], [122, 432, 343, 41], [489, 532, 645, 41], [120, 638, 1015, 31], [124, 744, 1012, 31], [124, 850, 1012, 31], [120, 956, 1016, 31], [124, 1078, 863, 41], [124, 1194, 1011, 41], [127, 1339, 992, 59]]}
+    ]
+   },
+   {
+    "tag": "no-history",
+    "condition": "No use recorded since the last charge: no table and nothing to clear",
+    "pictures": [
+     {"asset": "2145904972cf3e6a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 672, 1120, 335], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[133, 708, 995, 73], [267, 783, 225, 41], [124, 892, 731, 41]]}
+    ]
+   },
+   {
+    "tag": "no-level",
+    "condition": "The Kobo reports no level: the time left shows a dash",
+    "pictures": [
+     {"asset": "6e198ad4d798d1ad", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 212, 1120, 1255], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 248, 995, 71], [122, 429, 343, 41], [489, 529, 645, 41], [120, 635, 1015, 31], [124, 741, 1012, 31], [124, 847, 1012, 31], [120, 953, 1016, 31], [120, 1075, 603, 41], [124, 1191, 1011, 41], [127, 1336, 992, 59]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "clear-battery-statistics",
+  "name": "Clear battery history",
+  "where": "both",
+  "builder": "patches/FernBatteryWindow.lua:337",
+  "trigger": "Battery statistics › Clear battery history…",
+  "measurements": "status-window",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "Clear battery history?",
+    "pictures": [
+     {"asset": "6bf4d9fbea381d00", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 538, 1059, 603], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 565, 787, 114], [155, 753, 846, 36], [153, 809, 915, 47], [151, 865, 722, 47], [311, 955, 801, 138]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "battery-charge-notice",
+  "name": "Battery level notice",
+  "where": "both",
+  "builder": "patches/2-fern-system-notices.lua:210",
+  "trigger": "Unplugged, the charge reaches the alarm level or 5 %, whichever is lower",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "message",
+    "reach": "Unplug the Kobo and let the charge fall to the alarm level or 5 %, whichever is lower",
+    "condition": "“Battery %1 %” and “Charge the Kobo soon.” once, until the charge rises above that level",
+    "pictures": [
+     {"asset": "82b30aa4e55c8b51", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 763, 973, 53], [142, 896, 400, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "battery-alarm",
+  "name": "High battery and memory warnings",
+  "where": "both",
+  "builder": "patches/2-fern-system-notices.lua:152",
+  "trigger": "The charge rises above the upper alarm level while the Kobo charges, or memory use is high",
+  "measurements": "window",
+  "behavior": [
+   "Each check needs its switch under Device status alerts and runs every 10 minutes at first.",
+   "The two questions need an answer: Back, a tap outside and a page button leave them open."
+  ],
+  "opens": {"The answer that restarts Fern": ["battery-alarm/memory-restart"]},
+  "states": [
+   {
+    "tag": "warning",
+    "reach": "Lower the upper limit in Device status alerts, turn on Battery level and charge past it",
+    "condition": "“High battery level: %1 %” with Remind me later and Dismiss, only while the Kobo charges. The upper limit is 100% at first, so it shows only after the limit is lowered.",
+    "builder": "patches/2-fern-system-notices.lua:180",
+    "pictures": [
+     {"asset": "4d38169cb25473b5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 651, 55], [143, 817, 739, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "memory-warning",
+    "reach": "Turn on the memory alarm and let memory use pass its limit",
+    "condition": "“High memory usage: %1 MB” with Not now and Restart Fern; it does not depend on the charge",
+    "builder": "patches/2-fern-system-notices.lua:185",
+    "pictures": [
+     {"asset": "a8ada040caa468a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 776, 55], [144, 817, 409, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "memory-restart",
+    "reach": "Choose Restart in the memory warning, or let Fern restart by itself above the limit in a book",
+    "condition": "“High memory usage!” and “Fern is restarting…”",
+    "builder": "patches/2-fern-system-notices.lua:203",
+    "pictures": [
+     {"asset": "e2c836671fadef97", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 897, 326, 37]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "alert-values",
+  "name": "Device alert values",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdevicestatus.lua:187",
+  "trigger": "Advanced › Device & USB › Device status alerts",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "values",
+    "condition": "Set the low and high battery alert levels.",
+    "pictures": [
+     {"asset": "b74391d928b57fdc", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 357, 1072, 966], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 412, 524, 55], [139, 544, 881, 27], [138, 591, 154, 36], [139, 638, 827, 36], [138, 685, 154, 36], [322, 801, 627, 47], [157, 879, 950, 102], [136, 1070, 992, 96], [136, 1194, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "time-date",
+  "name": "Set time and date",
+  "where": "both",
+  "builder": "frontend/ui/elements/common_settings_menu_table.lua:159",
+  "trigger": "Language, time & units › Time and date",
+  "measurements": "number-editor",
+  "opens": {"Set time, or Set date": ["time-date/result"]},
+  "states": [
+   {
+    "tag": "time",
+    "condition": "Time picker",
+    "pictures": [
+     {"asset": "aa4fbc304a5d1d7f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 564, 1072, 552], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 619, 221, 43], [389, 759, 506, 29], [284, 826, 695, 102], [136, 987, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "date",
+    "condition": "Date picker",
+    "pictures": [
+     {"asset": "131189435b71a940", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 372, 1072, 936], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 427, 217, 43], [292, 599, 673, 38], [219, 666, 826, 134], [473, 848, 318, 5], [272, 858, 673, 42], [219, 954, 826, 134], [136, 1179, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "result",
+    "reach": "Set a time or a date",
+    "condition": "“Current time: %1:%2”, “Time couldn't be set”, “Current date: %1-%2-%3” or “Date couldn't be set”",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "fb55436c9557740f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 750, 357, 29], [132, 846, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "clock-sync",
+  "name": "Synchronize clock",
+  "where": "both",
+  "builder": "plugins/timesync.koplugin/main.lua:55",
+  "trigger": "Language, time & units › Synchronize clock",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "running",
+    "condition": "“Synchronizing time. This may take several seconds.”",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "pictures": [
+     {"asset": "7005f99779dee336", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 540, 38]]}
+    ]
+   },
+   {
+    "tag": "done",
+    "condition": "“New time is %1.” or “Time synchronized.”, for three seconds",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "pictures": [
+     {"asset": "bc3fdad08912914a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [195, 786, 874, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[243, 826, 775, 28]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Failed to retrieve time from server. Please check your network configuration.”, for three seconds",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "pictures": [
+     {"asset": "59fcdbd6113d9c8c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 756, 1072, 168], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 802, 932, 38], [135, 848, 400, 38]]}
+    ]
+   }
+  ]
+ }
+]

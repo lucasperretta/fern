@@ -47,11 +47,23 @@ local function control(action)
     return parse(result)
 end
 
+-- The status check under way in the background, if any (askStatus). Whatever reads the state itself,
+-- or changes it, forgets the check first: an answer from before must not count after. Without its
+-- `.part` file the check has nothing to rename at its end, so no file stays behind.
+local checking
+local function forgetCheck()
+    if not checking then return end
+    os.remove(checking.path .. ".part")
+    os.remove(checking.path)
+    checking = nil
+end
+
 -- A start waits up to 3 s for the listener, so a restart nobody tapped runs in the
 -- background and a timer reads its result: page turns and narration go on.
 local runs = 0
 local ended
 local function runInBackground(ask)
+    forgetCheck() -- its end reads the state
     runs = runs + 1
     local run = {action = ask.action, menu = ask.menu, quiet = ask.quiet}
     local path = "/tmp/local-ssh-control." .. runs
@@ -80,9 +92,9 @@ local function runInBackground(ask)
 end
 
 local checkConnection
-local function watch()
+local function watch(always)
     UIManager:unschedule(checkConnection)
-    if owns_listener then UIManager:scheduleIn(5, checkConnection) end
+    if always or owns_listener then UIManager:scheduleIn(5, checkConnection) end
 end
 
 local function setHold(value)
@@ -110,22 +122,141 @@ local function setHold(value)
     end
 end
 
-local function refreshStatus()
-    local status = control("status")
-    local address, connection
-    if status then address, connection = status:match("^(%S+) (%a+)$") end
+-- What the script answered: the status, and without an address who owns the listener.
+local function take(address, connection, ownership)
     running = address ~= nil
     address_now = address
     if running then
         owns_listener = true
-    else
-        local ownership = control("ownership")
-        if ownership then owns_listener = ownership == "owned" end
+    elseif ownership then
+        owns_listener = ownership == "owned"
     end
     if not running or connection == "connected" then grace_until = nil end
     setHold(running and (connection == "connected"
         or (grace_until ~= nil and UIManager:getTime() < grace_until)))
     return address
+end
+
+local function readStatus(status)
+    if status then return status:match("^(%S+) (%a+)$") end
+end
+
+-- The state right now: Fern's thread waits for the script. For a tap, a start, a stop and a restart.
+local function refreshStatus()
+    forgetCheck()
+    local address, connection = readStatus((control("status")))
+    return take(address, connection, not address and control("ownership") or nil)
+end
+
+-- The checks nobody tapped for, every five seconds and when a menu is built, run in the
+-- background, so pages and narration don't wait for the script. This touches the path to sleep,
+-- because the hold for a client and the timers that ask for it depend on the answer: one answer is
+-- awaited at a time, for up to 30 s, and one that can't be had this way is read directly.
+local CHECK_LIMIT = 30
+-- The firmware has no `timeout`, so the check has a session of its own and a sleep as its watchdog.
+-- A check that ends stops the sleep, and nothing is left. A sleep that runs out means that something
+-- hangs: Python then ends the whole session, the script, what it runs and this shell too.
+-- The shell makes the `.part` file before it returns, so forgetCheck always finds it.
+-- The path is that of control.sh, whatever Fern was started with.
+local CHECK = [[PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+command -v setsid >/dev/null || exit 3
+exec >{path}.part 2>&1 </dev/null
+setsid /bin/sh -c '
+    sleep {limit} >/dev/null 2>&1 & watchdog=$!
+    ( /bin/sh {script} status; r=$?; printf "\nRESULT:%s\n" "$r"
+      if [ "$r" != 0 ]; then /bin/sh {script} ownership; printf "\nRESULT:%s\n" "$?"; fi
+      mv {path}.part {path}; kill -KILL "$watchdog" ) &
+    exec >/dev/null 2>&1
+    wait "$watchdog" && /usr/bin/python3 -IS -c "import os, sys; os.killpg(int(sys.argv[1]), 9)" "$$"
+' &]]
+local checks = os.time() -- so a new Fern doesn't use the names of the one before
+local pause, resume, refreshOpenPanel
+
+-- Once per run of Fern: why Fern waits for the script again.
+local told
+local function notInBackground(reason)
+    if told then return end
+    told = true
+    logger.warn("Local SSH: the status check didn't start in the background, so Fern waits for it:", reason)
+end
+
+local function answered(check, answer)
+    local status, ownership = answer:match("^(.-\nRESULT:%d+\n)(.*)$")
+    local was_running, was_address, was_owned = running, address_now, owns_listener
+    if not check.gave_up and not status then
+        notInBackground(check.failure or "no result in its file")
+        refreshStatus()
+    else
+        forgetCheck()
+        local address, connection = readStatus((parse(status)))
+        take(address, connection, (parse(ownership)))
+    end
+    if not owns_listener then UIManager:unschedule(checkConnection) end
+    if check.pause and owns_listener then
+        pause()
+        -- The connection that would have restarted it came before this answer. The pause has just read the state.
+        if check.reconnected then resume(true) end
+    elseif check.for_menu
+            and (running ~= was_running or address_now ~= was_address or owns_listener ~= was_owned) then
+        refreshOpenPanel()
+    end
+end
+
+local function askStatus(for_menu)
+    -- Counted from the question, so the answers come at least as often as when Fern waited for them.
+    watch(true)
+    if checking then
+        checking.for_menu = checking.for_menu or for_menu
+        return
+    end
+    checks = checks + 1
+    local check = {path = "/tmp/local-ssh-status." .. checks, asked = time.now(), for_menu = for_menu}
+    -- `asked` is the real time: UIManager's is that of the last task round, which can be long ago.
+    checking = check
+    local function collect()
+        if checking ~= check then return end
+        local file = io.open(check.path)
+        if file then
+            local answer = file:read("*a")
+            file:close()
+            answered(check, answer or "")
+        elseif UIManager:getTime() - check.asked < time.s(CHECK_LIMIT) then
+            UIManager:scheduleIn(0.1, collect)
+        else
+            check.gave_up = true
+            answered(check, "")
+        end
+    end
+    local launched, _, code = os.execute((CHECK:gsub("{(%a+)}", {path = check.path, limit = CHECK_LIMIT, script = script})))
+    if launched == 0 or launched == true then
+        UIManager:scheduleIn(0.1, collect)
+    else
+        check.failure = "shell result " .. (code or (launched or -256) / 256) -- 3: no setsid
+        answered(check, "")
+    end
+end
+
+-- KOReader's sleep and Wi-Fi idle timers decide by the hold. One that comes due while a check runs
+-- decides after its answer, as when Fern waited for the script: the check may just be finding a client.
+-- It waits for that one check only, so a script that doesn't answer never holds it for long.
+local waits = setmetatable({}, {__mode = "k"})
+local function decidesLater(timer, task, ...)
+    local waits_for = waits[timer]
+    waits[timer] = nil
+    if held or not task or not checking or (waits_for and waits_for ~= checking) then return false end
+    waits[timer] = checking
+    UIManager:scheduleIn(0.1, task, ...)
+    return true
+end
+
+local scheduleActivityCheck = NetworkListener._scheduleActivityCheck
+function NetworkListener:_scheduleActivityCheck()
+    if decidesLater(NetworkListener, NetworkListener._scheduleActivityCheck) then
+        NetworkListener._activity_check_scheduled = true -- so stock's unschedule finds it
+        return
+    end
+    return scheduleActivityCheck(self)
 end
 
 -- A nil sample means the stock idle timer can't conclude the network is idle.
@@ -150,6 +281,7 @@ userpatch.registerPatchPluginFunc("autosuspend", function(plugin)
     plugin._local_ssh_suspend_patch = true
     local schedule = plugin._schedule
     function plugin:_schedule(...)
+        if decidesLater(self, self.task, ...) then return end
         if not held then return schedule(self, ...) end
         -- Scope the flag to the stock timer call. KeepAlive and AutoTurn still own their settings.
         local previous = PluginShare.pause_auto_suspend
@@ -160,10 +292,7 @@ userpatch.registerPatchPluginFunc("autosuspend", function(plugin)
     end
 end)
 
-function checkConnection()
-    refreshStatus()
-    watch()
-end
+function checkConnection() askStatus() end
 
 -- Confirmations and status answers close after 4 s. An error (`failed`)
 -- stays until the next tap or key, so it can still be read after a look away.
@@ -208,7 +337,11 @@ local function start(menu)
     local function connected()
         if starting ~= request then return end
         starting = nil
-        if background then queued = {action = "start", menu = menu}; return end
+        if background then
+            forgetCheck()
+            queued = {action = "start", menu = menu}
+            return
+        end
         local message, err = control("start")
         if message then
             owns_listener = true
@@ -277,6 +410,7 @@ local function stop(menu, quiet, action)
     failed = nil
     if action ~= "pause" then resume_wanted = nil end
     if background then
+        forgetCheck()
         queued = {action = action, menu = menu, quiet = quiet}
         return true
     end
@@ -302,7 +436,7 @@ local function pendingStart()
     return background and (background.action == "start" or background.action == "resume")
 end
 
-local function refreshOpenPanel()
+function refreshOpenPanel()
     UIManager:broadcastEvent(Event:new("FernSSHStatusChanged"))
 end
 
@@ -312,7 +446,7 @@ local function sshMenu()
         id = "ssh",
         text = _("SSH access"),
         checked_func = function() return running end,
-        -- No shell call while painting: the 5 s status watch keeps it current.
+        -- No shell call while painting: the 5 s status check keeps it current.
         mandatory_func = function() return running and address_now or nil end,
         sub_item_table = {
             fern_ssh = true,
@@ -366,7 +500,7 @@ function MenuSorter:mergeAndSort(prefix, items, order)
     for _, tab in ipairs(tabs) do
         if tab.id == "tools" then
             table.insert(tab, 1, sshMenu())
-            if pcall(refreshStatus) then watch() end
+            pcall(askStatus, true)
             logger.info("Local SSH: added SSH access to Tools", prefix)
             return tabs
         end
@@ -377,12 +511,15 @@ end
 
 -- The listener is bound to one address, so sleep and a lost connection stop it.
 -- If it was on, it starts again at the next connection, at the address that brings.
-local function pause()
+function pause()
     local heading = queued and queued.action or background and background.action
     if heading then
+        forgetCheck() -- that control ends with a fresh one
         -- During a control, an access on its way on stops when that control ends.
         if heading ~= "start" and heading ~= "resume" then return end
     elseif not owns_listener then
+        -- The way to sleep doesn't wait for a check: if it finds a listener, its answer stops that.
+        if checking then checking.pause, checking.reconnected = true, nil end
         return
     end
     stop(nil, true, "pause")
@@ -391,17 +528,18 @@ local function pause()
     logger.info("Local SSH: stopped for sleep or a lost connection; restarts on reconnect")
 end
 
-local function resume()
+function resume(just_read)
     if not resume_wanted or starting or stopping then return end
     if background then reconnected = true; return end
     reconnected = nil
     if not (NetworkMgr:isWifiOn() and NetworkMgr:isConnected()) then return end
-    if refreshStatus() then
+    if not just_read then refreshStatus() end
+    if running then
         resume_wanted = nil
         refreshOpenPanel()
         return
     end
-    -- The script refuses after a Stop made anywhere (Fern or Kobo Home) and first
+    -- The script refuses after a Stop made anywhere (in Fern or from outside it) and first
     -- stops a listener left at an earlier address.
     runInBackground({action = "resume"})
     refreshOpenPanel()
@@ -462,6 +600,7 @@ local onNetworkConnected = NetworkListener.onNetworkConnected
 function NetworkListener:onNetworkConnected(...)
     -- After the other listeners: starting takes about a second.
     if resume_wanted then UIManager:nextTick(resume) end
+    if checking and checking.pause then checking.reconnected = true end
     return onNetworkConnected(self, ...)
 end
 
@@ -482,15 +621,19 @@ local function keptAcrossRestart(self, exit_code)
 end
 
 function UIManager:quit(exit_code, ...)
-    if exit_code ~= false and not self._fern_test_closing_start_box and not keptAcrossRestart(self, exit_code) then
+    local leaving = exit_code ~= false and not self._fern_test_closing_start_box
+    if leaving and not keptAcrossRestart(self, exit_code) then
         if background then
             -- Fern doesn't wait for the control in progress: the script's Stop waits for it.
             resume_wanted, queued = nil, nil
             os.execute(("/bin/sh %s stop </dev/null >/dev/null 2>&1 &"):format(script))
-        elseif owns_listener or starting then
-            stop(nil, true)
+        else
+            -- A menu's check may be about to find a listener, and no answer comes after this.
+            if checking and not owns_listener then refreshStatus() end
+            if owns_listener or starting then stop(nil, true) end
         end
     end
+    if leaving then forgetCheck() end
     return quit(self, exit_code, ...)
 end
 

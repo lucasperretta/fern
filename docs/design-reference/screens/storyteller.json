@@ -1,0 +1,931 @@
+[
+ {
+  "id": "download-sheet",
+  "name": "Download book and download queue",
+  "where": "Home",
+  "builder": "patches/storyteller-home/StorytellerBookActions.lua:536",
+  "trigger": "Hold a Storyteller book on Home, or tap one that has a download job or is no longer on the server",
+  "measurements": "homesheet",
+  "behavior": [
+   "When the download finishes with the sheet open, the Home book sheet of the local book replaces it. A tap on a local book opens it.",
+   "Below these rows the sheet offers Book details, except with “Book unavailable”, which stands alone. A download that loses its connection goes back to Waiting.",
+   "When the book changes on the server while the sheet is open, the heading follows. Nothing marks the change.",
+   "The Download failed row is still there when the sheet opens again.",
+   "A sign-in that expired stops the download queue and keeps its books. After Logout and Login they go on by themselves, once the server confirms the same account on the same server. Until then nothing on Home shows them. Another account ends that queue.",
+   "A short fault of the server puts the book back to Waiting and tries it again, as a lost connection does."
+  ],
+  "states": [
+   {
+    "tag": "download-book",
+    "reach": "Hold an available book without a download job",
+    "condition": "Holding shows Download book. A tap starts the download immediately.",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "4d3594dbf4ce33d0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 637, 1074, 405], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#737373"], "bands": [[134, 671, 979, 120], [137, 861, 978, 29], [139, 970, 976, 29]]}
+    ]
+   },
+   {
+    "tag": "waiting-first",
+    "reach": "Hold the first book of the download queue while the queue waits for a connection",
+    "condition": "“Storyteller · Waiting” without a count: no download runs and this book is first, for example while Wi-Fi is off. Remove from queue only.",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "d614b311c78cdfa0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 637, 1074, 405], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#737373"], "bands": [[134, 671, 979, 120], [144, 861, 420, 38], [209, 970, 906, 29]]}
+    ]
+   },
+   {
+    "tag": "waiting-second",
+    "reach": "Hold the second book of the download queue while the queue waits for a connection",
+    "condition": "“Storyteller · Waiting · 1 book ahead” while no download runs, for example with Wi-Fi off: Download next and Remove from queue",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "ff9a84a3b7c9cc08", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 583, 1074, 514], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#c7cabd"], "bands": [[134, 617, 979, 120], [142, 805, 330, 34], [144, 916, 420, 38], [209, 1025, 906, 29]]}
+    ]
+   },
+   {
+    "tag": "waiting-next",
+    "reach": "Hold the first waiting book while another book downloads",
+    "condition": "“Storyteller · Waiting · 1 book ahead” while a download runs: it is next already, so only Remove from queue",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "4ac06d7aa653541b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 637, 1074, 405], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#737373"], "bands": [[134, 671, 979, 120], [144, 861, 420, 38], [209, 970, 906, 29]]}
+    ]
+   },
+   {
+    "tag": "waiting-later",
+    "reach": "Hold a book of the download queue with two or more books ahead",
+    "condition": "“Storyteller · Waiting · %1 books ahead”, with Download next and Remove from queue",
+    "missing": "The same Home book sheet as download-sheet/waiting-second shows a larger count and plural wording.",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197"
+   },
+   {
+    "tag": "downloading",
+    "reach": "Hold a Storyteller book on Home, or tap one with a download job",
+    "condition": "“Storyteller · Downloading 42%”, or “Storyteller · Downloading” before the first figure, with Cancel download",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "b15c883a8461f5d5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 637, 1074, 405], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#737373"], "bands": [[134, 671, 979, 120], [140, 858, 364, 35], [209, 970, 906, 29]]}
+    ]
+   },
+   {
+    "tag": "size-unknown",
+    "reach": "Hold a book that is downloading when the server does not report its size",
+    "condition": "“Storyteller · Downloading 12M”: the size so far, because the server gave no total",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:3035",
+    "missing": "Home lists only books whose size the server reports (patches/storyteller-home/StorytellerHomeModel.lua:40), and the download falls back to that size, so this can’t be reached today."
+   },
+   {
+    "tag": "canceled",
+    "reach": "Hold a Storyteller book on Home, or tap one with a download job",
+    "condition": "Cancel download was tapped: the sheet offers Download book again",
+    "missing": "The same Home book sheet returns as download-sheet/download-book once Cancel download is tapped.",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197"
+   },
+   {
+    "tag": "failed",
+    "reach": "Hold a Storyteller book on Home, or tap one with a download job",
+    "condition": "A “Download failed” row with its reason above Download book",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "ef9cc3dd163f84be", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 562, 1074, 555], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#c7cabd"], "bands": [[134, 596, 979, 120], [133, 778, 306, 31], [131, 840, 397, 26], [137, 936, 978, 29], [139, 1045, 976, 29]]}
+    ]
+   },
+   {
+    "tag": "book-gone",
+    "reach": "Hold a Storyteller book on Home, or tap one with a download job",
+    "condition": "“Book unavailable” with “Return to Home and choose the book again.”: it left the server while the sheet was open",
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:197",
+    "pictures": [
+     {"asset": "8cb3725c67cf47de", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 695, 1074, 289], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#8e9486"], "bands": [[139, 743, 974, 43], [133, 863, 325, 31], [132, 925, 701, 34]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "catalog-tile",
+  "name": "Catalog cover",
+  "where": "Home",
+  "builder": "patches/storyteller-home/StorytellerHomeTile.lua:156",
+  "trigger": "A Storyteller book on Home with Cloud on",
+  "measurements": "home",
+  "states": [
+   {
+    "tag": "cover-loading",
+    "condition": "The cover has not arrived: a drawn cover with the title and author. It stays when the server refuses the cover or the file cannot be read.",
+    "missing": "The covers of the invented catalog had already arrived."
+   },
+   {
+    "tag": "cover-ready",
+    "condition": "The cover from Storyteller",
+    "pictures": [
+     {"asset": "33a8ff6a1778117f", "kind": "render", "date": "2026-12-23", "note": "Invented Storyteller catalog", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [51, 1093, 293, 429], "stored": [632, 840], "colors": ["#e4d3b5", "#735847", "#e2d1b3", "#e1d0b2"], "bands": [[66, 1108, 263, 388], [66, 1499, 263, 8]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "When a cover changed on the server, the one before it shows until the new one has arrived. The old one then goes, unless another book has it."
+  ]
+ },
+ {
+  "id": "download-badge",
+  "name": "Download badge",
+  "where": "Home",
+  "builder": "patches/storyteller-home/StorytellerHomeTile.lua:494",
+  "trigger": "A Storyteller book on Home that is not on the Kobo",
+  "measurements": "home",
+  "behavior": [
+   "The percentage stops at 99. The badge goes once the book is on the Kobo, so 100% never shows.",
+   "No badge shows while Select books is on."
+  ],
+  "states": [
+   {
+    "tag": "available",
+    "condition": "An available Storyteller book has a download ribbon. The picture also shows books waiting to download and a download in progress.",
+    "builder": "patches/storyteller-home/StorytellerHomeTile.lua:494",
+    "pictures": [
+     {"asset": "8b988ccb424f1c11", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [64, 187, 840, 383], "stored": [632, 840], "colors": ["#808080", "#646464", "#737373", "#ededed"], "bands": [[79, 202, 810, 353]]}
+    ]
+   },
+   {
+    "tag": "queued",
+    "condition": "A queued book shows a wait mark below the download arrow.",
+    "builder": "patches/storyteller-home/StorytellerHomeTile.lua:494",
+    "pictures": [
+     {"asset": "7122b4feb5622c4a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [64, 187, 250, 383], "stored": [632, 840], "colors": ["#737373", "#585858", "#ffffff", "#d9d9d9"], "bands": [[79, 202, 220, 353]]}
+    ]
+   },
+   {
+    "tag": "downloading",
+    "condition": "The ivory ribbon shows a downward arrow above the percentage.",
+    "reach": "Start downloading a book whose file size is known.",
+    "builder": "patches/storyteller-home/StorytellerHomeTile.lua:494",
+    "pictures": [
+     {"asset": "0a2cc8d8aa543d70", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [64, 187, 250, 383], "stored": [632, 840], "colors": ["#737373", "#585858", "#ffffff", "#d9d9d9"], "bands": [[79, 202, 220, 353]]}
+    ]
+   },
+   {
+    "tag": "size-unknown",
+    "reach": "Download a book whose total size the server does not report",
+    "condition": "An active download with no known size shows the arrow and dots, with no percentage.",
+    "builder": "patches/storyteller-home/StorytellerHomeTile.lua:491",
+    "missing": "Home lists only books whose size the server reports (patches/storyteller-home/StorytellerHomeModel.lua:40), and the download falls back to that size, so this can’t be reached today."
+   }
+  ]
+ },
+ {
+  "id": "remove-download",
+  "name": "Remove download",
+  "where": "Home",
+  "builder": "patches/FernStorage.lua:170",
+  "trigger": "Choose Remove download under More actions on the Home book sheet, or Remove beside a book in Storage.",
+  "measurements": "question",
+  "behavior": [
+   "Remove deletes the file and frees its space. The Reading position, highlights, bookmarks, notes, Reading status, custom cover, collections and Recently opened stay. The cover on Home then offers the download again, and a new download brings everything back."
+  ],
+  "states": [
+   {
+    "tag": "question",
+    "condition": "A question names the book, the space it frees and the reading data it keeps. Cancel closes it and Remove deletes the local download.",
+    "builder": "patches/FernStorage.lua:168",
+    "reach": "Choose Remove beside a downloaded Storyteller book in Storage.",
+    "pictures": [
+     {"asset": "f093a2acdfa633b2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 542, 1072, 595], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#252a24", "#31382f"], "bands": [[136, 584, 887, 55], [136, 650, 350, 42], [140, 773, 864, 35], [141, 819, 880, 38], [143, 865, 973, 38], [142, 911, 860, 38], [132, 1007, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "refused",
+    "condition": "The book is open, is playing or is downloading: a message says what to do first, such as “This book is playing. Stop the narration, then remove the download.”",
+    "builder": "patches/FernStorage.lua:168",
+    "measurements": "message-box",
+    "reach": "Request removal when the book is open. The same window also explains a refusal while it is playing or downloading.",
+    "pictures": [
+     {"asset": "b32412cbe71e65e2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 750, 964, 38], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Couldn’t remove the download.”",
+    "builder": "patches/FernStorage.lua:168",
+    "measurements": "message-box",
+    "reach": "Confirm removal in Storage and let the file removal fail.",
+    "pictures": [
+     {"asset": "0e51f2abffd0c968", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [180, 752, 904, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[228, 792, 810, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "position-sheet",
+  "name": "Position sheet",
+  "where": "book",
+  "builder": "patches/2-fern-position-sheet.lua:355",
+  "trigger": "A comparison finds that the Kobo and Storyteller disagree: when a book opens with Sync on open and close, on wake or a Wi-Fi connection with Automatically sync, after Storyteller › Sync now, or after a kept Kobo position when Storyteller changed meanwhile",
+  "measurements": "position-sheet",
+  "behavior": [
+   "When narration turns the page while the sheet is open, its numbers follow.",
+   "Decide later is at the top right of every form."
+  ],
+  "states": [
+   {
+    "tag": "kobo-ahead",
+    "reach": "A comparison finds that the Kobo and Storyteller disagree",
+    "condition": "The Kobo is further",
+    "pictures": [
+     {"asset": "48eaaa2e943a9d86", "kind": "render", "date": "2026-12-23", "note": "Invented positions", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [40, 1316, 1184, 324], "stored": [632, 840], "colors": ["#fffdf6", "#176343", "#f5f5f5", "#353535"], "bands": [[78, 1357, 1100, 94], [140, 1501, 1045, 101]]}
+    ]
+   },
+   {
+    "tag": "storyteller-ahead",
+    "reach": "A comparison finds that the Kobo and Storyteller disagree",
+    "condition": "Storyteller is further",
+    "pictures": [
+     {"asset": "8c367f5377db348e", "kind": "render", "date": "2026-12-23", "note": "Invented positions", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [40, 1316, 1184, 324], "stored": [632, 840], "colors": ["#fffdf6", "#176343", "#f5f5f5", "#353535"], "bands": [[78, 1357, 1100, 94], [178, 1501, 1007, 101]]}
+    ]
+   },
+   {
+    "tag": "same-percentage",
+    "reach": "A comparison finds that the Kobo and Storyteller disagree",
+    "condition": "Both round to the same number",
+    "pictures": [
+     {"asset": "17488f36e568359f", "kind": "render", "date": "2026-12-23", "note": "Invented positions", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [40, 1354, 1184, 286], "stored": [632, 840], "colors": ["#fffdf6", "#f5f5f5", "#353535", "#888888"], "bands": [[80, 1403, 1098, 45], [234, 1534, 836, 41]]}
+    ]
+   },
+   {
+    "tag": "no-leader",
+    "reach": "A comparison finds that the Kobo and Storyteller disagree",
+    "condition": "The direction is unknown, or it disagrees with the percentages: both percentages in the heading, with Keep Kobo and Use Storyteller",
+    "builder": "patches/2-fern-position-sheet.lua:200",
+    "pictures": [
+     {"asset": "eae9571a36eb3522", "kind": "render", "date": "2026-12-23", "note": "Invented positions", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [40, 1354, 1184, 286], "stored": [632, 840], "colors": ["#fffdf6", "#f5f5f5", "#353535", "#282828"], "bands": [[80, 1403, 1098, 56], [234, 1534, 836, 41]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "reach": "A comparison finds that the Kobo and Storyteller disagree",
+    "condition": "Night mode is on",
+    "pictures": [
+     {"asset": "130e8721bd7fe8a5", "kind": "render", "date": "2026-12-23", "note": "Invented positions", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [40, 1316, 1184, 324], "stored": [632, 840], "colors": ["#000209", "#e89cbc", "#0a0a0a", "#cacaca"], "bands": [[55, 1331, 1154, 294]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "storyteller-sync-popup",
+  "name": "Storyteller Sync popup",
+  "where": "Home",
+  "builder": "patches/storyteller-home/StorytellerHome.lua:2139",
+  "trigger": "Home footer › Sync when the catalog needs attention. A ready, unknown or refreshing catalog triggers a refresh without opening the popup.",
+  "measurements": "popup",
+  "behavior": [
+   "The heading has a warning icon only with Sign-in required, Catalog sync failed or Couldn’t reach Storyteller, and the sync icon otherwise. The popup closes by itself shortly after a retry succeeds."
+  ],
+  "opens": {
+   "Sign in": ["storyteller-login", "storyteller-auth-notice/address-missing"],
+   "Server URL": ["storyteller-address"]
+  },
+  "states": [
+   {
+    "tag": "signed-out",
+    "condition": "“Sign in to sync the Storyteller catalog.” with How to sign in",
+    "pictures": [
+     {"asset": "f80fa50a9c7f134d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 597, 1059, 485], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 624, 953, 114], [152, 810, 781, 43], [150, 896, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "sign-in-required",
+    "condition": "“Sign-in required” with the reason and How to sign in, after the saved login expired",
+    "pictures": [
+     {"asset": "0e862f9b3aeb3b1e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 567, 1059, 546], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 594, 953, 114], [152, 780, 349, 43], [152, 847, 652, 38], [150, 927, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "how-to-sign-in",
+    "reach": "On Home, open Sync while signed out, then tap How to sign in.",
+    "condition": "The window points to Accounts › Storyteller and offers Sign in.",
+    "pictures": [
+     {"asset": "858d7217e2e9a59c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 567, 1059, 546], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 594, 953, 114], [152, 780, 481, 43], [152, 847, 873, 38], [150, 927, 963, 138]]}
+    ],
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2076"
+   },
+   {
+    "tag": "syncing",
+    "reach": "Retry while the popup is already open",
+    "condition": "The popup reports that the catalog is refreshing.",
+    "pictures": [
+     {"asset": "6ee37ce97c0a8dc3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 687, 1059, 305], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[150, 714, 953, 114], [154, 900, 515, 43]]}
+    ]
+   },
+   {
+    "tag": "up-to-date",
+    "reach": "While the popup is already open, let a retry succeed and observe it before automatic dismissal",
+    "condition": "The popup reports that the catalog is up to date and offers Sync again.",
+    "pictures": [
+     {"asset": "e409b11e24aa6f58", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 597, 1059, 485], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 624, 953, 114], [150, 810, 557, 43], [150, 896, 963, 138]]}
+    ]
+   },
+   {
+    "tag": "sync-failed",
+    "condition": "“Catalog sync failed” with Retry catalog sync",
+    "pictures": [
+     {"asset": "59af82f327ed56f4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 544, 1059, 592], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 571, 609, 114], [153, 757, 410, 43], [152, 824, 929, 38], [152, 870, 245, 38], [150, 950, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "unreachable",
+    "condition": "The window shows the server address and offers Server URL, Close and Retry.",
+    "pictures": [
+     {"asset": "c7f0061464d5d42a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 455, 1059, 769], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 482, 609, 114], [153, 668, 551, 43], [154, 735, 515, 29], [153, 796, 394, 38], [150, 876, 963, 138], [150, 1038, 962, 138]]}
+    ],
+    "reach": "On Home, tap Sync when the configured server does not answer.",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2076"
+   },
+   {
+    "tag": "could-not-start",
+    "condition": "The catalog requires HTTPS. The window offers Close and Server URL.",
+    "pictures": [
+     {"asset": "e9059331c6e69f4a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 513, 1059, 653], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 540, 609, 114], [153, 726, 578, 43], [154, 793, 851, 38], [153, 839, 632, 38], [153, 900, 376, 38], [150, 980, 962, 138]]}
+    ],
+    "reach": "On Home, tap Sync with an HTTP server address.",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2076"
+   },
+   {
+    "tag": "offline",
+    "condition": "“Storyteller Sync unavailable” with the reason, such as “Wi-Fi is off.”, and “The saved catalog and downloaded books are available.”",
+    "pictures": [
+     {"asset": "6177a8401600cbd1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 544, 1059, 592], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 571, 953, 114], [150, 757, 231, 33], [150, 824, 951, 38], [152, 870, 494, 29], [150, 950, 963, 138]]}
+    ]
+   },
+   {
+    "tag": "status-unknown",
+    "reach": "Open Sync before the catalog has been checked.",
+    "condition": "“The catalog hasn’t been checked yet.” appears with Sync now.",
+    "pictures": [
+     {"asset": "132fbb8fd991acf7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 597, 1059, 485], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 624, 953, 114], [151, 810, 782, 43], [150, 896, 963, 138]]}
+    ],
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2076"
+   }
+  ]
+ },
+ {
+  "id": "storyteller-page",
+  "name": "Storyteller",
+  "where": "both",
+  "builder": "patches/FernStorytellerAccount.lua:184",
+  "trigger": "Accounts › Storyteller",
+  "measurements": "panel",
+  "behavior": [
+   "A second tap on a row that is still checking or waiting for Wi-Fi cancels it: the row goes back to its usual text. A save already sent can’t be canceled.",
+   "Without Storyteller Sync there is no row, so no page opens.",
+   "Closing the panel clears every answer. A check that is still running comes back with the first tap on its row, and a save goes on to its end.",
+   "A check without an answer ends after five minutes."
+  ],
+  "opens": {
+   "Server URL": ["storyteller-address"],
+   "Sign in": ["storyteller-login", "storyteller-auth-notice/address-missing"],
+   "Sync every # pages": ["storyteller-frequency"],
+   "Sync now": ["position-sheet", "position-notice"],
+   "Push progress now": ["position-sheet", "position-notice"],
+   "Pull progress now": ["position-sheet", "position-notice"],
+   "Sign out": ["storyteller-auth-notice/signed-out"],
+   "Link this book or Linked edition": ["storyteller-fetch", "storyteller-link/listed"]
+  },
+  "states": [
+   {
+    "tag": "signed-in-book",
+    "reach": "Accounts › Storyteller",
+    "condition": "Sync settings, manual sync and the linked edition in a book.",
+    "builder": "plugins/storytellersync.koplugin/main.lua:90",
+    "pictures": [
+     {"asset": "1c3d59a57152221d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "signed-out",
+    "condition": "Server URL, Sign in, Automatically sync and the disabled page interval.",
+    "pictures": [
+     {"asset": "efe2bb75b60c6dee", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [35, 268, 1165, 85], [15, 393, 1185, 105], [47, 512, 41, 45], [22, 572, 1179, 44], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "signed-in-home",
+    "condition": "Sign out and the sync settings on Home.",
+    "pictures": [
+     {"asset": "db0d3e3979ad3f4c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [35, 268, 1165, 85], [15, 393, 1185, 82], [47, 512, 41, 45], [22, 561, 1179, 44], [49, 654, 37, 7], [40, 679, 1164, 72], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "book-linked",
+    "reach": "Accounts › Storyteller",
+    "condition": "Linked edition shows the title and author.",
+    "builder": "plugins/storytellersync.koplugin/main.lua:180",
+    "pictures": [
+     {"asset": "1c3d59a57152221d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "book-not-linked",
+    "reach": "Accounts › Storyteller",
+    "condition": "Link this book opens the list. Sign-in enables the manual sync rows even before a link is saved.",
+    "builder": "plugins/storytellersync.koplugin/main.lua:187",
+    "pictures": [
+     {"asset": "2a4c3639771eb3b3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "boundaries-active",
+    "reach": "Open Storyteller in a book with Sync on open and close active",
+    "condition": "Sync on open and close is on. Automatically sync stays available, and Sync every # pages depends only on automatic sync.",
+    "builder": "patches/storyteller-auto-sync-default.patch:63",
+    "pictures": [
+     {"asset": "1c3d59a57152221d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "interval-disabled",
+    "condition": "Automatically sync is off, so Sync every # pages is disabled",
+    "builder": "patches/storyteller-auto-sync-default.patch:63",
+    "pictures": [
+     {"asset": "6351e9d64756063d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [35, 268, 1165, 85], [15, 393, 1185, 82], [47, 512, 41, 45], [22, 561, 1179, 44], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "after-reopening",
+    "reach": "Accounts › Storyteller",
+    "condition": "A change to Sync on open and close takes effect after you reopen the book.",
+    "builder": "patches/2-fern-reading-sync.lua:652",
+    "pictures": [
+     {"asset": "1ed99d6d89f0030f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1173], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 483, 1152, 88], [15, 581, 107, 17], [47, 630, 1154, 50], [22, 703, 1182, 86], [40, 826, 1160, 56], [205, 942, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "checking",
+    "reach": "Accounts › Storyteller",
+    "condition": "“Checking…” with Cancel in the row",
+    "builder": "patches/2-fern-reading-sync.lua:504",
+    "pictures": [
+     {"asset": "89cc21d418233ffc", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [40, 776, 1164, 78], [205, 900, 995, 44], [205, 1004, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "waiting-for-wifi",
+    "reach": "In a book, choose Storyteller › Sync now, Push progress now or Pull progress now",
+    "condition": "Wi-Fi is off or joining; the request waits",
+    "builder": "patches/2-fern-reading-sync.lua:504",
+    "pictures": [
+     {"asset": "b442e66b965bf62c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [40, 776, 1164, 78], [205, 900, 995, 44], [205, 1004, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "already-in-sync",
+    "reach": "Accounts › Storyteller",
+    "condition": "“In sync” in the row",
+    "builder": "patches/2-fern-reading-sync.lua:84",
+    "pictures": [
+     {"asset": "f727eacb8c321c39", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "none-saved",
+    "reach": "Accounts › Storyteller",
+    "condition": "“None saved” in the row: Storyteller has no position",
+    "builder": "patches/2-fern-reading-sync.lua:84",
+    "pictures": [
+     {"asset": "f727eacb8c321c39", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "pushed",
+    "reach": "Accounts › Storyteller",
+    "condition": "“Pushed” in the row: Storyteller has the Kobo position",
+    "builder": "patches/2-fern-reading-sync.lua:84",
+    "pictures": [
+     {"asset": "feb8f72c54f089be", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "moved",
+    "reach": "Accounts › Storyteller",
+    "condition": "“Moved to p. %1” in the row: the page behind the panel moved. If it stays the same page, the row says “In sync”. A push can end this way too when Storyteller’s position is newer.",
+    "builder": "patches/2-fern-reading-sync.lua:416",
+    "pictures": [
+     {"asset": "166675dd12c54ae3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1131], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "In a book, choose Storyteller › Sync now, Push progress now or Pull progress now",
+    "condition": "Sync now shows the error and offers Retry.",
+    "builder": "patches/2-fern-reading-sync.lua:438",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "27160ac633f6595c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1215], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [40, 769, 1174, 176], [205, 984, 995, 44], [205, 1088, 995, 44]]}
+    ]
+   },
+   {
+    "tag": "saving",
+    "reach": "Accounts › Storyteller",
+    "condition": "“Saving…” in the row until Storyteller answers. A tap does not cancel it.",
+    "builder": "patches/2-fern-reading-sync.lua:342",
+    "pictures": [
+     {"asset": "8710f9d475ac3999", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1173], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 792, 1106, 53], [270, 849, 527, 34]]}
+    ]
+   },
+   {
+    "tag": "not-confirmed",
+    "reach": "In a book, choose Storyteller › Push progress now.",
+    "condition": "Fern could not confirm the save.",
+    "builder": "patches/2-fern-reading-sync.lua:342",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "24797ee2c3398df1", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1215], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [192, 873, 1022, 176]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "storyteller-address",
+  "name": "Server URL",
+  "where": "both",
+  "builder": "patches/FernStorytellerAccount.lua:561",
+  "trigger": "Accounts › Storyteller › Server URL",
+  "measurements": "text-input",
+  "states": [
+   {
+    "tag": "empty",
+    "condition": "The editor starts with “https://” and offers Cancel and OK.",
+    "reach": "Open Accounts › Storyteller › Server URL with no address saved.",
+    "builder": "patches/FernStorytellerAccount.lua:561",
+    "pictures": [
+     {"asset": "3e46097021b89f7a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 363, 1264, 1317], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#835529", "#efe1cb"], "bands": [[15, 378, 1186, 380], [49, 777, 37, 7], [40, 826, 57, 19], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "saved",
+    "condition": "The editor shows the saved address and offers Cancel and OK.",
+    "reach": "Open Accounts › Storyteller › Server URL after saving an address.",
+    "builder": "patches/FernStorytellerAccount.lua:561",
+    "pictures": [
+     {"asset": "4590b3f029a6b348", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 363, 1264, 1317], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#835529", "#efe1cb"], "bands": [[15, 378, 1189, 380], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44], [15, 1004, 1234, 4], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "storyteller-login",
+  "name": "Sign in to Storyteller",
+  "where": "both",
+  "builder": "patches/FernStorytellerAccount.lua:778",
+  "trigger": "Accounts › Storyteller › Sign in",
+  "measurements": "login-window",
+  "behavior": [
+   "Cancel works even while Fern is asking for the code. Closing the window ends sign-in. Fern ignores a reply that arrives afterward.",
+   "Turning the Kobo rearranges the window and keeps the same code."
+  ],
+  "states": [
+   {
+    "tag": "request",
+    "condition": "“Getting a code…” appears above the address and Cancel.",
+    "pictures": [
+     {"asset": "698276b3c079a6e7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 567, 1059, 546], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#dfc59f"], "bands": [[150, 594, 750, 114], [152, 778, 410, 45], [153, 847, 394, 38], [150, 927, 963, 138]]}
+    ]
+   },
+   {
+    "tag": "waiting-for-approval",
+    "condition": "Approve the Kobo on another device using the address and code or the QR code. The clock shows “Waiting for approval…”.",
+    "pictures": [
+     {"asset": "17f5f9a8e0f0da79", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [57, 203, 1150, 1273], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#31382f"], "bands": [[105, 230, 750, 114], [583, 416, 97, 26], [366, 471, 534, 36], [541, 549, 183, 27], [436, 618, 389, 52], [458, 773, 348, 348], [393, 1207, 455, 41], [105, 1290, 1054, 138]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "In landscape the QR code sits to the right of the address and code. Cancel stays below both.",
+    "pictures": [
+     {"asset": "001a66df3df86923", "kind": "render", "date": "2026-12-26", "note": "The address, approval code and QR code are examples.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [155, 189, 1370, 886], "stored": [840, 632], "colors": ["#fffdf6", "#ffffff", "#000000", "#31382f"], "bands": [[203, 216, 750, 114], [205, 402, 97, 26], [203, 446, 1218, 348], [203, 889, 1274, 138]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "storyteller-auth-notice",
+  "name": "Storyteller sign-in results",
+  "where": "both",
+  "builder": "patches/FernStorytellerAccount.lua:778",
+  "trigger": "Accounts › Storyteller › Sign in or Sign out",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "address-missing",
+    "reach": "Tap Sign in from Accounts › Storyteller before setting a server URL.",
+    "condition": "The address editor says “Type the address first. Sign-in follows.”",
+    "builder": "patches/FernStorytellerAccount.lua:561",
+    "pictures": [
+     {"asset": "d775099df0f7440d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 333, 1264, 1347], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#835529", "#efe1cb"], "bands": [[15, 348, 1186, 439], [40, 826, 57, 19], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "signed-in",
+    "condition": "The account row shows “Signed in” with the Sign out action.",
+    "pictures": [
+     {"asset": "c07082eedce60ee8", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [35, 268, 1165, 85], [15, 393, 1185, 82], [47, 512, 41, 45], [22, 561, 1179, 44], [49, 654, 37, 7], [40, 679, 1164, 72], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ],
+    "reach": "Complete sign-in from the Storyteller page on Home.",
+    "builder": "patches/FernStorytellerAccount.lua:1020",
+    "measurements": "panel"
+   },
+   {
+    "tag": "denied-or-timed-out",
+    "condition": "Sign in to Storyteller offers Close and Get a new code. A refused approval has its own explanation.",
+    "pictures": [
+     {"asset": "61258726ce383f74", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 567, 1059, 546], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#252a24", "#31382f"], "bands": [[150, 594, 750, 114], [151, 780, 872, 43], [154, 847, 560, 38], [150, 927, 962, 138]]}
+    ],
+    "reach": "Start sign-in and let the approval code expire.",
+    "builder": "patches/FernStorytellerAccount.lua:778"
+   },
+   {
+    "tag": "failed",
+    "reach": "Tap Sign in with an address whose server does not respond.",
+    "condition": "Sign in to Storyteller shows the address and offers Server URL, Close and Retry.",
+    "builder": "patches/FernStorytellerAccount.lua:778",
+    "pictures": [
+     {"asset": "13af84457ca5054d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 455, 1059, 769], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[150, 482, 750, 114], [153, 668, 551, 43], [154, 735, 515, 29], [153, 796, 394, 38], [150, 876, 963, 138], [150, 1038, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "signed-out",
+    "reach": "Confirm Sign out from the Storyteller page on Home.",
+    "condition": "The account row shows “Signed out” with the Sign in action.",
+    "builder": "patches/FernStorytellerAccount.lua:1020",
+    "pictures": [
+     {"asset": "e623df868c82828c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#efe1cb", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [35, 268, 1165, 85], [15, 393, 1185, 105], [47, 512, 41, 45], [22, 572, 1179, 44], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ],
+    "measurements": "panel"
+   }
+  ]
+ },
+ {
+  "id": "storyteller-link",
+  "name": "Choose the matching book",
+  "where": "book",
+  "builder": "plugins/storytellersync.koplugin/StorytellerBookLink.lua:122",
+  "trigger": "The server's books arrive after Link this book",
+  "measurements": "button-dialog",
+  "opens": {"Select an edition": ["storyteller-page/book-linked"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "“Select the matching book”: titles from the server",
+    "pictures": [
+     {"asset": "ce2f524860ef3293", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [32, 243, 1200, 1194], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[80, 270, 1094, 114], [86, 442, 477, 31], [88, 490, 177, 26], [86, 584, 298, 38], [89, 634, 181, 24], [90, 726, 392, 31], [87, 774, 190, 26], [90, 868, 431, 31], [86, 916, 153, 26], [90, 1010, 373, 38], [88, 1058, 177, 26], [90, 1152, 347, 38]]}
+    ]
+   },
+   {
+    "tag": "current-match",
+    "condition": "The current edition is checked and the list offers Unlink this book.",
+    "pictures": [
+     {"asset": "012945b57a800b75", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [32, 243, 1200, 1194], "stored": [632, 840], "colors": ["#fffdf6", "#dfc59f", "#252a24", "#31382f"], "bands": [[80, 270, 1094, 114], [86, 442, 477, 31], [88, 490, 177, 26], [86, 584, 298, 38], [89, 634, 181, 24], [90, 726, 392, 31], [87, 774, 190, 26], [90, 868, 431, 31], [86, 916, 153, 26], [90, 1010, 373, 38], [88, 1058, 177, 26], [90, 1152, 347, 38]]}
+    ],
+    "reach": "Open Accounts › Storyteller › Linked edition in a linked book.",
+    "builder": "patches/2-fern-reading-sync.lua:81"
+   }
+  ]
+ },
+ {
+  "id": "storyteller-frequency",
+  "name": "Sync every # pages",
+  "where": "both",
+  "builder": "plugins/storytellersync.koplugin/main.lua:138",
+  "trigger": "Storyteller › Sync every # pages",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "“Pages before sync”: number editor; 0 turns it off",
+    "builder": "patches/FernStorytellerAccount.lua:932",
+    "pictures": [
+     {"asset": "145d6259cd36ca12", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 296, 1264, 1384], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#835529", "#efe1cb"], "bands": [[15, 311, 1189, 534], [205, 900, 995, 44], [15, 1004, 1234, 4], [66, 1056, 1136, 43], [59, 1188, 1146, 47], [58, 1322, 1140, 43], [81, 1452, 1106, 47], [59, 1592, 1120, 35], [617, 1630, 29, 3]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "storyteller-fetch",
+  "name": "Fetching books from server…",
+  "where": "book",
+  "builder": "plugins/storytellersync.koplugin/StorytellerBookLink.lua:70",
+  "trigger": "Accounts › Storyteller › Link this book or Linked edition",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "fetching",
+    "reach": "In an unlinked book, open Accounts › Storyteller › Link this book.",
+    "condition": "The row says “Checking…” and offers Cancel while editions load.",
+    "builder": "patches/2-fern-reading-sync.lua:81",
+    "pictures": [
+     {"asset": "66f66c66698a5451", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1089], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1155, 48], [31, 334, 75, 24], [47, 380, 1153, 52], [35, 456, 65, 20], [49, 485, 1152, 70], [15, 581, 1186, 51], [22, 635, 1182, 112], [49, 777, 37, 7], [40, 796, 1160, 49], [205, 900, 995, 44]]}
+    ],
+    "measurements": "panel"
+   },
+   {
+    "tag": "none",
+    "reach": "Open Book link when the server has no books.",
+    "condition": "The window says no books were found and offers Close and Retry.",
+    "builder": "patches/2-fern-reading-sync.lua:81",
+    "pictures": [
+     {"asset": "afc76d68338759a4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 567, 1059, 546], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[150, 594, 560, 114], [154, 780, 636, 33], [150, 847, 598, 38], [150, 927, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Open Book link when the server fails to return its books.",
+    "condition": "The window says “Failed to fetch books.” and offers Close and Retry.",
+    "builder": "patches/2-fern-reading-sync.lua:81",
+    "pictures": [
+     {"asset": "6a8489a6bcdc73df", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 567, 1059, 546], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[150, 594, 560, 114], [154, 780, 453, 33], [152, 847, 449, 38], [150, 927, 962, 138]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "storyteller-home-notices",
+  "name": "Storyteller notices on Home",
+  "where": "Home",
+  "builder": "patches/storyteller-home/StorytellerHome.lua:53",
+  "trigger": "A download fails or cannot start on Home, usually with no open sheet of that book",
+  "measurements": "message-box",
+  "behavior": [
+   "When the server stops answering, Fern tries again after 5, 20 and 60 seconds. After the last try no notice shows: the book stays first in the download queue until a connection returns or a tap acts on it.",
+   "An open Home book sheet of the same book takes the failure in, as “Download failed” with the reason, and no notice shows.",
+   "While the download queue goes on by itself, only its first failure shows a notice. A tap that acts on the queue lets the next one show. The notice about space for a book just tapped always shows.",
+   "“Storyteller sign-in expired or this account lacks access.” waits while a book is open and shows on the next return to Home, also after a restart."
+  ],
+  "states": [
+   {
+    "tag": "no-space",
+    "reach": "A download fails or cannot start on Home, with no open sheet of that book",
+    "condition": "The notice explains that the Kobo lacks space and shows where to delete a local book.",
+    "pictures": [
+     {"asset": "1830c0d167366902", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 464, 1059, 751], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#e7d4b7"], "bands": [[150, 491, 619, 114], [154, 676, 317, 35], [151, 738, 927, 43], [153, 790, 115, 33], [154, 857, 858, 38], [154, 903, 952, 29], [151, 949, 324, 38], [150, 1029, 963, 138]]}
+    ]
+   },
+   {
+    "tag": "not-downloaded",
+    "reach": "A download fails or cannot start on Home, with no open sheet of that book",
+    "condition": "“Couldn’t download the book.”",
+    "pictures": [
+     {"asset": "58d8dadfbd596de0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 513, 1059, 653], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 540, 619, 114], [154, 725, 317, 35], [153, 787, 609, 33], [152, 854, 873, 38], [153, 900, 86, 29], [150, 980, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "not-saved",
+    "reach": "Download a Storyteller book whose file Fern cannot save.",
+    "condition": "Download failed names the book and offers Close and Retry. Retry puts it back in the queue.",
+    "pictures": [
+     {"asset": "d23814972de02dd6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 513, 1059, 653], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 540, 619, 114], [154, 725, 317, 35], [153, 787, 768, 33], [152, 854, 873, 38], [153, 900, 86, 29], [150, 980, 962, 138]]}
+    ],
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2037"
+   },
+   {
+    "tag": "not-started",
+    "reach": "Download a Storyteller book when the transfer cannot start.",
+    "condition": "Download failed names the book and offers Close and Retry.",
+    "pictures": [
+     {"asset": "3210a8bbc8eb5460", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 513, 1059, 653], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[150, 540, 619, 114], [154, 725, 317, 35], [153, 787, 606, 33], [152, 854, 873, 38], [153, 900, 86, 29], [150, 980, 962, 138]]}
+    ],
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2037"
+   },
+   {
+    "tag": "incomplete",
+    "reach": "The server ends a download before the whole book arrived",
+    "condition": "“The Storyteller download is incomplete. Tap the book to retry.”",
+    "builder": "patches/storyteller-home/StorytellerHomeTransport.lua:726",
+    "pictures": [
+     {"asset": "d627f86bbf6e0726", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 513, 1059, 653], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 540, 619, 114], [154, 725, 317, 35], [151, 787, 846, 43], [152, 854, 873, 38], [153, 900, 86, 29], [150, 980, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "checksum-failed",
+    "reach": "Download a Storyteller book whose completed file fails verification.",
+    "condition": "Download failed explains the failed checksum and offers Close and Retry.",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2037",
+    "pictures": [
+     {"asset": "4d691f38d5101911", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 487, 1059, 705], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 514, 619, 114], [154, 699, 317, 35], [151, 761, 734, 43], [152, 813, 223, 33], [152, 880, 873, 38], [153, 926, 86, 29], [150, 1006, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "unsupported-format",
+    "reach": "Download an edition that Storyteller returns as a multi-track archive.",
+    "condition": "Download failed asks for a single audio file in Storyteller before another download.",
+    "builder": "patches/storyteller-home/StorytellerHome.lua:2037",
+    "pictures": [
+     {"asset": "ec0c8009c4003850", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 487, 1059, 705], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#e7d4b7"], "bands": [[150, 514, 619, 114], [154, 699, 317, 35], [152, 761, 958, 43], [152, 813, 165, 33], [152, 880, 918, 38], [152, 926, 322, 38], [150, 1006, 963, 138]]}
+    ]
+   },
+   {
+    "tag": "edition-unavailable",
+    "reach": "Download an edition without a usable file",
+    "condition": "If an edition is unavailable, Sync now refreshes the catalog before another attempt.",
+    "builder": "patches/storyteller-home/StorytellerHomeTransport.lua:671",
+    "pictures": [
+     {"asset": "e909d45b55948fe2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 487, 1059, 705], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 514, 619, 114], [154, 699, 317, 35], [151, 761, 712, 43], [152, 813, 271, 33], [150, 880, 918, 38], [151, 926, 430, 38], [150, 1006, 962, 138]]}
+    ]
+   },
+   {
+    "tag": "too-large",
+    "reach": "Download a book above the size limit of the storage",
+    "condition": "“This book is too large for the Kobo storage format.”",
+    "builder": "patches/storyteller-home/StorytellerHomeTransport.lua:674",
+    "pictures": [
+     {"asset": "b4fc5b261558f3b0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 487, 1059, 705], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#e7d4b7"], "bands": [[150, 514, 619, 114], [154, 699, 317, 35], [151, 761, 908, 43], [151, 813, 160, 33], [150, 880, 934, 38], [152, 926, 680, 38], [150, 1006, 963, 138]]}
+    ]
+   },
+   {
+    "tag": "server-refused",
+    "reach": "Download a book while the server refuses the request",
+    "condition": "The server answered with a refusal: the sign-in expired or was rejected, the account lacks access or permission, or “Storyteller returned HTTP %1.”",
+    "builder": "patches/storyteller-home/StorytellerHomeTransport.lua:317",
+    "pictures": [
+     {"asset": "646bfc0f4af6d176", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 510, 1059, 659], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 537, 619, 114], [154, 722, 317, 35], [151, 784, 933, 43], [153, 845, 193, 24], [152, 903, 844, 38], [150, 983, 962, 138]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "position-notice",
+  "name": "Reading position notices",
+  "where": "book",
+  "builder": "patches/storyteller-keep-kobo-responsive-v2.patch:249",
+  "trigger": "A position is compared, saved or fetched and the row in the panel has no words for the answer, a choice on a position sheet that opened by itself is settled, or the reader sheets are off",
+  "measurements": "message-box",
+  "behavior": ["With the reader sheets on, a message of this kind opens above the panel."],
+  "states": [
+   {
+    "tag": "sign-in-first",
+    "reach": "Request a reading-position sync outside the panel while signed out.",
+    "condition": "Reading position asks the reader to sign in, with Close and Sign in.",
+    "pictures": [
+     {"asset": "061bec2a517f349c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 597, 1059, 485], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[150, 624, 636, 114], [152, 810, 811, 43], [150, 896, 962, 138]]}
+    ],
+    "builder": "patches/2-fern-reading-sync.lua:294"
+   },
+   {
+    "tag": "not-linked",
+    "reach": "Request a reading-position sync outside the panel in an unlinked book.",
+    "condition": "Reading position asks the reader to link this book, with Close and Link this book.",
+    "pictures": [
+     {"asset": "1780f37d798e1b6d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 597, 1059, 485], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[150, 624, 636, 114], [154, 810, 922, 43], [150, 896, 962, 138]]}
+    ],
+    "builder": "patches/2-fern-reading-sync.lua:294"
+   },
+   {
+    "tag": "denied",
+    "reach": "Request a reading-position sync outside the panel and let Storyteller refuse access.",
+    "condition": "Reading position explains that the Kobo position was kept, with Close and Sign in.",
+    "pictures": [
+     {"asset": "44d7334a2c3657aa", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 541, 1059, 598], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#252a24", "#31382f"], "bands": [[150, 568, 636, 114], [152, 754, 936, 43], [151, 806, 202, 43], [152, 873, 844, 38], [150, 953, 962, 138]]}
+    ],
+    "builder": "patches/2-fern-reading-sync.lua:294"
+   },
+   {
+    "tag": "saving",
+    "reach": "Ask for a sync while Fern is still saving the position by itself",
+    "condition": "“Saving the Kobo position to Storyteller…”",
+    "builder": "patches/2-fern-reading-sync.lua:325",
+    "missing": "The active account adapter uses inline position status. The standalone fixture did not reproduce the fallback that can show this message."
+   },
+   {
+    "tag": "saved",
+    "reach": "Choose the Kobo position on a position sheet that opened by itself",
+    "condition": "“Kobo position saved to Storyteller.”",
+    "missing": "The active account adapter uses inline position status. The standalone fixture did not reproduce the fallback that can show this message.",
+    "builder": "patches/2-fern-reading-sync.lua:325"
+   },
+   {
+    "tag": "failed",
+    "reach": "Request a reading-position sync outside the panel and let the check fail.",
+    "condition": "Reading position suggests checking Wi-Fi and the book link, with Close and Retry.",
+    "pictures": [
+     {"asset": "1239444ff8f239b1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 571, 1059, 537], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#252a24", "#31382f"], "bands": [[150, 598, 636, 114], [153, 784, 932, 43], [151, 836, 292, 33], [150, 922, 962, 138]]}
+    ],
+    "builder": "patches/2-fern-reading-sync.lua:294"
+   }
+  ]
+ },
+ {
+  "id": "sync-pull-prompt",
+  "name": "Confirm a pull",
+  "where": "book",
+  "builder": "plugins/storytellersync.koplugin/StorytellerSyncEngine.lua:572",
+  "trigger": "The plugin’s own sync finds another position while Sync on open and close is not active",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "reach": "The plugin's own pull finds another position",
+    "condition": "“Sync to %1% from Storyteller?”",
+    "pictures": [
+     {"asset": "e7175b3fd102396d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 571, 1059, 537], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[150, 598, 636, 114], [154, 784, 874, 43], [152, 838, 136, 38], [150, 922, 962, 138]]}
+    ]
+   }
+  ]
+ }
+]

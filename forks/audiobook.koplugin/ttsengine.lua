@@ -233,12 +233,14 @@ function TTSEngine:detectBackend()
     --- Check if a file exists, with shell fallback for devices where
     --- io.open may fail on binary files (observed on some Kindle models).
     local function fileAccessible(path)
-        local f, err = io.open(path, "r")
+        local f, err, errno = io.open(path, "r")
         if f then
             f:close()
             return true
         end
-        -- io.open failed -- try shell-based check as fallback
+        -- On Kobo, ENOENT already answers the regular-file check. Avoid
+        -- starting a shell for each absent optional binary or .bin update.
+        if errno == 2 and Device.isKobo and Device:isKobo() then return false end
         local rc = os.execute("test -f '" .. path .. "' 2>/dev/null")
         if rc == 0 or rc == true then
             logger.warn("TTSEngine: io.open failed for", path, "(" .. tostring(err) .. ") but test -f succeeded")
@@ -6707,7 +6709,7 @@ function TTSEngine:_killAudioProcess()
         self.audio_pid = nil
     end
     -- Always catch orphan gst-launch-1.0 processes, even if we lost our PID
-    if self.audio_player_type == "gst-bt" then
+    if self.audio_player_type == "gst-bt" and not self.none_left then
         os.execute("killall -9 gst-launch-1.0 2>/dev/null")
     end
     -- Also clear keepalive PID since killall caught it
@@ -7373,6 +7375,8 @@ Called on plugin teardown to prevent orphaned processes from holding
 the BT A2DP socket when Nickel resumes after KOReader exits.
 Uses SIGTERM (not SIGKILL) so GStreamer can close the BT audio sink
 gracefully and not leave the BT firmware in a bad state.
+self.none_left: set by the caller while no such process can exist, so that
+neither stop() nor this starts a shell to look for one.
 --]]
 function TTSEngine:forceKillAll()
     self._socket_clean = false
@@ -7425,7 +7429,7 @@ function TTSEngine:forceKillAll()
     -- BT audio driver).  This catches any legacy-path or newly spawned
     -- strays; the audioout daemon's pipeline is torn down by the daemon
     -- itself.
-    os.execute("killall -9 gst-launch-1.0 2>/dev/null")
+    if not self.none_left then os.execute("killall -9 gst-launch-1.0 2>/dev/null") end
     -- Full Piper shutdown: stop persistent servers AND kill per-process instances
     self._piper:shutdown()
     self:fullCleanup()

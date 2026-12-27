@@ -1,6 +1,6 @@
 # 🐞 Fern bug hunt findings
 
-Date: 2026-12-10 · code just after Fern 0.1 · Scope: Fern's own code (the KOReader patches and launcher, the audiobook plugin fork, the page layout renderer fork) · Status: findings only; nothing was fixed or installed.
+Date: 2026-12-10 · code just after Fern 0.1 · Scope: Fern's own code (the KOReader patches and launcher, the Audiobook Read-Along fork, the page layout renderer fork) · Status: findings only; nothing was fixed or installed.
 
 ## 📊 Summary
 
@@ -36,6 +36,8 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
 ## 🧪 Reproduction tests and line numbers
 
 - Every entry names its reproduction test. The tests are kept in the maintainer's working copy for review and are not part of this pull request: several of them build the renderer fork from its full source tree, which the public repo ships only as patches. Each test fails on today's code and should pass once its bug is fixed.
+- The entries keep the names and results of the hunt. "(now …)" beside a name is the test that holds the case today: under `tests/reproductions/` it still fails, elsewhere it passes with the fix. A name without one was not carried over under that name; most were already part of another test when the hunt ended.
+- The renderer's scripts, every `tests/bug-hunt/*pagination*.sh` named below, are now cases of [the page layout test](../../tests/reading/page-layout.py). They pass with the renderer's fixes.
 - Line numbers refer to the code when the hunt ran (just after Fern 0.1). Audiobook player paths are inside `forks/audiobook.koplugin/`; renderer paths such as `src/lvrend.cpp` are in the CREngine fork, which this repo carries as the patches under `renderer/patches/`; Storyteller sync line numbers refer to the modules built from the `patches/storyteller-*.patch` files.
 
 ## 📋 Ranked list
@@ -69,7 +71,7 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
 | E13 | edge case | CONFIRMED | 🌿 Fern interface and app | With debug logging on, the sleep write throws after writing; the close write is skipped |
 | E14 | edge case | CONFIRMED | 🌿 Fern interface and app | Turning Wi-Fi off after waking, during the sleep-time connection, starts the 30-minute backoff |
 | E15 | edge case | CONFIRMED | 🌿 Fern interface and app | Waking during the sleep-time connection and asking for the network: the request is dropped |
-| E16 | edge case | CONFIRMED | 🌿 Fern interface and app | Keep Kobo whose write landed but whose read-back failed leaves the session on the old bookmark |
+| E16 | edge case | CONFIRMED | 🌿 Fern interface and app | Keep Kobo whose write landed but whose readback failed leaves the session on the old bookmark |
 | E17 | edge case | CONFIRMED | 🌿 Fern interface and app | Use Storyteller whose jump falls back to a percentage never records the accepted bookmark |
 | E18 | edge case | CONFIRMED | 🌿 Fern interface and app | Network actions during quiet Wi-Fi's post-failure power-off are dropped silently |
 | E19 | edge case | CONFIRMED | 🌿 Fern interface and app | USB batch tool: a torn `git-rev` write is reported as an identity change; the printed rollback fails |
@@ -110,7 +112,7 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
   ```
   Inside double quotes, `sh` still expands `$name`, `$1`, `$(…)` and backticks. KOReader runs as root on Kobo.
 - **Correction to the reviewers:** a failed ffprobe probe does not by itself lose the duration. `probeDuration` falls back to the bundled ffmpeg banner, and that command is single-quoted (`mediaengine.lua:1038-1041`). The user-visible failure is the playback command and the stripped read-along hint.
-- **Reproduction:** `tests/bug-hunt/audiobook-shell-quoting.lua <fork> <empty tmp dir>`. Result: **fails, 7 of 8 checks** (exit 1). It builds the real Pulse command with `_playFfmpegPipe(gen, sink)` (the spawn is replaced to capture the command), runs it with `sh` and a fake ffmpeg that records its `-i` argument:
+- **Reproduction:** `tests/bug-hunt/audiobook-shell-quoting.lua <fork> <empty tmp dir>` (now `forks/audiobook.koplugin/tests/kobo-file-names.lua` (the fixed places) and `tests/reproductions/read-along-shell-names.lua`). Result: **fails, 7 of 8 checks** (exit 1). It builds the real Pulse command with `_playFfmpegPipe(gen, sink)` (the spawn is replaced to capture the command), runs it with `sh` and a fake ffmpeg that records its `-i` argument:
   - `Ten $100 Tricks.m4b` → ffmpeg received `…/Ten 00 Tricks.m4b`;
   - ``A `touch INJECTED` B.m4b`` → ffmpeg received `…/A  B.m4b`, and the file `INJECTED` was created;
   - ffprobe probe received `Ten 00 Tricks.m4b`;
@@ -134,7 +136,7 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
   end
   ```
   On Kobo, `Device:suspend()` is only the kernel step: write `/sys/power/state-extended`, then `_doSuspend` writes `mem` 2 s later (stock `frontend/device/kobo/device.lua:1361-1409, 1412-1471`). The normal path is `UIManager:suspend()` (stock `uimanager.lua:1601-1608`) → the `Suspend` handler → `Device:onPowerEvent("Suspend")` (stock `generic/device.lua:457-491`). That path broadcasts `Suspend` to widgets (this plugin's `onSuspend`, which releases the paused Pulse stream and cancels Bluetooth work, and Fern's other suspend handlers), shows the screensaver, calls `powerd:beforeSuspend()` (frontlight off) and only then schedules `Device:suspend`. Calling it directly skips all of that. KOReader also never enters `screen_saver_mode`. Reading stock `onPowerEvent`, the power press after wake is then handled as a new "Power" request: it shows the screensaver and schedules another suspend. That last point is from reading the code, not from the device. No Fern patch wraps `Device:suspend` (grep of `patches/`).
-- **Reproduction:** `tests/bug-hunt/audiobook-sleep-timer-suspend.lua <fork>`. Result: **fails** (exit 1): "suspend path taken: Device:suspend (kernel step only, no Suspend event)"; the plugin's `onSuspend` did not run. It runs the real `_scheduleSleepTimerCheck` on a virtual clock.
+- **Reproduction:** `tests/bug-hunt/audiobook-sleep-timer-suspend.lua <fork>` (now `forks/audiobook.koplugin/tests/kobo-sleep-bluetooth.lua`). Result: **fails** (exit 1): "suspend path taken: Device:suspend (kernel step only, no Suspend event)"; the plugin's `onSuspend` did not run. It runs the real `_scheduleSleepTimerCheck` on a virtual clock.
 - **Device steps (not run):** turn the setting on, set a 15-minute timer during narration, wait. Today, expect no sleep screen, and the frontlight is not turned off by KOReader; then press Power once and note whether the device shows the sleep screen instead of waking.
 - **Suggested fix:** replace `Device:suspend()` with `UIManager:suspend()`. **Risk:** low. It is the stock entry point and runs the same handlers as the power button. It is on the protected sleep path, so test sleep and wake on the device separately from audio.
 
@@ -152,7 +154,7 @@ The page renders in W6, W8, W9 and E5 are pixel renders by CREngine on a compute
       ok_callback = function() Updater._performUpdate(plugin, release) end,
   ```
   `_performUpdate` copies the upstream archive over the plugin folder. That overwrites `main.lua`, `mediaengine.lua`, `btui.lua` and the hash-pinned shipped `btmanager.lua`, then deletes the backup. The Libra Colour would then run upstream code without Fern's PulseAudio route and Choose headphones dialog, and Fern's install and rollback records would no longer describe the device. Fern's release build ships `updater.lua` unchanged (`release/build-release.py` copies the fork).
-- **Reproduction:** `tests/bug-hunt/audiobook-updater-upstream.lua <fork>`. Result: **fails** (exit 1). With the fetch replaced by a fake upstream release 0.6.21, the real `Updater.checkForUpdate` shows "Update available: v0.6.21 (installed: v0.6.20). Download and install?", and its OK callback calls `_performUpdate`.
+- **Reproduction:** `tests/bug-hunt/audiobook-updater-upstream.lua <fork>` (now `forks/audiobook.koplugin/tests/kobo-updater-fern.lua`). Result: **fails** (exit 1). With the fetch replaced by a fake upstream release 0.6.21, the real `Updater.checkForUpdate` shows "Update available: v0.6.21 (installed: v0.6.20). Download and install?", and its OK callback calls `_performUpdate`.
 - **Suggested fix:** in the fork, hide the menu entry (and its help text) on Fern builds, or make the updater refuse when a Fern marker is present (for example a `fern = true` field in `_meta.lua`), or point it at Fern's own releases. **Risk:** low for hiding or refusing. Pointing it at Fern's releases is a design change and needs the maintainer.
 
 ### 🟠 W4 · CONFIRMED · wrong behavior · 🎧 Audiobook player · A reflow during narration stops page-follow until Return to narration is tapped
@@ -196,7 +198,7 @@ So the behavior departs from the documented goal; it is not a design choice.
 - After that the tick only calls `refreshCueForView` (`mediasync.lua:2213-2216`) and never reaches the jump at `:2238`. When the next cue is not on the current page, follow does not come back. The `_paused_seek_away` reset (`:2154-2166`) does not apply, because `refreshCueForView` clears that flag (`:2344`).
 - The reviewer's claim about rotation order holds. `ReaderView:onSetRotationMode` → `rotate` → `SetDimensions` (`readerview.lua:907-910`) runs before the plugin's `onSetRotationMode` (`main.lua:5578-5609`), so narration is still PLAYING when the `PageUpdate` arrives. The plugin then pauses and resumes 0.5 s later, and `resume()` calls `refreshCueForView` again (`mediasync.lua:1508-1509`), which keeps the Return state.
 
-**Reproduction.** `tests/bug-hunt/pass4-reflow-follow.lua`. It runs the real `Audiobook._handlePageTurnFollow` from `main.lua` with the real MediaSync and MediaEngine. The view stays on page 1 while cue `a3` and every later cue move one page on, as a larger layout does.
+**Reproduction.** `tests/bug-hunt/pass4-reflow-follow.lua` (now `forks/audiobook.koplugin/tests/kobo-reflow-follow.lua`). It runs the real `Audiobook._handlePageTurnFollow` from `main.lua` with the real MediaSync and MediaEngine. The view stays on page 1 while cue `a3` and every later cue move one page on, as a larger layout does.
 - "Playing: font size grows…": FAIL, "Return to narration is up (browsing away); view on page 1, narration on page 3; highlight nil, narration at a5".
 - "Rotation while playing (plugin pauses, resumes after 0.5 s)…": FAIL, the same result.
 - "Paused: change the font, then Play…": FAIL, "view on page 1, narration on page 2; highlight nil, narration at a4".
@@ -232,7 +234,7 @@ end)
 ```
 `_playAudioFile` passes `paused_at` (nil) as `start_position`. In `start()`, `resume_pos = self.media_engine._seek_offset or 0`, and `load()` has just reset that to 0. The part plays from 0. The first tick maps clock 0 to cue 1, which is not on screen, and nothing suppresses follow, so `_gotoSmilFragment` turns to cue 1's page. At 0.2 s `seekToTime` starts the seek-by-restart, and the page jumps again, to the target.
 
-**Reproduction.** `tests/bug-hunt/pass4-cross-part-seek.lua` (real MediaEngine and MediaSync, Pulse clock). The session plays part two at about 5 s.
+**Reproduction.** `tests/bug-hunt/pass4-cross-part-seek.lua` (now `forks/audiobook.koplugin/tests/kobo-restart-gap-seek.lua`), with the real MediaEngine and MediaSync and the Pulse clock. The session plays part two at about 5 s.
 - "Chapter list: pick a chapter in another part while playing" (target `b1`, page 4): FAIL. "page jumped to a1 (page 1) before b1 (page 4)", "part one played from 0.00 s (target 31.40 s)", "2 audio streams started for part one, expected 1".
 - "Skip back 30 s across the part boundary while playing" (target `b3`, page 4): FAIL with the same three symptoms.
 - In both cases the view ends on the right page, so only the detour is wrong.
@@ -356,17 +358,17 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   function StorytellerSync:init()
       self.settings = G_reader_settings:readSetting("storyteller_sync", self.default_settings)
   ```
-- **Trigger:** `storyteller_sync` is absent. That is the case on a fresh install, or before any book opens with the plugin. Fern starts at Home: `2-clean-library-grid.lua:292` calls `Home.new`, which calls `accountState()`, and that stores `{}`. On the first book open the plugin gets that `{}` back, and its defaults never apply. Login writes `server_url` and `auth_token` into the same table, so it stays that way.
+- **Trigger:** `storyteller_sync` is absent. That is the case on a fresh install, or before any book opens with the plugin. Fern starts at Home: `2-clean-library-grid.lua:292` calls `Home.new`, which calls `accountState()`, and that stores `{}`. On the first book open the plugin gets that `{}` back, and its defaults never apply. Signing in writes `server_url` and `auth_token` into the same table, so it stays that way.
 - **Effect:** only in the opt-in legacy mode ("Sync on open and close" off, "Automatically sync" on; the second toggle is enabled only when the first is off, `main.lua:128`):
   - `sync_forward` is nil. `StorytellerSyncEngine.lua:552-578` then matches neither DISABLE, SILENT nor PROMPT, so a newer server position is silently ignored. The default is to prompt.
   - `pages_before_update` is nil. `StorytellerSyncEngine.lua:120-121` then never fires the periodic push. The menu shows "Sync every # pages (disabled)", where the default is 5.
   - No menu item sets `sync_forward` or `sync_backward`, so the user can't repair it from the UI.
 
   The default mode (sync on open and close) is unaffected. `docs/agent-install.md:139-148` seeds exactly these defaults when it creates the table, which confirms they are meant to be present. When the table already exists, that same procedure keeps it as it is, so an install where Home already saved `{}` stays broken.
-- **Tried to disprove:** I looked for another writer that runs earlier (installer, launcher, settings files); none creates the key. The only other readers are the plugin's own `main.lua` hunks, which pass `self.default_settings`. The existing test `tests/storyteller-home.lua` fakes `readSetting` without storing and pre-seeds the key, so it can't see this.
-- **Reproduction:** `tests/bug-hunt/fern-ui-storyteller-sync-defaults.lua`. It uses the real stock `LuaSettings` and the real `StorytellerHome.lua`, then reads the key the way the plugin does. **FAIL** today (`got {}`, `sync_forward` nil, `pages_before_update` nil). With line 138 changed to `readSetting("storyteller_sync")` in a scratch copy, it passes.
+- **Tried to disprove:** I looked for another writer that runs earlier (installer, launcher, settings files); none creates the key. The only other readers are the plugin's own `main.lua` hunks, which pass `self.default_settings`. The catalog test of the time (now `tests/home/catalog-items.lua`) faked `readSetting` without storing and pre-seeded the key, so it couldn't see this.
+- **Reproduction:** `tests/bug-hunt/fern-ui-storyteller-sync-defaults.lua` (now `tests/sync/home-account.lua`). It uses the real stock `LuaSettings` and the real `StorytellerHome.lua`, then reads the key the way the plugin does. **FAIL** today (`got {}`, `sync_forward` nil, `pages_before_update` nil). With line 138 changed to `readSetting("storyteller_sync")` in a scratch copy, it passes.
 - **Suggested fix:** `local settings = G_reader_settings:readSetting("storyteller_sync")`; the existing `type(settings) ~= "table"` check already handles nil. Existing installs also need a one-time repair: fill in only the missing default keys (`auto_sync`, `pages_before_update`, `sync_forward`, `sync_backward`) and keep `server_url` and `auth_token`.
-- **Fix risk:** low. Home only reads the table. The repair must never replace the table or drop the login fields.
+- **Fix risk:** low. Home only reads the table. The repair must never replace the table or drop the sign-in fields.
 
 ### 🟠 W11 · CONFIRMED · wrong behavior · 🌿 Fern interface and app · A sleep-time write killed after the server stored it makes the Kobo's own write look foreign
 
@@ -383,7 +385,7 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   - Wi-Fi is on at lock, so `writeBeforeWifiOff` runs its three requests inside the 3-second `WIFI_OFF_TIMEOUT`, and the deadline kills the child.
 
   The `Job.start` deadline (`math.max(1, seconds(job.deadline))`) is a third way. The user then reads on and closes the book, or reopens it later.
-- **The window is wider than the review says.** The control run showed that a wake up to 0.25 s *after* the child has finished also discards the result. `stop()` sees the child is done, deletes the result file, and never reads it (`StorytellerBookmarkJob.lua:23-28`). So the result is lost if the wake lands any time from the server storing the write until the parent's next 0.25-s poll. That covers the read-back request and up to one poll interval after it.
+- **The window is wider than the review says.** The control run showed that a wake up to 0.25 s *after* the child has finished also discards the result. `stop()` sees the child is done, deletes the result file, and never reads it (`StorytellerBookmarkJob.lua:23-28`). So the result is lost if the wake lands any time from the server storing the write until the parent's next 0.25-s poll. That covers the readback request and up to one poll interval after it.
 - **Evidence:**
   ```lua
   -- suspendWork (child): the server stores the position with the child's own read time
@@ -400,14 +402,14 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   ```
   Later sleeps in the same session hit the same mismatch in `suspendWork` (`if not unchanged(accepted, latest) then return { changed = true } end`). So every later sleep write is skipped too, not just the close write. This is from reading the code; the test doesn't exercise it.
 - **Not a duplicate:** F5 is a throw in `BookmarkJob.stop` when debug logging is on. This finding needs no debug logging and no error: the job is killed cleanly, and the cause is the session bookkeeping.
-- **Reproduction:** `tests/bug-hunt/pass1-sleep-write-killed.lua <repo> <stock> <tmp>` builds the real modules. The fake server keeps its bookmark in a file, so the child's write is visible to the parent, and the child's read-back after the write is slow. **Result: FAIL, exit 1**, on both paths:
+- **Reproduction:** `tests/bug-hunt/pass1-sleep-write-killed.lua <repo> <stock> <tmp>` (now `tests/sync/sleep.lua`) builds the real modules. The fake server keeps its bookmark in a file, so the child's write is visible to the parent, and the child's readback after the write is slow. **Result: FAIL, exit 1**, on both paths:
   ```
   FAIL: A (Wi-Fi off bound): close saves page 30 (server had page 20 after the killed write; after close: page 20)
   FAIL: A (Wi-Fi off bound): reopening shows no prompt (shown: Choose a reading position / Kobo: 30.0%   Storyteller: 20.0%)
   FAIL: B (wake during write): close saves page 30 (server had page 20 after the killed write; after close: page 20)
   FAIL: B (wake during write): reopening shows no prompt (shown: Choose a reading position / Kobo: 30.0%   Storyteller: 20.0%)
   ```
-  Controls: with a fast read-back on path A, and with the wake after the result is collected on path B, all four checks pass.
+  Controls: with a fast readback on path A, and with the wake after the result is collected on path B, all four checks pass.
 - **Severity:** kept at wrong behavior. No position is lost on the Kobo, and the user can recover with "Keep Kobo". But it happens in the default mode, the only condition is timing, and it shows a false conflict and silently stops sync for the rest of the session.
 - **Suggested fix:** keep `suspend_attempt` (already set in `begin` and `writeBeforeWifiOff`) as "this Kobo's own pending write". In `suspendWork`, `close()` and `compare()`, if `unchanged(session.remote, remote)` is false but `Locator.locatorsEqual(remote.locator, self.suspend_attempt)`, adopt `remote` as `session.remote` (and the attempt as `session.position`), then continue. A smaller extra step: in `stop()`, when the child has already exited, read its result file before deleting it.
   - **Risk:** low. The check compares locators only. If another device happened to store the identical locator, adopting it is harmless because the positions are the same. Keep it limited to the current session's `suspend_attempt`.
@@ -436,11 +438,11 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   - `docs/library-sync.md:21,29` say the close check uploads changed progress whenever the server bookmark still matches the accepted one, and that Keep Kobo "asks again if the remote bookmark changed". Here the bookmark did not change and the user chose the Kobo side, yet nothing is ever uploaded.
   - **Related trigger, same cause and fix (code read only).** The guard at `:167-168` behaves the same way. If narration turns the page while the dialog is still open (the dialog doesn't stop playback), tapping Keep Kobo closes the dialog and does nothing else, with no notice and no baseline.
 - **Not a duplicate:**
-  - C-N2 is a failed read-back after a stored write. Its fix is in the write-result branch.
+  - C-N2 is a failed readback after a stored write. Its fix is in the write-result branch.
   - C-N3 is Use Storyteller.
   - L-N1 is a sleep-time write that gets killed.
   - This finding has a different trigger (the position moves before any write) and a different fix (`:229` and `:168`).
-- **Reproduction:** `tests/bug-hunt/pass4-keep-kobo-page-moved.lua`, exit 1. The book opens at page 10 and the server holds page 20. The user taps Keep Kobo, which runs a 0.3 s forked check, and the page turns to 11 during the check. The user reads to page 40 and closes.
+- **Reproduction:** `tests/bug-hunt/pass4-keep-kobo-page-moved.lua` (now `tests/sync/choice.lua`), exit 1. The book opens at page 10 and the server holds page 20. The user taps Keep Kobo, which runs a 0.3 s forked check, and the page turns to 11 during the check. The user reads to page 40 and closes.
   ```
   after Keep Kobo + page turn: 0 new message(s); server page 20; session.remote=nil
   FAIL: close saves page 40 (server page after close: 20)
@@ -459,7 +461,7 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
 - **Where:** `mediaengine.lua:1615-1633` `_spawnPulseWorker` (Fern's: `setpgid(0,0)`, then `execl("/bin/sh", "sh", "-c", cmd)`); `main.lua:4197-4300` `_killOrphanProcessesFromPreviousSession` (upstream) and `main.lua:124-134` (startup ffmpeg kill, inside `if Device:isKindle()`).
 - **Trigger:** KOReader is killed (OOM, crash, SIGKILL) while the Pulse worker runs. Then the user restarts KOReader and presses Play, or goes back to Nickel.
 - **Evidence:** the worker runs in its own process group, so nothing signals it when its parent dies. The startup cleanup kills only `audioout`, `gst-launch`, `piper`, `espeak-ng`, PID-file feeders, `audiobook_pipeline.sh`, `piper_server_*.sh` and LIPC watchers. The only `ffmpeg` pattern is Kindle-only. The Pulse branch of `_playFfmpegPipe` returns before the `killall -9 ffmpeg …` at `mediaengine.lua:2036`. Outside the fork, `paplay` appears only in unapplied `patches/audiobook-*.patch` files, and the launcher's exit patch (`koreader-v2026.07.1-monza-entry.patch`) kills neither `paplay` nor `ffmpeg`.
-- **Reproduction:** `tests/bug-hunt/audiobook-orphan-pulse-worker.lua <fork> <empty tmp dir>`. Result: **fails, 2 of 2 checks** (exit 1).
+- **Reproduction:** `tests/bug-hunt/audiobook-orphan-pulse-worker.lua <fork> <empty tmp dir>` (now `forks/audiobook.koplugin/tests/kobo-pulse-stop.lua`). Result: **fails, 2 of 2 checks** (exit 1).
   - Part 1 runs the real cleanup on a Kobo stub with `io.popen` and `os.execute` recorded (nothing actually runs). No command mentions `paplay`, `pulse` or `ffmpeg`.
   - Part 2 forks a stand-in "KOReader" that starts a looping worker through the real `_spawnPulseWorker`, then SIGKILLs it. The worker keeps writing 0.3 s later. The test kills the worker group at the end.
 - **Device steps (not run, needs SSH):** start narration over headphones, then `kill -9` the KOReader process. Audio keeps playing. Restart KOReader, open the book and press Play: two streams mix.
@@ -481,7 +483,7 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
               self.media_sync:resume()
   ```
   `onSuspend` finds the session already paused. It releases the Pulse stream, sets `_paused_by_suspend = true` and `_media_was_playing = false`. The scheduled task is never unscheduled, and `resume()` (with `auto = nil`) restarts playback through `engine:resume()` → `play()` whenever the headphone sink is still present. That contradicts onSuspend's own rule that all audio must be gone before hardware sleep. On wake, `_media_was_playing` is false, so state and audio disagree. If the sink is gone, `resume` instead calls `_startReaderAudiobook` (the headphone wait) while the device is going to sleep.
-- **Reproduction:** `tests/bug-hunt/audiobook-rotation-suspend-resume.lua <fork>`. Result: **fails** (exit 1): "events: 0.0 pause; 0.5 resume (spawns Pulse worker); releasePausedPulse calls: 1", with `_paused_by_suspend=true, _media_was_playing=false`. The real `onSetRotationMode` and `onSuspend` run on a virtual clock. MediaSync is a stand-in with the real state rules, so the test shows that resume is called, not the Pulse spawn itself.
+- **Reproduction:** `tests/bug-hunt/audiobook-rotation-suspend-resume.lua <fork>` (now `forks/audiobook.koplugin/tests/kobo-sleep-bluetooth.lua`). Result: **fails** (exit 1): "events: 0.0 pause; 0.5 resume (spawns Pulse worker); releasePausedPulse calls: 1", with `_paused_by_suspend=true, _media_was_playing=false`. The real `onSetRotationMode` and `onSuspend` run on a virtual clock. MediaSync is a stand-in with the real state rules, so the test shows that resume is called, not the Pulse spawn itself.
 - **Device steps (not run):** with auto-rotation on and narration playing, turn the device and press Power within half a second. Today, expect audio to resume behind the sleep screen.
 - **Suggested fix:** store the scheduled closure in a field and unschedule it in `onSuspend` (and `onCloseDocument`). Also make the callback return when `self._bt_suspended` or `self._paused_by_suspend` is set. **Risk:** low. It is on the protected pause and resume path; device-check rotation during narration afterwards.
 
@@ -512,7 +514,7 @@ Risk: low to medium. It touches the Kindle A2DP path and the protected pause and
   ```
   Searching for every writer (`_saveAlignedPosition(` / `_saveCurrentAlignedProgress`) finds only `main.lua:2760`, `:3345` and `mediasync.lua:970`. The ABS tick at `main.lua:6143` saves only the non-aligned `audio_positions`, and only for Audiobookshelf items.
 - **Not a duplicate:** the known list has nothing about the narration mark. V2, V4 and V5 are other suspend problems.
-- **Reproduction:** `tests/bug-hunt/pass1-narration-checkpoint.lua <fork>` loads the real fork `main.lua`, the same way the existing `audiobook-*` tests do. A stand-in MediaSync and engine are used, and a flush copies `G_reader_settings` to a "disk" table. The test starts a session (the mark is saved at 12 s), plays on to 3600 s, then runs the real `onSuspend` and `onFlushSettings`, a settings flush, and a "crash". **Result: FAIL, exit 1:**
+- **Reproduction:** `tests/bug-hunt/pass1-narration-checkpoint.lua <fork>` (now `forks/audiobook.koplugin/tests/kobo-narration-checkpoint.lua`) loads the real fork `main.lua`, the same way the existing `audiobook-*` tests do. A stand-in MediaSync and engine are used, and a flush copies `G_reader_settings` to a "disk" table. The test starts a session (the mark is saved at 12 s), plays on to 3600 s, then runs the real `onSuspend` and `onFlushSettings`, a settings flush, and a "crash". **Result: FAIL, exit 1:**
   ```
   narration at 3600 s (Chapter 7, sentence s900); saved mark after the crash: 12 s (Chapter 1, sentence nil)
   BUG REPRODUCED: sleep and FlushSettings left the session-start mark on disk; the next open restores it
@@ -820,7 +822,7 @@ No repo or fork file was changed. The two new files above are the only additions
   - At close, `BookSync:close` reads the server bookmark, whose new timestamp differs from the stale `session.remote` (`unchanged` is false), and returns without writing. Pages read after waking aren't pushed at close. The next open shows the "Choose a reading position" dialog, so nothing is lost for good.
   - The job's result file in `/tmp` leaks once per sleep.
   - `pcall` in `_onNetworkDisconnecting` logs "sleep write failed".
-- **Reproduction:** `tests/bug-hunt/fern-ui-sleep-write-debug-guard.lua`. It builds the modules from the patches and runs the real `BookSync:writeBeforeWifiOff` with a forked child. Debug off: `OK` (session page 20, no file left). Then it runs stock `dbg:turnOn()` plus the guard cut verbatim from stock `uimanager.lua`: **FAIL** (`assertion failed!`, session page 10, result file left).
+- **Reproduction:** `tests/bug-hunt/fern-ui-sleep-write-debug-guard.lua` (now `tests/sync/sleep.lua`). It builds the modules from the patches and runs the real `BookSync:writeBeforeWifiOff` with a forked child. Debug off: `OK` (session page 20, no file left). Then it runs stock `dbg:turnOn()` plus the guard cut verbatim from stock `uimanager.lua`: **FAIL** (`assertion failed!`, session page 10, result file left).
 - **Device steps (optional):** turn on "Enable debug logging" and restart KOReader. Open a linked book with Wi-Fi connected, turn a few pages, lock. `crash.log` should show "Storyteller book sync: sleep write failed … assertion failed!".
 - **Suggested fix:** in `stop`, `if job.poll then UIManager:unschedule(job.poll) end`.
 - **Fix risk:** minimal. Non-debug behavior is unchanged, since `unschedule(nil)` removes nothing today.
@@ -887,12 +889,12 @@ No repo or fork file was changed. The two new files above are the only additions
 - **Suggested fix:** in `poll`, don't power off once the user has claimed the connection. Quiet Wi-Fi already tracks this in `job.persist`. Expose it, for example by keeping `self.claimed = job.persist` on the quiet object until the next `cancel()`, and add `and not claimed` to the power-off condition. Dropping the `auto_restore_wifi` term from `keep_on` alone is not enough: `wifi_was_on` can be true from an older session even when nobody joined.
   - **Risk:** this touches the Wi-Fi and sleep paths, which are protected. A missed power-off would leave Wi-Fi on after a wake where nobody asked for it, so the flag must be set only by `joinJob` from a non-`keep_choice` caller. A `nextTick` deferral of `powerOff` is riskier, because the user's callback would run and then lose the connection anyway.
 
-### 🟡 E16 · CONFIRMED · edge case · 🌿 Fern interface and app · Keep Kobo whose write landed but whose read-back failed leaves the session on the old bookmark
+### 🟡 E16 · CONFIRMED · edge case · 🌿 Fern interface and app · Keep Kobo whose write landed but whose readback failed leaves the session on the old bookmark
 
 
-- **Verdict:** CONFIRMED. This is not a duplicate of L-N1. L-N1 is the sleep-time write being killed after it is stored, and its result is lost entirely. Here the Keep Kobo job completes with `ok = true`, and only its read-back GET fails. The trigger is different, and so is the fix: Keep Kobo lacks the fallback that `applySuspendResult` already has. (Keep Kobo's own 22 s deadline killing the child after the server stored the write gives `write = {}`, and that sub-case shows "Could not confirm…". It is the L-N1 pattern and is not counted here.)
+- **Verdict:** CONFIRMED. This is not a duplicate of L-N1. L-N1 is the sleep-time write being killed after it is stored, and its result is lost entirely. Here the Keep Kobo job completes with `ok = true`, and only its readback GET fails. The trigger is different, and so is the fix: Keep Kobo lacks the fallback that `applySuspendResult` already has. (Keep Kobo's own 22 s deadline killing the child after the server stored the write gives `write = {}`, and that sub-case shows "Could not confirm…". It is the L-N1 pattern and is not counted here.)
 - **File:line:** shipped `StorytellerBookSync.lua:235-258` (`storyteller-keep-kobo-responsive-v2.patch`, Keep Kobo write stage). Compare with `:322-331` (`applySuspendResult`).
-- **Trigger:** the open-time dialog appears, and the user taps "Keep Kobo". The read succeeds and the write POST succeeds, but the read-back `getPosition` in the same child fails (network blip, server 5xx or timeout), so `saved == nil`.
+- **Trigger:** the open-time dialog appears, and the user taps "Keep Kobo". The read succeeds and the write POST succeeds, but the readback `getPosition` in the same child fails (network blip, server 5xx or timeout), so `saved == nil`.
 - **Evidence:**
   ```lua
   local ok, code = self:writeLocal(uuid, position, latest)
@@ -912,14 +914,14 @@ No repo or fork file was changed. The two new files above are the only additions
   - The next open compares the Kobo's later page with the server's Keep Kobo page and asks again.
 
   `applySuspendResult` covers the same case with `session.remote = { locator = position, timestamp = result.checked_at }`.
-- **Reproduction:** `tests/bug-hunt/pass3-keep-kobo-readback.lua`. It uses the modules built from the three patches, a file-backed fake server shared with the forked jobs, and a real `BookmarkJob` fork. The book opens at page 10 with the server at page 20, and the user taps "Keep Kobo". The write stores page 10, then the read-back returns 503. The user reads to page 30, closes and reopens. Result **FAIL**:
+- **Reproduction:** `tests/bug-hunt/pass3-keep-kobo-readback.lua` (now `tests/sync/choice.lua`). It uses the modules built from the three patches, a file-backed fake server shared with the forked jobs, and a real `BookmarkJob` fork. The book opens at page 10 with the server at page 20, and the user taps "Keep Kobo". The write stores page 10, then the readback returns 503. The user reads to page 30, closes and reopens. Result **FAIL**:
   ```
   after Keep Kobo: Kobo position saved to Storyteller. (server page 10)
   OK:   the user was told the Kobo position was saved
   FAIL: close saves page 30 (server page after close: 10)
   FAIL: reopening shows no prompt (shown: Choose a reading position / Kobo: 30.0%   Storyteller: 10.0%)
   ```
-  Control: the same test with the read-back succeeding passes all three checks (run from a temp copy, not committed).
+  Control: the same test with the readback succeeding passes all three checks (run from a temp copy, not committed).
 - **Suggested fix:** in the write-stage callback, when `write.ok` and there is no usable `saved`, set `session.remote = { locator = position, timestamp = latest.checked_at }`, the same fallback `applySuspendResult` uses. Risk: low. It relies on the server storing the timestamp it is sent, which the sleep path already relies on. If the server stored something else, the next close would fall back to today's skip-and-ask, so it is no worse than now.
 
 ### 🟡 E17 · CONFIRMED · edge case · 🌿 Fern interface and app · Use Storyteller whose jump falls back to a percentage never records the accepted bookmark
@@ -937,7 +939,7 @@ No repo or fork file was changed. The two new files above are the only additions
   end
   ```
   In the dialog branch, `presentComparison` creates `self.session` without `remote` (`:113-118`). Both `close()` (`:371`) and `suspendCandidate()` (`:277`) stop on `not session.remote`. The user chose the server bookmark explicitly, and the server still holds it. Even so, nothing the user reads afterwards is written, and the next open offers the choice again. `docs/library-sync.md:21` says the close check uploads progress when the server bookmark "still matches the one accepted in that session". Here it matches, but it is never recorded as accepted.
-- **Reproduction:** `tests/bug-hunt/pass3-use-storyteller-unverified.lua`. It uses the built modules. The engine stub does what the upstream fallback does (`GotoPercent(totalProgression*100)`), and the server href is `Text/missing.xhtml`, which is not in the spine. The book opens at page 10 with the server at 20 %. The user taps "Use Storyteller", lands on page 21, reads to page 30, closes and reopens. Result **FAIL**:
+- **Reproduction:** `tests/bug-hunt/pass3-use-storyteller-unverified.lua` (now `tests/sync/choice.lua`). It uses the built modules. The engine stub does what the upstream fallback does (`GotoPercent(totalProgression*100)`), and the server href is `Text/missing.xhtml`, which is not in the spine. The book opens at page 10 with the server at 20 %. The user taps "Use Storyteller", lands on page 21, reads to page 30, closes and reopens. Result **FAIL**:
   ```
   after Use Storyteller: on page 21; session.remote nil
   FAIL: close saves page 30 (writes: 0, server page: 20)
@@ -1019,7 +1021,7 @@ No repo or fork file was changed. The two new files above are the only additions
   - The auto-rollback text therefore never contains `UNKNOWN_LIVE`, and the next step printed is a plain `rollback`.
   - `docs/usb.md:100` promises otherwise: "After a cable pull or a torn write … Rollback then refuses and names the file with its live, original and installed hashes until `--force` is given. When the auto-rollback was refused for this reason, the printed next step is the `rollback --force` command." For this file the tool breaks that contract.
   - `gone_steps` (`:1638`) also says rollback "accepts files already restored, still installed or missing". That holds, but a torn file still needs two flags here.
-- **Reproduction:** `tests/bug-hunt/pass2-torn-git-rev.py`, run with `TMPDIR=<worktree>/private/agent/bug-hunt-tmp python3 -B tests/bug-hunt/pass2-torn-git-rev.py`. It uses the fixture from `tests/kobo-batch-transfer-test.py` on a fake volume only. The hook writes the new, shorter `git-rev` without truncating it (`v2026.07.1\n` becomes `v2026.09\n1\n`), then raises `EIO`. **Result: FAILED (2 failures), as expected on today's code.**
+- **Reproduction:** `tests/bug-hunt/pass2-torn-git-rev.py` (now `tests/tools/usb-batch-transfer.py`), run with `TMPDIR=<worktree>/private/agent/bug-hunt-tmp python3 -B tests/bug-hunt/pass2-torn-git-rev.py`. It uses the fixture from `tests/kobo-batch-transfer-test.py` on a fake volume only. The hook writes the new, shorter `git-rev` without truncating it (`v2026.07.1\n` becomes `v2026.09\n1\n`), then raises `EIO`. **Result: FAILED (2 failures), as expected on today's code.**
   - `test_torn_shipped_git_rev_is_a_torn_file_not_an_identity_change`:
     - Auto-rollback gives `failed: TransferError: The device identity changed since install (koreader_git_rev: firmware or KOReader update, or a different device)…`.
     - The printed next step is a plain `rollback … --volume … --fake-volume`.
@@ -1058,7 +1060,7 @@ No repo or fork file was changed. The two new files above are the only additions
   - I found no local evidence that any real Storyteller client or the server's v3-to-v2 conversion (`locatorFromReferences`, not available locally) produces such a locator.
   - This plugin's own `LocatorHelper.buildCurrentLocator` always writes `locations`, never `null`. Fern's docs and fixtures don't cover it.
   - No network calls were made. The mechanism is confirmed; real-world reachability is unproven, so the verdict is PLAUSIBLE.
-- **Reproduction:** `tests/bug-hunt/pass4-null-bookmark-field.lua`, exit 1. The GET response carries the real `json.util.null` loaded from the stock tree. The LuaJSON decoder itself can't run on the host because its `lpeg.so` is ARM.
+- **Reproduction:** `tests/bug-hunt/pass4-null-bookmark-field.lua` (now `tests/sync/choice.lua`), exit 1. The GET response carries the real `json.util.null` loaded from the stock tree. The LuaJSON decoder itself can't run on the host because its `lpeg.so` is ARM.
   ```
   fragments null: readRemote code 200; Sync now shows: Could not check Storyteller. Check Wi-Fi and the book link.
   FAIL: fragments null: a 200 bookmark is read as a server position, not a Wi-Fi failure
@@ -1086,7 +1088,7 @@ No repo or fork file was changed. The two new files above are the only additions
   self._vol_apply_timer = UIManager:scheduleIn(0.6, function() ... self.on_volume(self.volume_pct) end)
   ```
   Stock `UIManager:scheduleIn` returns nothing (`uimanager.lua:335-340`), so `_vol_apply_timer` is always nil and no earlier apply is cancelled. Each apply that sees a new level restarts ffmpeg | paplay. `MediaEngine:setVolume` drops applies with an unchanged level (`mediaengine.lua:4312`), so presses packed tightly together cost less than the reviewer implied. The final volume is right.
-- **Reproduction:** `tests/bug-hunt/audiobook-volume-debounce.lua <fork>`. Result: **fails** (exit 1): "3 presses 0.5 s apart: 3 applies, 2 pipeline restarts, final level 70%" (expected 1 restart). It uses the real `AudiobookPlayer:_applyVolume` with a scheduler shaped like stock (no return value).
+- **Reproduction:** `tests/bug-hunt/audiobook-volume-debounce.lua <fork>` (now `forks/audiobook.koplugin/tests/kobo-volume-indicator.lua`). Result: **fails** (exit 1): "3 presses 0.5 s apart: 3 applies, 2 pipeline restarts, final level 70%" (expected 1 restart). It uses the real `AudiobookPlayer:_applyVolume` with a scheduler shaped like stock (no return value).
 - **Suggested fix:** use the closure itself as the handle, as Fern already does for `_speed_timer` and `_sync_timer`: `local apply; apply = function() if self._vol_apply_timer ~= apply then return end; self._vol_apply_timer = nil; ... end; self._vol_apply_timer = apply; UIManager:scheduleIn(0.6, apply)`, and unschedule `apply`. **Risk:** low.
 
 ### ⚪ M2 · CONFIRMED · minor · 🎧 Audiobook player · With a sync offset set, pause and resume step the highlight forward then back
@@ -1104,7 +1106,7 @@ self:_updateHighlightAtTime(math.max(0, pos - lat - off))
 local sent_idx = self:_findSentenceAtTime(pos)
 ```
 
-**Reproduction.** `tests/bug-hunt/pass4-sync-offset-paused.lua`, offset +0.5 s.
+**Reproduction.** `tests/bug-hunt/pass4-sync-offset-paused.lua` (now `forks/audiobook.koplugin/tests/kobo-sync-offset-paused.lua`), offset +0.5 s.
 - "Pause within the offset after a cue boundary, then Play": FAIL. The highlight paint order is `a1 a2 a1 a2`: pause moved a1 → a2, and Play stepped back to a1 and forward again.
 - "Paused chapter or Back jump to a cue start, then Play": FAIL. The paint order is `a1 a2 a5 a4 a5`.
 - Control at offset 0: 2 of 2 pass.
@@ -1122,8 +1124,8 @@ local sent_idx = self:_findSentenceAtTime(pos)
 - **Sources:** A-4 (minor), B-5 (edge case). Kept at minor: the cost is RAM in tmpfs; filling `/tmp` would need a very small `/tmp`, which nobody has shown.
 - **Where:** `mediaengine.lua:1928-1936` (Fern's): `paplay --verbose … 2>/tmp/koreader-pulse-time-<gen>`; read by `pulsePosition` `:4005-4017` (tail 512 bytes); removed only at `:1933` (new stream), `:3342` (`releasePausedPulse`) and `:3527` (`stop`).
 - **Trigger:** one long stream with no seek, speed or volume change, part change or paused release. An example is a multi-hour single-file m4b from Storyteller Home played straight through. A pause that is not released (SIGSTOP) keeps the same file.
-- **Evidence:** nothing truncates or bounds the file while the stream plays. The growth rate comes from upstream PulseAudio `pacat.c` (verbose timer `TIME_EVENT_USEC` = 50 ms, one `Time: … sec; Latency: … usec.        \r` status per tick, matching the format in `tests/pulse-clock.lua`). It was not measured on the device's `paplay` build, which is why the verdict is PLAUSIBLE, not CONFIRMED.
-- **Reproduction:** `tests/bug-hunt/audiobook-pulse-clock-growth.lua <fork> <empty tmp dir>`. Result: **fails** (exit 1): "after 10 simulated minutes: clock file 572 KB … (~3.4 MB per hour)". It feeds paplay-format output at the upstream rate while the real `getPosition()` polls each second. The position stays correct; only the size is unbounded. The test proves the missing bound, not the device's write rate.
+- **Evidence:** nothing truncates or bounds the file while the stream plays. The growth rate comes from upstream PulseAudio `pacat.c` (verbose timer `TIME_EVENT_USEC` = 50 ms, one `Time: … sec; Latency: … usec.        \r` status per tick, matching the format in `tests/reading/pulse-clock.lua`). It was not measured on the device's `paplay` build, which is why the verdict is PLAUSIBLE, not CONFIRMED.
+- **Reproduction:** `tests/bug-hunt/audiobook-pulse-clock-growth.lua <fork> <empty tmp dir>` (now `tests/reproductions/read-along-clock-file.lua`). Result: **fails** (exit 1): "after 10 simulated minutes: clock file 572 KB … (~3.4 MB per hour)". It feeds paplay-format output at the upstream rate while the real `getPosition()` polls each second. The position stays correct; only the size is unbounded. The test proves the missing bound, not the device's write rate.
 - **Device check (not run):** after 30 minutes of uninterrupted narration, `ls -l /tmp/koreader-pulse-time-*` and `df -k /tmp`.
 - **Suggested fix:** open the log with `2>>` (O_APPEND), and have `pulsePosition` truncate it (`io.open(path, "w"):close()`) once it passes about 64–256 KB. With append mode, paplay's next write lands at the new end. **Risk:** low to medium. It touches the protected audio-clock path: a truncation between a write and the tail read could drop one sample, but `clock.last` keeps the previous value. Check on the device.
 
@@ -1148,7 +1150,7 @@ local sent_idx = self:_findSentenceAtTime(pos)
 - **Evidence:** `local fork = root .. "/forks/audiobook.koplugin"`. The runner resolves the fork as `FORK=${AUDIOBOOK_FORK:-$REPO/forks/audiobook.koplugin}` (`tests/run-host.sh:77`) and documents `AUDIOBOOK_FORK` in its header. This test gets only `{repo} {stock}` (its `-- run-host:` line), so it never sees that variable.
 - **Trigger:** running the host suite from any checkout without `forks/`: a scratch worktree, or a delegate setup.
 - **Effect:** a false FAIL in the host suite. There is no device or product effect, and the maintainer's runs from the main checkout pass. That keeps it at minor.
-- **Reproduction:** `tests/bug-hunt/fern-ui-audio-rows-fork-path.sh` runs the test from the worktree with `AUDIOBOOK_FORK` set. **FAIL**, exit 1: `FAIL: Audio tab order, got Speed | Sleep timer | Chapters | …`, then `attempt to index local 'row' (a nil value)` at line 138.
+- **Reproduction:** now a case of `tests/panel/audio.lua`, "a plugin installed elsewhere brings its rows", which passes. The script it replaces ran the test from the worktree with `AUDIOBOOK_FORK` set. **FAIL**, exit 1: `FAIL: Audio tab order, got Speed | Sleep timer | Chapters | …`, then `attempt to index local 'row' (a nil value)` at line 138.
 - **Suggested fix:** `local fork = os.getenv("AUDIOBOOK_FORK") or (root .. "/forks/audiobook.koplugin")`. Alternatively, add a `{fork}` placeholder to the test's `-- run-host:` line, which makes the runner skip it when no fork is available.
 - **Fix risk:** none to the product.
 
@@ -1187,7 +1189,7 @@ local sent_idx = self:_findSentenceAtTime(pos)
   - **Caption:** yes. It tells the user what the control will do, and the control does something else. A user on Medium who taps Restore expecting "Sage, Medium" gets Strong.
   - **Grayscale note:** it lists four amounts under three level rows, one of them for a level that no longer exists. That is a stale statement about the controls directly above it, not a matter of taste. It does not change any behavior.
   - Hence Minor for both.
-- **Reproduction:** `tests/bug-hunt/pass2-theme-default-text.lua`, run with `luajit tests/bug-hunt/pass2-theme-default-text.lua patches` using the pinned LuaJIT 2.1. It uses the same stubs as `tests/kobo-theme.lua`, builds the real Theme & colors menu, sets Medium, reads the Restore row's `kobo_caption` and taps it. It then compares the note's numbers with `Theme.levels[*].gray`. **Result: FAILED 2, exit 1, as expected on today's code:**
+- **Reproduction:** `tests/bug-hunt/pass2-theme-default-text.lua`, run with `luajit tests/bug-hunt/pass2-theme-default-text.lua patches` using the pinned LuaJIT 2.1. It uses the same stubs as `tests/kobo-theme.lua` (now `tests/panel/theme.lua`), builds the real Theme & colors menu, sets Medium, reads the Restore row's `kobo_caption` and taps it. It then compares the note's numbers with `Theme.levels[*].gray`. **Result: FAILED 2, exit 1, as expected on today's code:**
   - `caption "Sage, Medium, everywhere", intensity after Restore: Strong`, so the check "the Restore caption names the intensity Restore gives (Strong)" fails.
   - `note lists 6, 10, 15, 20; Theme.levels gray is 10, 15, 20`, so the check "the grayscale note lists exactly the levels' press darkening" fails.
 - **Severity:** Minor (agrees with the reviewer).
@@ -1236,7 +1238,7 @@ local sent_idx = self:_findSentenceAtTime(pos)
   - `:133-135` (`stopWorkers` keeps it)
   - `StorytellerHomeTransport.lua:455-461` (a failed transfer with a valid checkpoint keeps it)
 - **Trigger:**
-  1. A download is interrupted while it holds a resume checkpoint: a network drop, KOReader quitting (`Home.stopWorkers`), or a 401 after the login expired.
+  1. A download is interrupted while it holds a resume checkpoint: a network drop, KOReader quitting (`Home.stopWorkers`), or a 401 after the session expired.
   2. The user signs in again. Device authorization stores a new `access_token` (`StorytellerAuth.lua:136`), so the account key changes.
 - **Evidence:**
   ```lua
@@ -1253,7 +1255,7 @@ local sent_idx = self:_findSentenceAtTime(pos)
   - The orphan still uses disk space. For a large readaloud or audiobook, `free` can fall below `remaining + 24 MiB` and the book is refused, while most of it sits hidden in the same folder.
   - The old `cache/storyteller-home/<oldkey>/` folder (catalog and covers) is also left behind, which is minor.
 - **Not a duplicate:** F1 is about Home's settings read. No known finding covers Home's partial-download naming.
-- **Reproduction:** `tests/bug-hunt/pass4-relogin-orphan-partial.lua`, exit 1. It loads `StorytellerHome.lua` with stubs over an in-memory folder whose free space is a 140 MiB capacity minus the files in it. A 100 MiB download is started and then stopped by `Home.stopWorkers()` at 90 MiB. The user signs in again with a new token and taps the book.
+- **Reproduction:** `tests/bug-hunt/pass4-relogin-orphan-partial.lua` (now `tests/sync/home-account.lua`), exit 1. It loads `StorytellerHome.lua` with stubs over an in-memory folder whose free space is a 140 MiB capacity minus the files in it. A 100 MiB download is started and then stopped by `Home.stopWorkers()` at 90 MiB. The user signs in again with a new token and taps the book.
   ```
   interrupted partial: /Books/.storyteller-…-0001-enonekotdila.part
   after a new login: There is not enough space to download this book.; new partial none; old partial still on disk
@@ -1261,9 +1263,9 @@ local sent_idx = self:_findSentenceAtTime(pos)
   FAIL: the earlier hidden partial is reused or removed
   ```
   The control (the same script with the same token) resumes from the checkpoint and starts the download.
-- **Severity:** minor. It needs an interrupted download followed by a new login, the cost is disk space, and the space refusal needs a nearly full device.
+- **Severity:** minor. It needs an interrupted download followed by a new sign-in, the cost is disk space, and the space refusal needs a nearly full device.
 - **Suggested fix:** derive the partial name from the server and book only, for example `sha256(server_url)`, without the token. The resume metadata (strong ETag plus SHA-256, checked on 206) already ties the bytes to the server file. Alternatively, when a download starts, remove `.storyteller-<uuid>-*.part{,.resume,.resume.tmp}` files whose key doesn't match.
-  - **Risk:** low. A running job in the old account state could share the same name for a moment after a login change. `startJob` keys jobs per state, so either guard the name against an active job in another state, or keep the key and clean up instead.
+  - **Risk:** low. A running job in the old account state could share the same name for a moment after a change of account. `startJob` keys jobs per state, so either guard the name against an active job in another state, or keep the key and clean up instead.
 
 ### ⚪ M9 · CONFIRMED · minor · 🌿 Fern interface and app · “Sync now” does nothing visible while a Keep Kobo check runs
 
@@ -1277,7 +1279,7 @@ local sent_idx = self:_findSentenceAtTime(pos)
   ```
   - `show_errors` is the menu's request for feedback, and every other outcome of `compare(true)` shows a notice. During a Keep Kobo job, the tap produces nothing until the job reports on its own.
   - When the early return is caused by `self.dialog` instead, the dialog is already on screen, so only the job case is silent.
-- **Reproduction:** `tests/bug-hunt/pass4-sync-now-during-keep-kobo.lua`, exit 1. Keep Kobo is tapped with a 1.5 s forked check, then `compare(true)` runs while the check is pending.
+- **Reproduction:** `tests/bug-hunt/pass4-sync-now-during-keep-kobo.lua` (now `tests/sync/panel-worker.lua`), exit 1. Keep Kobo is tapped with a 1.5 s forked check, then `compare(true)` runs while the check is pending.
   ```
   FAIL: Sync now during Keep Kobo shows a notice (shown: nothing)
   Keep Kobo then reported: Kobo position saved to Storyteller.
@@ -1322,6 +1324,7 @@ Each was disproved by its verifier; the reason is in the entry.
 
 ### ❌ X3 · REJECTED · Keep Kobo after waking offline fails and is not retried
 
+**Since December 23, 2026,** the next save tries again: see [Keep Kobo until it is saved](../library-sync.md#-keep-kobo-until-it-is-saved). The verdict below is the hunt's.
 
 - **Where:** `StorytellerBookSync.lua:215-218` (built). `main.lua` `_onNetworkConnected`, from `storyteller-suspend-sync.patch:480`.
 - **What the code does:** the reviewer's mechanism is accurate.

@@ -13,12 +13,16 @@
 -- hide and minimize own their refreshes), and any window that sets
 -- `fern_no_close_flash = true`. Timed notices, notices that only tell something
 -- (InfoMessage) and the keyboard never start the refresh when code closes them, so
--- progress notices (narration starting, headphones connecting) close quietly; an
+-- progress notices (headphones connecting) close quietly. An
 -- untimed notice the reader taps away, and menus, sheets and dialogs that ask for a
 -- choice, still flash. A refresh left by a dialog that closed under the sleep screen
 -- is dropped on wake, which stock already refreshes in full. The minified player
 -- stays on screen over the book and does not block the refresh.
--- Sentence changes, seeks and page turns are not closes and never flash.
+-- Starting narration leaves the same refresh. While Audiobook Read-Along is still
+-- changing the page (isNarrationStartPending), whatever is owed is kept, never
+-- dropped, and runs once the page is ready, together with the start's own. A
+-- notice that goes by itself never runs it for a start that waits in a pause.
+-- Sentence changes, seeks and page turns keep their own refresh rules.
 --
 -- Delete this file to restore stock close refreshes.
 local UIManager = require("ui/uimanager")
@@ -95,7 +99,8 @@ local function visibleWindow()
     end
 end
 
--- One pending refresh per open book, kept through nested dialogs.
+-- One pending refresh per open book, kept through nested dialogs and
+-- while narration starts.
 local pending = setmetatable({}, { __mode = "k" })
 
 -- KOReader marks full-screen reports (including statistics and calendars)
@@ -118,6 +123,60 @@ if showWindow then
         end
         return showWindow(self, widget, refreshtype, region, ...)
     end
+end
+
+-- Audiobook Read-Along is still changing the page. Asked after paint: a
+-- dialog may close just before the worker is registered, or the selection
+-- just before Play is scheduled. With `or_paused`, also a start that waits
+-- in a pause.
+local function changing(book, or_paused)
+    local plugin = book.audiobook
+    return plugin and plugin.isNarrationStartPending and plugin:isNarrationStartPending(or_paused)
+end
+
+-- Run what the book is owed after the next paint, if it is ready by then.
+local function refreshBook(book)
+    local refresh = pending[book]
+    if not refresh or refresh.queued or visibleWindow() ~= book then return end
+
+    refresh.queued = true
+    UIManager:setDirty(book, function()
+        refresh.queued = false
+        if pending[book] ~= refresh then return end
+        if not isBook(book) or not UIManager:isWidgetShown(book) then
+            pending[book] = nil
+        elseif visibleWindow() == book then
+            -- Still owed: the plugin calls fernPayRefresh when it is done.
+            if changing(book) then return end
+            pending[book] = nil
+            -- Runs after paint and merges with the closing window's own refresh.
+            return "full"
+        end
+    end)
+end
+
+-- For Audiobook Read-Along, which works without them. Owe: narration started.
+-- With `paid`, repaint and run the player's own full refresh in this frame:
+-- nothing is owed after it, also for a dialog that closes in the same frame.
+-- What is owed under another window (a message) stays owed until that goes,
+-- and this frame gets no flash of its own.
+function UIManager:fernOweRefresh(book, paid)
+    if not book then return end
+    if paid then
+        self:setDirty("all", function()
+            if pending[book] and isBook(book) and UIManager:isWidgetShown(book)
+                    and visibleWindow() ~= book then return "ui" end
+            if not changing(book) then pending[book] = nil end
+            return "full"
+        end)
+    elseif isBook(book) and self:isWidgetShown(book) then
+        pending[book] = pending[book] or {}
+    end
+end
+
+-- Pay: the page may be ready. Does nothing when no refresh is owed.
+function UIManager:fernPayRefresh(book)
+    if book then refreshBook(book) end
 end
 
 local closeWindow = UIManager.close
@@ -149,25 +208,12 @@ function UIManager:close(widget, refreshtype, region, ...)
         return result
     end
 
-    local refresh = pending[book]
-    if not refresh and not transient(widget) then
-        refresh = {}
-        pending[book] = refresh
+    if not transient(widget) then
+        pending[book] = pending[book] or {}
+    elseif not widget._fern_user_closed and changing(book, true) then
+        -- It went by itself: a start that waits in a pause is paid by Play.
+        return result
     end
-    if not refresh or refresh.queued or visibleWindow() ~= book then return result end
-
-    refresh.queued = true
-    self:setDirty(book, function()
-        refresh.queued = false
-        if pending[book] ~= refresh then return end
-        if not isBook(book) or not self:isWidgetShown(book) then
-            pending[book] = nil
-        elseif visibleWindow() == book then
-            pending[book] = nil
-            logger.dbg("Reader close refresh: full refresh after", widget.name or tostring(widget))
-            -- Runs after paint and merges with the closing window's own refresh.
-            return "full"
-        end
-    end)
+    refreshBook(book)
     return result
 end

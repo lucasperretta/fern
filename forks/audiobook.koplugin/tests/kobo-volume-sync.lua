@@ -1,13 +1,15 @@
--- run-host: {fork} {tmp}
--- A narration volume change is heard on the reference Kobo's audio path and
--- keeps read-along in sync. The volume is baked into the decode pipeline, so
--- a change restarts it at the audible position, the same way a speed change
--- does (tests/kobo-speed-sync.lua). Arguments: the plugin dir and an empty
--- temporary directory.
-local root = assert(arg[1], "pass the plugin dir") .. "/"
-local W = dofile(root .. "tests/support/speed-world.lua").load(root)
-W.tmp = assert(arg[2], "pass an empty temporary directory")
-local R = W.runner("volume sync")
+-- run-host:
+-- covers: forks/audiobook.koplugin/mediaengine.lua forks/audiobook.koplugin/mediasync.lua
+-- covers: forks/audiobook.koplugin/utils.lua
+-- tier: read-along
+-- A change of the volume is heard, shows on the player and keeps read-along in sync. With PulseAudio it is the level
+-- of the headphones themselves, set without a restart; without it, or after it failed, a gain in the decoder, which
+-- restarts the audio where it is heard, as a speed change does (kobo-speed-sync.lua).
+-- Every press is a step from a fresh reading of the headphones it is written to. A level reported earlier, one kept
+-- while they were released, or a write meant for others is never written as it is.
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local W = T.use("speed-world")
+local check = W.check
 local book = W.sampleBook()
 
 local function session()
@@ -33,19 +35,19 @@ local function expectVolume(s, v, within, what)
     error(("%s: volume %s not heard (now %s)"):format(what or "volume", v, tostring(audibleVolume(s))))
 end
 
-R.case("1. playing, mid-sentence", function()
+W.case("playing, mid-sentence", function()
     local s = session()
     s:run(7.33)
     local restarts = #s.streams
     s.ms:setVolume(60)
     expectVolume(s, 0.6, 1.5, "while playing")
-    assert(#s.streams == restarts + 1, "one restart for one change")
+    check(#s.streams == restarts + 1, "one restart for one change")
     s:run(10)
     s:expectView("10 s after the change")
-    s:assertSync("1. playing, mid-sentence")
+    s:assertSync("playing, mid-sentence")
 end)
 
-R.case("2. paused, then resumed", function()
+W.case("paused, then resumed", function()
     local s = session()
     s:run(5.2)
     s.ms:pause()
@@ -53,15 +55,15 @@ R.case("2. paused, then resumed", function()
     local mark = s:heard()
     s.ms:setVolume(40)
     s:run(1.5)
-    assert(s:heard() == mark, "nothing plays while paused")
+    check(s:heard() == mark, "nothing plays while paused")
     s.ms:resume()
     expectVolume(s, 0.4, 1.5, "after Play")
     s:run(8)
     s:expectView("8 s after Play")
-    s:assertSync("2. paused, then resumed")
+    s:assertSync("paused, then resumed")
 end)
 
--- Device volume (the Kobo PulseAudio path): a fake device volume in place
+-- The headphones' volume (the Kobo PulseAudio path): a stand-in in place
 -- of devicevolume.lua, which tests/kobo-device-volume.lua covers.
 local function fakeDeviceVolume(level)
     local dv = { sink = "headset", sets = {}, level = level, closed = false }
@@ -121,7 +123,7 @@ local function deviceSession(level, saved, make)
     local shown = {}
     s.bar.updateVolume = function(_, pct, quiet) shown[#shown + 1] = { pct = pct, quiet = quiet }; s.bar.volume_pct = pct end
     s.shown = shown
-    -- The PulseAudio branch of a spawn attaches the device volume.
+    -- The PulseAudio branch of a spawn attaches the headphones' volume.
     local spawn = s.engine._playFfmpegPipe
     s.engine._playFfmpegPipe = function(self, gen)
         self:_attachDeviceVolume(s.sink)
@@ -138,27 +140,27 @@ local function deviceSession(level, saved, make)
     return s
 end
 
-R.case("3. device volume: read at the start, set live with no restart, the saved gain left alone", function()
+W.case("the headphones' volume: read at the start, set live with no restart, the saved gain left alone", function()
     local s = deviceSession(40, 50)
     s:run(0.5)
-    assert(s.shown[1] and s.shown[1].pct == 40 and s.shown[1].quiet, "the start reads the device level quietly")
-    assert(s.ms:getVolume() == 40 and s.ms:isVolumeLive(), "the player shows the device level and applies live")
-    assert(s.engine:_decodeGain() == 1.0 and s.streams[1].volume == 1, "the saved 50 % does not reach the decode")
+    check(s.shown[1] and s.shown[1].pct == 40 and s.shown[1].quiet, "the start reads the device level quietly")
+    check(s.ms:getVolume() == 40 and s.ms:isVolumeLive(), "the player shows the device level and applies live")
+    check(s.engine:_decodeGain() == 1.0 and s.streams[1].volume == 1, "the saved 50 % does not reach the decode")
     s:run(7)
     local restarts = #s.streams
     s.ms:setVolume(70)
     s:run(0.5)
-    assert(s.dv.sets[1] == 70 and s.dv.level == 70, "the device has the level")
-    assert(#s.streams == restarts, "no restart")
-    assert(s.settings.media_volume_pct == 50, "the device keeps its level; the saved gain stays")
+    check(s.dv.sets[1] == 70 and s.dv.level == 70, "the device has the level")
+    check(#s.streams == restarts, "no restart")
+    check(s.settings.media_volume_pct == 50, "the device keeps its level; the saved gain stays")
     -- The headset's own buttons.
     s.dv.on_change(25)
-    assert(s.shown[#s.shown].pct == 25 and not s.shown[#s.shown].quiet, "a headset change shows")
+    check(s.shown[#s.shown].pct == 25 and not s.shown[#s.shown].quiet, "a headset change shows")
     s:run(5)
-    s:assertSync("3. device volume")
+    s:assertSync("device volume")
 end)
 
-R.case("4. the decode command: unity gain in device mode, the saved gain otherwise", function()
+W.case("the decode command: unity gain in device mode, the saved gain otherwise", function()
     local function command(mode)
         local s = W.session(book, { settings = { media_volume_pct = 50 } })
         local engine, cmd = s.engine, nil
@@ -168,87 +170,86 @@ R.case("4. the decode command: unity gain in device mode, the saved gain otherwi
         engine._spawnPulseWorker = function(_, c) cmd = c; return true end
         engine:setVolume(50, true)
         if mode == "gain" then engine._volume_mode = "gain" end
-        assert(W.MediaEngine._playFfmpegPipe(engine, 1, "headset"))
+        check(W.MediaEngine._playFfmpegPipe(engine, 1, "headset"), "the engine starts the stream")
         engine:closeDeviceVolume()
         return cmd, engine
     end
     local cmd, engine = command()
-    assert(engine._volume_mode == "device" and not cmd:find("volume=", 1, true), "device mode: no ffmpeg gain")
+    check(engine._volume_mode == "device" and not cmd:find("volume=", 1, true), "device mode: no ffmpeg gain")
     cmd = command("gain")
-    assert(cmd:find("volume=0.500", 1, true), "after a failure: the saved gain is back")
+    check(cmd:find("volume=0.500", 1, true), "after a failure: the saved gain is back")
 end)
 
-R.case("5. device volume failure: back to the decoder gain at the level asked for", function()
+W.case("the headphones' volume fails: back to the decoder gain at the level asked for", function()
     local s = deviceSession(80, 100)
     s:run(3)
     s.dv.fail = true
     local restarts = #s.streams
     s.ms:setVolume(30)
     expectVolume(s, 0.3, 1.5, "the gain takes over")
-    assert(s.engine._volume_mode == "gain" and s.dv.closed and #s.streams == restarts + 1, "one restart")
-    -- The restart player waits for more presses; the live-speed player changes the gain live.
-    assert(s.ms:isVolumeLive() == (s.engine._speed_ctl ~= nil), "live only on the live-speed player")
+    check(s.engine._volume_mode == "gain" and s.dv.closed and #s.streams == restarts + 1, "one restart")
+    check(not s.ms:isVolumeLive(), "the player waits for more presses")
     s.ms:setVolume(40)
-    assert(s.settings.media_volume_pct == 40, "the gain is saved again")
+    check(s.settings.media_volume_pct == 40, "the gain is saved again")
     s:run(8)
-    s:assertSync("5. failure")
+    s:assertSync("failure")
 end)
 
-R.case("6. sleep releases the device volume; a change meanwhile applies at the next Play", function()
+W.case("sleep releases the headphones' volume; a change meanwhile applies at the next Play", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
     s.engine._pulse_clock = s.engine._pulse_clock or { path = W.tmp .. "/none", start = 0, last = 0, speed = 1 }
     s.engine:releasePausedPulse()
-    assert(s.dv.closed and s.engine._device_volume == nil, "sleep closes it")
+    check(s.dv.closed and s.engine._device_volume == nil, "sleep closes it")
     s.ms:setVolume(20)
-    assert(s.ms:getVolume() == 20 and s.engine._device_step == -40, "kept as a step for the next spawn")
+    check(s.ms:getVolume() == 20 and s.engine._device_step == -40, "kept as a step for the next spawn")
     local next_dv = fakeDeviceVolume(60)
     s.engine._newDeviceVolume = function() return next_dv end
     s.dv = next_dv
     s.ms:resume()
     s:run(0.5)
-    assert(next_dv.sets[1] == 20 and next_dv.level == 20, "applied with the new stream")
+    check(next_dv.sets[1] == 20 and next_dv.level == 20, "applied with the new stream")
     s.ms:stop()
-    assert(next_dv.closed, "stop closes it")
+    check(next_dv.closed, "stop closes it")
 end)
 
-R.case("7. headphones gone during a set: still device volume; Play applies the level", function()
+W.case("headphones gone during a set: still the headphones' volume; Play applies the level", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
-    assert(s.dv.idle == true, "paused: the watcher is idle")
+    check(s.dv.idle == true, "paused: the watcher is idle")
     s.dv.missing = true
     s.ms:setVolume(30)
     s:run(0.5)
     local e = s.engine
-    assert(e._volume_mode == "device" and e._device_volume == s.dv and not s.dv.closed, "no fallback to the gain")
-    assert(e._device_set_pending and e._device_set_pending.pct == 30 and e._device_set_pending.sink == s.dv.sink
+    check(e._volume_mode == "device" and e._device_volume == s.dv and not s.dv.closed, "no fallback to the gain")
+    check(e._device_set_pending and e._device_set_pending.pct == 30 and e._device_set_pending.sink == s.dv.sink
         and s.ms:getVolume() == 30 and s.ms:isVolumeLive(), "the level is kept for this sink")
     s.dv.missing = false
     local sets = #s.dv.sets
     s.ms:resume()
     s:run(0.5)
-    assert(s.dv.idle == false, "playing: the watcher wakes")
-    assert(#s.dv.sets == sets + 1 and s.dv.sets[#s.dv.sets] == 30 and s.dv.level == 30, "Play applies it")
-    assert(e._device_set_pending == nil and e._volume_mode == "device", "applied once, still device volume")
+    check(s.dv.idle == false, "playing: the watcher wakes")
+    check(#s.dv.sets == sets + 1 and s.dv.sets[#s.dv.sets] == 30 and s.dv.level == 30, "Play applies it")
+    check(e._device_set_pending == nil and e._volume_mode == "device", "applied once, still the headphones' volume")
     s:run(5)
-    s:assertSync("7. headphones gone")
+    s:assertSync("headphones gone")
 end)
 
-R.case("8. presses before the device level is known step from the level read; rounding and echoes keep the step", function()
+W.case("presses before the device level is known step from the level read; rounding and echoes keep the step", function()
     -- Before the first spawn the player shows the saved 100 %; the device is at 60.
     local s = W.session(book, { settings = { media_volume_pct = 100 } })
     local e = s.engine
     local dv = fakeDeviceVolume(60)
     e._newDeviceVolume = function() return dv end
     e:setVolume(100, true)
-    assert(e._volume_mode == nil)
+    check(e._volume_mode == nil, "nothing decides the mode before the first stream")
     e:setVolume(90)
     e:setVolume(80)
     e:_attachDeviceVolume("headset")
     s:run(0.5)
-    assert(#dv.sets == 1 and dv.sets[1] == 40 and dv.level == 40 and e:getVolume() == 40,
+    check(#dv.sets == 1 and dv.sets[1] == 40 and dv.level == 40 and e:getVolume() == 40,
         "two steps down from the 60 read: 40, not 80 (sets " .. tostring(dv.sets[1]) .. ")")
     -- A press while the first read is on its way: the same.
     local s2 = W.session(book, { settings = { media_volume_pct = 100 } })
@@ -257,40 +258,39 @@ R.case("8. presses before the device level is known step from the level read; ro
     e2:setVolume(100, true)
     e2:_attachDeviceVolume("headset")
     e2:setVolume(90)
-    assert(#dv2.sets == 0, "nothing set before the level is known")
+    check(#dv2.sets == 0, "nothing set before the level is known")
     s2:run(0.5)
-    assert(dv2.sets[1] == 20 and dv2.level == 20 and e2:getVolume() == 20, "one step down from the 30 read: 20, not 90")
+    check(dv2.sets[1] == 20 and dv2.level == 20 and e2:getVolume() == 20, "one step down from the 30 read: 20, not 90")
     e2:closeDeviceVolume()
     -- A sink that rounds, and a headset that echoes its own rounded level.
     dv.round = true
     e:setVolume(50)
     s:run(0.5)
-    assert(dv.level == 49 and e:getVolume() == 50, "49 read back for 50 shows 50")
+    check(dv.level == 49 and e:getVolume() == 50, "49 read back for 50 shows 50")
     dv.on_change(49)
-    assert(e:getVolume() == 50, "the headset's echo right after our set keeps 50")
+    check(e:getVolume() == 50, "the headset's echo right after our set keeps 50")
     dv.on_change(40)
-    assert(e:getVolume() == 40, "a real change right after it shows")
+    check(e:getVolume() == 40, "a real change right after it shows")
     s:run(2.5)
     dv.on_change(41)
-    assert(e:getVolume() == 41, "a small change later shows")
+    check(e:getVolume() == 41, "a small change later shows")
     e:closeDeviceVolume()
 end)
 
-R.case("9. sleep keeps the newest unacknowledged device write", function()
+W.case("sleep keeps the newest unacknowledged device write", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:setVolume(40)
     s.ms:setVolume(30)
     s.ms:pause()
     s.engine:releasePausedPulse()
-    assert(s.dv.closed and s.dv.level == 60, "sleep interrupted both writes")
+    check(s.dv.closed and s.dv.level == 60, "sleep interrupted both writes")
 
     local next_dv = fakeDeviceVolume(60)
     s.engine._newDeviceVolume = function() return next_dv end
     s.ms:resume()
     s:run(0.5)
-    assert(#next_dv.sets == 1 and next_dv.level == 30,
-        "retry the newest level on the same sink, once")
+    check(#next_dv.sets == 1 and next_dv.level == 30, "retry the newest level on the same sink, once")
 
     s.ms:setVolume(40)
     s.ms:pause()
@@ -301,11 +301,10 @@ R.case("9. sleep keeps the newest unacknowledged device write", function()
     s.engine._newDeviceVolume = function() return other_dv end
     s.ms:resume()
     s:run(0.5)
-    assert(#other_dv.sets == 0 and s.ms:getVolume() == 20,
-        "an interrupted write is never replayed on a different sink")
+    check(#other_dv.sets == 0 and s.ms:getVolume() == 20, "an interrupted write is never replayed on a different sink")
 end)
 
-R.case("10. a failed device write keeps its decoder gain for the next part", function()
+W.case("a failed device write keeps its decoder gain for the next part", function()
     local s = deviceSession(80, 100)
     s.ms.playlist_files = s.playlist
     s.ms.current_playlist_idx = 1
@@ -315,12 +314,12 @@ R.case("10. a failed device write keeps its decoder gain for the next part", fun
     expectVolume(s, 0.3, 1.5, "the gain takes over")
     s:runTo(book.parts[1].duration - 0.2)
     s:run(1.5)
-    assert(s.engine.current_path == book.parts[2].path, "the next part started")
+    check(s.engine.current_path == book.parts[2].path, "the next part started")
     expectVolume(s, 0.3, 1.5, "the next part uses the fallback gain")
-    assert(s.settings.media_volume_pct == 30, "save the effective gain when fallback takes over")
+    check(s.settings.media_volume_pct == 30, "save the effective gain when fallback takes over")
 end)
 
-R.case("11. Volume Down during the wake read uses the new sink level", function()
+W.case("Volume Down during the wake read uses the new sink level", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
@@ -329,14 +328,13 @@ R.case("11. Volume Down during the wake read uses the new sink level", function(
     local next_dv = fakeDeviceVolume(20)
     s.engine._newDeviceVolume = function() return next_dv end
     s.ms:resume()
-    assert(s.bar.volume_pct == 60, "the displayed level is still the old one")
+    check(s.bar.volume_pct == 60, "the displayed level is still the old one")
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(0.5)
-    assert(#next_dv.sets == 1 and next_dv.level == 10,
-        "one step down from the new 20% level (got " .. next_dv.level .. "%)")
+    check(#next_dv.sets == 1 and next_dv.level == 10, "one step down from the new 20% level (got " .. next_dv.level .. "%)")
 end)
 
-R.case("12. a timed-out wake read never writes the stale volume", function()
+W.case("a timed-out wake read never writes the stale volume", function()
     for _, failures in ipairs{ 1, 2 } do
         local s = deviceSession(60, 100)
         s:run(3)
@@ -358,28 +356,24 @@ R.case("12. a timed-out wake read never writes the stale volume", function()
         s.ms:setVolume(50)
         s:run(0.5)
         if failures == 1 then
-            assert(#dv.sets == 1 and dv.level == 10, "retry applies the step to the actual volume")
+            check(#dv.sets == 1 and dv.level == 10, "retry applies the step to the actual volume")
         else
-            assert(#dv.sets == 0 and dv.level == 20, "two failed reads leave the sink alone")
+            check(#dv.sets == 0 and dv.level == 20, "two failed reads leave the sink alone")
             s.ms:setVolume(s.bar.volume_pct - 10)
             s:run(0.5)
-            assert(#dv.sets == 1 and dv.level == 10, "a new press reads before setting again")
+            check(#dv.sets == 1 and dv.level == 10, "a new press reads before setting again")
         end
-        assert(#s.streams == 2, "setting device volume adds no audio restart")
+        check(#s.streams == 2, "setting the headphones' volume adds no audio restart")
     end
 end)
 
--- Every press is a relative step applied to a fresh read of the sink it is
--- written to: a level the sink reported earlier, a level kept while the
--- device volume was released, or a write meant for another sink is never
--- written as an absolute level.
 local function maxSet(dv)
     local m = -1
     for _, v in ipairs(dv.sets) do if v > m then m = v end end
     return m
 end
 
-R.case("13. Volume Down while released after sleep, headset now at 20%", function()
+W.case("Volume Down while released after sleep, headset now at 20%", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
@@ -389,34 +383,34 @@ R.case("13. Volume Down while released after sleep, headset now at 20%", functio
     s.ms:setVolume(s.bar.volume_pct - 10)
     s.ms:resume()
     s:run(0.5)
-    assert(maxSet(next_dv) <= 20, "Volume Down raised the headset to " .. maxSet(next_dv) .. "%")
-    assert(next_dv.level == 10 and s.ms:getVolume() == 10 and s.bar.volume_pct == 10,
+    check(maxSet(next_dv) <= 20, "Volume Down raised the headset to " .. maxSet(next_dv) .. "%")
+    check(next_dv.level == 10 and s.ms:getVolume() == 10 and s.bar.volume_pct == 10,
         "one step down from the 20% read (got " .. next_dv.level .. "%)")
 end)
 
-R.case("14. Volume Down after the headset's own buttons, before the watcher reports", function()
+W.case("Volume Down after the headset's own buttons, before the watcher reports", function()
     -- Paused: the watcher is parked and reports nothing.
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
-    assert(s.dv.idle == true, "paused: the watcher is idle")
+    check(s.dv.idle == true, "paused: the watcher is idle")
     s.dv.level = 20
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(0.5)
-    assert(maxSet(s.dv) <= 20 and s.dv.level == 10, "paused: one step down from 20 (got " .. s.dv.level .. "%)")
-    assert(s.bar.volume_pct == 10, "the bar shows the level set")
+    check(maxSet(s.dv) <= 20 and s.dv.level == 10, "paused: one step down from 20 (got " .. s.dv.level .. "%)")
+    check(s.bar.volume_pct == 10, "the bar shows the level set")
     -- Playing: the watcher has not caught up yet.
     local p = deviceSession(60, 100)
     p:run(3)
     p.dv.level = 25
     p.ms:setVolume(p.bar.volume_pct - 10)
     p:run(0.5)
-    assert(maxSet(p.dv) <= 25 and p.dv.level == 15, "playing: one step down from 25 (got " .. p.dv.level .. "%)")
+    check(maxSet(p.dv) <= 25 and p.dv.level == 15, "playing: one step down from 25 (got " .. p.dv.level .. "%)")
     p:run(3)
-    p:assertSync("14. playing")
+    p:assertSync("playing")
 end)
 
-R.case("15. a write lost to headphones that left is never replayed on their replacement", function()
+W.case("a write lost to headphones that left is never replayed on their replacement", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
@@ -431,12 +425,12 @@ R.case("15. a write lost to headphones that left is never replayed on their repl
     s.engine._newDeviceVolume = function() return other end
     s.ms:resume()
     s:run(0.5)
-    assert(#other.sets == 0 and other.level == 20, "70% written to the replacement (sets " .. maxSet(other) .. ")")
-    assert(s.ms:getVolume() == 20 and s.bar.volume_pct == 20, "the replacement's own level shows")
+    check(#other.sets == 0 and other.level == 20, "70% written to the replacement (sets " .. maxSet(other) .. ")")
+    check(s.ms:getVolume() == 20 and s.bar.volume_pct == 20, "the replacement's own level shows")
     -- A press now steps from the replacement's level.
     s.ms:setVolume(s.bar.volume_pct + 10)
     s:run(0.5)
-    assert(other.level == 30, "one step up from 20")
+    check(other.level == 30, "one step up from 20")
 
     -- Control: the same headphones back at the level they left with get the write.
     local c = deviceSession(60, 100)
@@ -450,10 +444,10 @@ R.case("15. a write lost to headphones that left is never replayed on their repl
     c.engine._newDeviceVolume = function() return same end
     c.ms:resume()
     c:run(0.5)
-    assert(#same.sets == 1 and same.level == 70, "the same sink gets the lost 70%")
+    check(#same.sets == 1 and same.level == 70, "the same sink gets the lost 70%")
 end)
 
-R.case("16. headphones back on the same sink at a level of their own keep it", function()
+W.case("headphones back on the same sink at a level of their own keep it", function()
     local s = deviceSession(60, 100)
     s:run(3)
     s.ms:pause()
@@ -466,11 +460,11 @@ R.case("16. headphones back on the same sink at a level of their own keep it", f
     s.dv.level = 20
     s.ms:resume()
     s:run(0.5)
-    assert(#s.dv.sets == sets and s.dv.level == 20, "the lost 50% raised the headset (" .. s.dv.level .. "%)")
-    assert(s.ms:getVolume() == 20 and s.bar.volume_pct == 20, "their level shows")
+    check(#s.dv.sets == sets and s.dv.level == 20, "the lost 50% raised the headset (" .. s.dv.level .. "%)")
+    check(s.ms:getVolume() == 20 and s.bar.volume_pct == 20, "their level shows")
 end)
 
-R.case("17. a write cut by sleep: replayed only while the sink is still where it was", function()
+W.case("a write cut by sleep: replayed only while the sink is still where it was", function()
     local function cut(level_at_wake)
         local s = deviceSession(60, 100)
         s:run(3)
@@ -478,7 +472,7 @@ R.case("17. a write cut by sleep: replayed only while the sink is still where it
         s.ms:setVolume(30)
         -- The fresh read is back and the write of 30% is on its way.
         s:run(0.15)
-        assert(s.dv.sets[1] == 30 and s.dv.level == 60, "the write is in flight")
+        check(s.dv.sets[1] == 30 and s.dv.level == 60, "the write is in flight")
         s.ms:pause()
         s.engine:releasePausedPulse()
         local next_dv = fakeDeviceVolume(level_at_wake)
@@ -488,15 +482,15 @@ R.case("17. a write cut by sleep: replayed only while the sink is still where it
         return next_dv, s
     end
     local dv, s = cut(20)
-    assert(#dv.sets == 0 and dv.level == 20 and s.ms:getVolume() == 20,
+    check(#dv.sets == 0 and dv.level == 20 and s.ms:getVolume() == 20,
         "turned down to 20 during sleep: the lost 30% raised it (" .. dv.level .. "%)")
     dv, s = cut(40)
-    assert(#dv.sets == 1 and dv.level == 30, "partly applied (40): the rest is applied (" .. dv.level .. "%)")
+    check(#dv.sets == 1 and dv.level == 30, "partly applied (40): the rest is applied (" .. dv.level .. "%)")
     dv, s = cut(30)
-    assert(#dv.sets == 0 and dv.level == 30 and s.ms:getVolume() == 30, "already applied: nothing to write")
+    check(#dv.sets == 0 and dv.level == 30 and s.ms:getVolume() == 30, "already applied: nothing to write")
 end)
 
-R.case("18. a burst of presses: relative to the sink, never louder, no bounce in the display", function()
+W.case("a burst of presses: relative to the sink, never louder, no bounce in the display", function()
     local s = deviceSession(60, 100)
     s:run(3)
     local shown = #s.shown
@@ -505,10 +499,11 @@ R.case("18. a burst of presses: relative to the sink, never louder, no bounce in
     s:run(0.15)
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(1)
-    assert(s.dv.level == 30 and s.bar.volume_pct == 30 and s.ms:getVolume() == 30, "three steps down: 30 (got " .. s.dv.level .. "%)")
-    assert(maxSet(s.dv) <= 60, "never above the starting level")
+    check(s.dv.level == 30 and s.bar.volume_pct == 30 and s.ms:getVolume() == 30,
+        "three steps down: 30 (got " .. s.dv.level .. "%)")
+    check(maxSet(s.dv) <= 60, "never above the starting level")
     for i = shown + 1, #s.shown do
-        assert(s.shown[i].pct >= 30 and s.shown[i].pct <= 50, "the display bounced to " .. s.shown[i].pct)
+        check(s.shown[i].pct >= 30 and s.shown[i].pct <= 50, "the display bounced to " .. s.shown[i].pct)
     end
     -- Rounding by the sink does not drift the grid.
     s.dv.round = true
@@ -516,10 +511,11 @@ R.case("18. a burst of presses: relative to the sink, never louder, no bounce in
     s:run(0.5)
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(0.5)
-    assert(s.ms:getVolume() == 10 and s.dv.sets[#s.dv.sets] == 10, "rounded read-backs keep the grid (" .. s.dv.sets[#s.dv.sets] .. ")")
+    check(s.ms:getVolume() == 10 and s.dv.sets[#s.dv.sets] == 10,
+        "rounded readbacks keep the grid (" .. s.dv.sets[#s.dv.sets] .. ")")
 end)
 
-R.case("19. headphones back while playing: the watcher finishes a lost write only at the level it left", function()
+W.case("headphones back while playing: the watcher finishes a lost write only at the level it left", function()
     for _, back_at in ipairs{ 60, 20 } do
         local s = deviceSession(60, 100)
         s:run(3)
@@ -532,16 +528,17 @@ R.case("19. headphones back while playing: the watcher finishes a lost write onl
         s.dv.on_change(back_at)
         s:run(0.5)
         if back_at == 60 then
-            assert(#s.dv.sets == sets + 1 and s.dv.level == 50, "back where it left: the 50% is written")
+            check(#s.dv.sets == sets + 1 and s.dv.level == 50, "back where it left: the 50% is written")
         else
-            assert(#s.dv.sets == sets and s.dv.level == 20 and s.ms:getVolume() == 20, "back at 20: kept (" .. s.dv.level .. "%)")
+            check(#s.dv.sets == sets and s.dv.level == 20 and s.ms:getVolume() == 20,
+                "back at 20: kept (" .. s.dv.level .. "%)")
         end
     end
 end)
 
 -- The decoder gain and the stream volume are Fern's own level: the bar
 -- always shows the level heard, and presses step from it.
-R.case("20. fallback to the decoder gain: the bar shows the gain, and Volume Down lowers it", function()
+W.case("fallback to the decoder gain: the bar shows the gain, and Volume Down lowers it", function()
     local s = deviceSession(60, 100)
     s:run(3)
     -- The headset was turned down to 20% before the watcher reported it.
@@ -549,50 +546,51 @@ R.case("20. fallback to the decoder gain: the bar shows the gain, and Volume Dow
     s.dv.fail = true
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(0.5)
-    assert(s.engine._volume_mode == "gain" and math.abs(s.engine._volume - 0.1) < 0.001, "the gain took over at 10%")
-    assert(s.bar.volume_pct == 10 and s.ms:getVolume() == 10, "the bar shows the gain (" .. s.bar.volume_pct .. "%)")
+    check(s.engine._volume_mode == "gain" and math.abs(s.engine._volume - 0.1) < 0.001, "the gain took over at 10%")
+    check(s.bar.volume_pct == 10 and s.ms:getVolume() == 10, "the bar shows the gain (" .. s.bar.volume_pct .. "%)")
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(1.5)
-    assert(s.engine._volume <= 0.1, "Volume Down raised the gain to " .. s.engine._volume)
-    assert(s.engine._volume == 0 and s.bar.volume_pct == 0, "one step down from 10")
+    check(s.engine._volume <= 0.1, "Volume Down raised the gain to " .. s.engine._volume)
+    check(s.engine._volume == 0 and s.bar.volume_pct == 0, "one step down from 10")
 end)
 
-R.case("21. stream volume: a replacement stream gets the level shown, with the presses made meanwhile", function()
+W.case("stream volume: a replacement stream gets the level shown, with the presses made meanwhile", function()
     -- Paused, seek, Volume Down, Play.
     local s = deviceSession(40, 100, fakeStreamVolume)
     s:run(3)
-    assert(s.ms:getVolume() == 40 and s.dv.stream == 40, ("starts at 40 (%s shown, stream %s, %d streams)"):format(s.ms:getVolume(), tostring(s.dv.stream), #s.streams))
+    check(s.ms:getVolume() == 40 and s.dv.stream == 40,
+        ("starts at 40 (%s shown, stream %s, %d streams)"):format(s.ms:getVolume(), tostring(s.dv.stream), #s.streams))
     s.ms:pause()
     s:run(0.5)
     s.engine:seek(20, "absolute")
     s:run(1)
-    assert(s.dv.stream == nil, "the paused seek released the stream")
+    check(s.dv.stream == nil, "the paused seek released the stream")
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(2)
-    assert(s.bar.volume_pct == 30, "the press shows")
+    check(s.bar.volume_pct == 30, "the press shows")
     s.ms:resume()
     s:run(2)
-    assert(s.dv.stream == 30, "the replacement stream is at " .. tostring(s.dv.stream) .. "%, not 30%")
-    assert(s.ms:getVolume() == 30 and s.bar.volume_pct == 30, "30 shows")
+    check(s.dv.stream == 30, "the replacement stream is at " .. tostring(s.dv.stream) .. "%, not 30%")
+    check(s.ms:getVolume() == 30 and s.bar.volume_pct == 30, "30 shows")
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(1)
-    assert(s.dv.stream == 20 and s.bar.volume_pct == 20, "the next step goes on from 30")
+    check(s.dv.stream == 20 and s.bar.volume_pct == 20, "the next step goes on from 30")
     -- A seek while playing: the new stream starts at the server's default.
     local p = deviceSession(40, 100, fakeStreamVolume)
     p:run(3)
     p.engine:seek(30, "absolute")
     p:run(2)
-    assert(p.dv.stream == 40 and p.bar.volume_pct == 40 and p.ms:getVolume() == 40,
+    check(p.dv.stream == 40 and p.bar.volume_pct == 40 and p.ms:getVolume() == 40,
         "after a seek the stream is at " .. tostring(p.dv.stream) .. "% with 40% shown")
 end)
 
-R.case("22. a write whose read-back was lost does not undo the headset's next change", function()
+W.case("a write whose readback was lost does not undo the headset's next change", function()
     for _, reads_fail in ipairs{ 0, 2 } do
         local s = deviceSession(60, 100)
         s:run(3)
         local set = s.dv.set
         function s.dv:set(pct, done)
-            -- The write lands; its read-back is lost.
+            -- The write lands; its readback is lost.
             return set(self, pct, function(_, actual) done(false, nil) end)
         end
         s.ms:setVolume(s.bar.volume_pct - 10)
@@ -607,26 +605,26 @@ R.case("22. a write whose read-back was lost does not undo the headset's next ch
             end
         end
         s:run(1)
-        assert(s.dv.level == 50, "the write landed")
+        check(s.dv.level == 50, "the write landed")
         s.dv.set = set
         local sets = #s.dv.sets
         -- Later, the headset's own + button.
         s.dv.level = 56
         s.dv.on_change(56)
         s:run(1)
-        assert(#s.dv.sets == sets and s.dv.level == 56,
+        check(#s.dv.sets == sets and s.dv.level == 56,
             ("reads failed %d: the headset's 56%% was written back to %d%%"):format(reads_fail, s.dv.level))
-        assert(s.ms:getVolume() == 56 and s.bar.volume_pct == 56, "the headset's level shows")
+        check(s.ms:getVolume() == 56 and s.bar.volume_pct == 56, "the headset's level shows")
     end
 end)
 
-R.case("23. stream volume: a lost read-back is read once, never written again", function()
+W.case("stream volume: a lost readback is read once, never written again", function()
     local s = deviceSession(40, 100, fakeStreamVolume)
     s:run(3)
     local set, read = s.dv.set, s.dv.read
     local reads = 0
     function s.dv:set(pct, done)
-        -- The write lands; its read-back is lost.
+        -- The write lands; its readback is lost.
         return set(self, pct, function() done(false, nil) end)
     end
     function s.dv:read(done)
@@ -636,23 +634,23 @@ R.case("23. stream volume: a lost read-back is read once, never written again", 
     local sets = #s.dv.sets
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(5)
-    assert(#s.dv.sets - sets == 1, ("one press, %d writes"):format(#s.dv.sets - sets))
-    assert(reads <= 2, ("%d reads after one lost read-back"):format(reads))
-    assert(s.dv.stream == 30 and s.bar.volume_pct == 30 and s.ms:getVolume() == 30, "30 shows and is heard")
-    assert(not s.engine._device_busy, "the device volume is free for the next press")
+    check(#s.dv.sets - sets == 1, ("one press, %d writes"):format(#s.dv.sets - sets))
+    check(reads <= 2, ("%d reads after one lost readback"):format(reads))
+    check(s.dv.stream == 30 and s.bar.volume_pct == 30 and s.ms:getVolume() == 30, "30 shows and is heard")
+    check(not s.engine._device_busy, "the headphones' volume is free for the next press")
     s.dv.set, s.dv.read = set, read
     s.ms:setVolume(s.bar.volume_pct - 10)
     s:run(1)
-    assert(s.dv.stream == 20 and s.bar.volume_pct == 20, "the next press goes on from 30")
+    check(s.dv.stream == 20 and s.bar.volume_pct == 20, "the next press goes on from 30")
 end)
 
-R.case("24. stream volume after a sleep: the new stream starts at the level held", function()
+W.case("stream volume after a sleep: the new stream starts at the level held", function()
     local s = deviceSession(40, 100, fakeStreamVolume)
     s:run(3)
-    assert(s.ms:getVolume() == 40 and s.dv.stream == 40, "starts at 40")
+    check(s.ms:getVolume() == 40 and s.dv.stream == 40, "starts at 40")
     s.ms:pause()
     s.engine:releasePausedPulse()
-    -- Sleep closed the device volume; the wake makes a new one. It starts
+    -- Sleep closed the headphones' volume; the wake makes a new one. It starts
     -- on the sink, which reads 100% but cannot be set, and the new stream
     -- starts at the server's default.
     local woke = fakeStreamVolume(100)
@@ -678,10 +676,10 @@ R.case("24. stream volume after a sleep: the new stream starts at the level held
     end
     s.ms:resume()
     s:run(2)
-    assert(started == math.floor(0.4 * 65536 + 0.5), "the new stream was started at " .. tostring(started))
-    assert(woke.stream == 40, "the stream after the wake is at " .. tostring(woke.stream) .. "%, not 40%")
-    assert(s.bar.volume_pct == 40 and s.ms:getVolume() == 40, "40 shows (" .. tostring(s.bar.volume_pct) .. ")")
-    for _, shown in ipairs(s.shown) do assert(shown.pct ~= 100, "100% showed after the wake") end
+    check(started == math.floor(0.4 * 65536 + 0.5), "the new stream was started at " .. tostring(started))
+    check(woke.stream == 40, "the stream after the wake is at " .. tostring(woke.stream) .. "%, not 40%")
+    check(s.bar.volume_pct == 40 and s.ms:getVolume() == 40, "40 shows (" .. tostring(s.bar.volume_pct) .. ")")
+    for _, shown in ipairs(s.shown) do check(shown.pct ~= 100, "100% showed after the wake") end
 end)
 
-R.finish()
+T.finish()

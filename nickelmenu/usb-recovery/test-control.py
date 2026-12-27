@@ -1,3 +1,7 @@
+# run-host:
+# covers: nickelmenu/usb-recovery/control.sh nickelmenu/usb-recovery/usb-connect
+# tier: tools
+# needs: env:KOBO_STOCK_NICKEL_HELPERS
 """Run isolated fixtures with the extracted stock plug handler and event helper."""
 from pathlib import Path
 import fcntl, os, subprocess, tempfile, time, unittest

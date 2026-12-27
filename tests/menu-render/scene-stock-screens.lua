@@ -408,8 +408,9 @@ local function inst(class, fields)
 end
 
 ------------------------------------------------------------------------------
--- 1 Reader footer: the real ReaderFooter (with the Fern theme hook) under
--- the stand-in page, stock default items.
+-- 1 Reading footer: the real ReaderFooter (with Fern's footer patch and theme
+-- hook) under the stand-in page, stock default items, all at once. Fern has no
+-- progress bar and no page count; a new install starts with the footer off.
 local ReaderToc = require("apps/reader/modules/readertoc")
 local function newToc()
     local toc = ReaderToc:new{ ui = ui, view = view }
@@ -421,7 +422,12 @@ end
 shot("01-reader-footer", "reader", function()
     newToc()
     local ReaderFooter = require("apps/reader/modules/readerfooter")
+    local saved = require("util").tableDeepCopy(ReaderFooter.default_settings)
+    saved.all_at_once = true
+    G_reader_settings:saveSetting("footer", saved)
     local footer = ReaderFooter:new{ ui = ui, view = view }
+    assert(footer.settings.disable_progress_bar and not footer.settings.page_progress,
+        "2-fern-reading-footer.lua is not loaded")
     footer.pageno = 62
     footer:onReaderReady()
     footer:onPageUpdate(62)
@@ -517,13 +523,16 @@ end)
 local Screensaver = require("ui/screensaver")
 -- Screensaver:setup needs a running UI; a reader stand-in with no document
 -- (so no per-book exclusion) is enough for the message and image types.
-local function sleep()
+local function withReader(fn)
     local ReaderUI = require("apps/reader/readerui")
     local before = ReaderUI.instance
     ReaderUI.instance = { document = nil, doc_settings = doc_settings, bookinfo = ui.bookinfo }
-    local good, why = pcall(function() Screensaver:setup(); Screensaver:show() end)
+    local good, why = pcall(fn)
     ReaderUI.instance = before
     assert(good, why)
+end
+local function sleep()
+    withReader(function() Screensaver:setup(); Screensaver:show() end)
 end
 shot("07-sleep-screen-message", "reader", function()
     G_reader_settings:saveSetting("screensaver_type", "disable")
@@ -538,7 +547,101 @@ shot("07-sleep-screen-cover", "none", function()
     G_reader_settings:saveSetting("screensaver_img_background", "black")
     sleep()
 end)
+-- A book without a cover: black (2-sleep-screen-plain.lua), alone and with each kind of message, day and night.
+for _i, message in ipairs({ "none", "box", "banner" }) do
+    for _j, night in ipairs({ false, true }) do
+        shot("07-sleep-no-cover-" .. message .. (night and "-night" or ""), "none", function()
+            G_reader_settings:saveSetting("screensaver_type", "cover")
+            G_reader_settings:saveSetting("lastfile", BOOK.file)
+            G_reader_settings:saveSetting("screensaver_show_message", message ~= "none")
+            G_reader_settings:saveSetting("screensaver_message_container", message == "banner" and "banner" or "box")
+            local own = rawget(ui.bookinfo, "getCoverImage")
+            ui.bookinfo.getCoverImage = noop
+            local good, why = pcall(sleep)
+            ui.bookinfo.getCoverImage = own
+            assert(good, why)
+        end, night)
+    end
+end
+G_reader_settings:delSetting("screensaver_message_container")
 fakeDevice.screen_saver_mode = false
+
+-- Sleep screen cover: each fill around the uncropped cover, two with the
+-- shadow, then the panel's row, its page on Home and in a book, and the
+-- full-screen preview.
+local crop = package.loaded.fern_sleep_crop
+local function coverSettings(fill, shadow)
+    assert(crop, "the Sleep screen cover patch is loaded")
+    G_reader_settings:saveSetting("screensaver_type", "cover")
+    G_reader_settings:saveSetting("lastfile", BOOK.file)
+    G_reader_settings:saveSetting("screensaver_show_message", false)
+    crop.setMode("never")
+    crop.setFill(fill)
+    crop.setShadow(shadow)
+end
+for _i, choice in ipairs(crop and crop.FILLS or {}) do
+    shot("07-sleep-cover-" .. choice[1], "none", function() coverSettings(choice[1], false); sleep() end)
+end
+for _i, fill in ipairs({ "white", "blur" }) do
+    shot("07-sleep-cover-" .. fill .. "-shadow", "none", function() coverSettings(fill, true); sleep() end)
+end
+fakeDevice.screen_saver_mode = false
+-- Open the panel at Settings → Sleep & power → Sleep screen, then the rows named in `...`.
+local function sleepPanel(host, ...)
+    local Kobo = dofile("/patches/KoboMenuPanel.lua")
+    local Screens = dofile("/patches/kobo-menu-screens.lua")(Kobo)
+    local top = dofile("/patches/kobo-status-bar.lua").height()
+    local host_ui = host == "reader" and ui or {}
+    local tree = { { { id = "screensaver", text = _("Sleep screen"),
+        sub_item_table = require("ui/elements/screensaver_menu") },
+        -- A second row, as a page with one row opens that row's page instead.
+        { id = "autosuspend", text = _("Autosuspend timeout"), callback = noop } } }
+    local panel
+    local function current() return panel end
+    local tabs = Kobo.build(host, host_ui, tree, { panel_ref = current,
+        tabs = host == "reader" and Screens.reader(host_ui, current) or Screens.home(host_ui) })
+    panel = Kobo.Panel:new{ host = host, ui = host_ui, top = top, tab_item_table = tabs,
+        last_index = host == "reader" and 4 or 2, not_shown = true }
+    panel.not_shown = nil
+    show(panel)
+    for _i, name in ipairs({ _("Sleep & power"), _("Sleep screen"), ... }) do
+        local found
+        for _j, item in ipairs(panel.item_table) do
+            if (item.text or item.text_func and item.text_func()) == name then found = item end
+        end
+        panel:onMenuSelect(assert(found, "no " .. name .. " row"))
+    end
+    return panel
+end
+local COVER_ROW = _("Sleep screen cover")
+shot("07-sleep-screen-page", "none", function()
+    coverSettings("blur", false)
+    withReader(function() sleepPanel("home") end)
+end)
+shot("07-sleep-cover-page-home", "none", function()
+    coverSettings("blur", false)
+    withReader(function() sleepPanel("home", COVER_ROW) end)
+end)
+shot("07-sleep-cover-page-home-night", "none", function()
+    coverSettings("blur", false)
+    withReader(function() sleepPanel("home", COVER_ROW) end)
+end, true)
+shot("07-sleep-cover-page-book", "reader", function()
+    coverSettings("white", true)
+    withReader(function() sleepPanel("reader", COVER_ROW) end)
+end)
+shot("07-sleep-cover-full-preview", "none", function()
+    coverSettings("blur", true)
+    withReader(function()
+        for _i, widget in ipairs(sleepPanel("home", COVER_ROW).widgets) do
+            if widget.places and widget.model then return widget.model.openFull() end
+        end
+        error("no Sleep screen cover page")
+    end)
+end)
+for _i, key in ipairs({ "fill", "shadow", "crop" }) do
+    G_reader_settings:delSetting("fern_sleep_cover_" .. key)
+end
 
 -- 8 Footnote popup: the real FootnoteWidget with a short HTML note.
 shot("08-footnote-popup", "reader", function()
@@ -817,7 +920,7 @@ local function newPlayer(full)
         title = "Chapter Eight", chapter_title = "8. Chapter Eight", current_time_str = "12:04 / 41:10",
         playback_speed = 1.15, volume_pct = 50,
         on_play_pause = noop, on_skip_back = noop, on_skip_forward = noop, on_speed = noop, on_refocus = noop,
-        on_volume = noop, on_close = noop, on_minimize = noop, on_chapter_list = noop,
+        on_volume = noop, on_close = noop, on_chapter_list = noop,
     }
     p.visible = true
     return p
@@ -1071,6 +1174,21 @@ shot("85-about-fern", "reader", function()
     assert(type(M) == "table" and M.showAbout, "fern name patch")
     M.showAbout()
 end)
+shot("85-about-fern-no-frond", "reader", function() -- the frond's file can't be drawn
+    local M = fern["2-fern-name"]
+    local logo = M.logo
+    M.logo = "/no/such.svg"
+    local good, why = pcall(M.showAbout)
+    M.logo = logo
+    assert(good, why)
+end)
+-- A streamed OPDS page that didn't load: the picture and the viewer as plugins/opds.koplugin/opdspse.lua:146-161 make them.
+for _i, night in ipairs({ false, true }) do
+    shot("86-opds-failed-page" .. (night and "-night" or ""), "none", function()
+        show(require("ui/widget/imageviewer"):new{ fullscreen = true, with_title_bar = false, image_disposable = true,
+            image = assert(require("ui/renderimage"):renderImageFile("resources/koreader.png", false), "a page") })
+    end, night)
+end
 
 ------------------------------------------------------------------------------
 -- Shared dialog types on their own (one each), for the restyle work.
@@ -1161,29 +1279,6 @@ shot("night-spin-widget", "reader", function()
         callback = noop })
 end, true)
 shot("night-folder-view", "none", function() fileManager(SUB) end, true)
-
--- Q16 (recommended as the default, gallery): the popups' secondary buttons
--- on the dialogs the dialogs scene doesn't show: the frontlight's Min /
--- Toggle / Max and a number picker, day and night.
-local function q16(fn)
-    return function()
-        local Shared = package.loaded.fern_dialogs_shared
-        assert(type(Shared) == "table", "the shared dialog restyle is not loaded")
-        Shared.POPUP_BUTTONS = true
-        local good, why = pcall(fn)
-        Shared.POPUP_BUTTONS = false
-        assert(good, why)
-    end
-end
-local function frontlight() show(require("ui/widget/frontlightwidget"):new{}) end
-local function spin()
-    show(SpinWidget:new{ title_text = _("Font size"), value = 22, value_min = 12, value_max = 255,
-        value_step = 0.5, value_hold_step = 4, precision = "%.1f", default_value = 22, ok_text = _("Set size"),
-        callback = noop })
-end
-shot("q16-frontlight", "reader", q16(frontlight))
-shot("q16-spin-widget", "reader", q16(spin))
-shot("q16-spin-widget-night", "reader", q16(spin), true)
 
 step("rendered " .. #results .. " screens")
 local names = {}

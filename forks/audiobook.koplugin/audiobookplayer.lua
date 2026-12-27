@@ -15,7 +15,7 @@ chevron. Lock disables its touch controls. See setLockScreenMode and
 setControlsLocked.
 
 Outside a book, tapping the classic bar's title opens the bottom player.
-Text-to-speech keeps its classic bar or Large player bar.
+Text-to-speech keeps its classic bar.
 
 @module koplugin.audiobook.audiobookplayer
 --]]
@@ -32,11 +32,9 @@ local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LineWidget = require("ui/widget/linewidget")
 local Size = require("ui/size")
-local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
-local VerticalSpan = require("ui/widget/verticalspan")
 local Screen = Device.screen
 local logger = require("logger")
 local _ = require("audiobook_gettext")
@@ -167,7 +165,6 @@ local AudiobookPlayer = InputContainer:extend{
     on_next_chapter = nil,
     on_seek = nil,
     on_close = nil,
-    on_minimize = nil,
     on_chapter_list = nil,
     on_speed = nil,
     on_shuffle = nil,
@@ -188,10 +185,6 @@ local AudiobookPlayer = InputContainer:extend{
     -- mini bar instead of SMIL sync-offset nudges, plus a settings picker.
     tts_mode = false,
     on_tts_settings = nil,
-    -- Optional player chrome.  large_mini_bar (off by default): a taller
-    -- classic bar with bigger tap targets (_buildLargeMiniBar), for
-    -- text-to-speech and for playback outside a book.
-    large_mini_bar = false,
     -- Optional function returning the current chapter's number and the
     -- chapter count ("8 of 31" on the bottom player's title row).
     chapter_position = nil,
@@ -517,11 +510,6 @@ function AudiobookPlayer:setupUI()
         },
     }
 
-    -- Optional large bar: replaces the widgets built above.
-    if self.large_mini_bar then
-        self:_buildLargeMiniBar()
-    end
-
     if self.start_minimized and not self.tts_mode then
         -- Minified player: play/pause alone in a circle at the right, the
         -- other controls in one pill to its left, split by thin dividers
@@ -753,34 +741,14 @@ function AudiobookPlayer:getTallBar()
     return self._tall_bar
 end
 
---- The bottom player's screen rectangle while it shows, else nil.
-function AudiobookPlayer:tallBarRect()
-    return self:isExpanded() and self.dimen:copy() or nil
-end
-
 function AudiobookPlayer:_tallDirty(mode, rect)
     if not (self.visible and not self.suppressed and self:isExpanded()) then return end
     UIManager:setDirty(self, function() return mode, rect end)
 end
 
---- Repaint one part of the bottom player (PlayerBar:refresh), here and in any
---- bar another screen attached (attachTallBar).
-function AudiobookPlayer:_tallRefresh(part)
-    if self:isExpanded() then self._tall_bar:refresh(part) end
-    if self._tall_hosts then
-        for bar in pairs(self._tall_hosts) do bar:refresh(part) end
-    end
-end
-
---- A PlayerBar another screen builds and shows for this player gets the
---- same part refreshes as the player's own bar.
-function AudiobookPlayer:attachTallBar(bar)
-    self._tall_hosts = self._tall_hosts or {}
-    self._tall_hosts[bar] = true
-end
-
-function AudiobookPlayer:detachTallBar(bar)
-    if self._tall_hosts then self._tall_hosts[bar] = nil end
+--- Repaint one part of the bottom player (PlayerBar:refresh).
+function AudiobookPlayer:_tallRefresh(part, force)
+    if self:isExpanded() then self._tall_bar:refresh(part, nil, force) end
 end
 
 --- Open the bottom player (from the minified player or the classic bar).
@@ -1067,7 +1035,6 @@ end
 --- Older callers' name for ⌄ (there is no full-screen player to leave).
 function AudiobookPlayer:onMinimize()
     self:collapse()
-    if self.on_minimize then self.on_minimize() end
 end
 
 --- The classic bar's title or clock: open the bottom player (it replaced the
@@ -1521,18 +1488,6 @@ function AudiobookPlayer:_miniTimeDirtyRegion()
     if t and t.dimen and t.dimen.w and t.dimen.w > 0 then
         local d = t.dimen
         local pad = 2
-        -- Large bar: the clock's row across the whole centre box, so a
-        -- longer time is never clipped to the previous text's width.
-        local box = self.large_mini_bar and self._mini_center_box
-            and self._mini_center_box.dimen
-        if box and box.w and box.w > 0 and box.x then
-            return Geom:new{
-                x = math.max(0, box.x),
-                y = math.max(0, d.y - pad),
-                w = box.w,
-                h = d.h + pad * 2,
-            }
-        end
         return Geom:new{
             x = math.max(0, d.x - pad),
             y = math.max(0, d.y - pad),
@@ -1591,8 +1546,6 @@ function AudiobookPlayer:setLoadingText(text, current, total)
         return
     end
     if self._mini_time then
-        -- The loading line is wider than the clock it replaces: fit it with
-        -- the same helper so the large bar shrinks it instead of clipping.
         self:_fitMiniTime(self.current_time_str)
     else
         self:_miniTextChanged()
@@ -1629,7 +1582,7 @@ function AudiobookPlayer:updateTimeDisplay(current_sec, total_sec, force, scope)
         self:_fitMiniTime(text)
     end
     -- The bottom player: only its two clock labels.
-    self:_tallRefresh("time")
+    self:_tallRefresh("time", force)
     if self:isExpanded() then return end
     if self._tiny and self._minimized then return end
     if self._minimized then
@@ -1672,9 +1625,6 @@ function AudiobookPlayer:toggleTimeDisplay()
     self.current_time_str = text
     if self._mini_time then self:_fitMiniTime(text) end
     if self:isExpanded() then self._tall_bar:refresh("time", "ui") end
-    if self._tall_hosts then
-        for bar in pairs(self._tall_hosts) do bar:refresh("time", "ui") end
-    end
     return true
 end
 
@@ -1710,13 +1660,6 @@ function AudiobookPlayer:updateChapterTitle(title)
     end
 end
 
-function AudiobookPlayer:_formatSleepTimerText(remaining_seconds, active)
-    if not active or remaining_seconds <= 0 then
-        return "⏲"
-    end
-    return "⏲✓"
-end
-
 function AudiobookPlayer:_formatSleepTimerRemaining(remaining_seconds)
     local m = math.floor(remaining_seconds / 60)
     local s = remaining_seconds % 60
@@ -1740,46 +1683,19 @@ function AudiobookPlayer:updateSleepTimer(remaining_seconds, active)
     self:_tallRefresh("sleep")
 end
 
--- R18 U1: with Fern's shared Undo installed, a tap on the running timer
--- stops it at once and the Undo puts it back with the same end time; the
--- Undo's text carries the time left, which the button doesn't show.
--- Without the Undo the question below stays (audio-dialogs.md).
-function AudiobookPlayer:_stopSleepTimerWithUndo()
-    local Undo = package.loaded.kobo_undo
-    local plugin = self.plugin
-    if not (Undo and Undo.show and plugin and plugin._resumeSleepTimer and plugin._sleep_timer_end) then
-        return false
-    end
-    local end_time = plugin._sleep_timer_end
-    local remaining = math.max(0, end_time - os.time())
-    if self.on_sleep_timer_cancel then self.on_sleep_timer_cancel() end
-    self:updateSleepTimer(0, false)
+-- The Sleep timer window: the lengths, or the running timer with +5 min, +15 min and
+-- Stop timer. Without Fern's window the question and the picker below stay.
+function AudiobookPlayer:onSleepTimer()
+    local FernTimer = AudiobookPlayer.speedModule("ferntimer")
     local d = self.dimen
-    local Screen = require("device").screen
-    Undo.show{
-        text = T(_("Timer stopped · %1 left"), self:_formatSleepTimerLeft(remaining)),
+    if FernTimer and FernTimer.show(self.plugin, {
+        start = self.on_sleep_timer_set and function(minutes)
+            self.on_sleep_timer_set(minutes)
+            self:updateSleepTimer(minutes * 60, true)
+        end,
         -- Over a bar at the bottom, the Undo sits above it.
         above = d and d.h and d.h < Screen:getHeight() / 2 and d.y or nil,
-        undo = function()
-            plugin:_resumeSleepTimer(end_time)
-        end,
-    }
-    return true
-end
-
--- "12 min", "1 h 5 min"; under a minute, "1 min".
-function AudiobookPlayer:_formatSleepTimerLeft(remaining_seconds)
-    local m = math.max(1, math.ceil((remaining_seconds or 0) / 60))
-    if m >= 60 then
-        return T(_("%1 h %2 min"), math.floor(m / 60), m % 60)
-    end
-    return T(_("%1 min"), m)
-end
-
-function AudiobookPlayer:onSleepTimer()
-    if self._sleep_timer_active and self:_stopSleepTimerWithUndo() then
-        return
-    end
+    }) then return end
     if self._sleep_timer_active then
         local ConfirmBox = require("ui/widget/confirmbox")
         UIManager:show(ConfirmBox:new{
@@ -1875,92 +1791,6 @@ function AudiobookPlayer:updateOutputName(name)
     end
 end
 
--- ── Arrangeable large bar ───────────────────────────────────────────
--- Default order, left to right. "title" stands for the title and clock:
--- buttons before it sit on its left, buttons after it on its right. ✕
--- always stays last. Each bar shows only the buttons that apply to it
--- (sync for read-along, settings for TTS, speed for both). Labels are for
--- the arrange list.
-AudiobookPlayer.BAR_ITEMS = {
-    { id = "play",       label = function() return _("Play / pause") end },
-    { id = "chapters",   label = function() return _("Chapters") end },
-    { id = "back",       label = function() return _("Back") end },
-    { id = "forward",    label = function() return _("Skip") end },
-    { id = "vol_down",   label = function() return _("Volume down") end },
-    { id = "vol_up",     label = function() return _("Volume up") end },
-    { id = "title",      label = function() return _("— Title and time —") end },
-    { id = "sync_minus", label = function() return _("Sync earlier") end },
-    { id = "sync_plus",  label = function() return _("Sync later") end },
-    { id = "speed",      label = function() return _("Speed") end },
-    { id = "settings",   label = function() return _("Settings (text-to-speech)") end },
-    { id = "refocus",    label = function() return _("Collapse player or return to narration") end },
-}
-
---- The saved bar order (ids), with every known id present. Ids the saved
-function AudiobookPlayer.barOrder(saved)
-    local items = AudiobookPlayer.BAR_ITEMS
-    local seq, seen, known = {}, {}, {}
-    for _i, it in ipairs(items) do known[it.id] = true end
-    if type(saved) == "table" then
-        for _i, id in ipairs(saved) do
-            if known[id] and not seen[id] then
-                table.insert(seq, id)
-                seen[id] = true
-            end
-        end
-    end
-    local title_pos
-    for i, id in ipairs(seq) do if id == "title" then title_pos = i end end
-    local before_title = true
-    for _i, it in ipairs(items) do
-        if it.id == "title" then before_title = false end
-        if not seen[it.id] then
-            if before_title and title_pos then
-                table.insert(seq, title_pos, it.id)
-                title_pos = title_pos + 1
-            else
-                table.insert(seq, it.id)
-                if it.id == "title" then title_pos = #seq end
-            end
-            seen[it.id] = true
-        end
-    end
-    return seq
-end
-
-function AudiobookPlayer:_barOrder()
-    local p = self.plugin
-    return AudiobookPlayer.barOrder(p and p.getSetting and p:getSetting("bar_button_order", nil))
-end
-
---- Split the buttons present (by id) into the lists left and right of the
---- title, in the saved order.
-function AudiobookPlayer:_orderBar(by_id)
-    local left, right = {}, {}
-    local side = left
-    for _i, id in ipairs(self:_barOrder()) do
-        if id == "title" then
-            side = right
-        elseif by_id[id] then
-            table.insert(side, by_id[id])
-        end
-    end
-    return left, right
-end
-
---- Lay the large bar out again after its order changed.
-function AudiobookPlayer:refreshLayout()
-    if not self.large_mini_bar then return end
-    local ok, err = pcall(self._buildLargeMiniBar, self)
-    if not ok then
-        logger.warn("AudiobookPlayer: bar rebuild failed:", err)
-        return
-    end
-    self:_updateMiniWidgets()
-    if self._none then return end
-    UIManager:setDirty(self, function() return "ui", self.dimen end)
-end
-
 --- Remember the bar's centre stack (title over clock). It places each line
 --- once, from that line's width at the time, so a line whose text changes is
 --- drawn from the old place: a clock that started empty ran from the middle
@@ -1985,31 +1815,13 @@ function AudiobookPlayer:_miniTextChanged()
     if stack and stack.resetLayout then stack:resetLayout() end
 end
 
--- ── Large bar text that always fits ─────────────────────────────────
--- Font sizes tried, largest first. The title wraps onto two lines at the
--- smallest size before anything is cut; the clock line only shrinks.
-local MINI_TITLE_SIZES = { 15, 14, 13, 12 }
-local MINI_TIME_SIZES = { 12, 11, 10 }
-
---- Largest size in `sizes` at which `text` fits `max_w` on one line.
--- @return size, fits
-local function fitSize(text, sizes, max_w)
-    for _i, size in ipairs(sizes) do
-        local probe = TextWidget:new{ text = text, face = Font:getFace("cfont", size) }
-        local w = probe:getSize().w
-        probe:free()
-        if w <= max_w then return size, true end
-    end
-    return sizes[#sizes], false
-end
-
 --- The bar's title line: chapter, else track or book, else the return cue.
 function AudiobookPlayer:_miniTitleText()
     if self._return_hint_active then
         return _("Return to read-aloud")
     end
     local track = self.chapter_title
-    if self.start_minimized and not self.tts_mode and not self.large_mini_bar
+    if self.start_minimized and not self.tts_mode
             and track and track:lower():match("%.x?html?$") then
         return ""
     end
@@ -2022,61 +1834,19 @@ function AudiobookPlayer:_miniTitleText()
     return track
 end
 
---- Title widget for the large bar: one line at the largest size that fits,
---- else two lines at the smallest (ellipsis only past two lines).
-function AudiobookPlayer:_fittedMiniTitle(text, max_w)
-    local size, fits = fitSize(text, MINI_TITLE_SIZES, max_w)
-    if fits or self.tts_mode then
-        -- TTS cycles short info lines through this widget: stay one line.
-        return TextWidget:new{
-            text = text,
-            face = Font:getFace("cfont", size),
-            max_width = max_w,
-            truncate_left = false,
-        }
-    end
-    local face = Font:getFace("cfont", size)
-    local box = TextBoxWidget:new{
-        text = text, face = face, width = max_w, alignment = "center",
-    }
-    local lh = box.line_height_px
-    if lh and box:getSize().h > lh * 2 then
-        box:free()
-        box = TextBoxWidget:new{
-            text = text, face = face, width = max_w, alignment = "center",
-            height = lh * 2, height_overflow_show_ellipsis = true,
-        }
-    end
-    return box
-end
-
---- Set a one-line title (TTS info, or a title that fitted on one line) so
---- it still fits: shrink the font for longer text.
+--- Set the title line: a chapter that changed, or a line of text-to-speech info.
 function AudiobookPlayer:_fitMiniTitle(text)
     local t = self._mini_title
     if not t then return end
-    text = text or ""
-    local max_w = self.large_mini_bar and self._mini_center_w
-    if max_w and not t.line_height_px and self._mini_title_fit_text ~= text then
-        self._mini_title_fit_text = text
-        t.face = Font:getFace("cfont", (fitSize(text, MINI_TITLE_SIZES, max_w)))
-    end
-    t:setText(text)
+    t:setText(text or "")
     self:_miniTextChanged()
 end
 
---- Set the clock line so it always fits. Re-fitted only when the text's
---- length changes, so the ticking clock is not measured every second.
+--- Set the clock line.
 function AudiobookPlayer:_fitMiniTime(text)
     local t = self._mini_time
     if not t then return end
-    text = text or ""
-    local max_w = self.large_mini_bar and self._mini_center_w
-    if max_w and self._mini_time_fit_key ~= #text then
-        self._mini_time_fit_key = #text
-        t.face = Font:getFace("cfont", (fitSize(text, MINI_TIME_SIZES, max_w)))
-    end
-    t:setText(text)
+    t:setText(text or "")
     self:_miniTextChanged()
 end
 
@@ -2086,263 +1856,13 @@ function AudiobookPlayer:_showMiniSkips()
         and self.on_skip_back and self.on_skip_forward
 end
 
---- Optional large mini bar (large_mini_bar).  Sized for fingers on e-ink:
---- a tall strip, buttons that answer to their whole column
---- (_isTapOnMiniButton), a wide outlined play/pause as the anchor, and a
---- single rule on top instead of a boxed frame.  Carries the same buttons
---- as the classic bar and sets the same self._mini_* fields; keep the button
---- set in sync with the classic builder in setupUI when either changes.
-function AudiobookPlayer:_buildLargeMiniBar()
-    self._mini_height = Screen:scaleBySize(64)
-    local rule_h = Size.line.thick
-    local inner_h = self._mini_height - rule_h
-    local gap = Size.padding.large
-    self._mini_hit_slop = math.floor(gap / 2)
-
-    -- Count the buttons this bar will carry so they can shrink together on
-    -- narrow screens instead of squeezing the title to nothing.
-    local n_buttons = 1 -- close
-    if self.on_refocus then n_buttons = n_buttons + 1 end
-    if self.on_chapter_list then n_buttons = n_buttons + 1 end
-    if self.tts_mode or self.on_sync_nudge then n_buttons = n_buttons + 2 end
-    if not self.tts_mode and self.on_volume then n_buttons = n_buttons + 2 end
-    local show_skips = self:_showMiniSkips()
-    if show_skips then n_buttons = n_buttons + 2 end
-    local narration_speed = self:_hasNarrationSpeed()
-    if narration_speed then n_buttons = n_buttons + 1 end
-    local play_ratio = 1.5
-    local n_gaps = n_buttons + 4 -- between items, around the title and separator
-    -- Keep the title readable: sizing the buttons from 84% of the width left
-    -- only about 175 px for it on a 1072-px screen, so long chapter names
-    -- truncated hard. Reserve a minimum title width first and size the
-    -- buttons from what remains.
-    local min_title_w = math.max(Screen:scaleBySize(150), math.floor(self.width * 0.26))
-    local budget = self.width - min_title_w - Size.line.medium - gap * n_gaps
-    local mini_btn_size = math.max(Screen:scaleBySize(28), math.min(
-        inner_h - Screen:scaleBySize(8),
-        math.floor(budget / (n_buttons + play_ratio))))
-    local play_w = math.floor(mini_btn_size * play_ratio)
-
-    local function miniButton(text, font_size, callback)
-        return Button:new{
-            text = text,
-            width = mini_btn_size,
-            height = mini_btn_size,
-            text_font_size = font_size,
-            callback = callback,
-            bordersize = 0,
-            show_parent = self,
-        }
-    end
-
-    local function iconButton(symbol, callback)
-        return miniIcon(symbol, mini_btn_size, mini_btn_size, callback)
-    end
-    self._mini_play_pause = miniIcon(self.is_playing and "pause" or "play_arrow", play_w,
-        mini_btn_size, function() self:onPlayPause() end, true)
-    self._mini_close = iconButton("close", function() self:onClose() end)
-
-    if self.on_refocus then
-        self._mini_refocus = iconButton(self:_miniCornerActionIcon(), function() self:_onMiniCornerAction() end)
-    end
-
-    -- Chapter list on the mini bar (overlay): avoids expanding the fullscreen
-    -- player just to tap ☰, which was crashing on Boox.
-    if self.on_chapter_list then
-        self._mini_chapters = iconButton("playlist_play", function() self:onChapterList() end)
-    end
-
-    -- Read-along: sync-offset nudges.  TTS: speed and the settings gear.
-    local right_buttons = {}
-    if self.tts_mode then
-        self._mini_speed = miniButton(self:_speedText(), 15, function() self:onSpeed() end)
-        self._mini_settings = iconButton("settings", function() self:onTtsSettings() end)
-        right_buttons = { self._mini_speed, self._mini_settings }
-    elseif self.on_sync_nudge then
-        self._mini_sync_minus = iconButton("remove", function() self:_nudgeSync(-100) end)
-        self._mini_sync_plus = iconButton("add", function() self:_nudgeSync(100) end)
-        right_buttons = { self._mini_sync_minus, self._mini_sync_plus }
-    end
-    -- Narration: the speed button (tap: next quick speed; hold: the dial),
-    -- wide enough for "1.25×".
-    if narration_speed then
-        self._mini_speed = self:_newSpeedPill(math.max(mini_btn_size, Screen:scaleBySize(48)),
-            math.min(mini_btn_size, Screen:scaleBySize(32)), 15, true)
-        table.insert(right_buttons, self._mini_speed)
-    end
-    if self._mini_refocus then
-        table.insert(right_buttons, self._mini_refocus)
-    end
-
-    -- Volume controls.  These belong to audiobook and music
-    -- playback; TTS reaches volume from its settings gear instead, so its
-    -- mini bar stays uncluttered.
-    local left_buttons = { self._mini_play_pause }
-    if self._mini_chapters then
-        table.insert(left_buttons, self._mini_chapters)
-    end
-    self._mini_back, self._mini_forward = nil, nil
-    if show_skips then
-        self._mini_back = iconButton("seek-back-" .. self:_cornerSkipSeconds("back"),
-            function() self:onSkipBack(self:_cornerSkipSeconds("back")) end)
-        self._mini_forward = iconButton("seek-forward-" .. self:_cornerSkipSeconds("forward"),
-            function() self:onSkipForward(self:_cornerSkipSeconds("forward")) end)
-    end
-    if not self.tts_mode and self.on_volume then
-        self._mini_vol_minus = iconButton("volume_down", function() self:_applyVolume(-10) end)
-        self._mini_vol_plus = iconButton("volume_up", function() self:_applyVolume(10) end)
-        table.insert(left_buttons, self._mini_vol_minus)
-        table.insert(left_buttons, self._mini_vol_plus)
-    end
-
-    -- The saved order (General settings > Arrange the bar's buttons): which
-    -- side of the title each button sits on, and in what order. Only the
-    -- buttons this bar carries take part.
-    do
-        if show_skips then
-            table.insert(left_buttons, self._mini_back)
-            table.insert(left_buttons, self._mini_forward)
-        end
-        local by_id = {
-            play = self._mini_play_pause,
-            chapters = self._mini_chapters,
-            back = self._mini_back,
-            forward = self._mini_forward,
-            vol_down = self._mini_vol_minus,
-            vol_up = self._mini_vol_plus,
-            sync_minus = self._mini_sync_minus,
-            sync_plus = self._mini_sync_plus,
-            speed = self._mini_speed,
-            settings = self._mini_settings,
-            refocus = self._mini_refocus,
-        }
-        local shown = {}
-        for _i, b in ipairs(left_buttons) do shown[b] = true end
-        for _i, b in ipairs(right_buttons) do shown[b] = true end
-        for id, w in pairs(by_id) do
-            if not shown[w] then by_id[id] = nil end
-        end
-        left_buttons, right_buttons = self:_orderBar(by_id)
-    end
-
-    -- Whatever width the buttons leave goes to the centered title stack.
-    -- Measured from the buttons as built, so it stays right whatever they
-    -- carry.
-    local function width_of(w) return w and w:getSize().w or 0 end
-    local used = gap * n_gaps + Size.line.medium + width_of(self._mini_close)
-    for _i, b in ipairs(left_buttons) do used = used + width_of(b) end
-    for _i, b in ipairs(right_buttons) do used = used + width_of(b) end
-    local center_max_width = math.max(0, self.width - used)
-    -- Later text on the bar (clock, chapter changes) is fitted to this.
-    self._mini_center_w = center_max_width
-
-    -- Create the centered title stack now that side buttons have reserved
-    -- their full width, so the text cannot overlap the volume/sync buttons.
-    -- TTS carries no time on the bar: read-along has no meaningful clock
-    -- (there is no audio timeline, only sentences), so the line is dropped.
-    -- Title and clock are sized to fit instead of being cut off.
-    local title_text = self:_miniTitleText()
-    self._mini_title_built_text = title_text
-    self._mini_title_fit_text = title_text
-    self._mini_time_fit_key = nil
-    self._mini_title = self:_fittedMiniTitle(title_text, center_max_width)
-    local mini_center
-    if self.tts_mode then
-        self._mini_time = nil
-        mini_center = VerticalGroup:new{
-            align = "center",
-            self._mini_title,
-        }
-    else
-        -- Sized for the clock's shape ("88:88 / 88:88", with hours when the
-        -- current text has them), so ticking never needs a bigger font box.
-        local shape = self.current_time_str and self.current_time_str ~= ""
-            and (self.current_time_str:gsub("%d", "8")) or ""
-        if #shape < #"88:88 / 88:88" then shape = "88:88 / 88:88" end
-        self._mini_time = TextWidget:new{
-            text = self.current_time_str or "",
-            face = Font:getFace("cfont", (fitSize(shape, MINI_TIME_SIZES, center_max_width))),
-            max_width = center_max_width,
-        }
-        self._mini_time_fit_key = #(self.current_time_str or "")
-        mini_center = VerticalGroup:new{
-            align = "center",
-            self._mini_title,
-            VerticalSpan:new{ width = Size.span.vertical_default },
-            self._mini_time,
-        }
-    end
-
-    local row_items = { align = "center", HorizontalSpan:new{ width = gap } }
-    local function add(w)
-        table.insert(row_items, w)
-        table.insert(row_items, HorizontalSpan:new{ width = gap })
-    end
-    for _i, b in ipairs(left_buttons) do add(b) end
-    -- Kept so the clock's repaint covers the whole centre width (see
-    -- _miniTimeDirtyRegion).
-    self._mini_center_box = CenterContainer:new{
-        dimen = Geom:new{ w = center_max_width, h = inner_h },
-        self:_keepMiniCenter(mini_center),
-    }
-    add(self._mini_center_box)
-    for _i, b in ipairs(right_buttons) do add(b) end
-    -- A short divider keeps ✕ apart from the buttons used while listening.
-    add(LineWidget:new{
-        dimen = Geom:new{ w = Size.line.medium, h = math.floor(mini_btn_size * 0.6) },
-        background = Blitbuffer.COLOR_GRAY,
-    })
-    add(self._mini_close)
-    local mini_row = HorizontalGroup:new(row_items)
-
-    self._mini_bar = FrameContainer:new{
-        width = self.width,
-        height = self._mini_height,
-        background = self:_getThemeBackground(),
-        bordersize = 0,
-        padding = 0,
-        VerticalGroup:new{
-            LineWidget:new{
-                dimen = Geom:new{ w = self.width, h = rule_h },
-                background = Blitbuffer.COLOR_BLACK,
-            },
-            CenterContainer:new{
-                dimen = Geom:new{ w = self.width, h = inner_h },
-                mini_row,
-            },
-        },
-    }
-end
-
---- Large mini bar: buttons answer to their whole column.  The caller has
---- already checked the tap is on the bar, so any x within the button (plus
---- half the gap beside it) counts, even when the finger lands above or below.
-function AudiobookPlayer:_isTapOnMiniButton(pos, widget)
-    if not self.large_mini_bar then
-        return self:_isTapOnWidget(pos, widget)
-    end
-    if not widget or not widget.dimen then return false end
-    local d = widget.dimen
-    local slop = self._mini_hit_slop or 0
-    return pos.x >= d.x - slop and pos.x <= d.x + d.w + slop
-end
-
---- Narration speed button on the classic or large bar: its whole column
+--- Narration speed button on the classic bar: its whole column
 --- counts (the caller has checked the tap is on the bar), since the framed
 --- label is shorter than the bar's other buttons.
 function AudiobookPlayer:_isTapOnMiniSpeed(pos)
     local d = self._mini_speed and self._mini_speed.dimen
     if not d then return false end
-    local slop = self.large_mini_bar and (self._mini_hit_slop or 0) or 0
-    return pos.x >= d.x - slop and pos.x <= d.x + d.w + slop
-end
-
-function AudiobookPlayer:_syncText(offset_ms)
-    if not offset_ms then
-        local p = self.plugin
-        offset_ms = (p and p.getSetting and p:getSetting("smil_sync_offset_ms", 0)) or 0
-    end
-    return string.format("Sync %+.1f s", offset_ms / 1000)
+    return pos.x >= d.x and pos.x <= d.x + d.w
 end
 
 --- Shift the read-along highlight timing by delta_ms; the new value shows
@@ -2353,12 +1873,6 @@ function AudiobookPlayer:_nudgeSync(delta_ms)
     if not v then return end
     local ok, err = pcall(self._showSyncOverlay, self, v)
     if not ok then logger.err("AudiobookPlayer: sync overlay failed:", err) end
-end
-
---- The line-by-line view went with the full-screen player (R75): the
---- page shows the sentence. Kept so older callers do no harm.
-function AudiobookPlayer:setLines(prev, cur, nxt)
-    self._lines = { prev or "", cur or "", nxt or "" }
 end
 
 --- Keep the cover path for the listening lock screen.
@@ -2646,22 +2160,9 @@ function AudiobookPlayer:_updateMiniWidgets()
     -- When browsing away from the audio page, the title becomes a clear
     -- "Return to read-aloud" cue (tapping the bar centers on the sentence).
     local track = self:_miniTitleText()
-    -- Large bar: its title is sized (one or two lines) when built, so new
-    -- text means building it again. Chapter changes are rare; the clock
-    -- does not come through here.
-    if self.large_mini_bar and not self.tts_mode and self._mini_title
-            and self._mini_title_built_text ~= track and not self._rebuilding_mini then
-        self._rebuilding_mini = true
-        local ok, err = pcall(self._buildLargeMiniBar, self)
-        self._rebuilding_mini = nil
-        if not ok then logger.warn("AudiobookPlayer: bar rebuild failed:", err) end
-        if self._minimized and not self._none then
-            UIManager:setDirty(self, function() return "ui", self.dimen end)
-        end
-    end
     -- TTS owns its center line through the context cycler (see
     -- _scheduleTtsInfo); do not clobber it with the chapter/track name.
-    if self._mini_title and not self.tts_mode and self._mini_title_built_text ~= track then
+    if self._mini_title and not self.tts_mode then
         self:_fitMiniTitle(track)
     end
     if self._mini_time then
@@ -2853,7 +2354,14 @@ function AudiobookPlayer:hide()
     self:_closeSpeedDial()
     UIManager:close(self)
     -- No player left nothing on screen to clear: no flash.
-    if not self._none then UIManager:setDirty("all", "full") end
+    if self._none then return end
+    if self.ui_widget and UIManager.fernOweRefresh then
+        -- Fern's close-refresh patch sends it: it cleans the page too, so no
+        -- second one, unless a message still covers the book.
+        UIManager:fernOweRefresh(self.ui_widget, true)
+    else
+        UIManager:setDirty("all", "full")
+    end
 end
 
 function AudiobookPlayer:isVisible()
@@ -3057,7 +2565,7 @@ function AudiobookPlayer:handleEvent(event)
                 local is_double = ges.ges == "double_tap"
                 if on_bar and is_double then
                     for _i, b in ipairs{ self._mini_sync_minus, self._mini_sync_plus } do
-                        if self:_isTapOnMiniButton(ges.pos, b) then
+                        if self:_isTapOnWidget(ges.pos, b) then
                             b.callback()
                             b.callback()
                             return true
@@ -3066,26 +2574,26 @@ function AudiobookPlayer:handleEvent(event)
                 end
                 if on_bar and (ges.ges == "tap" or is_double) then
                     -- Tap on play/pause button?
-                    if self:_isTapOnMiniButton(ges.pos, self._mini_play_pause) then
+                    if self:_isTapOnWidget(ges.pos, self._mini_play_pause) then
                         self:onPlayPause()
                         return true
                     end
                     -- Tap on chapter list (mini ☰)?
                     if self._mini_chapters
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_chapters) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_chapters) then
                         if self._mini_chapters.callback then
                             self._mini_chapters.callback()
                         end
                         return true
                     end
                     for _, button in ipairs{ self._mini_back, self._mini_forward } do
-                        if self:_isTapOnMiniButton(ges.pos, button) then
+                        if self:_isTapOnWidget(ges.pos, button) then
                             if not self._loading_text then button.callback() end
                             return true
                         end
                     end
                     -- Tap on close button?
-                    if self:_isTapOnMiniButton(ges.pos, self._mini_close) then
+                    if self:_isTapOnWidget(ges.pos, self._mini_close) then
                         self:onClose()
                         return true
                     end
@@ -3095,14 +2603,14 @@ function AudiobookPlayer:handleEvent(event)
                     -- to _restore() and the buttons would appear dead.  Invoke
                     -- the same callback the Button carries.
                     if self._mini_sync_minus
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_sync_minus) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_sync_minus) then
                         if self._mini_sync_minus.callback then
                             self._mini_sync_minus.callback()
                         end
                         return true
                     end
                     if self._mini_sync_plus
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_sync_plus) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_sync_plus) then
                         if self._mini_sync_plus.callback then
                             self._mini_sync_plus.callback()
                         end
@@ -3110,14 +2618,14 @@ function AudiobookPlayer:handleEvent(event)
                     end
                     -- Volume buttons (audiobook / music mini bar).
                     if self._mini_vol_minus
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_vol_minus) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_vol_minus) then
                         if self._mini_vol_minus.callback then
                             self._mini_vol_minus.callback()
                         end
                         return true
                     end
                     if self._mini_vol_plus
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_vol_plus) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_vol_plus) then
                         if self._mini_vol_plus.callback then
                             self._mini_vol_plus.callback()
                         end
@@ -3126,7 +2634,7 @@ function AudiobookPlayer:handleEvent(event)
                     -- TTS mini bar: speed and settings occupy the sync-nudge
                     -- slot (TTS has no sync offset).
                     if self.tts_mode and self._mini_speed
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_speed) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_speed) then
                         self:onSpeed()
                         return true
                     end
@@ -3137,13 +2645,13 @@ function AudiobookPlayer:handleEvent(event)
                         return true
                     end
                     if self._mini_settings
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_settings) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_settings) then
                         self:onTtsSettings()
                         return true
                     end
                     -- Tap on the refocus button?
                     if self._mini_refocus
-                        and self:_isTapOnMiniButton(ges.pos, self._mini_refocus) then
+                        and self:_isTapOnWidget(ges.pos, self._mini_refocus) then
                         logger.warn("ABP: refocus button tapped")
                         if self._mini_refocus.callback then
                             logger.warn("ABP: invoking refocus callback")
@@ -3327,10 +2835,8 @@ function AudiobookPlayer:_closeSpeedDial()
     if dial.close then dial:close() else UIManager:close(dial) end
 end
 
---- Read-along sync nudges: show the new offset in a box just above the mini
---- bar for a couple of seconds.  The time line under the title only held it
---- until the next clock tick, too brief to read on e-ink.  The box is a toast,
---- so taps (including further nudges) pass straight through it.
+-- The timing offset uses the volume indicator's frame above the classic bar.
+-- Keep the toast so further taps still reach the bar.
 local SYNC_OVERLAY_SECONDS = 2.5
 
 function AudiobookPlayer:_showSyncOverlay(offset_ms)
@@ -3341,23 +2847,32 @@ function AudiobookPlayer:_showSyncOverlay(offset_ms)
             return "fast", self._sync_overlay_rect
         end)
     else
-        local face = Font:getFace("cfont", 22)
-        self._sync_overlay_text = TextWidget:new{ text = text, face = face }
-        -- Fixed width from a label wide enough for offsets past 100 s, so
-        -- updates repaint in place without spilling out of the box.
-        local w = TextWidget:new{ text = "Sync +000.0 s", face = face }:getSize().w
+        local W = package.loaded.fern_window
+        local theme = package.loaded.kobo_theme or package.loaded.kobo_theme_fallback
+        local m = W and W.metrics("volume")
+        local paper, ink = Blitbuffer.COLOR_WHITE, Blitbuffer.COLOR_BLACK
+        if m and theme then
+            local colors, rgb = W.colors(), Screen:isColorEnabled()
+            paper, ink = theme.color(colors.paper, rgb), theme.color(colors.ink, rgb)
+        end
+        local face = m and Font:getFace("tfont", math.floor(m.title * 100 / Screen:scaleBySize(100) + 0.5))
+            or Font:getFace("cfont", 22)
+        -- Reserve the widest value so a second tap repaints the same rectangle.
+        local label = TextWidget:new{ text = "Sync +000.0 s", face = face, bold = m ~= nil, fgcolor = ink }
+        local reserved = label:getSize()
+        label:setText(text)
+        self._sync_overlay_text = label
+        local pad = m and m.inset or Size.padding.large * 2
         local frame = FrameContainer:new{
-            toast = true,
-            _plugin_chrome = true,
-            background = Blitbuffer.COLOR_WHITE,
-            bordersize = Size.border.thick,
-            radius = Screen:scaleBySize(10),
-            padding = Size.padding.large,
-            padding_left = Size.padding.large * 2,
-            padding_right = Size.padding.large * 2,
+            toast = true, _plugin_chrome = true,
+            background = paper, color = ink,
+            bordersize = m and m.edge or Size.border.thick,
+            radius = m and m.radius or Screen:scaleBySize(10),
+            padding = m and 0 or Size.padding.large,
+            padding_left = pad, padding_right = pad,
             CenterContainer:new{
-                dimen = Geom:new{ w = w, h = self._sync_overlay_text:getSize().h },
-                self._sync_overlay_text,
+                dimen = Geom:new{ w = reserved.w, h = m and m.pillHeight - 2*m.edge or reserved.h },
+                label,
             },
         }
         local size = frame:getSize()

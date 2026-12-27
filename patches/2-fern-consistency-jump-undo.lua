@@ -28,9 +28,18 @@ local function offerReturn(link, page, label)
     -- A manual "add current location" never changes the page.
     UIManager:nextTick(function()
         if not isCurrent() or ui:getCurrentPage() == page then return end
+        -- Fern's Skim stays open over the jump: the bar keeps off its
+        -- controls, and Skim follows the book back.
+        local skim = ui.gotopage and ui.gotopage.skimto
+        if not (skim and skim.wentBack) or skim.closed then skim = nil end
         undo.show{
             button = T(_("Back to p. %1"), label),
-            undo = function() if isCurrent() then link:onGoBackLink() end end,
+            above = skim and skim.undoAbove(),
+            undo = function()
+                if not isCurrent() then return end
+                link:onGoBackLink()
+                if skim then skim.wentBack() end
+            end,
         }
     end)
 end

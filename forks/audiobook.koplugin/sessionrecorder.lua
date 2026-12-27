@@ -66,7 +66,6 @@ function SessionRecorder:init()
     end
 
     self._shot_supported = (Device.screen.shot ~= nil)
-    self._hash_available = self:_hashAvailable()
     self._ffmpeg_path = self:_findFfmpeg()
     self._fbdev_available = self:_fbdevAvailable()
     return true
@@ -556,6 +555,13 @@ function SessionRecorder:_captureFrame()
     end
 
     local hash = self:_hashFile(temp_path)
+    -- Asked only here, while recording: it starts a shell, and every book opens
+    -- with a new recorder. A hash that worked already answers it.
+    if hash then
+        self._hash_available = true
+    elseif self._hash_available == nil then
+        self._hash_available = self:_hashAvailable()
+    end
     if not hash and self._hash_available then
         -- Hashing should work but failed for this file; drop it and try again.
         os.remove(temp_path)

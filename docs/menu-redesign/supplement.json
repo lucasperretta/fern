@@ -344,47 +344,47 @@
   {
     "key": "frontlight",
     "path": [
-      "Screen settings",
-      "Frontlight on or off"
+      "Frontlight",
+      "Brightness, including Off at 0%"
     ],
-    "source": "patches/KoboStatusPopups.lua",
-    "line": 98
+    "source": "patches/FernLightWindow.lua",
+    "line": 261
   },
   {
     "key": "frontlight",
     "path": [
-      "Screen settings",
-      "Appearance: Light or Dark"
+      "Frontlight",
+      "Warmth"
     ],
-    "source": "patches/KoboStatusPopups.lua",
-    "line": 98
+    "source": "patches/FernLightWindow.lua",
+    "line": 267
   },
   {
     "key": "frontlight",
     "path": [
-      "Screen settings",
-      "Brightness, with Min and Max"
+      "Frontlight",
+      "Warmth schedule, when active"
     ],
-    "source": "patches/KoboStatusPopups.lua",
-    "line": 98
+    "source": "patches/FernLightWindow.lua",
+    "line": 170
   },
   {
     "key": "frontlight",
     "path": [
-      "Screen settings",
-      "Warmth, with Cool and Warm"
+      "Frontlight",
+      "Night mode"
     ],
-    "source": "patches/KoboStatusPopups.lua",
-    "line": 98
+    "source": "patches/FernLightWindow.lua",
+    "line": 185
   },
   {
     "key": "frontlight",
     "path": [
-      "Screen settings",
-      "Advanced Screen settings"
+      "Frontlight",
+      "Advanced"
     ],
-    "source": "patches/KoboStatusPopups.lua",
-    "line": 98
+    "source": "patches/FernLightWindow.lua",
+    "line": 186
   },
   {
     "key": "network_wifi",
@@ -895,15 +895,6 @@
     "path": [
       "Status bar items",
       "Bookmark count"
-    ],
-    "source": "frontend/apps/reader/modules/readerfooter.lua",
-    "line": 1044
-  },
-  {
-    "key": "status_bar",
-    "path": [
-      "Status bar items",
-      "Current page"
     ],
     "source": "frontend/apps/reader/modules/readerfooter.lua",
     "line": 1044

@@ -30,14 +30,15 @@ end
 
 local function gridPanelPage(Kobo, layouts, switches)
     local kit = Kobo.kit
-    local u, rect, fill, fillRound, outline = kit.u, kit.rect, kit.fill, kit.fillRound, kit.outline
+    local u, rect, fillRound, outline = kit.u, kit.rect, kit.fillRound, kit.outline
     local InputContainer = require("ui/widget/container/inputcontainer")
     local floor, max, min = math.floor, math.max, math.min
     local landscape = Screen:getWidth() > Screen:getHeight()
-    local Preview = InputContainer:extend{}
+    local Orientation = InputContainer:extend{} -- Portrait or Landscape, whose values the page shows
 
-    function Preview:init()
+    function Orientation:init()
         kit.rowGestures(self)
+        self.signature = landscape and "landscape" or "portrait"
         local p = kit.palette()
         self.labels = {}
         for i, label in ipairs{ _("Portrait"), _("Landscape") } do
@@ -49,7 +50,7 @@ local function gridPanelPage(Kobo, layouts, switches)
         end
     end
 
-    function Preview:paintTo(bb, x, y)
+    function Orientation:paintTo(bb, x, y)
         self.dimen.x, self.dimen.y = x, y
         self._painted = true
         local p = kit.palette()
@@ -61,44 +62,12 @@ local function gridPanelPage(Kobo, layouts, switches)
             local active = (i == 2) == landscape
             fillRound(bb, left, y + inset, width, height, active and p.rail_active or p.paper, u(5))
             outline(bb, left, y + inset, width, height, border, active and p.mark or p.rail_line, u(5))
-            if kit.Press.isDown(self.panel, label) then
-                kit.Press.paintRounded(bb, left, y + inset, width, height, u(5))
-            end
             local size = label:getSize()
             label:paintTo(bb, left + floor((width - size.w) / 2), y + floor((control_h - size.h) / 2))
         end
-
-        local grid = layouts[landscape and 2 or 1]
-        local cols, rows = grid[1].value(), grid[2].value()
-        local gap = max(1, u(1 + grid[3].value() / 8))
-        local margin = u(5 + grid[4].value() / 4)
-        local tolerance = grid[5].value()
-        local top, preview_h = y + control_h + inset, self.height - control_h - 2 * inset
-        fillRound(bb, x, top, self.width, preview_h, p.rail, u(5))
-        local grid_w = min(self.width, u(landscape and 202 or 158))
-        margin = min(margin, floor((grid_w - 1) / 2))
-        local inside = grid_w - 2 * margin
-        fill(bb, x + floor((self.width - inside) / 2), top + border, inside, preview_h - 2 * border, p.card)
-        local w = max(1, min(
-            floor((grid_w - 2 * margin - (cols - 1) * gap) / cols),
-            floor((preview_h - 2 * border - (rows - 1) * gap) / (rows * 1.35))))
-        local h = max(1, floor(w * 1.35))
-        local origin_x = x + floor((self.width - cols * w - (cols - 1) * gap) / 2)
-        local origin_y = top + floor((preview_h - rows * h - (rows - 1) * gap) / 2)
-        local tones = { p.mark, p.muted, p.head_line }
-        for row = 0, rows - 1 do
-            for col = 0, cols - 1 do
-                -- Vary the sample aspect ratios to show fitting and cropping.
-                local source = (row * cols + col) % 3
-                local trim = source * 8
-                local draw_w = trim <= tolerance and w or max(1, floor(w * (100 - trim) / 100))
-                local bx = origin_x + col * (w + gap) + floor((w - draw_w) / 2)
-                fill(bb, bx, origin_y + row * (h + gap), draw_w, h, tones[source + 1])
-            end
-        end
     end
 
-    function Preview:pressTarget(pos)
+    function Orientation:pressTarget(pos)
         local x, y = pos.x - self.dimen.x, pos.y - self.dimen.y
         if x < 0 or x >= self.width or y < 0 or y >= u(44) then return end
         local half, inset = floor(self.width / 2), u(3)
@@ -107,20 +76,21 @@ local function gridPanelPage(Kobo, layouts, switches)
             self.dimen.y + inset, half - 2 * inset, u(44) - 2 * inset)
     end
 
-    function Preview:onTapSelect(_, ges)
+    function Orientation:onTapSelect(_, ges)
         if not self._painted or not ges or not ges.pos then return true end
         local target = self:pressTarget(ges.pos)
         if target then
             local chosen = target == self.labels[2]
             if landscape ~= chosen then
                 landscape = chosen
+                self.panel.refresh_row = nil
                 self.panel:configChanged()
             end
         end
         return true
     end
 
-    function Preview:free()
+    function Orientation:free()
         for _, label in ipairs(self.labels) do label:free() end
     end
 
@@ -128,7 +98,7 @@ local function gridPanelPage(Kobo, layouts, switches)
         local entries = { kobo_title = _("Cover grid layout"), refresh_func = page }
         entries[1] = {
             kobo_widget = function(panel, width)
-                return Preview:new{ panel = panel, width = width, height = u(44 + 65) }
+                return Orientation:new{ panel = panel, width = width, height = u(44) }
             end,
             ignored_by_menu_search = true,
         }
@@ -140,12 +110,15 @@ local function gridPanelPage(Kobo, layouts, switches)
                     value = function() return option.value() .. option.unit end,
                     widest = option.maximum .. option.unit,
                     step = function(direction)
-                        -- The preview and Home both change when a value is applied.
-                        panel.refresh_row = nil
                         local value = option.value()
                         local step = direction == "-" and -option.step or option.step
                         local next_value = max(option.minimum, min(option.maximum, value + step))
-                        if next_value ~= value then option.apply(next_value, panel) end
+                        if next_value ~= value then
+                            option.apply(next_value, panel)
+                        else
+                            panel.refresh_row = nil
+                            option.unchanged(panel)
+                        end
                     end,
                 }
                 return Kobo.Row:new{ panel = panel, item = row, width = width, height = panel.row_h }
@@ -158,20 +131,83 @@ local function gridPanelPage(Kobo, layouts, switches)
     return page()
 end
 
+-- Loading stock's Sleep screen, as Home does next, saves "Leave screen as-is" with a message on a new
+-- install. Fern starts with the book cover, so that is saved first. 2-fern-system-notices.lua does the
+-- same, because either patch can be deleted. Only a missing choice is set: this is on the sleep path.
+if Device:isKobo() and G_reader_settings:hasNot("screensaver_type") then
+    G_reader_settings:saveSetting("screensaver_type", "cover")
+    if G_reader_settings:hasNot("screensaver_show_message") then
+        G_reader_settings:makeFalse("screensaver_show_message")
+    end
+end
+
+-- Every way out of the Sleep screen ends in cleanup, before Home is drawn again. With the page left as
+-- it is and an unlock gesture, no event tells it (stock, screensaverlockwidget.lua).
+local after_sleep -- set while Home waits for a redraw
+local SleepScreen = require("ui/screensaver")
+local cleanup = SleepScreen.cleanup
+function SleepScreen:cleanup(...)
+    cleanup(self, ...)
+    if after_sleep then after_sleep() end
+end
+
 local function gridMenu(ui, bookinfo)
-    local function setting(label, stock_label, icon, step, unit, minimum, maximum, default, value, save)
+    local UIManager = require("ui/uimanager")
+    local function shownOrientation()
+        return Screen:getWidth() > Screen:getHeight() and "landscape" or "portrait"
+    end
+    local function visibleHome()
+        local home = ui.file_chooser and ui.file_chooser._storyteller_home
+        return home and home.visible() and home or nil
+    end
+
+    -- Behind the open panel, Home redraws once per pause in the taps on Columns and Rows, with the
+    -- last values. Closing the panel, leaving About Fern and waking up end the wait early.
+    local waiting_panel
+    local afterPause
+    local function endWait(leaving)
+        UIManager:unschedule(afterPause)
+        if waiting_panel then waiting_panel.end_wait = nil end
+        waiting_panel, after_sleep = nil, nil
+        if leaving or ui.tearing_down or not visibleHome() then return end
+        local chooser, orientation = ui.file_chooser, shownOrientation()
+        -- Another redraw may have shown these values already (a rotation, a new cover).
+        if chooser.nb_cols ~= chooser["nb_cols_" .. orientation]
+                or chooser.nb_rows ~= chooser["nb_rows_" .. orientation] then
+            chooser:updateItems()
+        end
+    end
+    function afterPause()
+        -- Not under the Sleep screen or About Fern: waking up and leaving About Fern draw it.
+        if Device.screen_saver_mode or waiting_panel and waiting_panel.item_table.kobo_about then return end
+        endWait()
+    end
+    -- Every tap on Columns or Rows starts a running wait again. Only one that changes Home starts one.
+    local function waitForPause(panel, changes_home)
+        local home = visibleHome()
+        if not home or not (changes_home or waiting_panel) then return end
+        UIManager:unschedule(afterPause)
+        waiting_panel, panel.end_wait, after_sleep = panel, endWait, afterPause
+        UIManager:scheduleIn(home.Search.APPLY_DELAY, afterPause) -- the same wait as Search on Home
+    end
+
+    local function setting(orientation, waits, label, stock_label, icon, step, unit, minimum, maximum, default, value, save)
         local function title() return T(stock_label, value()) end
         local function apply(next_value, panel)
             save(next_value, panel)
-            ui.file_chooser:updateItems()
-            if panel and not panel.closed then
-                panel.refresh_row = nil
-                panel:configChanged()
+            local open = panel and not panel.closed
+            local shown = orientation == shownOrientation()
+            if not (open and visibleHome()) or shown and not waits then
+                if open then panel.refresh_row = nil end -- Home and the panel both change
+                ui.file_chooser:updateItems()
+            elseif waits then
+                waitForPause(panel, shown)
             end
+            if open then panel:configChanged() end
         end
         local function open(panel)
             local SpinWidget = require("ui/widget/spinwidget")
-            require("ui/uimanager"):show(SpinWidget:new{
+            UIManager:show(SpinWidget:new{
                 title_text = title(), value = value(), value_min = minimum, value_max = maximum,
                 default_value = default, precision = "%d",
                 callback = function(picker) apply(picker.value, panel) end,
@@ -180,13 +216,14 @@ local function gridMenu(ui, bookinfo)
         return {
             label = label, icon = icon, step = step, unit = unit, minimum = minimum, maximum = maximum,
             value = value, apply = apply, open = open,
+            unchanged = function(panel) if waits then waitForPause(panel) end end, -- a tap at the limit
             native = { text_func = function() return title() .. "  ›" end, callback = function() open() end },
         }
     end
     local function layout(orientation, columns, rows)
         local function dimensions(axis, label, stock_label, icon, default)
             local key = "nb_" .. axis .. "_" .. orientation
-            return setting(label, stock_label, icon, 1, "", 2, 8, default,
+            return setting(orientation, true, label, stock_label, icon, 1, "", 2, 8, default,
                 function() return ui.file_chooser[key] or default end,
                 function(value)
                     bookinfo:saveSetting(key, value)
@@ -196,7 +233,7 @@ local function gridMenu(ui, bookinfo)
         local function appearance(key, label, stock_label, icon, step, unit, default, maximum)
             local landscape_name = key .. "_landscape"
             local name = orientation == "landscape" and landscape_name or key
-            return setting(label, stock_label, icon, step, unit, 0, maximum, default,
+            return setting(orientation, false, label, stock_label, icon, step, unit, 0, maximum, default,
                 function() return gridSetting(name, gridSetting(key, default)) end,
                 function(value, panel)
                     -- Preserve the old value in the other orientation if it still inherits this one.
@@ -292,6 +329,7 @@ local shelf_angles = { flatter = 25, current = 32, deeper = 39 }
 local shelf_face, shelf_shadow, shelf_slope = 20, 11, 13
 local wood_setting, grain_setting, angle_setting =
     "library_shelf_wood_color", "library_shelf_grain", "library_shelf_angle"
+local default_wood = "walnut"
 local background_dir = require("datastorage"):getDataDir() .. "/assets/home-backgrounds/"
 local logger = require("logger")
 local catalog_ok, background_catalog = pcall(dofile, background_dir .. "catalog.lua")
@@ -314,24 +352,20 @@ local function shelves()
         saved_material or previous_material or default_shelf_material
 end
 
--- "Shelves follow the palette" (Settings › Theme & colors): the shelf panel and
--- ledge to draw for the chosen shelf, and the tone to multiply them with.
--- Wood palettes show the wood shelf as it is; every other palette tones the
--- grayscale shelf. Off (the default) the chosen shelf is drawn untouched.
-local function shelfTheme(panel, ledge)
+-- Tint only the ledge. The background keeps its own picture.
+local function shelfTheme(ledge)
     local ok, theme = pcall(function()
         return package.loaded.kobo_theme or dofile(patch_dir .. "KoboTheme.lua")
     end)
-    if not ok or not theme or not theme.get("shelves") then return panel, ledge end
+    if not ok or not theme or not theme.get("shelves") then return ledge end
     local tokens = theme.resolved()
     local base = tokens.wood and "shelf-wood" or "shelf-mono"
-    local themed = base .. panel:sub(#ledge + 1)
     local tone = not tokens.wood and tokens.shelf or nil
     if tone and not (Screen.isColorEnabled and Screen:isColorEnabled()) then
         local gray = theme.luma(tone)
         tone = { gray, gray, gray }
     end
-    return themed, base, tone, true
+    return base, tone
 end
 
 local function refreshGrid(ui)
@@ -387,7 +421,7 @@ local function shelfControls(ui, items)
     local function wood()
         local enabled, material = shelves()
         if not enabled then return false end
-        local _, effective = shelfTheme(material, material)
+        local effective = shelfTheme(material)
         return effective == "shelf-wood"
     end
     local function angled()
@@ -399,8 +433,8 @@ local function shelfControls(ui, items)
         mandatory_func = function() local _, current = shelves(); return labels[current] end,
         sub_item_table = {
             style("shelf-wood", _("Wood")), style("shelf-mono", _("Grayscale")),
-            picker(_("Wood color"), "palette", wood_setting, "oak", wood, {
-                { "honey", _("Current wood") }, { "ash", _("Pale ash") },
+            picker(_("Wood color"), "palette", wood_setting, default_wood, wood, {
+                { "honey", _("Honey oak") }, { "ash", _("Pale ash") },
                 { "oak", _("Muted oak") }, { "walnut", _("Soft walnut") },
             }),
             picker(_("Grain visibility"), "layers", grain_setting, "clear", wood, {
@@ -485,8 +519,8 @@ local function clearBackground(chooser)
     local layer = chooser._library_background
     if not layer then return end
     if layer.image then layer.image:free() end
-    if layer.wood then
-        for _, board in ipairs(layer.wood) do board.image:free() end
+    if layer.boards then
+        for _, board in ipairs(layer.boards) do board.image:free() end
     elseif layer.ledge then
         layer.ledge:free()
     end
@@ -603,6 +637,69 @@ local function currentPage(chooser, page)
     return current
 end
 
+local function visibleWindow(skip)
+    for window in require("ui/uimanager"):topdown_widgets_iter() do
+        if not window.invisible and not window.toast and not (skip and skip(window)) then return window end
+    end
+end
+
+-- ── Memory cleanup ─────────────────────────────────────────────────────
+-- Cover browser collects all garbage 0.2 s after every fifth page it builds.
+-- A Home page takes longer than that to build, so the cleanup ran before its
+-- paint and held the page back. On Home it is due just as often, but waits
+-- until the page is painted and nothing was touched for a second. The tenth
+-- page doesn't wait for that second. Any paint of Home sets the timer again,
+-- so a cleanup that found a window over Home or narration playing isn't lost.
+local collector = { DUE = 5, LATEST = 10, IDLE = 1, builds = 0, touched = 0 }
+
+function collector.install(UIManager)
+    local update = require("covermenu").updateItems
+    local _, index = userpatch.getUpValue(update, "nb_drawings_since_last_collectgarbage")
+    if not debug.getupvalue(update, index) then return end -- KOReader changed: leave its cleanup alone
+    local time = require("ui/time")
+
+    local function narrating(player)
+        for _, name in ipairs{ "media_sync", "media_engine", "sync_controller" } do
+            if player and player[name] and player[name]:isPlaying() then return true end
+        end
+        return player and player.isNarrationStartPending and player:isNarrationStartPending(true)
+    end
+    local function run()
+        local window = collector.chooser and collector.chooser.ui
+        -- Audiobook Read-Along's docked player covers only a strip of Home.
+        local function docked(other) return other._plugin_chrome and other._minimized end
+        if not window or Device.screen_saver_mode or visibleWindow(docked) ~= window
+                or narrating(window.audiobook) then return end
+        local wait = collector.IDLE - time.to_s(time.now() - collector.touched)
+        if wait > 0 and collector.builds < collector.LATEST then return UIManager:scheduleIn(wait, run) end
+        collector.builds = 0
+        collectgarbage()
+        collectgarbage()
+    end
+    function collector.stop()
+        UIManager:unschedule(run)
+        collector.chooser = nil
+    end
+    function collector.built(chooser)
+        collector.stop() -- it would run before this page's paint
+        collector.chooser, collector.builds = chooser, collector.builds + 1
+        debug.setupvalue(update, index, 0) -- stock's own count never gets to five on Home
+    end
+    function collector.painted(chooser)
+        if chooser ~= collector.chooser or collector.builds < collector.DUE or Device.screen_saver_mode then return end
+        UIManager:unschedule(run)
+        UIManager:scheduleIn(collector.builds < collector.LATEST and collector.IDLE or 0, run)
+    end
+    UIManager.event_hook:register("InputEvent", function() collector.touched = time.now() end)
+
+    local FileManager = require("apps/filemanager/filemanager")
+    local onSuspend = FileManager.onSuspend
+    function FileManager:onSuspend(...)
+        UIManager:unschedule(run)
+        if onSuspend then return onSuspend(self, ...) end
+    end
+end
+
 local function setupStorytellerHome(BookInfoManager, CoverBrowser)
     local patches = require("datastorage"):getDataDir() .. "/patches"
     local root = patches .. "/storyteller-home"
@@ -644,11 +741,13 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
             if search then
                 controller.query, controller.search_open = search.query, search.open
                 controller.show_search_keyboard = search.keyboard
+                controller.folder_books = search.folder_books
             end
         elseif not active and controller then
             BookActions.close(controller)
             controller:dispose()
             if Tile.release then Tile.release() end
+            if collector.stop then collector.stop() end
             self._storyteller_home, controller = nil, nil
         end
         if controller then controller:useCurrentAccount() end
@@ -738,6 +837,8 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
             BookActions.close(controller)
             controller:dispose()
             if Tile.release then Tile.release() end
+            if collector.stop then collector.stop() end
+            collector.builds = 0 -- stock cleans up after a close; a rotation starts the count again
             chooser._storyteller_home = nil
         end
     end
@@ -762,12 +863,6 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
         local chooser = window.file_chooser
         if chooser and chooser.ui == window and isHomeGrid(chooser) then
             return chooser
-        end
-    end
-
-    local function visibleWindow()
-        for window in UIManager:topdown_widgets_iter() do
-            if not window.invisible and not window.toast then return window end
         end
     end
 
@@ -867,7 +962,8 @@ end
 local function homeLayer(chooser)
     local key = gridSetting(background_setting, default_shelf_material)
     local enabled, style = shelves()
-    if (key == "off" and not enabled) or Screen.night_mode or not isHomeGrid(chooser) then
+    local night = Screen.night_mode
+    if (not enabled and (night or key == "off")) or not isHomeGrid(chooser) then
         clearBackground(chooser)
         return
     end
@@ -875,10 +971,9 @@ local function homeLayer(chooser)
     local width, height = chooser.inner_dimen.w, chooser.inner_dimen.h
     if width <= 0 or height <= 0 then return end
     local ledge_height, ledge_inset
-    local shelf, base = shelfAsset(key)
-    local tone, themed
-    if shelf then
-        shelf, base, tone, themed = shelfTheme(shelf, base)
+    local shelf = shelfAsset(key)
+    if night then
+        shelf = nil
     elseif key == "off" then
         shelf = "shelf-wood-white"
     elseif type(key) == "string" and key:match("^[mc][1-9]%-[1-4]$") then
@@ -887,7 +982,7 @@ local function homeLayer(chooser)
     local shelf_ledge, ledge_tone, wood, grain
     local geometry = chooser._library_shelf_geometry
     if enabled and (chooser._library_shelf_ledge_height or 0) > 0 then
-        local _, material, tint = shelfTheme(style, style)
+        local material, tint = shelfTheme(style)
         shelf_ledge, ledge_tone = material, tint
         ledge_height = chooser._library_shelf_ledge_height
         local preferred_inset = Screen:scaleBySize(17)
@@ -898,14 +993,15 @@ local function homeLayer(chooser)
         local available_inset = math.max(0, chooser._library_grid_left - lip)
         ledge_inset = math.min(preferred_inset, available_inset)
         if shelf_ledge == "shelf-wood" then
-            wood = gridSetting(wood_setting, "oak")
+            wood = gridSetting(wood_setting, default_wood)
             grain = gridSetting(grain_setting, "clear")
         end
     end
 
-    local look = table.concat({ shelf or "", shelf_ledge or "", table.concat(tone or {}, ","),
+    local look = table.concat({ shelf or "", shelf_ledge or "",
         table.concat(ledge_tone or {}, ","), wood or "", grain or "",
-        geometry and geometry.top or "", chooser.nb_rows or 1 }, "/")
+        geometry and geometry.top or "", chooser.nb_rows or 1, night and "night" or "day",
+        night and Screen.isColorEnabled and Screen:isColorEnabled() and "color" or "" }, "/")
     local layer = chooser._library_background
     if not layer or layer.key ~= key or layer.look ~= look or layer.w ~= width or layer.h ~= height
             or layer.ledge_height ~= ledge_height or layer.ledge_inset ~= ledge_inset then
@@ -913,27 +1009,28 @@ local function homeLayer(chooser)
         layer = { key = key, look = look, w = width, h = height, ledge_height = ledge_height,
             ledge_inset = ledge_inset, copy = copyBackground }
         chooser._library_background = layer
-        if themed and require("libs/libkoreader-lfs").attributes(background_dir .. shelf .. ".jpg", "mode") ~= "file" then
-            shelf = base
-        end
         local renderer = require("ui/renderimage")
         if shelf then
             local ok, image = pcall(renderBackground, renderer, background_dir .. shelf .. ".jpg", width, height)
-            if ok then layer.image = toned(image, tone) else logger.warn("Home background:", image) end
+            if ok then layer.image = image else logger.warn("Home background:", image) end
         end
         if ledge_height then
             local ledge_width = width - 2 * ledge_inset
             local theme = package.loaded.kobo_theme
-            if wood and theme and theme.shelfWood and Hardcover and Hardcover.wood then
-                layer.wood = {}
-                local top = geometry and geometry.top or math.floor(ledge_height * 0.6)
+            local draw_material = theme and Hardcover and Hardcover.wood
+                and (wood and theme.shelfWood or night and not wood and theme.shelfNightGrayscale)
+            if draw_material then
+                layer.boards = {}
+                local top = geometry and geometry.top
+                    or math.floor(ledge_height * (night and 32 / 61 or 0.6) + (night and 0.5 or 0))
                 for row = 1, chooser.nb_rows or 1 do
-                    local colors = theme.shelfWood(wood, row)
+                    local colors = draw_material(wood, row, night)
                     local image = Hardcover.wood(ledge_width, ledge_height, top, colors, grain, row)
-                    layer.wood[row] = { image = image, colors = colors }
+                    layer.boards[row] = { image = image, colors = colors }
                 end
-                layer.ledge = layer.wood[1].image
-            else
+                layer.ledge = layer.boards[1].image
+                layer.night = night
+            elseif not night then
                 local ledge_ok, ledge = pcall(renderer.renderImageFile, renderer,
                     background_dir .. shelf_ledge .. "-ledge.png", false, ledge_width, ledge_height)
                 if ledge_ok then layer.ledge = toned(ledge, ledge_tone) else logger.warn("Home shelf:", ledge) end
@@ -983,10 +1080,11 @@ local function paintLibraryBackground(chooser, bb, x, y)
             local top = origin + row * chooser.item_height + (row - 1) * chooser._library_row_gap
             if top >= 0 and top < height then
                 local w, h = width - 2 * ledge_inset, math.min(ledge_height, height - top)
-                local board = layer.wood and layer.wood[row - first + 1]
+                local board = layer.boards and layer.boards[row - first + 1]
                 local source = board and board.image or layer.ledge
-                if chooser._fern_hardcover then
-                    chooser._fern_hardcover.ledge(bb, x + ledge_inset, y + top, w, h, source,
+                local binding = chooser._fern_hardcover or layer.night and Hardcover
+                if binding then
+                    binding.ledge(bb, x + ledge_inset, y + top, w, h, source,
                         chooser._library_shelf_geometry, board and board.colors)
                 else
                     bb:pmulalphablitFrom(source, x + ledge_inset, y + top, 0, 0, w, h)
@@ -1079,6 +1177,7 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     local ImageWidget = require("ui/widget/imagewidget")
     local BookInfoManager = require("bookinfomanager")
     local StorytellerTile = setupStorytellerHome(BookInfoManager, coverbrowser)
+    if StorytellerTile then collector.install(require("ui/uimanager")) end
 
     -- FileChooser has its own grid defaults. Honor any density explicitly saved in Cover browser.
     if not BookInfoManager:getSetting("nb_cols_portrait") then FileChooser.nb_cols_portrait = 4 end
@@ -1172,6 +1271,22 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         FileChooser._recalculateDimen = mosaic._recalculateDimen
     end
 
+    -- Stock sets the dithering flag on Home's window from the page it built
+    -- (covermenu.lua): on while the page shows a cover, which the current
+    -- book's card always does. Two things turn it off while the covers still
+    -- show: the Search field's text box at every render (stock
+    -- textboxwidget.lua, _renderImage) and a late tile that has no cover.
+    -- Every paint of Home's page puts the page's own answer back, before
+    -- UIManager reads the flag for that frame's refreshes. A page without a
+    -- cover stays undithered, and a Home closing for a book keeps stock's
+    -- cleared flag.
+    local function keepDithering(chooser)
+        local window, covers = chooser.show_parent, chooser._has_cover_images
+        if window and covers ~= nil and not window.tearing_down and isHomeGrid(chooser) then
+            window.dithered = covers
+        end
+    end
+
     local build = mosaic._updateItemsBuildUI
     -- Ask the stock builder for one wide item, then for the regular rows.
     -- Only the visible entries need a new index. Keep the sorted table and
@@ -1221,11 +1336,15 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             -- This build draws the page any held turn was waiting for.
             self._fern_turn_pending = nil
             if StorytellerTile and StorytellerTile.beginPage then StorytellerTile.beginPage(self.perpage) end
+            if collector.built then collector.built(self) end
         end
         -- Page turns and Select books can skip the dimension calculation.
         local current = isLibraryGrid(self) and currentPage(self, self.page)
         local selected
         if current then
+            if FernCurrentBook.prepareAudio and self.ui then
+                FernCurrentBook.prepareAudio(self._fern_current_entry, self.ui.audiobook)
+            end
             selected = buildCurrentPage(self, current)
             self._fern_focus_current = self._fern_current_entry and selected
         else
@@ -1233,16 +1352,22 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         end
         if isHomeGrid(self) and self.ui then
             local refreshUI = require("ui/uimanager")
-            if refreshUI:isWidgetShown(self.ui) then
+            if controller and controller.search_update then
+                -- Search results never flash: one color partial refresh, the kind
+                -- Home's late updates use (2-fern-home-progress.lua), under the same
+                -- conditions. Otherwise the stock "ui" refresh of this build is the
+                -- only one.
+                if Device.model == "Kobo_monza" and Screen.hw_dithering and Screen.isColorEnabled
+                        and Screen:isColorEnabled() and Screen.waveform_color_reagl and not Screen.night_mode
+                        and not G_reader_settings:isTrue("avoid_flashing_ui")
+                        and refreshUI.avoidFlashOnNextRepaint and refreshUI:isWidgetShown(self.ui) then
+                    refreshUI:avoidFlashOnNextRepaint()
+                    refreshUI:setDirty(self.ui, "partial", nil, true)
+                end
+            elseif refreshUI:isWidgetShown(self.ui) then
                 refreshUI:setDirty(self.ui, "full")
             else
-                local chooser = self
-                refreshUI:nextTick(function()
-                    if chooser.ui.file_chooser == chooser and isHomeGrid(chooser)
-                            and refreshUI:isWidgetShown(chooser.ui) then
-                        refreshUI:setDirty(chooser.ui, "full")
-                    end
-                end)
+                self._fern_arriving = true -- not on screen yet: its first paint asks (below)
             end
         end
         local group = self.item_group
@@ -1250,7 +1375,17 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             local paint, chooser = group.paintTo, self
             group._library_background_paint = true
             function group:paintTo(bb, x, y)
+                keepDithering(chooser)
+                -- Home's own full refresh on arrival, in the frame of this paint. It joins the one a closing book asks for.
+                if chooser._fern_arriving and chooser.ui then
+                    local refreshUI = require("ui/uimanager")
+                    if refreshUI:isWidgetShown(chooser.ui) then
+                        chooser._fern_arriving = nil
+                        if isHomeGrid(chooser) then refreshUI:setDirty(chooser.ui, "full") end
+                    end
+                end
                 paintLibraryBackground(chooser, bb, x, y)
+                if collector.painted then collector.painted(chooser) end
                 return paint(self, bb, x, y)
             end
         end
@@ -1376,17 +1511,121 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         end
     end
 
+    -- ── Kept covers: the grid's part (StorytellerHomeTile.lua keeps them) ──
+    -- What shapes a tile's finished cover, besides its source. The palette, Night
+    -- mode and a selection are painted over it.
+    local function coverLook(tile)
+        local menu = tile.menu
+        return table.concat({ tile.width, tile.height, menu._fern_hardcover and "hardcover" or "flat",
+            menu._fern_current_entry == tile.entry and "current"
+                or tostring(orientedGridSetting("library_grid_crop_tolerance", default_crop_tolerance)),
+            G_reader_settings:isTrue("legacy_image_scaling") and "legacy" or "" }, "|")
+    end
+
+    -- A local cover comes from Cover browser's database. Each time a book is
+    -- read into it, its row gets a new number, so the number tells whether a
+    -- kept cover is still the one in the database.
+    local rows = {}
+    local function coverRow(manager, path)
+        local ok, id = pcall(function()
+            manager:openDbConnection()
+            if not rawequal(rows.db, manager.db_conn) then
+                rows.query = manager.db_conn:prepare("SELECT bcid FROM bookinfo WHERE directory=? AND filename=?;")
+                rows.db = manager.db_conn
+            end
+            local row = rows.query:bind(require("util").splitFilePathName(path)):step()
+            local number = row and tonumber(row[1])
+            rows.query:clearbind():reset()
+            return number
+        end)
+        return ok and id or nil
+    end
+
+    -- A new database numbers its rows from 1 again, so the numbers of the kept
+    -- covers mean nothing in it.
+    local deleteDb = BookInfoManager.deleteDb
+    function BookInfoManager:deleteDb(...)
+        if StorytellerTile then StorytellerTile.release() end
+        return deleteDb(self, ...)
+    end
+
+    -- Stock's tile asks for the book's record with its cover. When the finished
+    -- cover is kept, hand it over instead of unpacking and scaling the saved one.
+    local reading -- the local book whose tile is being built
+    local getBookInfo = BookInfoManager.getBookInfo
+    function BookInfoManager:getBookInfo(path, with_cover, ...)
+        local want = with_cover and reading
+        if not want or want.path ~= path then return getBookInfo(self, path, with_cover, ...) end
+        reading = nil
+        want.stamp = coverRow(self, path)
+        local entry = want.stamp and StorytellerTile.find(want.key, want.stamp)
+        if entry then
+            local info = getBookInfo(self, path, false, ...)
+            if info then
+                -- Stock scales the cover it gets to these limits, and may free
+                -- it. The full size means no scaling, and a view frees nothing.
+                want.entry, want.image = entry, entry.bb:viewport(0, 0, entry.bb:getWidth(), entry.bb:getHeight())
+                info.cover_bb = want.image
+                info.cover_w, info.cover_h = want.menu.cover_specs.max_cover_w, want.menu.cover_specs.max_cover_h
+            end
+            return info
+        end
+        local keep = want.stamp and want.keep and StorytellerTile.reserve()
+        local info = getBookInfo(self, path, with_cover, ...)
+        want.image = keep and info and info.cover_bb or nil
+        return info
+    end
+    -- After stock built the tile: whether its image is the kept cover, or one to keep.
+    local function claimCover(tile, want)
+        local center = tile._underline_container[1]
+        local cover = center and center[1] and center[1][1]
+        if not want.image or getmetatable(cover) ~= ImageWidget or not rawequal(cover.image, want.image) then return end
+        if want.entry then
+            cover.image, cover.image_disposable = want.entry.bb, false
+            cover._bb, cover._bb_disposable = want.entry.bb, false
+            cover._fern_finished = want.entry.finish
+        else
+            cover._fern_source = { key = want.key, stamp = want.stamp }
+        end
+    end
+
+    -- The current book's card fits its cover when it is first painted.
+    local function keepCurrentCover(cover)
+        local source = cover._fern_source
+        if cover._fern_finished then
+            cover._fern_current_fit = cover._fern_finished
+        elseif source then
+            function cover._fern_keep_fit(fit)
+                cover._fern_keep_fit = nil
+                if not StorytellerTile.reserve() then return end
+                fit.kept = true
+                if rawequal(fit.bitmap, cover._bb) then cover._bb_disposable = false end
+                StorytellerTile.keep(source, fit.bitmap, { source = fit.bitmap, bitmap = fit.bitmap, w = fit.w, h = fit.h,
+                    palette = fit.palette, source_w = fit.source_w, source_h = fit.source_h, kept = true })
+            end
+        end
+    end
+
     local update = item.update
     local FakeCover = userpatch.getUpValue(update, "FakeCover")
     function item:update(...)
         local controller = self.menu._storyteller_home
         self._storyteller_frame = nil
         self._fern_ribbon_rise = nil
-        if not (StorytellerTile and controller and StorytellerTile.update(self, controller, FakeCover)) then
+        local current = self.menu._fern_current_entry == self.entry
+        local look = StorytellerTile and controller and coverLook(self)
+        if not (look and StorytellerTile.update(self, controller, FakeCover, look)) then
+            local want = look and self.entry.is_file and self.do_cover_image and { path = self.filepath, menu = self.menu,
+                key = "local|" .. self.filepath .. "|" .. look,
+                -- These two let stock show a saved cover that is too small for the tile.
+                keep = not self.entry.dim and not self.menu.no_refresh_covers }
+            reading = want
             update(self, ...)
+            reading = nil
+            if want then claimCover(self, want) end
             -- A late thumbnail can be the first successful index of a local
             -- book. Get the matching metadata now, never during paint.
-            if self.menu._fern_current_entry == self.entry and self.filepath and self.bookinfo_found then
+            if current and self.filepath and self.bookinfo_found then
                 local info = BookInfoManager:getBookInfo(self.filepath, false)
                 self._fern_current_info = info and { title = info.title, authors = info.authors,
                     ignore_meta = info.ignore_meta } or nil
@@ -1397,9 +1636,12 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         -- stay zero in this browser, including after focus and thumbnail refresh.
         local underline = self._underline_container
         underline.linesize, underline.padding, underline.dimen.h = 0, 0, self.height
-        if self.menu._fern_current_entry == self.entry then return end
         local container = underline[1]
         local frame = self.is_directory and container or container[1]
+        if current then
+            if frame and getmetatable(frame[1]) == ImageWidget then keepCurrentCover(frame[1]) end
+            return
+        end
         if not frame or not frame.bordersize then return end
         frame.bordersize = 0
         if getmetatable(frame[1]) == ImageWidget then
@@ -1411,7 +1653,18 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             local dx, dy
             if binding then dx, dy = binding.depth(cover_width, cover_height) end
             self._fern_ribbon_rise = dx and dx > 0 and dy or nil
-            local size = fitCover(cover, cover_width - (dx or 0), cover_height - (dy or 0), dx, dy, scale)
+            local finish, size = cover._fern_finished, nil
+            if finish then
+                cover.width, cover.height, cover._offset_x, cover._offset_y = finish.w, finish.h, finish.x, finish.y
+                size = cover:getSize()
+            else
+                size = fitCover(cover, cover_width - (dx or 0), cover_height - (dy or 0), dx, dy, scale)
+                if cover._fern_source then
+                    StorytellerTile.keep(cover._fern_source, cover._bb,
+                        { w = size.w, h = size.h, x = cover._offset_x, y = cover._offset_y })
+                    cover._fern_source, cover._bb_disposable = nil, false
+                end
+            end
             frame.width, frame.height = size.w, size.h
             if binding then
                 local draw = cover.paintTo
@@ -1433,7 +1686,7 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             local paint, chooser = container.paintTo, self.menu
             function container:paintTo(bb, x, y)
                 local layer = chooser._library_background
-                if layer and layer.ledge and not Screen.night_mode then
+                if layer and layer.ledge then
                     y = y + self.dimen.h - self[1]:getSize().h
                 elseif binding then
                     y = y + dy + math.floor((self.dimen.h - size.h - dy) / 2)

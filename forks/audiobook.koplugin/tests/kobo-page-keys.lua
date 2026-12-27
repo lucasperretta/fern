@@ -1,31 +1,17 @@
--- Pass the plugin checkout and matching KOReader frontend directory to LuaJIT.
--- Use the shipped event dispatcher and key bindings without a screen or input device.
-local root, frontend = assert(arg[1]), assert(arg[2])
-package.path = frontend .. "/?.lua;" .. package.path
-table.pack = table.pack or function(...) return { n = select("#", ...), ... } end
-local noop = function() end
-local identity = function(s) return s end
-G_reader_settings = { isTrue = noop, readSetting = noop }
-package.loaded.device = { input = {}, screen = {}, _UIManagerReady = noop }
-package.loaded["ui/time"] = { now = function() return 0 end }
-for _, name in ipairs({"ui/geometry", "dbg", "logger", "ffi/util", "util",
-                        "depgraph", "ffi/blitbuffer", "ui/font", "ui/size", "ui/rendertext"}) do
-    package.loaded[name] = {}
-end
-package.loaded.dbg.guard = noop
-package.loaded.gettext = identity
-package.loaded.audiobook_gettext = identity
-local Widget = require("ui/widget/widget")
-for _, name in ipairs({"button", "container/centercontainer", "container/framecontainer", "horizontalgroup",
-                        "horizontalspan", "imagewidget", "linewidget", "progresswidget", "textboxwidget",
-                        "textwidget", "verticalgroup", "verticalspan"}) do
-    package.loaded["ui/widget/"..name] = Widget
-end
-local ui = require("ui/uimanager")
+-- run-host:
+-- covers: forks/audiobook.koplugin/audiobookplayer.lua forks/audiobook.koplugin/miniicon.lua
+-- tier: read-along
+-- Page buttons reach the page under the player: stock's event dispatcher and key bindings,
+-- with the minified player, the classic bar, a suppressed player and a dialog in between.
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local k = T.koreader{ ui = "stock" }
+T.use("widgets")
+T.module("audiobook_gettext", function(s) return s end)
+local ui = k.ui.manager
 local Input = require("ui/widget/container/inputcontainer")
 local Event = require("ui/event")
 local Key = require("device/key")
-local Player = dofile(root .. "/audiobookplayer.lua")
+local Player = dofile(T.plugin() .. "/audiobookplayer.lua")
 
 local page, releases = 8, 0
 local reader = Input:extend{
@@ -47,23 +33,23 @@ end
 for _, tiny in ipairs({false, true}) do
     stack(reader, player)
     player._tiny = tiny
-    send("KeyPress", "RPgFwd"); assert(page == 9, "forward key did not reach reader")
-    send("KeyRepeat", "RPgFwd"); assert(page == 10)
-    send("KeyRelease", "RPgFwd"); assert(page == 10)
-    send("KeyPress", "RPgBack"); send("KeyPress", "LPgBack"); assert(page == 8)
+    send("KeyPress", "RPgFwd"); T.check(page == 9, "forward key did not reach reader")
+    send("KeyRepeat", "RPgFwd"); T.check(page == 10)
+    send("KeyRelease", "RPgFwd"); T.check(page == 10)
+    send("KeyPress", "RPgBack"); send("KeyPress", "LPgBack"); T.check(page == 8)
 end
-assert(releases == 2)
+T.check(releases == 2)
 player.suppressed = true
-send("KeyPress", "LPgFwd"); assert(page == 9)
+send("KeyPress", "LPgFwd"); T.check(page == 9)
 player.suppressed = false
 local observed = 0
 local dialog = {handleEvent = function() observed = observed + 1; return false end}
 stack(reader, dialog, player)
-send("KeyPress", "RPgFwd"); assert(page == 9 and observed == 1)
+send("KeyPress", "RPgFwd"); T.check(page == 9 and observed == 1)
 dialog.is_always_active = true
-send("KeyPress", "RPgFwd"); assert(page == 9 and observed == 2)
+send("KeyPress", "RPgFwd"); T.check(page == 9 and observed == 2)
 stack(reader, player)
-send("KeyRelease", "Menu"); assert(releases == 2)
+send("KeyRelease", "Menu"); T.check(releases == 2)
 player._minimized = false
-send("KeyPress", "RPgFwd"); assert(page == 9)
-print("Page press, repeat, release, compact, collapsed, suppressed and modal dispatch passed.")
+send("KeyPress", "RPgFwd"); T.check(page == 9)
+T.finish()

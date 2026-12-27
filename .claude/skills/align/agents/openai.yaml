@@ -1,0 +1,5 @@
+interface:
+  display_name: "Align"
+  short_description: "Settle open points that would change the result"
+policy:
+  allow_implicit_invocation: true

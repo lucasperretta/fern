@@ -1,5 +1,6 @@
 -- Render scene: Home contextual sheets (2-kobo-home-sheets.lua, StorytellerBookActions,
 -- kobo-bottom-panel More/Sort). Run with KOBO_RENDER_SCRIPT=scene-home-sheets.lua.
+-- Set KOBO_RENDER_ICONS to the absolute path to the repository's icons directory.
 -- Every handler is a stub: no real file, account, sync or download operation runs.
 io.stdout:setvbuf("line")
 local function step(msg) print("KOBO_STEP " .. msg) end
@@ -175,14 +176,19 @@ render("home-cloud", sheet)
 job = { progress_label = "36%" }
 sheet:refresh()
 render("home-cloud-transfer", sheet)
-activate(sheet, "Cancel download…")
-render("home-cloud-cancel", sheet)
-job = { progress_label = "40%" }
-sheet:refresh()
-render("home-cloud-changed", sheet)
 job, failure = nil, "Couldn’t reach the server."
-sheet.back()
+sheet:refresh()
 render("home-cloud-failed", sheet)
+-- A book waiting in the download queue: two books ahead, then already next.
+controller.ahead, controller.is_next = 2, false
+controller.queuePlace = function(self) return self.ahead, self.is_next end
+controller.downloadNext, controller.removeFromQueue = noop, noop
+job, failure = { waiting = true }, nil
+sheet:refresh()
+render("home-cloud-waiting", sheet)
+controller.ahead, controller.is_next = 0, true
+sheet:refresh()
+render("home-cloud-waiting-next", sheet)
 done(sheet)
 
 -- ── Selection footer Actions ───────────────────────────────────────────
@@ -239,7 +245,7 @@ local panel_chooser = { [1] = { [1] = content }, ui = manager, _storyteller_home
 manager.file_chooser = panel_chooser
 Panel.attach(panel_chooser, { at_home = true, height = 110, width = W,
     status_popups = { advancedScreen = noop, networkSettings = noop, open = noop },
-    icon = function(name) return name end,
+    icon = function(name) return "lucide-fine/" .. name end,
     button = function(name, cb, width)
         callbacks[name] = cb
         return Widget:new{ dimen = Geom:new{ w = width, h = 110 }, width = width, padding_left = 0, padding_top = 0 }

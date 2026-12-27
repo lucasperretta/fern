@@ -11,7 +11,6 @@ local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 
 local M = {}
 M.SETTING = "fern_home_progress"
-M.COLORS_SETTING = "fern_home_progress_colors"
 local sage = { 0x17, 0x63, 0x43 }
 M.READ_BATCH = 4        -- books read per UI tick after a paint
 
@@ -22,13 +21,23 @@ end
 
 function M.active()
     local enabled = setting(M.SETTING)
-    if enabled ~= nil then return enabled == true end
-    -- Use the default only when neither old control has a saved choice.
-    local bar = setting("fern_home_progress_bar")
-    local percentage = setting("fern_home_progress_bubble")
-    if bar == "under" or bar == "inside" or percentage == true then return true end
-    return bar ~= "off" and percentage ~= false
+    return enabled == nil or enabled == true
 end
+
+-- The settings of the marks before the ribbon. Where they were turned off, Reading progress is
+-- turned off once, so the ribbon doesn't appear; on is its default. Then they are deleted.
+function M.retireOldMarks(settings)
+    local bar = settings:readSetting("fern_home_progress_bar")
+    local percentage = settings:readSetting("fern_home_progress_bubble")
+    local shown = bar == "under" or bar == "inside" or percentage == true
+    if settings:readSetting(M.SETTING) == nil and not shown and (bar == "off" or percentage == false) then
+        settings:saveSetting(M.SETTING, false)
+    end
+    for _, key in ipairs({ "fern_home_progress_bar", "fern_home_progress_bubble", "fern_home_progress_colors" }) do
+        if settings:readSetting(key) ~= nil then settings:delSetting(key) end
+    end
+end
+if G_reader_settings then M.retireOldMarks(G_reader_settings) end
 
 -- ── Colors in use ───────────────────────────────────────────────────────
 local tile_module
@@ -41,13 +50,123 @@ local function tile()
     end
     return tile_module or nil
 end
--- Keep the saved fixed green option for Reading progress and the book loading bar.
+-- For Reading progress and the loading bar.
 function M.colors()
-    if setting(M.COLORS_SETTING) ~= "green" then
-        local t = tile()
-        if t then return t.ribbonFill() end
-    end
+    local t = tile()
+    if t then return t.ribbonFill() end
     return sage
+end
+
+-- ── A Reading status the reader chose ───────────────────────────────────
+-- Kept inside the sidecar's own summary, in the same write as the status, and in
+-- the book list's cache. Without this patch the mark means nothing to KOReader.
+M.CHOSEN = "fern_status_chosen"
+local choosing = false -- a status row was tapped; its save comes next
+local last_saved = {}  -- the last save: which book, and whether it has the mark
+
+local function openBook(file)
+    local reader = package.loaded["apps/reader/readerui"]
+    local ui = type(reader) == "table" and reader.instance
+    return ui and ui.document and ui.document.file == file and ui.doc_settings or nil
+end
+
+-- The Home book sheet, while it is open.
+local function homeBookSheet()
+    local manager = package.loaded["apps/filemanager/filemanager"]
+    local ui = type(manager) == "table" and manager.instance
+    local home = ui and ui.file_chooser and ui.file_chooser._storyteller_home
+    return home and home.book_popup
+end
+
+local function atStart(doc)
+    return tonumber((doc:readSetting("percent_finished"))) == 0
+        and doc:readSetting("last_xpointer") == nil and doc:readSetting("last_page") == nil
+end
+
+function M.hookBookList(BookList)
+    if type(BookList) ~= "table" or BookList._fern_status_hooked or not BookList.hasBookInfoCache
+            or not BookList.setBookInfoCache or not BookList.setBookInfoCacheProperty then return end
+    BookList._fern_status_hooked = true
+    local setInfo, setProperty = BookList.setBookInfoCache, BookList.setBookInfoCacheProperty
+    function BookList.setBookInfoCache(file, doc, ...)
+        local known = BookList.hasBookInfoCache(file)
+        setInfo(file, doc, ...)
+        local summary = doc:readSetting("summary")
+        local chosen = type(summary) == "table" and summary.status == "reading" and summary[M.CHOSEN] == true
+        -- Reset reading progress hands over the sidecar it just saved: the book
+        -- starts over, with Reading set by the reset and not by the reader.
+        if chosen and known and homeBookSheet() and atStart(doc) then
+            summary[M.CHOSEN] = nil
+            -- Not saved: the sidecar still has the mark, so the ribbon goes by it now
+            -- too. The reset was saved, and its row is gone: no error to show there.
+            if doc:flush(nil, true) then chosen = false end
+        end
+        BookList.book_info_cache[file][M.CHOSEN] = chosen or nil
+    end
+    -- KOReader calls this with "status" only after the reader chose one.
+    function BookList.setBookInfoCacheProperty(file, name, value, ...)
+        setProperty(file, name, value, ...)
+        if name ~= "status" then return end
+        local doc, chosen = openBook(file), false
+        local summary = doc and doc:readSetting("summary")
+        if type(summary) == "table" then -- in the open book, saved when it closes
+            chosen = value == "reading"
+            summary[M.CHOSEN] = chosen or nil
+        elseif last_saved.file == file then
+            chosen = last_saved.chosen
+        end
+        BookList.book_info_cache[file][M.CHOSEN] = chosen or nil
+    end
+end
+
+-- A summary is also saved for a rating or a review: then no status was chosen.
+local function statusChanged(BookList, doc, summary)
+    if choosing then return true end
+    local stored = type(doc) == "table" and doc:readSetting("summary")
+    if not stored then return true end
+    if stored ~= summary then return stored.status ~= summary.status end
+    local info = BookList.book_info_cache[doc:readSetting("doc_path")]
+    return info ~= nil and info.status ~= nil and info.status ~= summary.status
+end
+
+function M.hookStatusActions(util, BookList)
+    if type(util) ~= "table" or util._fern_status_hooked or not (BookList and BookList._fern_status_hooked)
+            or not util.saveSummary or not util.genStatusButtonsRow then return end
+    util._fern_status_hooked = true
+    local saveSummary, genStatusButtonsRow = util.saveSummary, util.genStatusButtonsRow
+    function util.saveSummary(doc, summary, ...)
+        if summary.status ~= "reading" then
+            summary[M.CHOSEN] = nil
+        elseif statusChanged(BookList, doc, summary) then
+            summary[M.CHOSEN] = true
+        end
+        choosing = false
+        last_saved.file = type(doc) == "table" and doc:readSetting("doc_path") or doc
+        last_saved.chosen = summary[M.CHOSEN] == true
+        return saveSummary(doc, summary, ...)
+    end
+    function util.genStatusButtonsRow(doc, ...)
+        local row = genStatusButtonsRow(doc, ...)
+        for _, button in ipairs(row) do
+            local callback = button.callback
+            button.callback = callback and function(...)
+                choosing = true
+                return callback(...)
+            end
+        end
+        -- KOReader disables the status a book has, and Reset reading progress sets
+        -- Reading. On the Home book sheet that row stays open to a tap while the
+        -- book says To read, so that the reader can choose Reading after a reset.
+        local reading = row[1]
+        if reading and reading.enabled == false and type(doc) == "table" and M.active() and homeBookSheet() then
+            local summary = doc:readSetting("summary")
+            if type(summary) == "table" and summary.status == "reading" and not summary[M.CHOSEN]
+                    and (tonumber((doc:readSetting("percent_finished"))) or 0) <= 0 then
+                reading.enabled = true
+            end
+        end
+        return row
+    end
 end
 
 -- ── Progress ────────────────────────────────────────────────────────────
@@ -63,7 +182,10 @@ function M.progressFrom(info)
     local part = max(0, min(1, tonumber(info.percent_finished) or 0))
     local done = info.status == "complete" or part >= 1
     if done then part = 1 end
-    return { part = part, done = done }
+    -- On hold is always the reader's choice. Reading is also what KOReader itself
+    -- gives every book it opens, so that one counts only with the mark below.
+    local chosen = info.status == "abandoned" or info.status == "reading" and info[M.CHOSEN] == true
+    return { part = part, done = done, chosen = chosen }
 end
 
 -- Reads the book's info (the sidecar when the cache lacks it): never in a paint.
@@ -140,11 +262,12 @@ function M.queueRead(path, key, repaint)
     scheduleReads()
 end
 
--- Use a two-line label at zero. Keep nonzero progress rounded down, even
--- when it is under 1%. The epsilon fixes floating-point rounding at whole percentages.
+-- Use a two-line label at zero until the reader chooses a Reading status. Keep
+-- nonzero progress rounded down, even when it is under 1%. The epsilon fixes
+-- floating-point rounding at whole percentages.
 function M.label(progress)
     if progress.done then return nil end
-    if progress.part == 0 then return _("TO\nREAD") end
+    if progress.part == 0 and not progress.chosen then return _("TO\nREAD") end
     return ("%d%%"):format(min(99, floor(progress.part * 100 + 1e-9)))
 end
 
@@ -172,21 +295,55 @@ function M.isHomeGrid(menu)
     return home ~= nil and menu.path:gsub("/+$", "") == home:gsub("/+$", "")
 end
 
--- A tile's progress: kept with the tile once known (false: no marks). A paint
--- uses only the book list's cache; a miss is read after the paint and
--- `repaint(tile)` gives the repaint to run when the book's info is available.
+-- Combine late Home updates before sending the color waveform. Resolve
+-- the regions after paint, when the ribbon and its tile have their bounds.
+local color_updates = {}
+function M.queueHomeColorRefresh(menu, parent, get_region)
+    local UIManager = uimanager()
+    if not (Device.model == "Kobo_monza" and Screen.hw_dithering and Screen:isColorEnabled()
+            and Screen.waveform_color_reagl and not Screen.night_mode
+            and not setting("avoid_flashing_ui") and M.isHomeGrid(menu)
+            and UIManager and UIManager.avoidFlashOnNextRepaint
+            and UIManager:getTopmostVisibleWidget() == parent) then return false end
+    local regions = color_updates[parent]
+    if regions then
+        regions[#regions + 1] = get_region
+        return true
+    end
+    color_updates[parent] = {get_region}
+    UIManager:setDirty(parent, function()
+        local pending = color_updates[parent]
+        color_updates[parent] = nil
+        local Geom = require("ui/geometry")
+        local bounds = {}
+        for _, get in ipairs(pending) do
+            bounds[#bounds + 1] = get()
+        end
+        local region = Geom.boundingBox(bounds)
+        if region then
+            if UIManager:getTopmostVisibleWidget() ~= parent then
+                return "ui", region, parent.dithered
+            end
+            UIManager:avoidFlashOnNextRepaint()
+            return "partial", region, true
+        end
+    end)
+    return true
+end
+
+-- A tile's progress. A paint uses only the book list's cache, so a new status shows
+-- in the next one, also in the Home folder view, which keeps its tiles. While the
+-- cache has no answer, as after Undo in Select books, the tile shows what it showed
+-- last (false: no marks). The miss is read after the paint, and `repaint(tile)`
+-- gives the repaint to run when the book's info is available.
 function M.tileProgress(tile_item, path, repaint)
-    local kept = tile_item._fern_progress
-    if kept ~= nil then return kept or nil end
     local info = M.cachedInfo(path)
     if info then
-        kept = M.progressFrom(info) or false
-        tile_item._fern_progress = kept
-        return kept or nil
-    end
-    if type(path) == "string" and path ~= "" then
+        tile_item._fern_progress = M.progressFrom(info) or false
+    elseif type(path) == "string" and path ~= "" then
         M.queueRead(path, tile_item, repaint and repaint(tile_item))
     end
+    return tile_item._fern_progress or nil
 end
 
 function M._warn(err)
@@ -225,10 +382,13 @@ local function homeRepaint(item)
         if not (menu and menu.page == page and menu.path == path and M.isHomeGrid(menu)) then return end
         local UIManager, parent = uimanager(), menu.show_parent
         if not (UIManager and parent) then return end
-        UIManager:setDirty(parent, function()
+        local function region()
             local frame = coverFrame(item)
-            return "ui", ribbonRegion(tileRect(item), frame and frame.dimen, item._fern_ribbon_rise),
-                parent.dithered
+            return ribbonRegion(tileRect(item), frame and frame.dimen, item._fern_ribbon_rise)
+        end
+        if M.queueHomeColorRefresh(menu, parent, region) then return end
+        UIManager:setDirty(parent, function()
+            return "ui", region(), parent.dithered
         end)
     end
 end
@@ -351,6 +511,8 @@ end
 M._upvalue = upvalue
 
 function M.install(plugin)
+    local ok_util, util = pcall(require, "apps/filemanager/filemanagerutil")
+    if ok_util then M.hookStatusActions(util, bookList()) end
     local ok_mosaic, mosaic = pcall(require, "mosaicmenu")
     if ok_mosaic and mosaic then
         M.hookItem(upvalue(mosaic._updateItemsBuildUI, "MosaicMenuItem", 3))
@@ -367,6 +529,7 @@ function M.install(plugin)
     end
 end
 
+M.hookBookList(bookList()) -- before a book or a list fills the cache
 package.loaded.fern_home_progress = M
 local ok_patch, userpatch = pcall(require, "userpatch")
 if ok_patch and userpatch and userpatch.registerPatchPluginFunc then

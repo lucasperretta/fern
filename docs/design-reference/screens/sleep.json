@@ -1,0 +1,811 @@
+[
+ {
+  "id": "sleep-screen",
+  "name": "Sleep screen",
+  "where": "both",
+  "builder": "frontend/ui/screensaver.lua:450",
+  "trigger": "The Kobo goes to sleep, turns off or restarts",
+  "measurements": "sleep-screen",
+  "behavior": [
+   "“Hide reboot/poweroff message” in the Sleep screen settings leaves out “Powered off” and “Rebooting…”.",
+   "The words about the wake gesture are absent when that message is turned off in the Sleep screen message settings; the picture then stays alone.",
+   "A new install starts with the book cover, without a message."
+  ],
+  "states": [
+   {
+    "tag": "cover-fills",
+    "reach": "The Kobo goes to sleep with the book cover chosen",
+    "condition": "The cover fills the screen, cropped by Fern where its shape differs",
+    "pictures": [
+     {"asset": "b2afeabbcbe57ae5", "kind": "render", "date": "2026-12-23", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#7da49f", "#4d7776", "#5d8584", "#214c52"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "cover-with-fill",
+    "reach": "The Kobo goes to sleep with the book cover chosen",
+    "condition": "The whole cover, with one of eleven fills around it. With a soft fill the outer part of the cover runs into it.",
+    "pictures": [
+     {"asset": "67f6214d8b36dc28", "kind": "render", "date": "2026-12-24", "note": "Drawn by Fern on a Kobo that stayed awake.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#102129", "#1c3748", "#11222a", "#0f2028"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "ai-whole-cover",
+    "reach": "Choose AI whole cover in Around the cover, and wait until the service has made the picture",
+    "condition": "The service’s picture of the complete cover fills the screen, without the real cover on top. With AI sides the real cover stands on top of the painted sides. Until there is a picture, Blurred cover shows.",
+    "builder": "patches/2-sleep-screen-crop.lua:619",
+    "missing": "Not drawn apart: the preview in Sleep screen cover, AI whole cover, shows the same picture small."
+   },
+   {
+    "tag": "cover-shadow",
+    "reach": "The Kobo goes to sleep with the book cover chosen",
+    "condition": "Cover shadow is on, around a cover that is not cropped",
+    "pictures": [
+     {"asset": "64a1681a38b9bd4c", "kind": "render", "date": "2026-12-23", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#7da49f", "#4d7776", "#5d8584", "#1f4a50"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "chapter-page",
+    "condition": "The first page of the current chapter fills the screen, as it looks in the book, without the spoken sentence or a selection",
+    "reach": "Choose Show chapter's first page on sleep screen in Wallpaper, leave the book open and untouched for 10 seconds, then let the Kobo sleep",
+    "builder": "patches/2-sleep-screen-chapter.lua:434",
+    "behavior": [
+     "Fern draws the page ahead, after 10 seconds without a touch, and never while narration plays, a book downloads or Storyteller syncs. It draws the next chapter’s page too.",
+     "If the page isn’t ready, or the book has no chapter list, the current page stays on the screen. On Home and at power off, the book cover shows.",
+     "The Reading position does not move. The page has no Cropping, Around the cover or Cover shadow."
+    ],
+    "pictures": [
+     {"asset": "1a373db40e297498", "kind": "render", "date": "2026-12-23", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[428, 176, 407, 50], [24, 346, 1216, 47], [25, 410, 1217, 47], [24, 473, 719, 48], [84, 561, 1157, 36], [23, 625, 1218, 47], [25, 685, 974, 51], [84, 776, 1158, 47], [22, 840, 1218, 47], [24, 904, 626, 47], [85, 991, 1154, 47], [23, 1055, 1218, 47]]}
+    ]
+   },
+   {
+    "tag": "plain-black",
+    "reach": "Open a book without a cover, then let the Kobo sleep",
+    "condition": "There is nothing to show: no cover, no last book, a book kept off the Sleep screen, an empty or missing picture folder, or a picture that can’t be read. Black all over, in Light and Night mode, with the message on it if one is on.",
+    "builder": "patches/2-sleep-screen-plain.lua:28",
+    "pictures": [
+     {"asset": "afab95d755675f1e", "kind": "render", "date": "2026-12-25", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "picture",
+    "condition": "A custom or random picture",
+    "missing": "The test library has no picture for the Sleep screen."
+   },
+   {
+    "tag": "reading-progress",
+    "condition": "Wallpaper shows reading progress or book status",
+    "pictures": [
+     {"asset": "91765f7de113cc35", "kind": "render", "date": "2026-12-23", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#888888", "#000000", "#cccccc"], "bands": [[120, 236, 1044, 32], [114, 278, 1058, 32], [149, 318, 1010, 32], [67, 532, 433, 32], [64, 571, 1136, 30], [66, 659, 430, 32], [66, 787, 453, 32], [67, 915, 409, 32], [64, 1042, 460, 32], [65, 1170, 493, 32], [64, 1298, 443, 32], [116, 1534, 1025, 32]]}
+    ]
+   },
+   {
+    "tag": "message",
+    "condition": "A message on the picture or alone",
+    "pictures": [
+     {"asset": "f1a633cc848aeafe", "kind": "render", "date": "2026-12-23", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#7da49f", "#ffffff", "#4d7776", "#5d8584"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "unchanged-page",
+    "condition": "Leave screen as-is",
+    "pictures": [
+     {"asset": "7cc9f5a83cad3f72", "kind": "render", "date": "2026-12-23", "note": "Simulated sleep", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[23, 46, 1217, 43], [24, 110, 288, 36], [84, 197, 1156, 47], [23, 261, 1216, 47], [23, 325, 878, 47], [83, 412, 1158, 47], [23, 476, 1217, 47], [24, 540, 782, 47], [82, 627, 1159, 47], [25, 691, 1215, 43], [24, 755, 869, 47], [83, 842, 1157, 47]]}
+    ]
+   },
+   {
+    "tag": "gesture-to-wake",
+    "reach": "In Wallpaper options, set Wake message to a gesture, then wake the Kobo from sleep.",
+    "condition": "With a gesture for it: “Waiting for specific gesture to exit screensaver.”, or the reader’s own text. Without one: “No exit screensaver gesture configured. Tap to exit.”",
+    "builder": "frontend/ui/widget/screensaverlockwidget.lua:104",
+    "measurements": "message-box",
+    "missing": "It needs a Kobo that goes to sleep and wakes."
+   },
+   {
+    "tag": "powered-off",
+    "reach": "Power options › Power off, a hold of two seconds on Power, a gesture set to Power off, or the automatic shutdown",
+    "condition": "“Powered off” lies over the picture. The cover appears whole, without Fern’s Cropping, Around the cover or Cover shadow.",
+    "builder": "frontend/ui/uimanager.lua:78",
+    "pictures": [
+     {"asset": "0d392776c9406fcc", "kind": "render", "date": "2026-12-23", "note": "Simulated power off", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#7da49f", "#4d7776", "#5d8584"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "rebooting",
+    "reach": "Power options › Reboot, or a gesture set to Reboot",
+    "condition": "“Rebooting…” lies over the same picture until the screen goes",
+    "builder": "frontend/ui/uimanager.lua:96",
+    "pictures": [
+     {"asset": "8b242846c08afbac", "kind": "render", "date": "2026-12-23", "note": "Simulated restart", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#7da49f", "#4d7776", "#5d8584"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-cover",
+  "name": "Sleep screen cover",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:1691",
+  "trigger": "Sleep screen settings › Sleep screen cover",
+  "measurements": "sleep-cover",
+  "behavior": [
+   "Always crop this book wins over Never crop and Match Home. The row is there only in a book.",
+   "Around the cover has 11 choices in this order: Black, White, Cover color, Blurred cover (the default), Blurred, dimmed, Stretched edges, Mirrored edges, Fade to black, Fade to white, AI sides and AI whole cover. The arrows go around at both ends.",
+   "Around the cover, Blur, Blend sides and Cover shadow only change a cover that is not cropped. They stay available for a cropped one.",
+   "Blur (100 to 300% in steps of 25, 100% at first) and Blend sides (0 to 20% in steps of 1, 10% at first) show with the fills they can soften, so not with Black, White, Cover color, AI sides or AI whole cover. Blend sides shows only while Cover shadow is off.",
+   "A slider takes a tap, a drag, and − or +. The preview follows when the finger lifts.",
+   "The page keeps its size when rows come and go.",
+   "With AI sides or AI whole cover, Match Home doesn’t crop. Always crop and Always crop this book still do.",
+   "AI sides and AI whole cover each keep their own pictures of a cover, up to two, so switching between them loses none.",
+   "Fern asks for a book’s AI sides or AI whole cover by itself once the book was opened, never for one that was only downloaded. Until then Blurred cover shows.",
+   "A picture that arrives, or a check that ends, shows while the page is open."
+  ],
+  "states": [
+   {
+    "tag": "preview",
+    "condition": "On Home: live preview, Around the cover, Blur, Blend sides, Cover shadow and Cropping",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "fill-and-shadow",
+    "condition": "Another fill with Cover shadow on, and so without Blend sides",
+    "pictures": [
+     {"asset": "1ff37651a748b87f", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#102129"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [214, 266, 999, 589], [295, 882, 913, 38]]}
+    ]
+   },
+   {
+    "tag": "plain-fill",
+    "condition": "Black, White or Cover color: Cover shadow and Cropping without the two sliders",
+    "pictures": [
+     {"asset": "16b24aeb5263f5cf", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#285066", "#274f65"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 266, 1014, 589], [295, 882, 231, 28]]}
+    ]
+   },
+   {
+    "tag": "ai-sides",
+    "reach": "Choose AI sides in Around the cover",
+    "condition": "AI sides before its first picture: Make this one now, AI setup with its state, and Cropping. The preview shows Blurred cover. With a picture the row reads Make this one again, and the real cover stands between the painted sides.",
+    "builder": "patches/kobo-menu-screens.lua:1592",
+    "behavior": [
+     "Under Make this one now or again, a few words when there is something to say: “Being made…”, “Being checked…”, “Being improved…”, “Starts soon”, “Waits for Wi-Fi”, “Tries again later”, “Needs AI setup”, “Not working, see AI setup”, “The service refused this cover”, “The result didn’t fit”, “It may not fit the cover”, “Could not be made”, “Not needed for this cover”, “Too little free storage”, “Made while the Kobo is idle” or “Not used while the cover is cropped”.",
+     "The same words show with AI whole cover, which has one more: “Refused as a whole, uses AI sides”.",
+     "The row is gray, and does nothing, without an API key, while the cover is cropped and while its picture is being made."
+    ],
+    "pictures": [
+     {"asset": "22e739d9ce6a9d5a", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#102129", "#eff3e7"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 266, 1014, 596], [295, 882, 231, 28]]}
+    ]
+   },
+   {
+    "tag": "ai-whole-cover",
+    "reach": "Choose AI whole cover in Around the cover",
+    "condition": "AI whole cover with a picture: Make this one again, AI setup with its state, and Cropping. The preview shows that picture, without the real cover on top.",
+    "builder": "patches/kobo-menu-screens.lua:1572",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "previous-version",
+    "reach": "Choose Make this one again, and wait for the second picture",
+    "condition": "Previous version, below Make this one again, swaps the last two pictures of the cover. It is there only when there are two, and gray while one is being made or checked.",
+    "builder": "patches/kobo-menu-screens.lua:1628",
+    "pictures": [
+     {"asset": "76a3b03955c0880f", "kind": "screenshot", "date": "2026-12-24", "note": "Simulated: the test book has one picture, shown as if it had two.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#112734"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 266, 1014, 589], [295, 882, 231, 28], [677, 931, 531, 38]]}
+    ]
+   },
+   {
+    "tag": "cover-refused",
+    "reach": "Choose AI sides for a cover that the service refuses",
+    "condition": "“The service refused this cover” under Make this one now, and Blurred cover in the preview",
+    "builder": "patches/FernAiSides.lua:2014",
+    "behavior": [
+     "Before this shows, Fern has sent the cover once more by itself with its middle hidden. The real cover on top hides that part again, so an accepted picture looks like any other.",
+     "Make this one now tries again."
+    ],
+    "pictures": [
+     {"asset": "6a7507bfe4b7799e", "kind": "screenshot", "date": "2026-12-24", "note": "Simulated: the service has not refused this cover.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#102129", "#eff3e7"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 266, 1014, 596], [295, 882, 231, 28]]}
+    ]
+   },
+   {
+    "tag": "refused-as-a-whole",
+    "reach": "Choose AI whole cover for a cover that the service refuses",
+    "condition": "“Refused as a whole, uses AI sides” under Make this one again: the preview and the Sleep screen show the cover’s AI sides. Make this one again then makes the sides again.",
+    "builder": "patches/FernAiSides.lua:2017",
+    "missing": "It needs a cover the service refused as a whole and painted sides for it. The test book has none, and making them costs money."
+   },
+   {
+    "tag": "landscape",
+    "reach": "Open the page with the Kobo turned sideways",
+    "condition": "The controls in two columns beside the preview",
+    "pictures": [
+     {"asset": "925aa704dc46f145", "kind": "screenshot", "date": "2026-12-24", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 117, 1680, 872], "stored": [840, 632], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#102129"], "bands": [[222, 161, 1364, 62], [213, 240, 1398, 3], [215, 266, 1390, 589], [316, 882, 231, 28]]},
+     {"asset": "68353c74468f27db", "kind": "screenshot", "date": "2026-12-24", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 117, 1680, 872], "stored": [840, 632], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#112734"], "bands": [[222, 161, 1364, 62], [213, 240, 1398, 3], [215, 266, 1390, 589], [316, 882, 231, 28]]}
+    ]
+   },
+   {
+    "tag": "cropped-preview",
+    "reach": "Choose Always crop under Cropping, or turn on Always crop this book in a book, with a cover of another shape than the screen",
+    "condition": "The cover fills the preview without space around it, so Around the cover and Cover shadow change nothing in it",
+    "builder": "patches/2-sleep-screen-crop.lua:605",
+    "pictures": [
+     {"asset": "729247462afe2b69", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#1c3748"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 266, 1019, 589], [295, 868, 507, 42], [704, 941, 483, 37], [677, 1047, 531, 38]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "Adds Always crop this book",
+    "pictures": [
+     {"asset": "927f364c51d52617", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#102129"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 266, 1019, 589], [295, 868, 507, 42], [704, 941, 483, 29], [677, 1047, 531, 38]]}
+    ]
+   },
+   {
+    "tag": "no-cover",
+    "condition": "“No book cover to show”",
+    "pictures": [
+     {"asset": "24fa255b2e8d2688", "kind": "screenshot", "date": "2026-12-24", "note": "Simulated: the test book’s cover was hidden from the page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [677, 266, 531, 21], [704, 339, 483, 29], [680, 431, 533, 21], [704, 499, 483, 40], [240, 553, 343, 24], [680, 596, 533, 21], [704, 664, 483, 40], [679, 775, 529, 33], [679, 868, 123, 28], [704, 941, 483, 29]]}
+    ]
+   },
+   {
+    "tag": "not-a-book-cover",
+    "condition": "A note in place of the preview because the Sleep screen shows something else",
+    "pictures": [
+     {"asset": "b91e11d0c1479f58", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [677, 266, 531, 21], [704, 339, 483, 29], [680, 431, 533, 21], [241, 499, 946, 64], [227, 574, 986, 43], [704, 664, 483, 40], [679, 775, 529, 33], [679, 868, 123, 28], [704, 941, 483, 29], [677, 1047, 531, 38]]}
+    ]
+   },
+   {
+    "tag": "preview-failed",
+    "condition": "“No preview for this cover.” replaces a preview that could not be drawn",
+    "builder": "patches/kobo-menu-screens.lua:1712",
+    "missing": "Every cover of the test library can be drawn."
+   }
+  ],
+  "opens": {"AI setup": ["ai-setup"]}
+ },
+ {
+  "id": "sleep-cover-full",
+  "name": "Sleep screen cover full preview",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:1354",
+  "trigger": "Tap the preview",
+  "measurements": "external",
+  "behavior": ["The X and Back close it. Closing puts the Frontlight back as it was."],
+  "states": [
+   {
+    "tag": "open",
+    "condition": "The picture on the whole screen with a round X and the Frontlight off",
+    "pictures": [
+     {"asset": "7cb6f5db1a37f940", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#102129", "#1c3748", "#11222a", "#0f2028"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ai-setup",
+  "name": "AI setup",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:1815",
+  "trigger": "Sleep screen cover › AI setup, with AI sides or AI whole cover in Around the cover",
+  "measurements": "panel",
+  "behavior": [
+   "The API key is never shown: only Set or Not set. It is typed in a box that hides it, and Remove deletes it.",
+   "API key, Address and Instructions open a text box. A key or an address that can’t be used is not saved, and a message says why.",
+   "Address shows only the name of the server. An empty one goes back to the default.",
+   "Model offers Automatic and the types the service lists, never a version. If the chosen one is gone, the row says which is used for now.",
+   "Quality is Low, Medium or High; Medium at first.",
+   "Check the result is Off, Once or Until it fits; Once at first. Off takes Checked by away.",
+   "Checked by offers Automatic and the types that may look at pictures, and says which is used for now, as Model does.",
+   "Instructions reads Default or Your own. AI sides and AI whole cover each have their own; the row belongs to the choice in use.",
+   "Everything but Instructions holds for both choices.",
+   "Try again asks the service at once. It is there only with a warning or a remark. Meanwhile Status says “Checking…”."
+  ],
+  "states": [
+   {
+    "tag": "not-set-up",
+    "condition": "Status shows Not set up. API key shows Not set. The screenshot ends before the service address.",
+    "pictures": [
+     {"asset": "38d44c6eae2c23e4", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 457], "bounds": [0, 117, 1264, 340], "stored": [632, 228], "colors": ["#fffdf6", "#e1e9d8", "#e4ebdb", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1167, 46], [31, 334, 75, 24], [47, 386, 1166, 46]], "note": "The screenshot ends after the API key row."}
+    ]
+   },
+   {
+    "tag": "working",
+    "condition": "Status: Set up, or Working after the first picture",
+    "missing": "The panel scene did not reach this sleep option with the needed settings."
+   },
+   {
+    "tag": "not-working",
+    "condition": "Status: Not working, a warning sign with what is wrong in plain words, and Try again. The rest goes on on a second page.",
+    "behavior": [
+     "What is wrong is one of four: “The service no longer accepts the API key.”, “The credit of this API key is used up.”, “The service offers no image model that works.” or “The service has not worked for over an hour.” After it always comes “Covers without a picture show Blurred cover until this works.”"
+    ],
+    "builder": "patches/FernAiSides.lua:2049",
+    "missing": "The panel scene did not reach this sleep option with the needed settings."
+   },
+   {
+    "tag": "remark",
+    "condition": "A remark without a sign, and Try again. The rest goes on on a second page.",
+    "behavior": [
+     "The remark is “The service could not be reached. Fern tries again later.”, “The service is busy. Fern tries again later.”, “There is too little free storage. Fern tries again later.”, “The last try failed. Fern tries again later.” or “This service can’t check pictures. They are used unchecked.”"
+    ],
+    "builder": "patches/FernAiSides.lua:2062",
+    "missing": "The panel scene did not reach this sleep option with the needed settings."
+   },
+   {
+    "tag": "check-off",
+    "reach": "Choose Off in Check the result",
+    "condition": "Without Checked by",
+    "builder": "patches/kobo-menu-screens.lua:1885",
+    "missing": "The panel scene did not reach this sleep option with the needed settings."
+   },
+   {
+    "tag": "key-box",
+    "reach": "AI setup › API key",
+    "condition": "An empty box that hides what is typed, with Cancel, Remove and Save. Remove is absent until there is a key.",
+    "builder": "patches/kobo-menu-screens.lua:1861",
+    "measurements": "text-input",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "address",
+    "reach": "AI setup › Address",
+    "condition": "The address in use, with Cancel and Save",
+    "builder": "patches/kobo-menu-screens.lua:1876",
+    "measurements": "text-input",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "instructions",
+    "reach": "AI setup › Instructions",
+    "condition": "The text in use, over several lines, with Cancel, Reset to default, Save and two arrows to scroll. Reset to default fills in the default text; Save keeps it.",
+    "builder": "patches/kobo-menu-screens.lua:1897",
+    "measurements": "text-input",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ],
+  "opens": {
+   "API key": ["ai-setup/key-box"],
+   "Address": ["ai-setup/address"],
+   "Instructions": ["ai-setup/instructions"]
+  }
+ },
+ {
+  "id": "page-sleep-power",
+  "name": "Sleep & power",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:121",
+  "trigger": "Settings › Sleep & power",
+  "measurements": "panel",
+  "opens": {
+   "A time": ["sleep-times"],
+   "Auto-standby": ["auto-standby"],
+   "Keep alive": ["keep-alive"],
+   "Battery statistics": ["battery-statistics"],
+   "Sleep cover & waking": ["page-sleep-cover-wake"],
+   "Restart & power off": ["page-power"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Sleep & power holds sleep times, battery statistics, Sleep cover & waking and Restart & power off.",
+    "pictures": [
+     {"asset": "bee7a65192989449", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c7cabd"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 394, 48], [31, 334, 75, 24], [47, 382, 1161, 50], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 1193, 101], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 813, 1168, 40], [194, 924, 349, 36]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-settings",
+  "name": "Sleep screen",
+  "where": "both",
+  "builder": "frontend/ui/elements/screensaver_menu.lua:300",
+  "trigger": "Settings › Sleep screen",
+  "measurements": "panel",
+  "opens": {
+   "Sleep screen cover": ["sleep-cover"],
+   "Sleep screen message": ["sleep-message"],
+   "Wallpaper options": ["sleep-fit"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "condition": "Wallpaper, Sleep screen cover and message",
+    "pictures": [
+     {"asset": "9ce0fa22698ee3a8", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 385, 1154, 47], [15, 457, 104, 19], [47, 490, 1156, 68], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "Adds the open book's own row",
+    "pictures": [
+     {"asset": "c3580e754cb5b699", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 490, 1154, 65], [15, 580, 1193, 101], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "ai-sides-warning",
+    "condition": "The image service stopped working: a warning sign and “AI sides are not working” or “AI whole cover is not working” under Sleep screen cover",
+    "builder": "patches/kobo-menu-screens.lua:1745",
+    "missing": "The panel scene did not reach this sleep option with the needed settings."
+   }
+  ]
+ },
+ {
+  "id": "sleep-wallpaper",
+  "name": "Wallpaper options on Home",
+  "where": "Home",
+  "builder": "patches/KoboMenuPanel.lua:2485–2546",
+  "trigger": "Settings › Sleep screen › Wallpaper options",
+  "measurements": "panel",
+  "opens": {
+   "Skip the book cover": ["sleep-ignore"],
+   "Cover stretch limit": ["sleep-stretch"],
+   "Wake message": ["sleep-wake-delay"],
+   "Custom images": ["sleep-images"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Cover stretch limit is set to Full stretch. Rotate cover for best fit is off.",
+    "pictures": [
+     {"asset": "d84abefb9d99d974", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 388, 1162, 44], [15, 457, 104, 19], [47, 494, 1161, 64], [20, 580, 1183, 59], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-fit",
+  "name": "Wallpaper options",
+  "where": "both",
+  "builder": "patches/KoboMenuPanel.lua:2485–2546",
+  "trigger": "Settings › Sleep screen › Wallpaper options",
+  "measurements": "panel",
+  "opens": {
+   "Skip the book cover": ["sleep-ignore"],
+   "Cover stretch limit": ["sleep-stretch"],
+   "Wake message": ["sleep-wake-delay"],
+   "Custom images": ["sleep-images"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Cover stretch limit and Rotate cover for best fit are both off.",
+    "pictures": [
+     {"asset": "c7ac35178445836d", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 388, 1168, 44], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [47, 602, 1156, 79], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-ignore",
+  "name": "Skip the book cover",
+  "where": "both",
+  "builder": "patches/KoboMenuPanel.lua:2485–2546",
+  "trigger": "Settings › Sleep screen › Wallpaper options › Skip the book cover",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Skip the cover for books on hold, for finished books or when in the file browser.",
+    "pictures": [
+     {"asset": "407499c321be9636", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1163, 45], [31, 334, 75, 24], [47, 385, 1161, 47], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-images",
+  "name": "Custom images",
+  "where": "both",
+  "builder": "patches/KoboMenuPanel.lua:2485–2546",
+  "trigger": "Settings › Sleep screen › Wallpaper options › Custom images",
+  "measurements": "panel",
+  "opens": {
+   "Choose image or document cover": ["current-folder/file"],
+   "Choose random image folder": ["current-folder/sleep-folder"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "One picture or a folder of pictures",
+    "pictures": [
+     {"asset": "28ee56a82a4e3a97", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 41, 41], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 511, 41, 47], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-stretch",
+  "name": "Cover stretch limit",
+  "where": "both",
+  "builder": "patches/KoboMenuPanel.lua:2485–2546",
+  "trigger": "Settings › Sleep screen › Wallpaper options › Cover stretch limit",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Number editor",
+    "pictures": [
+     {"asset": "2e1bd46e25758a4b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 346, 43], [439, 733, 386, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-message",
+  "name": "Sleep screen message",
+  "where": "both",
+  "builder": "frontend/ui/elements/screensaver_menu.lua:211",
+  "trigger": "Sleep screen settings › Sleep screen message",
+  "measurements": "panel",
+  "opens": {
+   "Edit sleep screen message": ["sleep-message-editor/sleep-message"],
+   "Container and position": ["sleep-message/container"],
+   "Vertical position": ["sleep-message-position/position"],
+   "Opacity": ["sleep-message-position/opacity"],
+   "Background fill": ["sleep-message/background"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Switch, text, container and background rows",
+    "pictures": [
+     {"asset": "1a5dc507b70a3880", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 511, 41, 47], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "container",
+    "condition": "Banner or box, and its place",
+    "pictures": [
+     {"asset": "78d3450502a9d47e", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 343, 47], [35, 333, 65, 20], [49, 385, 282, 47], [15, 457, 104, 19], [47, 492, 624, 66], [20, 580, 644, 59], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "background",
+    "condition": "Fill behind the message",
+    "pictures": [
+     {"asset": "8c23fcc8ed1419d5", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 356, 47], [35, 333, 65, 20], [49, 385, 363, 47], [15, 457, 104, 19], [47, 492, 317, 66], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-message-editor",
+  "name": "Sleep screen message text",
+  "where": "both",
+  "builder": "frontend/ui/screensaver.lua:224",
+  "trigger": "Edit the sleep screen message, or the exit message",
+  "measurements": "text-input",
+  "opens": {"Info": ["sleep-message-editor/codes"]},
+  "states": [
+   {
+    "tag": "sleep-message",
+    "condition": "The text shown while asleep",
+    "pictures": [
+     {"asset": "f32438b132dbd692", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 341, 590, 55], [136, 462, 992, 98], [137, 589, 990, 96]]}
+    ]
+   },
+   {
+    "tag": "exit-message",
+    "condition": "The text shown while waiting for the wake gesture",
+    "pictures": [
+     {"asset": "73032628664de3b4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 310, 1264, 1370], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[80, 325, 1088, 393], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35]]}
+    ]
+   },
+   {
+    "tag": "codes",
+    "reach": "The message’s text field › Info",
+    "condition": "A message box with the codes for title, author, progress and more. Other text fields with Info show it too.",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "abc60900e5b078a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 129, 1072, 1422], "stored": [632, 840], "colors": ["#fffdf6", "#000000", "#31382f"], "bands": [[142, 173, 157, 36], [142, 234, 227, 36], [142, 296, 203, 35], [142, 356, 309, 47], [142, 419, 354, 45], [142, 478, 514, 47], [142, 539, 560, 47], [142, 600, 442, 36], [142, 661, 343, 47], [142, 722, 619, 47], [142, 783, 497, 47], [142, 844, 249, 47]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-message-position",
+  "name": "Message position and opacity",
+  "where": "both",
+  "builder": "frontend/ui/screensaver.lua:287",
+  "trigger": "Container and position",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "position",
+    "condition": "Number editor for the height",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "opacity",
+    "condition": "Number editor for the opacity",
+    "pictures": [
+     {"asset": "db3fb3b399a485a1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 448, 55], [423, 733, 418, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-sleep-cover-wake",
+  "name": "Sleep cover & waking",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:122",
+  "trigger": "Settings › Sleep & power › Sleep cover & waking",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "page",
+    "condition": "What the sleep cover and page buttons do",
+    "pictures": [
+     {"asset": "ea2771e56881cae8", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 382, 1159, 50], [15, 457, 104, 19], [47, 491, 1161, 67], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-wake-delay",
+  "name": "Wake message",
+  "where": "both",
+  "builder": "patches/KoboMenuPanel.lua:2485–2546",
+  "trigger": "Settings › Sleep screen › Wallpaper options › Wake message",
+  "measurements": "panel",
+  "opens": {"Edit 'Exit sleep screen' message": ["sleep-message-editor/exit-message"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Never, a time, a tap or a gesture. Below them stand Show 'Exit sleep screen' message, which works only with the gesture, and Edit 'Exit sleep screen' message, which also needs that switch on.",
+    "pictures": [
+     {"asset": "59ca8e704e0b1522", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c7cabd"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1162, 45], [31, 334, 75, 24], [47, 385, 369, 47], [35, 456, 65, 20], [49, 492, 385, 63], [15, 580, 419, 101], [20, 703, 419, 43], [49, 777, 37, 7], [40, 811, 745, 42], [52, 1030, 32, 32]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-flashes",
+  "name": "Sleep screen flashes",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_eink_opt_menu_table.lua:40",
+  "trigger": "E-ink settings › the Sleep screen redraw row",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Two numbers: how many and how long between them",
+    "pictures": [
+     {"asset": "c6219decff7149b6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 465, 1072, 750], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 520, 551, 55], [269, 693, 749, 47], [222, 771, 867, 102], [136, 962, 992, 96], [136, 1086, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sleep-times",
+  "name": "Automatic sleep and power off times",
+  "where": "both",
+  "builder": "plugins/autosuspend.koplugin/main.lua:447",
+  "trigger": "Sleep & power › Autosuspend timeout or Autoshutdown timeout",
+  "measurements": "number-editor",
+  "opens": {"Set timeout, or Disable": ["sleep-times/notice"]},
+  "states": [
+   {
+    "tag": "time",
+    "condition": "Set a time for automatic sleep or disable it.",
+    "pictures": [
+     {"asset": "d66a27deebed9bfb", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 402, 1072, 875], "stored": [632, 840], "colors": ["#fffdf6", "#315243", "#31382f", "#000000"], "bands": [[145, 457, 445, 55], [139, 589, 545, 27], [389, 672, 506, 29], [284, 739, 695, 102], [136, 900, 992, 96], [136, 1024, 992, 96], [136, 1148, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "notice",
+    "reach": "Set a time, or choose Disable",
+    "condition": "“%1: %2” with the new time, or “%1: disabled”, for three seconds",
+    "builder": "plugins/autosuspend.koplugin/main.lua:482",
+    "measurements": "message-box",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "auto-dimmer",
+  "name": "Automatic dimmer",
+  "where": "both",
+  "builder": "plugins/autodim.koplugin/main.lua:67",
+  "trigger": "Automatic lighting › Automatic dimmer",
+  "measurements": "panel",
+  "opens": {"A row with a number": ["auto-dimmer/value"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Its page in the panel",
+    "missing": "A fixture of the current Automatic dimmer page is missing. The value editor has its own picture."
+   },
+   {
+    "tag": "value",
+    "condition": "Three number editors: “Automatic dimmer idle time”, “Automatic dimmer duration” and “Dim to percentage”",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "242e32a40fb75acd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 504, 55], [423, 733, 418, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "auto-standby",
+  "name": "Auto-standby",
+  "where": "both",
+  "builder": "plugins/autostandby.koplugin/main.lua:156",
+  "trigger": "Sleep & power › Auto-standby, where the plugin is on",
+  "measurements": "number-editor",
+  "states": [{"tag": "value", "condition": "Number editors", "missing": "The plugin doesn’t load on a Kobo."}]
+ },
+ {
+  "id": "keep-alive",
+  "name": "Keep alive",
+  "where": "both",
+  "builder": "plugins/keepalive.koplugin/main.lua:17",
+  "trigger": "Sleep & power › Keep alive",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“The system won't sleep while this message is showing.” with Close and Stay alive; Stay alive keeps the Kobo awake after the window closes",
+    "pictures": [
+     {"asset": "4fb9549bfbf8bc07", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 614, 55], [140, 817, 769, 38], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-power",
+  "name": "Restart & power off",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:123",
+  "trigger": "Settings › Sleep & power › Restart & power off",
+  "measurements": "panel",
+  "opens": {"Power off": ["power-questions/power-off"], "Reboot": ["power-questions/reboot"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Commands to restart Fern, reboot the device or power it off.",
+    "pictures": [
+     {"asset": "a747895f49771260", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#c3d5b9", "#e4ebdb"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 426, 47], [31, 334, 75, 24], [47, 383, 436, 49], [35, 456, 65, 20], [49, 492, 476, 63], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "power-questions",
+  "name": "Power off and Reboot questions",
+  "where": "both",
+  "builder": "patches/2-fern-system-notices.lua:174",
+  "trigger": "Power options › Power off or Reboot",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "power-off",
+    "condition": "“Power off the Kobo?” with Power off",
+    "pictures": [
+     {"asset": "d3ef29c580ccc97e", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 552, 42], [132, 856, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "reboot",
+    "condition": "“Reboot the Kobo?” with Reboot",
+    "builder": "patches/2-fern-system-notices.lua:176",
+    "pictures": [
+     {"asset": "8b73028d7be6bd19", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 482, 42], [132, 856, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "restart-question",
+  "name": "Restart question",
+  "where": "both",
+  "builder": "frontend/device/generic/device.lua:1060",
+  "trigger": "A setting needs a restart, such as Settings › Screen › Color rendering",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“This will take effect on next restart.”, or a text of the setting’s own, with Restart later and Restart now",
+    "builder": "patches/2-fern-dialogs-shared.lua:645",
+    "pictures": [
+     {"asset": "9e5257fea9765427", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 728, 55], [140, 817, 618, 29], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ }
+]

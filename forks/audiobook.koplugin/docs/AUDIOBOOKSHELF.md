@@ -117,7 +117,7 @@ Tap **Server: not configured** and enter your ABS server URL.
 http://192.168.1.100:13378
 ```
 
-Tap **Save**. The menu will update to show the URL.
+Tap **Save**. The menu will update to show the URL. Saving a different address later signs you out, because the sign-in belongs to the server it came from. Downloaded items stay and play.
 
 ### 3. Log in
 
@@ -144,10 +144,12 @@ If login fails, check:
 
 1. Tap **Browse libraries...**
 2. Select a library
-3. Tap an item to open its detail page
+3. Tap an item to see its author, length and size. The cover shows once the item is on the e-reader
 4. Tap **Download** to download the audiobook
 
-The download dialog shows progress. Files are saved to:
+**Search** looks for a title, an author or a series in the whole library. **Refresh list** asks the server again. Back, or the arrow, returns to the list before; × closes them all.
+
+A card shows how many files are done. **Hide** puts it away while the download goes on, and a short sign tells you when it is done. If a file fails, **Retry** continues with that file, and **Close** removes what had come. A failed download never changes an item that is already saved. Files are saved to:
 
 ```
 plugins/audiobook.koplugin/abs_cache/{item_id}/audio/
@@ -155,7 +157,7 @@ plugins/audiobook.koplugin/abs_cache/{item_id}/audio/
 
 After download completes, the item appears in **Downloaded items** and shows a checkmark in the library list.
 
-> **Note:** Download requires WiFi. On e-readers with slow WiFi, a multi-file audiobook may take several minutes. The download runs in the background; you can use KOReader normally while it progresses.
+> **Note:** Download requires Wi-Fi. On e-readers with slow Wi-Fi, a multi-file audiobook may take several minutes. The reader does not respond while one file is copied, and responds again for a moment between two files.
 
 ### Play a downloaded audiobook
 
@@ -232,6 +234,8 @@ This ensures progress is never lost, even if:
 
 When the server becomes reachable again, all pending updates are sent in a single batch request.
 
+Each position belongs to the server and the user it was recorded for, and is sent only there. If somebody else logs in meanwhile, it waits until that user logs in again. After **Log out**, new positions wait for the user who was logged in last.
+
 ### Conflict resolution
 
 If both local and remote positions exist, the plugin compares timestamps and uses whichever is newer. This means:
@@ -268,11 +272,10 @@ abs_cache/
 
 The plugin shows the current cache size in the Audiobookshelf menu. To free space:
 
-1. Browse to the item in **Downloaded items**
-2. Tap the item
-3. Tap **Delete from device**
+1. Hold the item in **Downloaded items**, or tap it in its library
+2. Tap **Delete**, and confirm
 
-This removes the audio files, cover art, and index entry.
+This removes the audio files, cover art, and index entry. An item that is downloading can be deleted once that ends.
 
 ### Cache eviction (automatic)
 
@@ -297,11 +300,11 @@ The IP will look like `192.168.1.32` or `10.0.0.15`. Enter `http://<that-ip>:133
 
 ### "No Audiobookshelf server configured"
 
-Enter the server URL in **Tools > Audiobook Read-Along > Audiobookshelf > Server settings**.
+Enter the server URL in **Tools > Audiobook Read-Along > Audiobookshelf > Server**.
 
 ### "Authentication failed. Please log in again."
 
-The stored token expired or was invalidated. Tap **Log out**, then **Log in...** again.
+The stored token expired or was invalidated. **Browse libraries...** then says **Not connected** and offers **Log in**. Elsewhere, tap **Log out**, then **Log in...** again.
 
 ### "Failed to load libraries"
 
@@ -316,15 +319,22 @@ Common causes:
 
 ### "Download failed"
 
-- Check that WiFi is stable
-- For large audiobooks, ensure the e-reader has enough free space
-- The download will retry automatically if the network recovers
+The card names the reason, and offers **Retry** only where it can help:
+
+| The card says | What to do |
+|---------------|------------|
+| Not enough space on the Kobo | Free some space, then download the item again |
+| No response from the server | Check Wi-Fi, then tap **Retry**: the download continues with the file that failed |
+| Log out, then log in again | The sign-in ended |
+| The server has a problem | Tap **Retry** later |
+| The server could not find it, or refused it | Tap **Refresh list**, or check the user's rights on the server |
 
 ### Progress not syncing
 
 - Verify WiFi is on and the server is reachable
 - Tap **Sync progress now** to force a manual sync
 - Check the ABS web UI to see if progress appears there
+- A position waits for the user it was recorded for: log in as that user, on the same server address
 - If the e-reader was offline for a long session, the sync journal may have many entries; the flush may take a moment
 
 ### "Audiobookshelf modules not available"

@@ -24,8 +24,9 @@ local function sheets()
 end
 
 -- focus_id: the row to focus on reopening (Back from Folder actions).
-local function showMore(chooser, status_popups, focus_id)
+local function showMore(chooser, options, focus_id)
     local manager = chooser.ui
+    local status_popups = options.status_popups
     local home_sheets = sheets()
     local Sheet = home_sheets and home_sheets.Sheet
     Popup = Popup or dofile(directory .. "KoboPopup.lua")
@@ -35,8 +36,9 @@ local function showMore(chooser, status_popups, focus_id)
     -- On the sheet every row has a glyph (Screen settings already has the sun).
     if Sheet then plain, select_arrow = false, true end
     local FOLDERS = _("Folder actions")
+    local Dialog = Sheet or Popup
     local more
-    more = (Sheet or Popup):new{
+    more = Dialog:new{
         title = _("More"),
         kind = "more",
         focus_id = focus_id,
@@ -44,7 +46,13 @@ local function showMore(chooser, status_popups, focus_id)
         closed = function()
             if manager._kobo_more_sheet == more then manager._kobo_more_sheet = nil end
         end,
-        header_icon = Sheet and "ellipsis" or "book-action-more",
+        header_icon = "home-more",
+        icon = function(p, name, size, tone)
+            if name == "home-more" then
+                return Icon:new{ icon = options.icon("more"), width = p:u(size), height = p:u(size), alpha = true }
+            end
+            return Dialog.icon(p, name, size, tone)
+        end,
         context = { ui = manager },
         build = function(p)
             p:action(_("Select books"), Sheet and "list-checks" or "book-action-check", function()
@@ -54,7 +62,7 @@ local function showMore(chooser, status_popups, focus_id)
             p:action(FOLDERS, "book-action-folder", function()
                 p:close()
                 if home_sheets then
-                    home_sheets.showPlus(manager, { back = function() showMore(chooser, status_popups, FOLDERS) end })
+                    home_sheets.showPlus(manager, { back = function() showMore(chooser, options, FOLDERS) end })
                 else
                     manager:onShowPlusMenu()
                 end
@@ -87,91 +95,107 @@ end
 
 -- The Home badge: only a problem that needs the user (sign-in, permission, a server
 -- reply, bad data, or a network failure still there after the quiet retry). A first
--- network failure ("unreachable") shows only in the Sync popup.
+-- network failure ("unreachable") shows only in the window of Sync.
 local function isSyncFailure(status)
     return status == "login" or status == "error"
 end
 
+-- Sync with Wi-Fi off turns it on at once: no question and no window, the sync icon turns from the tap.
+-- waiting: that wait; .shown when its window is open, .back the window it was opened from. A second tap on
+-- Sync opens the window, and Cancel in it leaves Wi-Fi off. home: the controller of the footer on screen.
+local waiting, home, failed_window
+
+local function turnSign(working, quiet)
+    local sign = package.loaded.kobo_status_sign
+    if sign and sign.turn then pcall(sign.turn, working, quiet) end
+end
+
+local function onScreen()
+    return home and not require("device").screen_saver_mode and (not home.visible or home.visible()) and home or nil
+end
+
+-- Whether Storyteller refused this sign-in: signing out then keeps its download queue (FernStorytellerAccount.lua).
+package.loaded.storyteller_home_refused = function(token)
+    local state = home and home.state
+    return state and state.refused ~= nil and state.settings ~= nil and state.settings.auth_token == token
+end
+
+local function showConnecting(controller)
+    waiting.shown = true
+    controller:showCatalog{ view = "connecting", cancel = function()
+        local this = waiting
+        if not this then return end
+        waiting = nil
+        this.wifi:cancel(true)
+        turnSign()
+        local view = onScreen()
+        if view and this.back then
+            view:showCatalog(this.back == "wifi_failed" and { view = "wifi_failed" } or {})
+            failed_window = this.back == "wifi_failed" and view.sync_popup or nil
+        end
+    end }
+end
+
+local function connected(this)
+    if waiting ~= this then return end
+    waiting = nil
+    local view = onScreen()
+    if not view then return turnSign(nil, true) end
+    local window = this.shown and view.sync_popup
+    if window then view:showCatalog{} end
+    view:refresh(true, false, window and window.follow or this.on_request)
+    local status = view:catalogStatus()
+    if status == "refreshing" then return end
+    turnSign()
+    if status == "signed_out" and not window then view:showCatalog() end
+end
+
+local function notConnected(this, reason)
+    if waiting ~= this then return end
+    waiting = nil
+    local view = onScreen()
+    turnSign(nil, not view)
+    if not view then return end
+    if reason == "failed" then
+        view:showCatalog{ view = "wifi_failed" }
+        failed_window = view.sync_popup
+        return
+    end
+    if reason == "radio" then require("ui/network/manager").quietWifi:noticeRadioFault(true) end
+    if this.shown and view.sync_popup then view:showCatalog{} end
+end
+
+-- on_request: as Home:refresh has it. window: the window of Sync that asked, if one did.
+local function startSync(controller, on_request, window)
+    if waiting then return showConnecting(controller) end
+    if controller:catalogStatus() ~= "offline" then return controller:refresh(true, true, on_request) end
+    local ok, Account = pcall(function()
+        return package.loaded.fern_storyteller_account or dofile(directory .. "FernStorytellerAccount.lua")
+    end)
+    local this = { on_request = on_request, back = window and (window == failed_window and "wifi_failed" or "offline") }
+    failed_window, waiting = nil, this
+    turnSign(function() return waiting == this and onScreen() ~= nil end) -- first: starting Wi-Fi holds up the screen
+    this.wifi = ok and Account.connect(function() connected(this) end, function(reason) notConnected(this, reason) end)
+    if not this.wifi then
+        if waiting == this then waiting = nil end
+        turnSign()
+        return controller:refresh(true, true, on_request)
+    end
+    if waiting ~= this then return end -- it has ended already
+    if window then showConnecting(controller) end
+end
+
 local function showSync(controller)
-    Popup = Popup or dofile(directory .. "KoboPopup.lua")
     if controller.sync_popup then return end
-    local status, message, receipt = controller:catalogStatus()
-    local watched = status == "refreshing" and receipt or nil
-    local popup, close_due
-    local function cancelClose()
-        if close_due then UIManager:unschedule(close_due); close_due = nil end
+    if waiting then return showConnecting(controller) end
+    local status = controller:catalogStatus()
+    if status == "offline" then return startSync(controller) end
+    if status == "ready" or status == "unknown" or status == "refreshing" then
+        controller:refresh(true)
+        return
     end
-    local function requestSync(reconnect)
-        cancelClose()
-        watched = nil
-        controller:refresh(true, reconnect, function(request) watched = request end)
-    end
-    popup = Popup:new{
-        title = _("Storyteller Sync"),
-        before_rebuild = function(p)
-            local current, message, completed = controller:catalogStatus()
-            if current == "ready" and watched and watched == completed then
-                if not close_due then
-                    close_due = function()
-                        close_due = nil
-                        local latest, message, request = controller:catalogStatus()
-                        if controller.sync_popup == p and latest == "ready" and request == completed then
-                            -- A timed close: "ui", never a flash.
-                            p:closeTimed()
-                        end
-                    end
-                    UIManager:scheduleIn(0.7, close_due)
-                end
-            else
-                cancelClose()
-            end
-            p.header_icon = (isSyncFailure(current) or current == "unreachable") and "book-action-warning"
-                or "book-action-sync"
-        end,
-        build = function(p)
-            local current, message = controller:catalogStatus()
-            if current == "refreshing" then
-                p:row(_("Syncing the Storyteller catalog…"))
-            elseif current == "login" or current == "signed_out" then
-                if current == "login" then
-                    p:row(_("Sign-in required"), message)
-                else
-                    p:row(_("Sign in to sync the Storyteller catalog."))
-                end
-                p:action(_("How to sign in"), "book-action-info", function()
-                    p.build = function(dialog)
-                        dialog:row(_("Open a book, then choose More › Storyteller › Account in the top panel. Return to Home to sync the catalog."))
-                    end
-                    p:refresh()
-                end)
-            else
-                local label, action = _("Catalog status unknown"), _("Sync now")
-                if current == "offline" then
-                    label = _("Storyteller Sync unavailable")
-                elseif current == "error" then
-                    label, action = _("Catalog sync failed"), _("Retry catalog sync")
-                elseif current == "unreachable" then
-                    label, action = _("Couldn’t reach Storyteller"), _("Retry catalog sync")
-                elseif current == "setup" then
-                    label, action = _("Couldn’t start catalog sync"), _("Retry catalog sync")
-                elseif current == "ready" then
-                    label, action = _("Catalog up to date"), _("Sync again")
-                end
-                p:row(label, message)
-                if current == "offline" then p:row(_("The saved catalog and downloaded books are available.")) end
-                p:action(action, "book-action-sync", function() requestSync(true) end)
-            end
-        end,
-        closed = function()
-            cancelClose()
-            if controller.sync_popup == popup then controller.sync_popup = nil end
-        end,
-    }
-    controller.sync_popup = popup
-    UIManager:show(popup)
-    if status == "ready" then
-        requestSync(false)
-    end
+    -- The window of StorytellerHome.lua: what is wrong, and what to do.
+    controller:showCatalog()
 end
 
 local function detach(chooser, content)
@@ -199,7 +223,7 @@ local function markSync(button, scale, controller)
         function button.image:paintTo(bb, x, y)
             if not badge_x then return paint_icon(self, bb, x, y) end
 
-            -- Restore the Home background over the overlapping strokes before press feedback.
+            -- Restore the Home background over the overlapping strokes.
             local left, top = badge_x + center - radius, badge_y + center - radius
             local background = BB.new(diameter, diameter, bb:getType())
             background:setInverse(bb:getInverse())
@@ -291,6 +315,10 @@ function Panel.attach(chooser, options)
     local selection_up = selected ~= nil and not at_home and chooser.path ~= "/"
         and G_reader_settings:isFalse("show_parent_folder")
     local controller = at_home and chooser._storyteller_home or nil
+    if controller then
+        home = controller
+        controller.start_sync = function(on_request) startSync(controller, on_request, controller.sync_popup) end
+    end
     local height, width = options.height, options.width
     local scale = math.min(Screen:getWidth(), Screen:getHeight()) / 420
     local function u(n) return math.floor(n * scale + 0.5) end
@@ -327,10 +355,11 @@ function Panel.attach(chooser, options)
     end
     detach(chooser, content)
 
-    -- Button repaints its frame alone for press feedback. Restore just that
+    -- Button repaints its frame alone for stock's mark on a tap, which shows
+    -- only without 2-fern-consistency-press.lua. Restore just that
     -- rectangle then. During a normal paint the footer already filled it.
     local painting
-    local function onBar(control, primary)
+    local function onBar(control)
         local frame = control.frame
         if not frame then return end
         local paint = frame.paintTo
@@ -345,7 +374,6 @@ function Panel.attach(chooser, options)
                 end
             end
             paint(self, bb, x, y)
-            if primary then bb:invertRect(x + u(3), y + u(4), u(91), height - u(8)) end
         end
     end
     local face = Font:getFace("cfont", 17)
@@ -355,7 +383,14 @@ function Panel.attach(chooser, options)
             width = u(97), height = height, padding = 0, margin = 0, bordersize = 0,
             show_parent = manager, callback = action,
         }
-        onBar(control, primary)
+        onBar(control)
+        if primary and control.label_container then
+            local windows = package.loaded.fern_window or dofile(directory .. "FernWindow.lua")
+            local box = control.label_container
+            local button = windows.selectionButton(label, box.dimen.w - u(6))
+            box[1]:free()
+            box[1], control.label_widget = button, button
+        end
         return Center:new{
             overlap_align = align,
             dimen = Geom:new{w = u(97), h = height},
@@ -377,7 +412,7 @@ function Panel.attach(chooser, options)
                 options.button("arrow_upward", function() chooser:onFolderUp() end, u(29)),
             }
         end
-        right = caption("✓ " .. _("Actions"), "right", function() manager:onShowPlusMenu() end, true)
+        right = caption(_("Actions"), "right", function() manager:onShowPlusMenu() end, true)
     else
         -- Scale the approved Home footer from the portrait short side, with
         -- the two groups anchored to their outer edges in either orientation.
@@ -408,7 +443,7 @@ function Panel.attach(chooser, options)
         -- Above Home the title bar's + holds Folder actions, so More stays Home's.
         if at_home then
             left[#left + 1] = Span:new{width = more - up - target}
-            left[#left + 1] = options.button("more", function() showMore(chooser, options.status_popups) end, target, glyph)
+            left[#left + 1] = options.button("more", function() showMore(chooser, options) end, target, glyph)
         end
         if chooser.page_num > 1 and chooser.page_info_text then
             middle = caption(text, "center", function()
@@ -460,7 +495,6 @@ function Panel.attach(chooser, options)
     if update_warning then
         current.status_changed = function()
             update_warning()
-            if controller.sync_popup then controller.sync_popup:refreshSoon() end
         end
         current.update_warning = update_warning
         controller.catalog_changed = current.status_changed

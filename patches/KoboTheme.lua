@@ -1,26 +1,22 @@
 --[[
 Fern theme: the single source of color tokens for the Kobo redesign (see
-docs/menu-redesign/theme-notes.md and theme.html, approved December 9).
+docs/menu-redesign/theme-notes.md).
 
-Every consumer reads this module: the panel, the floating sheets, the press
-feedback, the bars, the shelves, the highlight default and the battery mark.
+Every consumer reads this module: the panel, the floating sheets, the bars, the shelves, the highlight default and the battery mark.
 One instance is shared through package.loaded.kobo_theme, so a changed setting
 is seen by the next paint of each of them without a restart.
 
-Settings (G_reader_settings; an unset key means its default, and the defaults
-reproduce the look from before this module exactly):
+Settings (G_reader_settings; an unset key means its default):
   kobo_theme_palette        palette id                            "sage"
   kobo_theme_intensity      medium | strong | vivid                "strong"
-  kobo_theme_press          everywhere | menus | panel | off       "everywhere"
   kobo_theme_accent         { icons, rail, checks, labels }        all true
   kobo_theme_surfaces       tint the selected tab, cards, steppers true
-  kobo_theme_night_hues     pre-shift colors for night inversion   false
   kobo_theme_background     soft wash behind menus and sheets      false
-  kobo_theme_bars           palette color on the top/bottom bars   false
-  kobo_theme_shelves        Home shelves follow the palette        false
-  kobo_theme_highlight      new highlights use the palette pastel  false
+  kobo_theme_bars           palette color on the top/bottom bars   true
+  kobo_theme_shelves        Home shelves follow the palette        true
+  kobo_theme_highlight      new highlights use the palette pastel  true unless a global color is saved
   kobo_theme_contrast       darker tinted text and icons           false
-  kobo_theme_night_palette  palette id used in night mode          unset (same)
+  kobo_theme_night_color    Night palette id, false for shared     unset (same)
 The battery rows of the Theme & colors menu store kobo_battery_style and
 kobo_battery_contrast, which KoboBatteryIcon.lua owns and validates.
 
@@ -36,7 +32,7 @@ local _ = require("gettext")
 local floor, max, min = math.floor, math.max, math.min
 
 -- ── Palettes ────────────────────────────────────────────────────────────
--- id, name, accent, tint (the Medium press color). `wood` palettes keep the
+-- id, name, accent, tint (the selected surface at Medium). `wood` palettes keep the
 -- photographed wood shelves.
 Theme.families = {
     { id = "greens", name = _("Greens & sage"), palettes = {
@@ -92,32 +88,26 @@ for _, family in ipairs(Theme.families) do
     end
 end
 
-Theme.quick = { "sage", "rose", "sky", "lavender", "butter", "oak", "terracotta", "teal" }
+-- Keep the full registry above for older choices and marks.
+local grid = { "sage", "pistachio", "lavender", "rose", "ochre", "sky",
+    "berry", "teal", "walnut", "pumpkin", "indigo", "oak" }
+local standard = {}
+for _, id in ipairs(grid) do standard[id] = true end
 
--- f scales the tint away from white, sat the accent's saturation, gray is the
--- press darkening in percent when the press is not tinted.
+-- f scales the tint away from white, sat the accent's saturation.
 Theme.levels = {
-    { id = "medium", name = _("Medium"), f = 1, sat = 1, gray = 10,
+    { id = "medium", name = _("Medium"), f = 1, sat = 1,
         desc = _("The original sage strength. Gentle but visible.") },
-    { id = "strong", name = _("Strong"), f = 1.5, sat = 1.12, gray = 15,
+    { id = "strong", name = _("Strong"), f = 1.5, sat = 1.12,
         desc = _("Recommended for pastels on color e-ink.") },
-    { id = "vivid", name = _("Vivid"), f = 2, sat = 1.25, gray = 20,
-        desc = _("Clearly colored presses and cards.") },
+    { id = "vivid", name = _("Vivid"), f = 2, sat = 1.25,
+        desc = _("Clearly colored cards and selected tab.") },
 }
 local level_by_id = {}
 for i, level in ipairs(Theme.levels) do
     level.index = i
     level_by_id[level.id] = level
 end
-
-Theme.scopes = {
-    { id = "everywhere", name = _("Everywhere"), desc = _("Panel, sheets, popups, status bar and library") },
-    { id = "menus", name = _("Menus and sheets"), desc = _("Top panel, floating sheets and popups") },
-    { id = "panel", name = _("Top panel only"), desc = _("Everything else uses the gray press") },
-    { id = "off", name = _("Nowhere (classic gray)"), desc = _("The gray press from before the trial") },
-}
-local scope_by_id = {}
-for _, scope in ipairs(Theme.scopes) do scope_by_id[scope.id] = scope end
 
 Theme.accents = {
     { "icons", _("Row and rail icons") },
@@ -160,17 +150,33 @@ function Theme.hardcoverPaper(paper)
     }
 end
 
-function Theme.shelfWood(id, row)
+local night_shelf_oak = { 0x574535, 0x3d3027, 0x624d3b, 0x251e19, 0x2c231b }
+local night_shelf_gray = { 0x494949, 0x333333, 0x555555, 0x222222, 0x262626 }
+
+function Theme.shelfWood(id, row, night)
     local colors, drift = {}, (row - 1) % 3
     for i, value in ipairs(shelf_woods[id] or shelf_woods.oak) do
         local color = triple(value)
+        if night then
+            local oak, target = triple(shelf_woods.oak[i]), triple(night_shelf_oak[i])
+            for channel = 1, 3 do
+                color[channel] = target[channel] + (color[channel] - oak[channel]) * 0.35
+            end
+            color = rounded(color)
+        end
         if drift == 1 then
-            color = rounded(mix(color, shelf_warmth, 0.056))
+            color = rounded(mix(color, shelf_warmth, night and 0.014 or 0.056))
         elseif drift == 2 then
             color = rounded(mix(color, { 0, 0, 0 }, 0.0384))
         end
         colors[i] = color
     end
+    return colors
+end
+
+function Theme.shelfNightGrayscale()
+    local colors = {}
+    for i, color in ipairs(night_shelf_gray) do colors[i] = triple(color) end
     return colors
 end
 
@@ -225,7 +231,7 @@ local SAGE_MEDIUM = {
     rail_icon = triple(0x435845),
 }
 
--- A color as it shows at night with "Keep palette hues": turned, then
+-- A color as it shows at night after one hue rotation, then
 -- inverted by the screen.
 local function painted(c)
     local turned = Theme.rotate(c)
@@ -240,10 +246,14 @@ function Theme.tokens(palette_id, level_id)
     local key = palette.id .. ":" .. level.id
     local tokens = token_cache[key]
     if tokens then return tokens end
-    local accent = saturate(palette.accent, level.sat)
+    local accent = palette.custom and palette.accent or saturate(palette.accent, level.sat)
     local tint = mix(WHITE, palette.tint, level.f)
+    if palette.custom then
+        local strength = ({ medium = 0.16, strong = 0.24, vivid = 0.34 })[level.id]
+        tint = mix(WHITE, palette.square, strength)
+    end
     tokens = {
-        palette = palette.id, level = level.id, gray = level.gray,
+        palette = palette.id, level = level.id,
         accent = rounded(accent), tint = rounded(tint),
         card = rounded(mix(PAPER, tint, 0.45)), card_line = rounded(mix(tint, accent, 0.35)),
         rail = rounded(mix(PAPER, tint, 0.5)), rail_line = rounded(mix(tint, accent, 0.22)),
@@ -268,7 +278,7 @@ function Theme.tokens(palette_id, level_id)
         text = rounded(mix(tokens.accent, INK, step * 0.05))
     end
     tokens.text = text
-    -- The same 5:1 floor as painted at night with "Keep palette hues": the
+    -- The same 5:1 floor as painted in Night mode: the
     -- turned hue after the inversion, on paper, a card and the wash. Only a
     -- few light-blue and pink accents step further toward ink.
     local function nightPasses(c)
@@ -308,12 +318,13 @@ local NEUTRAL = {
 
 -- ── Settings ────────────────────────────────────────────────────────────
 local PREFIX = "kobo_theme_"
+Theme.HIGHLIGHT_PREFIX = "fern-"
 local ACCENT_ALL = { icons = true, rail = true, checks = true, labels = true }
 
 Theme.defaults = {
-    palette = "sage", intensity = "strong", press = "everywhere", accent = ACCENT_ALL, surfaces = true,
-    night_hues = false, background = false, bars = false, shelves = false, highlight = false,
-    contrast = false, night_palette = false,
+    palette = "sage", intensity = "strong", accent = ACCENT_ALL, surfaces = true,
+    background = false, bars = true, shelves = true, highlight = true,
+    contrast = false, night_palette = false, night_intensity = false, night_kept = false,
 }
 -- Battery rows: stored for KoboBatteryIcon.lua under its own keys.
 Theme.battery = {
@@ -339,10 +350,151 @@ local function write(key, value)
     if value == nil and store.delSetting then store:delSetting(key) else store:saveSetting(key, value) end
 end
 
+-- Names are independent of the RGB key. Editing a color never changes
+-- the pastel registered for a highlight made with its earlier RGB value.
+local function isHex(id)
+    return type(id) == "string" and id:match("^#%x%x%x%x%x%x$")
+end
+
+local function register(id, name, wood)
+    local square = triple(tonumber(id:sub(2), 16))
+    local accent = square
+    while Theme.contrast(accent, WHITE) < 4.5 do
+        accent = rounded(mix(accent, { 0, 0, 0 }, 0.08))
+    end
+    Theme.palettes[id] = { id = id, name = name, custom = true, square = square, accent = accent,
+        tint = rounded(mix(WHITE, square, 0.16)), wood = wood == true }
+end
+
+local function customList()
+    local saved = read(PREFIX .. "colors")
+    local list = {}
+    if type(saved) == "table" then
+        for _, entry in ipairs(saved) do
+            if type(entry) == "table" and isHex(entry.id) and type(entry.name) == "string" then
+                list[#list + 1] = entry
+            end
+        end
+    end
+    return list
+end
+
+-- The former Night keys stay untouched for rollback. A stored false in
+-- the new key means the user shared or reset the palette after upgrading.
+local function writeChoice(name, value)
+    if name == "night_palette" then
+        name = "night_color"
+        if value == nil and read(PREFIX .. "night_palette") ~= nil then value = false end
+    end
+    write(PREFIX .. name, value)
+end
+
+local function firstCharacters(text, limit)
+    for pos in text:gmatch("()[^\128-\191]") do
+        if limit == 0 then return text:sub(1, pos - 1) end
+        limit = limit - 1
+    end
+    return text
+end
+
+local function uniqueName(base, numbered)
+    local used = {}
+    local lower = require("util").stringLower or string.lower
+    for _, palette in pairs(Theme.palettes) do used[lower(palette.name)] = true end
+    base = firstCharacters(base, 24)
+    if not numbered and not used[lower(base)] then return base end
+    local i = numbered and 1 or 2
+    while true do
+        local suffix = " " .. i
+        local name = firstCharacters(base, 24 - #suffix) .. suffix
+        if not used[lower(name)] then return name end
+        i = i + 1
+    end
+end
+
+local function loadColors()
+    local extra = read(PREFIX .. "night_extra")
+    for _, entry in ipairs(customList()) do
+        register(entry.id, entry.name, entry.wood)
+        -- An earlier edit could move the selection into a square but leave
+        -- its former name reserved by the obsolete overflow entry.
+        if type(extra) == "table" and (extra.id == entry.id or
+                (extra.name == entry.name and extra.id ~= read(PREFIX .. "night_color")
+                    and extra.id ~= read(PREFIX .. "night_kept"))) then
+            write(PREFIX .. "night_extra", nil)
+            extra = nil
+        end
+    end
+    -- A converted Night color can be used even when all twelve slots are taken.
+    if type(extra) == "table" and isHex(extra.id) and type(extra.name) == "string"
+            and not Theme.palettes[extra.id] then
+        register(extra.id, extra.name, extra.wood)
+        Theme.palettes[extra.id].unlisted = true
+    end
+    for i, key in ipairs{ "palette", "night_color", "night_kept", "day_other", "night_other" } do
+        local id = read(PREFIX .. key)
+        if isHex(id) and not Theme.palettes[id] then
+            register(id, uniqueName(_("Custom"), true))
+        end
+    end
+end
+loadColors()
+
+-- Earlier versions inverted an independently chosen Night palette by
+-- default. Rotate its original accent once to preserve the hue the reader
+-- actually saw. Write the selection last so an interrupted update can retry.
+local function upgradeNight()
+    if read(PREFIX .. "night_color") ~= nil then return end
+    local old = read(PREFIX .. "night_palette")
+    if not old then return end
+    if isHex(old) and not Theme.palettes[old] then register(old, _("My color")) end
+    local palette = Theme.palettes[old]
+    if not palette then return end
+    local level = read(PREFIX .. "intensity")
+    if not level_by_id[level] then level = Theme.defaults.intensity end
+    local id = old
+    if read(PREFIX .. "night_hues") ~= true then
+        local seen = Theme.rotate(Theme.tokens(old, level).accent)
+        id = string.format("#%02x%02x%02x", unpack(seen))
+        for _, key in ipairs(grid) do
+            local c = Theme.tokens(key, level).accent
+            if c[1] == seen[1] and c[2] == seen[2] and c[3] == seen[3] then
+                id = key
+                break
+            end
+        end
+        local colors = customList()
+        for _, entry in ipairs(colors) do
+            if entry.id:lower() == id then id = entry.id; break end
+        end
+        if not Theme.palettes[id] then
+            local label = require("ffi/util").template(_("%1 at night"), firstCharacters(palette.name, 15))
+            label = uniqueName(label)
+            local entry = { id = id, name = label, wood = palette.wood or nil }
+            register(id, label, palette.wood)
+            if #colors < 12 then
+                colors[#colors + 1] = entry
+                write(PREFIX .. "colors", colors)
+            else
+                write(PREFIX .. "night_extra", entry)
+                Theme.palettes[id].unlisted = true
+            end
+        elseif palette.wood and not Theme.palettes[id].wood then
+            -- Two choices can have the same RGB but different shelf material.
+            -- Keep the user's existing color unchanged in Light mode.
+            write(PREFIX .. "night_wood", id)
+        end
+    end
+    write(PREFIX .. "night_intensity", level)
+    writeChoice("night_palette", id)
+end
+upgradeNight()
+
 local validate = {
+    night_intensity = function(v) return level_by_id[v] and v or false end,
+    night_kept = function(v) return Theme.palettes[v] and v or false end,
     palette = function(v) return Theme.palettes[v] and v end,
     intensity = function(v) return level_by_id[v] and v end,
-    press = function(v) return scope_by_id[v] and v end,
     night_palette = function(v) return Theme.palettes[v] and v or false end,
     accent = function(v)
         if type(v) ~= "table" then return nil end
@@ -352,10 +504,22 @@ local validate = {
     end,
 }
 
+-- An existing global highlight color counts as a choice until the reader
+-- explicitly switches palette highlights on. Keep both switch answers.
+local function defaultFor(name)
+    if name == "highlight" then
+        local color = read("highlight_color")
+        if type(color) == "string" and color ~= "" and color:sub(1, #Theme.HIGHLIGHT_PREFIX) ~= Theme.HIGHLIGHT_PREFIX then
+            return false
+        end
+    end
+    return Theme.defaults[name]
+end
+
 -- The value of a setting, or its default when unset or invalid.
 function Theme.get(name)
-    local default = Theme.defaults[name]
-    local value = read(PREFIX .. name)
+    local default = defaultFor(name)
+    local value = read(PREFIX .. (name == "night_palette" and "night_color" or name))
     if validate[name] then
         value = value ~= nil and validate[name](value)
         if value == nil or (value == false and name ~= "night_palette") then return default end
@@ -401,7 +565,7 @@ local function changed(name)
     end
 end
 
--- Store a setting; a default value clears its key. True when it changed.
+-- A default value clears its key except for an explicit highlight choice.
 function Theme.set(name, value)
     if Theme.defaults[name] == nil then return false end
     if validate[name] then
@@ -412,10 +576,167 @@ function Theme.set(name, value)
         value = value == true
     end
     if same(Theme.get(name), value) then return false end
-    if same(value, Theme.defaults[name]) then value = nil end
-    write(PREFIX .. name, value)
+    -- Before separate intensities existed the saved Night choice used the
+    -- same strength as Light. Keep that strength when Light first changes.
+    if name == "intensity" and Theme.separate() and not Theme.get("night_intensity") then
+        write(PREFIX .. "night_intensity", Theme.get("intensity"))
+    end
+    if name ~= "highlight" and same(value, Theme.defaults[name]) then value = nil end
+    writeChoice(name, value)
     changed(name)
     return true
+end
+
+-- The stock Night mode action already saved the change and requested its refresh.
+function Theme.modeChanged()
+    changed("night_palette")
+end
+
+function Theme.separate()
+    return Theme.get("night_palette") ~= false
+end
+
+function Theme.activeLevel(night)
+    if night == nil then night = Theme.night() end
+    return night and Theme.separate() and Theme.get("night_intensity") or Theme.get("intensity")
+end
+
+function Theme.setSeparate(on)
+    if on == Theme.separate() then return false end
+    if on then
+        if not Theme.get("night_intensity") then write(PREFIX .. "night_intensity", Theme.get("intensity")) end
+        return Theme.set("night_palette", Theme.get("night_kept") or Theme.get("palette"))
+    end
+    write(PREFIX .. "night_kept", Theme.activePalette(true))
+    write(PREFIX .. "night_intensity", Theme.activeLevel(true))
+    return Theme.set("night_palette", false)
+end
+
+function Theme.grid()
+    local list, seen = {}, {}
+    local function add(id)
+        if Theme.palettes[id] and not Theme.palettes[id].unlisted and not seen[id] then
+            list[#list + 1], seen[id] = id, true
+        end
+    end
+    for _, id in ipairs(grid) do add(id) end
+    for _, entry in ipairs(customList()) do add(entry.id) end
+    for i, key in ipairs{ "palette", "night_color", "night_kept", "day_other", "night_other" } do
+        add(read(PREFIX .. key))
+    end
+    return list
+end
+
+local function remember(key, id)
+    if standard[id] or Theme.palettes[id].unlisted then return end
+    for _, entry in ipairs(customList()) do if entry.id == id then return end end
+    write(PREFIX .. key .. "_other", id)
+end
+
+function Theme.choose(id)
+    local night = Theme.night() and Theme.separate()
+    local old = Theme.activePalette()
+    if not Theme.palettes[id] or old == id then return false end
+    local side = night and "night" or "day"
+    remember(side, old)
+    write(PREFIX .. side .. "_before", old)
+    return Theme.set(night and "night_palette" or "palette", id)
+end
+
+function Theme.customColors()
+    return customList()
+end
+
+local function replaceColor(was, id, colors, extra)
+    local old = Theme.snapshot()
+    if was and not Theme.palettes[was] then return false end
+    if was and was ~= id then
+        -- A deleted or edited color can still occur in a closed book.
+        local pastels = read(PREFIX .. "pastels")
+        local kept = {}
+        if type(pastels) == "table" then
+            for key, value in pairs(pastels) do if isHex(key) and isHex(value) then kept[key] = value end end
+        end
+        kept[was] = Theme.highlightHex(was)
+        write(PREFIX .. "pastels", kept)
+        for _, side in ipairs{ "day", "night" } do
+            local key = side == "day" and "palette" or "night_palette"
+            local before = read(PREFIX .. side .. "_before")
+            local fallback = before ~= was and Theme.palettes[before] and before or Theme.defaults.palette
+            if old[key] == was then old[key] = id or fallback end
+            for _, suffix in ipairs{ "_before", "_other" } do
+                local field = PREFIX .. side .. suffix
+                if read(field) == was then write(field, id) end
+            end
+        end
+        if old.night_kept == was then old.night_kept = id or false end
+    end
+    if extra then
+        -- All twelve squares are occupied. Edit the selected Night color in place.
+        write(PREFIX .. "night_extra", extra)
+        register(id, extra.name, extra.wood)
+        Theme.palettes[id].unlisted = true
+    else
+        write(PREFIX .. "colors", colors)
+        if was and Theme.palettes[was].unlisted then write(PREFIX .. "night_extra", nil) end
+        if id then register(id, colors[#colors].name, colors[#colors].wood) end
+    end
+    if not was then return Theme.choose(id) end
+    if not Theme.restore(old) then changed(nil) end
+    if was ~= id then Theme.palettes[was] = nil end
+    return true
+end
+
+function Theme.saveColor(was, id, name)
+    if not isHex(id) or type(name) ~= "string" then return false end
+    if was and not (Theme.palettes[was] and Theme.palettes[was].custom) then return false end
+    name = name:match("^%s*(.-)%s*$")
+    if name == "" then return false, _("Write a name first.") end
+    if was and was == id and Theme.palettes[was].name == name then return true end
+    if select(2, name:gsub("[^\128-\191]", "")) > 24 then return false, _("Up to 24 characters") end
+    local lower = require("util").stringLower or string.lower
+    local choices = Theme.grid()
+    local extra = read(PREFIX .. "night_extra")
+    if type(extra) == "table" and Theme.palettes[extra.id] then choices[#choices + 1] = extra.id end
+    for i, other in ipairs(choices) do
+        local p = Theme.palettes[other]
+        if other ~= was then
+            if lower(name) == lower(p.name) then return false, _("Another color has this name.") end
+            if other:lower() == id:lower() then
+                return false, require("ffi/util").template(_("%1 is already this color."), p.name)
+            end
+        end
+    end
+    local colors = {}
+    for _, entry in ipairs(customList()) do
+        if entry.id ~= was then colors[#colors + 1] = entry end
+    end
+    id = id:lower()
+    local entry = { id = id, name = name, wood = was == id and Theme.palettes[was].wood or nil }
+    if #colors >= 12 then
+        if was and Theme.palettes[was].unlisted then return replaceColor(was, id, colors, entry) end
+        return false, _("You have room for 12 colors of your own.")
+    end
+    colors[#colors + 1] = entry
+    return replaceColor(was, id, colors)
+end
+
+function Theme.deleteColor(id)
+    local colors, removed = {}, false
+    for _, entry in ipairs(customList()) do
+        if entry.id == id then removed = true else colors[#colors + 1] = entry end
+    end
+    if not removed then return false end
+    local saved, previous = Theme.snapshot(), customList()
+    replaceColor(id, nil, colors)
+    local generation = Theme.generation
+    return function()
+        if Theme.generation ~= generation then return false end
+        write(PREFIX .. "colors", previous)
+        loadColors()
+        if not Theme.restore(saved) then changed(nil) end
+        return true
+    end
 end
 
 function Theme.setAccent(part, on)
@@ -450,25 +771,35 @@ end
 -- True while every theme setting is at its default (the battery rows are not
 -- part of the look that "Restore the default look" names).
 function Theme.isDefault()
-    for name, default in pairs(Theme.defaults) do
-        if not same(Theme.get(name), default) then return false end
+    for name in pairs(Theme.defaults) do
+        if name ~= "night_kept" and name ~= "night_intensity"
+                and not same(Theme.get(name), defaultFor(name)) then return false end
     end
     return true
 end
 
 function Theme.reset()
     if Theme.isDefault() then return false end
-    for name in pairs(Theme.defaults) do write(PREFIX .. name, nil) end
+    remember("day", Theme.activePalette(false))
+    local earlier = Theme.get("night_palette") or Theme.get("night_kept")
+    if earlier then remember("night", earlier) end
+    for name in pairs(Theme.defaults) do writeChoice(name, nil) end
     changed(nil)
     return true
 end
 
--- The stored look, for the Undo after "Restore the default look": every
--- theme setting as stored (nil for an unset key), accents copied.
+-- An unset highlight switch follows the global color. Undo must distinguish
+-- it from an explicit switch with the same value.
+local function snapshotValue(name)
+    if name == "highlight" then return read(PREFIX .. name) end
+    return Theme.get(name)
+end
+
+-- The stored look for Undo, with the accents copied.
 function Theme.snapshot()
     local saved = {}
     for name in pairs(Theme.defaults) do
-        local value = Theme.get(name)
+        local value = snapshotValue(name)
         if type(value) == "table" then
             local copy = {}
             for k, v in pairs(value) do copy[k] = v end
@@ -485,12 +816,13 @@ function Theme.restore(saved)
     if type(saved) ~= "table" then return false end
     local any = false
     for name, default in pairs(Theme.defaults) do
+        if name == "highlight" then default = nil end
         local value = saved[name]
         if value == nil then value = default end
-        if not same(Theme.get(name), value) then
+        if not same(snapshotValue(name), value) then
             any = true
             if same(value, default) then value = nil end
-            write(PREFIX .. name, value)
+            writeChoice(name, value)
         end
     end
     if any then changed(nil) end
@@ -512,32 +844,66 @@ function Theme.activePalette(night)
     return Theme.get("palette")
 end
 
+-- Compare the colors the screen will show. The transform is its own
+-- inverse, so the returned tokens still go through the normal painter.
+local function readableColors(r, custom, surfaces)
+    local function visible(c) return r.night and painted(c) or c end
+    local paper, card, rail = visible(r.paper), visible(r.card), visible(r.rail)
+    local far = r.night and WHITE or { 0, 0, 0 }
+    local function adjust(color, toward, minimum, backgrounds)
+        local from = visible(color)
+        for i = 0, 20 do
+            local c = rounded(mix(from, toward, i / 20))
+            local ok = true
+            for _, bg in ipairs(backgrounds) do
+                if Theme.contrast(c, bg) < minimum then ok = false; break end
+            end
+            if ok then return i == 0 and color or visible(c) end
+        end
+        return visible(toward)
+    end
+    if custom then r.accent = adjust(r.accent, far, 4.5, { paper, card, rail }) end
+    if surfaces then
+        r.rail_active = adjust(r.rail_active, visible(r.accent), 1.2, { paper, card })
+        if custom then r.tint = r.rail_active end
+    end
+    if not custom then return end
+    local all = { paper, card, rail, visible(r.rail_active) }
+    for _, key in ipairs{ "accent", "icon", "check", "rail_mark", "rail_icon", "rail_glyph" } do
+        r[key] = adjust(r[key], far, 3, all)
+    end
+    for _, key in ipairs{ "rail_line", "step_line", "card_line" } do
+        r[key] = adjust(r[key], far, 3, { paper, card })
+    end
+end
+
 -- Everything the consumers paint with, for the current settings and mode:
 --   accent, icon, check, label, rail_mark, rail_icon, rail_glyph
 --   tint, rail, rail_active, rail_line, card, card_line, step, step_line
 --   paper (menu and sheet background), bar, bar_line (nil: plain white bars)
---   gray (press darkening, percent), shelf, highlight, wood
+--   shelf, highlight, wood
 --   exact: the stock Sage look, for which the generated icon sets are used
 function Theme.resolved()
     local night = Theme.night()
     local cache = Theme._resolved
     if cache and cache.night == night then return cache end
-    local palette_id, level_id = Theme.activePalette(night), Theme.get("intensity")
+    local palette_id, level_id = Theme.activePalette(night), Theme.activeLevel(night)
     local t = Theme.tokens(palette_id, level_id)
     local accent, surfaces, boost = Theme.get("accent"), Theme.get("surfaces"), Theme.get("contrast")
     local function strong(c)
         return boost and rounded(mix(c, INK, 0.35)) or c
     end
     local r = {
-        night = night, palette = palette_id, level = level_id, gray = t.gray,
-        hues = night and Theme.get("night_hues"),
-        wood = Theme.palettes[palette_id].wood,
+        night = night, palette = palette_id, level = level_id,
+        hues = night, -- Existing panel and sheet painters consume this flag.
+        wood = Theme.palettes[palette_id].wood
+            or (night and Theme.separate() and read(PREFIX .. "night_wood") == palette_id),
         accent = strong(t.accent), tint = t.tint,
         icon = accent.icons and strong(t.accent) or INK,
         rail_icon = accent.icons and strong(t.rail_icon) or INK,
         rail_glyph = accent.icons and strong(t.glyph) or INK,
         check = accent.checks and strong(t.accent) or INK,
-        label = accent.labels and strong((night and Theme.get("night_hues")) and t.night_text or t.text) or MUTED,
+        label = accent.labels and strong(night and t.night_text or t.text) or MUTED,
         rail_mark = accent.rail and strong(t.accent) or INK,
         rail = surfaces and t.rail or NEUTRAL.rail,
         rail_active = surfaces and t.tint or NEUTRAL.rail_active,
@@ -552,26 +918,28 @@ function Theme.resolved()
         ink = INK, muted = MUTED, disabled = DISABLED, shadow = SHADOW, pair = PAIR, pair_line = PAIR_LINE,
         quote = QUOTE,
     }
+    local custom = Theme.palettes[palette_id].custom
+    if custom or (night and surfaces) then readableColors(r, custom, surfaces) end
     if Theme.get("bars") then r.bar, r.bar_line = t.tint, t.rail_line end
     -- The generated green, rail and rail-active glyph sets are this exact look.
-    r.exact = palette_id == "sage" and level_id == "medium" and not boost and not r.hues
+    r.exact = palette_id == "sage" and level_id == "medium" and not boost and not night
     Theme._resolved = r
     return r
 end
 
 -- The primary fill (a filled button with white text: the Playback speed sheet, the
 -- Speed page and the Choose headphones dialog) for an accent triple: the accent mixed
--- toward ink in 5 % steps until white text on it reaches 5:1. At night with
--- "Keep palette hues" the fill as it shows after the inversion must reach
+-- toward ink in 5 % steps until white text on it reaches 5:1. In Night mode
+-- the fill as it shows after the inversion must reach
 -- 5:1 against the inverted white text too. Returns a day-space triple of
 -- whole numbers; the caller paints it through Theme.display like any token.
 function Theme.primaryFill(accent)
     if type(accent) ~= "table" then accent = Theme.resolved().accent end
     local ok, r = pcall(Theme.resolved)
-    local hues = ok and type(r) == "table" and r.hues
+    local night = ok and type(r) == "table" and r.night
     local function passes(c)
         if Theme.contrast(WHITE, c) < 5 then return false end
-        return not hues or Theme.contrast(painted(c), painted(WHITE)) >= 5
+        return not night or Theme.contrast(painted(c), painted(WHITE)) >= 5
     end
     local c, step = rounded(accent), 0
     while step < 20 and not passes(c) do
@@ -581,11 +949,11 @@ function Theme.primaryFill(accent)
     return c
 end
 
--- A token as painted: with "Keep palette hues" on, night mode gets the hue
+-- A token as painted: in Night mode the hue is
 -- turned so that the buffer's inversion restores it.
 function Theme.display(c)
     local r = Theme.resolved()
-    return r.hues and Theme.rotate(c) or c
+    return r.night and Theme.rotate(c) or c
 end
 
 -- The Blitbuffer color of a triple: RGB32 in color, its luma gray otherwise.
@@ -596,27 +964,6 @@ function Theme.color(c, rgb)
         return BB.ColorRGB32(c[1], c[2], c[3], 0xFF)
     end
     return BB.Color8(Theme.luma(c))
-end
-
--- ── Press feedback ──────────────────────────────────────────────────────
--- zone: panel, sheet, popup, status or library (KoboPressFeedback's `zone`).
--- Returns whether the press is the color tint in that zone, the tint, and the
--- gray press opacity (0..1) used otherwise and without color.
--- The Playback speed sheet ("dial") and the Choose headphones dialog ("picker") are outside the
--- press-tint trial: they press in the gray under every scope, "Everywhere"
--- (the default) included, until the trial is decided.
-local OUTSIDE_TRIAL = { dial = true, picker = true }
-function Theme.pressScope(scope, zone)
-    if OUTSIDE_TRIAL[zone] then return false end
-    if scope == "everywhere" then return true end
-    if scope == "menus" then return zone == "panel" or zone == "sheet" or zone == "popup" end
-    if scope == "panel" then return zone == "panel" end
-    return false
-end
-
-function Theme.press(zone)
-    local r = Theme.resolved()
-    return Theme.pressScope(Theme.get("press"), zone), Theme.display(r.tint), r.gray / 100
 end
 
 -- ── Icons ───────────────────────────────────────────────────────────────
@@ -699,10 +1046,8 @@ local function paintBarPart(token, bb, x, y, w, h)
     local BB = require("ffi/blitbuffer")
     local ok, Device = pcall(require, "device")
     local screen = ok and type(Device) == "table" and Device.screen
-    -- At night the inverted tint would change hue: without "Keep palette hues"
-    -- the bar takes the tint's gray.
     local rgb = screen and screen.isColorEnabled and screen:isColorEnabled() and bb:getType() == BB.TYPE_BBRGB32
-        and (not r.night or r.hues)
+
     if rgb then
         c = Theme.display(c)
         bb:paintRectRGB32(x, y, w, h, BB.ColorRGB32(c[1], c[2], c[3], 0xFF))
@@ -729,10 +1074,9 @@ end
 -- ── Highlights ──────────────────────────────────────────────────────────
 -- Each palette has a fixed pastel registered as a highlight color name, so a
 -- stored highlight keeps its color when the palette changes later.
-Theme.HIGHLIGHT_PREFIX = "fern-"
 
 function Theme.highlightName(palette_id)
-    return Theme.HIGHLIGHT_PREFIX .. (palette_id or Theme.get("palette"))
+    return Theme.HIGHLIGHT_PREFIX .. (palette_id or Theme.activePalette())
 end
 
 function Theme.highlightHex(palette_id)
@@ -747,7 +1091,7 @@ end
 function Theme.highlightDefault(current, fallback, picked)
     local ours = type(current) == "string" and current:sub(1, #Theme.HIGHLIGHT_PREFIX) == Theme.HIGHLIGHT_PREFIX
     if not Theme.get("highlight") then
-        if ours then return fallback end
+        if ours or current == nil then return fallback end
         return current
     end
     if ours or current == nil or (current == fallback and not picked) then return Theme.highlightName() end
@@ -772,8 +1116,10 @@ function Theme.batterySoft()
     local day_id, night_id = Theme.get("palette"), Theme.activePalette(true)
     local day, night = SOFT_SAGE, SOFT_SAGE_NIGHT
     if not approved(day_id) then day = rounded(mix(WHITE, Theme.palettes[day_id].tint, f)) end
-    if not approved(night_id) then
-        local t = Theme.tokens(night_id, level.id)
+    -- The battery's Soft fill follows the intensity of its own mode.
+    local night_level = Theme.activeLevel(true)
+    if night_id ~= "sage" or night_level ~= "medium" then
+        local t = Theme.tokens(night_id, night_level)
         night = rounded(mix(t.accent, t.tint, 0.12))
     end
     return { day[1], day[2], day[3] }, { night[1], night[2], night[3] }

@@ -1,0 +1,2065 @@
+[
+ {
+  "id": "bottom-player",
+  "name": "Bottom player",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/playerbar.lua:287",
+  "trigger": "Start narration with Player opens as set to Bottom player or Last used, open a read-along book with Keep the audiobook bar on and one of those two choices, play an audio file without a book, Narration settings › Open the player, the up-chevron button or a hold on Play on the minified player, or tap the title or time of the classic bar",
+  "measurements": "bottom-player",
+  "book_page": true,
+  "behavior": [
+   "In a book with narration, tapping the times changes nothing: they already count the chapter. The switch exists only for an audio file whose chapters are known.",
+   "The skip buttons show 15 or 30, as chosen for Corner player: Back and Corner player: Skip.",
+   "✕ stops narration and closes the player. With Keep the audiobook bar on, a read-along book keeps the player on screen, stopped; so it does when the Sleep timer or the book ends, or with a gesture or headphones that stop narration. Closing the book takes the player away."
+  ],
+  "states": [
+   {
+    "tag": "playing",
+    "reach": "Start narration, or Open the player",
+    "condition": "Narration runs. The times count the chapter when its length is known, otherwise the recording. The line above has the chapter’s name with its place, such as “8 of 31”.",
+    "pictures": [
+     {"asset": "e1582f40beb76fe1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#e3e1d6", "#000000"], "bands": [[50, 1305, 1143, 35], [47, 1380, 1172, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "paused",
+    "reach": "Start narration, or Open the player",
+    "condition": "Paused on the narrated page: the button shows Play, and the chevron that closes the bar stays instead of Return to narration",
+    "builder": "forks/audiobook.koplugin/playerbar.lua:625",
+    "pictures": [
+     {"asset": "ccf17d1efd5259a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#e3e1d6", "#000000"], "bands": [[50, 1305, 1143, 35], [47, 1380, 1172, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "paused-away",
+    "reach": "Start narration, or Open the player",
+    "condition": "Paused on another page, with Return to narration",
+    "pictures": [
+     {"asset": "7744ffc606d51502", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#77766c"], "bands": [[50, 1296, 1143, 48], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "stopped",
+    "reach": "With Keep the audiobook bar on in General settings, open a read-along book, or start narration and tap ✕. Turning the switch on in an open read-along book brings the player at once.",
+    "condition": "No narration runs: the button shows Play, the chevron that closes the bar is there, and the page has no narration highlight. Before the first Play the times start at the saved place, or at 0:00 of the first chapter. Right after the switch is turned on, before any narration was prepared, the line above has the book’s title and both times are 0:00.",
+    "builder": "forks/audiobook.koplugin/mediasync.lua:1039",
+    "pictures": [
+     {"asset": "05e189484ae3dcc0", "kind": "render", "date": "2026-12-23", "note": "Simulated playback, stopped", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#77766c"], "bands": [[50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "playing-away",
+    "reach": "Turn to another page while narration plays",
+    "condition": "Narration plays while another page is shown: Return to narration takes the place of the chevron, and the button shows Pause",
+    "builder": "forks/audiobook.koplugin/playerbar.lua:266",
+    "pictures": [
+     {"asset": "d0ce4d48dee0b3d9", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#77766c"], "bands": [[50, 1296, 1143, 48], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "chapter-time",
+    "reach": "Play an audio file with chapters, then tap the times on the bottom player",
+    "condition": "The two times count the chapter instead of the whole file",
+    "builder": "forks/audiobook.koplugin/audiobookplayer.lua:1619",
+    "pictures": [
+     {"asset": "cffa763a3a52d1c0", "kind": "render", "date": "2026-12-25", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#e3e1d6"], "bands": [[50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "no-chapter",
+    "reach": "Play unaligned audiobook with a file that has no chapters",
+    "condition": "The line above the times has the name of the recording, without “n of m”: no chapter is known, and the recording is not part of a Playlist. A track of a Playlist shows its place in the list, such as “2 of 9”, even without chapters.",
+    "builder": "forks/audiobook.koplugin/playerbar.lua:199",
+    "pictures": [
+     {"asset": "ed9baaf6dfa6bdfb", "kind": "render", "date": "2026-12-25", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#e3e1d6"], "bands": [[50, 1305, 1143, 35], [47, 1380, 1172, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "timer-running",
+    "reach": "Start the Sleep timer while the bottom player is open",
+    "condition": "The Sleep timer button is tinted and shows the minutes left, such as “12 min”",
+    "builder": "forks/audiobook.koplugin/playerbar.lua:677",
+    "pictures": [
+     {"asset": "1d928ab00882f60d", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#d1e0d9", "#000000"], "bands": [[50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "loading",
+    "reach": "Start narration, or Open the player",
+    "condition": "The recording is being prepared. “Loading…” appears above the hourglass.",
+    "pictures": [
+     {"asset": "3495d7081b7d4d60", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#d1e0d9", "#000000"], "bands": [[50, 1305, 1143, 35], [573, 1386, 117, 26], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "loading-count",
+    "reach": "Start narration, or Open the player",
+    "condition": "“Loading %1 / %2” while parts are read",
+    "pictures": [
+     {"asset": "48009ae4db6297c8", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#d1e0d9", "#000000"], "bands": [[50, 1305, 1143, 35], [553, 1386, 158, 26], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "seeking",
+    "reach": "Start narration, or Open the player",
+    "condition": "The progress pill is dragged",
+    "pictures": [
+     {"asset": "962b2f0d4d48cacf", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#77766c"], "bands": [[50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "locked",
+    "reach": "Start narration, or Open the player",
+    "condition": "Lock is on",
+    "pictures": [
+     {"asset": "92d9979ebcacbc88", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#252a24", "#b2ccc1", "#e3e1d6"], "bands": [[109, 1306, 269, 26], [45, 1380, 1174, 33], [880, 1558, 352, 100]]}
+    ]
+   },
+   {
+    "tag": "unlock-held",
+    "reach": "Start narration, or Open the player",
+    "condition": "Hold to unlock is being held and half filled",
+    "pictures": [
+     {"asset": "6ff9547c567c7ea8", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#b2ccc1", "#252a24", "#176343"], "bands": [[111, 1306, 280, 26], [45, 1380, 1174, 33], [880, 1558, 352, 100]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "reach": "Start narration, or Open the player",
+    "condition": "The Kobo is turned",
+    "pictures": [
+     {"asset": "e588441a996342c6", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 848, 1680, 416], "stored": [840, 632], "colors": ["#ffffff", "#176343", "#e3e1d6", "#000000"], "bands": [[50, 889, 1559, 30], [47, 964, 1588, 33], [450, 1010, 780, 116], [32, 1142, 1616, 100]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "reach": "Start narration, or Open the player",
+    "condition": "In Night mode the active Play or Pause button and the position dot use the displayed accent.",
+    "builder": "forks/audiobook.koplugin/playerbar.lua:546",
+    "pictures": [
+     {"asset": "315a7a94584a759b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#000000", "#d1a881", "#1c1e29", "#ffffff"], "bands": [[15, 1279, 1234, 386]]}
+    ]
+   },
+   {
+    "tag": "without-a-book",
+    "reach": "Narration settings › Play unaligned audiobook or Start music playlist on Home",
+    "condition": "The same bar over Home. It opens first; ⌄ then shows the classic bar.",
+    "builder": "forks/audiobook.koplugin/audiobookplayer.lua:573",
+    "pictures": [
+     {"asset": "ed9baaf6dfa6bdfb", "kind": "render", "date": "2026-12-25", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1264, 1264, 416], "stored": [632, 840], "colors": ["#ffffff", "#176343", "#000000", "#e3e1d6"], "bands": [[50, 1305, 1143, 35], [47, 1380, 1172, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "minified-player",
+  "name": "Minified player",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/audiobookplayer.lua:905",
+  "trigger": "⌄ on the bottom player, or start narration with Player opens as set to Minified player or Last used, or open a read-along book with Keep the audiobook bar on and one of those two choices",
+  "measurements": "minified-player",
+  "book_page": true,
+  "behavior": [
+   "It has no ✕. With Keep the audiobook bar on it stays on screen, stopped, when narration ends or is stopped in a read-along book, also after ✕ on the bottom player and then ⌄. With that switch off it goes away."
+  ],
+  "states": [
+   {
+    "tag": "playing",
+    "reach": "⌄ on the bottom player, or Player opens as › Minified player",
+    "condition": "Narration runs",
+    "pictures": [
+     {"asset": "ed4be2e6b9f2441c", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [846, 1603, 405, 64], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#cfcfcf", "#b1b1b1"], "bands": []}
+    ]
+   },
+   {
+    "tag": "paused",
+    "reach": "⌄ on the bottom player, or Player opens as › Minified player",
+    "condition": "Narration is paused",
+    "pictures": [
+     {"asset": "5c4fad6513391bff", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [846, 1603, 405, 64], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#cfcfcf"], "bands": []}
+    ]
+   },
+   {
+    "tag": "stopped",
+    "reach": "With Keep the audiobook bar on in General settings and the minified player chosen, open a read-along book, or stop narration",
+    "condition": "No narration runs: the round button shows Play, there is no Return to narration, and the page has no narration highlight",
+    "builder": "forks/audiobook.koplugin/mediasync.lua:1039",
+    "pictures": [
+     {"asset": "350249b8e65a8f07", "kind": "render", "date": "2026-12-23", "note": "Simulated playback, stopped", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [846, 1603, 405, 64], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#cfcfcf"], "bands": []}
+    ]
+   },
+   {
+    "tag": "speed-waiting",
+    "reach": "Change the speed on the minified player while narration runs",
+    "condition": "The Speed button shows the new speed with a dashed line until that speed is heard",
+    "builder": "forks/audiobook.koplugin/audiobookplayer.lua:93",
+    "pictures": [
+     {"asset": "243ce7c1b3694342", "kind": "render", "date": "2026-12-22", "note": "The app’s own window, with simulated inputs.", "frame": [1264, 1680], "crop": [846, 1603, 405, 64], "bounds": [846, 1603, 405, 64], "backdrop": "Book", "stored": [202, 32], "colors": ["#ffffff", "#999999", "#cfcfcf", "#b1b1b1"], "bands": []}
+    ]
+   },
+   {
+    "tag": "away-from-narration",
+    "reach": "⌄ on the bottom player, or Player opens as › Minified player",
+    "condition": "The page shown is not the narrated one",
+    "pictures": [
+     {"asset": "60e2c6dda122f556", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [778, 1603, 473, 64], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#cfcfcf"], "bands": []}
+    ]
+   },
+   {
+    "tag": "no-speed-button",
+    "reach": "⌄ on the bottom player, or Player opens as › Minified player",
+    "condition": "Show on the corner player is off",
+    "pictures": [
+     {"asset": "33ba11f218c9acb2", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [943, 1603, 308, 64], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#b1b1b1"], "bands": []}
+    ]
+   },
+   {
+    "tag": "see-through",
+    "reach": "⌄ on the bottom player, or Player opens as › Minified player",
+    "condition": "Corner player opacity is below 100%. It is 40% at first.",
+    "pictures": [
+     {"asset": "ed4be2e6b9f2441c", "kind": "render", "date": "2026-12-23", "note": "Simulated playback, with the 40% of a new install.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [846, 1603, 405, 64], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#cfcfcf", "#b1b1b1"], "bands": []}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "reach": "⌄ on the bottom player, or Player opens as › Minified player",
+    "condition": "The Kobo is turned",
+    "pictures": [
+     {"asset": "c33b7c6d985c347a", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [1262, 1187, 405, 64], "stored": [840, 632], "colors": ["#ffffff", "#999999", "#cfcfcf", "#b1b1b1"], "bands": []}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "no-player",
+  "name": "No player",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/audiobookplayer.lua:976",
+  "trigger": "Player opens as › No player",
+  "measurements": "reader",
+  "behavior": ["⌄ on a bottom player opened from here returns to the full page."],
+  "states": [
+   {
+    "tag": "playing",
+    "condition": "The full page with the narration highlight and no bar",
+    "pictures": [
+     {"asset": "cd4ea22c8f580220", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#999999"], "bands": [[85, 197, 986, 47]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "listening-lock-screen",
+  "name": "Listening lock screen",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/lockscreen.lua:401",
+  "trigger": "A short press of Power, or closing the sleep cover, while narration or a recording plays",
+  "measurements": "listening-lock-screen",
+  "behavior": [
+   "The Frontlight goes off when the screen locks. The sun button turns it on and off and looks the same either way.",
+   "With the sleep cover open, Power always unlocks, whether playback runs or is paused. Opening the sleep cover unlocks too. While it is closed, a press of Power does nothing. Unlocking goes back to the narrated page and closes any window above it.",
+   "Without this screen and with playback paused, Power puts the Kobo to sleep as usual. A hold of two seconds on Power turns the Kobo off, locked or not.",
+   "Plugging in USB while locked shows no question and no sign. The Kobo only charges, and the battery at the top changes."
+  ],
+  "states": [
+   {
+    "tag": "playing",
+    "reach": "A short press of Power, or closing the sleep cover, while narration plays",
+    "condition": "The clock at the left, a sun button in the middle and the battery at the right; below them the cover and the bottom player without the chevron that closes it.",
+    "pictures": [
+     {"asset": "91f8f79a1891d3ad", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#7da49f", "#176343", "#4d7776"], "bands": [[49, 28, 1164, 48], [285, 120, 694, 1040], [50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "controls-locked",
+    "reach": "A short press of Power, or closing the sleep cover, while narration plays",
+    "condition": "Lock is on",
+    "pictures": [
+     {"asset": "7ec48ed77be7b5a5", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#252a24", "#7da49f", "#b2ccc1"], "bands": [[49, 28, 1164, 48], [285, 120, 694, 1040], [111, 1306, 280, 26], [45, 1380, 1174, 33], [880, 1558, 352, 100]]}
+    ]
+   },
+   {
+    "tag": "no-cover",
+    "reach": "A short press of Power, or closing the sleep cover, while narration plays",
+    "condition": "The book has no cover, or one that can’t be read: black behind the clock, the sun button, the battery and the bottom player. Light mode shows the colors of Night mode here.",
+    "pictures": [
+     {"asset": "b06040acf9020061", "kind": "render", "date": "2026-12-25", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#176343", "#ffffff"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "unlock-held",
+    "reach": "A short press of Power, or closing the sleep cover, while narration plays",
+    "condition": "Hold to unlock is being held",
+    "pictures": [
+     {"asset": "ca6bf32f2232fbe6", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#7da49f", "#252a24", "#b2ccc1"], "bands": [[49, 28, 1164, 48], [285, 120, 694, 1040], [111, 1306, 280, 26], [45, 1380, 1174, 33], [880, 1558, 352, 100]]}
+    ]
+   },
+   {
+    "tag": "chapters-open",
+    "reach": "Open Chapters on the listening lock screen.",
+    "condition": "The recording Chapters list marks the current chapter and shows chapter lengths.",
+    "measurements": "window-list",
+    "builder": "forks/audiobook.koplugin/mediasync.lua:4256",
+    "missing": "The first render lacked the list font. The retry drew the list with a selected chapter that disagreed with the title on the listening lock screen."
+   },
+   {
+    "tag": "speed-open",
+    "reach": "Hold the Speed button on the listening lock screen",
+    "condition": "Playback speed opens above the listening lock screen",
+    "builder": "forks/audiobook.koplugin/playerbar.lua:1049",
+    "measurements": "playback-speed",
+    "pictures": [
+     {"asset": "035ee1ea392f49b6", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#252a24"], "bands": [[94, 447, 1067, 57], [136, 626, 992, 93], [567, 786, 131, 23], [114, 887, 1037, 85], [92, 974, 1069, 17], [91, 1040, 182, 28], [118, 1104, 1037, 93]]}
+    ]
+   },
+   {
+    "tag": "timer-open",
+    "reach": "Open Sleep timer on the listening lock screen.",
+    "condition": "The timer offers presets and a custom time. A running timer shows its remaining time.",
+    "builder": "forks/audiobook.koplugin/ferntimer.lua:182",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "ce9273816bc67404", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 465, 1072, 750], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#eff3e7"], "bands": [[139, 513, 383, 56], [132, 633, 998, 90], [132, 739, 998, 90], [381, 863, 502, 104], [417, 1013, 430, 37], [132, 1085, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "reach": "A short press of Power, or closing the sleep cover, while narration plays",
+    "condition": "The Kobo is turned",
+    "pictures": [
+     {"asset": "91b336f2fdf6c06e", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#176343", "#7da49f", "#e3e1d6"], "bands": [[49, 28, 1580, 48], [632, 120, 416, 624], [50, 889, 1559, 30], [47, 964, 1588, 33], [450, 1010, 780, 116], [32, 1142, 1616, 100]]}
+    ]
+   },
+   {
+    "tag": "paused",
+    "reach": "Pause on the listening lock screen",
+    "condition": "Paused. The Kobo goes to sleep by itself after five minutes paused and disconnected, or after fifteen minutes paused whatever the connection. After that sleep it wakes on the book page.",
+    "pictures": [
+     {"asset": "084277e55fb4ce9b", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#7da49f", "#176343", "#4d7776"], "bands": [[49, 28, 1164, 48], [285, 120, 694, 1040], [50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "charging",
+    "reach": "Lock the screen while the Kobo charges",
+    "condition": "The battery at the top uses its charging color",
+    "builder": "forks/audiobook.koplugin/lockscreen.lua:379",
+    "pictures": [
+     {"asset": "7dba126de47c902a", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#7da49f", "#176343", "#4d7776"], "bands": [[49, 28, 1164, 48], [285, 120, 694, 1040], [50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   },
+   {
+    "tag": "flat-cover",
+    "reach": "Turn Hardcover off, then lock the screen while narration plays",
+    "condition": "Hardcover is off: a flat cover with a thin edge",
+    "builder": "forks/audiobook.koplugin/lockscreen.lua:426",
+    "pictures": [
+     {"asset": "afe54acf8af81bf0", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#7da49f", "#176343", "#4d7776"], "bands": [[49, 28, 1164, 48], [286, 122, 691, 1036], [50, 1305, 1143, 30], [45, 1380, 1174, 33], [242, 1426, 780, 116], [32, 1558, 1200, 100]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "narration-highlight",
+  "name": "Narration highlight",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/highlightmanager.lua:1566",
+  "trigger": "Narration follows the page",
+  "measurements": "reader",
+  "book_page": true,
+  "behavior": [
+   "A read-along book is timed by sentence, and no way in runs the part of the plugin that would time words. Play unaligned audiobook has no text timing at all."
+  ],
+  "states": [
+   {
+    "tag": "all-around",
+    "condition": "Text before and after the sentence is dimmed",
+    "pictures": [
+     {"asset": "cd4ea22c8f580220", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#999999"], "bands": [[85, 197, 986, 47]]}
+    ]
+   },
+   {
+    "tag": "only-ahead",
+    "condition": "Only the text after it is dimmed",
+    "pictures": [
+     {"asset": "2a96d0b0d669471a", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#999999", "#000000"], "bands": [[23, 46, 1216, 47], [24, 110, 1118, 47], [85, 197, 986, 47]]}
+    ]
+   },
+   {
+    "tag": "no-dimming",
+    "condition": "Surrounding text is at 100%: the chosen Highlight style paints the narrated sentence",
+    "pictures": [
+     {"asset": "c3a92c90e130fbe5", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#cccccc"], "bands": [[23, 46, 1216, 47], [24, 110, 1118, 47], [84, 197, 1157, 47], [23, 261, 1217, 47], [23, 325, 689, 47], [84, 412, 1156, 47], [22, 476, 1219, 47], [23, 539, 828, 48], [84, 627, 1157, 36], [23, 691, 1218, 47], [25, 755, 953, 47], [84, 842, 1158, 47]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "condition": "Night mode is on",
+    "pictures": [
+     {"asset": "fb8e8f4a7415c0d5", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#666666"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "playback-speed",
+  "name": "Playback speed",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/speeddial.lua:773",
+  "trigger": "Hold the Speed button on the minified player, the bottom player, the classic bar or the listening lock screen",
+  "measurements": "playback-speed",
+  "behavior": ["Removing a Quick speed, or resetting them, shows the Undo bar with “Speed removed” or “Speeds reset”."],
+  "states": [
+   {
+    "tag": "dial",
+    "reach": "Hold the Speed button",
+    "condition": "The current speed with “%1 left · %1 at 1×” under it, the ruler, the Quick speeds with Edit, and “Add %1”, because the speed is not among them",
+    "pictures": [
+     {"asset": "d817914a9eb2b64d", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#ffffff"], "bands": [[94, 447, 1067, 57], [136, 626, 992, 93], [477, 786, 311, 23], [114, 887, 1037, 85], [92, 974, 1069, 17], [91, 1011, 1084, 80], [118, 1137, 1037, 27]]}
+    ]
+   },
+   {
+    "tag": "normal-speed",
+    "reach": "Hold the Speed button at 1×",
+    "condition": "At 1× the line under the speed says only “%1 left”. Add is absent while 1× is a Quick speed, and shows after 1× was removed there.",
+    "builder": "forks/audiobook.koplugin/speeddial.lua:482",
+    "pictures": [
+     {"asset": "dd1a28c71e5c49f4", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#252a24"], "bands": [[94, 447, 1067, 57], [136, 626, 992, 93], [567, 786, 131, 23], [114, 887, 1037, 85], [92, 974, 1069, 17], [91, 1040, 182, 28], [118, 1104, 1037, 93]]}
+    ]
+   },
+   {
+    "tag": "length-unknown",
+    "reach": "Play one part of a recording split into several files, then hold the Speed button",
+    "condition": "No line under the speed: the player cannot tell the time left",
+    "builder": "forks/audiobook.koplugin/speeddial.lua:477",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "lowest",
+    "reach": "Hold the Speed button, then lower the speed to its end",
+    "condition": "The minus button is disabled with “min” under it",
+    "builder": "forks/audiobook.koplugin/speeddial.lua:514",
+    "pictures": [
+     {"asset": "a692134b35fe4ff5", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#ffffff"], "bands": [[94, 447, 1067, 57], [515, 625, 613, 94], [136, 786, 652, 23], [97, 887, 1054, 85], [92, 974, 1069, 17], [91, 1011, 1084, 80], [118, 1137, 1037, 27]]}
+    ]
+   },
+   {
+    "tag": "highest",
+    "reach": "Hold the Speed button, then raise the speed to its end",
+    "condition": "The plus button is disabled with “max” under it",
+    "builder": "forks/audiobook.koplugin/speeddial.lua:514",
+    "pictures": [
+     {"asset": "deac9be8e89caa1c", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#ffffff"], "bands": [[94, 447, 1067, 57], [136, 625, 558, 93], [477, 786, 654, 23], [114, 887, 1054, 85], [92, 974, 1069, 17], [91, 1011, 1084, 80], [118, 1137, 1037, 27]]}
+    ]
+   },
+   {
+    "tag": "editing",
+    "reach": "Hold the Speed button",
+    "condition": "An X on every Quick speed, Done, and Reset to defaults, which is disabled while the list is the default one",
+    "pictures": [
+     {"asset": "65a1492003446142", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#ffffff", "#252a24"], "bands": [[94, 447, 1067, 57], [136, 626, 992, 93], [567, 786, 131, 23], [114, 887, 1037, 85], [92, 974, 1069, 17], [91, 1011, 1084, 186]]}
+    ]
+   },
+   {
+    "tag": "fewest",
+    "reach": "Hold the Speed button",
+    "condition": "Only two Quick speeds are left, so neither has an X",
+    "pictures": [
+     {"asset": "d4c00e89101ca977", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#d2e0cb", "#ffffff"], "bands": [[94, 447, 1067, 57], [136, 626, 992, 93], [567, 786, 131, 23], [114, 887, 1037, 85], [92, 974, 1069, 17], [91, 1011, 1084, 80], [89, 1104, 1066, 93]]}
+    ]
+   },
+   {
+    "tag": "quick-speeds-full",
+    "reach": "Save eight Quick speeds and select an unsaved speed in Playback speed",
+    "condition": "“Quick speeds are full” replaces Add when the list is full and the current speed is unsaved",
+    "builder": "forks/audiobook.koplugin/speeddial.lua:716",
+    "pictures": [
+     {"asset": "759a864e0f7c98ed", "kind": "render", "date": "2026-12-23", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [38, 391, 1188, 859], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#ffffff", "#31382f"], "bands": [[94, 447, 1067, 57], [136, 626, 992, 93], [477, 786, 311, 23], [114, 887, 1037, 85], [92, 974, 1069, 17], [91, 1011, 1084, 80], [109, 1137, 1046, 27]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-chapters",
+  "name": "Chapters",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/mediasync.lua:4256, 4297",
+  "trigger": "Audio › Chapters, or tap the chapter name in the bottom player",
+  "measurements": "window",
+  "behavior": [
+   "A recording played as part of a music playlist, or a downloaded Audiobookshelf recording of several files, opens Playlist instead, even when it has chapters. A read-along book always opens its chapters.",
+   "While the list is open, its mark moves to the chapter that plays."
+  ],
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "Open Audio › Chapters or the chapter title on the bottom player.",
+    "condition": "Chapters shows the recording’s chapter names and lengths, with the current chapter checked.",
+    "measurements": "window-list",
+    "pictures": [
+     {"asset": "76080ff58ddbbab3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 519, 1072, 641], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#c7cabd"], "bands": [[139, 553, 970, 66], [207, 626, 120, 24], [143, 716, 86, 23], [140, 794, 983, 29], [140, 903, 978, 29], [143, 1010, 90, 23], [140, 1088, 983, 29]]}
+    ],
+    "builder": "forks/audiobook.koplugin/mediasync.lua:4256"
+   },
+   {
+    "tag": "none",
+    "reach": "Audio › Chapters, or the title on the bottom player",
+    "condition": "The recording has no chapter list. The player still moves through it.",
+    "pictures": [
+     {"asset": "44eb3976347b9b99", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 574, 1072, 532], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[139, 623, 970, 55], [593, 784, 78, 78], [300, 911, 663, 50], [334, 1001, 593, 38]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Audio › Chapters, or the title on the bottom player",
+    "condition": "The list could not be opened. Close the player and open it again.",
+    "pictures": [
+     {"asset": "543c0fb29eae6dbf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 618, 1072, 443], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 667, 318, 55], [134, 797, 553, 41], [135, 866, 607, 38], [132, 931, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-timer",
+  "name": "Sleep timer",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/ferntimer.lua:182",
+  "trigger": "Audio › Sleep timer, or Sleep on the bottom player",
+  "measurements": "window",
+  "behavior": [
+   "Closing the book ends a timer that was started in it. One started on Home goes on until its time is up, in the books opened meanwhile and back on Home. A timer whose time runs out while the Kobo sleeps is gone at the wake. Stop timer or 0:00 in the picker, or a tap on a player’s timer while it runs, stops it and shows the Undo bar with “Timer stopped · %1 left”. Off in General settings › Sleep timer stops it without the Undo bar."
+  ],
+  "opens": {"Stop timer": ["mark-undo/timer-stopped"]},
+  "states": [
+   {
+    "tag": "hours-and-minutes",
+    "reach": "Audio › Sleep timer",
+    "condition": "Choose a preset or adjust the minutes. Start timer shows when narration will pause.",
+    "pictures": [
+     {"asset": "73e54f5f3935bb7e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 465, 1072, 750], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#eff3e7"], "bands": [[139, 513, 383, 56], [132, 633, 998, 90], [132, 739, 998, 90], [381, 863, 502, 104], [384, 1013, 497, 37], [132, 1085, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "running",
+    "reach": "While a timer runs: Audio › Sleep timer, or General settings › Sleep timer › Custom...",
+    "condition": "The running timer shows the time left and offers +5 min, +15 min and Stop timer.",
+    "pictures": [
+     {"asset": "a0c5c14db5321850", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 524, 1072, 632], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[139, 576, 970, 57], [491, 715, 282, 65], [384, 818, 497, 37], [132, 912, 1000, 96], [132, 1026, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "volume-indicator",
+  "name": "Volume indicator",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/volumeindicator.lua:51",
+  "trigger": "Change the volume, on the Kobo or on the headphones, with the minified player, No player or the classic bar; on Home, with the classic bar",
+  "measurements": "volume-indicator",
+  "behavior": [
+   "It closes by itself after two seconds. Over a book this draws a full refresh of the screen; on Home only the indicator’s own area refreshes.",
+   "It never shows while the bottom player is open, because that player shows the level itself."
+  ],
+  "states": [
+   {
+    "tag": "silent",
+    "reach": "Change the volume with the minified player or No player",
+    "condition": "“0%” beside the mute icon",
+    "pictures": [
+     {"asset": "a6825d45e0553e37", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [458, 1451, 347, 126], "stored": [632, 840], "colors": ["#fffdf6", "#272727", "#ffffff", "#252a24"], "bands": [[473, 1466, 317, 17], [501, 1486, 220, 55], [473, 1545, 317, 17]]}
+    ]
+   },
+   {
+    "tag": "middle",
+    "reach": "Change the volume with the minified player or No player",
+    "condition": "“50%” beside the speaker in the Accent color. A second wave appears above 50%.",
+    "pictures": [
+     {"asset": "983e3c6886b9e049", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [458, 1451, 347, 126], "stored": [632, 840], "colors": ["#fffdf6", "#272727", "#ffffff", "#252a24"], "bands": [[473, 1466, 317, 17], [501, 1486, 237, 55], [473, 1545, 317, 17]]}
+    ]
+   },
+   {
+    "tag": "full",
+    "reach": "Change the volume with the minified player or No player",
+    "condition": "“100%” beside the speaker with two waves",
+    "pictures": [
+     {"asset": "faa34432ed7c451c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [458, 1451, 347, 126], "stored": [632, 840], "colors": ["#fffdf6", "#272727", "#ffffff", "#252a24"], "bands": [[473, 1466, 317, 17], [501, 1486, 254, 55], [473, 1545, 317, 17]]}
+    ]
+   },
+   {
+    "tag": "on-home",
+    "reach": "Play an audio file on Home, tap ⌄, then change the volume",
+    "condition": "The same indicator above the classic bar on Home",
+    "builder": "forks/audiobook.koplugin/audiobookplayer.lua:2028",
+    "missing": "The previous indicator includes a bar. A full-screen Home fixture of the current indicator over the classic bar is missing."
+   },
+   {
+    "tag": "night-mode",
+    "reach": "Change the volume with the minified player or No player",
+    "condition": "Night mode is on",
+    "pictures": [
+     {"asset": "9a78e34e142b894c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [458, 1451, 347, 126], "stored": [632, 840], "colors": ["#000209", "#d8d8d8", "#000000", "#dad5db"], "bands": [[473, 1466, 317, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-controls",
+  "name": "Audio",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:2358",
+  "trigger": "Panel › Audio, on Home and in a book",
+  "measurements": "panel",
+  "behavior": [
+   "In a book with narration the card Original narration stands first: it says “Ready”, “Paused” or “Playing” and plays or pauses. While narration plays or is paused, Open the player follows it.",
+   "Speed, chapters and recordings are under Playback & recordings. Surrounding text, Dim text and Highlight style are under Narration highlight. The page and headphone button choices are under Page & headphone buttons.",
+   "Act on button down is on at first: a page button acts as it goes down, and holding it does nothing, so Button hold is disabled and keeps its choice. The switch counts for page turns on Home and in a book too, also while Page buttons control audio is off."
+  ],
+  "opens": {
+   "Play under Original narration": ["audiobook-loading"],
+   "Audio chapters": ["audio-chapters", "audio-playlist"],
+   "Playback & recordings › Playback speed": ["audio-speed-panel"],
+   "Narration highlight › Surrounding text": ["audio-dim-value"],
+   "Narration highlight › Dim text": ["audio-dim-text"],
+   "Narration highlight › Highlight style": ["audio-styles"],
+   "Sleep timer": ["audio-timer"],
+   "Page & headphone buttons › Button press": ["audio-buttons/button-press"],
+   "Page & headphone buttons › Button hold": ["audio-buttons/button-hold"],
+   "Page & headphone buttons › Headphone buttons": ["audio-headphone-buttons"],
+   "Player settings › Player opens as": ["audio-open-form"],
+   "Open a separate recording": ["audio-file"],
+   "Minified player › Back interval or Skip interval": ["audio-skip"],
+   "Minified player › Minified player opacity": ["audio-opacity"]
+  },
+  "states": [
+   {
+    "tag": "playing",
+    "condition": "The card says “Playing”, followed by the chapter when it has a name, and offers Pause. Open the player follows it, and Audio chapters works.",
+    "pictures": [
+     {"asset": "2cdcebe2a73da816", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1479], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [31, 270, 1145, 205], [49, 516, 488, 58], [15, 580, 104, 19], [47, 635, 473, 46], [22, 703, 91, 24], [49, 751, 1154, 37], [40, 826, 57, 19], [197, 857, 1006, 38], [194, 962, 1009, 40], [202, 1067, 1001, 42]]}
+    ]
+   },
+   {
+    "tag": "on-home",
+    "reach": "Panel on Home › Audio",
+    "condition": "Playback & recordings, Narration highlight, Following the narration, Page & headphone buttons, Sleep timer, Put device to sleep when timer ends, Player settings and Minified player",
+    "pictures": [
+     {"asset": "ac4651c1b1e897fd", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1156, 50], [33, 334, 69, 18], [49, 387, 1154, 45], [15, 457, 104, 19], [47, 492, 1156, 65], [22, 580, 1181, 59], [49, 654, 37, 7], [40, 703, 1175, 43], [196, 815, 1012, 38]]}
+    ]
+   },
+   {
+    "tag": "stopped",
+    "condition": "In a book with narration that isn’t started: the card says “Ready” and offers Play. Audio chapters is disabled and says “Start narration to use this control.” The other rows work.",
+    "pictures": [
+     {"asset": "5804725de88071c5", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1372], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [31, 270, 1149, 205], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 1156, 46], [22, 703, 91, 24], [49, 750, 1154, 38], [40, 826, 57, 19], [194, 855, 1009, 40], [202, 960, 1001, 42], [198, 1066, 1017, 43]]}
+    ]
+   },
+   {
+    "tag": "paused",
+    "reach": "Pause the narration, then open Audio",
+    "condition": "The card says “Paused”, followed by the chapter when it has a name, and offers Play",
+    "pictures": [
+     {"asset": "1d7731f6200b76f4", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1479], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [31, 270, 1149, 205], [49, 516, 488, 58], [15, 580, 104, 19], [47, 635, 473, 46], [22, 703, 91, 24], [49, 751, 1154, 37], [40, 826, 57, 19], [197, 857, 1006, 38], [194, 962, 1009, 40], [202, 1067, 1001, 42]]}
+    ]
+   },
+   {
+    "tag": "loading",
+    "reach": "Open Audio while a Play is being prepared",
+    "condition": "The card offers Cancel loading. Audio chapters is disabled.",
+    "pictures": [
+     {"asset": "c6a5f422d39b1542", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1372], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [31, 270, 1147, 205], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 1156, 46], [22, 703, 91, 24], [49, 750, 1154, 38], [40, 826, 57, 19], [194, 855, 1009, 40], [202, 960, 1001, 42], [198, 1066, 1017, 43]]}
+    ]
+   },
+   {
+    "tag": "timer-running",
+    "reach": "Start the Sleep timer in the book or on Home, then open Audio",
+    "condition": "Sleep timer shows the minutes left, such as “12 min”, in place of “Off”. A timer started on Home shows here before narration starts too, and the row can stop or change it.",
+    "builder": "patches/kobo-menu-screens.lua:2006",
+    "pictures": [
+     {"asset": "d7cc78f65ce5bdf9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[192, 161, 997, 49], [192, 240, 1022, 3], [196, 281, 1007, 37], [196, 363, 950, 84], [196, 491, 1007, 39], [198, 596, 1005, 43], [197, 709, 222, 37], [196, 791, 1012, 84], [202, 918, 1001, 42], [202, 1005, 1006, 84], [196, 1240, 1007, 41], [197, 1348, 374, 40]]}
+    ]
+   },
+   {
+    "tag": "normal-text",
+    "reach": "Raise Surrounding text to 100%",
+    "condition": "Surrounding text is at its highest: its caption reads “100% (normal text)”",
+    "builder": "patches/kobo-menu-screens.lua:1098",
+    "pictures": [
+     {"asset": "5544ff70be682412", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[192, 161, 997, 49], [192, 240, 1022, 3], [196, 281, 1007, 37], [196, 363, 950, 82], [196, 491, 1007, 39], [198, 596, 1005, 43], [197, 709, 222, 37], [196, 791, 1012, 84], [202, 918, 1001, 42], [202, 1005, 1006, 84], [196, 1240, 1007, 41], [197, 1348, 374, 40]]}
+    ]
+   },
+   {
+    "tag": "fixed-layout",
+    "reach": "Open Audio in a PDF or comic",
+    "condition": "Open a separate recording stands first. Narration highlight and Following the narration are absent.",
+    "builder": "patches/kobo-menu-screens.lua:2168",
+    "pictures": [
+     {"asset": "f5a6a932e1abba1c", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 668, 48], [31, 334, 75, 24], [47, 388, 1156, 44], [33, 457, 69, 18], [49, 490, 1154, 65], [15, 580, 1200, 100], [22, 703, 1186, 43], [49, 777, 37, 7], [40, 813, 1163, 40], [52, 919, 1151, 41]]}
+    ]
+   },
+   {
+    "tag": "page-buttons-off",
+    "condition": "Page buttons control audio is off, so Button press and Button hold are disabled. Act on button down still works, for page turns.",
+    "builder": "patches/kobo-menu-screens.lua:1934",
+    "pictures": [
+     {"asset": "fa35679631ebacea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[192, 161, 997, 49], [192, 240, 1022, 3], [196, 281, 1007, 37], [196, 363, 950, 84], [196, 491, 1007, 39], [198, 596, 1005, 43], [197, 709, 222, 37], [196, 791, 1012, 84], [202, 1005, 1006, 84], [196, 1240, 1007, 41], [197, 1348, 374, 40]]}
+    ]
+   },
+   {
+    "tag": "act-on-release",
+    "reach": "Turn off Act on button down",
+    "condition": "Act on button down is off, so Button hold works. A press then counts when the button is let go.",
+    "builder": "patches/kobo-menu-screens.lua:1958",
+    "pictures": [
+     {"asset": "df9340af875304e7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[192, 161, 997, 49], [192, 240, 1022, 3], [196, 281, 1007, 37], [196, 363, 950, 84], [196, 491, 1007, 39], [198, 596, 1005, 43], [197, 709, 222, 37], [196, 791, 1012, 84], [202, 918, 1001, 42], [202, 1005, 1006, 84], [202, 1132, 1001, 41], [196, 1240, 1007, 41]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-dim-text",
+  "name": "Dim text",
+  "where": "book",
+  "builder": "patches/kobo-menu-screens.lua:1992",
+  "trigger": "Audio › Narration highlight › Dim text",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "all-around",
+    "condition": "All around is checked. Text before and after the spoken sentence dims by default.",
+    "builder": "forks/audiobook.koplugin/focusdim.lua:30",
+    "pictures": [
+     {"asset": "1a8c8371795e5ef0", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 256, 1162, 51], [31, 310, 817, 48], [47, 363, 677, 84], [33, 457, 69, 18], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "only-ahead",
+    "reach": "Audio › Narration highlight › Dim text",
+    "condition": "Only ahead is checked. Earlier text stays at full strength.",
+    "builder": "forks/audiobook.koplugin/focusdim.lua:31",
+    "missing": "The panel scene lacks the playback, recording or saved audio state needed for this picture."
+   }
+  ]
+ },
+ {
+  "id": "audio-dim-value",
+  "name": "Surrounding text",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:1240",
+  "trigger": "Audio › Narration highlight › Surrounding text",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "“100% keeps normal text.”, the value between − and +, Cancel and Set. A tap on the value opens a keypad. Set works once the value is different.",
+    "pictures": [
+     {"asset": "61d560a1aaa327e4", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 574, 900, 531], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[222, 623, 480, 55], [230, 743, 432, 38], [269, 857, 738, 25], [218, 975, 405, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-speed-panel",
+  "name": "Playback speed",
+  "where": "book",
+  "builder": "patches/kobo-menu-screens.lua:884",
+  "trigger": "Audio › Playback & recordings › Playback speed",
+  "measurements": "panel",
+  "behavior": ["Removing a Quick speed, or resetting them, shows the Undo bar with “Speed removed” or “Speeds reset”."],
+  "opens": {
+   "Edit": ["audio-speed-panel/editing"],
+   "X on a Quick speed": ["mark-undo/speed-removed"],
+   "Reset to defaults": ["mark-undo/speeds-reset"]
+  },
+  "states": [
+   {
+    "tag": "open",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "Speed steps with the time under the speed: “%1 left”, followed by “ · %1 at 1×” at any other speed. Below, a ruler, the Quick speeds with Edit, “Add %1” for a speed that is not among them, and Show on the corner player.",
+    "pictures": [
+     {"asset": "502f9fe56e7783d7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 302, 926, 93], [530, 450, 346, 23], [216, 506, 975, 80], [196, 601, 1005, 16], [194, 646, 1020, 80], [217, 788, 976, 27], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "normal-speed",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "At 1× the line under the speed says only “%1 left”. Add is absent while 1× is a Quick speed. After 1× was removed there, “Add 1×” shows, or “Quick speeds are full”.",
+    "builder": "patches/kobo-menu-screens.lua:908",
+    "pictures": [
+     {"asset": "2533c6f7e782c650", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 303, 926, 91], [629, 450, 148, 23], [216, 506, 975, 80], [196, 601, 1005, 16], [194, 675, 182, 28], [217, 755, 976, 93], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "length-unknown",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "No line under the speed: the player cannot tell the time left",
+    "builder": "forks/audiobook.koplugin/speeddial.lua:477",
+    "pictures": [
+     {"asset": "a99cd0d99cc8a6b9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 327, 926, 93], [216, 506, 975, 80], [196, 601, 1005, 16], [194, 675, 182, 28], [217, 755, 976, 93], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "editing",
+    "condition": "Quick speeds are being edited: an X on every Quick speed, Done, and Reset to defaults, which is disabled while the list is the default one",
+    "pictures": [
+     {"asset": "9599f0cf037fd44a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 302, 926, 93], [530, 450, 346, 23], [216, 506, 975, 80], [196, 601, 1005, 16], [194, 646, 1020, 80], [213, 742, 987, 106], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "quick-speeds-full",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "“Quick speeds are full” replaces Add when the list is full and the current speed is unsaved",
+    "builder": "patches/kobo-menu-screens.lua:753",
+    "pictures": [
+     {"asset": "1184bcea1dab8638", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#ffffff"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 302, 926, 93], [530, 450, 346, 23], [216, 506, 975, 80], [196, 601, 1005, 16], [194, 646, 1020, 80], [213, 788, 980, 26], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "next-start",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "“Used the next time narration starts” under the speed: nothing is playing",
+    "builder": "patches/kobo-menu-screens.lua:906",
+    "pictures": [
+     {"asset": "26b551f545b73f16", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 876], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#f4e9d8", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [31, 270, 1135, 162], [33, 450, 917, 25], [15, 506, 1176, 93], [196, 601, 1005, 16], [47, 635, 329, 67], [22, 703, 91, 24], [40, 755, 1153, 93], [52, 897, 1151, 37], [51, 953, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "fewest",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "Two Quick speeds always stay, so neither has an X",
+    "builder": "patches/kobo-menu-screens.lua:892",
+    "pictures": [
+     {"asset": "9d7c52926bc754ce", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#ffffff"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 303, 926, 92], [530, 450, 346, 23], [216, 506, 975, 80], [196, 601, 1005, 16], [194, 646, 1020, 80], [396, 789, 804, 26], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "lowest",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "The minus button is disabled with “min” under it",
+    "builder": "patches/kobo-menu-screens.lua:891",
+    "pictures": [
+     {"asset": "740cb8ffd12faf58", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [586, 302, 580, 93], [239, 450, 637, 25], [200, 506, 991, 80], [196, 601, 1005, 16], [194, 646, 1020, 80], [217, 788, 976, 27], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   },
+   {
+    "tag": "highest",
+    "reach": "Audio › Playback & recordings › Playback speed",
+    "condition": "The plus button is disabled with “max” under it",
+    "builder": "patches/kobo-menu-screens.lua:891",
+    "pictures": [
+     {"asset": "df82e2d804b0830d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 947], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#eff3e7", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [240, 302, 525, 93], [531, 450, 639, 25], [216, 506, 991, 80], [196, 601, 1005, 16], [194, 646, 1020, 80], [217, 788, 976, 27], [193, 902, 184, 28], [193, 967, 1015, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-open-form",
+  "name": "Player opens as",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:1256",
+  "trigger": "Audio › Player settings › Player opens as",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Four choices, the current one checked",
+    "pictures": [
+     {"asset": "4ee2976b410a6544", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 48], [31, 334, 75, 24], [47, 388, 395, 44], [33, 457, 69, 18], [49, 495, 305, 60], [15, 580, 104, 19], [195, 602, 154, 29], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-skip",
+  "name": "Back and Skip",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:2360–2365 and forks/audiobook.koplugin/main.lua:928–953",
+  "trigger": "Audio › Minified player › Back interval or Skip interval",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Choose 15 or 30 seconds for each interval. Back interval is set to 15 seconds here.",
+    "pictures": [
+     {"asset": "ddb839bc81fdae3f", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 40], [31, 334, 75, 24], [47, 388, 332, 44], [33, 457, 69, 18], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-opacity",
+  "name": "Corner player opacity",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:2360–2365 and forks/audiobook.koplugin/main.lua:1384–1404",
+  "trigger": "Audio › Minified player › Minified player opacity",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Corner player opacity sets the opacity of the minified player from 10% to 100%.",
+    "pictures": [
+     {"asset": "ead8752f7d8a4e13", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 564, 1072, 551], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[148, 619, 604, 55], [423, 795, 418, 102], [136, 986, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-buttons",
+  "name": "Button press and Button hold",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:1934",
+  "trigger": "Audio › Page & headphone buttons › Button press or Button hold",
+  "measurements": "panel",
+  "behavior": [
+   "Page buttons control audio is a switch of its own, on Audio and in General settings. While it is off, both rows that open these choices are disabled.",
+   "While Act on button down is on, as it is at first, Button hold and Page buttons: hold are disabled and keep their choice."
+  ],
+  "states": [
+   {
+    "tag": "button-press",
+    "reach": "Audio › Page & headphone buttons › Button press or Button hold",
+    "condition": "Actions for a press, the current one checked. While Act on button down is off, only a short press counts.",
+    "pictures": [
+     {"asset": "26da4f7066b8278b", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1223], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 257, 1162, 50], [31, 310, 769, 48], [47, 363, 836, 84], [33, 457, 69, 18], [49, 495, 289, 60], [15, 580, 104, 19], [47, 602, 291, 78], [22, 703, 305, 43], [49, 777, 37, 7], [40, 816, 334, 37]]}
+    ]
+   },
+   {
+    "tag": "button-hold",
+    "reach": "Audio › Page & headphone buttons › Button press or Button hold",
+    "condition": "Actions for a long press, the current one checked",
+    "pictures": [
+     {"asset": "4c053d7c934da48e", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 256, 1162, 51], [31, 310, 852, 48], [47, 363, 930, 84], [33, 457, 312, 42], [49, 516, 751, 39], [15, 580, 104, 19], [47, 602, 291, 78], [22, 703, 316, 43], [49, 777, 37, 7], [40, 816, 287, 37]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-headphone-buttons",
+  "name": "Headphone buttons",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/pagebuttons.lua:523",
+  "trigger": "Audio › Page & headphone buttons › Headphone buttons",
+  "measurements": "panel",
+  "behavior": ["The switch Page buttons control audio does not disable this row."],
+  "states": [
+   {
+    "tag": "choices",
+    "reach": "Audio › Page & headphone buttons › Headphone buttons",
+    "condition": "What the buttons on the headphones do",
+    "pictures": [
+     {"asset": "ddedbcb7bfe4afe9", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 40], [31, 334, 75, 24], [47, 388, 513, 44], [33, 457, 69, 18], [49, 495, 511, 60], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-styles",
+  "name": "Highlight style",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/menubuilder.lua:900",
+  "trigger": "Audio › Narration highlight › Highlight style",
+  "measurements": "panel",
+  "behavior": [
+   "A look paints only with Surrounding text at 100%. That is not the first setting: Fern starts at 40%, where the dimmed text around the sentence takes the place of the look, so a new choice changes nothing on the page."
+  ],
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Five looks of the narration highlight: Yellow background, Background highlight (the first setting), Underline, Box border and Invert colors. The chosen one is checked.",
+    "pictures": [
+     {"asset": "2676959c899c9b87", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 383, 1161, 49], [33, 457, 69, 18], [49, 494, 1159, 61], [15, 580, 104, 19], [271, 601, 937, 33], [47, 635, 41, 45], [22, 703, 1186, 38], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-timer-presets",
+  "name": "Sleep timer times",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:1436",
+  "trigger": "Audio › Sleep timer",
+  "measurements": "panel",
+  "behavior": [
+   "The check marks the timer that runs, whether it was started here, in the picker or on a player. Off is checked while none runs. A tap on Off stops the timer without the Undo bar.",
+   "After a custom time no row is checked, unless the time equals one of the fixed ones.",
+   "A timer started in a book ends when that book closes, and goes on when Fern only reloads the open book, as after a change of font. One started on Home goes on through books and Home."
+  ],
+  "opens": {"Custom...": ["audio-timer"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Off, 15 min, 30 min, 45 min, 60 min, 2 hours, 3 hours and Custom...",
+    "pictures": [
+     {"asset": "71e5714cce5996eb", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#c7cabd", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 45], [33, 334, 69, 18], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 494, 1161, 63], [22, 580, 1186, 54], [49, 654, 37, 7], [40, 703, 1168, 38], [193, 815, 1015, 33], [193, 922, 1015, 33]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audiobook-loading",
+  "name": "Loading audiobook…",
+  "where": "both",
+  "builder": "patches/FernWait.lua:186",
+  "trigger": "Start narration while none of this book plays or is paused, or play an audio file: Play under Original narration or on a bar that stays open, Play narration from here, a double tap on a word, a row in Narration settings, an Audiobookshelf item, or the device connected in Choose a device",
+  "measurements": "notice",
+  "behavior": [
+   "Cancel ends the wait and nothing plays.",
+   "The mark closes when the narration sounds. Resuming paused narration shows none unless Bluetooth is off.",
+   "It stands above a player that is open. Lines of the page it would cut are cleared while it shows.",
+   "The page, the player and the page buttons keep working behind it."
+  ],
+  "states": [
+   {
+    "tag": "waiting",
+    "reach": "Play in a book whose narration is not ready yet",
+    "condition": "A pill with Cancel at the right of the last line at once; after 0.7 seconds “Loading audiobook…” with a clock stands beside it",
+    "pictures": [
+     {"asset": "bf3a1a61f10a2b3f", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1585, 1264, 95], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#3a6452", "#252a24"], "bands": [[633, 1603, 609, 62]]}
+    ]
+   },
+   {
+    "tag": "first-moment",
+    "reach": "Play in a book whose narration is not ready yet",
+    "condition": "Only Cancel, for the first 0.7 seconds",
+    "builder": "patches/FernWait.lua:485",
+    "pictures": [
+     {"asset": "f743539cdf394959", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1585, 1264, 95], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#3a6452"], "bands": [[1072, 1603, 170, 62]]}
+    ]
+   },
+   {
+    "tag": "waiting-for-radio",
+    "reach": "Play with Bluetooth off",
+    "condition": "The same mark while Bluetooth is being turned on",
+    "pictures": [
+     {"asset": "bf3a1a61f10a2b3f", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1585, 1264, 95], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#3a6452", "#252a24"], "bands": [[633, 1603, 609, 62]]}
+    ]
+   },
+   {
+    "tag": "still-loading",
+    "reach": "Ask for Play again while narration is being prepared",
+    "condition": "“Still loading…” takes the place of “Loading audiobook…” for three seconds",
+    "builder": "patches/FernWait.lua:199",
+    "pictures": [
+     {"asset": "0a2cfe3fc85b79db", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1585, 1264, 95], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#3a6452", "#252a24"], "bands": [[763, 1603, 479, 62]]}
+    ]
+   },
+   {
+    "tag": "panel-progress",
+    "condition": "Original narration in Audio shows loading progress and Cancel while preparing the recording.",
+    "reach": "Open Audio while narration is starting",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "0a1a3ef399ba341f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#ebf0e2", "#e9eee0", "#d2e0cb"], "bands": [[192, 161, 997, 49], [192, 240, 1022, 3], [216, 285, 974, 186], [196, 537, 999, 37], [198, 638, 1005, 43], [197, 751, 222, 37], [197, 855, 374, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audiobook-loading-blocking",
+  "name": "Loading audiobook… without Cancel",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/main.lua:3133",
+  "trigger": "Only when the timing isn’t saved and loading in the background did not start: the Kobo can’t respond until it is done",
+  "measurements": "notice",
+  "states": [
+   {
+    "tag": "loading",
+    "condition": "“Loading audiobook…” and “Can’t be stopped.”, with a striped bar at the top of the page",
+    "pictures": [
+     {"asset": "6957818b053aa73a", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1511, 1264, 169], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24", "#525849"], "bands": [[812, 1532, 423, 45], [976, 1623, 257, 31]]}
+    ]
+   },
+   {
+    "tag": "percentage",
+    "condition": "The text gains “%1%” and the bar fills once a total is known",
+    "builder": "patches/FernWait.lua:200",
+    "pictures": [
+     {"asset": "484440b6bc76b787", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1395, 1264, 285], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[726, 1532, 510, 45], [976, 1623, 257, 31]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audiobook-loading-failed",
+  "name": "Narration could not start",
+  "where": "both",
+  "builder": "patches/FernWait.lua:392",
+  "trigger": "Preparing or starting narration fails, also when Fern prepares it by itself",
+  "measurements": "window",
+  "opens": {"Retry": ["audiobook-loading"], "Choose a device": ["choose-device"]},
+  "states": [
+   {
+    "tag": "try-again",
+    "reach": "In a book, preparing its narration fails",
+    "condition": "“Could not load the built-in audiobook.” with the reason, or “Try again.”",
+    "pictures": [
+     {"asset": "a682d76a75cabc8c", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [42, 1336, 1200, 322], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[85, 1383, 845, 41], [157, 1455, 307, 36], [78, 1528, 1128, 96]]}
+    ]
+   },
+   {
+    "tag": "not-loaded",
+    "reach": "In a book, preparing its narration fails",
+    "condition": "The same window with the reason the timing gave",
+    "pictures": [
+     {"asset": "a682d76a75cabc8c", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [42, 1336, 1200, 322], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[85, 1383, 845, 41], [157, 1455, 307, 36], [78, 1528, 1128, 96]]}
+    ]
+   },
+   {
+    "tag": "not-started",
+    "reach": "Start narration in a book, or play an audio file with or without one, and let the start or the playback fail",
+    "condition": "“Could not start the audiobook.” and “Try again.”",
+    "builder": "forks/audiobook.koplugin/main.lua:2375",
+    "pictures": [
+     {"asset": "7fe398709a83750a", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [42, 1336, 1200, 322], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[85, 1383, 695, 41], [154, 1456, 160, 35], [78, 1528, 1128, 96]]}
+    ]
+   },
+   {
+    "tag": "audio-missing",
+    "reach": "In a book, preparing its narration fails",
+    "condition": "“Could not find the built-in audiobook audio.” and “Download the book again.” with Close",
+    "missing": "The panel scene lacks a book with a missing narration file."
+   },
+   {
+    "tag": "playback-failed",
+    "reach": "Start narration in a book, or play an audio file with or without one, and let the start or the playback fail",
+    "condition": "“Audio playback failed.” with the reason",
+    "builder": "forks/audiobook.koplugin/mediasync.lua:3390",
+    "pictures": [
+     {"asset": "8a59e0434bcce3fd", "kind": "render", "date": "2026-12-26", "note": "Invented text. Only the lower part of the page is drawn.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [42, 1205, 1200, 371], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[85, 1252, 590, 46], [158, 1306, 702, 31], [156, 1373, 418, 27], [78, 1446, 1128, 96]]}
+    ]
+   },
+   {
+    "tag": "bluetooth-audio-stuck",
+    "reach": "Start narration in a book, or play an audio file with or without one, and let the start or the playback fail",
+    "condition": "“Bluetooth audio isn't starting.” with what to do",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "6d25c5a2939d576d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 863, 38]]}
+    ]
+   },
+   {
+    "tag": "panel-retry",
+    "condition": "Original narration shows that playback did not start and offers Retry.",
+    "reach": "Open Audio after narration could not start",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "19bd7fbca3c88806", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#ebf0e2", "#e9eee0", "#252a24"], "bands": [[192, 161, 997, 49], [192, 240, 1022, 3], [216, 285, 974, 186], [196, 537, 999, 37], [198, 638, 1005, 43], [197, 751, 222, 37], [197, 855, 374, 40]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "The window has Close and Retry. When the headphones or the speaker are gone, Choose a device takes the place of Retry.",
+   "From the panel the failure shows on the card Original narration, and no window opens."
+  ]
+ },
+ {
+  "id": "narration-not-available",
+  "name": "No narration notices",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:760",
+  "trigger": "Play is asked for where there is nothing to play",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "no-book",
+    "reach": "No ordinary way in: Play on Home asks for a book, and in a book it plays that book",
+    "condition": "“No document is currently open.” The code keeps it for a Play without a book and without the file browser.",
+    "measurements": "message-box",
+    "missing": "The first fixture drew a closable message. The second drew the three-second toast over an open book, which contradicts this state.",
+    "builder": "patches/2-fern-dialogs-shared.lua:463"
+   },
+   {
+    "tag": "no-narration",
+    "reach": "Narration settings › Play aligned/enriched audiobook in a book without narration",
+    "condition": "“No narration in this book” and “Use Play unaligned audiobook to play a separate audio file.” When an audio file with the book’s name lies beside it, that file plays instead.",
+    "pictures": [
+     {"asset": "d0a03d1948df30f0", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 738, 973, 42], [143, 873, 966, 38], [141, 919, 60, 29]]}
+    ]
+   },
+   {
+    "tag": "no-built-in",
+    "reach": "Play narration from here in a book without narration",
+    "condition": "The same notice",
+    "builder": "forks/audiobook.koplugin/main.lua:4949",
+    "pictures": [
+     {"asset": "d0a03d1948df30f0", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 738, 973, 42], [143, 873, 966, 38], [141, 919, 60, 29]]}
+    ]
+   },
+   {
+    "tag": "narration-removed",
+    "reach": "Play in an EPUB that has no narration timing but still holds Storyteller’s read-along style sheet",
+    "condition": "“This copy has no narration” and “Download the book again from Storyteller to get the full copy.”",
+    "builder": "forks/audiobook.koplugin/main.lua:1975",
+    "pictures": [
+     {"asset": "352accb1038cb0f0", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[135, 738, 974, 55], [144, 873, 924, 38], [141, 919, 154, 38]]}
+    ]
+   },
+   {
+    "tag": "no-cue-at-word",
+    "reach": "Double-tap a word without narration in a book that has narration",
+    "condition": "“No aligned narration at this word” and “Hold another word nearby.”",
+    "pictures": [
+     {"asset": "333a9b3da14db7dc", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 728, 975, 108], [144, 917, 471, 38]]}
+    ]
+   },
+   {
+    "tag": "unsupported-file",
+    "reach": "Narration settings › Play aligned/enriched audiobook on Home, then choose a file",
+    "condition": "“Could not open the book” with “Unsupported file type for aligned audiobook: %1” and Close",
+    "builder": "forks/audiobook.koplugin/main.lua:2609",
+    "missing": "The panel scene lacks the notice for an unsupported file."
+   },
+   {
+    "tag": "cannot-open",
+    "reach": "Narration settings › Play aligned/enriched audiobook on Home, then choose a file",
+    "condition": "“Could not open the book” with the name of the file and Close",
+    "builder": "forks/audiobook.koplugin/main.lua:2642",
+    "pictures": [
+     {"asset": "0f43c3b987786cbf", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 686, 749, 55], [140, 817, 379, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "separate-audio",
+    "reach": "Narration settings › Play aligned/enriched audiobook on Home, then choose a book without narration",
+    "condition": "“No narration in this book” with the same advice. For a copy that lost its narration, that notice shows.",
+    "builder": "forks/audiobook.koplugin/main.lua:2673",
+    "pictures": [
+     {"asset": "d0a03d1948df30f0", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 738, 973, 42], [143, 873, 966, 38], [141, 919, 60, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-wake",
+  "name": "Read-along is off",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/main.lua:6610",
+  "trigger": "The Kobo wakes in the book whose read-along was active when it went to sleep, and no headphones are connected",
+  "measurements": "window",
+  "behavior": ["Nothing shows when narration already plays again."],
+  "states": [
+   {
+    "tag": "message",
+    "reach": "The Kobo wakes and the headphones do not come back",
+    "condition": "“Read-along is off” and “No audio device connected.”, with Close and Choose a device",
+    "pictures": [
+     {"asset": "42ad419295adf581", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 462, 55], [144, 817, 481, 29], [132, 913, 1000, 96]]}
+    ]
+   }
+  ],
+  "opens": {"Choose a device": ["choose-device"]}
+ },
+ {
+  "id": "audio-offset",
+  "name": "Narration timing offset",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:1548",
+  "trigger": "Audio › Following the narration › Narration timing offset",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "“+ delays the highlight.”, the value in seconds between − and +, Cancel and Set. A tap on the value opens a keypad.",
+    "pictures": [
+     {"asset": "be60d6ce863769c4", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 574, 900, 531], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[222, 623, 641, 55], [228, 743, 386, 38], [269, 857, 738, 25], [218, 975, 405, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-offset-notice",
+  "name": "Timing feedback",
+  "where": "book",
+  "builder": "forks/audiobook.koplugin/audiobookplayer.lua:2842",
+  "trigger": "Adjust the timing on the classic bar during read-along, when the bottom player is not available",
+  "measurements": "offset-notice",
+  "states": [
+   {
+    "tag": "shown",
+    "condition": "“Sync %1 s” with the new offset for a moment",
+    "pictures": [
+     {"asset": "b497606ed7a15d6a", "kind": "render", "date": "2026-12-26", "note": "Above the classic bar, with an invented chapter.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [393, 1435, 478, 126], "stored": [632, 840], "colors": ["#fffdf6", "#272727", "#ffffff", "#252a24"], "bands": [[408, 1450, 448, 17], [408, 1477, 448, 69]]}
+    ],
+    "builder": "forks/audiobook.koplugin/audiobookplayer.lua:2843"
+   }
+  ]
+ },
+ {
+  "id": "audio-playlist",
+  "name": "Playlist",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/ferntimer.lua:214",
+  "trigger": "Start a music playlist, or play a downloaded Audiobookshelf recording of several files, with or without chapters, then open its list where Chapters opens",
+  "measurements": "window",
+  "behavior": [
+   "After Shuffle or Loop the list opens again.",
+   "While the list is open, its mark moves to the track that plays."
+  ],
+  "opens": {"Loop": ["audio-playlist/loop-notice"], "Shuffle": ["audio-playlist/shuffle-notice"]},
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "Start a music playlist, or a downloaded Audiobookshelf recording of several files, and open its track list",
+    "condition": "Shuffle and Loop with On or Off, then the tracks with the current one marked",
+    "measurements": "window-list",
+    "pictures": [
+     {"asset": "9f4394ab1b5c5062", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 516, 1072, 648], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#252a24"], "bands": [[136, 570, 973, 55], [147, 689, 187, 36], [147, 777, 152, 41], [140, 880, 978, 38], [144, 986, 205, 38], [140, 1094, 199, 36]]}
+    ]
+   },
+   {
+    "tag": "loop-notice",
+    "reach": "Playlist › Loop",
+    "condition": "“Loop enabled.” or “Loop disabled.” for a second. It shows only when no Loop button is on screen; no player has one now, so it shows every time.",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "pictures": [
+     {"asset": "2951a0b303eb97e3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [460, 786, 343, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[508, 825, 244, 38]]}
+    ]
+   },
+   {
+    "tag": "shuffle-notice",
+    "reach": "Playlist › Shuffle",
+    "condition": "“Playlist shuffled.” or “Shuffle disabled.” for a second, with more than one track. It shows only when no Shuffle button is on screen; no player has one now, so it shows every time.",
+    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "pictures": [
+     {"asset": "2f67379b92493462", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [441, 786, 381, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[489, 825, 282, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-select-book",
+  "name": "Select a book",
+  "where": "Home",
+  "builder": "patches/FernFileActions.lua:937",
+  "trigger": "Narration settings › Play aligned/enriched audiobook on Home",
+  "measurements": "file-chooser",
+  "opens": {
+   "Hold a file": ["path-chooser/confirm"],
+   "A book without narration": ["narration-not-available/separate-audio"]
+  },
+  "states": [
+   {
+    "tag": "browsing",
+    "condition": "Every folder and file, not only books, with the row “Choose this folder”. A held file asks “Choose this file?”; a tap on one does nothing.",
+    "pictures": [
+     {"asset": "55ba8be060af0da3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[48, 32, 1158, 108], [60, 228, 278, 40], [56, 341, 1142, 30], [58, 442, 1152, 44], [58, 551, 1152, 44], [58, 660, 1152, 44], [58, 759, 1152, 70], [58, 878, 1152, 44], [47, 1605, 359, 36]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-file",
+  "name": "Select audio file",
+  "where": "both",
+  "builder": "patches/FernFileActions.lua:932 and forks/audiobook.koplugin/main.lua:3873",
+  "trigger": "Narration settings › Play unaligned audiobook or Start music playlist, or Audio › Open an audiobook file in a PDF or comic",
+  "measurements": "file-chooser",
+  "opens": {
+   "Hold a file": ["path-chooser/confirm"],
+   "A recording with a saved place": ["audio-resume"],
+   "A file": ["choose-device", "audiobook-loading"]
+  },
+  "states": [
+   {
+    "tag": "browsing",
+    "reach": "Narration settings › Play unaligned audiobook or Start music playlist",
+    "condition": "Only folders are visible in this folder. The footer says No audio in this folder. Open a subfolder to keep looking.",
+    "pictures": [
+     {"asset": "11e5a35f535ee7fb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[138, 32, 437, 42], [52, 79, 1154, 32], [144, 115, 308, 25], [60, 228, 278, 40], [56, 339, 1142, 32], [56, 448, 1142, 32], [51, 1605, 367, 27]]}
+    ]
+   },
+   {
+    "tag": "no-audio",
+    "reach": "Narration settings › Start music playlist, then choose another kind of file in a folder without audio",
+    "condition": "No folders or supported audio files are present. Use Up to Home or go back.",
+    "builder": "forks/audiobook.koplugin/main.lua:3828",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "8375b575c44f9e13", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24"], "bands": [[138, 32, 437, 42], [52, 79, 1154, 32], [144, 116, 258, 32], [60, 228, 278, 40], [593, 809, 78, 78], [353, 936, 557, 38], [348, 1014, 567, 38], [879, 1572, 356, 92]]}
+    ]
+   },
+   {
+    "tag": "mixed",
+    "condition": "A folder with a supported audio file. Tap the file to choose it.",
+    "pictures": [
+     {"asset": "58b54658bfa58106", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[138, 32, 437, 42], [52, 79, 1154, 32], [144, 115, 308, 25], [60, 228, 278, 40], [58, 333, 1152, 42], [47, 1605, 359, 36]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-resume",
+  "name": "Resume recording",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:3922",
+  "trigger": "Open a recording whose saved place is past 30 seconds",
+  "measurements": "window",
+  "behavior": [
+   "A recording that Fern matched to the open book resumes without a question.",
+   "A music playlist from a folder on the Kobo asks the ordinary question, without the part."
+  ],
+  "opens": {"Resume or From start": ["choose-device", "audiobook-loading"]},
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“Resume from %1?”, the book, the chapter and the last time it played. Resume, From start and Cancel.",
+    "pictures": [
+     {"asset": "97d71035f97cad3c", "kind": "render", "date": "2026-12-26", "note": "The window alone, on an empty page, with invented text.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 663, 600, 42], [140, 794, 748, 29], [142, 840, 171, 38], [132, 936, 999, 96]]}
+    ]
+   },
+   {
+    "tag": "no-chapter",
+    "reach": "Open a recording without chapters whose saved place is past 30 seconds",
+    "condition": "The same question without the chapter line: no chapter is known",
+    "builder": "forks/audiobook.koplugin/main.lua:3914",
+    "missing": "The panel scene lacks a saved listening position without a chapter name."
+   },
+   {
+    "tag": "several-files",
+    "reach": "Play an Audiobookshelf item of several files whose saved place is past 30 seconds",
+    "condition": "The question also names the part, as “File: %1”. The saved place can come from the server.",
+    "builder": "forks/audiobook.koplugin/main.lua:8086",
+    "missing": "The panel scene lacks a multi-file recording with a saved listening position."
+   }
+  ]
+ },
+ {
+  "id": "audio-classic",
+  "name": "Classic bar",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/audiobookplayer.lua:314",
+  "trigger": "Playback outside read-along, such as a plain audio file, after ⌄ on the bottom player",
+  "measurements": "classic-bar",
+  "behavior": ["Paused and playing differ only in the icon of the play button."],
+  "states": [
+   {
+    "tag": "playing",
+    "reach": "Playback outside read-along, such as a plain audio file",
+    "condition": "One strip with play or pause, chapters, volume down and up, title and time, the Speed button and an X",
+    "pictures": [
+     {"asset": "9202c00191c12a05", "kind": "render", "date": "2026-12-25", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1587, 1264, 93], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[46, 1602, 1176, 63]]}
+    ]
+   },
+   {
+    "tag": "with-skips",
+    "reach": "Playback outside read-along, such as a plain audio file",
+    "condition": "Seek controls are on",
+    "pictures": [
+     {"asset": "2e1d4c3eabc62c92", "kind": "render", "date": "2026-12-25", "note": "Simulated playback", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1587, 1264, 93], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[46, 1602, 1176, 63]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf",
+  "name": "Audiobookshelf",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:94",
+  "trigger": "Accounts › Audiobookshelf",
+  "measurements": "panel",
+  "behavior": [
+   "Continue listening is disabled when the last item played is not on the Kobo. A disabled row at the end shows “Cache size: %1”."
+  ],
+  "opens": {
+   "Server": ["audio-shelf-address"],
+   "Log in…": ["audio-shelf-login"],
+   "Log out": ["audio-shelf-login/signed-out"],
+   "Sync progress now": ["audio-shelf-sync"],
+   "Browse libraries…": ["audio-shelf-libraries"],
+   "Downloaded items": ["audio-shelf-local"],
+   "Continue listening": ["audio-resume", "choose-device", "audio-shelf-notices"]
+  },
+  "states": [
+   {
+    "tag": "signed-out",
+    "reach": "Accounts › Audiobookshelf",
+    "condition": "Signed out with nothing downloaded: “Server: not configured”, or the address with “(not logged in)”, then Log in…, which is disabled without an address. “Downloaded items (none)” and Continue listening are disabled.",
+    "pictures": [
+     {"asset": "842ee363d64d1124", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 595, 50], [35, 333, 65, 20], [49, 393, 37, 39], [15, 458, 107, 17], [47, 512, 41, 45], [22, 580, 91, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "connected",
+    "reach": "Narration settings › Audiobookshelf while signed in",
+    "condition": "Signed in with items on the Kobo: “Server: %1 (connected)”, Sync progress now, Browse libraries…, “Downloaded items (%1)”, Continue listening and Log out",
+    "missing": "It needs a connection to an Audiobookshelf server."
+   },
+   {
+    "tag": "connected-empty",
+    "reach": "Log in to Audiobookshelf before the first download",
+    "condition": "Signed in with nothing downloaded: no Sync progress now, and “Downloaded items (none)” and Continue listening are disabled",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:173",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "signed-out-with-items",
+    "reach": "Download an item, then Audiobookshelf › Log out",
+    "condition": "Signed out with items still on the Kobo: Log in… is back, Sync progress now and Browse libraries… are gone, and “Downloaded items (%1)” works. Continue listening works too when the last item is one of them.",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:175",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-address",
+  "name": "Audiobookshelf Server URL",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:245",
+  "trigger": "Audiobookshelf › Server",
+  "measurements": "text-input",
+  "opens": {"The button that saves": ["audio-shelf-address/saved"]},
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "Address field",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "f269609bdf2d4286", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 287, 1264, 1393], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[40, 302, 1179, 443], [41, 755, 1158, 37], [42, 803, 1177, 36], [40, 849, 1114, 37], [40, 897, 1173, 36], [42, 943, 1119, 37], [15, 990, 1234, 18], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35]]}
+    ]
+   },
+   {
+    "tag": "saved",
+    "condition": "“Server URL saved.”",
+    "measurements": "message-box",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "a917c3a5a0497782", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [427, 786, 410, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[473, 825, 313, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-login",
+  "name": "Audiobookshelf login",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:315",
+  "trigger": "Audiobookshelf › Log in",
+  "measurements": "message-box",
+  "opens": {"The button that logs in": ["audio-shelf-login/signing-in"]},
+  "states": [
+   {
+    "tag": "form",
+    "condition": "Name and password",
+    "measurements": "text-input",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "fd9ca37095c81947", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 158, 1264, 1522], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[40, 173, 1179, 673], [40, 849, 1114, 37], [40, 897, 1173, 36], [42, 943, 1119, 37], [15, 990, 1234, 18], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "signing-in",
+    "condition": "“Logging in…”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "7e714162a86a80e7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 380, 1264, 1300], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[40, 395, 1179, 546], [42, 943, 1119, 37], [15, 990, 1234, 18], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "signed-in",
+    "condition": "“Logged in successfully.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "ce20c4134a0bec38", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [384, 786, 496, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[432, 825, 397, 38]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Login failed: ” with the reason",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "ddc0732661bbfc22", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#eff3e7", "#000000"], "bands": [[40, 132, 1179, 756], [40, 897, 1173, 36], [42, 943, 1119, 37], [15, 990, 1234, 18], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "no-address",
+    "reach": "Clear Audiobookshelf › Server, then tap Log in… before the page is opened again",
+    "condition": "“Please configure the server URL first.” Without an address when the page opens, Log in… is disabled instead.",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "aa173014ff7f768c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [258, 786, 747, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[306, 825, 648, 38]]}
+    ]
+   },
+   {
+    "tag": "signed-out",
+    "reach": "Audiobookshelf › Log out",
+    "condition": "“Logged out from Audiobookshelf.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "462b0fb3883e7190", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [288, 786, 688, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[336, 825, 589, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-libraries",
+  "name": "Audiobookshelf libraries",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:462",
+  "trigger": "Audiobookshelf › Browse libraries",
+  "measurements": "message-box",
+  "opens": {"A library": ["audio-shelf-items"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Libraries on the server",
+    "measurements": "window-list",
+    "pictures": [
+     {"asset": "6747c5a15fd5ab3d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[46, 51, 1159, 42], [57, 177, 1143, 38], [57, 286, 1143, 38]]}
+    ]
+   },
+   {
+    "tag": "loading",
+    "condition": "“Loading libraries…”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "47b2dd4b434139ba", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 738, 920, 203], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#525849"], "bands": [[220, 786, 414, 47], [284, 866, 272, 34]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "“No libraries found on this server.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "46a17838f988c173", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#272727"], "bands": [[46, 51, 1159, 42], [593, 794, 78, 78], [221, 916, 819, 38]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Failed to load libraries: ” with the reason",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "3718e9a0fc88a39b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 657, 960, 365], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[195, 704, 538, 41], [268, 776, 478, 36], [266, 819, 453, 36], [188, 892, 888, 96]]}
+    ]
+   },
+   {
+    "tag": "not-connected",
+    "reach": "Audiobookshelf › Log out, then Browse libraries before the page is opened again",
+    "condition": "“Not connected to an Audiobookshelf server.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:397",
+    "pictures": [
+     {"asset": "cca5c83b5206522a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452"], "bands": [[46, 51, 1159, 42], [591, 740, 85, 57], [454, 853, 356, 37], [369, 923, 527, 38], [30, 1572, 167, 92]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-items",
+  "name": "Audiobookshelf library items",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:660",
+  "trigger": "Choose a library",
+  "measurements": "message-box",
+  "opens": {"An item": ["audio-shelf-detail", "audio-shelf-detail/on-server"], "Search": ["audio-shelf-search"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Items, with a ✓ on those on the Kobo. Past 100 items, rows lead to the previous and next page.",
+    "measurements": "window-list",
+    "pictures": [
+     {"asset": "c1e2c909b747151b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#272727"], "bands": [[46, 51, 1159, 42], [52, 174, 1154, 47], [54, 226, 353, 24], [56, 314, 317, 35], [53, 366, 357, 24], [56, 454, 335, 29], [55, 506, 354, 24], [30, 1572, 440, 92]]}
+    ]
+   },
+   {
+    "tag": "loading",
+    "condition": "“Loading items…”, only for a page that is not loaded yet",
+    "pictures": [
+     {"asset": "6ebdb1362dcfb1d0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 738, 920, 203], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#525849"], "bands": [[220, 786, 364, 47], [284, 866, 272, 34]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "“No items in this library.”",
+    "pictures": [
+     {"asset": "8ddca88fac673908", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#272727"], "bands": [[46, 51, 1159, 42], [593, 731, 78, 78], [340, 852, 582, 50], [30, 1572, 440, 92]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Failed to load items: ” with the reason",
+    "pictures": [
+     {"asset": "628191e28e5937ea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 657, 960, 365], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[195, 704, 482, 41], [268, 776, 478, 36], [266, 819, 453, 36], [188, 892, 888, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-search",
+  "name": "Search Audiobookshelf",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:808",
+  "trigger": "Library items › Search",
+  "measurements": "message-box",
+  "opens": {"The button that searches": ["audio-shelf-search/searching", "audio-shelf-results"]},
+  "states": [
+   {
+    "tag": "typing",
+    "condition": "The search field accepts a title, author or series.",
+    "measurements": "text-input",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "b0b8e6696f9ec26e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 287, 1264, 1393], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#3a6452", "#000000"], "bands": [[53, 302, 1115, 416], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "searching",
+    "condition": "“Searching for %1…”, only for the first search in a library. Later ones use the list already read, until Refresh list.",
+    "pictures": [
+     {"asset": "ec2423f789e92b9e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 738, 920, 203], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#525849"], "bands": [[220, 786, 519, 47], [284, 866, 272, 34]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Search failed: ” with the reason",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "0e8ca324b5ff8b56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 657, 960, 365], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[195, 704, 344, 41], [268, 776, 478, 36], [266, 819, 453, 36], [188, 892, 888, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-results",
+  "name": "Audiobookshelf results",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:919",
+  "trigger": "A finished search",
+  "measurements": "window-list",
+  "behavior": ["A row leads back to the library."],
+  "opens": {"An item": ["audio-shelf-detail"], "The row back to the library": ["audio-shelf-items"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Matching items",
+    "pictures": [
+     {"asset": "5dd3274ca558a8b0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[46, 31, 1159, 52], [137, 96, 121, 24], [56, 174, 317, 35], [53, 226, 357, 24]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "“No results for: %1”",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "f115e4cd3acf84ea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452"], "bands": [[46, 31, 1159, 52], [137, 96, 106, 24], [593, 731, 78, 78], [499, 853, 264, 37], [30, 1572, 291, 92]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-detail",
+  "name": "Audiobookshelf item",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:1011",
+  "trigger": "Choose an item in a library or in the search results",
+  "measurements": "window-list",
+  "opens": {
+   "Download": ["audio-shelf-transfer"],
+   "Play": ["audio-resume", "choose-device", "audio-shelf-notices"],
+   "Delete from device": ["audio-shelf-local/delete-question"]
+  },
+  "states": [
+   {
+    "tag": "on-server",
+    "reach": "Choose an item",
+    "condition": "Download is offered",
+    "pictures": [
+     {"asset": "0c29ba712417dd08", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 612, 1072, 456], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 661, 497, 55], [142, 791, 208, 29], [142, 843, 348, 29], [132, 938, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "on-the-kobo",
+    "reach": "Choose an item",
+    "condition": "Play and Delete are offered",
+    "pictures": [
+     {"asset": "fbae0c0f98397563", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 544, 1072, 591], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 598, 973, 55], [140, 721, 396, 230], [132, 1005, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-local",
+  "name": "Downloaded items",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:979, 1333",
+  "trigger": "Audiobookshelf › Downloaded items",
+  "measurements": "message-box",
+  "behavior": ["“Playback not available.” is in the code but cannot show: the plugin always has its playback function."],
+  "opens": {
+   "An item": ["audio-resume", "choose-device", "audio-shelf-local/file-missing"],
+   "Hold an item": ["audio-shelf-local/delete-question"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Items on the Kobo",
+    "measurements": "window-list",
+    "pictures": [
+     {"asset": "cd30b49773cbb1c9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#272727"], "bands": [[46, 51, 1159, 42], [52, 174, 227, 38], [54, 226, 353, 24], [56, 314, 317, 35], [53, 366, 357, 24]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "reach": "Downloaded items › hold the last item › Delete",
+    "condition": "“No downloaded items.” With nothing downloaded from the start, the Downloaded items row is disabled instead.",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:1034",
+    "pictures": [
+     {"asset": "579d628fcb1fa87f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#272727"], "bands": [[46, 51, 1159, 42], [597, 794, 70, 74], [364, 916, 534, 38], [307, 986, 649, 38]]}
+    ]
+   },
+   {
+    "tag": "delete-question",
+    "reach": "Hold an item in Downloaded items, or an item › Delete from device",
+    "condition": "Question before the audio is deleted",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:1091",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "c13f2bf01eed772f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 663, 770, 55], [140, 794, 886, 29], [144, 840, 96, 29], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "file-missing",
+    "reach": "Play a downloaded item, or Continue listening, after its file is gone",
+    "condition": "“Audio file missing. Please re-download.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:1333",
+    "pictures": [
+     {"asset": "346d4ee4a3afa341", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 686, 568, 55], [144, 817, 325, 38], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-transfer",
+  "name": "Audiobookshelf download",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:1243",
+  "trigger": "Item › Download",
+  "measurements": "message-box",
+  "behavior": ["Download asks the server for the details itself when they are missing."],
+  "states": [
+   {
+    "tag": "preparing",
+    "reach": "Download an item whose file details are missing",
+    "condition": "“Downloading…” with the book’s title and Hide, while the item details are fetched before the file count is known.",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "64498b48d756e18e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 656, 920, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#525849", "#3a6452"], "bands": [[220, 704, 347, 47], [286, 773, 296, 33], [284, 842, 409, 34], [856, 905, 190, 80]]}
+    ]
+   },
+   {
+    "tag": "first-file",
+    "condition": "“Downloading…” with the book’s title, 0 / the file count and Hide, before the first file.",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "5240490950a7943f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 624, 920, 431], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#525849"], "bands": [[220, 672, 347, 47], [286, 741, 296, 33], [973, 803, 71, 26], [284, 874, 409, 34], [856, 937, 190, 80]]}
+    ]
+   },
+   {
+    "tag": "downloading",
+    "condition": "The notice shows which file is being saved. Hide lets the transfer continue.",
+    "pictures": [
+     {"asset": "0a2fad6fcc043156", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 624, 920, 431], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#3a6452"], "bands": [[220, 672, 347, 47], [286, 741, 296, 33], [282, 803, 762, 26], [284, 874, 409, 34], [856, 937, 190, 80]]}
+    ]
+   },
+   {
+    "tag": "done",
+    "condition": "“Downloaded: %1”",
+    "pictures": [
+     {"asset": "710093df73740932", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 710, 960, 260], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[198, 757, 319, 40], [188, 840, 888, 96]]}
+    ]
+   },
+   {
+    "tag": "no-audio",
+    "condition": "“No audio files available for this item.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "34ed124409564345", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 588, 1072, 503], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[135, 630, 938, 108], [140, 819, 956, 38], [141, 865, 366, 38], [132, 961, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Download failed for file %1: %2”, “Cannot download file %1: missing URL.” or “Could not fetch item details: ” with the reason",
+    "pictures": [
+     {"asset": "1368cfe6bd15f853", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 657, 960, 365], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[195, 704, 593, 41], [268, 776, 478, 36], [266, 819, 453, 36], [188, 892, 888, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-sync",
+  "name": "Audiobookshelf progress",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:1358",
+  "trigger": "Audiobookshelf › Sync progress now",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "syncing",
+    "condition": "“Syncing progress…”",
+    "pictures": [
+     {"asset": "7dc861cb2643dd40", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 738, 920, 203], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#525849"], "bands": [[220, 786, 422, 47], [284, 866, 272, 34]]}
+    ]
+   },
+   {
+    "tag": "done",
+    "condition": "The result confirms that progress was saved.",
+    "pictures": [
+     {"asset": "5459b444c21418ac", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 710, 960, 260], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[198, 757, 659, 46], [188, 840, 888, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Sync failed: ” with the reason",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "b4a53abee01690aa", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 657, 960, 365], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[195, 704, 300, 46], [268, 776, 478, 36], [266, 819, 453, 36], [188, 892, 888, 96]]}
+    ]
+   },
+   {
+    "tag": "not-connected",
+    "reach": "Log out or clear Server, then choose Sync progress now before the page is opened again",
+    "condition": "“Not connected to an Audiobookshelf server.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:1358",
+    "missing": "Not drawn apart: Audiobookshelf libraries shows the same sentence in the same window."
+   }
+  ]
+ },
+ {
+  "id": "audio-shelf-notices",
+  "name": "Audiobookshelf notices",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/absbrowse.lua:1229, 1333, 1358",
+  "trigger": "Use Audiobookshelf account, browsing, download or playback actions",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "item-deleted",
+    "reach": "Confirm Delete for an item in Downloaded items, or for an item › Delete from device",
+    "condition": "“Item deleted.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:1333",
+    "pictures": [
+     {"asset": "54122de3019b8f99", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [467, 786, 329, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[513, 825, 232, 29]]}
+    ]
+   },
+   {
+    "tag": "player-failed",
+    "reach": "Audiobookshelf › Play a downloaded item, or Continue listening",
+    "condition": "The media player failed to initialize",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "87a91646b97dab95", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 733, 1072, 214], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[136, 779, 842, 38], [135, 825, 842, 38], [135, 871, 553, 38]]}
+    ]
+   },
+   {
+    "tag": "cache-miss",
+    "reach": "Audiobookshelf › Play a downloaded item, or Continue listening",
+    "condition": "“Item not found in cache.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "93633a37ab674ac0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [369, 786, 525, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[415, 825, 428, 29]]}
+    ]
+   },
+   {
+    "tag": "no-audio-file",
+    "reach": "Audiobookshelf › Play a downloaded item, or Continue listening",
+    "condition": "“No audio file available for this item.”",
+    "builder": "forks/audiobook.koplugin/absbrowse.lua:50",
+    "pictures": [
+     {"asset": "6f253df0f1039494", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [271, 786, 722, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[319, 825, 623, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-recorder",
+  "name": "Session recorder",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:1077",
+  "trigger": "More › Support & diagnostics › Session recorder",
+  "measurements": "panel",
+  "opens": {"A row with a value": ["audio-recorder/choices"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Session recorder shows Start session recorder and Session recorder settings.",
+    "pictures": [
+     {"asset": "c2a8689278b62718", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 41, 41], [35, 333, 65, 20], [49, 385, 1154, 47], [15, 457, 104, 19], [47, 512, 41, 45], [22, 580, 91, 24], [49, 654, 37, 7], [39, 704, 59, 17], [52, 827, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "More › Support & diagnostics › Session recorder",
+    "condition": "Choice pages for screenshots and video",
+    "builder": "forks/audiobook.koplugin/main.lua:1082",
+    "pictures": [
+     {"asset": "a65684bd995f176f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [268, 281, 935, 29], [268, 388, 935, 29], [268, 495, 935, 37], [196, 708, 1012, 38], [195, 811, 1008, 41]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "audio-recorder-notice",
+  "name": "Session recorder notices",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/sessionrecorder.lua:384",
+  "trigger": "Start or stop a session recording",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "starting",
+    "condition": "“Session recording is starting.”",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "no-folder",
+    "condition": "“Could not create session recording folder.”",
+    "missing": "It shows only when the folder for the recording can’t be made."
+   },
+   {
+    "tag": "no-log",
+    "condition": "“Could not open session event log.”",
+    "missing": "It shows only when the event log can’t be opened."
+   },
+   {
+    "tag": "finished",
+    "condition": "Where the recording was saved",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "audio-info",
+  "name": "About / Debug info and bug report notices",
+  "where": "both",
+  "builder": "forks/audiobook.koplugin/main.lua:1649",
+  "trigger": "Narration settings › About / Debug info or Generate bug report",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "information",
+    "reach": "Narration settings › About / Debug info",
+    "condition": "Versions and state in a message box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "saved",
+    "reach": "Narration settings › Generate bug report",
+    "condition": "The report was saved. The notice gives the location and USB instructions.",
+    "builder": "forks/audiobook.koplugin/bugreport.lua:2189",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "not-saved",
+    "reach": "Narration settings › Generate bug report",
+    "condition": "“Could not save bug report file.” The output file could not be opened.",
+    "builder": "forks/audiobook.koplugin/bugreport.lua:2196",
+    "missing": "It shows only when the report file can’t be opened."
+   },
+   {
+    "tag": "not-generated",
+    "reach": "Narration settings › Generate bug report",
+    "condition": "“Bug report generation failed.” Generation raised an error.",
+    "builder": "forks/audiobook.koplugin/bugreport.lua:2203",
+    "missing": "It shows only when making the report fails."
+   }
+  ]
+ }
+]

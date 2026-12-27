@@ -25,7 +25,7 @@ loud note, when its input is not given, and the ZIP is then named "-incomplete":
     renderer         --cre-module          libkoreader-cre.so built from forks/crengine
 
 The audiobook fork's btmanager.lua is never shipped. The package carries the
-pinned build instead: the fork file plus the three btmanager patches, accepted only
+pinned build instead: the fork file plus the five btmanager patches, accepted only
 when it reproduces the recorded SHA-256.
 
 Standard library only; needs the `patch` command. Writes only under --out and a
@@ -58,15 +58,18 @@ SYNC_PLUGIN = f"{KOREADER}/plugins/storytellersync.koplugin"
 # The btmanager.lua that ships: fork file + these patches, in order, pinned by hash.
 BTMANAGER_PATCHES = ["patches/audiobook-v0.6.20-manual-route-diagnostic.patch",
                      "patches/audiobook-v0.6.20-monza-pulse-query.patch",
-                     "patches/audiobook-v0.6.20-airpods-in-use.patch"]
-BTMANAGER_SHA256 = "0474d0972ed9fc9dc4d3d161a0d43a64106ae04cb767ac1f872a8aecad1c0613"
+                     "patches/audiobook-v0.6.20-airpods-in-use.patch",
+                     "patches/audiobook-v0.6.20-wake-write.patch",
+                     "patches/audiobook-v0.6.20-on-after-off.patch",
+                     "patches/audiobook-v0.6.20-late-power-reply.patch"]
+BTMANAGER_SHA256 = "d429324ee6d630b274640e900324e177e553633db0c64407f5b84906638d66d3"
 
 # Optional developer tools that stay out of the package (see docs/development.md).
 PATCHES_NOT_SHIPPED = {"2-local-ssh.lua", "2-test-mode.lua", "9-test-mode-apply.lua"}
 # Shipped only together with the renderer module.
 RENDERER_LOADER = "1-storyteller-pagination.lua"
-RENDERER_STYLE = "Keep_narrated_sentences_on_one_page.css"
-RENDERER_SHA256 = "590d5e59225065bf458dcf80d02a6ec83cea06f96e6b71f11a2a38694b5c226a"
+RENDERER_LAYOUT = "2-fern-cue-layout.lua"
+RENDERER_SHA256 = "a81540131fca401bc39c5cc04d9d2ee214e1da30e5eb1a2e46020309b03613cc"
 # Kobo.tgz records its build time, so only the library inside it is pinned.
 NICKELMENU_MEMBER = "imageformats/libnm.so"
 NICKELMENU_LIB_SHA256 = "24dda9f28219c5921c5407a84cde637f7a0b28fe575376cb1febcc7d0ddcc5ce"
@@ -75,10 +78,12 @@ NICKELMENU_LIB_SHA256 = "24dda9f28219c5921c5407a84cde637f7a0b28fe575376cb1febcc7
 CORE_STOCK = {
     "frontend/apps/filemanager/filemanager.lua": "24c4deeba26888b820b064769607168732384a99d7e88b740bb136c68ac09f65",
     "frontend/apps/reader/modules/readerview.lua": "73906107233da0e2e39bd2a56a99abd113e524e2e415b598b03583617fe172e1",
+    "plugins/readtimer.koplugin/main.lua": "10c617eba473550d4ce03b2125ed12141cda8cf43253e72a5063d8ad6d04f5a5",
     "koreader.sh": "bb33c29c88ed982f2b7a8620ad0d3dbb42973693319be2b1961c70decde7c3b8",
     "nickel.sh": "08afdc4674714739a56a4ef9f36d92dd56ba7abdd32cf136f8b5bb791edd91df",
     "enable-wifi.sh": "ab70f30a7336da9190f08b3a35bb64b20b446c8703236539771a708db64afade",
     "disable-wifi.sh": "abea74247310e07551fa658134664ecb13b3e85cdeea969972867983c88e1761",
+    "obtain-ip.sh": "cabdec6cef96005bf7cfb0ade80052458cc1f2eb1338d5cc0f134938988bc769",
     "frontend/device/kobo/device.lua": "f01982632fd34a8c1152808b99510ec70709075c8477f7b29d861690cf02330b",
     "frontend/device/generic/device.lua": "39e2b2c01242b8f6decc58cf6ad564f56e6ea30a9489e0f09555f29303b4bccf",
     "frontend/ui/network/manager.lua": "ed117774ba8f32cc044273ab4a20c84257bc92e9137d723c53facc70080b80ef",
@@ -88,21 +93,23 @@ CORE_STOCK = {
     "frontend/ui/uimanager.lua": "acf8d2e18dad832e17c6f5f677b2a89b3215b11150a79d8f86741f589855c286",
 }
 CORE_NEW = ["frontend/ui/network/koboquietwifi.lua", "wmt-wifi-power.sh"]
-# (patch, directory it applies in, limit to these files or None), in install order.
+# (patch, directory it applies in), in install order.
 CORE_PATCHES = [
-    ("patches/koreader-v2026.07.1-fern-brand.patch", KOREADER, None),
-    ("patches/koreader-v2026.07.1-monza-entry.patch", KOREADER, None),
-    ("patches/koreader-v2026.07.1-monza-exit.patch", KOREADER, None),
-    ("patches/koreader-v2026.07.1-monza-manual-wifi.patch", KOREADER, None),
-    ("patches/koreader-v2026.07.1-daytime-narration.patch", "", ["frontend/ui/uimanager.lua"]),
-    ("patches/koreader-v2026.07.1-wifi-launch-trace.patch", "", None),
-    ("patches/koreader-v2026.07.1-quiet-wake.patch", "", None),
-    ("patches/koreader-v2026.07.1-wifi-radio-fault.patch", "", None),
-    ("patches/koreader-v2026.07.1-wifi-auto-restart.patch", "", None),
-    ("patches/koreader-v2026.07.1-radio-log-autosave.patch", "", None),
-    ("patches/koreader-v2026.07.1-wifi-fixes.patch", "", None),
-    ("patches/koreader-v2026.07.1-monza-bt-handoff.patch", "", None),
-    ("patches/koreader-v2026.07.1-home-rotation.patch", KOREADER, None),
+    ("patches/koreader-v2026.07.1-fern-brand.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-monza-entry.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-monza-exit.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-monza-manual-wifi.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-daytime-narration.patch", ""),
+    ("patches/koreader-v2026.07.1-wifi-launch-trace.patch", ""),
+    ("patches/koreader-v2026.07.1-quiet-wake.patch", ""),
+    ("patches/koreader-v2026.07.1-wifi-radio-fault.patch", ""),
+    ("patches/koreader-v2026.07.1-wifi-auto-restart.patch", ""),
+    ("patches/koreader-v2026.07.1-radio-log-autosave.patch", ""),
+    ("patches/koreader-v2026.07.1-wifi-fixes.patch", ""),
+    ("patches/koreader-v2026.07.1-wifi-address-renewal.patch", ""),
+    ("patches/koreader-v2026.07.1-monza-bt-handoff.patch", ""),
+    ("patches/koreader-v2026.07.1-reading-timer.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-home-rotation.patch", KOREADER),
 ]
 
 # Storyteller Sync 1.2.0 at the pinned commit.
@@ -121,7 +128,8 @@ SYNC_STOCK = {
 }
 SYNC_PATCHES = ["patches/storyteller-book-sync.patch", "patches/storyteller-keep-kobo-responsive-v2.patch",
                 "patches/storyteller-suspend-sync.patch", "patches/storyteller-session-fixes.patch",
-                "patches/storyteller-auto-sync-default.patch"]
+                "patches/storyteller-auto-sync-default.patch", "patches/storyteller-sign-in-landscape.patch",
+                "patches/storyteller-home-sync.patch"]
 
 # Nothing matching these may be in the package, wherever it came from.
 NEVER_SHIP = [
@@ -189,17 +197,6 @@ def run_patch(directory, patch_text, label):
         backup.unlink()
 
 
-def patch_sections(text, only=None):
-    """Split a multi-file diff and keep the sections for the named files."""
-    sections = re.split(r"(?m)^(?=diff --git )", text)
-    if only is None:
-        return text
-    kept = [s for s in sections if any(s.split("\n", 1)[0].rstrip().endswith(name) for name in only)]
-    if len(kept) != len(only):
-        die(f"expected {len(only)} section(s) for {only}, found {len(kept)}")
-    return "".join(kept)
-
-
 def require_file(path, what):
     path = Path(path)
     if not path.is_file():
@@ -219,10 +216,10 @@ def add_fern(package, tree, version):
         die(f"patches/{VERSION_FILE} must not be in the tree; the build writes it from --version")
     package.add(f"{KOREADER}/patches/{VERSION_FILE}", f"{version}\n".encode("ascii"), "fern")
     for path in sorted(patches.glob("*.lua")):
-        if path.name in PATCHES_NOT_SHIPPED or path.name == RENDERER_LOADER:
+        if path.name in PATCHES_NOT_SHIPPED or path.name in (RENDERER_LOADER, RENDERER_LAYOUT):
             continue
         package.add_file(f"{KOREADER}/patches/{path.name}", path, "fern")
-    for folder in ("kobo-menu-icons", "kobo-popup-icons", "storyteller-home"):
+    for folder in ("fern-shelf-icons", "kobo-menu-icons", "kobo-popup-icons", "storyteller-home"):
         package.add_tree(f"{KOREADER}/patches/{folder}", patches / folder, "fern")
     # Short-name copies: Home falls back to them if the FAT volume loses a long name.
     package.add_file(f"{KOREADER}/patches/STHOME/SEARCH.LUA",
@@ -301,8 +298,8 @@ def add_core(package, tree, stock, work):
         target = stage / KOREADER / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    for patch, directory, only in CORE_PATCHES:
-        text = patch_sections(require_file(tree / patch, "core patch").read_text(), only)
+    for patch, directory in CORE_PATCHES:
+        text = require_file(tree / patch, "core patch").read_text()
         run_patch(stage / directory, text, patch)
     for name in list(CORE_STOCK) + CORE_NEW:
         path = require_file(stage / KOREADER / name, "patched core file")
@@ -365,9 +362,9 @@ def add_renderer(package, tree, module, expected):
     package.add(f"{KOREADER}/patches/storyteller/libkoreader-cre.so", data, "renderer")
     package.add_file(f"{KOREADER}/patches/{RENDERER_LOADER}",
                      require_file(tree / "patches" / RENDERER_LOADER, "renderer loader"), "renderer")
-    package.add_file(f"{KOREADER}/styletweaks/{RENDERER_STYLE}",
-                     require_file(tree / "styles" / RENDERER_STYLE, "style tweak"), "renderer")
-    package.components["renderer"] = "whole-sentence page breaks: EPUB renderer module, loader and style tweak"
+    package.add_file(f"{KOREADER}/patches/{RENDERER_LAYOUT}",
+                     require_file(tree / "patches" / RENDERER_LAYOUT, "narration cue layout"), "renderer")
+    package.components["renderer"] = "CREngine module, loader and automatic narration cue layout"
 
 
 # --------------------------------------------------------------------------- checks and output
@@ -408,38 +405,38 @@ MISSING_EFFECT = {
 
 
 def install_text(version, package, missing, pins):
+    guide = f"https://github.com/lucasperretta/fern/blob/v{version}"
     lines = [
         f"Fern {version} for the {DEVICE}",
         "=" * 44,
         "",
-        f"Tested only on the {DEVICE}, firmware {FIRMWARE}, with KOReader {KOREADER_VERSION} (kobov5)",
-        f"and Audiobook Read-Along {AUDIOBOOK_BASE}. Other models and versions are untested.",
+        f"Compatible with the {DEVICE}, firmware {FIRMWARE}.",
         "",
-        "This file is a short reminder. The full guide, with backup, verification and rollback,",
-        "is docs/install.md in the Fern repository. Read SAFETY.md first.",
+        "Read these before writing to the Kobo:",
+        f"  Safety:        {guide}/SAFETY.md",
+        f"  Install:       {guide}/docs/install.md",
+        f"  Agent install: {guide}/docs/agent-install.md",
         "",
-        "BEFORE YOU START",
-        f"  1. Install stock KOReader {KOREADER_VERSION} (kobov5 package) under .adds/koreader.",
-        f"  2. Install the Audiobook Read-Along {AUDIOBOOK_BASE} release bundle under",
-        "     .adds/koreader/plugins/audiobook.koplugin (it carries the audio binaries Fern needs).",
-        "  3. Back up .adds/ and .kobo/Kobo/Kobo eReader.conf from the Kobo to your computer.",
+        "A fresh install needs 500 MB free and two separate downloads:",
+        f"  koreader-kobov5-{KOREADER_VERSION}.zip",
+        f"  Audiobook Read-Along {AUDIOBOOK_BASE} release bundle with the audio programs",
         "",
-        "INSTALL",
-        "  1. Exit KOReader. From Kobo Home, connect USB and tap Connect.",
-        "  2. Copy the .adds and .kobo folders from this package onto the Kobo, merging with the",
-        "     folders that are already there. They are hidden folders: on macOS press Cmd+Shift+. in",
-        "     Finder; on Windows enable hidden items; on Linux press Ctrl+H.",
-        "  3. Check the copy before ejecting. From the Kobo volume, run:",
-        "       shasum -a 256 -c /path/to/this/package/SHA256SUMS",
-        "  4. Eject safely and unplug. If .kobo/Kobo.tgz was copied, the Kobo installs it and restarts.",
-        "  5. Tap Fern in the Kobo Home bar.",
+        "1. Exit the reader. Connect by USB and tap Connect. Check the device and versions",
+        "   in the guide. Stop and ask if .kobo/Kobo.tgz or .adds/nm/uninstall exists.",
+        "2. Back up .adds/ if present and .kobo/Kobo/Kobo eReader.conf in a new owner-only",
+        "   folder on your computer. Stop if creation, file count or SHA-256 checks fail.",
+        "   Check for conflicts and retired files before copying. NickelMenu may rewrite",
+        "   .adds/nm/doc and .adds/.nm.initialized on restart. Save custom entries separately.",
+        "3. Install stock KOReader and the plugin only if missing. Check ExcludeSyncFolders",
+        "   even on updates.",
+        "4. Merge .adds without replacing the folder. Stop on any error.",
+        "   Check .adds against SHA256SUMS. Continue only if every file matches.",
+        "5. Copy .kobo/Kobo.tgz last. Check its SHA-256 against SHA256SUMS on readback.",
+        "   On failure stay connected and undo only that write. Otherwise continue.",
+        "6. Eject safely, unplug and let the Kobo restart. Tap the Fern tab on Kobo Home.",
         "",
-        "  Never replace the Kobo's .adds or .kobo folder with the package's. Merge into them.",
-        "",
-        "ROLL BACK",
-        "  Restore your backup of .adds/ over the Kobo's copy, or reinstall the stock KOReader ZIP over",
-        "  .adds/koreader. To return to stock NickelMenu, install its Kobo.tgz the same way.",
-        "  Details: docs/install.md, section Rollback.",
+        "To undo a partial install, return to an earlier version or remove Fern, follow:",
+        f"  {guide}/docs/install.md#-rollback",
         "",
         "IN THIS PACKAGE",
     ]

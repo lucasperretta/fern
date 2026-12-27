@@ -1,0 +1,5 @@
+interface:
+  display_name: "Build and Review"
+  short_description: "Have a fresh agent check risky or larger changes"
+policy:
+  allow_implicit_invocation: true

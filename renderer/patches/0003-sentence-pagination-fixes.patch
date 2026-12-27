@@ -1,3 +1,16 @@
+diff --git a/crengine/include/lvdocview.h b/crengine/include/lvdocview.h
+index ee87b0ab6a612493a6d1051d981c1c908e222315..b5e0d604b1f808416d1e94bdf8c18b4dbdb9a23a 100644
+--- a/crengine/include/lvdocview.h
++++ b/crengine/include/lvdocview.h
+@@ -798,7 +798,7 @@ public:
+             return number.atoi();
+         return 0;
+     }
+-    /// returns book content CRC32
++    /// returns book identity: its CRC32, except for some large EPUBs (see LVGetDocumentIdentity())
+     lUInt32 getFileCRC32() {
+         return (lUInt32)m_doc_props->getIntDef(DOC_PROP_FILE_CRC32, 0);
+     }
 diff --git a/crengine/include/lvpagesplitter.h b/crengine/include/lvpagesplitter.h
 index c437d270439e87643dc06f34087b2ed4861eb1a5..18ef71ff61186b7c1460d399524746dcd82ea9ae 100644
 --- a/crengine/include/lvpagesplitter.h
@@ -21,8 +34,67 @@ index c437d270439e87643dc06f34087b2ed4861eb1a5..18ef71ff61186b7c1460d399524746dc
      void previewSentencePages(LVRendPageList & pages);
      void Finalize();
  };
+diff --git a/crengine/include/lvstream.h b/crengine/include/lvstream.h
+index 7de8c82e823d9008137585f6ea1fba3934d0a662..8ac34a2c268f062adda9e7f8a193ce989e29de1d 100644
+--- a/crengine/include/lvstream.h
++++ b/crengine/include/lvstream.h
+@@ -845,6 +845,15 @@ LVStreamRef LVMapFileStream( const lChar8 * pathname, lvopen_mode_t mode, lvsize
+ LVContainerRef LVOpenArchieve( LVStreamRef stream );
+ #endif
+ 
++/// Get the identity of a document file, used to name and find its cache file.
++/**
++    This is the CRC32 of the whole file, except for a large EPUB that is mostly
++    audio, where it is a hash of the file without the inside of its audio entries.
++    \param stream is the document file (seeking has to be cheap)
++    \return identity, or 0 for error
++*/
++lUInt32 LVGetDocumentIdentity( LVStreamRef stream );
++
+ /// Creates memory stream
+ /**
+     \param buf is pointer to buffer, if NULL, empty read/write memory stream will be created
+diff --git a/crengine/include/lvtextfm.h b/crengine/include/lvtextfm.h
+index d04508493d066cab989c8b757de71a9f83cfa9e4..60e887b15dd49321fb5ece175b51984c5de8edb2 100644
+--- a/crengine/include/lvtextfm.h
++++ b/crengine/include/lvtextfm.h
+@@ -396,6 +396,25 @@ class ldomMarkedRangeList;
+ struct img_scaling_options_t;
+ class BlockFloatFootprint;
+ 
++#include <vector>
++
++// Owned by the caller for one narrated block, across its initial format and
++// any rewraps. Never stored in the document or the formatted block cache.
++class SentenceMeasurements {
++    friend class LVFormatter;
++    struct Run {
++        LVFontRef font;
++        TextLangCfg * lang;
++        int spacing;
++        lUInt32 hints;
++        std::vector<lChar32> text;
++        std::vector<lUInt16> widths;
++        std::vector<lUInt8> flags;
++    };
++    std::vector<Run> runs;
++    int chars = 0;
++};
++
+ /* C++ wrapper class */
+ class LFormattedText
+ {
+@@ -485,7 +504,7 @@ public:
+                         int para_direction=0, // = REND_DIRECTION_UNSET in lvrend.h
+                         int usable_left_overflow=0, int usable_right_overflow=0,
+                         bool hanging_punctuation=false,
+-                        BlockFloatFootprint * float_footprint = NULL );
++                        BlockFloatFootprint * float_footprint = NULL, SentenceMeasurements * measurements = NULL );
+ 
+     int GetSrcCount()
+     {
 diff --git a/crengine/include/lvtinydom.h b/crengine/include/lvtinydom.h
-index 720afa0afa21968f3c52d51632ba126eaf411fca..27cce444952bab1b38eb669d098fc5b93690864a 100644
+index 720afa0afa21968f3c52d51632ba126eaf411fca..12804d517debc08e490670a07976f0372ead366b 100644
 --- a/crengine/include/lvtinydom.h
 +++ b/crengine/include/lvtinydom.h
 @@ -70,6 +70,8 @@ extern const int gDOMVersionCurrent;
@@ -33,6 +105,15 @@ index 720afa0afa21968f3c52d51632ba126eaf411fca..27cce444952bab1b38eb669d098fc5b9
 +#define DOC_FLAG_NO_SENTENCE_CUES       64
  /// default docFlag set
  #define DOC_FLAG_DEFAULTS (DOC_FLAG_ENABLE_INTERNAL_STYLES|DOC_FLAG_ENABLE_FOOTNOTES|DOC_FLAG_ENABLE_DOC_FONTS)
+ 
+@@ -107,7 +109,7 @@ extern const int gDOMVersionCurrent;
+ #define DOC_PROP_FILE_SIZE       "doc.file.size"
+ #define DOC_PROP_FILE_FORMAT     "doc.file.format"
+ #define DOC_PROP_FILE_FORMAT_ID  "doc.file.format.id"
+-#define DOC_PROP_FILE_CRC32      "doc.file.crc32"
++#define DOC_PROP_FILE_CRC32      "doc.file.crc32" // from LVGetDocumentIdentity(): not always a CRC32
+ #define DOC_PROP_CODE_BASE       "doc.file.code.base"
+ #define DOC_PROP_COVER_FILE      "doc.cover.file"
  
 @@ -583,6 +585,11 @@ protected:
  
@@ -66,6 +147,720 @@ index 720afa0afa21968f3c52d51632ba126eaf411fca..27cce444952bab1b38eb669d098fc5b9
      inline int getDocIndex()
      {
          return _docIndex;
+@@ -1274,7 +1294,7 @@ public:
+     int getSurroundingAddedHeight(bool account_height_below_strut_baseline=false);
+     /// formats final block
+     int renderFinalBlock( LFormattedTextRef & frmtext, RenderRectAccessor * fmt, int width,
+-                              BlockFloatFootprint * float_footprint=NULL );
++                              BlockFloatFootprint * float_footprint=NULL, SentenceMeasurements * measurements=NULL );
+     /// formats final block again after change, returns true if size of block is changed
+     bool refreshFinalBlock();
+ #endif
+diff --git a/crengine/src/lvdocview.cpp b/crengine/src/lvdocview.cpp
+index 14c1485fbfcfaf8090db39574c0e590a81798ecf..01ede2019e68ccafd8cf9fe9835046cdab75705e 100644
+--- a/crengine/src/lvdocview.cpp
++++ b/crengine/src/lvdocview.cpp
+@@ -3442,7 +3442,7 @@ bool LVDocView::goLink(lString32 link, bool savePos) {
+ 			m_doc_props->setString(DOC_PROP_CODE_BASE, LVExtractPath(filename));
+ 			m_doc_props->setString(DOC_PROP_FILE_SIZE, lString32::itoa(
+ 					(int) stream->GetSize()));
+-            m_doc_props->setHex(DOC_PROP_FILE_CRC32, stream->getcrc32());
++            m_doc_props->setHex(DOC_PROP_FILE_CRC32, arcname.empty() ? LVGetDocumentIdentity(stream) : stream->getcrc32());
+ 			// TODO: load document from stream properly
+ 			if (!LoadDocument(stream)) {
+                 createDefaultDocument(cs32("Load error"), lString32(
+@@ -4254,7 +4254,7 @@ bool LVDocView::LoadDocument(const lChar32 * fname, bool metadataOnly) {
+ 	m_doc_props->setString(DOC_PROP_FILE_SIZE, lString32::itoa(
+ 			(int) stream->GetSize()));
+ 	if (!metadataOnly)
+-		m_doc_props->setHex(DOC_PROP_FILE_CRC32, stream->getcrc32());
++		m_doc_props->setHex(DOC_PROP_FILE_CRC32, LVGetDocumentIdentity(stream));
+ 
+ 	if (LoadDocument(stream, metadataOnly)) {
+ 		m_filename = lString32(fname);
+diff --git a/crengine/src/lvfntman.cpp b/crengine/src/lvfntman.cpp
+index 3384ef5012bbbfff8f50c0fb41ab6b73d3b35437..5b0e6d7e38e337e04b1d4c3ea4a271abef2fb95c 100644
+--- a/crengine/src/lvfntman.cpp
++++ b/crengine/src/lvfntman.cpp
+@@ -1499,6 +1499,371 @@ inline lUInt32 getHash( const struct LVCharTriplet& triplet )
+ }
+ #endif
+ 
++#if USE_HARFBUZZ==1
++// Words measured once are used again, see LVFreeTypeFace::measureWords().
++// This is only right for fonts whose rules never look at or across a space:
++// SpaceRules reads the font's own GSUB, GPOS and kern tables to find out.
++// Whatever it does not know, or can't read, counts as a rule about the space.
++class SpaceRules
++{
++    const lUInt8 * _data;
++    unsigned _size;
++    unsigned _budget; // reads left: a crafted font must not keep us busy
++    bool _bad;
++    hb_codepoint_t _space;
++
++    unsigned u16( unsigned pos ) {
++        if ( _size < 2 || pos > _size - 2 || !_budget ) {
++            _bad = true;
++            return 0;
++        }
++        _budget--;
++        return _data[pos] << 8 | _data[pos+1];
++    }
++    // Index of the record holding the space in sorted records with a first and
++    // a last glyph (the same one when last_at is 0), or -1
++    int find( unsigned pos, unsigned count, unsigned record, unsigned last_at ) {
++        unsigned lo = 0, hi = count;
++        while ( lo < hi && !_bad ) {
++            unsigned mid = (lo + hi) / 2;
++            unsigned at = pos + mid * record;
++            if ( _space < u16(at) )
++                hi = mid;
++            else if ( _space > u16(at + last_at) )
++                lo = mid + 1;
++            else
++                return mid;
++        }
++        return -1;
++    }
++    bool covered( unsigned base, unsigned at ) {
++        unsigned offset = u16(at);
++        if ( !offset )
++            return false;
++        unsigned pos = base + offset;
++        switch ( u16(pos) ) {
++            case 1: return find(pos + 4, u16(pos + 2), 2, 0) >= 0;
++            case 2: return find(pos + 4, u16(pos + 2), 6, 2) >= 0;
++            default: return true;
++        }
++    }
++    unsigned classOfSpace( unsigned base, unsigned at ) {
++        unsigned offset = u16(at);
++        if ( !offset )
++            return 0;
++        unsigned pos = base + offset;
++        unsigned format = u16(pos);
++        if ( format == 1 ) {
++            unsigned first = u16(pos + 2);
++            if ( _space < first || _space - first >= u16(pos + 4) )
++                return 0;
++            return u16(pos + 6 + 2 * (_space - first));
++        }
++        if ( format == 2 ) {
++            int i = find(pos + 4, u16(pos + 2), 6, 2);
++            return i < 0 ? 0 : u16(pos + 4 + 6 * i + 4);
++        }
++        _bad = true;
++        return 0;
++    }
++    // A counted array that starts at pos: does it hold value? Moves pos behind it.
++    // Input sequences don't list their first glyph (skipped is 1).
++    bool listed( unsigned & pos, unsigned value, unsigned skipped = 0 ) {
++        unsigned count = u16(pos);
++        pos += 2;
++        bool found = false;
++        for ( unsigned i = skipped; i < count && !_bad; i++, pos += 2 )
++            found |= u16(pos) == value;
++        return found;
++    }
++    bool coveredByAny( unsigned base, unsigned & pos ) {
++        unsigned count = u16(pos);
++        pos += 2;
++        bool found = false;
++        for ( unsigned i = 0; i < count && !_bad; i++, pos += 2 )
++            found |= covered(base, pos);
++        return found;
++    }
++    // Rule sets of contextual lookups, with glyphs (format 1) or classes (format 2)
++    bool inRules( unsigned base, unsigned sets, bool chained, unsigned before, unsigned input, unsigned after ) {
++        unsigned set_count = u16(sets);
++        for ( unsigned i = 0; i < set_count && !_bad; i++ ) {
++            unsigned set = u16(sets + 2 + 2*i);
++            if ( !set )
++                continue;
++            set += base;
++            unsigned rule_count = u16(set);
++            for ( unsigned j = 0; j < rule_count && !_bad; j++ ) {
++                unsigned pos = set + u16(set + 2 + 2*j);
++                if ( chained ) {
++                    if ( listed(pos, before) || listed(pos, input, 1) || listed(pos, after) )
++                        return true;
++                }
++                else {
++                    unsigned count = u16(pos);
++                    pos += 4; // skip the count of lookups too
++                    for ( unsigned k = 1; k < count && !_bad; k++, pos += 2 ) {
++                        if ( u16(pos) == input )
++                            return true;
++                    }
++                }
++            }
++        }
++        return false;
++    }
++    bool inContext( unsigned pos, bool chained ) {
++        unsigned format = u16(pos);
++        if ( format == 1 )
++            return covered(pos, pos + 2) || inRules(pos, pos + 4, chained, _space, _space, _space);
++        if ( format == 2 ) {
++            if ( covered(pos, pos + 2) )
++                return true;
++            if ( !chained )
++                return inRules(pos, pos + 6, false, 0, classOfSpace(pos, pos + 4), 0);
++            return inRules(pos, pos + 10, true, classOfSpace(pos, pos + 4),
++                           classOfSpace(pos, pos + 6), classOfSpace(pos, pos + 8));
++        }
++        if ( format == 3 ) {
++            unsigned at = pos + 2;
++            if ( chained )
++                return coveredByAny(pos, at) || coveredByAny(pos, at) || coveredByAny(pos, at);
++            unsigned count = u16(at);
++            at += 4; // skip the count of lookups too
++            for ( unsigned i = 0; i < count && !_bad; i++, at += 2 ) {
++                if ( covered(pos, at) )
++                    return true;
++            }
++            return false;
++        }
++        return true;
++    }
++    bool inSubstitution( unsigned type, unsigned pos ) {
++        if ( type == 5 || type == 6 )
++            return inContext(pos, type == 6);
++        unsigned format = u16(pos);
++        if ( type < 1 || type > 8 || type == 7 || format < 1 || format > (type == 1 ? 2 : 1) )
++            return true;
++        if ( covered(pos, pos + 2) )
++            return true;
++        if ( type == 2 ) {
++            // Removing a glyph could join its character to the space before it
++            unsigned count = u16(pos + 4);
++            for ( unsigned i = 0; i < count && !_bad; i++ ) {
++                if ( !u16(pos + u16(pos + 6 + 2*i)) )
++                    return true;
++            }
++        }
++        else if ( type == 4 ) { // ligatures
++            unsigned set_count = u16(pos + 4);
++            for ( unsigned i = 0; i < set_count && !_bad; i++ ) {
++                unsigned set = pos + u16(pos + 6 + 2*i);
++                unsigned count = u16(set);
++                for ( unsigned j = 0; j < count && !_bad; j++ ) {
++                    unsigned components = set + u16(set + 2 + 2*j) + 2;
++                    if ( listed(components, _space, 1) )
++                        return true;
++                }
++            }
++        }
++        else if ( type == 8 ) {
++            unsigned at = pos + 4;
++            return coveredByAny(pos, at) || coveredByAny(pos, at);
++        }
++        return false;
++    }
++    bool inPairs( unsigned pos ) {
++        unsigned format = u16(pos);
++        if ( format < 1 || format > 2 || covered(pos, pos + 2) )
++            return true;
++        unsigned values = 0; // in each record
++        for ( unsigned bits = u16(pos + 4) << 16 | u16(pos + 6); bits; bits &= bits - 1 )
++            values++;
++        if ( format == 1 ) {
++            unsigned set_count = u16(pos + 8);
++            for ( unsigned i = 0; i < set_count && !_bad; i++ ) {
++                unsigned set = pos + u16(pos + 10 + 2*i);
++                if ( find(set + 2, u16(set), 2 + 2*values, 0) >= 0 )
++                    return true;
++            }
++            return false;
++        }
++        // Glyphs in no class are class 0, as the space often is: a pair
++        // with it is there for every first class, and must do nothing.
++        unsigned second = classOfSpace(pos, pos + 10);
++        unsigned firsts = u16(pos + 12);
++        unsigned seconds = u16(pos + 14);
++        if ( second >= seconds )
++            return false;
++        for ( unsigned i = 0; i < firsts && !_bad; i++ ) {
++            unsigned at = pos + 16 + 2 * values * (i * seconds + second);
++            for ( unsigned k = 0; k < values; k++ ) {
++                if ( u16(at + 2*k) )
++                    return true;
++            }
++        }
++        return false;
++    }
++    bool inPositioning( unsigned type, unsigned pos ) {
++        if ( type == 2 )
++            return inPairs(pos);
++        if ( type == 7 || type == 8 )
++            return inContext(pos, type == 8);
++        unsigned format = u16(pos);
++        if ( type < 1 || type > 6 || format < 1 || format > (type == 1 ? 2 : 1) )
++            return true;
++        // Marks have a second set of glyphs, those they attach to
++        return covered(pos, pos + 2) || (type >= 4 && covered(pos, pos + 4));
++    }
++    bool inLookups( bool positioning ) {
++        if ( u16(0) != 1 )
++            return true;
++        // HarfBuzz draws the random alternates of a whole text from one sequence
++        unsigned features = positioning ? 0 : u16(6);
++        unsigned feature_count = features ? u16(features) : 0;
++        for ( unsigned i = 0; i < feature_count && !_bad; i++ ) {
++            unsigned tag = features + 2 + 6*i;
++            if ( u16(tag) == ('r' << 8 | 'a') && u16(tag + 2) == ('n' << 8 | 'd') )
++                return true;
++        }
++        unsigned list = u16(8);
++        if ( !list )
++            return false;
++        unsigned extension = positioning ? 9 : 7;
++        unsigned lookup_count = u16(list);
++        for ( unsigned i = 0; i < lookup_count && !_bad; i++ ) {
++            unsigned lookup = list + u16(list + 2 + 2*i);
++            if ( u16(lookup + 2) & 0x0002 ) // ignores base glyphs: may skip over a space
++                return true;
++            unsigned count = u16(lookup + 4);
++            for ( unsigned j = 0; j < count && !_bad; j++ ) {
++                unsigned type = u16(lookup);
++                unsigned pos = lookup + u16(lookup + 6 + 2*j);
++                if ( type == extension ) {
++                    if ( u16(pos) != 1 )
++                        return true;
++                    type = u16(pos + 2);
++                    unsigned high = u16(pos + 4);
++                    unsigned offset = high << 16 | u16(pos + 6);
++                    if ( offset >= _size )
++                        return true;
++                    pos += offset;
++                }
++                if ( positioning ? inPositioning(type, pos) : inSubstitution(type, pos) )
++                    return true;
++            }
++        }
++        return false;
++    }
++    bool inKern() {
++        if ( u16(0) != 0 )
++            return true;
++        unsigned count = u16(2);
++        unsigned pos = 4;
++        for ( unsigned i = 0; i < count && !_bad; i++ ) {
++            unsigned length = u16(pos + 2);
++            unsigned pairs = u16(pos + 6);
++            if ( u16(pos + 4) >> 8 || (count > 1 && length < 14 + 6 * pairs) )
++                return true;
++            for ( unsigned k = 0; k < pairs && !_bad; k++ ) {
++                unsigned at = pos + 14 + 6*k;
++                if ( u16(at) == _space || u16(at + 2) == _space )
++                    return true;
++            }
++            pos += length;
++        }
++        return false;
++    }
++    // true when the font has this table and it may have a rule about the space
++    bool inTable( hb_face_t * face, hb_tag_t tag ) {
++        hb_blob_t * blob = hb_face_reference_table(face, tag);
++        _data = (const lUInt8 *)hb_blob_get_data(blob, &_size);
++        _bad = false;
++        bool found = false;
++        if ( _size ) {
++            if ( tag == HB_TAG('G','S','U','B') )
++                found = inLookups(false);
++            else if ( tag == HB_TAG('G','P','O','S') )
++                found = inLookups(true);
++            else if ( tag == HB_TAG('k','e','r','n') )
++                found = inKern();
++            else
++                found = true;
++        }
++        hb_blob_destroy(blob);
++        return found || _bad;
++    }
++public:
++    SpaceRules() : _data(NULL), _size(0), _budget(2000000), _bad(false), _space(0) {}
++    bool none( hb_font_t * font ) {
++        hb_face_t * face = hb_font_get_face(font);
++        if ( !hb_font_get_nominal_glyph(font, ' ', &_space) || !_space || _space > 0xFFFF )
++            return false;
++        // As a ligature or a mark, the space could be skipped by lookups
++        hb_ot_layout_glyph_class_t glyph_class = hb_ot_layout_get_glyph_class(face, _space);
++        if ( glyph_class != HB_OT_LAYOUT_GLYPH_CLASS_UNCLASSIFIED && glyph_class != HB_OT_LAYOUT_GLYPH_CLASS_BASE_GLYPH )
++            return false;
++        return !inTable(face, HB_TAG('G','S','U','B')) && !inTable(face, HB_TAG('G','P','O','S'))
++            && !inTable(face, HB_TAG('k','e','r','n'))
++            // Apple's and Graphite's own rules, which we don't read
++            && !inTable(face, HB_TAG('m','o','r','x')) && !inTable(face, HB_TAG('m','o','r','t'))
++            && !inTable(face, HB_TAG('k','e','r','x')) && !inTable(face, HB_TAG('S','i','l','f'));
++    }
++};
++
++struct MeasuredWord
++{
++    enum { MAX_LEN = 16, LATIN = 1, UNUSABLE = 2 };
++    lUInt32 hash;
++    lUInt32 font; // LVFreeTypeFace::_words_font, 0 in an empty slot
++    hb_language_t lang;
++    lUInt8  len;
++    lUInt8  props;
++    lUInt16 tails; // bit k: character k is the tail of a cluster
++    lUInt16 text[MAX_LEN];
++    lUInt8  advances[MAX_LEN];
++}; // 64 bytes on the 32-bit devices
++
++// One table for all fonts, so its size does not depend on the book or on how
++// many fonts and sizes are in use: 2 MB on the 32-bit devices, allocated with the
++// first word and kept as long as the font manager. New words replace old ones.
++class MeasuredWords
++{
++    enum { SETS = 16384, WAYS = 2 };
++    MeasuredWord * _slots;
++public:
++    lUInt32 last_font;
++    MeasuredWords() : _slots(NULL), last_font(0) {}
++    bool init() {
++        if ( !_slots )
++            _slots = (MeasuredWord *)calloc(SETS * WAYS, sizeof(MeasuredWord));
++        return _slots != NULL;
++    }
++    void clear() {
++        free(_slots);
++        _slots = NULL;
++    }
++    const MeasuredWord * find( lUInt32 hash, lUInt32 font, hb_language_t lang, const lChar32 * text, int len ) const {
++        const MeasuredWord * word = _slots + (hash % SETS) * WAYS;
++        for ( int way = 0; way < WAYS; way++, word++ ) {
++            if ( word->hash != hash || word->font != font || word->lang != lang || word->len != len )
++                continue;
++            int k = 0;
++            while ( k < len && word->text[k] == text[k] )
++                k++;
++            if ( k == len )
++                return word;
++        }
++        return NULL;
++    }
++    MeasuredWord * add( lUInt32 hash ) {
++        MeasuredWord * word = _slots + (hash % SETS) * WAYS;
++        word[1] = word[0];
++        return word;
++    }
++};
++static MeasuredWords measuredWords;
++#endif
++
+ class LVFreeTypeFace : public LVFont
+ {
+ protected:
+@@ -1546,10 +1911,17 @@ protected:
+     LVFontLocalGlyphCache _glyph_cache2;
+     // For use with KERNING_MODE_HARFBUZZ_LIGHT:
+     LVHashTable<struct LVCharTriplet, struct LVCharPosInfo> _width_cache2;
++    // For measureWords(), with KERNING_MODE_HARFBUZZ:
++    lUInt32 _words_font;    // names this font as set up now in measuredWords, 0 until used
++    int     _space_advance; // 0 until known
++    enum { SPACE_UNKNOWN, SPACE_ALONE, SPACE_HAS_RULES } _space_rules;
+ #endif
+ public:
+ 
+     virtual void clearFontRefs( const LVFont *ptr ) {
++        #if USE_HARFBUZZ==1
++        forgetWords(); // some depend on having a fallback font
++        #endif
+         if ( _fallbackFont.get() == ptr ) {
+             _fallbackFontIsSet = false;
+             _fallbackFont.Clear();
+@@ -1565,6 +1937,9 @@ public:
+     }
+ 
+     virtual void clearFontRefs() {
++        #if USE_HARFBUZZ==1
++        forgetWords();
++        #endif
+         _fallbackFontIsSet = false;
+         _fallbackFont.Clear();
+         _nextFallbackFontIsSet = false;
+@@ -1757,6 +2132,7 @@ public:
+         #if USE_HARFBUZZ==1
+         , _glyph_cache2(globalCache)
+         , _width_cache2(1024)
++        , _words_font(0), _space_advance(0), _space_rules(SPACE_UNKNOWN)
+         #endif
+     {
+         _hintingMode = fontMan->GetHintingMode();
+@@ -1785,9 +2161,19 @@ public:
+         #if USE_HARFBUZZ==1
+         _glyph_cache2.clear();
+         _width_cache2.clear();
++        forgetWords();
+         #endif
+     }
+ 
++    #if USE_HARFBUZZ==1
++    // Any change that can give other widths has to call this. Words measured
++    // before stay in the table under a name nobody asks for again.
++    void forgetWords() {
++        _words_font = 0;
++        _space_advance = 0;
++    }
++    #endif
++
+     virtual lChar32 getHyphChar() {
+         // UNICODE_SOFT_HYPHEN U+00AD was a bad choice: it's supposed to be a control code and may not
+         // have a glyph (in practice, it is there and correct in many recent fonts, but in others, it
+@@ -1867,6 +2253,7 @@ public:
+         return false;
+     }
+     void setupHBFeatures() {
++        forgetWords();
+         _hb_features.clear();
+         if ( _kerningMode == KERNING_MODE_HARFBUZZ ) {
+             // We reserve 2 for those we're adding now, +2 for possibly added CSS font features
+@@ -2828,6 +3215,186 @@ public:
+         return false;
+     }
+ 
++    #if USE_HARFBUZZ==1
++    // Latin letters
++    static bool isPlainLatin( lChar32 ch ) {
++        return ch < 0x80 ? (ch | 0x20) >= 'a' && (ch | 0x20) <= 'z'
++             : ch < 0xC0 ? ch == 0xAA || ch == 0xBA
++             : ch < 0x250 ? ch != 0xD7 && ch != 0xF7
++             : ch >= 0x1E00 && ch <= 0x1EFF;
++    }
++    // Characters that never join the space before or after them, and leave
++    // the script of a text to its letters: Latin letters, digits, punctuation.
++    // Not combining marks, soft hyphens, joiners, other spaces and controls.
++    static bool isPlainChar( lChar32 ch ) {
++        return ch < 0x80 ? ch > 0x20 && ch < 0x7F
++             : ch < 0x250 ? ch >= 0xA0 && ch != UNICODE_SOFT_HYPHEN_CODE
++             : isPlainLatin(ch) || (ch >= 0x2010 && ch <= 0x2027)
++                || (ch >= 0x2030 && ch <= 0x205E && ch != 0x2044) || ch == 0x20AC;
++    }
++
++    // Shape one word, or a space, and fill widths and flags as measureText() would.
++    // false when it needs something only measureText() does.
++    bool measureOneWord( const lChar32 * text, int len, lUInt16 * widths, lUInt8 * flags, hb_language_t lang ) {
++        bool has_fallback_font = !getFallbackFont().isNull();
++        hb_buffer_clear_contents(_hb_buffer);
++        for ( int i = 0; i < len; i++ ) {
++            // A character this font lacks: its replacement depends on the caller.
++            // (0xFFFF, as without a replacement filterChar() returns the character.)
++            if ( !has_fallback_font && filterChar(text[i], 0xFFFF) != text[i] )
++                return false;
++            hb_buffer_add(_hb_buffer, (hb_codepoint_t)text[i], i);
++        }
++        hb_buffer_set_content_type(_hb_buffer, HB_BUFFER_CONTENT_TYPE_UNICODE);
++        hb_buffer_set_direction(_hb_buffer, HB_DIRECTION_LTR);
++        hb_buffer_set_script(_hb_buffer, HB_SCRIPT_LATIN);
++        hb_buffer_set_language(_hb_buffer, lang);
++        hb_shape(_hb_font, _hb_buffer, _hb_features.ptr(), (unsigned int)_hb_features.length());
++        int glyph_count = hb_buffer_get_length(_hb_buffer);
++        const hb_glyph_info_t * glyph_info = hb_buffer_get_glyph_infos(_hb_buffer, 0);
++        const hb_glyph_position_t * glyph_pos = hb_buffer_get_glyph_positions(_hb_buffer, 0);
++        int width = 0;
++        int cluster = 0;
++        int hg = 0;
++        for ( int t = 0; t < len; t++ ) {
++            int advance = 0;
++            for ( ; hg < glyph_count && (int)glyph_info[hg].cluster <= t; hg++ ) {
++                if ( glyph_info[hg].codepoint == 0 )
++                    return false; // for the fallback font
++                cluster = glyph_info[hg].cluster;
++                if ( glyph_pos[hg].x_advance ) {
++                    int px = FONT_METRIC_TO_PX(glyph_pos[hg].x_advance + _synth_weight_strength);
++                    if ( px < 0 )
++                        return false;
++                    advance += px;
++                }
++            }
++            if ( cluster < t )
++                flags[t] = LCHAR_IS_CLUSTER_TAIL;
++            else if ( advance > 0 )
++                flags[t] = GET_CHAR_FLAGS(text[t]);
++            else
++                return false;
++            width += advance;
++            if ( width > 0x7FFF )
++                return false;
++            widths[t] = width;
++        }
++        return true;
++    }
++
++    // Measure a text word by word, shaping only the words not measured before.
++    // Same result as shaping it whole, as neither the font's rules (checked by
++    // SpaceRules) nor HarfBuzz itself (see isPlainChar()) reach across a space,
++    // and as each glyph's advance is rounded to pixels by itself.
++    // Returns what measureText() has to return, or 0 when this text or font is
++    // not that simple and has to be shaped whole.
++    int measureWords( const lChar32 * text, int len, lUInt16 * widths, lUInt8 * flags,
++                      int max_width, hb_language_t lang ) {
++        if ( _space_rules == SPACE_UNKNOWN )
++            _space_rules = FT_IS_SFNT(_face) && SpaceRules().none(_hb_font) ? SPACE_ALONE : SPACE_HAS_RULES;
++        if ( _space_rules != SPACE_ALONE || !measuredWords.init() )
++            return 0;
++        if ( !_words_font ) {
++            lChar32 space = ' ';
++            lUInt16 advance;
++            lUInt8 flag;
++            if ( !measureOneWord(&space, 1, &advance, &flag, lang) )
++                return 0;
++            _space_advance = advance;
++            _words_font = ++measuredWords.last_font;
++        }
++        int width = 0;
++        bool latin = false;
++        int i = 0;
++        while ( i < len ) {
++            const lChar32 * word_text = text + i;
++            lUInt16 * w = widths + i;
++            lUInt8 * f = flags + i;
++            int n = 0;
++            if ( *word_text == ' ' ) {
++                n = 1;
++                width += _space_advance;
++                w[0] = width;
++                f[0] = GET_CHAR_FLAGS(' ');
++            }
++            else {
++                lUInt32 hash = _words_font;
++                for ( ; i + n < len && word_text[n] != ' '; n++ )
++                    hash = (hash ^ word_text[n]) * 0x01000193;
++                hash ^= hash >> 15;
++                bool keep = n <= MeasuredWord::MAX_LEN;
++                const MeasuredWord * known = keep ? measuredWords.find(hash, _words_font, lang, word_text, n) : NULL;
++                if ( known ) {
++                    if ( known->props & MeasuredWord::UNUSABLE )
++                        return 0;
++                    latin |= (known->props & MeasuredWord::LATIN) != 0;
++                    unsigned tails = known->tails;
++                    for ( int k = 0; k < n; k++, tails >>= 1 ) {
++                        lChar32 ch = word_text[k];
++                        width += known->advances[k];
++                        w[k] = width;
++                        f[k] = tails & 1 ? LCHAR_IS_CLUSTER_TAIL : ch >= 48 && ch < 0xA0 ? 0 : GET_CHAR_FLAGS(ch);
++                    }
++                }
++                else {
++                    bool usable = true;
++                    bool word_latin = false;
++                    for ( int k = 0; k < n && usable; k++ ) {
++                        usable = isPlainChar(word_text[k]);
++                        word_latin |= isPlainLatin(word_text[k]);
++                    }
++                    usable = usable && measureOneWord(word_text, n, w, f, lang);
++                    // (longer words are shaped again each time)
++                    if ( keep ) {
++                        MeasuredWord * word = measuredWords.add(hash);
++                        word->hash = hash;
++                        word->font = _words_font;
++                        word->lang = lang;
++                        word->len = n;
++                        word->props = word_latin ? MeasuredWord::LATIN : 0;
++                        word->tails = 0;
++                        for ( int k = 0; k < n; k++ ) {
++                            // (A character that does not fit here makes the word
++                            // unusable, and find() never matches what is left of it.)
++                            word->text[k] = word_text[k];
++                            if ( !usable )
++                                continue;
++                            int advance = w[k] - (k ? w[k-1] : 0);
++                            if ( advance > 0xFF ) // very large text
++                                usable = false;
++                            word->advances[k] = advance;
++                            if ( f[k] & LCHAR_IS_CLUSTER_TAIL )
++                                word->tails |= 1 << k;
++                        }
++                        if ( !usable )
++                            word->props |= MeasuredWord::UNUSABLE;
++                    }
++                    if ( !usable )
++                        return 0;
++                    latin |= word_latin;
++                    for ( int k = 0; k < n; k++ )
++                        w[k] += width;
++                    width = w[n-1];
++                }
++            }
++            if ( width > max_width ) {
++                // As measureText(): stop at the first character that does not fit
++                if ( !latin )
++                    return 0;
++                while ( widths[i] <= max_width )
++                    i++;
++                for ( int k = i; k < len; k++ )
++                    flags[k] = GET_CHAR_FLAGS(text[k]);
++                return i;
++            }
++            i += n;
++        }
++        // Without letters, HarfBuzz would have guessed no script
++        return latin ? len : 0;
++    }
++    #endif
++
+     /** \brief measure text
+         \param text is text string pointer
+         \param len is number of characters to measure
+@@ -2871,6 +3438,19 @@ public:
+ 
+     #if USE_HARFBUZZ==1
+         if (_kerningMode == KERNING_MODE_HARFBUZZ) {
++            if ( lang_cfg && !allow_hyphenation && letter_spacing == 0
++                    && !(hints & (LFNT_HINT_IS_FALLBACK_FONT|LFNT_HINT_DIRECTION_IS_RTL)) ) {
++                if ( hints ) {
++                    // Words don't need these flags, but the buffer keeps them for
++                    // later calls without hints: leave the ones set below.
++                    hb_buffer_set_flags(_hb_buffer, (hb_buffer_flags_t) // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange)
++                        ( (hints & LFNT_HINT_BEGINS_PARAGRAPH ? HB_BUFFER_FLAG_BOT : 0)
++                        | (hints & LFNT_HINT_ENDS_PARAGRAPH ? HB_BUFFER_FLAG_EOT : 0) ));
++                }
++                int measured = measureWords(text, len, widths, flags, max_width, lang_cfg->getHBLanguage());
++                if ( measured > 0 )
++                    return measured;
++            }
+ 
+             /** from harfbuzz/src/hb-buffer.h
+              * hb_glyph_info_t:
+@@ -3098,7 +3678,7 @@ public:
+                                         widths[tn] += last_good_width;
+                                     }
+                                     // And fix our current width
+-                                    cur_width = widths[lastFitChar-1];
++                                    cur_width = lastFitChar > 0 ? widths[lastFitChar-1] : 0; // 0: nothing fits
+                                     prev_width = cur_width;
+                                     #ifdef DEBUG_MEASURE_TEXT
+                                         printf("MTHB ### measured past failures > W= %d\n[...]", cur_width);
+@@ -3207,7 +3787,7 @@ public:
+                         widths[tn] += last_good_width;
+                     }
+                     // And add all that to our current width
+-                    cur_width = widths[lastFitChar-1];
++                    cur_width = lastFitChar > 0 ? widths[lastFitChar-1] : 0; // 0: nothing fits
+                     #ifdef DEBUG_MEASURE_TEXT
+                         printf("MTHB ### measured past failures at EOT > W= %d\n[...]", cur_width);
+                     #endif
+@@ -4942,6 +5522,7 @@ public:
+             hb_font_destroy(_hb_font);
+             _hb_font = 0;
+         }
++        _space_rules = SPACE_UNKNOWN;
+         #endif
+         if ( _face ) {
+             FT_Done_Face(_face);
+@@ -6684,6 +7265,9 @@ public:
+ 
+     virtual ~LVFreeTypeFontManager()
+     {
++        #if USE_HARFBUZZ==1
++        measuredWords.clear();
++        #endif
+         FONT_MAN_GUARD
+         // Release all cached font instances before touching the glyph cache or
+         // library: LVFreeTypeFace destructors call FT_Done_Face and flush their
 diff --git a/crengine/src/lvpagesplitter.cpp b/crengine/src/lvpagesplitter.cpp
 index 09f1fa6d425836209527a1e4ef18abc4922d1d3c..b7ec2f9281af58492a1295db93d914af0b1f3166 100644
 --- a/crengine/src/lvpagesplitter.cpp
@@ -104,7 +899,7 @@ index 09f1fa6d425836209527a1e4ef18abc4922d1d3c..b7ec2f9281af58492a1295db93d914af
  {
  #ifndef USE_LEGACY_PAGESPLITTER
 diff --git a/crengine/src/lvrend.cpp b/crengine/src/lvrend.cpp
-index 4abf4a28804cc6fd5187d45a663940c98dd3986b..2ebd70935e76959ee850f4da895449ec8607171b 100644
+index 4abf4a28804cc6fd5187d45a663940c98dd3986b..85febb01d3e4df3aadc0ff32522515cef0dc3198 100644
 --- a/crengine/src/lvrend.cpp
 +++ b/crengine/src/lvrend.cpp
 @@ -3275,8 +3275,11 @@ static bool isNarratedSentence(ldomNode * node) {
@@ -381,9 +1176,14 @@ index 4abf4a28804cc6fd5187d45a663940c98dd3986b..2ebd70935e76959ee850f4da895449ec
              continue;
          if (pages.FindNearestPage(top + first->y, 0) != pages.FindNearestPage(top + last->y, 0)) {
              RenderRectAccessor box(cues[i]);
-@@ -9155,9 +9367,14 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int
+@@ -9153,13 +9365,20 @@ void renderBlockElementEnhanced( FlowState * flow, ldomNode * enode, int x, int
+                         }
+                     }
                  }
-                 int final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
+-                int final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
++                SentenceMeasurements measurements;
++                int final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint,
++                        sentence_cues.size() > 1 ? &measurements : NULL);
                  std::vector<int> sentence_flags;
 -                if (!sentence_cues.empty() && txform->GetLineCount() > 1 && !txform->GetFloatCount()) {
 -                    flow->pushVerticalMargin();
@@ -397,10 +1197,560 @@ index 4abf4a28804cc6fd5187d45a663940c98dd3986b..2ebd70935e76959ee850f4da895449ec
 +                    while (planSentenceLines(enode, txform, sentence_cues, flow, sentence_flags, sentence_tried)) {
 +                        resetSentenceInlineBoxes(txform);
                          enode->getDocument()->getRendBlockCache().remove(enode);
-                         final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
+-                        final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint);
++                        final_h = enode->renderFinalBlock(txform, &fmt, inner_width, &float_footprint, &measurements);
                      }
+                 }
+                 int final_min_y = float_footprint.getFinalMinY();
+diff --git a/crengine/src/lvstream.cpp b/crengine/src/lvstream.cpp
+index 00bfa702704236515fa25ad302b0b62ff4e93559..e538a44672311b240fb5071818f0fdb1cdfdaad0 100644
+--- a/crengine/src/lvstream.cpp
++++ b/crengine/src/lvstream.cpp
+@@ -27,10 +27,12 @@
+ #include "../include/lvstream.h"
+ #include "../include/lvptrvec.h"
+ #include "../include/crtxtenc.h"
++#include "../include/epubfmt.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <limits.h>
++#include <xxhash.h>
+ 
+ //#define USE_UNRAR 1
+ 
+@@ -3258,6 +3260,447 @@ LVContainerRef LVOpenArchieve( LVStreamRef stream )
+ }
+ #endif
+ 
++//================================================================
++// Document identity
++//
++// The identity names the cache file of a document, so it has to change whenever
++// anything that can change the text or its layout changes. For most documents it
++// is the CRC32 of the whole file.
++// An EPUB with recorded narration can be a GB of audio around a few MB of text,
++// and reading all of it takes far longer than reading the text. For such a file
++// every byte is still accounted for, except the inside of binary recordings
++// identified by both the manifest and their format. These are accounted for by
++// their place, their size and their record (with its CRC32) in the ZIP directory.
++// So, only the location of the audio is taken from the ZIP directory: any other
++// entry, header, gap, the directory itself and the end of the file are read.
++// With any doubt about the structure of the file, the whole file is read.
++
++#if (USE_ZLIB==1)
++
++// Smaller files are read quickly enough, and keep the name of their cache file
++#define DOC_IDENTITY_MIN_FILE_SIZE  0x2000000 // 32 MiB
++// Positions in larger files may not fit in a lvoffset_t
++#define DOC_IDENTITY_MAX_FILE_SIZE  0x7FFFFFFF
++// End of the file, always read: more than what LVZipArc::ReadContents() scans
++// for the end of directory record (64 buffers of 1 KiB)
++#define DOC_IDENTITY_TAIL_SIZE      0x10800   // 66 KiB
++#define DOC_IDENTITY_MAX_DIR_SIZE   0x100000  // 1 MiB
++// Audio entries smaller than this are read as any other entry
++#define DOC_IDENTITY_MIN_AUDIO_SIZE 0x10000   // 64 KiB
++// Part read at both ends of an audio entry
++#define DOC_IDENTITY_AUDIO_EDGE     0x1000    // 4 KiB
++#define DOC_IDENTITY_BUF_SIZE       0x4000    // 16 KiB
++#define ZIP_ENCRYPTED_FLAGS         0x2041
++// To be changed if what is accounted for, or how, is changed
++#define DOC_IDENTITY_VERSION        "crengine document identity 1"
++
++class LVEpubIdentity
++{
++    struct Entry {
++        lUInt32 offset;    // of the local header
++        lUInt32 packSize;
++        lUInt32 unpSize;
++        lUInt32 crc;
++        lUInt32 recordPos; // in m_dir
++        lUInt16 nameLen;
++        lUInt16 method;
++        lUInt32 skipStart; // part that is not read
++        lUInt32 skipEnd;
++    };
++    LVStreamRef m_stream;
++    lUInt32 m_size;
++    lUInt32 m_dirPos;
++    LVArray<lUInt8> m_dir;
++    LVArray<Entry> m_entries;
++    lUInt32 m_hash;
++
++    static lUInt32 get16( const lUInt8 * p ) { return p[0] | ((lUInt32)p[1] << 8); }
++    static lUInt32 get32( const lUInt8 * p ) { return get16(p) | (get16(p + 2) << 16); }
++    static void put32( lUInt8 * p, lUInt32 v )
++    {
++        for ( int i=0; i<4; i++ )
++            p[i] = (lUInt8)(v >> (8*i));
++    }
++    static int compareOffsets( const void * a, const void * b )
++    {
++        lUInt32 oa = ((const Entry *)a)->offset;
++        lUInt32 ob = ((const Entry *)b)->offset;
++        return oa < ob ? -1 : (oa > ob ? 1 : 0);
++    }
++
++    bool readAt( lUInt32 pos, lUInt8 * buf, lUInt32 size )
++    {
++        lvsize_t bytesRead = 0;
++        return m_stream->Seek( pos, LVSEEK_SET, NULL ) == LVERR_OK
++            && m_stream->Read( buf, size, &bytesRead ) == LVERR_OK
++            && bytesRead == size;
++    }
++
++    // Not a CRC32: data followed by its own CRC32, as found in a ZIP file,
++    // always gives the same CRC32, whatever the data.
++    void addToHash( const lUInt8 * buf, lUInt32 size )
++    {
++        m_hash = XXH32( buf, size, m_hash );
++    }
++    void addToHash( lUInt32 v1, lUInt32 v2 )
++    {
++        lUInt8 buf[8];
++        put32( buf, v1 );
++        put32( buf + 4, v2 );
++        addToHash( buf, 8 );
++    }
++    bool addFilePartToHash( lUInt32 start, lUInt32 end )
++    {
++        LVArray<lUInt8> buf( DOC_IDENTITY_BUF_SIZE, 0 );
++        while ( start < end ) {
++            lUInt32 sz = end - start;
++            if ( sz > DOC_IDENTITY_BUF_SIZE )
++                sz = DOC_IDENTITY_BUF_SIZE;
++            if ( !readAt( start, buf.get(), sz ) )
++                return false;
++            addToHash( buf.get(), sz );
++            start += sz;
++        }
++        return true;
++    }
++
++    static bool hasAudioExtension( const lUInt8 * name, int len )
++    {
++        static const char * const extensions[] = {
++            "aac", "flac", "m4a", "m4b", "m4v", "mka", "mp3", "mp4", "oga", "ogg", "opus", "wav", "webm", NULL
++        };
++        int start = len;
++        while ( start > 0 && name[start-1] != '.' && name[start-1] != '/' )
++            start--;
++        if ( start == 0 || name[start-1] != '.' )
++            return false;
++        for ( int n=0; extensions[n]; n++ ) {
++            int extLen = (int)strlen( extensions[n] );
++            if ( extLen != len - start )
++                continue;
++            int i = 0;
++            while ( i < extLen && (name[start+i] | 0x20) == extensions[n][i] )
++                i++;
++            if ( i == extLen )
++                return true;
++        }
++        return false;
++    }
++    // A few magic bytes can be ordinary text (e.g. "<!--ftyp-->"). Check the
++    // binary fields as well. Only the common forms are worth skipping.
++    static bool hasAudioSignature( const lUInt8 * p, lUInt32 size )
++    {
++        if ( p[0] == 0 && !memcmp( p + 4, "ftyp", 4 ) ) {
++            lUInt32 box = (p[1] << 16) | (p[2] << 8) | p[3];
++            return box >= 16 && box % 4 == 0 && box <= size;
++        }
++        if ( !memcmp( p, "ID3", 3 ) ) {
++            if ( p[3] < 2 || p[3] > 4 || p[4] != 0 || (p[5] & (0xFF >> p[3])) )
++                return false;
++            if ( (p[6] | p[7] | p[8] | p[9]) & 0x80 )
++                return false;
++            lUInt32 tag = (p[6] << 21) | (p[7] << 14) | (p[8] << 7) | p[9];
++            return tag < size - 10;
++        }
++        if ( !memcmp( p, "OggS", 4 ) )
++            return p[4] == 0 && p[5] == 2 && get32( p + 18 ) == 0; // first page
++        if ( !memcmp( p, "fLaC", 4 ) )
++            return (p[4] & 0x7F) == 0 && !memcmp( p + 5, "\0\0\x22", 3 ); // STREAMINFO
++        if ( !memcmp( p, "RIFF", 4 ) && !memcmp( p + 8, "WAVE", 4 ) )
++            return get32( p + 4 ) == size - 8;
++        if ( !memcmp( p, "\x1A\x45\xDF\xA3", 4 ) ) {
++            // Matroska/WebM with a one-byte EBML header length, then a Segment.
++            return p[4] >= 0x88 && p[4] < 0xFF
++                && !memcmp( p + 5 + (p[4] & 0x7F), "\x18\x53\x80\x67", 4 );
++        }
++        if ( p[0] != 0xFF )
++            return false;
++        if ( (p[1] & 0xE6) == 0xE2 && (p[1] & 0x18) != 0x08 ) { // MPEG Layer III
++            // Require a second frame at the byte offset given by the first.
++            static const int rates[] = { 44100, 48000, 32000 };
++            static const int kbps[2][15] = {
++                { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 },
++                { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 }
++            };
++            int rate = (p[2] >> 2) & 3;
++            int bitrate = p[2] >> 4;
++            if ( rate == 3 || bitrate == 0 || bitrate == 15 )
++                return false;
++            int version = (p[1] >> 3) & 3;
++            int frame = (version == 0 ? 288000 : 144000) * kbps[version == 3][bitrate]
++                        / rates[rate] + ((p[2] >> 1) & 1);
++            return frame <= DOC_IDENTITY_AUDIO_EDGE - 3 && p[frame] == 0xFF
++                && p[frame+1] == p[1] && (p[frame+2] & 0x0C) == (p[2] & 0x0C);
++        }
++        if ( (p[1] & 0xF6) == 0xF0 ) { // AAC, ADTS
++            int frame = ((p[3] & 3) << 11) | (p[4] << 3) | (p[5] >> 5);
++            return ((p[2] >> 2) & 15) <= 12 && frame > ((p[1] & 1) ? 7 : 9)
++                && frame <= DOC_IDENTITY_AUDIO_EDGE - 3 && !memcmp( p + frame, p, 3 );
++        }
++        return false;
++    }
++
++    // CREngine can ignore junk before markup or a CSS rule. Require binary
++    // data beyond the header too. A zero byte rules out plain 8-bit text and
++    // UTF-8. In each UTF-16 byte order look for NUL or an unpaired low surrogate.
++    static bool hasBinaryData( const lUInt8 * p )
++    {
++        const int start = DOC_IDENTITY_AUDIO_EDGE / 2;
++        if ( !memchr( p + start, 0, DOC_IDENTITY_AUDIO_EDGE - start ) )
++            return false;
++        for ( int order=0; order<2; order++ ) {
++            bool binary = false;
++            for ( int i=start; i<DOC_IDENTITY_AUDIO_EDGE; i+=2 ) {
++                if ( (p[i] == 0 && p[i+1] == 0)
++                        || ((p[i+order] & 0xFC) == 0xDC && (p[i+order-2] & 0xFC) != 0xD8) ) {
++                    binary = true;
++                    break;
++                }
++            }
++            if ( !binary )
++                return false;
++        }
++        return true;
++    }
++
++    // Finds the directory from a plain end record that ends the file (so: no archive
++    // comment, no bytes added to the file and no ZIP64). It must be the only record
++    // LVZipArc::ReadContents() could meet, so that it uses the same directory.
++    bool readDirectory()
++    {
++        LVArray<lUInt8> tail( DOC_IDENTITY_TAIL_SIZE, 0 );
++        if ( !readAt( m_size - DOC_IDENTITY_TAIL_SIZE, tail.get(), DOC_IDENTITY_TAIL_SIZE ) )
++            return false;
++        const int recordPos = DOC_IDENTITY_TAIL_SIZE - 22;
++        const lUInt8 * record = tail.get() + recordPos;
++        if ( get32( record ) != 0x06054b50 )
++            return false;
++        for ( int i=0; i <= DOC_IDENTITY_TAIL_SIZE - 4; i++ ) {
++            const lUInt8 * p = tail.get() + i;
++            if ( i != recordPos && p[0] == 'P' && p[1] == 'K' && ( (p[2] == 5 && p[3] == 6)
++                        || (p[2] == 6 && (p[3] == 6 || p[3] == 7)) ) )
++                return false;
++        }
++        lUInt32 count = get16( record + 10 );
++        lUInt32 dirSize = get32( record + 12 );
++        m_dirPos = get32( record + 16 );
++        if ( get32( record + 4 ) != 0 || get16( record + 8 ) != count || get16( record + 20 ) != 0 )
++            return false; // multiple disks, or a comment
++        if ( count == 0 || count == 0xFFFF || dirSize > DOC_IDENTITY_MAX_DIR_SIZE )
++            return false;
++        if ( m_dirPos > m_size || dirSize != m_size - 22 - m_dirPos )
++            return false;
++
++        m_dir = LVArray<lUInt8>( dirSize, 0 );
++        if ( !readAt( m_dirPos, m_dir.get(), dirSize ) )
++            return false;
++        m_entries.reserve( count );
++        lUInt32 pos = 0;
++        for ( lUInt32 n=0; n<count; n++ ) {
++            if ( dirSize - pos < 46 )
++                return false;
++            const lUInt8 * p = m_dir.get() + pos;
++            if ( get32( p ) != 0x02014b50 || get16( p + 34 ) != 0 )
++                return false;
++            Entry entry;
++            entry.method = get16( p + 10 );
++            entry.crc = get32( p + 16 );
++            entry.packSize = get32( p + 20 );
++            entry.unpSize = get32( p + 24 );
++            entry.nameLen = get16( p + 28 );
++            entry.offset = get32( p + 42 );
++            entry.recordPos = pos;
++            entry.skipStart = entry.skipEnd = 0;
++            if ( get16( p + 8 ) & ZIP_ENCRYPTED_FLAGS )
++                return false;
++            if ( entry.packSize == 0xFFFFFFFF || entry.unpSize == 0xFFFFFFFF || entry.offset == 0xFFFFFFFF )
++                return false; // ZIP64
++            if ( entry.nameLen == 0 || entry.nameLen > ZIPHDR_MAX_NM )
++                return false;
++            lUInt32 len = 46 + entry.nameLen + get16( p + 30 ) + get16( p + 32 );
++            if ( len > dirSize - pos )
++                return false;
++            pos += len;
++            m_entries.add( entry );
++        }
++        return pos == dirSize;
++    }
++
++    // Checks each entry is where the directory tells, with none sharing any byte with
++    // another one, and finds the audio.
++    bool checkEntries( lUInt32 & skippedSize, int & skippedCount )
++    {
++        bool isEpub = false;
++        int count = m_entries.length();
++        qsort( m_entries.get(), count, sizeof(Entry), compareOffsets );
++        if ( m_entries[0].offset != 0 )
++            return false;
++        for ( int i=0; i<count; i++ ) {
++            Entry & entry = m_entries[i];
++            const lUInt8 * record = m_dir.get() + entry.recordPos;
++            const lUInt8 * name = record + 46;
++            lUInt32 limit = i+1 < count ? m_entries[i+1].offset : m_dirPos;
++            lUInt8 hdr[30];
++            if ( entry.offset > limit || limit > m_dirPos || limit - entry.offset < sizeof(hdr) )
++                return false;
++            if ( !readAt( entry.offset, hdr, sizeof(hdr) ) )
++                return false;
++            lUInt32 flags = get16( hdr + 6 );
++            if ( get32( hdr ) != 0x04034b50 || flags != get16( record + 8 ) || get16( hdr + 8 ) != entry.method )
++                return false;
++            if ( !(flags & 0x0008) && ( get32( hdr + 14 ) != entry.crc
++                        || get32( hdr + 18 ) != entry.packSize || get32( hdr + 22 ) != entry.unpSize ) )
++                return false;
++            lUInt32 hdrSize = sizeof(hdr) + get16( hdr + 26 ) + get16( hdr + 28 );
++            if ( get16( hdr + 26 ) != entry.nameLen || hdrSize > limit - entry.offset )
++                return false;
++            lUInt32 dataPos = entry.offset + hdrSize;
++            if ( entry.packSize > limit - dataPos )
++                return false;
++            LVArray<lUInt8> localName( entry.nameLen, 0 );
++            if ( !readAt( entry.offset + sizeof(hdr), localName.get(), entry.nameLen )
++                        || memcmp( localName.get(), name, entry.nameLen ) != 0 )
++                return false;
++            if ( entry.method != 0 )
++                continue;
++            if ( entry.packSize != entry.unpSize )
++                return false;
++            lUInt8 start[DOC_IDENTITY_AUDIO_EDGE];
++            if ( entry.nameLen == 8 && !memcmp( name, "mimetype", 8 ) ) {
++                isEpub = entry.packSize == 20 && readAt( dataPos, start, 20 )
++                            && !memcmp( start, "application/epub+zip", 20 );
++            }
++            else if ( entry.packSize >= DOC_IDENTITY_MIN_AUDIO_SIZE && hasAudioExtension( name, entry.nameLen ) ) {
++                if ( !readAt( dataPos, start, sizeof(start) ) )
++                    return false;
++                if ( !hasAudioSignature( start, entry.packSize ) || !hasBinaryData( start ) )
++                    continue;
++                entry.skipStart = dataPos + DOC_IDENTITY_AUDIO_EDGE;
++                entry.skipEnd = dataPos + entry.packSize - DOC_IDENTITY_AUDIO_EDGE;
++                if ( entry.skipEnd > m_size - DOC_IDENTITY_TAIL_SIZE )
++                    entry.skipEnd = m_size - DOC_IDENTITY_TAIL_SIZE;
++                if ( entry.skipEnd <= entry.skipStart ) {
++                    entry.skipStart = entry.skipEnd = 0;
++                    continue;
++                }
++                skippedSize += entry.skipEnd - entry.skipStart;
++                skippedCount++;
++            }
++        }
++        return isEpub;
++    }
++
++    // A stylesheet can still take effect after a genuine binary prefix.
++    // Use the same package and path resolution as the EPUB reader. Only
++    // skip a recording named once, explicitly as media, in the manifest.
++    bool checkManifest( lUInt32 & skippedSize, int & skippedCount )
++    {
++        LVContainerRef archive = LVOpenArchieve( m_stream );
++        if ( archive.isNull() )
++            return false;
++        LVStreamRef container = archive->OpenStream( U"META-INF/container.xml", LVOM_READ );
++        if ( container.isNull() || container->GetSize() > 16384 )
++            return false;
++        lString32 root = EpubGetRootFilePath( archive );
++        if ( root.empty() )
++            return false;
++        LVStreamRef package = archive->OpenStream( root.c_str(), LVOM_READ );
++        if ( package.isNull() || package->GetSize() > 256 * 1024 )
++            return false;
++        ldomDocument * doc = LVParseXMLStream( package );
++        if ( !doc )
++            return false;
++        LVHashTable<lString8, bool> media( 128 );
++        ldomNode * manifest = doc->nodeFromXPath( cs32("package/manifest") );
++        if ( manifest && manifest->isElement() ) {
++            lString32 base = LVExtractPath( root, false );
++            lUInt16 itemId = doc->getElementNameIndex( U"item" );
++            for ( int i=0; i<manifest->getChildCount(); i++ ) {
++                ldomNode * item = manifest->getChildNode( i );
++                if ( item->getNodeId() != itemId )
++                    continue;
++                lString32 href = DecodeHTMLUrlString( item->getAttributeValue("href") );
++                lString8 path = UnicodeToUtf8( LVCombinePaths( base, href ) );
++                lString32 type = item->getAttributeValue("media-type");
++                bool isMedia = type.startsWith("audio/") || type.startsWith("video/");
++                bool previous;
++                media.set( path, isMedia && !media.get( path, previous ) );
++            }
++        }
++        delete doc;
++        for ( int i=0; i<m_entries.length(); i++ ) {
++            Entry & entry = m_entries[i];
++            if ( !entry.skipEnd )
++                continue;
++            lString8 path( (const char *)m_dir.get() + entry.recordPos + 46, entry.nameLen );
++            if ( !media.get( path ) ) {
++                skippedSize -= entry.skipEnd - entry.skipStart;
++                skippedCount--;
++                entry.skipStart = entry.skipEnd = 0;
++            }
++        }
++        return skippedSize >= m_size / 2;
++    }
++
++public:
++    LVEpubIdentity( LVStreamRef stream ) : m_stream(stream), m_size(0), m_dirPos(0), m_hash(0) { }
++
++    /// returns false if the whole file has to be read
++    bool get( lUInt32 & identity )
++    {
++        lvsize_t size = m_stream->GetSize();
++        if ( size < DOC_IDENTITY_MIN_FILE_SIZE || size > DOC_IDENTITY_MAX_FILE_SIZE )
++            return false;
++        m_size = (lUInt32)size;
++        lUInt32 skippedSize = 0;
++        int skippedCount = 0;
++        if ( !readDirectory() || !checkEntries( skippedSize, skippedCount ) )
++            return false;
++        if ( skippedSize < m_size / 2 || !checkManifest( skippedSize, skippedCount ) )
++            return false; // not enough to gain for having a new cache file name
++
++        addToHash( (const lUInt8 *)DOC_IDENTITY_VERSION, sizeof(DOC_IDENTITY_VERSION) - 1 );
++        lUInt32 pos = 0;
++        for ( int i=0; i<m_entries.length(); i++ ) {
++            const Entry & entry = m_entries[i];
++            if ( entry.skipEnd == 0 )
++                continue;
++            if ( !addFilePartToHash( pos, entry.skipStart ) )
++                return false;
++            addToHash( entry.skipStart, entry.skipEnd );
++            pos = entry.skipEnd;
++        }
++        if ( !addFilePartToHash( pos, m_size ) )
++            return false;
++        addToHash( m_size, skippedCount );
++        identity = m_hash != 0 ? m_hash : 1; // 0 is for unknown
++        printf("CRE: document identity %08x: read %u of %u bytes, skipped the inside of %d audio entries\n",
++                    (unsigned)identity, (unsigned)(m_size - skippedSize), (unsigned)m_size, skippedCount);
++        return true;
++    }
++};
++
++#endif // USE_ZLIB
++
++lUInt32 LVGetDocumentIdentity( LVStreamRef stream )
++{
++    if ( stream.isNull() )
++        return 0;
++#if (USE_ZLIB==1)
++    lUInt32 identity = 0;
++    if ( stream->GetMode() == LVOM_READ ) {
++        lvpos_t savepos = stream->GetPos();
++        bool found = LVEpubIdentity( stream ).get( identity );
++        stream->SetPos( savepos );
++        if ( found )
++            return identity;
++    }
++    if ( stream->GetSize() >= DOC_IDENTITY_MIN_FILE_SIZE )
++        printf("CRE: document identity: read the whole file, %u bytes\n", (unsigned)stream->GetSize());
++#endif
++    return stream->getcrc32();
++}
++
+ /// Creates memory stream as copy of string contents
+ LVStreamRef LVCreateStringStream( lString8 data )
+ {
+diff --git a/crengine/src/lvtextfm.cpp b/crengine/src/lvtextfm.cpp
+index 05931aaa7d59c3efe69282e26857984a15c1c935..2da3707331bf86bb3604e6b027684b589424da56 100644
+--- a/crengine/src/lvtextfm.cpp
++++ b/crengine/src/lvtextfm.cpp
+@@ -408,6 +408,48 @@ void LFormattedText::AddSourceObject(
+ }
+ 
+ class LVFormatter {
++    friend class LFormattedText;
++    SentenceMeasurements * m_measurements = NULL;
++    unsigned m_run = 0;
++
++    int measureRun(LVFont * font, const lChar32 * text, int len, lUInt16 * widths,
++                   lUInt8 * flags, TextLangCfg * lang, int spacing, lUInt32 hints)
++    {
++        // A seam can change paragraph hints or the segmentation itself.
++        // Use the ordinal only to find a candidate, then check every input.
++        auto & cache = *m_measurements;
++        unsigned index = m_run++;
++        if (index < cache.runs.size()) {
++            const auto & run = cache.runs[index];
++            if (run.font.get() == font && run.lang == lang && run.spacing == spacing &&
++                    run.hints == hints && run.text.size() == (unsigned)len &&
++                    !memcmp(run.text.data(), text, len * sizeof(*text))) {
++                memcpy(widths, run.widths.data(), len * sizeof(*widths));
++                memcpy(flags, run.flags.data(), len * sizeof(*flags));
++                return len;
++            }
++        }
++        int n = font->measureText(text, len, widths, flags, 0x7FFF, '?', lang, spacing, false, hints);
++        // Only complete runs, before any space scaling or line adjustments.
++        if (n == len && index == cache.runs.size() && index < 64 && cache.chars + len <= 4096) {
++            // Usually one run per source fragment. Avoid copying the arrays
++            // of earlier runs as the vector grows.
++            if (index == 0)
++                cache.runs.reserve(m_pbuffer->srctextlen < 64 ? m_pbuffer->srctextlen : 64);
++            cache.runs.emplace_back();
++            auto & run = cache.runs.back();
++            run.font = LVFontRef(font);
++            run.lang = lang;
++            run.spacing = spacing;
++            run.hints = hints;
++            // Not assign(): the library would export its out-of-line template.
++            run.text = std::vector<lChar32>(text, text + len);
++            run.widths = std::vector<lUInt16>(widths, widths + len);
++            run.flags = std::vector<lUInt8>(flags, flags + len);
++            cache.chars += len;
++        }
++        return n;
++    }
+ public:
+     //LVArray<lUInt16>  widths_buf;
+     //LVArray<lUInt8>   flags_buf;
+@@ -2140,7 +2182,10 @@ public:
+                         if ( lastDirection < 0 )
+                             hints |= LFNT_HINT_DIRECTION_IS_RTL;
+                     }
+-                    int chars_measured = lastFont->measureText(
++                    int chars_measured = m_measurements && m_kerning_mode == KERNING_MODE_HARFBUZZ
++                        ? measureRun(lastFont, m_text + start, len, widths, flags,
++                                     lastSrc->lang_cfg, lastLetterSpacing, hints)
++                        : lastFont->measureText(
+                             m_text + start,
+                             len,
+                             widths, flags,
+@@ -5920,7 +5965,7 @@ static void freeFrmLines( formatted_text_fragment_t * m_pbuffer )
+ // experimental formatter
+ lUInt32 LFormattedText::Format(lUInt16 width, lUInt16 page_height, int para_direction,
+                 int usable_left_overflow, int usable_right_overflow, bool hanging_punctuation,
+-                BlockFloatFootprint * float_footprint)
++                BlockFloatFootprint * float_footprint, SentenceMeasurements * measurements)
+ {
+     // clear existing formatted data, if any
+     freeFrmLines( m_pbuffer );
+@@ -5931,6 +5976,7 @@ lUInt32 LFormattedText::Format(lUInt16 width, lUInt16 page_height, int para_dire
+     m_pbuffer->is_reusable = !m_pbuffer->light_formatting;
+     // format text
+     LVFormatter formatter( m_pbuffer );
++    formatter.m_measurements = measurements;
+ 
+     // Set (as properties of the whole final block) the text-indent computed
+     // values for the first line and for the next lines, by taking it
 diff --git a/crengine/src/lvtinydom.cpp b/crengine/src/lvtinydom.cpp
-index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350de8548d82 100644
+index d57d1a603a7425129d726e8f00a1190ff0085cec..952d73d08fa392608d0e6e860f2507c2aa514d86 100644
 --- a/crengine/src/lvtinydom.cpp
 +++ b/crengine/src/lvtinydom.cpp
 @@ -95,7 +95,8 @@ extern const int gDOMVersionCurrent = DOM_VERSION_CURRENT;
@@ -413,7 +1763,21 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
  
  #ifndef DOC_DATA_COMPRESSION_LEVEL
  /// data compression level (0=no compression, 1=fast compressions, 3=normal compression)
-@@ -5560,6 +5561,12 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+@@ -219,6 +220,13 @@ enum CacheFileBlockType {
+ 
+ #include <stdlib.h>
+ #include <string.h>
++#ifndef _WIN32
++#include <dirent.h>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <time.h>
++#include <unistd.h>
++#endif
+ #include "../include/crsetup.h"
+ #include "../include/lvstring.h"
+ #include "../include/lvtinydom.h"
+@@ -5560,6 +5568,12 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
                  CRTimerUtil infinite;
                  _cacheFile->flush(false, infinite);
              }
@@ -426,7 +1790,7 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
              // Be sure we don't save a cache with partial rendering stuff: any previous cache (even
              // the one we opened from) will be fine if we are going to reload from it: the DOM will
              // be available, and if the rendering hash doesn't match, a full rerendering will be made.
-@@ -5666,6 +5673,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
+@@ -5666,6 +5680,7 @@ bool ldomDocument::render( LVRendPageList * pages, LVDocViewCallback * callback,
          context.setCallback(callback, numFinalBlocks);
          //updateStyles();
          CRLog::trace("rendering...");
@@ -434,7 +1798,7 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
          renderBlockElement( context, getRootNode(), 0, y0, width, usable_left_overflow, usable_right_overflow );
          _rendered = true;
      #if 0 //def _DEBUG
-@@ -18350,7 +18358,7 @@ lUInt32 tinyNodeCollection::calcStyleHash(bool already_rendered, lUInt32 force_n
+@@ -18350,7 +18365,7 @@ lUInt32 tinyNodeCollection::calcStyleHash(bool already_rendered, lUInt32 force_n
  //    int maxlog = 20;
      lUInt32 res = 0; //_elemCount;
      lUInt32 globalHash = calcGlobalSettingsHash(getFontContextDocIndex(), already_rendered);
@@ -443,7 +1807,190 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
      //CRLog::info("Calculating style hash...  elemCount=%d, globalHash=%08x, docFlags=%08x", _elemCount, globalHash, docFlags);
      if (_nodeStyleHash) {
          // Re-use saved _nodeStyleHash if it has not been invalidated,
-@@ -19104,7 +19112,7 @@ void ldomDocument::updateRenderContext()
+@@ -18650,16 +18665,16 @@ class ldomDocCacheImpl : public ldomDocCache
+     lString32 _cacheDir;
+     lvsize_t _maxSize;
+     lUInt32 _oldStreamSize;
+-    lUInt32 _oldStreamCRC;
++    lUInt32 _oldStreamHash;
+ 
+     struct FileItem {
+         lString32 filename;
+-        lUInt32 size;
++        lUInt32 size; // of its document when created, of the file when last opened: only kept in the index
+     };
+     LVPtrVector<FileItem> _files;
+ public:
+     ldomDocCacheImpl( lString32 cacheDir, lvsize_t maxSize )
+-        : _cacheDir( cacheDir ), _maxSize( maxSize ), _oldStreamSize(0), _oldStreamCRC(0)
++        : _cacheDir( cacheDir ), _maxSize( maxSize ), _oldStreamSize(0), _oldStreamHash(0)
+     {
+         LVAppendPathDelimiter( _cacheDir );
+         CRLog::trace("ldomDocCacheImpl(%s maxSize=%d)", LCSTR(_cacheDir), (int)maxSize);
+@@ -18673,7 +18688,9 @@ public:
+             LVStreamRef oldStream = LVOpenFileStream(filename.c_str(), LVOM_READ);
+             if (!oldStream.isNull()) {
+                 _oldStreamSize = (lUInt32)oldStream->GetSize();
+-                _oldStreamCRC = (lUInt32)oldStream->getcrc32();
++                LVStreamBufferRef sb = oldStream->GetReadBuffer( 0, _oldStreamSize );
++                if ( !sb.isNull() )
++                    _oldStreamHash = XXH32( sb->getReadOnly(), sb->getSize(), 0 );
+             }
+         }
+ 
+@@ -18692,19 +18709,42 @@ public:
+         buf.putCRC( buf.pos() - start );
+         if ( buf.error() )
+             return false;
+-        lUInt32 newCRC = buf.getCRC();
++        // Not a CRC32: data followed by its own CRC32, as here, gives the same CRC32 whatever the
++        // data, so another order, size or name of the same length would not be seen as a change.
++        lUInt32 newHash = XXH32( buf.buf(), buf.pos(), 0 );
+         lUInt32 newSize = buf.pos();
+ 
+         // check to avoid rewritting of identical file
+-        if (newCRC != _oldStreamCRC || newSize != _oldStreamSize) {
++        if (newHash != _oldStreamHash || newSize != _oldStreamSize) {
+             // changed: need to write
+             CRLog::trace("Writing cache index");
++#ifdef _WIN32
+             LVStreamRef stream = LVOpenFileStream(filename.c_str(), LVOM_WRITE);
+             if ( !stream )
+                 return false;
+             if ( stream->Write( buf.buf(), buf.pos(), NULL )!=LVERR_OK )
+                 return false;
+-            _oldStreamCRC = newCRC;
++#else
++            // Publish only a complete index. Use a separate file per writer
++            // in this directory so a background render cannot truncate ours.
++            lString8 tmp = UnicodeToUtf8(filename) + ".tmp.XXXXXX";
++            int fd = mkstemp(tmp.modify());
++            if (fd < 0)
++                return false;
++            bool complete = write(fd, buf.buf(), newSize) == (ssize_t)newSize && fsync(fd) == 0;
++            if (::close(fd) != 0 || !complete || !LVRenameFile(tmp, UnicodeToUtf8(filename))) {
++                unlink(tmp.c_str());
++                return false;
++            }
++            // The new index is visible now. Request persistence of the rename
++            // too, where the filesystem supports syncing a directory.
++            int dir = open(UnicodeToUtf8(_cacheDir).c_str(), O_RDONLY | O_DIRECTORY);
++            if (dir >= 0) {
++                fsync(dir);
++                ::close(dir);
++            }
++#endif
++            _oldStreamHash = newHash;
+             _oldStreamSize = newSize;
+         }
+         return true;
+@@ -18787,25 +18827,59 @@ public:
+         return true;
+     }
+ 
++    /// remove the temporary files that writeIndex() left when its process ended before the rename
++    void removeOldTemporaryFiles()
++    {
++#ifndef _WIN32
++        // Another process may be writing a recent one. One dated in the future (the clock was
++        // set back) counts as recent.
++        const time_t minAge = 5 * 60;
++        const lString8 prefix("cr3cache.inx.tmp.");
++        const size_t nameLength = prefix.length() + 6; // as mkstemp() fills in XXXXXX
++        const lString8 dirname = UnicodeToUtf8(_cacheDir);
++        DIR * dir = opendir( dirname.c_str() );
++        if ( !dir )
++            return;
++        const time_t now = time( NULL );
++        while ( struct dirent * entry = readdir( dir ) ) {
++            const char * name = entry->d_name;
++            if ( strlen( name ) != nameLength || strncmp( name, prefix.c_str(), prefix.length() ) != 0 )
++                continue;
++            lString8 path = dirname + name;
++            struct stat st;
++            if ( lstat( path.c_str(), &st ) != 0 || !S_ISREG( st.st_mode ) || now - st.st_mtime <= minAge )
++                continue;
++            CRLog::info("Removing old temporary file of the cache index: %s", name );
++            if ( unlink( path.c_str() ) != 0 )
++                CRLog::error("Error while removing old temporary file of the cache index: %s", name );
++        }
++        closedir( dir );
++#endif
++    }
++
+     // remove all extra files to add new one of specified size
++    // (what counts is what each file takes now, not the size in the index: see FileItem)
+     bool reserve( lvsize_t allocSize )
+     {
+         bool res = true;
+         // remove extra files specified in list
+         lvsize_t dirsize = allocSize;
+         for ( int i=0; i<_files.length(); ) {
+-            if ( LVFileExists( _cacheDir + _files[i]->filename ) ) {
+-                if ( (i>0 || allocSize>0) && dirsize+_files[i]->size > _maxSize ) {
++            LVStreamRef stream = LVOpenFileStream( (_cacheDir + _files[i]->filename).c_str(), LVOM_READ );
++            if ( !stream.isNull() ) {
++                lvsize_t size = stream->GetSize();
++                stream.Clear();
++                if ( (i>0 || allocSize>0) && dirsize+size > _maxSize ) {
+                     if ( LVDeleteFile( _cacheDir + _files[i]->filename ) ) {
+                         _files.erase(i, 1);
+                     } else {
+                         CRLog::error("Cannot delete cache file %s", UnicodeToUtf8(_files[i]->filename).c_str() );
+-                        dirsize += _files[i]->size;
++                        dirsize += size;
+                         res = false;
+                         i++;
+                     }
+                 } else {
+-                    dirsize += _files[i]->size;
++                    dirsize += size;
+                     i++;
+                 }
+             } else {
+@@ -18844,7 +18918,8 @@ public:
+     {
+         CRLog::info("Initialize document cache in directory %s", UnicodeToUtf8(_cacheDir).c_str() );
+         // read index
+-        if ( readIndex(  ) ) {
++        const bool indexRead = readIndex();
++        if ( indexRead ) {
+             // read successfully
+             // remove files not specified in list
+             removeExtraFiles( );
+@@ -18856,9 +18931,15 @@ public:
+             _files.clear();
+ 
+         }
++        removeOldTemporaryFiles(); // before writing: they take space too
+         reserve(0);
+-        if ( !writeIndex() )
+-            return false; // cannot write index: read only?
++        if ( !writeIndex() ) {
++            if ( !indexRead )
++                return false; // cannot write index: read only?
++            // Storage full, maybe. The index there is still the one that was read, and the saved
++            // layouts it lists can be used. The next change tries to write it again.
++            CRLog::error("Cannot write document cache index, going on with the one that was read");
++        }
+         return true;
+     }
+ 
+@@ -18982,7 +19063,12 @@ public:
+         }
+         if ( findFileIndex( pathname ) >= 0 )
+             LVDeleteFile( pathname );
+-        reserve( fileSize/10 );
++        // The size of the new file is not known yet. A tenth of the document can be more than
++        // the whole cache, when it is an EPUB with recorded narration: the audio is not cached.
++        lvsize_t newSize = fileSize/10;
++        if ( newSize > _maxSize/8 )
++            newSize = _maxSize/8 + 1; // not 0: when _maxSize is 0, all other files have to go
++        reserve( newSize );
+         //res = LVMapFileStream( (_cacheDir+fn).c_str(), LVOM_APPEND, fileSize );
+         LVDeleteFile( pathname ); // try to delete, ignore errors
+         res = LVOpenFileStream( pathname.c_str(), LVOM_APPEND|LVOM_FLAG_SYNC );
+@@ -19104,7 +19190,7 @@ void ldomDocument::updateRenderContext()
      _hdr.stylesheet_hash = stylesheetHash;
      _hdr.render_dx = dx;
      _hdr.render_dy = dy;
@@ -452,7 +1999,7 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
      _hdr.node_displaystyle_hash = _nodeDisplayStyleHashInitial; // we keep using the initial one
      CRLog::info("Updating render properties: styleHash=%x, stylesheetHash=%x, docflags=%x, width=%x, height=%x, nodeDisplayStyleHash=%x",
                  _hdr.render_style_hash, _hdr.stylesheet_hash, _hdr.render_docflags, _hdr.render_dx, _hdr.render_dy, _hdr.node_displaystyle_hash);
-@@ -19126,6 +19134,10 @@ bool ldomDocument::checkRenderContext()
+@@ -19126,6 +19212,10 @@ bool ldomDocument::checkRenderContext()
      }
      int dx = _page_width;
      int dy = _page_height;
@@ -463,7 +2010,7 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
      // printf("checkRenderContext: _nodeStyleHash before %x\n", _nodeStyleHash);
      lUInt32 styleHash = calcStyleHash(_rendered, _partial_rerendering_fake_node_style_hash);
      lUInt32 stylesheetHash = (((_ua_stylesheet.getHash() * 31) + calcHash(_def_style))*31 + calcHash(_def_font))*31 + getFontFamilyFontsHash();
-@@ -19144,8 +19156,8 @@ bool ldomDocument::checkRenderContext()
+@@ -19144,8 +19234,8 @@ bool ldomDocument::checkRenderContext()
          res = false;
          if (_just_rendered_from_cache)
              printf("CRE WARNING: cached rendering is invalid (stylesheet hash mismatch): doing full rendering\n");
@@ -474,7 +2021,7 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
          res = false;
          if (_just_rendered_from_cache)
              printf("CRE WARNING: cached rendering is invalid (doc flags mismatch): doing full rendering\n");
-@@ -19160,6 +19172,7 @@ bool ldomDocument::checkRenderContext()
+@@ -19160,6 +19250,7 @@ bool ldomDocument::checkRenderContext()
          if (_just_rendered_from_cache)
              printf("CRE WARNING: cached rendering is invalid (page height mismatch): doing full rendering\n");
      }
@@ -482,3 +2029,21 @@ index d57d1a603a7425129d726e8f00a1190ff0085cec..c17024838f128d9d7389953fab1e350d
      // no need to check for _nodeDisplayStyleHash != _hdr.node_displaystyle_hash:
      // this is implicitely done by styleHash != _hdr.render_style_hash (whose _nodeDisplayStyleHash is a subset)
      _just_rendered_from_cache = false;
+@@ -22097,7 +22188,7 @@ int ldomNode::getSurroundingAddedHeight(bool account_height_below_strut_baseline
+ // (as ::renderFinalBlock( this, f.get(), fmt...) needs it to compute text-indent in %
+ // 'int width' is the available width for the inner content, and so
+ // caller must exclude block node padding from it.
+-int ldomNode::renderFinalBlock(  LFormattedTextRef & frmtext, RenderRectAccessor * fmt, int width, BlockFloatFootprint * float_footprint )
++int ldomNode::renderFinalBlock(  LFormattedTextRef & frmtext, RenderRectAccessor * fmt, int width, BlockFloatFootprint * float_footprint, SentenceMeasurements * measurements )
+ {
+     ASSERT_NODE_NOT_NULL;
+     if ( !isElement() )
+@@ -22178,7 +22269,7 @@ int ldomNode::renderFinalBlock(  LFormattedTextRef & frmtext, RenderRectAccessor
+     // cached into the LFormattedText and ready to be used for drawing
+     // and text selection.
+     int h = f->Format((lUInt16)width, (lUInt16)page_h, direction, usable_left_overflow, usable_right_overflow,
+-                            getDocument()->getHangingPunctiationEnabled(), float_footprint);
++                            getDocument()->getHangingPunctiationEnabled(), float_footprint, measurements);
+     frmtext = f;
+     //CRLog::trace("Created new formatted object for node #%08X", (lUInt32)this);
+     return h;

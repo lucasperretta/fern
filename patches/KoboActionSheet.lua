@@ -75,8 +75,6 @@ local UIManager = require("ui/uimanager")
 local Screen = Device.screen
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
-local Press = dofile(directory .. "KoboPressFeedback.lua")
-Press.zone = "sheet"
 -- Paper and the glyph accent come from the shared theme (Settings › Theme & colors).
 local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 local icon_dir = directory .. "kobo-menu-icons/"
@@ -212,13 +210,6 @@ function Sheet:init()
         on_leave = self.on_leave,
     } }
     self:layout()
-    Press.attach(self, self, function(sheet, pos)
-        if not sheet.visible or not sheet._painted or not pos then return end
-        local target = sheet:targetAt(pos)
-        if target and ((target.enabled and target.run) or sheet.canHold(target)) then
-            return target, target.screen:copy()
-        end
-    end)
 end
 
 function Sheet:page()
@@ -236,7 +227,6 @@ end
 -- the header). The page is measured whole, and with its quote shortened only
 -- when the whole page does not fit.
 function Sheet:layout()
-    Press.cancel(self)
     self:free_parts()
     local built
     self._sizes = {}
@@ -273,9 +263,8 @@ function Sheet:layout()
     end
     self.placed = { x = self.frame_x, y = self.frame_y, h = self.frame_h, side = placed_side }
     for _, target in ipairs(self.targets) do
-        local r, t = target.rect, target.tint
+        local r = target.rect
         target.screen = rect(self.frame_x + r.x, self.frame_y + r.y, r.w, r.h)
-        target.tint_screen = rect(self.frame_x + t.x, self.frame_y + t.y, t.w, t.h)
     end
 end
 
@@ -326,20 +315,15 @@ function Sheet:build(range, compact)
     if lead then
         local g = add(icon(lead.glyph, u(21), lead.tone), border + head_pad, y0 + math.floor((head_h - u(21)) / 2))
         if lead.kind == "back" then
-            -- The press shows as the panel's rounded button chip around the
-            -- glyph; the hit area stays the whole lead.
-            local gx, gy = border + head_pad, y0 + math.floor((head_h - u(21)) / 2)
             targets[#targets + 1] = { rect = rect(border, y0, head_pad + g.w + u(10), head_h), enabled = true,
-                run = function() self:back() end, id = "back", round = u(5),
-                chip = rect(gx - u(5), gy - math.floor((u(32) - u(21)) / 2), u(21) + u(10), u(32)) }
+                run = function() self:back() end, id = "back" }
         end
     end
     local close_x = width - border - head_pad - button + u(8)
     local cx, cy = close_x + math.floor((button - u(19)) / 2), y0 + math.floor((head_h - u(19)) / 2)
     add(icon("x", u(19), "ink"), cx, cy)
     targets[#targets + 1] = { rect = rect(close_x - u(6), y0, width - border - close_x + u(6), head_h),
-        enabled = true, run = function() self:onClose() end, id = "close", round = u(5),
-        chip = rect(cx - u(5), cy - math.floor((u(32) - u(19)) / 2), u(19) + u(10), u(32)) }
+        enabled = true, run = function() self:onClose() end, id = "close" }
     local y = y0 + head_h
     line(border, y, width - 2 * border, math.max(1, u(1)), p.head_line)
     y = y + math.max(1, u(1))
@@ -414,7 +398,7 @@ function Sheet:build(range, compact)
                 lx = lx + chip + chip_gap
             end
             add(label, lx, y + math.floor((bh - ls.h) / 2))
-            targets[#targets + 1] = { rect = rect(bx, y, bw, bh), enabled = enabled, round = u(5),
+            targets[#targets + 1] = { rect = rect(bx, y, bw, bh), enabled = enabled,
                 run = spec.callback, hold = spec.hold_callback, hold_disabled = spec.allow_hold_when_disabled,
                 id = spec.id or text }
         end
@@ -513,23 +497,12 @@ function Sheet:build(range, compact)
             local ax = spec[2]
             add(icon(spec[1], glyph, "ink"), ax + math.floor((area - glyph) / 2), gy)
             targets[#targets + 1] = { rect = rect(spec[4], y, spec[5], fh), enabled = true, id = spec[3],
-                run = go(spec[6]), round = u(4),
-                -- The panel's 28 × 32 rounded button chip around the glyph.
-                chip = rect(ax + math.floor((area - u(28)) / 2), y + math.floor((fh - u(32)) / 2), u(28), u(32)) }
+                run = go(spec[6]) }
         end
         y = y + fh
     end
     local rows_end = y
     y = y + u(7) + border
-
-    -- Press tint stays inside the rounded frame (the header targets touch it).
-    local inset = border + math.ceil(u(11) * (1 - 1 / math.sqrt(2))) + 1
-    for _, target in ipairs(targets) do
-        local r = target.chip or target.rect
-        local x0, y0t = math.max(r.x, inset), math.max(r.y, inset)
-        local x1, y1t = math.min(r.x + r.w, width - inset), math.min(r.y + r.h, y - inset)
-        target.tint = rect(x0, y0t, math.max(0, x1 - x0), math.max(0, y1t - y0t))
-    end
 
     self.parts, self.targets = parts, targets
     self.frame_w, self.frame_h, self.border = width, y, border
@@ -766,11 +739,6 @@ function Sheet:bounds()
 end
 
 -- ── Painting ────────────────────────────────────────────────────────────
--- The rounded press (KoboPressFeedback.paintRounded).
-local tintRounded = Press.paintRounded
--- Shared with the Playback speed sheet and the Choose headphones dialog (the plugin's sheets).
-Sheet.tintRounded = tintRounded
-
 -- The sheet's frame (shadow, paper, edge) for a Fern frame built around stock
 -- widgets; returns the palette.
 function Sheet.paintFrame(bb, x, y, w, h)
@@ -800,16 +768,6 @@ function Sheet:paintTo(bb, x, y)
             outline(bb, fx + part.x, fy + part.y, part.w, part.h, math.max(1, u(1)), p.pair_line, u(5))
         else
             part.widget:paintTo(bb, fx + part.x, fy + part.y)
-        end
-    end
-    for _, target in ipairs(self.targets) do
-        if Press.isDown(self, target) then
-            local r = target.tint_screen
-            if target.round then
-                tintRounded(bb, r.x + x, r.y + y, r.w, r.h, target.round)
-            else
-                Press.paint(bb, r.x + x, r.y + y, r.w, r.h)
-            end
         end
     end
     self._painted = true
@@ -916,7 +874,6 @@ end
 
 function Sheet:onCloseWidget()
     self.closing = true
-    Press.cancel(self)
     local region = self.painted or self:bounds()
     self.visible = false
     UIManager:setDirty(nil, self.close_refresh, region)

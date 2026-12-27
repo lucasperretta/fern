@@ -311,9 +311,22 @@ local function compareVersions(a, b)
     return 0
 end
 
+--- True in Fern's fork (_meta.lua: fern = true). Its updates come with
+--- Fern; an upstream release would replace the fork.
+local function isFernFork()
+    local ok, meta = pcall(dofile, _dir .. "_meta.lua")
+    return ok and type(meta) == "table" and meta.fern == true
+end
+Updater.isFernFork = isFernFork
+
+local function refuseInFern()
+    UIManager:show(InfoMessage:new{ text = _("This plugin updates with Fern.") })
+end
+
 --- Run the full check-and-update flow (called from the menu).
 -- @tparam table plugin  the Audiobook WidgetContainer instance
 function Updater.checkForUpdate(plugin)
+    if isFernFork() then return refuseInFern() end
     -- Gate on network connectivity; re-runs this function once online.
     if NetworkMgr.willRerunWhenOnline then
         if NetworkMgr:willRerunWhenOnline(function()
@@ -364,6 +377,7 @@ end
 -- @tparam table plugin
 -- @tparam table release  {tag, version, zip_url}
 function Updater._performUpdate(plugin, release)
+    if isFernFork() then return refuseInFern() end
     UIManager:show(InfoMessage:new{
         text = _("Downloading update..."),
         timeout = 60,

@@ -24,6 +24,14 @@ first of its list):
             Bookmark sentence and Back to narration: either button.
             (Hold also offers Sentence.)
 
+With Act on button down (`page_buttons_on_down`, on by default) the press
+choice runs once, the moment the button goes down, and nothing happens on a
+hold: its choice stays saved and unused. A press that turns the page while
+narration is paused goes on at that moment too. The key's repeats and its
+release do nothing. The page-hold patch reads the same setting for page
+turns without narration. Everything below about holds, the hold timer and
+the release holds with the setting off.
+
 Volume moves on a grid of 10 even steps (0, 10, ... 100 %): a level saved
 off the grid moves to the next grid value in the pressed direction. Every
 change goes through the player's own ♪ path (_applyVolume, then
@@ -74,6 +82,7 @@ window closes on the press, and its repeats and release go nowhere.
     local PageButtons = dofile(plugin_dir .. "pagebuttons.lua")
     PageButtons.install()                  -- once per process; later calls do nothing
     PageButtons.enabled(plugin)            -- the setting
+    PageButtons.actsOnDown(plugin)         -- the setting Act on button down
     PageButtons.choice(plugin, "press")    -- the press select's choice (an entry of selects.press.choices)
     PageButtons.setChoice(plugin, "hold", "volume")
     PageButtons.player()                   -- the narration player the keys drive now, or nil
@@ -85,6 +94,8 @@ window closes on the press, and its repeats and release go nowhere.
 
 local PageButtons = {
     KEY = "page_buttons_audio",
+    -- Also read by patches/2-physical-page-hold.lua, from the saved settings.
+    DOWN_KEY = "page_buttons_on_down",
     -- Same threshold as patches/2-physical-page-hold.lua.
     HOLD_US = 550000,
     -- Volume repeat while a button is held (Button hold: Volume).
@@ -123,6 +134,11 @@ end
 
 function PageButtons.enabled(store)
     return not (store and store.getSetting) or store:getSetting(PageButtons.KEY, true) ~= false
+end
+
+--- True when a press acts as the button goes down, and a hold does nothing.
+function PageButtons.actsOnDown(store)
+    return not (store and store.getSetting) or store:getSetting(PageButtons.DOWN_KEY, true) ~= false
 end
 
 local function find(select, id)
@@ -660,6 +676,12 @@ function PageButtons.install()
             local on_press = PageButtons.choice(player.plugin, "press")
             local read_on = player.plugin.media_sync.state == "paused"
                 and (on_press.id == "sentence" or on_press.id == "volume")
+            local on_down = PageButtons.actsOnDown(player.plugin)
+            if on_down and read_on then
+                pending[id] = { passed_on = true }
+                if player._minimized == false then player:onMinimize(true) end
+                return handleInputEvent(self, event, ...)
+            end
             local press = {
                 player = player, down = stamp(event), up = PageButtons.isVolumeUp(name),
                 page_press = read_on and event or nil,
@@ -668,14 +690,24 @@ function PageButtons.install()
                 on_hold = PageButtons.choice(player.plugin, "hold"),
                 volume = player.volume_pct or 100, steps = 0,
             }
+            if on_down then
+                -- Claimed first: the choice may open a window or end the session.
+                pending[id] = { claimed_only = true }
+                local ok, err = pcall(release, press, false)
+                if not ok then require("logger").warn("Page buttons audio failed:", err) end
+                return
+            end
             pending[id] = press
             if press.on_hold.repeats then startRepeat(id, press) end
             return
         end
         local press = pending[id]
         if not press then return handleInputEvent(self, event, ...) end
-        if press.claimed_only then
-            if event.handler == "onKeyRelease" then pending[id] = nil end
+        if press.claimed_only or press.passed_on then
+            if event.handler ~= "onKeyRelease" then return end
+            pending[id] = nil
+            -- The page-hold patch ends its press on the release.
+            if press.passed_on then return handleInputEvent(self, event, ...) end
             return
         end
         if event.handler == "onKeyRelease" then

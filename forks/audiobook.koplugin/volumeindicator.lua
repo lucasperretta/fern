@@ -1,200 +1,105 @@
---[[--
-Volume indicator: a rounded capsule with a speaker icon, a fill bar and the
-level ("vol 50%"). The bottom player displays the level inline.
-
-It is not a window. The narration player owns one and paints it from its own
-paintTo, so the page buttons still find the player in front (pagebuttons.lua)
-and closing it is no window close. The player decides where it goes, when it
-shows and when it hides (AudiobookPlayer:showVolumeIndicator).
-
-Pure black on white with no grays of its own, so the fast monochrome e-ink
-refresh draws it cleanly; the screen inverts it in night mode.
-
-@module koplugin.audiobook.volumeindicator
---]]
-
-local Blitbuffer = require("ffi/blitbuffer")
-local CenterContainer = require("ui/widget/container/centercontainer")
+-- The player paints this directly so page buttons keep reaching it. Its
+-- two-second timer, refresh policy and inline bottom player level stay there.
+local BB = require("ffi/blitbuffer")
+local Center = require("ui/widget/container/centercontainer")
 local Font = require("ui/font")
-local FrameContainer = require("ui/widget/container/framecontainer")
+local Frame = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
-local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
-local ImageWidget = require("ui/widget/imagewidget")
-local RightContainer = require("ui/widget/container/rightcontainer")
-local Size = require("ui/size")
-local TextWidget = require("ui/widget/textwidget")
-local Widget = require("ui/widget/widget")
+local Group = require("ui/widget/horizontalgroup")
+local Gap = require("ui/widget/horizontalspan")
+local Image = require("ui/widget/imagewidget")
+local Text = require("ui/widget/textwidget")
 local Screen = require("device").screen
-
-local _
-do
-    local ok, gettext = pcall(require, "audiobook_gettext")
-    if not ok then ok, gettext = pcall(require, "gettext") end
-    _ = ok and gettext or function(text) return text end
-end
-
 local icon_dir = (debug.getinfo(1, "S").source:match("^@(.*/)") or "./") .. "icons/lucide-fine/"
 
-local VolumeIndicator = {
-    -- Sizes in dp, before scaleBySize.
-    HEIGHT = 48,
-    SIDE_PADDING = 16,
-    ICON = 34,
-    GAP = 12,
-    TRACK_WIDTH = 132,
-    TRACK_HEIGHT = 12,
-    FONT_SIZE = 16,
-}
+local W = package.loaded.fern_window
+if not W then
+    local ok, window = pcall(function()
+        return dofile(require("datastorage"):getDataDir() .. "/patches/FernWindow.lua")
+    end)
+    if ok then W = window end
+end
+local Theme = package.loaded.kobo_theme or package.loaded.kobo_theme_fallback
 
---- The speaker icon for a level: crossed out when silent, one wave up to
---- half, two waves above.
+-- The plugin can also run without Fern's patches.
+local function measurements()
+    if W then return W.metrics("volume") end
+    local function s(n) return Screen:scaleBySize(n) end
+    return { width = s(160), pillHeight = s(60), radius = s(30), edge = s(2),
+        pillLeft = s(16), inset = s(20), icon = s(36), pillGap = s(14), title = s(28) }
+end
+
+local VolumeIndicator = {}
+local function level(pct)
+    return math.max(0, math.min(100, math.floor((tonumber(pct) or 0) + 0.5)))
+end
+
 function VolumeIndicator.symbol(pct)
-    pct = tonumber(pct) or 0
-    if pct <= 0 then return "volume_mute" end
+    pct = level(pct)
+    if pct == 0 then return "volume_mute" end
     if pct <= 50 then return "volume_down" end
     return "volume_up"
 end
 
---- The level as text, "vol 0%" to "vol 100%": the volume indicator readout.
 function VolumeIndicator.label(pct)
-    pct = math.floor((tonumber(pct) or 0) + 0.5)
-    return _("vol") .. string.format(" %d%%", math.max(0, math.min(100, pct)))
-end
-
---- Width of the fill for `pct` on a track `w` wide and `h` high. A level
---- above zero shows at least a round dot, never a sliver.
-function VolumeIndicator.fillWidth(pct, w, h)
-    pct = math.max(0, math.min(100, tonumber(pct) or 0))
-    if pct <= 0 then return 0 end
-    return math.min(w, math.max(h, math.floor(w * pct / 100 + 0.5)))
-end
-
--- The fill bar: an outlined rounded track filled from the left. Its outline
--- is thicker than the capsule's, so the empty bar at 0 % still reads after a
--- fast e-ink refresh.
-local Track = Widget:extend{
-    width = 0,
-    height = 0,
-    pct = 0,
-}
-
-function Track:getSize()
-    return Geom:new{ w = self.width, h = self.height }
-end
-
-function Track:paintTo(bb, x, y)
-    local w, h = self.width, self.height
-    self.dimen = Geom:new{ x = x, y = y, w = w, h = h }
-    local r = math.floor(h / 2)
-    bb:paintRoundedRect(x, y, w, h, Blitbuffer.COLOR_WHITE, r)
-    local fill = VolumeIndicator.fillWidth(self.pct, w, h)
-    if fill > 0 then
-        bb:paintRoundedRect(x, y, fill, h, Blitbuffer.COLOR_BLACK, r)
-    end
-    bb:paintBorder(x, y, w, h, Size.border.thick, Blitbuffer.COLOR_BLACK, r)
+    return level(pct) .. "%"
 end
 
 local Indicator = {}
 Indicator.__index = Indicator
 
 function VolumeIndicator:new(pct)
-    local o = setmetatable({}, Indicator)
-    o:_build(pct or 0)
+    local m = measurements()
+    local face = Font:getFace("tfont", math.floor(m.title * 100 / Screen:scaleBySize(100) + 0.5))
+    local text = Text:new{ text = "100%", face = face, bold = true }
+    -- Reserve the widest value. A smaller number must never expose old ink.
+    local fixed = m.edge * 2 + m.pillLeft + m.icon + m.pillGap + m.inset
+    local w = math.max(m.width, fixed + text:getSize().w)
+    local h = m.pillHeight
+    local inner_h = h - 2 * m.edge
+    local o = setmetatable({ text = text, icon_size = m.icon, size = Geom:new{ w = w, h = h } }, Indicator)
+    o.icon_box = Center:new{ dimen = Geom:new{ w = m.icon, h = inner_h } }
+    o:setLevel(pct)
+    o.frame = Frame:new{
+        width = w, height = h, padding = 0, padding_left = m.pillLeft, padding_right = m.inset,
+        allow_mirroring = false, bordersize = m.edge, radius = m.radius, background = BB.COLOR_WHITE,
+        Group:new{ allow_mirroring = false, o.icon_box, Gap:new{ width = m.pillGap },
+            Center:new{ dimen = Geom:new{ w = w - fixed, h = inner_h }, text } },
+    }
     return o
-end
-
-function Indicator:_build(pct)
-    local s = function(v) return Screen:scaleBySize(v) end
-    local V = VolumeIndicator
-    local h = s(V.HEIGHT)
-    -- The corner pill's thin outline: the capsule and the player read as
-    -- one family.
-    local border = Size.border.thin
-    local face = Font:getFace("cfont", V.FONT_SIZE)
-    -- The label box fits the widest label shown, so the capsule never
-    -- changes size.
-    local function widest(texts)
-        local w = 0
-        for _i, t in ipairs(texts) do
-            local probe = TextWidget:new{ text = t, face = face, bold = true }
-            w = math.max(w, probe:getSize().w)
-            probe:free()
-        end
-        return w
-    end
-    local label_w = widest{ V.label(100), V.label(88) }
-    -- "vol " is taken from the track, not added to the capsule: the capsule
-    -- keeps the width it had with the bare "100%" and covers no more text.
-    local bare_w = widest{ "100%", "88%" }
-    local track_w = math.max(s(V.TRACK_HEIGHT) * 4, s(V.TRACK_WIDTH) - math.max(0, label_w - bare_w))
-    self.pct = pct
-    self.icon_size = s(V.ICON)
-    self.icon = ImageWidget:new{
-        file = icon_dir .. V.symbol(pct) .. ".svg", is_icon = true,
-        width = self.icon_size, height = self.icon_size,
-    }
-    self.icon_box = CenterContainer:new{
-        dimen = Geom:new{ w = self.icon_size, h = self.icon_size },
-        self.icon,
-    }
-    self.track = Track:new{ width = track_w, height = s(V.TRACK_HEIGHT), pct = pct }
-    self.text = TextWidget:new{ text = V.label(pct), face = face, bold = true }
-    -- Right-aligned: the padding after the label matches the one before
-    -- the icon, so the capsule stays balanced for every label.
-    self.text_box = RightContainer:new{
-        dimen = Geom:new{ w = label_w, h = self.icon_size },
-        self.text,
-    }
-    local inner_w = self.icon_size + s(V.GAP) + self.track.width + s(V.GAP) + label_w
-    local pad = s(V.SIDE_PADDING)
-    self.frame = FrameContainer:new{
-        width = inner_w + 2 * pad + 2 * border,
-        height = h,
-        padding = 0,
-        bordersize = border,
-        radius = math.floor(h / 2),
-        background = Blitbuffer.COLOR_WHITE,
-        CenterContainer:new{
-            dimen = Geom:new{ w = inner_w + 2 * pad, h = h - 2 * border },
-            HorizontalGroup:new{
-                align = "center",
-                allow_mirroring = false,
-                self.icon_box,
-                HorizontalSpan:new{ width = s(V.GAP) },
-                self.track,
-                HorizontalSpan:new{ width = s(V.GAP) },
-                self.text_box,
-            },
-        },
-    }
-    self.size = Geom:new{ w = self.frame.width, h = h }
 end
 
 function Indicator:getSize()
     return self.size
 end
 
---- Show another level; true when anything visible changed.
 function Indicator:setLevel(pct)
-    pct = math.max(0, math.min(100, tonumber(pct) or 0))
+    pct = level(pct)
     if pct == self.pct then return false end
-    local symbol = VolumeIndicator.symbol(pct)
-    if symbol ~= VolumeIndicator.symbol(self.pct) then
-        self.icon:free()
-        self.icon = ImageWidget:new{
-            file = icon_dir .. symbol .. ".svg", is_icon = true,
-            width = self.icon_size, height = self.icon_size,
-        }
+    local file = icon_dir .. VolumeIndicator.symbol(pct) .. ".svg"
+    if file ~= self.file then
+        if self.icon then self.icon:free() end
+        self.file, self.tint = file, nil
+        self.icon = Image:new{ file = file, is_icon = true, width = self.icon_size, height = self.icon_size }
         self.icon_box[1] = self.icon
     end
     self.pct = pct
-    self.track.pct = pct
     self.text:setText(VolumeIndicator.label(pct))
     return true
 end
 
 function Indicator:paintTo(bb, x, y)
+    if W and Theme then
+        local c, rgb = W.colors(), bb:getType() == BB.TYPE_BBRGB32
+        self.frame.background = Theme.color(c.paper, rgb)
+        self.frame.color = Theme.color(c.ink, rgb)
+        self.text.fgcolor = self.frame.color
+        if c.accent ~= self.tint then
+            local icon = Theme.tintedIcon(self.file, self.icon_size, c.accent)
+            self.icon:free()
+            self.icon, self.icon_box[1], self.tint = icon, icon, c.accent
+        end
+    end
     self.frame:paintTo(bb, x, y)
 end
 

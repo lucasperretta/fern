@@ -10,7 +10,7 @@ function feature(listen){return '<div class="featured"><span class="cover"></spa
 function rowHtml(raw,root,chooser){
  const [label='',value='']=raw.split('~');if(root==='Library'&&label==='Continue reading')return feature(false);
  if(root==='This book'&&label==='Read aloud')return feature(true);
- const action=chooser&&/^(Scan for headphones|Retry|Start timer|Save note|Keep downloading)$/.test(label);
+ const action=chooser&&/^(Scan for headphones|Retry|Start timer|Save note)$/.test(label);
  const choice=/^(none|off|on|never|always|manual|auto|left|right|bottom|top|\d+(?:\.\d+)?[%×°]?)$/i.test(label);
  const ico=iconFor(label),checked=value.includes('✓'),val=value.replace('✓','').trim();
  const step=/^−\s*(.*?)\s*\+$/.exec(val);
@@ -19,7 +19,7 @@ function rowHtml(raw,root,chooser){
 function screen(d){
  const [h,loc,rawTitle,rows,k,typ,sample]=d,home=h==='Home',floating=k==='popup',parts=loc.split(' › '),links=home?['Library','Settings','More']:['Book','Text','Audio','More'],active=links.includes(parts[0])?parts[0]:(home?'Settings':'More');
  const title=rawTitle.replace(/ · [a-z][a-z ]*$/,'');
- const passage='<div class="bed prose"><h4>'+(floating?'The passage':'Chapter eight')+'</h4><p>'+(floating?'<mark>The shore was closer than it had seemed from the hill.</mark> ':'')+'They stood at the gate and listened. In the stillness before dawn she heard the rain moving across the water.</p><p>A narrow path followed the water. The gray stones shone in the light; somewhere across the bay a boat eased away from its mooring.</p><span class="pagenum">62 / 318</span></div>';
+ const passage='<div class="bed prose"><h4>'+(floating?'The passage':'Chapter eight')+'</h4><p>'+(floating?'<mark>The shore was closer than it had seemed from the hill.</mark> ':'')+'They stood at the gate and listened. In the stillness before dawn she heard the rain moving across the water.</p><p>A narrow path followed the water. The gray stones shone in the light; somewhere across the bay a boat eased away from its mooring.</p></div>';
  if(typ==='surface')return '<div class="screen"><div role="img" aria-label="Kobo status bar" class="status '+(home?'home':'reader')+'"></div><div class="body">'+(home?'<div class="bed library"></div><div class="libraryfoot"></div>':passage)+'</div></div>';
  const quote=floating&&!sample&&/Selected passage|saved highlight|selected link/i.test(title);
  return '<div class="screen"><div role="img" aria-label="Kobo status bar" class="status '+(home?'home':'reader')+'"></div><div class="body">'+(home?'<div class="bed library"></div><div class="libraryfoot"></div>':passage)+'<div class="'+k+'">'+(!floating?rail(links,active):'')+'<div class="paper" tabindex="0"><header>'+(!floating&&parts.length>1?glyph('previous'):floating?glyph(iconFor(title)):'')+'<h3>'+esc(title)+'</h3>'+glyph('x','close')+'</header>'+(sample?'<p class="'+esc(typ)+'">'+esc(sample)+'</p>':quote?'<p class="quote">“The shore was closer than it had seemed from the hill.”</p>':'')+(typ==='editor'?'<div class="editbox">Write a note…</div>':'')+rows.map(r=>rowHtml(r,title,floating)).join('')+'</div></div></div></div>'

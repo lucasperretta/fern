@@ -40,10 +40,13 @@ listening() {
         $2 == target && $4 == "0A" {print $10; exit}
     ' /proc/net/tcp)
     [ -n "$inode" ] || return 1
-    for fd in /proc/"$1"/fd/*; do
-        [ "$(readlink "$fd" 2>/dev/null || :)" != "socket:[$inode]" ] || return 0
-    done
-    return 1
+    # One listing for all descriptors: a process started from Kobo Home can hold
+    # hundreds, and a readlink for each kept Fern's status check busy for seconds.
+    ls -l /proc/"$1"/fd 2>/dev/null |
+        awk -v socket="socket:[$inode]" '
+            { at = index($0, " -> ") }
+            at && substr($0, at + 4) == socket {found = 1; exit}
+            END {exit !found}'
 }
 
 wifi_address() {

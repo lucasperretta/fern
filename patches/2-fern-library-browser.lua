@@ -1,5 +1,5 @@
 --[[
-Fern file browser: the folders above Home and the folder chooser.
+Fern file browser: the folders above Home, and the file windows.
 
 Going up from Home keeps KOReader's file list (folders first, then files) in
 Fern's language, in every display mode:
@@ -14,20 +14,20 @@ Fern's language, in every display mode:
   check in its glyph place instead of graying out.
 - One way up: Home's footer (kobo-bottom-panel.lua) shows Up, so the "../"
   row goes when that footer is installed. While selecting, the footer has no
-  Up, so the row comes back as "Up to <parent>" with the footer's Up glyph,
-  as in the folder chooser.
+  Up, so the row comes back as "Up to <parent>" with the footer's Up glyph.
 - Holding a file or a folder outside Home opens the stock file dialog's own
   buttons as a Fern sheet. Every action of the stock dialog's first screen
   keeps its tap count (hold, then one tap): Rename, Cut, Copy, Paste, the
   reading status (one row of three, the current one filled), Book
   information, Book description, Collections…, Select. Rarer rows go to More
   actions, and Delete sits last, set apart. Labels are the stock ones.
-- The folder chooser (PathChooser) uses the same rows. Its "Long-press here
-  to choose current folder" row becomes "Choose this folder", chosen on a
-  tap. A file chooser keeps the stock confirmation before it acts on a file.
+- FernFileActions.lua, loaded at the end, draws every other file window: the
+  folder and file chooser, File search, Folder shortcuts, the arrangement
+  lists, and the questions and notices about files.
 
 Refreshes are the stock ones (the list repaints with "ui"); nothing here
-schedules a timer. Delete this file to restore the stock rows and dialogs.
+schedules a timer. Delete this file and FernFileActions.lua to restore the
+stock rows, lists and dialogs.
 ]]
 local DocumentRegistry = require("document/documentregistry")
 local FileChooser = require("ui/widget/filechooser")
@@ -223,7 +223,7 @@ if MenuItem and not MenuItem._fern_rows then
         local fern = menu and menu._fern_rows and entry
         if fern then
             self.infont = "cfont"
-            local glyph = entry._fern_glyph or entry._fern_choose and "boxcheck"
+            local glyph = entry._fern_glyph
             -- Selected: the check takes the glyph's place; the row stays ink.
             if isSelected(menu, entry) then glyph, self.dim = "check", nil end
             if glyph then
@@ -404,9 +404,10 @@ local function statusRow(p, specs, state, hold)
     p:add(line, targets, 4)
 end
 
--- "Add to folder shortcuts" / "Remove from folder shortcuts" as one row that
--- stays (U9): Remove acts at once and the row turns into Add; Add asks for
--- the name over the sheet, and after Save the row turns into Remove.
+-- "Add to folder shortcuts" / "Remove from folder shortcuts" as one row. Remove
+-- acts at once, the sheet stays (U9) and the row turns into Add. Add opens
+-- stock's name dialog, which is not modal and would land beneath the modal
+-- sheet: `native` closes the sheet for it (surfaceBeneath, 2-kobo-home-sheets.lua).
 local function shortcutRow(p, folder, after, icon)
     local shortcuts = p.context and p.context.ui and p.context.ui.folder_shortcuts
     if not (shortcuts and shortcuts.hasFolderShortcut and folder) then return false end
@@ -422,7 +423,7 @@ local function shortcutRow(p, folder, after, icon)
                 if after then after() end
                 p:refresh()
             end)
-        end, false)
+        end, false, { native = true })
     end
     return true
 end
@@ -436,9 +437,7 @@ local function apart(p)
     end
 end
 
--- The stock dialog's buttons as rows of a Fern sheet: the file browser's
--- hold, and History's and a collection's book hold (2-fern-library-undo.lua),
--- whose items name their file in `file`.
+-- The stock dialog's buttons as rows of a Fern sheet, for the file browser's hold.
 local function showAsSheet(chooser, item, spec)
     local s = sheets()
     if not (s and s.Sheet and s.pages) then return end
@@ -592,155 +591,18 @@ if ok_fm and type(FileManager) == "table" and not FileManager._fern_drafts then
             return withKey("new-folder\0" .. tostring(chooser and chooser.path or ""), create, self, ...)
         end
     end
-    -- The delete confirmation is stock's: it names the file by its full
-    -- path, so two books of the same name in different folders (reached
+    -- The delete question (FernFileActions.lua) names the file and its
+    -- folder, so two books of the same name in different folders (reached
     -- from History or a collection) never get the same warning.
 end
 
--- ── History and collections: names as the browser shows them ────────────
--- "Name.epub" → "Name"; a collection's detail is the browser's "EPUB · 1.2
--- MB" (a sort with its own detail keeps it). History keeps its read date.
--- The rows' look is the shared list's (2-fern-dialogs-lists.lua).
-local function nameRows(manager, detail)
-    local menu = manager and manager.booklist_menu
-    if not menu or rawget(menu, "_fern_names") then return end
-    menu._fern_names = true
-    -- The rows take the browser's row glyph (the book), inside the row's
-    -- underline as on the browser's rows (the MenuItem hook above).
-    menu._fern_rows = true
-    local own_icon = menu.getItemShortCutIcon
-    menu.getItemShortCutIcon = function(m, dimen, key, style)
-        return rowGlyph(m, dimen, key) or (own_icon and own_icon(m, dimen, key, style))
-    end
-    local switch = menu.switchItemTable
-    menu.switchItemTable = function(m, title, items, ...)
-        if type(items) == "table" then
-            for i, entry in ipairs(items) do
-                if type(entry) == "table" and entry.file and entry.text then
-                    local copy = {}
-                    for k, v in pairs(entry) do copy[k] = v end
-                    copy.text = displayName(entry.text, true)
-                    copy._fern_glyph = "book"
-                    if detail and not manager.mandatory_func and entry.attr then
-                        copy.mandatory = fileDetail(entry.file, entry.attr.size)
-                    end
-                    items[i] = copy
-                end
-            end
-        end
-        return switch(m, title, items, ...)
-    end
-end
-
-local ok_hist, History = pcall(require, "apps/filemanager/filemanagerhistory")
-if ok_hist and type(History) == "table" and History.updateItemTable and not History._fern_names then
-    History._fern_names = true
-    local update = History.updateItemTable
-    function History:updateItemTable(...)
-        nameRows(self, false)
-        return update(self, ...)
-    end
-end
-local ok_coll, Collection = pcall(require, "apps/filemanager/filemanagercollection")
-if ok_coll and type(Collection) == "table" and Collection.updateItemTable and not Collection._fern_names then
-    Collection._fern_names = true
-    local update = Collection.updateItemTable
-    function Collection:updateItemTable(...)
-        nameRows(self, true)
-        return update(self, ...)
-    end
-end
-
--- ── Folder chooser ──────────────────────────────────────────────────────
-local ok_pc, PathChooser = pcall(require, "ui/widget/pathchooser")
-if ok_pc and type(PathChooser) == "table" and not PathChooser._fern_rows then
-    PathChooser._fern_rows = true
-    -- The pager is the one list pager ("← n / m →", KoboPopup.styleMenuPager);
-    -- the shared chrome leaves FileChooser's to this area. Its header is the
-    -- popup family's (stock title bars with a ×, 2-fern-consistency-chrome.lua).
-    local function onePager(menu)
-        local Popup = package.loaded.kobo_popup
-        if Popup and Popup.styleMenuPager then pcall(Popup.styleMenuPager, menu) end
-    end
-    -- The instruction title names what is chosen, now that a tap chooses a folder.
-    local pc_init = PathChooser.init
-    function PathChooser:init(...)
-        self._fern_rows = true
-        if self.title == true then
-            if self.select_directory and not self.select_file then
-                self.title = _("Choose a folder")
-            elseif self.select_file and not self.select_directory then
-                self.title = _("Choose a file")
-            else
-                self.title = _("Choose a folder or file")
-            end
-        end
-        -- The browser's header, not the popup header: the title centered over
-        -- its path, the browser's Home glyph left, the one × right.
-        local ok_tb, TitleBar = pcall(require, "ui/widget/titlebar")
-        local own_new = ok_tb and type(TitleBar) == "table" and rawget(TitleBar, "new")
-        if ok_tb and type(TitleBar) == "table" then
-            TitleBar.new = function(class, spec)
-                TitleBar.new = own_new
-                if type(spec) == "table" then
-                    spec._fern_header = false
-                    -- Home and × at the one close glyph's size (KoboPopup.closeMetrics),
-                    -- as on every Fern header; the stock icons were about 1.6× that.
-                    local Popup = package.loaded.kobo_popup
-                    if Popup and Popup.closeMetrics then
-                        local Screen = require("device").screen
-                        local base = Screen:scaleBySize(DGENERIC_ICON_SIZE or 40)
-                        local ratio = Popup.closeMetrics().glyph / base
-                        spec.left_icon_size_ratio, spec.right_icon_size_ratio = ratio, ratio
-                    end
-                end
-                return (own_new or TitleBar.new)(class, spec)
-            end
-        end
-        local ok, result = pcall(pc_init, self, ...)
-        if ok_tb and type(TitleBar) == "table" then TitleBar.new = own_new end
-        if not ok then error(result, 0) end
-        local bar = self.title_bar
-        if bar and package.loaded.kobo_popup then
-            pcall(function()
-                if bar.right_button and bar.right_icon == "close" then bar.right_button:setIcon("fern.close") end
-                if bar.left_button and bar.left_icon == "home" then bar.left_button:setIcon("lucide-fine/home") end
-            end)
-        end
-        onePager(self)
-        return result
-    end
-    local pc_page_info = PathChooser.updatePageInfo
-    if pc_page_info then
-        function PathChooser:updatePageInfo(...)
-            local result = pc_page_info(self, ...)
-            if self._fern_pager then onePager(self) end
-            return result
-        end
-    end
-    local pc_genItemTable = PathChooser.genItemTable
-    function PathChooser:genItemTable(dirs, files, path)
-        local items = pc_genItemTable(self, dirs, files, path)
-        for _i, item in ipairs(items) do
-            if item.path and item.path:sub(-2) == "/." then
-                item.text, item.bold, item._fern_choose = _("Choose this folder"), true, true
-            end
-        end
-        return items
-    end
-    -- "Choose this folder" chooses on a tap. A file keeps the stock
-    -- confirmation: callers (cloud upload, open with) act on it at once.
-    local select = PathChooser.onMenuSelect
-    function PathChooser:onMenuSelect(item)
-        local path = item.path or ""
-        if path:sub(-2) == "/." and self.select_directory then
-            local confirm = self.onConfirm
-            UIManager:close(self)
-            if confirm then confirm(ffiUtil.realpath(path:sub(1, -3)) or path:sub(1, -3)) end
-            return true
-        end
-        return select(self, item)
-    end
-end
+-- ── File windows, choosers and arrangement lists ────────────────────────
+-- FernFileActions.lua draws them. Without it, or where it finds no match, the
+-- stock window opens.
+local folder = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local ok_files, files = pcall(function()
+    return (package.loaded.fern_file_actions or dofile(folder .. "FernFileActions.lua")).install()
+end)
+if not ok_files then require("logger").warn("Fern files: the stock windows stay:", files) end
 
 return true

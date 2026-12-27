@@ -1,0 +1,664 @@
+{
+ "panel": {
+  "sizes": [
+   "Base 568 on the short side, rounded to the pixel. Rail 61, header 56.6, body margins 5% and 4.5%. Touch row ≥44, normal row 48, text 16 with an ellipsis, icon 21 and gap 13. The text scale goes from 0.85 to 1.6. Back and × are 44 by the height of the header."
+  ],
+  "layers": ["Background → paper → rail and lines → header → rows or a block of its own → pager."],
+  "refresh": "About Fern, a statistics page and Narration settings ask for full on entry and return. Settings and the other pages change with ui, in the panel only; with ui over the whole screen when the rail changes color or what lies below may look different. Opening is flashui on the panel and the status bar. Closing is flashui there too, or full from Settings and from the pages with full. Covers are dithered.",
+  "code": "patches/KoboMenuPanel.lua:86–106, 689–692, 777–787, 844–854, 1252–1261, 1672–1684, 1831–1894"
+ },
+ "panel-about": {
+  "sizes": [
+   "Base 568 on the short side. Line heights also follow the text size of the panel.",
+   "Fern card 10 below the header, height ≥90, radius 6, border 1, margin 14. Tile 66 × 66, radius 15, border 1.5, with a 46 symbol. Text 14 to the right of the tile: Fern in serif 30, the version 14 and 8 from the name, lines of 13 with a height of 21, link icon 14.",
+   "Contributors heading 11.5 bold, height 16, with a line of 1 under it. Maintainer 14.5 bold, the role 13, height 20. Introduction 12.",
+   "Credits: rows of 19. Name 12.5 bold, author 12.5 from column 158, license 12 aligned right. Small print 12.",
+   "Two cards of equal height, 10 apart, margin 10, radius 6, for the tools that helped build Fern. At the top of each, the tool in 11.5 bold and its maker in 11.5; below, the versions used in 12.5 bold. Last line, on what Fern is not affiliated with, 12, centered, height 16.",
+   "Back and × are 44 wide by the height of the header. The touch area of the × also reaches the right edge of the panel; its symbol doesn’t move.",
+   "One page in portrait and two in landscape at the normal text size. With larger text the three blocks are split over more pages. It never scrolls."
+  ],
+  "layers": [
+   "Home or the book page → paper of the panel → rail, lines and header → the three blocks, from top to bottom.",
+   "In each block the shapes are painted first and the texts and icons on top. Fern block: card fill and border → tile fill and border → symbol → name and version → KOReader → link icon → address. Contributors: line → heading → maintainer → introduction → each credit (name, author, license) → small print. The two cards: right card → left card → their texts → last line.",
+   "No block overlaps another."
+  ],
+  "refresh": "Entering, leaving and changing category use a full refresh. Between pages only the region of the panel changes.",
+  "code": "patches/KoboAbout.lua:114–139, 153–252 · patches/KoboMenuPanel.lua:1672–1684, 1831–1867, 1955–1961"
+ },
+ "sleep-cover": {
+  "sizes": [
+   "Base 568. At the left, a preview 196 wide with border 1. Its touch area is the box. Gap 20 to the controls. The height holds the most rows there can be, so it stays the same when rows come and go. In landscape the controls stand in two columns, 20 apart.",
+   "Controls from top to bottom: Around the cover, Blur, Blend sides, Cover shadow, Cropping and, in a book, Always crop this book. With AI sides or AI whole cover: Around the cover, Make this one again, Previous version, AI setup, Cropping, Always crop this book.",
+   "A slider has its label and value (12) on a line of 26, and below it a row with − and + at the ends and a track 5 high with a knob of 18 between them. If the largest text needs more height than there is, all rows shrink alike."
+  ],
+  "layers": ["Panel → cover and outline → the controls, from top to bottom. In a slider: track → filled part → knob."],
+  "refresh": "As for the panel. The enlarged preview has its own Frontlight control.",
+  "code": "patches/kobo-menu-screens.lua:1230–1288, 1476–1689 · patches/KoboMenuPanel.lua:1831–1867"
+ },
+ "selection": {
+  "sizes": [
+   "Base 500 on the short side (2.528 px per unit on the Kobo).",
+   "Sheet: the width is the smallest of 85% of the screen, 425 and the width less 16. Border 1.5, radius 11, shadow 2 down.",
+   "Header: height ≥52, or the title plus 24. Margin 14. Title serif bold 21, up to two lines. Symbol or Back 21, 10 from the title. × of 19 in a box of 36. Line of 1 below.",
+   "Quote: Noto Serif italic 15 in quotation marks, line spacing 1.35 with an ellipsis, 10 above and 10 below, 3 from the line. Each sheet has its own line limit and the least it shrinks to when space is short. Saved highlight: 2, and it can disappear. Saved note: 4, and never less than 1. Selected word: 1, never shortened. Definition: 4, and never less than 2, in roman type without quotation marks. Selected passage and Selected link have no quote.",
+   "Body with margin 12. Row ≥42 or text + 16, all of it touchable: icon 18, gap 10, text 15 on two lines, value 14 up to a third of the width, arrow 17. Paired buttons: height 40, 8 apart, with 7 above and below. End margin 7.",
+   "With several pages: a row of 44 with the count 14 in the middle and an arrow of 18 on each side. Each arrow is centered in a slot of 44 that starts 40 from the center of the row, so its center is at 62.",
+   "Where it goes, in this order. 1: beside the text, whole, below if it fits and otherwise above. 2: the same, with the shortest quote the sheet allows. 3: the same but tightened, taking the missing pixels from the screen margin (8, down to 2) and from the gap to the text. 4: in pages of rows beside the text, if the first page holds at least 3. 5: whole on the other side of the text, if it fits there tightened. 6: whole at the screen edge on the side with more room, covering part of the text. If it would cover more than half and pages of at least 2 rows fit, it uses pages. With no text to keep clear, it goes at the bottom.",
+   "Once open it keeps its side while it fits there: when the content changes, steps 1 to 4 run again on that side only. It goes to the other side at step 5, and returns when it fits again.",
+   "A tap outside, the × and Back close it. With several pages of rows, the arrows and the page buttons go round, from the last page to the first and back. The page buttons close the sheet only when it has a single page."
+  ],
+  "layers": [
+   "Page → shadow → border and paper → header and line → quote, where there is one → rows or buttons → pager."
+  ],
+  "refresh": "ui on opening and when the content changes, over the union of the old and new areas. flashui on closing.",
+  "code": "patches/KoboActionSheet.lua:91–97, 244–272, 280–353, 436–471, 472–503, 567–673, 700–733, 753–759, 817–819, 845–860, 879 · patches/2-kobo-reader-sheets.lua:297–303, 351–372, 515–520, 608–611 · patches/2-fern-reading-lookup.lua:190"
+ },
+ "homesheet": {
+  "sizes": [
+   "Base 500. Border 1.5 and margin 12. Icon 18, gap 10. Text 15, two lines with an ellipsis. Touch row ≥42 or text height + 6. Arrow 17 or check mark 18."
+  ],
+  "layers": ["Library → frame → title → rows → check marks and controls."],
+  "refresh": "Takes the partial refresh of KoboPopup. The sheet closes with ui.",
+  "code": "patches/2-kobo-home-sheets.lua:10–20, 355–396, 445–457 · patches/KoboPopup.lua:184–196"
+ },
+ "popup": {
+  "sizes": [
+   "Shared header on base 420. Height ≥54, margin 15, type 20. Radius 8. The × uses an icon of 19 and a touch area of 48 on base 500, or 9 mm if that is larger."
+  ],
+  "layers": ["Background → shadow → border and paper → title → controls."],
+  "refresh": "ui on its region. Closed by hand over a book, flashui, unless another window takes its place. Over Home, or when its time runs out, ui.",
+  "code": "patches/KoboPopup.lua:184–196, 280–284, 303–311"
+ },
+ "clock-popup": {
+  "sizes": [
+   "All measurements are percentages of the short side (1264 px on the Kobo).",
+   "Width 72, inner margin 4.55, radius 3, border 0.35. Centered. Its top is 2.3 below the status bar, or higher if it doesn’t fit.",
+   "Height = 28.2 + 7.6 × weeks, plus 0.8 of shadow. Weeks = ceiling((gaps before day 1 + days in the month) / 7), with Monday as the first day. At 1264 px, with the 10 of shadow: four weeks 750, five 846, six 942.",
+   "Shadow: the same shape moved 0.8 down, not sideways.",
+   "Time: 7.65 bold, centered 8.44 from the top edge, at most 22 wide. If it doesn’t fit (12-hour clock with AM or PM), the type shrinks in proportion to the excess, at least one unit per step, until it does. The smallest size is 8 × font_scale in pixels, with font_scale = scaleBySize(100) / 100: about 17 px on the Kobo. At that size it is cut with an ellipsis.",
+   "3.2 from the time: weekday name 3.55 bold (center at 6.42) and date 3.15 (center at 10.7). They shrink in the same way to the free width before the ×.",
+   "Line at 16, 0.26 thick. Weekdays with their short names in the app’s language (in English, Mon, Tue…), 2.69 bold, center at 21. The numbers start at 24.55: 3.62, rows of 7.6 and seven equal columns between the margins. Names and numbers shrink in the same way if they don’t fit their column, where they always leave 0.4 free.",
+   "Today: a disc with a radius of half a row (3.8; 48 px), the number in white and bold.",
+   "Inside, only the × responds: icon in a box of 4.6 × 14/12 (5.37; 68 px) whose strokes fill half of it, center 6.85 from the right edge and 8.44 from the top, touch area ≥9 mm.",
+   "A tap outside, Back and a page button also close it. That tap or press only closes: it doesn’t reach what is behind."
+  ],
+  "layers": [
+   "Home or book → shadow → border → paper → time → date → weekday → × → line → weekday names and numbers, with today’s disc under its number."
+  ],
+  "refresh": "ui on the clock, or on the calendar when the date changes, with the old region if the size changes.",
+  "code": "patches/KoboClockPopup.lua:15–17, 28–79, 81–85, 90–106, 116–129, 137–182 · patches/KoboPopup.lua:279–285, 896–923"
+ },
+ "status-bar": {
+  "sizes": [
+   "At the top, height 39 on base 420. On base 1264, normal icons 59, sign 41, serif bold clock 53 and suffix 37. Each control has its own horizontal region.",
+   "The black square of the Home control while pressed: the width of the rail by the height of the bar, without the two lines."
+  ],
+  "layers": ["Surface → dividing line → clock, symbols and charge → indicators."],
+  "refresh": "ui, only on the region that changed. The Home control turns black with fast and back with ui. The turning sync icon asks for ui on its own square, 47 × 47 on base 1264. On Home in Light mode with Color rendering on, these updates are without dithering, but for the color refresh of the Bluetooth mark.",
+  "code": "patches/kobo-status-bar.lua:264–280, 356–363, 541–553, 834–921, 989–1023, 1081–1122, 1198–1214"
+ },
+ "home": {
+  "sizes": [
+   "Starting values of the cover grid in scaleBySize. Gap 8 adjusted to the free space, margins 16, 12 kept free beside the status bar and the Home footer. Cover factor 0.96."
+  ],
+  "layers": ["Background → shelves if they are on → books → ribbons → status bar and Home footer."],
+  "refresh": "After a book, Home asks for one full with its first paint. A pending cleanup of the covers asks for full after painting, if Home still shows.",
+  "code": "patches/2-clean-library-grid.lua:11–14, 907–915, 1221–1241, 1386–1398"
+ },
+ "home-footer": {
+  "sizes": [
+   "Base 420 on the short side. Type cfont 17.",
+   "Home: buttons 40 wide by the height of the Home footer, with a symbol of 59 px at 1264. Centers 110 and 244 px from the left edge (Up and More) and 378, 244 and 110 px from the right edge (Sort books, Cloud and Sync).",
+   "During selection, Cancel and Actions each have 97 units and the center count has 104. At 1264 px across, Actions is 78 px high with an 18 px corner radius, a 38 px check and 12 px before the label. Home and the file browser use the primary fill.",
+   "With several pages, the count at the center is a button of 97 whose type goes from 17 down to 11 if it doesn’t fit. With a single page there is no count.",
+   "In the folders above Home: Up of 29, 8 from the edge, the folder’s name beside it and a line of 1 above.",
+   "Sync badge 13, over the top right corner of the symbol."
+  ],
+  "layers": ["Strip → actions on both sides → page count or selection → Sync badge."],
+  "refresh": "The badge updates its button with ui.",
+  "code": "patches/kobo-bottom-panel.lua:301–350,380–412,477–497 · patches/FernWindow.lua:272–295"
+ },
+ "home-search": {
+  "sizes": [
+   "Unit = row height / 43. Symbols 21, side areas 38 and 42. Middle field cfont 16, height at most scaleBySize(23)."
+  ],
+  "layers": ["Home → search controls → field → keyboard if asked for."],
+  "refresh": "The region of the keyboard was not measured.",
+  "code": "patches/storyteller-home/StorytellerHomeSearch.lua:149–175"
+ },
+ "position-sheet": {
+  "sizes": [
+   "Base 500 on the short side (2.528 px per unit on the Kobo).",
+   "Sheet: screen width less 16 on each side, at most 470, centered. Border 1.5, radius 11, shadow 2 down, inner margin 14.",
+   "Height 126 when one side is ahead (kobo-ahead, storyteller-ahead and its Night mode). Height 111 in the neutral form, when both percentages are the same or the direction isn’t known (same-percentage, no-leader).",
+   "Distance to the bottom: 10 above the reading footer if it shows, 16 from the bottom edge if it is hidden, 53 if that can’t be known. The shadow falls inside that distance.",
+   "Headline: Noto Serif Bold 18 on one line, center 23.5 from the top edge of the sheet, or 30 in the neutral form. It ends 8 before the touch area of Decide later, which starts 5 to the left of its text, and is cut with an ellipsis.",
+   "With one side ahead: a disc of 25 (center at 30) with a white halo of 1.2 and a symbol of 14; 8 from it, the headline and under it the line of positions 12, center at 46: the position behind in regular Noto Sans, an arrow of 13 with 4 on each side, and the position ahead in bold.",
+   "Decide later: Noto Sans 13, at the top right in both forms, center at 24.5 and 2.5 from the inner margin. Touch area 40 tall, centered on the text, from 5 to its left to the inner edge of the sheet.",
+   "Buttons: height 40, 8 apart, 73 from the top edge, or 58 in the neutral form. Text 15 with a symbol of 15 at 6. The whole box is touchable.",
+   "With one side ahead they share the width 44/56: at the left the side behind, outlined and in regular type; at the right the side ahead, filled, in white bold type. In the neutral form, two equal halves, outlined and in regular type, with Kobo at the left."
+  ],
+  "layers": [
+   "Page → shadow → border → paper → disc and symbol, if one side is ahead → headline → line of positions and arrow, if one side is ahead → Decide later → buttons with symbol and text."
+  ],
+  "refresh": "ui when it shows or changes size. On closing, flashui over a book and ui elsewhere.",
+  "code": "patches/2-fern-position-sheet.lua:87–103, 191–222, 334–351, 361–442, 531–549, 580"
+ },
+ "bottom-player": {
+  "sizes": [
+   "Base 632. At the bottom, nominal height 208. Side margins 16, rows 50, 26, 62 and 54. Title 17, time 13. Play 132 × 58 with a symbol of 30, the other transport controls 64 × 58, 12 apart."
+  ],
+  "layers": ["Page → background → title → progress pill and times → transport → speed, volume and Lock."],
+  "refresh": "Time and dragging use fast on e-ink. Progress is cleaned with partial or full, depending on the setting.",
+  "code": "forks/audiobook.koplugin/playerbar.lua:67–85, 777–799"
+ },
+ "minified-player": {
+  "sizes": [
+   "scaleBySize. Play and open (⌃) are circles of 30 × 30 with a symbol of 18. Back, Skip and Return to narration take segments of 32 × 30 with a symbol of 21.",
+   "Speed is 46 wide with type 13. Inner margin of the pill 4, gap to the circles 6, dividers 8 from its top and bottom edges."
+  ],
+  "layers": ["Book → the group of controls that is set → icons and text."],
+  "refresh": "ui on the area affected.",
+  "code": "forks/audiobook.koplugin/audiobookplayer.lua:202–219, 517–564, 905–926, 972"
+ },
+ "listening-lock-screen": {
+  "sizes": [
+   "Base 632. Margins 16 at the top and 24 at the sides. Row 20, text 14. Cover 350 wide, 60 from the top edge. Light with radius 20.5."
+  ],
+  "layers": ["Background → cover if there is one → time, light and charge → bottom player."],
+  "refresh": "full on opening, ui on the regions that update.",
+  "code": "forks/audiobook.koplugin/lockscreen.lua:60–66, 239, 458–472, 813"
+ },
+ "choose-device": {
+  "sizes": [
+   "The dialog’s own units on base 560 of the short side, except where another is given.",
+   "Width 86% of the screen, at most 460. Margin 23, radius 11. Border 1.5 on base 500 and header line 1 on base 500.",
+   "Title serif bold 27, down to 25, 23 and 22 if it doesn’t fit; at 22 it is cut with an ellipsis. Symbol 21 at 10 from the title, line ≥34 tall at 15 from the edge. × of 21 in a box of 52. Helper text 16. Device name 18 bold, its state 14, symbol and arrow 21, rows of 62.",
+   "Scan for devices 40 tall with type 15. Final buttons 47 tall with type 16, 8 apart.",
+   "Always below the status bar (39 on base 420) plus 8. Smallest touch area 44 on base 568."
+  ],
+  "layers": ["Book → frame → title and close → devices → actions."],
+  "refresh": "ui on the new area, or on its union with the old one.",
+  "code": "forks/audiobook.koplugin/headphonedialog.lua:168–188, 234–239, 262–268, 328–417, 436–539, 546–551, 630–632, 671–672"
+ },
+ "reader": {
+  "sizes": ["The page depends on format, margins and type. The status bar uses 39 on base 420, icons 59 on 1264."],
+  "layers": ["Page → text and images → highlight where there is one → indicators and visible controls."],
+  "refresh": "During read-along a change of sentence doesn’t ask for full. Starting narration asks for one full, once the page is ready. Turning the page may ask for one.",
+  "code": "frontend/apps/reader/modules/readerview.lua:185 · patches/kobo-status-bar.lua:264–272"
+ },
+ "external": {
+  "sizes": ["No measurements of its own were checked."],
+  "layers": ["A surface outside Fern’s windows. Its inner order was not checked."],
+  "refresh": "Refresh not measured."
+ },
+ "home-folder": {
+  "sizes": [
+   "Home’s cover grid scaled to the free width and height. Width at most 425, border 1.5. Title type 21 on two lines, header ≥52. Pager 42 tall if there is more than one page."
+  ],
+  "layers": ["Home → sheet and header → scaled cover grid → pager."],
+  "refresh": "The region can be limited to the cover grid. With a cover, full with dithering. Otherwise ui.",
+  "code": "patches/2-fern-library-folder.lua:87–97, 156–157, 507–538, 545–556"
+ },
+ "browser": {
+  "sizes": [
+   "Base 500. Symbols of 18 at the start of each row. Text in cfont. While selecting, the check mark replaces the file’s symbol."
+  ],
+  "layers": ["List → rows with symbol and name → check marks → navigation actions."],
+  "refresh": "The refresh of the list itself was not measured.",
+  "code": "patches/2-fern-library-browser.lua:9–27, 208–210, 225–231, 266–283"
+ },
+ "message-box": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Inner margin 15 at the sides and 10 above and below. The text is 2/3 of the screen wide. A long text gets smaller, down to size 10, until the box fits 95% of the height. Where the caller fixes the height, the text scrolls.",
+   "The stock information symbol is removed. It has an × when it is closed by hand, with a touch area of at least 9 mm, and none when it goes away by itself or its text ends in an ellipsis. Waits that can be stopped have Cancel."
+  ],
+  "layers": ["Surface behind → frame → message → scroll bar if needed → close if there is one."],
+  "refresh": "ui on the window on opening and closing. The caller chooses how long it stays.",
+  "code": "patches/2-fern-dialogs-shared.lua:22–27, 164–174, 212–235, 637–678, 740–753, 897–917 · patches/KoboPopup.lua:280–284"
+ },
+ "battery-indicator": {
+  "sizes": [
+   "Height 18 on base 420 of the short side: 54 px at 1264, 118 px wide in all.",
+   "A grid of its own, 17.6 tall: body 35.6 wide, stroke 1.63, radius 4.73, fill with radius 2 at 1.3 from the stroke, and a terminal of 2.6 × 6 at 0.4 from the body.",
+   "Number in Noto Serif Bold 10.4 with one or two digits and 9.4 with three. Center at 18, or at 21.6 with the bolt in front.",
+   "Fill red below 15%, green with a bolt while charging or charged, ink otherwise. At 0% there is no fill. With no reading, “?” and no fill."
+  ],
+  "layers": ["Status bar → body and terminal → fill in proportion to the charge → bolt → number."],
+  "refresh": "ui, only on the region that changed.",
+  "code": "patches/kobo-status-bar.lua:553 · patches/KoboBatteryIcon.lua:70–85, 172–181, 188–225"
+ },
+ "question": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Inner margins 15 at the sides and 10 above and below. The width follows the text, which is 2/3 of the short side plus the room of the icon Fern removes. No title and no ×.",
+   "Text in KOReader’s message type. A checkbox, if any, stands below the text. Buttons in boxes 3 apart, radius 5, border 1 (base 500). Two in a row, or three. A label wider than its box gets smaller, then takes two lines.",
+   "Its buttons, a tap outside, Back and, where KOReader allows it, a page button close it."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → text → checkboxes → buttons."],
+  "refresh": "ui on opening and closing, on the window only.",
+  "code": "frontend/ui/widget/confirmbox.lua:55–105, 227–240 · frontend/ui/widget/multiconfirmbox.lua:43–140 · patches/2-fern-dialogs-shared.lua:41–75, 151–178, 299–330"
+ },
+ "button-dialog": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Width 90% of the short side, or just what its buttons need in the small lists that open beside what was tapped.",
+   "Title, if any, bold 20 at the left; if it takes more than one line it uses smaller type. It has an × when it has no Cancel, Close or Back button of its own.",
+   "Buttons in boxes 3 apart, radius 5, border 1 (base 500). The current choice has a ✓. A label wider than its box gets smaller, then takes two lines. If the buttons don’t fit the screen, they scroll, with a scroll bar at the edge."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → title → buttons → scroll bar, if needed."],
+  "refresh": "ui on opening, flashui on closing. With colored buttons it opens with full.",
+  "code": "frontend/ui/widget/buttondialog.lua:64–83, 96, 189–216, 324–335 · patches/2-fern-dialogs-shared.lua:41–75, 151–178, 241–253, 534–558"
+ },
+ "text-input": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Width 80% of the short side, centered in the space the keyboard leaves. In landscape a title that would push the buttons under the keyboard stays on one line, in the largest size that fits.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it.",
+   "Field at 90% of the width, border 1 and radius 5 (base 500). Help text above and checkboxes below, if any. Buttons in boxes 3 apart, radius 5, border 1 (base 500).",
+   "In landscape every form that is too tall for the space above the keyboard puts its buttons beside the fields and takes up to the whole width: the title runs across, the fields stand at the left and what doesn’t fit goes on at the right, with the buttons last. With one field the left column keeps the usual width; with several fields both columns are equal. A text above a field stays with it. If that is still too tall, a filled field shows one line, then the help text gets smaller, then the other text, by up to four sizes, or six in a form with more than eight fields. A form stays in one column while the keyboard covers at most half of its bottom border. The large editor and notes that fill the free height never change."
+  ],
+  "layers": [
+   "Screen behind → shadow → border and paper → title → text → fields → checkboxes → buttons. The keyboard is another window, at the bottom."
+  ],
+  "refresh": "ui on opening and on changes. On closing, KOReader asks for flashui.",
+  "code": "frontend/ui/widget/inputdialog.lua:177–181, 210–233, 522, 627–634 · patches/2-fern-dialogs-shared.lua:41–75, 151–178, 1240–1255, 1271–1300, 1317–1357, 1403–1406, 1410–1429, 1562–1629"
+ },
+ "text-editor": {
+  "sizes": [
+   "The header, text area and controls share the space above the keyboard. The editor fits whole lines of text. Buttons use a height of 78 px and an 8 px gap."
+  ],
+  "layers": ["Paper → title → text and cursor → buttons → keyboard."],
+  "refresh": "ui on opening and on changes. On closing, flashui.",
+  "code": "patches/2-fern-maintenance.lua:107–145 · patches/2-fern-dialogs-shared.lua:375,1100 · patches/FernFields.lua:1508–1533"
+ },
+ "number-editor": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Width 60% of the short side with one number, 80% with two or, with a time and date, as its fields need, and more if the touch areas need it.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The ×, where there is one, is 19 on base 500, with a touch area of 48, or 9 mm if that is larger.",
+   "Each number runs across: −, value, +. Boxes of 25 × 26 with radius 5, 5 from the value (base 500), and a touch area ≥9 mm on each side. If they don’t fit side by side, they are stacked. A tap on the value lets the reader type it.",
+   "Buttons in boxes 3 apart, radius 5, border 1 (base 500). “Reset to …” has a row of its own."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → title → text → − value + → buttons."],
+  "refresh": "ui on the window on opening, on a change of value and on closing.",
+  "code": "frontend/ui/widget/spinwidget.lua:59–65, 241–273, 296–346 · frontend/ui/widget/doublespinwidget.lua:61–67, 290–356 · frontend/ui/widget/datetimewidget.lua:109–119, 415–426, 505–512 · patches/2-fern-dialogs-shared.lua:1030–1052, 1068–1210"
+ },
+ "radio-choice": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Width 80% of the short side.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The ×, where there is one, is 19 on base 500, with a touch area of 48, or 9 mm if that is larger.",
+   "One choice per row with its circle, then checkboxes, and the buttons last. Buttons in boxes 3 apart, radius 5, border 1 (base 500)."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → title → choices → checkboxes → buttons."],
+  "refresh": "ui on the window. With color choices, full.",
+  "code": "frontend/ui/widget/radiobuttonwidget.lua:75–81, 128–141, 196–223, 245–273 · frontend/ui/widget/fontchooser.lua:50–54, 127–138 · patches/2-fern-dialogs-shared.lua:41–75, 151–178"
+ },
+ "text-window": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. The size of the screen less 30 in scaleBySize across and down, unless the caller asks for another.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The ×, where there is one, is 19 on base 500, with a touch area of 48, or 9 mm if that is larger.",
+   "Text with a margin of 10 + 2 in scaleBySize and the scroll bar against the right edge. Buttons in boxes 3 apart, radius 5, border 1 (base 500). The stock Close is removed because there is an ×."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → title and × → text → scroll bar → buttons."],
+  "refresh": "partial on the window on opening and closing.",
+  "code": "frontend/ui/widget/textviewer.lua:73–75, 107–108, 412–473, 520–527 · patches/2-fern-dialogs-shared.lua:41–75, 151–178, 195–207"
+ },
+ "notice": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500.",
+   "One line of text with a margin of 5 + 5 in scaleBySize. It is centered where the Undo bar would be: 12 above the bottom edge over a book, above the Home footer on Home, and always above the minified player. If another notice is there, 4 above it (base 420).",
+   "It goes away by itself, after 2 seconds unless the caller says otherwise. A tap goes through to what is behind."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → text. It stays above any other window."],
+  "refresh": "ui on its own box when it comes and when it goes.",
+  "code": "frontend/ui/widget/notification.lua:57–61, 110–140, 206–218 · patches/2-fern-dialogs-shared.lua:980–1024 · patches/KoboUndo.lua:120–133"
+ },
+ "list": {
+  "sizes": [
+   "KOReader’s list on the whole screen, without a frame, in Fern’s look.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The × is 19 on base 500, with a touch area of 48, or 9 mm if that is larger. The ☰ menu, if any, stands at the left, the same size as the ×.",
+   "Rows of equal height: 14 per page unless changed, and the type is fitted to that height. Row title in ink, detail at the right in gray without bold, ✓ on the current row, and a line of the same gray between rows.",
+   "Pager “n / m”: count 14 and arrows 18 to 24 (base 500). It doesn’t show with a single page."
+  ],
+  "layers": ["Paper → title → rows and lines → pager."],
+  "refresh": "ui on the list.",
+  "code": "frontend/ui/widget/menu.lua:97–140, 613, 647–671 · patches/2-fern-dialogs-lists.lua:1–40 · patches/2-fern-consistency-chrome.lua · patches/KoboPopup.lua:302–312, 379–386, 502"
+ },
+ "window-list": {
+  "sizes": [
+   "KOReader’s list in a centered window. Chapters, Playlist and the Audiobookshelf libraries: 80% of the width and 70% of the height. Audiobookshelf titles, their results and the downloaded ones: 85% and 75%. The window of a single title, on the server or downloaded: 85% and 50%. Results of a menu search: 90% each way.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The × is 19 on base 500, with a touch area of 48, or 9 mm if that is larger. The ☰ menu, if any, stands at the left, the same size as the ×.",
+   "Rows of equal height: ≥9 mm in Chapters and Playlist, 10 per page in the results of a menu search, and the type is fitted to that height. Row title in ink, detail at the right in gray without bold, ✓ on the current row, and a line of the same gray between rows.",
+   "Pager “n / m”: count 14 and arrows 18 to 24 (base 500). It doesn’t show with a single page."
+  ],
+  "layers": ["Screen behind → window → title → rows and lines → pager."],
+  "refresh": "ui on the list.",
+  "code": "forks/audiobook.koplugin/mediasync.lua:3900–3940 · forks/audiobook.koplugin/absbrowse.lua:31–45, 465–484, 663–664, 922–926, 1011–1018, 1083–1084 · frontend/ui/widget/touchmenu.lua:1267–1275 · patches/2-fern-dialogs-lists.lua:1–40"
+ },
+ "data-list": {
+  "sizes": [
+   "KOReader’s list of pairs on the whole screen, without a frame.",
+   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The × is 19 on base 500, with a touch area of 48, or 9 mm if that is larger.",
+   "Rows of equal height with a margin of 10 in scaleBySize: the name at the left and the value at the right. The type starts at 20 and is fitted to the number of rows. A text that doesn’t fit opens in full when it is tapped.",
+   "Pager “n / m”: count 14 and arrows 18 to 24 (base 500). It doesn’t show with a single page."
+  ],
+  "layers": ["Paper → title → pairs and lines → pager."],
+  "refresh": "ui on the page.",
+  "code": "frontend/ui/widget/keyvaluepage.lua:55–57, 81–102, 448–494, 772 · patches/2-fern-consistency-chrome.lua · patches/KoboPopup.lua:302–312, 379–386"
+ },
+ "arrange-list": {
+  "sizes": [
+   "KOReader’s list for arranging or checking items, on the whole screen. Rows 40 tall in scaleBySize with the check mark at the left and a margin of 10. The row being moved is marked.",
+   "A foot of its own: buttons of 12% of the width and the page count in the middle 22%. It doesn’t use Fern’s pager."
+  ],
+  "layers": ["Paper → title → rows → foot with arrows, Cancel and accept."],
+  "refresh": "ui on the list. On closing, ui.",
+  "code": "frontend/ui/widget/sortwidget.lua:33, 68–91, 168–240, 482, 578"
+ },
+ "file-chooser": {
+  "sizes": [
+   "KOReader’s view of folders and books on the whole screen, without a frame. Title centered in the choosers and at the left in the lists of books, × at the right and ☰ or the house at the left.",
+   "With covers on, a grid of covers or of outlined names; as a list, rows with a symbol of 18 (base 500). The grid was not measured separately.",
+   "Page count and arrows at the bottom if there is more than one page."
+  ],
+  "layers": ["Paper → title → covers or rows → foot."],
+  "refresh": "The refresh of this view was not measured.",
+  "code": "patches/FernFileActions.lua:818, 932, 937 · patches/2-clean-library-grid.lua:907–915"
+ },
+ "wifi-list": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500.",
+   "The width of the screen less 50 in scaleBySize, up to 600. Height up to 3/4 of the screen.",
+   "Header “Wi-Fi networks” bold 20, height ≥54 and margin 15 (base 420), with Fern’s ×. Rows ≥9 mm or 44 in scaleBySize, white, with a line between them: signal and padlock, name, and “disconnect” or “edit” at the right. Page strip 8 tall at the bottom."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → header and line → rows → page strip."],
+  "refresh": "ui on the row or on the window.",
+  "code": "frontend/ui/widget/networksetting.lua:106, 144–208, 408–461 · patches/FernWifiPopup.lua:328, 630, 937"
+ },
+ "opening": {
+  "sizes": [
+   "Pixels on the short side of 1264, scaled for other screens.",
+   "Card 960 wide, or the screen less 32 on each side, centered. Inner margin 40, at the right 44. The frame of the popups: radius 8 on base 420, border 1.5 and shadow 2 on base 500.",
+   "Cover of 44 × 60 on base 420 at the left and 36 to the text. Without a cover, the text starts at the edge.",
+   "“Opening” 30 bold with a clock of 36, line of 30. At 14, the title serif bold 54 in lines of 62, up to two. At 8, the author 38 in a line of 44. At 26, a progress bar 14 tall, whose room is kept even when there is no progress."
+  ],
+  "layers": ["Home or book → shadow → paper → border → cover → Opening → title → author → clock → progress bar."],
+  "refresh": "ui on opening and closing. The bar is painted in its own room.",
+  "code": "patches/2-book-opening-hourglass.lua:60–71, 246, 374 · patches/FernLoadingBar.lua:49, 66–72"
+ },
+ "undo-bar": {
+  "sizes": [
+   "Base 420 on the short side.",
+   "With a sentence: 372 wide, or the screen less 32. Without one (“Back to p. …”): the button plus the margins. Height ≥52, or the text plus 16, plus the border. Inner margin 15.",
+   "Text 16 on at most two lines, 10 from the button. Button ≥84 × 36, wider if its text needs it. With a sentence, up to half the inner width; without one, up to the whole inner width. That is the width of the bar of 372 less its borders and margins. Radius 8 (base 420), border 1.5 and shadow 2 (base 500).",
+   "Centered: 12 above the bottom edge over a book; 8 above the Home footer, which is 39 tall, on Home. Always 8 above the minified player.",
+   "It stays for 7 seconds. Any tap or key outside the button closes it and goes on to what is behind."
+  ],
+  "layers": ["Screen → shadow → paper → border → text → button. It stays above everything and blocks nothing."],
+  "refresh": "ui on its own box.",
+  "code": "patches/KoboUndo.lua:120–183, 186–218 · patches/KoboPopup.lua:280–284"
+ },
+ "loading-bar": {
+  "sizes": [
+   "No frame, text or symbol. A strip against the top edge of the screen, from side to side with square ends, 14 px tall at 1264, in proportion to the short side.",
+   "Filled with the accent color, #176343 with no theme, on #E1E8E4.",
+   "With a known value the fill grows from the left. Without one, a piece a quarter of the width goes back and forth."
+  ],
+  "layers": ["Book → background strip → fill. Above any window."],
+  "refresh": "Only the strip. When it goes, flashui on the strip, unless another flash already covers it.",
+  "code": "patches/FernLoadingBar.lua:1–32, 49, 66–72, 84–180, 239–281"
+ },
+ "volume-indicator": {
+  "sizes": [
+   "Not a window: the player paints it, on base 420.",
+   "Round ends, 42 tall and 112 wide, or as wide as 100% needs, so that it never changes size. Border 2. Speaker 25, 11 from the edge, and the percentage bold 20.",
+   "The colors of the theme: the speaker in the accent color. A cross at 0%, one wave up to 50% and two above that.",
+   "Centered, 12 above the minified player or the classic bar. With No player an empty rectangle stays at the bottom: it goes 12 above the bottom edge, or above the reading footer if the player stands on it. It stays for 2 seconds after the last change. The bottom player doesn’t show it: it has the level in its own row."
+  ],
+  "layers": ["Book → paper and border → speaker → percentage."],
+  "refresh": "fast when it shows and on changes, only on its box.",
+  "code": "forks/audiobook.koplugin/volumeindicator.lua:25–31, 51–105 · forks/audiobook.koplugin/audiobookplayer.lua:249–250, 596–610, 976–1000, 2008–2068"
+ },
+ "offset-notice": {
+  "sizes": [
+   "The volume indicator’s frame on base 420. Height 42, radius 21, border 2. The bold text at 20 has 14 on each side. The width stays fixed for “Sync +000.0 s”.",
+   "Centered 12 scaled units above the classic bar. It stays for 2.5 seconds after the last change and lets taps through."
+  ],
+  "layers": ["Book → box → text."],
+  "refresh": "fast when it shows and on changes, ui when it goes.",
+  "code": "forks/audiobook.koplugin/audiobookplayer.lua:2842–2902 · patches/FernWindow.lua:22–31"
+ },
+ "playback-speed": {
+  "sizes": [
+   "Base 568 on the short side, except where noted.",
+   "Sheet at most 534 wide, 94% of the screen, or the screen less 16. Inner margin 23, radius 11, shadow 2 down, border 1.5 on base 500. It goes 8 above the player and never higher than 8 below the status bar.",
+   "Header: 15 from the edge, symbol 22 and “Playback speed” in serif bold 25, × of 21 with a touch area of 52 and a line at 11.",
+   "Value in serif 57 between round − and + of 60. Their touch area is 72 wide and 72 plus the height of the “min” or “max” label tall, even when the label doesn’t show: it starts 6 to the left of the button and 6 above it. Under the value, the time left, 13. “min” or “max” 11 under the disabled button.",
+   "Scale from 0.5× to 3× in steps of 0.05: its height is 12.8% of the inner width, with a numbered mark every 0.5. The whole band responds to a tap.",
+   "Quick speeds: title 12 bold in a row of 44 with its buttons, 36 tall with type 14. Pills 42 tall, 8 apart, type from 15.5 to 11 to make them fit, and Edit or Done 14 at the right. While editing, an × of 11 in a disc of 18. End margin 22.",
+   "The height doesn’t change while it is open."
+  ],
+  "layers": ["Book → shadow → paper → border → header and line → value and buttons → scale and knob → Quick speeds."],
+  "refresh": "ui on opening and on changes, only on the part that changes. On closing, flashui.",
+  "code": "forks/audiobook.koplugin/speeddial.lua:99–114, 339, 431–439, 441–481, 508–578, 580–648, 650–789, 791–832, 1153–1176"
+ },
+ "classic-bar": {
+  "sizes": [
+   "Measurements in scaleBySize. A bar from side to side at the bottom, height 44 and border 0.5. Square buttons, the height less 20 px. Speed of 52 × 28 with type 13.",
+   "In the middle, title 13 and time 11, one above the other, in the width the buttons leave."
+  ],
+  "layers": ["Book → background and border → buttons at the sides → title and time."],
+  "refresh": "Depends on what changes. Not measured.",
+  "code": "forks/audiobook.koplugin/audiobookplayer.lua:308–511"
+ },
+ "find-bar": {
+  "sizes": [
+   "Uses the frame of the selection sheets: base 500, width the smallest of 85% of the screen, 425 and the width less 16, border 1.5, radius 11 and shadow 2. Header ≥52 with a serif bold 21 title, × of 19 and a line of 1.",
+   "The title has the search text in quotation marks and, when it comes from the list, “n of m”. Back returns to the list or to the field. Below, Previous and Next: two boxes 40 tall, 8 apart, with 7 above and below. A hold goes to the first or the last match.",
+   "At the bottom, 8 above the reading footer or the edge. If it covers the match, it moves up to 4 above it, or down to 4 below it if there is no room above.",
+   "A tap, a swipe or a page button outside the bar closes it and also acts on the page."
+  ],
+  "layers": ["Page with the match marked → shadow → border and paper → header → Previous and Next."],
+  "refresh": "ui on opening and on a change of match. On closing, flashui.",
+  "code": "patches/2-fern-reading-find.lua:117–152, 154–230 · patches/KoboActionSheet.lua:280–330, 753–759"
+ },
+ "footnote": {
+  "sizes": [
+   "Uses the frame of the selection sheets: base 500, width the smallest of 85% of the screen, 425 and the width less 16, border 1.5, radius 11 and shadow 2. Header ≥52 with a serif bold 21 title, × of 19 and a line of 1.",
+   "Note symbol 21 and the title “Note n”. The text of the note in Noto Serif, or in the book’s font if that was chosen, with margins of 12 at the sides, 10 above and 6 below. A Go to note row of 42 with type 15 and an arrow of 17, if the note has a place to go to. End margin 7.",
+   "The height is that of the note. If it doesn’t fit, it scrolls, with the scroll bar at the edge.",
+   "Centered, 8 above the bottom edge. If it would cover the note’s link, it goes at the top, 8 from the edge. The × responds in 56 of width by the height of the header.",
+   "A tap outside, Back and a page button also close it."
+  ],
+  "layers": ["Page → shadow → border and paper → text of the note → header and row."],
+  "refresh": "ui on opening, partial on closing.",
+  "code": "patches/2-fern-reading-footnote.lua:75–84, 100–222, 236–331 · frontend/ui/widget/footnotewidget.lua:383–396"
+ },
+ "lookup-sheet": {
+  "sizes": [
+   "Uses the frame of the selection sheets: base 500, width the smallest of 85% of the screen, 425 and the width less 16, border 1.5, radius 11 and shadow 2. Header ≥52 with a serif bold 21 title, × of 19 and a line of 1.",
+   "It is a page of Selected word, with Back to its actions. The title is the word. Definition in Noto Serif 15 without quotation marks, up to 4 lines and 2 if space is short, with 10 above and below.",
+   "Rows of ≥42: the dictionary (with “n of m” if there are several results), Full entry and Wikipedia, with text 15, value 14 and arrow 17. Results lists each result with a ✓ on the current one.",
+   "It goes beside the word like the other selection sheets."
+  ],
+  "layers": ["Page → shadow → border and paper → header → definition → rows."],
+  "refresh": "ui on a change of page in the sheet. On closing, flashui.",
+  "code": "patches/2-fern-reading-lookup.lua:168–211, 215–245 · patches/KoboActionSheet.lua:291–350, 567–673"
+ },
+ "scroll-bar": {
+  "sizes": [
+   "A rounded track in the tint of the theme and a rounded thumb in the accent color, both as wide as KOReader’s bar. The thumb is at least two bar widths long.",
+   "In popups, sheets, long messages and text windows it touches the inner edge of the frame. In lists it keeps a touch area of three widths.",
+   "Gray if the screen shows no color, and at night unless the hues are kept."
+  ],
+  "layers": ["Content of the window → track → thumb."],
+  "refresh": "That of the view that scrolls.",
+  "code": "patches/FernScrollBar.lua:1–37, 95–131, 155–192"
+ },
+ "sleep-screen": {
+  "sizes": [
+   "Takes the whole screen, without a frame or a status bar. The cover follows Cropping, Around the cover and Cover shadow. The message, if one is used, stands in a band or in a box at the chosen position.",
+   "No other measurements were taken."
+  ],
+  "layers": ["Background or fill → shadow of the cover → cover or image → message."],
+  "refresh": "Refresh not measured.",
+  "code": "frontend/ui/screensaver.lua:450 · patches/2-sleep-screen-crop.lua"
+ },
+ "dictionary": {
+  "sizes": [
+   "KOReader’s window with Fern’s common frame: the width of the screen less 80 in scaleBySize, and almost the whole width for a full Wikipedia article. The dictionary’s title with ☰ and ×, the word in bold of at least 22, the count of results and the pencil.",
+   "Text of 20 unless changed, with the height fitted to whole lines. Buttons at the bottom in rows."
+  ],
+  "layers": ["Page with the word marked → shadow → border and paper → title → word → text → buttons."],
+  "refresh": "partial on opening, flashui on closing.",
+  "code": "frontend/ui/widget/dictquicklookup.lua:213–219, 327–352, 387–402, 484–520, 1332, 1414–1420 · patches/2-fern-dialogs-shared.lua:41–75, 151–178"
+ },
+ "skim": {
+  "sizes": [
+   "KOReader’s dialog for moving through the book. In the center: 95% of the short side. At the top or bottom: from side to side, with buttons 32 tall and a bar of 36 in scaleBySize.",
+   "Four or more buttons per row, equally wide. −10, −1, +1 and +10 use Fern’s step box, with radius 5 on base 500."
+  ],
+  "layers": ["Page → frame → buttons → progress bar."],
+  "refresh": "ui on the dialog.",
+  "code": "frontend/ui/widget/skimtowidget.lua:55–79, 447–454 · patches/FernNavigation.lua:1484"
+ },
+ "keyboard": {
+  "sizes": [
+   "KOReader’s keyboard at the bottom, from side to side. Each row is 64 in scaleBySize, or 48 with the compact keyboard. Square keys without borders on white, 2 apart. Function keys are gray. 123 or ABC changes the set of characters."
+  ],
+  "layers": ["Screen behind → background → keys → window of variants while a key is held."],
+  "refresh": "ui on the key or on the keyboard. flashui when the size changes.",
+  "code": "frontend/ui/widget/virtualkeyboard.lua:801–805, 859–870, 928–935 · patches/2-fern-dialogs-shared.lua:1357"
+ },
+ "progress-window": {
+  "sizes": [
+   "KOReader’s window, the screen less 80 in scaleBySize wide, for a bar 18 tall, margin 10, radius 7 and border 1.5. The title above it, if any."
+  ],
+  "layers": ["Screen behind → frame → title → bar."],
+  "refresh": "fast as it advances. ui on opening and closing.",
+  "code": "frontend/ui/widget/progressbardialog.lua:93–128, 176–201"
+ },
+ "qr-window": {
+  "sizes": [
+   "KOReader’s window with the code in the center and a margin of 15 in scaleBySize. The caller asks for the size. Any tap closes it."
+  ],
+  "layers": ["Screen behind → white frame → code."],
+  "refresh": "ui on the window.",
+  "code": "frontend/ui/widget/qrmessage.lua:35–41, 62–74, 84–102"
+ },
+ "tweak-window": {
+  "sizes": [
+   "KOReader’s own window for a style tweak, without Fern’s common frame. Title in bold, description, and the CSS code in a box with fixed-width type 16. Margin 10 in scaleBySize between blocks. Buttons with the stock separators."
+  ],
+  "layers": ["Panel → frame → title → description → code → buttons."],
+  "refresh": "Refresh not measured.",
+  "code": "frontend/apps/reader/modules/readerstyletweak.lua:55–130, 559"
+ },
+ "login-window": {
+  "sizes": [
+   "The request window measures 1059 × 546 px upright and 1120 × 546 px in landscape with this address.",
+   "The approval window measures 1150 × 1273 px upright and 1370 × 886 px in landscape. The QR code has a 56 px white margin on each side, even in Night mode."
+  ],
+  "layers": ["Panel → sign-in window → address and status → code and QR code when available → Cancel."],
+  "refresh": "Refresh not measured.",
+  "code": "patches/FernStorytellerAccount.lua:725–850"
+ },
+ "stock-view": {
+  "sizes": [
+   "A view or window of KOReader’s own, without Fern’s common frame. Its code was not measured. The bounds and ink bands of the picture are below, if there is one."
+  ],
+  "layers": ["That of KOReader. Its inner order was not checked."],
+  "refresh": "Refresh not measured."
+ },
+ "wifi-scan": {
+  "sizes": [
+   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Inner margin 15 at the sides and 10 above and below. Centered.",
+   "It doesn’t use the general width of the messages. The content is 358 (base 420) in all, 1077 px on the Kobo, and the window 1175 px with margins and borders.",
+   "From left to right, centered in height (base 420): Wi-Fi symbol 25 in a box of 39 with radius 8, margin 6 and border 1; gap 10; text; gap 10; Cancel with its ×. The text gets what the others leave: 358 less the box, the two gaps and Cancel.",
+   "Cancel is as wide as its label needs, at least 48 on base 500 or 9 mm if that is larger, with a border of 1 on base 500.",
+   "Cancel, a tap anywhere and any button stop the scan."
+  ],
+  "layers": ["Screen behind → shadow → border and paper → box and Wi-Fi symbol → text → Cancel."],
+  "refresh": "ui on the window on opening and closing.",
+  "code": "patches/FernWifiScan.lua:310–319 · patches/2-fern-dialogs-shared.lua:41–49, 164–174, 648–659, 832–891 · patches/KoboPopup.lua:280–284"
+ },
+ "pinch-notice": {
+  "sizes": [
+   "Not a window: the book’s page paints it. The height, border, round ends and gaps of the volume indicator.",
+   "“Aa” 56 in the book’s font and the accent color, the font’s name 28, the size bold 20 (base 420) and, at either limit, “min” or “max” 34.",
+   "Centered, 104 above the bottom edge. Above a player that is not expanded it leaves room for the volume indicator."
+  ],
+  "layers": ["Book, or the preview of its page → notice."],
+  "refresh": "ui on its own box, partial with a preview of the page.",
+  "code": "patches/2-fern-pinch.lua:36–117, 247–268"
+ },
+ "window": {
+  "sizes": [
+   "Fern’s own window, in pixels of the screen: 1072 wide in both orientations, radius 28, border 4, inner margin 32. Without a shadow.",
+   "Title in Noto Serif bold 54, in a header at least 134 tall with a line under it. An icon, if any, is 52. The × stands only where no button closes the window, with a touch area of 96.",
+   "Text 38. Buttons are 96 tall, 18 apart, radius 18: the main action filled in the accent color, the others with an outline. A label too long for its button takes a second line."
+  ],
+  "layers": ["Screen behind → paper and border → title, text and buttons."],
+  "refresh": "ui on opening and closing, on the window only.",
+  "code": "patches/FernWindow.lua:22–41, 290–328, 358–390, 505–586"
+ },
+ "status-window": {
+  "sizes": [
+   "Fern’s own window for the status bar, on base 420: 372 wide for the battery and 352 for a question upright, 372 turned. The battery table is 528 wide when turned. Radius 8, border 2, inner margin 14. Without a shadow.",
+   "Title bold 20 in a header at least 52 tall, after an icon of 38 in a tinted box. The × has a touch area of 48.",
+   "Text 15.5. Buttons are 46 tall, 8 apart, radius 5: the main action filled in the accent color, the others with an outline."
+  ],
+  "layers": ["Screen behind → paper and border → title → figures or text → row or buttons."],
+  "refresh": "ui on opening and closing, on the window only.",
+  "code": "patches/FernWindow.lua:22–41, 290–328, 505–586 · patches/FernBatteryWindow.lua:190–300, 355–363"
+ },
+ "layout-grid": {
+  "sizes": [
+   "The controls fill the width below the status bar. Font fills one row and the three steppers share the next row.",
+   "The book scope strip follows the controls. The first line below it starts on a whole line in each column.",
+   "The size of the rendered controls is listed with each picture."
+  ],
+  "layers": ["Book text → status bar → Layout controls and book scope strip."],
+  "refresh": "Page layout can change when a text value changes.",
+  "code": "patches/2-kobo-menu-panel.lua:545–558 · patches/FernTextPage.lua:590–598, 1165, 1249–1302"
+ },
+ "find-passages": {
+  "sizes": [
+   "The field and the Search button share one row. Passages fill the space above the keyboard.",
+   "The landscape keyboard leaves fewer visible passages."
+  ],
+  "layers": ["Book page → Book panel → search and results → keyboard and options when open."],
+  "refresh": "The list draws the visible results and follows the available height when the keyboard changes.",
+  "code": "patches/FernFindInBook.lua:540, 555, 619, 702"
+ },
+ "frontlight-popup": {
+  "sizes": [
+   "Width 372 on base 420 of the short side. Each ruler starts 48 units inside its row.",
+   "The title uses size 18. The Brightness and Warmth labels use size 15. A scheduled Warmth change adds one row."
+  ],
+  "layers": ["Screen behind → Frontlight frame → two rulers → Night mode and Advanced."],
+  "refresh": "A changed value updates its ruler. Show and close refresh the popup.",
+  "code": "patches/FernLightWindow.lua:83, 156–197, 286"
+ },
+ "fulltext-field": {
+  "sizes": [
+   "In portrait the options sit under the field and the buttons below them. In landscape the buttons sit beside the title. Checks sit on the right. The arrows use a bold 54 px face."
+  ],
+  "layers": ["Paper → title, field, options and buttons → keyboard."],
+  "refresh": "The field keeps focus while the search options change.",
+  "code": "patches/FernFields.lua:120–145,1517–1527 · frontend/apps/reader/modules/readersearch.lua:294–399"
+ },
+ "search-sheet": {
+  "sizes": [
+   "The sheet is 1072 px wide in either orientation and ends 50 px above the bottom edge. The title and close button share a row."
+  ],
+  "layers": ["Results → sheet → title and actions or chapter path."],
+  "refresh": "The sheet closes when a result action runs.",
+  "code": "patches/2-fern-reading-lists.lua:60–76,176–208"
+ },
+ "search-list": {
+  "sizes": [
+   "The list fills the screen. The title uses a bold 54 px serif face. Rows use the selected list size or 38 px, with 33 px for the detail."
+  ],
+  "layers": ["Paper → title and separator → rows → pager when needed."],
+  "refresh": "The list retains its position when an item changes.",
+  "code": "patches/2-fern-dialogs-lists.lua:150–175,207–216 · patches/2-fern-reading-lists.lua:58–76 · patches/2-fern-maintenance.lua:221–226"
+ }
+}

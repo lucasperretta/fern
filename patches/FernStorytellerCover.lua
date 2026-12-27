@@ -22,6 +22,18 @@ same question for any file, so every screen can show the same cover
                              (covers/thumbs/), and the last pages' worth are
                              kept decoded and copied, so lists never decode
                              a full cover again
+  Cover.bookInfo(file, info) book info for a small card (the panel's cards and
+                             the Opening book card): info, the cover browser's
+                             record or nil, with the Storyteller cover put in
+                             where it has none, and the Storyteller title and
+                             author where it has none. A book the cover browser
+                             never indexed gets all three
+  Cover.bookText(file, info) the same without a cover: only the title and
+                             author are filled in, and nothing is decoded.
+                             They need no saved cover
+  Cover.downloads()          the books Home downloaded, newest first ({ path,
+                             added }), and a text that changes with that list
+                             and when a full-size cover arrives
 A book with no saved Storyteller cover gets nil, and callers keep the book
 file's own cover. Every lookup checks the files again, so a full-size copy
 that arrives later is used by the next screen that asks.
@@ -33,6 +45,10 @@ local M = {}
 
 local extensions = { "webp", "jpg", "png" }
 local KEEP = 16 -- decoded thumbnails kept (more than a 4 × 3 page or a list page)
+-- Thumbnails for cards and lists are at most this size: a 4 × 3 Home or
+-- Recently opened tile on the Libra Colour (about 300 × 420) and the panel
+-- cards fit inside it. One size, so one saved PNG serves them all.
+M.THUMB_W, M.THUMB_H = 400, 560
 
 local function mtime(path)
     return lfs.attributes(path, "modification")
@@ -152,16 +168,23 @@ local function linkedBook(dir, file)
 end
 
 -- The full-size copy Home fetches for a downloaded book (StorytellerHome.lua,
--- startFullCovers): covers/full/<cover_hash>.<ext>, the current hash only.
-local function fullFile(dir, book)
-    if type(book) ~= "table" or type(book.cover_hash) ~= "string"
-            or not book.cover_hash:match("^%x+$") then
-        return
-    end
+-- startFullCovers): covers/full/<cover_hash>.<ext>.
+local function fullCopy(dir, hash)
+    if type(hash) ~= "string" or not hash:match("^%x+$") then return end
     for _, ext in ipairs(extensions) do
-        local path = dir .. "covers/full/" .. book.cover_hash .. "." .. ext
+        local path = dir .. "covers/full/" .. hash .. "." .. ext
         if lfs.attributes(path, "mode") == "file" then return path end
     end
+end
+
+-- The copy to show. A cover that changed on the server is not on the Kobo at once:
+-- until it is, the cover before it shows, and its copy too.
+local function fullFile(dir, book)
+    if type(book) ~= "table" then return end
+    local copy = fullCopy(dir, book.cover_hash)
+    if copy or type(book.cached_cover) ~= "string" then return copy end
+    local small = coverFile(dir, book)
+    if small == dir .. "covers/" .. book.cached_cover then return fullCopy(dir, book.cached_cover:match("^(%x+)%.")) end
 end
 
 local marked = {}
@@ -202,7 +225,7 @@ local function wantFull(dir, book, file)
     local key = dir .. "\0" .. file
     if marked[key] == hash then return end
     marked[key] = hash
-    if fullFile(dir, book) or lfs.attributes(file, "mode") ~= "file" then return end
+    if fullCopy(dir, hash) or lfs.attributes(file, "mode") ~= "file" then return end
     local folder = dir .. "covers/full/"
     local marker = folder .. hash .. ".want"
     if lfs.attributes(marker, "mode") == "file" then return end
@@ -302,6 +325,76 @@ function M.thumbnail(file, w, h)
     table.insert(thumbs, 1, { path = path, stamp = stamp, w = w, h = h, bb = bb })
     while #thumbs > KEEP do table.remove(thumbs).bb:free() end
     return bb:copy(), path
+end
+
+local function text(value)
+    if type(value) ~= "string" then return end
+    value = value:match("^%s*(.-)%s*$")
+    return value ~= "" and value or nil
+end
+
+-- A record that already has a cover, or hides it, is left as it came.
+local function complete(info)
+    return info and (info.ignore_cover or info._is_directory or info.has_cover and info.cover_bb)
+end
+
+local function fillText(info, book)
+    if not info.ignore_meta then
+        info.title = text(info.title) or text(book.title)
+        info.authors = text(info.authors) or text(book.author)
+    end
+    return info
+end
+
+-- The cover browser has a record only for books one of its lists has shown.
+-- Home draws its own tiles, so on a Kobo whose books all came through Home it
+-- has none, and the cards that read it (Continue reading, Original narration,
+-- Opening) had a title only. Here they get the Storyteller cover, with the
+-- title and author of the linked book where the record has none. A hidden
+-- cover stays hidden, hidden metadata stays hidden, and a book with no saved
+-- Storyteller cover is returned as it came. The caller frees cover_bb.
+function M.bookInfo(file, info)
+    if info ~= nil and type(info) ~= "table" then return info end
+    if complete(info) then return info end
+    local book = lookup(file, function(_, linked) return linked end)
+    if type(book) ~= "table" then return info end
+    local bb = M.thumbnail(file, M.THUMB_W, M.THUMB_H)
+    if not bb then return info end
+    info = info or {}
+    info.cover_bb, info.has_cover = bb, "Y"
+    info.cover_w, info.cover_h = bb:getWidth(), bb:getHeight()
+    info._fern_storyteller_cover = true
+    return fillText(info, book)
+end
+
+-- For the Opening book card when it skips covers after a slow decode: info is
+-- the cover browser's record read without its cover, or nil.
+function M.bookText(file, info)
+    if info ~= nil and type(info) ~= "table" then return info end
+    if info and (info.has_cover or complete(info)) then return info end
+    local book = lookup(file, function(_, linked) return linked end)
+    if type(book) ~= "table" then return info end
+    return fillText(info or {}, book)
+end
+
+function M.downloads()
+    local dir = accountDir()
+    if not dir then return {}, "" end
+    local entry = load(dir, "downloads.json")
+    -- Save battery between touches. Both cover workers only read this list.
+    -- Full-size covers can arrive without a change to the downloads file.
+    local list = entry.sorted
+    if not list then
+        list = {}
+        for path, download in pairs(entry.by_path) do
+            local record = entry.value[download.uuid]
+            list[#list + 1] = { path = path, added = tonumber(record.added_at) or 0 }
+        end
+        table.sort(list, function(a, b) return a.added > b.added end)
+        entry.sorted = list
+    end
+    return list, table.concat({ tostring(entry.stamp), #list, list[1] and list[1].added or 0,
+        tostring(mtime(dir .. "covers/full")) }, " ")
 end
 
 -- For tests.

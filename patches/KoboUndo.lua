@@ -66,8 +66,6 @@ if loaded then return loaded end
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local Popup = package.loaded.kobo_popup or dofile(directory .. "KoboPopup.lua")
-local Press = dofile(directory .. "KoboPressFeedback.lua")
-Press.zone = "popup"
 
 local TIMEOUT = 7
 
@@ -173,11 +171,6 @@ function Bar:init()
     -- The window's box is the bar's own box (frame and shadow), never the
     -- screen: the narration highlight refreshes the page around it.
     self.dimen = self:bounds()
-    Press.attach(self, self, function(bar, pos)
-        if bar.visible and pos and bar.button.dimen:contains(pos) then
-            return bar.button, bar.button.dimen:copy()
-        end
-    end)
 end
 
 -- The painted area: the frame and its offset shadow.
@@ -194,7 +187,7 @@ function Bar:paintTo(bb, x, y)
     bb:paintRoundedRect(fx, fy, r.w, r.h, s.fill, s.radius)
     bb:paintBorder(fx, fy, r.w, r.h, s.border, s.edge, s.radius)
     if self.label then self.label:paintTo(bb, fx + self.label_pos.x, fy + self.label_pos.y) end
-    -- Control:paintTo places the button and paints its press.
+    -- Control:paintTo places the button.
     self.button:paintTo(bb, fx + self.button_pos.x, fy + self.button_pos.y)
 end
 
@@ -307,7 +300,6 @@ function Bar:runUndo()
 end
 
 function Bar:onCloseWidget()
-    Press.cancel(self)
     if self.timer then UIManager:unschedule(self.timer); self.timer = nil end
     self.visible = false
     if current == self then current = nil end

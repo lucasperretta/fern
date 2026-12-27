@@ -138,7 +138,7 @@
          if not finished then
              finished = true
              UIManager:unschedule(fallback)
-+            UIManager:unschedule(poll)
++            if poll then UIManager:unschedule(poll) end -- debug mode refuses nil, which stopped the restart
              done()
          end
      end

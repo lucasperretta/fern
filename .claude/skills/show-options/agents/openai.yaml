@@ -1,0 +1,5 @@
+interface:
+  display_name: "Show Options"
+  short_description: "Show versions beside today's before building"
+policy:
+  allow_implicit_invocation: true

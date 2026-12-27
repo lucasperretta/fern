@@ -12,7 +12,7 @@ In scope is what Fern adds or changes:
 
 - the KOReader user patches and modules under `patches/`;
 - the patched KOReader core files and the Wi-Fi and Bluetooth launch helpers;
-- Fern's forks: the audiobook plugin, the NickelMenu tab and the EPUB renderer changes;
+- Fern's forks: Audiobook Read-Along, the NickelMenu tab and the CREngine changes;
 - the optional SSH tools under `ssh/`;
 - the install package, `release/build-release.py`, and this repository's workflows.
 

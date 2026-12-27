@@ -27,3 +27,26 @@
          fi
          rm -f /tmp/package.index "${NEWUPDATE}" # always purge newupdate to prevent update loops
          unset CPOINTS FBINK_NAMED_PIPE
+@@ -493,5 +493,5 @@
+         } >>crash.log 2>&1
+         if [ ${CRASH_COUNT} -lt 5 ] && [ "${ALWAYS_ABORT}" = "false" ]; then
+-            echo "Attempting to restart KOReader . . ." >>crash.log 2>&1
++            echo "Attempting to restart Fern . . ." >>crash.log 2>&1
+             echo "!!!!" >>crash.log 2>&1
+         fi
+@@ -546,6 +546,15 @@
+             continue
+         fi
+ 
++        # KoboUSBMS shows one picture while it shares the storage: Fern's frond. If the copy
++        # fails, sharing starts with the picture that was unpacked.
++        usbms_picture="${USBMS_HOME}/resources/img/koreader.png"
++        if cp "${KOREADER_DIR}/patches/kobo-menu-icons/fern-usb-session.png" "${usbms_picture}.new" 2>>crash.log; then
++            mv -f "${usbms_picture}.new" "${usbms_picture}"
++        else
++            rm -f "${usbms_picture}.new"
++        fi
++
+         # Then siphon KOReader's language for i18n...
+         if grep -q '\["language"\]' 'settings.reader.lua' 2>/dev/null; then
+             usbms_lang="$(grep '\["language"\]' 'settings.reader.lua' | cut -d'"' -f4)"

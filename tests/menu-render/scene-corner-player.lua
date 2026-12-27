@@ -144,7 +144,7 @@ local function newPlayer(opts)
         playback_speed = opts.rate or 1.15, volume_pct = opts.volume or 50,
         on_play_pause = function() end, on_skip_back = function() end, on_skip_forward = function() end,
         on_speed = function() end, on_refocus = function() end, on_volume = function() end,
-        on_close = function() end, on_minimize = function() end, on_chapter_list = function() end,
+        on_close = function() end, on_chapter_list = function() end,
     }
     p.visible = true
     if opts.return_hint then p:setReturnHint(true) end

@@ -3,6 +3,16 @@ import base64,json,re
 p=Path(__file__).resolve().parents[1]
 groups=json.loads((p/'inventory.json').read_text())['groups']
 nested=json.loads((p/'nested.json').read_text())+json.loads((p/'supplement.json').read_text())
+removed={'Hide progress bar during read-along','Hide control bar while playing',
+         'Run device benchmark','Check for updates'}
+nested=[row for row in nested if row['key']!='audiobook' or row['path'][-1] not in removed]
+for row in nested:
+    if row['key']=='audiobook' and row['path'][-1]=='Lock KOReader page margins':
+        row['path'][-1]='Lock Fern page margins'
+for group in groups:
+    for item in group['items']:
+        if item['label'] == 'Exit KOReader':
+            item['label'] = 'Exit'
 formats=json.loads((p/'format-choices.json').read_text())
 for g in groups:
     for i in g['items']:

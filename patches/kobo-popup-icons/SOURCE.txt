@@ -4,3 +4,9 @@ https://lucide.dev/
 opening-clock is Lucide "clock", drawn in the muted token (#525849) for the book-opening card
 (2-book-opening-hourglass.lua); the menu set's clock.svg is Lucide "history".
 Fern drew usb-data, ssh-terminal and sync-warning for the status bar.
+sync-turned-45, -90 and -135 are book-action-sync turned around its center, at the size the status bar shows it
+(41 px, with 3 px more on every side for the arrow tips).
+file, image, house, keyboard, arrow-up, arrow-up-to-line, arrow-down-to-line, chevron-up, chevron-down and
+chevron-right are Lucide icons at the same stroke, for the file windows and lists (FernFileActions.lua).
+backspace (Lucide "delete"), chevron-down, eye, filter, image, pin and upload are for the reading pages
+(FernNavigation.lua, FernMarks.lua).

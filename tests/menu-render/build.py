@@ -1,6 +1,6 @@
 import gzip,stat,subprocess,sys,re,os
 from pathlib import Path
-B=Path(os.environ.get('KOBO_ARM_BUILDER', '/private/tmp/kobo-arm-builder')); K=Path(os.environ.get('KOREADER_STOCK', '/private/tmp/koreader-v2026.07.1'))
+B=Path(os.environ.get('KOBO_ARM_BUILDER') or sys.exit('build.py: set KOBO_ARM_BUILDER (run.sh does)')); K=Path(os.environ.get('KOREADER_STOCK', '/private/tmp/koreader-v2026.07.1'))
 K=Path(os.environ.get('KOREADER_STOCK') or K)  # tests/setup-host.sh prints it; the path above is the local fallback
 if not (K/'luajit').is_file(): sys.exit(f"build.py: no stock KOReader v2026.07.1 tree at {K}: set KOREADER_STOCK (tests/setup-host.sh prints it)")
 here=Path(__file__).resolve().parent; P=Path(os.environ.get('KOBO_PATCHES', here.parent.parent/'patches')); A=Path(os.environ.get('KOBO_RENDER_ASSETS', here/'assets'))

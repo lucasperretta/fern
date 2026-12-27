@@ -1,0 +1,24 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -685,7 +685,12 @@
+         -- Starting bluetoothd alone cannot register an unpowered controller.
+         local util = require("ffi/util")
+         if not hasHciAdapter() then
+-            if not util.writeToSysfs("1", "/dev/wmtBluetooth") then
++            -- Background Bluetooth wake trial (wakewrite.lua): true or false once its write has
++            -- ended, nil when the write is made here.
++            local written
++            if wait and self.writeAtWake then written = self:writeAtWake(wait) end
++            if written == nil then written = util.writeToSysfs("1", "/dev/wmtBluetooth") end
++            if not written then
+                 logger.warn("BTManager: failed to power Libra Colour radio via /dev/wmtBluetooth")
+                 return false
+             end
+@@ -947,6 +952,7 @@
+             if request.active() then request.done(ok and result) end
+         end
+     end
++    pending.step = step -- for the write of the Background Bluetooth wake trial
+     step()
+ end
+ 

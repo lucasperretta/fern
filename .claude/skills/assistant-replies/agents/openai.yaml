@@ -1,0 +1,5 @@
+interface:
+  display_name: "Assistant Replies"
+  short_description: "Set how every reply reads, from the first one on"
+policy:
+  allow_implicit_invocation: true

@@ -3,16 +3,14 @@
 -- same reading-page fixture as scene-dialogs-shared.lua, whose setup this
 -- copies. Each scrolling surface is drawn in Sage and Terracotta, in Sage
 -- grayscale and in hardware-style night (painted inverted, saved with the
--- inverse flag cleared), plus Sage night with "Keep palette hues":
+-- inverse flag cleared), including Sage at night:
 --   scroll-dictionary-*, scroll-dictionary-html-*  Full entry and a result switch
---   scroll-layout-*, scroll-font-*  keyboard layouts and Item font
+--   scroll-font-*     Item font
 --   scroll-map-*      the full-screen Book map, centered on a middle page
 --   scroll-popup-*     a status popup (KoboPopup.lua) with many rows
 --   scroll-sheet-*     the Home Folder actions sheet (2-kobo-home-sheets.lua)
 --   scroll-footnote-*  the footnote sheet (2-fern-reading-footnote.lua)
---   scroll-viewer-*    the text viewer in the popup frame (2-fern-dialogs-shared.lua)
---   scroll-message-*   a long message given a height, in the popup frame
---   scroll-buttons-*   a choice dialog taller than the screen
+--   scroll-message-*   a long message given a height (2-fern-dialogs-shared.lua)
 --   scroll-input-*     a multi-line input field (its bar stays inside the field)
 -- For each it prints "KOBO_STEP bar <name> ..." with the bar's right edge,
 -- the frame's inner right edge and the content's right edge, and KOBO_BAD
@@ -372,8 +370,6 @@ local Sheets = dofile("/patches/2-kobo-home-sheets.lua")
 local Footnote = dofile("/patches/2-fern-reading-footnote.lua")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
-local TextViewer = require("ui/widget/textviewer")
-local ButtonDialog = require("ui/widget/buttondialog")
 local FootnoteWidget = require("ui/widget/footnotewidget")
 local VerticalScrollBar = require("ui/widget/verticalscrollbar")
 local ImageWidget = require("ui/widget/imagewidget")
@@ -412,12 +408,10 @@ local MODES = {
     { "terracotta", { palette = "terracotta" } },
     { "sage-gray", { palette = "sage", gray = true } },
     { "sage-night", { palette = "sage", night = true } },
-    { "sage-night-hues", { palette = "sage", night = true, hues = true } },
 }
 if KOBO_SCROLL_REVIEW_ONLY then MODES = { MODES[1], MODES[4] } end
 local function setMode(m)
     G_reader_settings:saveSetting("kobo_theme_palette", m.palette)
-    G_reader_settings:saveSetting("kobo_theme_night_hues", m.hues or false)
     KOBO_COLOR = not m.gray
     screen.night_mode = m.night or false
     G_reader_settings:saveSetting("night_mode", screen.night_mode)
@@ -483,8 +477,8 @@ end
 
 local LONG = PAGE .. "\n\n" .. PAGE .. "\n\n" .. PAGE .. "\n\n" .. PAGE .. "\n\n" .. PAGE
 
--- Stock scrolling windows reached from Full entry, keyboard layouts and
--- footer Item font. To run just these, prepend KOBO_SCROLL_REVIEW_ONLY = true.
+-- Stock scrolling windows reached from Full entry and footer
+-- Item font. To run just these, prepend KOBO_SCROLL_REVIEW_ONLY = true.
 local function listEdges(name, dialog)
     local frame = dialog.movable[1]
     local box = dialog.cropping_widget
@@ -514,14 +508,6 @@ local function dictionary(html)
 end
 capture("scroll-dictionary", readerPage, function() return dictionary(false) end, dictionaryEdges)
 capture("scroll-dictionary-html", readerPage, function() return dictionary(true) end, dictionaryEdges)
-capture("scroll-layout", readerPage, function()
-    local keyboard = require("ui/widget/virtualkeyboard")
-    return show(require("ui/widget/keyboardlayoutdialog"):new{
-        keyboard_state = {}, parent = { keyboard = {
-            lang_to_keyboard_layout = keyboard.lang_to_keyboard_layout, getKeyboardLayout = ret("en"),
-        } },
-    })
-end, listEdges)
 capture("scroll-font", readerPage, function()
     local fonts = require("fontlist"):getFontList()
     return show(require("ui/widget/fontchooser"):new{ title = "Item font", font_file = fonts[1], callback = noop })
@@ -637,20 +623,7 @@ end, function(name, popup)
     outsideTap(name, popup, f and f.x + f.w)
 end)
 
--- 4. The text viewer (book description, logs) in the popup frame.
-capture("scroll-viewer", readerPage, function()
-    return show(TextViewer:new{ title = "Description", text = LONG })
-end, function(name, viewer)
-    local f = viewer.frame
-    local d = f and f.dimen
-    local inner = d and d.x + d.w - f.bordersize
-    local sw = viewer.scroll_widget
-    local content = sw and sw.dimen and sw.text_widget and sw.dimen.x + sw.text_widget:getSize().w
-    report(name, inner, content, true)
-    outsideTap(name, viewer, d and d.x + d.w)
-end)
-
--- 5. A message given a height scrolls, with the bar beyond the ×.
+-- 4. A message given a height scrolls, with the bar beyond the ×.
 capture("scroll-message", readerPage, function()
     return show(InfoMessage:new{ text = LONG .. "\n\n" .. LONG, height = 700 })
 end, function(name, msg)
@@ -665,21 +638,7 @@ end, function(name, msg)
     report(name, inner, content, true)
 end)
 
--- 6. A choice dialog with more buttons than the screen holds.
-capture("scroll-buttons", readerPage, function()
-    local rows = {}
-    for i = 1, 34 do rows[#rows + 1] = { { text = "Collection " .. i, callback = noop } } end
-    return show(ButtonDialog:new{ title = "Add to collection", title_align = "center", buttons = rows })
-end, function(name, dialog)
-    local f = frameOf(dialog)
-    local d = f and f.dimen
-    local inner = d and d.x + d.w - f.bordersize
-    local c = dialog.cropping_widget
-    local content = c and c.dimen and c.dimen.x and c.dimen.x + c[1]:getSize().w
-    report(name, inner, content, true)
-end)
-
--- 7. A multi-line input field: its bar belongs to the field, not the popup.
+-- 5. A multi-line input field: its bar belongs to the field, not the popup.
 capture("scroll-input", readerPage, function()
     local dialog = InputDialog:new{ title = "Note", input = LONG, allow_newline = true, text_height = 300,
         buttons = { { { text = "Cancel", id = "close", callback = noop }, { text = "Save", callback = noop } } } }

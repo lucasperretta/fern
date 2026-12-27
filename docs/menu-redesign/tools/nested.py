@@ -59,6 +59,8 @@ def scan(p,root):
             spans={'readerfooter':[(1079,2015,'status_bar')],'readertypography':[(60,580,'typography')],'readerfont':[(38,161,'change_font'),(659,890,'change_font')],'readerdictionary':[(506,615,'dictionary_settings')],'translator':[(346,435,'translation_settings')],'readerhighlight':[(886,935,'panel_zoom_options')],'manager':[(1006,1046,'network_before_wifi_action'),(1047,1080,'network_after_wifi_action')]}
             group=next((key for begin,end,key in spans.get(p.stem,[]) if begin<=line<=end),None)
         if not group or not names:continue
+        # Fern's reading footer has no progress bar (patches/2-fern-reading-footer.lua).
+        if group=='status_bar' and names[0]=='Progress bar':continue
         if any(re.search(r'Android|Kindle|PocketBook|Cervantes|Kobo Elipsa|D-pad',x,re.I) for x in names):continue
         out.append(dict(key=group,path=names,source=str(p.relative_to(root)),line=s.count('\n',0,n['begin'])+1))
 for f in [*(STOCK/'frontend').rglob('*.lua'),*(STOCK/'plugins').glob('*.koplugin/*.lua')]:
@@ -68,10 +70,10 @@ def audio(dest,labels,src='main.lua',line=823):
     for lab in labels.split('|'):
         out.append(dict(key='audiobook',path=[dest,lab],source='audiobook.koplugin/'+src,line=line))
 audio('Playback','Play aligned/enriched audiobook|Play unaligned audiobook|Start music playlist|Start text-to-speech from current page|Audiobookshelf')
-audio('Playback behavior','Keep playing when lid is closed|Pause reading when a menu opens',line=1026)
-audio('Narration focus','Highlight style|Surrounding text: N%|Daytime narration refresh trial|Auto-advance pages|Highlight sentences|Highlight words|Group short cues|Double tap a word to play its narration|Follow narration page|Overlay sync offset',line=1089)
-audio('Player layout','Hide control bar while playing|Hide progress bar during read-along|Corner player opacity|Keep the audiobook bar|Lock KOReader page margins|Keep status bars during read-aloud|Large player bar|Arrange the bar’s buttons|Line-by-line view in the full-screen player',line=1046)
-audio('Sleep timer','Off|15 min|30 min|45 min|60 min|1 hour|2 hours|3 hours|Custom duration|Put device to sleep when timer ends',line=1317)
+audio('Playback behavior','Keep playing when lid is closed',line=1026)
+audio('Narration focus','Highlight style|Surrounding text: N%|Group short cues|Double tap a word to play its narration|Follow narration page|Overlay sync offset',line=1089)
+audio('Player layout','Hide control bar while playing|Hide progress bar during read-along|Corner player opacity|Keep the audiobook bar|Lock KOReader page margins|Keep status bars during read-aloud',line=1046)
+audio('Sleep timer','Off|15 min|30 min|45 min|60 min|2 hours|3 hours|Custom duration|Put device to sleep when timer ends',line=1317)
 audio('Speech & voices','Engine|Voice|Language|Speech rate|Pitch|Volume|Word gap|Clause pause|Sentence pause|Paragraph pause|Download voices|Engine-specific settings','menubuilder.lua',58)
 audio('Session recorder','Start or stop recording|Video FPS|Video scale|Video quality|Include audio in video file|Save separate audio files|Maximum screenshot interval',line=893)
 audio('Maintenance','Generate bug report|Run device benchmark|Audiobook cache|Check for updates|About / Debug info',line=1514)

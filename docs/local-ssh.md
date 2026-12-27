@@ -22,11 +22,31 @@ In Fern, the menu plan puts **SSH access** under **Settings → Connections**, a
 
 The Kobo stays awake while a client is connected. Start gives up to 90 seconds to connect. Once the client disconnects, the next five-second status check releases the standby hold and re-arms the configured automatic sleep and Wi-Fi idle timers. **Stop SSH** releases the hold immediately, and manual sleep or Wi-Fi off still ends access. The patch leaves the configured timer values alone. A normal UI check can read the release marker from the KOReader log after reconnecting.
 
-**Known issue.** Under earlier placement code the row went missing a few times, once after a crash. Reopening Fern brought it back each time, and the cause is unconfirmed. Reopening Fern and checking Tools with Wi-Fi off is still a pending device check for the current patch. If the row is missing, check the log for the insertion line above. To roll back the patch, close Fern and remove `.adds/koreader/patches/2-local-ssh.lua`; earlier versions are in the maintainer's private records.
+**The check runs in the background.** Fern asks `control.sh status` every five seconds while the access is on, and once when a menu is built, with the access on or off. Fern goes on meanwhile and reads the answer from a file in `/tmp` when it is there, looking every tenth of a second. The hold that keeps the Kobo awake for a client depends on that answer, so these rules go with it:
+
+- Fern awaits one check at a time. A Start, a Stop, a restart, an exit and a tap on **SSH status** drop it, with its file, and so does a sleep or a lost connection while Fern knows of an access or a control runs. What the check found before them doesn't count after them.
+- If a sleep or a lost connection comes while a menu's check runs and Fern knows of no access, Fern doesn't wait for the check and doesn't drop it. If the answer then names a listener, Fern stops it. If Wi-Fi came back before that answer, Fern then starts it again at once, because no later connection would. This is only about an SSH started from outside Fern while Fern is open, over the cable or from a computer: Fern reads the state when it opens, and Kobo Home can't start SSH while Fern is open. Another sleep or lost connection before the answer cancels that restart, and the next connection brings the access back.
+- The five seconds count from the start of a check. One that comes due while another runs is left out. When Fern waited for the script, they counted from its end. The answers therefore come at least as often as then, and more often when the script is slow.
+- Fern looks for an answer for up to 30 seconds and goes on meanwhile. Without one by then the hold ends, as after any failed check, and the next check can take it again.
+- KOReader's automatic sleep timer and Wi-Fi idle timer decide by the hold. When one comes due while a check runs, it decides right after that answer, as when Fern waited for it. It waits for one check only.
+- If the check can't start in the background or its file holds no result, Fern asks directly and waits, as before. The first time, it writes one line to the KOReader log: `Local SSH: the status check didn't start in the background`, with the reason. Shell result 3 means that `setsid` is missing.
+
+**Its 30-second limit.** The firmware has no `timeout` command. The check sets the same `PATH` as `control.sh` and runs in a session of its own (`setsid`), next to a `sleep 30`. A check that ends stops that sleep, so nothing is left. If the sleep runs out, something hangs: `/usr/bin/python3` then ends the whole session with one signal, the script, the programs it runs and the shell around them. Python starts only in that case. The limit covers both questions of a check, the status and who owns the listener, and holds also when Fern is gone.
+
+This is host-tested only. Still on Fern's thread (a start or stop that comes while another one runs goes to the background):
+
+- the check when Fern starts
+- the check before and after a restart
+- a tap on **SSH status**
+- Start and Stop, with the check that follows them
+- the stop for a sleep or a lost connection, with the check that follows it
+- the stop at an exit, with the check that follows it, and one more check before it if a menu's check runs and Fern knows of no access
+
+**Known issue.** Under earlier placement code the row went missing a few times, once after a crash. Reopening Fern brought it back each time, and the cause is unconfirmed. Reopening Fern and checking Tools with Wi-Fi off is still a pending device check for the current patch. If the row is missing, check the log for the insertion line above. To undo the patch, close Fern and remove `.adds/koreader/patches/2-local-ssh.lua`; earlier versions are in the maintainer's private records.
 
 ## 🧪 Acceptance and rollback
 
-| Hardware check | Observed result |
+| Device test | Observed result |
 |---|---|
 | Native marker | After reboot the reachable Kobo refused port 22. Removed the test marker. |
 | Login and identity | The pinned Mac alias ran commands as UID 0 on Linux 4.9.77 armv7l. An interactive shell reported /dev/pts/0. Without the client key the server offered only publickey and refused login. The temporary USB host-key import was gone. |
@@ -36,6 +56,14 @@ The Kobo stays awake while a client is connected. Start gives up to 90 seconds t
 | Normal reboot | After a restart the Kobo rejoined home Wi-Fi without Start being tapped. The Mac matched the known hardware address, received two ping replies from its earlier address and got an explicit refusal on port 2222. |
 
 To retire the trial, stop the service, remove its dedicated runtime files on the Kobo via a reviewed local cleanup action, then remove the two dedicated USB paths. Remove the Kobo host block and its dedicated identity, public key and known-hosts file from the Mac if desired. Keep unrelated SSH and NickelMenu entries. On reinstall, generate a fresh dedicated host identity with upstream dropbearkey, pin its public key over USB, and put the private import at `.adds/local-ssh/hostkey.import` for the initial launch. Project backups and Git exclude key material.
+
+## ⏱️ Cost of the status check
+
+Before the check ran in the background (see [Start SSH from Fern](#-start-ssh-from-fern)), Fern asked `control.sh status` every five seconds on its own thread while SSH access was on, so the screen waited for the answer. Measured on a Kobo Libra Colour on December 22, 2026, with a silent observer inside Fern (the lines are in the maintainer's private records):
+
+- **The fault.** The script ran one `readlink` for each open file of the SSH server. The server had 414 open files, inherited from a Fern that was opened from Kobo Home, whose own process held 480 after 24 trips between Fern and Kobo Home without a restart of the Kobo. Each check took 2.3 to 3.1 s, and up to 5.6 s under load: Fern stood still for about a third of the time, most noticeably right after a book opened.
+- **The fix.** One listing for all open files. On the same Kobo, with the same 414 files, the check took 0.15 to 0.21 s and gave the same answer three times out of three. The host test adds 300 open files and fails if a command runs once for each.
+- **Why the number grows.** At each start, Kobo Home opens 17 files that it doesn't mark to close when it starts another program. The launcher, Fern and the **Exit** script passed them on, and the next Kobo Home added 17 more, until a restart of the Kobo ended them all. The launcher now closes them before Fern opens, which has yet to be tried on a Kobo ([Files Kobo Home passes on](firmware-launcher.md#-files-kobo-home-passes-on)).
 
 ## 🖥 Screen and input
 
@@ -53,8 +81,9 @@ The LuaJIT checks passed for queued Wi-Fi starts, the 90-second grace period, cl
 
 Both lifecycle files (`2-local-ssh.lua` and `control.sh`) were installed in the December 9 combined transfer. Its per-component rollback (the `ssh` component), to run after rolling back any later transfers that touched these files, and the before and after hashes are in the maintainer's private records. The transfer cannot show whether an earlier listener survived; **Stop SSH** at Kobo Home clears that before a fresh hardware test.
 
-### 🧪 Hardware check pending
+### 🧪 Device test pending
 
 1. Open Fern and start SSH from SSH access (Settings → Connections, or Tools). Check the pinned Mac login. Close the last client and check that the standby hold releases on the next status poll. Repeat Start without a client and check that the 90-second grace ends.
 2. With the test session connected, exercise Wi-Fi off, manual suspend and normal exit in separate runs. On Wi-Fi return or wake, verify the previous listener is gone before tapping Start. A connection drop alone cannot establish process cleanup. Check the helper's `ownership` result locally if available, or confirm port 2222 refuses a new connection once the Kobo is reachable and that Start succeeds without a preliminary Stop. If the Kobo loses its address before the disconnect notification, verify the hold releases and that suspend or exit still cleans up.
 3. Return to Kobo Home and check that its Start and Stop SSH controls still work. Use USB as the recovery path if the SSH pair needs rollback.
+4. With SSH access on, turn pages for a minute. They turn without a stop every five seconds, and the KOReader log has no line that starts with `Local SSH: the status check didn't start in the background`.

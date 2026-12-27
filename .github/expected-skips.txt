@@ -1,0 +1,23 @@
+# What the Tests workflow may skip, and must: one skip per line, a test's name, or for cases
+# inside a test its name and the reason it prints. Remove a line once the workflow can run it.
+
+# Need a CREngine module built for the computer, or the CREngine checkout: only its patches are here.
+reading/page-layout-module
+fork/kobo-cue-end
+reading/page-layout: the cases that lay pages out: needs the CREngine checkout (set CRENGINE_FORK)
+reading/font-fallback-limit: the cases that measure text: needs the CREngine checkout (set CRENGINE_FORK)
+saved-layouts/document-identity: the cases that open books: needs the CREngine checkout (set CRENGINE_FORK)
+saved-layouts/layout-limit: the cases that open books: needs the CREngine checkout (set CRENGINE_FORK)
+
+# Need the ARM builder and QEMU.
+render/battery
+render/corner-player
+render/menu
+render/phase9
+render/rounded-corners
+
+# Needs files taken from a Kobo's firmware.
+nickelmenu/usb-recovery/test-control
+
+# Makes a disk image with hdiutil, on macOS only.
+tools/usb-batch-transfer: opt-in: set KOBO_BATCH_FAT_TEST=1 on macOS with hdiutil

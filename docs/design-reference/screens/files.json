@@ -1,0 +1,1603 @@
+[
+ {
+  "id": "browser",
+  "name": "File browser",
+  "where": "Home",
+  "builder": "patches/2-fern-library-browser.lua:127",
+  "trigger": "Home footer › Up, or open a folder below Home",
+  "measurements": "browser",
+  "behavior": [
+   "The header has Home at the left, the folder’s name in the center after the muted names above it, and a plus at the right. When the names do not fit, only the folder’s own name stays."
+  ],
+  "states": [
+   {
+    "tag": "list",
+    "condition": "Rows for folders and files, whatever cover display is chosen. A folder shows “2 folders · 3 books” or “Empty”, a file its type and size, or the detail of the chosen order. A star marks a book in a collection. There is no row for the parent folder; the footer has Up.",
+    "builder": "patches/2-fern-library-browser.lua:127",
+    "pictures": [
+     {"asset": "13dd443e5c449540", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#282828", "#888888"], "bands": [[39, 24, 1181, 48], [36, 135, 1195, 32], [36, 237, 1194, 35], [36, 342, 1194, 44], [36, 447, 1194, 35], [47, 1598, 165, 47]]}
+    ]
+   },
+   {
+    "tag": "selecting",
+    "condition": "Select books is on: a chosen book shows a check in place of its icon, the plus in the header becomes a check, and the first row reads “Up to %1” with the parent folder’s name or Home",
+    "builder": "patches/2-fern-library-browser.lua:163",
+    "pictures": [
+     {"asset": "952d6db776361ad9", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#d2e0cb", "#888888", "#282828"], "bands": [[39, 24, 1184, 48], [40, 133, 291, 43], [36, 240, 1196, 41], [36, 342, 1194, 44], [36, 447, 1194, 35], [39, 555, 1191, 31], [39, 660, 1191, 31], [36, 762, 1194, 35], [88, 1582, 1156, 78]]}
+    ]
+   },
+   {
+    "tag": "empty",
+    "condition": "The folder is empty: header and footer, without rows",
+    "missing": "No empty folder was opened."
+   },
+   {
+    "tag": "deep-path",
+    "condition": "The title names the folders above; a long path leaves out its first folders and starts with “… / ”",
+    "builder": "patches/2-material-library-icons.lua:243",
+    "pictures": [
+     {"asset": "da7a6f3fd06dfe5c", "kind": "render", "date": "2026-12-23", "note": "Two folders below Home, where all the names still fit.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff"], "bands": [[39, 24, 1181, 48], [36, 135, 1196, 34], [36, 237, 1194, 35], [47, 1598, 250, 47]]}
+    ]
+   },
+   {
+    "tag": "selecting-no-up-row",
+    "reach": "Turn off Show parent folder, then turn on Select books in the file browser",
+    "condition": "The same list without the “Up to …” row; the footer shows an Up arrow",
+    "builder": "patches/2-fern-library-browser.lua:155",
+    "pictures": [
+     {"asset": "e80458a8c78a7528", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#d2e0cb", "#888888", "#282828"], "bands": [[39, 24, 1184, 48], [36, 135, 1196, 41], [36, 237, 1194, 44], [36, 342, 1194, 35], [39, 450, 1191, 31], [39, 555, 1191, 31], [36, 657, 1194, 35], [88, 1582, 1156, 78]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "browser-actions",
+  "name": "File and folder actions",
+  "where": "both",
+  "builder": "patches/FernFileActions.lua:423 and patches/2-fern-library-browser.lua:208",
+  "trigger": "Hold a file or folder in the file browser, or hold a folder on Home or in the Home folder view.",
+  "measurements": "homesheet",
+  "behavior": [
+   "A tap on a reading status fills it at once and keeps the sheet open; the list behind it updates when the sheet closes.",
+   "On Home a held book opens the Home book sheet (home-book-sheet) and a held folder opens this one. While Select books is on, a hold on Home does nothing."
+  ],
+  "states": [
+   {
+    "tag": "book",
+    "reach": "Hold a book in the file browser",
+    "condition": "A held book: Rename…, Cut, Copy, one row with three reading statuses, Book information, Book description, Add to collection, Select books, More actions, and Delete local book… below a line. The current status is filled.",
+    "pictures": [
+     {"asset": "50359317255c96d2", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 225, 1074, 1229], "stored": [632, 840], "colors": ["#fffdf6", "#f5f5f5", "#282828", "#c7cabd"], "bands": [[139, 274, 974, 53], [138, 403, 240, 30], [138, 512, 127, 30], [140, 615, 154, 42], [135, 700, 925, 86], [138, 833, 377, 38], [142, 1055, 357, 30], [139, 1164, 286, 29], [140, 1274, 975, 28], [139, 1378, 399, 38]]}
+    ]
+   },
+   {
+    "tag": "book-more",
+    "reach": "Hold a book in the file browser › More actions",
+    "condition": "Its More actions page",
+    "pictures": [
+     {"asset": "9330e4a17140875f", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 443, 1074, 793], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[144, 491, 969, 41], [138, 619, 278, 38], [138, 724, 263, 38], [138, 832, 534, 43], [138, 942, 290, 42], [209, 1164, 583, 29]]}
+    ]
+   },
+   {
+    "tag": "with-paste",
+    "reach": "Cut or copy a file, then hold a file or folder",
+    "condition": "A Paste row follows Copy, because a file was cut or copied before",
+    "builder": "patches/2-fern-library-browser.lua:470",
+    "pictures": [
+     {"asset": "b755ebaa437f09a1", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 171, 1074, 1338], "stored": [632, 840], "colors": ["#fffdf6", "#f5f5f5", "#282828", "#c7cabd"], "bands": [[139, 220, 974, 53], [138, 349, 240, 30], [138, 458, 127, 30], [140, 561, 154, 42], [138, 676, 162, 30], [135, 755, 925, 86], [138, 888, 377, 38], [142, 1110, 357, 30], [139, 1219, 286, 29], [140, 1329, 975, 28], [139, 1433, 399, 38]]}
+    ]
+   },
+   {
+    "tag": "folder",
+    "reach": "Hold a folder on Home, in the Home folder view or in the file browser",
+    "condition": "A held folder: its rows on one page, without More actions. On Home and in the Home folder view it is the same sheet as in the file browser.",
+    "pictures": [
+     {"asset": "3a74e62ffd5b3bed", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 389, 1074, 902], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#282828"], "bands": [[139, 438, 974, 40], [138, 567, 240, 30], [138, 676, 127, 30], [140, 779, 154, 42], [139, 892, 286, 29], [138, 1001, 405, 32], [138, 1110, 475, 32], [139, 1215, 208, 38]]}
+    ]
+   },
+   {
+    "tag": "folder-in-shortcuts",
+    "reach": "Hold a folder that is already in Folder shortcuts",
+    "condition": "The row reads Remove from folder shortcuts, with a trash icon. A tap removes it at once and the row turns into Add to folder shortcuts while the sheet stays.",
+    "builder": "patches/2-fern-library-browser.lua:411",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "other-file",
+    "reach": "Hold a file that is not a book: in the file browser, Recently opened or a collection. A held folder never leads here.",
+    "condition": "A file Fern cannot read as a book",
+    "missing": "The test library has no file that Fern cannot read as a book."
+   },
+   {
+    "tag": "file-missing",
+    "condition": "The file is gone",
+    "missing": "No file was removed while its sheet was open."
+   },
+   {
+    "tag": "from-recently-opened",
+    "reach": "Home › Library › Recently opened › hold a book.",
+    "condition": "The Home book sheet adds Remove from Recently opened at the bottom.",
+    "builder": "patches/2-fern-collections.lua:2366 and patches/2-fern-recents.lua:157",
+    "pictures": [
+     {"asset": "8b1c359049f99d42", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 438, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[151, 492, 962, 40], [138, 620, 263, 41], [142, 732, 973, 30], [139, 841, 976, 29], [140, 944, 975, 44], [140, 1060, 975, 28], [144, 1168, 602, 38]]}
+    ]
+   },
+   {
+    "tag": "from-a-collection",
+    "reach": "Open a collection or Favorites, then hold a book.",
+    "condition": "The Home book sheet adds Remove from collection at the bottom.",
+    "builder": "patches/2-fern-collections.lua:2366",
+    "pictures": [
+     {"asset": "ddb481d06342b310", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 439, 1074, 801], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[151, 492, 962, 40], [138, 620, 263, 41], [142, 732, 973, 30], [139, 841, 976, 29], [140, 944, 975, 44], [140, 1060, 975, 28], [144, 1168, 478, 29]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "folder-actions",
+  "name": "Folder actions",
+  "where": "Home",
+  "builder": "patches/2-kobo-home-sheets.lua:1069",
+  "trigger": "Home › More › Folder actions, the plus button in the file browser, or a gesture set to Show plus menu",
+  "measurements": "homesheet",
+  "behavior": [
+   "Opened from Home › More, the sheet has a back arrow to that sheet.",
+   "A Kobo with an SD card gets one more row, to switch to the card or back."
+  ],
+  "states": [
+   {
+    "tag": "clipboard-empty",
+    "reach": "Home › More › Folder actions, or the plus button in the file browser",
+    "condition": "New folder, Folder shortcuts, Add to folder shortcuts, Set as Home folder, Go to Home folder, Open random document, Extract book information, Select books, and a disabled Paste",
+    "pictures": [
+     {"asset": "e9fee2924cd3f6c0", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 280, 1074, 1120], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[139, 328, 974, 41], [138, 456, 262, 32], [138, 565, 355, 32], [138, 674, 475, 32], [138, 783, 405, 32], [138, 892, 398, 32], [138, 1001, 505, 38], [138, 1110, 508, 32], [138, 1219, 287, 32]]}
+    ]
+   },
+   {
+    "tag": "paste-available",
+    "reach": "Home › More › Folder actions, or the plus button in the file browser",
+    "condition": "Paste works, because a file was cut or copied before",
+    "pictures": [
+     {"asset": "3939c7d279123f40", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 280, 1074, 1120], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#282828", "#31382f"], "bands": [[139, 328, 974, 41], [138, 456, 262, 32], [138, 565, 355, 32], [138, 674, 475, 32], [138, 783, 405, 32], [138, 892, 398, 32], [138, 1001, 505, 38], [138, 1110, 508, 32], [138, 1219, 287, 32], [138, 1330, 162, 30]]}
+    ]
+   },
+   {
+    "tag": "folder-in-shortcuts",
+    "reach": "Open Folder actions in a folder that is already in Folder shortcuts",
+    "condition": "The row reads Remove from folder shortcuts. A tap removes the folder at once and the row turns into Add to folder shortcuts while the sheet stays.",
+    "builder": "patches/2-kobo-home-sheets.lua:1111",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "folder-shortcuts",
+  "name": "Folder shortcuts",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:213",
+  "trigger": "Folder actions › Folder shortcuts, or a gesture or profile set to Folder shortcuts, on Home or in a book",
+  "measurements": "button-dialog",
+  "opens": {
+   "The + button": ["folder-shortcuts/add-choice"],
+   "The + button › Folder": ["path-chooser/folders-only"],
+   "Hold a shortcut": ["folder-shortcuts/held"],
+   "Hold the + button": ["folder-shortcuts/options"],
+   "Rename shortcut": ["folder-shortcut-name/editing"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "Folder actions › Folder shortcuts",
+    "condition": "Saved shortcuts",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "5d671d4c6a81d50b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[46, 48, 1160, 42], [56, 172, 1155, 75], [56, 307, 350, 77], [56, 444, 363, 84]]}
+    ]
+   },
+   {
+    "tag": "empty",
+    "reach": "Folder actions › Folder shortcuts",
+    "condition": "No shortcut yet",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "c69d35d5fcf4f807", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[46, 48, 1160, 42], [593, 803, 78, 62], [429, 919, 405, 49], [442, 996, 377, 38]]}
+    ]
+   },
+   {
+    "tag": "add-choice",
+    "reach": "Folder shortcuts › the + button",
+    "condition": "Add a shortcut offers Choose a folder… and lists the built-in and plugin folders. An unset folder is gray.",
+    "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:466",
+    "pictures": [
+     {"asset": "17220229811ef1b2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 485, 1072, 710], "bounds": [96, 485, 1072, 710], "stored": [536, 355], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[134, 539, 975, 42], [144, 671, 368, 32], [144, 775, 174, 39], [144, 889, 363, 32], [144, 998, 380, 32], [144, 1107, 622, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "held",
+    "reach": "Folder shortcuts › hold a shortcut",
+    "condition": "Remove shortcut and Rename shortcut; for one of the built-in folders Set folder instead. Paste to folder, and Copy or Move selected files to folder, join while there is something to paste or files are chosen.",
+    "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:357",
+    "pictures": [
+     {"asset": "062b51da16c1c8fc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 605, 1072, 470], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 659, 973, 55], [143, 790, 313, 34], [144, 874, 372, 36], [147, 985, 366, 36]]}
+    ]
+   },
+   {
+    "tag": "options",
+    "reach": "Folder shortcuts › hold the + button",
+    "condition": "Four checks: marker in the file list, name in the subtitle, path and type in this list",
+    "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:542",
+    "pictures": [
+     {"asset": "7da036e0bfac177f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 562, 1072, 555], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 616, 972, 55], [147, 763, 567, 36], [147, 851, 590, 36], [147, 939, 497, 41], [147, 1027, 493, 41]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "folder-shortcut-name",
+  "name": "Folder shortcut name",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:379",
+  "trigger": "Add to folder shortcuts in Folder actions or a folder’s sheet, or add or rename a shortcut in Folder shortcuts",
+  "measurements": "text-input",
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "Shortcut name opens a name field with the keyboard.",
+    "builder": "patches/FernFileActions.lua:1652",
+    "pictures": [
+     {"asset": "b0bcca2408602e8a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "already-saved",
+    "reach": "Folder shortcuts › the + button › Folder › a folder that is already in the list",
+    "condition": "“Already in Folder shortcuts” appears if the shortcut already exists.",
+    "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:432",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "28a8855ecca35bc4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 764, 1072, 151], "bounds": [96, 764, 1072, 151], "stored": [536, 76], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 818, 975, 55]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "folder-path",
+  "name": "Folder navigation dialog",
+  "where": "Home",
+  "builder": "patches/FernFileActions.lua:1916",
+  "trigger": "Hold the house at the left of a folder’s title, or hold the battery indicator on Home",
+  "measurements": "button-dialog",
+  "behavior": ["While Show all files from subfolders is on, the folders inside the current one follow below a line."],
+  "states": [
+   {
+    "tag": "in-folder",
+    "condition": "Folders above indents the path and checks the current folder. A house marks the Home folder.",
+    "pictures": [
+     {"asset": "1a2754413517fc56", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 485, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#c7cabd"], "bands": [[136, 539, 973, 42], [144, 673, 81, 30], [190, 782, 143, 36], [236, 884, 887, 39], [282, 998, 269, 32], [328, 1109, 790, 30]], "note": "Fern drew this window on a plain background with sample data."}
+    ],
+    "reach": "Hold the house at the left of a folder’s title."
+   }
+  ]
+ },
+ {
+  "id": "current-folder",
+  "name": "Current folder dialog",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagerutil.lua:435",
+  "trigger": "A row that keeps a folder or a file: Home folder, Wikipedia articles, annotations export, Screenshot folder, Export highlights, Move to archive, Book metadata archive, or the Sleep screen’s Custom images",
+  "measurements": "button-dialog",
+  "opens": {"Choose folder": ["path-chooser/folders-only"], "Choose file": ["path-chooser/files"]},
+  "states": [
+   {
+    "tag": "folder",
+    "reach": "File browser preferences › Home folder settings, Wikipedia settings, Bookmarks, Device & USB › Screenshot folder, Export highlights or Move to archive › the folder row",
+    "condition": "The setting’s name, the current folder, Choose folder, and Use default where there is one",
+    "builder": "frontend/apps/filemanager/filemanagerutil.lua:380",
+    "pictures": [
+     {"asset": "d157951696022f08", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 605, 1072, 470], "bounds": [96, 605, 1072, 470], "stored": [536, 235], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 659, 972, 55], [143, 790, 313, 34], [144, 878, 966, 32], [144, 982, 269, 40]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "sleep-folder",
+    "reach": "Sleep screen settings › Custom images › Choose random image folder",
+    "condition": "“Current random image folder:” with Choose folder",
+    "builder": "frontend/ui/screensaver.lua:184",
+    "pictures": [
+     {"asset": "95cde158cfd24fb3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 659, 1072, 361], "bounds": [96, 659, 1072, 361], "stored": [536, 180], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 713, 972, 55], [143, 844, 228, 26], [144, 932, 966, 32]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "file",
+    "reach": "Sleep screen settings › Custom images › the image or document cover",
+    "condition": "“Current image or document cover:” with Choose file",
+    "builder": "frontend/ui/screensaver.lua:197",
+    "pictures": [
+     {"asset": "65438260b200ee73", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 638, 1072, 403], "bounds": [96, 638, 1072, 403], "stored": [536, 202], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 680, 972, 67], [137, 758, 152, 30], [143, 869, 106, 22], [146, 947, 964, 42]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "reset",
+    "reach": "Advanced › Documents › Book metadata archive › Archive location",
+    "condition": "Choose folder with Reset, which turns the archive off",
+    "builder": "frontend/ui/elements/common_settings_menu_table.lua:736",
+    "pictures": [
+     {"asset": "52812abb291a66c8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 605, 1072, 470], "bounds": [96, 605, 1072, 470], "stored": [536, 235], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 659, 973, 42], [143, 790, 313, 34], [144, 878, 966, 32], [144, 982, 165, 40]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "not-set",
+    "condition": "“not set” in place of the folder or file, before the first choice",
+    "builder": "frontend/apps/filemanager/filemanagerutil.lua:434",
+    "missing": "Not drawn apart from another state of this screen: the picture with Choose file says “not set”."
+   }
+  ]
+ },
+ {
+  "id": "path-chooser",
+  "name": "Choose a folder or file",
+  "where": "both",
+  "builder": "patches/FernFileActions.lua:818, 932, 937",
+  "trigger": "Move, copy or import files, or any setting that needs a folder or file",
+  "measurements": "file-chooser",
+  "behavior": [
+   "“Up to …” leads to the folder above. The page count below shows only when the list needs more than one page."
+  ],
+  "opens": {
+   "Hold the house at the left of the title": ["path-chooser/home-menu"],
+   "The house menu › Folder shortcuts": ["folder-shortcuts"],
+   "The house menu › New folder": ["folder-create/blank"],
+   "Hold a folder or a file": ["path-chooser/confirm"]
+  },
+  "states": [
+   {
+    "tag": "folders-only",
+    "condition": "Only folders can be chosen: the first row is “Choose this folder”. The title is “Choose a folder” unless the task gives its own, such as Move to.",
+    "pictures": [
+     {"asset": "54aa60e977dd3381", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#252a24"], "bands": [[48, 32, 1158, 108], [60, 228, 243, 40], [56, 323, 1142, 62], [56, 450, 1142, 36], [56, 557, 1142, 32], [56, 666, 1142, 38], [56, 775, 1142, 32], [56, 884, 1142, 32], [56, 993, 1142, 32], [56, 1102, 1142, 32], [56, 1211, 1142, 32], [56, 1320, 1142, 32]]}
+    ]
+   },
+   {
+    "tag": "move-to",
+    "condition": "Choose the destination folder before confirming the move.",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "files",
+    "condition": "Files can be chosen, without the row “Choose this folder”. The title is “Choose a file” unless the task gives its own.",
+    "pictures": [
+     {"asset": "88324960f8ea509c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[48, 32, 1158, 108], [60, 228, 278, 40], [56, 341, 1142, 30], [58, 442, 1152, 44], [58, 551, 1152, 44], [58, 650, 1152, 70], [58, 769, 1152, 44], [47, 1605, 359, 36]]}
+    ]
+   },
+   {
+    "tag": "confirm",
+    "reach": "Choose a file, or hold a folder where folders can be chosen",
+    "condition": "“Choose this file?” before the file is used, or “Choose this folder?” with its path, with Cancel and Choose. The row “Choose this folder” uses the folder at once, without a question.",
+    "builder": "frontend/ui/widget/pathchooser.lua:128",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "24036752f37a75a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 447, 42], [144, 791, 277, 38], [143, 855, 516, 29], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "folders-or-files",
+    "reach": "A setting that accepts either, such as the Sleep screen’s custom images",
+    "condition": "The list has “Choose this folder” and the files. The title is “Choose a folder or file” unless the setting gives its own.",
+    "builder": "patches/FernFileActions.lua:937",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "home-menu",
+    "reach": "Any of these choosers › hold the house at the left of the title",
+    "condition": "A small window with Folder shortcuts and New folder",
+    "builder": "frontend/ui/widget/pathchooser.lua:157",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "folder-create",
+  "name": "New folder",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanager.lua:1074",
+  "trigger": "Folder actions › New folder, or New folder in the house menu of a folder chooser",
+  "measurements": "text-input",
+  "behavior": ["The dialog has the check “Enter folder after creation”."],
+  "opens": {"The button that creates the folder": ["folder-create/failed"]},
+  "states": [
+   {
+    "tag": "blank",
+    "condition": "Empty field",
+    "pictures": [
+     {"asset": "127aaaff6280fe99", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 240, 1088, 528], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "The folder could not be created and a notice shows",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1100",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "59b42762945c346a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 684, 43], [144, 823, 122, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "name-taken",
+    "condition": "An existing folder name leaves Create unavailable until the name changes.",
+    "pictures": [
+     {"asset": "7f58286641b2554c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#f6eedf"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 240, 1088, 528], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-rename",
+  "name": "Rename file or folder",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanager.lua:1225",
+  "trigger": "File or folder actions › Rename…",
+  "measurements": "text-input",
+  "opens": {"The button that renames": ["file-rename/name-taken", "file-rename/failed"]},
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "Rename shows the current file or folder name above the keyboard.",
+    "builder": "patches/FernFileActions.lua:1593",
+    "pictures": [
+     {"asset": "070d717c66ef278d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "name-taken",
+    "condition": "The same name cannot be used twice in the folder.",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1297",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "f3055fac56859165", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 502, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Failed to rename” is shown",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1269",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "606f600d4918089f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 538, 43], [140, 823, 509, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-delete",
+  "name": "Delete file or folder",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanager.lua:1133",
+  "trigger": "Delete in the file or book actions or on a held File search result, or Delete file in the question at the end of a book",
+  "measurements": "question",
+  "behavior": [
+   "For a book that was opened, the question has the check “save book metadata to archive”. It is gray while no archive folder is set. For a file that is gone, “File not found:” shows instead of the question."
+  ],
+  "opens": {"Delete": ["file-delete/failed"]},
+  "states": [
+   {
+    "tag": "confirm",
+    "condition": "One file or folder",
+    "pictures": [
+     {"asset": "81f43f4bf0118d44", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 570, 1072, 540], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 619, 679, 55], [140, 747, 266, 38], [143, 811, 333, 29], [147, 890, 607, 36], [132, 980, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "several",
+    "reach": "Selected books › Selection & file options › Files & folders › Delete selected files…",
+    "condition": "“Delete selected files?” with a warning that they are lost for good",
+    "builder": "frontend/apps/filemanager/filemanager.lua:556",
+    "pictures": [
+     {"asset": "9a39e28c55c4c1c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 572, 42], [140, 823, 462, 38], [132, 904, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "“Failed to delete:” with the file, or “Failed to delete %1 files.”, which stay chosen",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1187",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "1598251fbe13ecf5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 493, 43], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-paste-conflict",
+  "name": "Paste, copy and move questions",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanager.lua:980",
+  "trigger": "Paste a copied or cut file or folder, or Move or Copy for the chosen files",
+  "measurements": "message-box",
+  "opens": {"Overwrite, Move or Copy": ["file-paste-conflict/failed", "file-paste-conflict/some-left"]},
+  "states": [
+   {
+    "tag": "file-exists",
+    "reach": "Paste where a file or folder of the same name and kind exists",
+    "condition": "“File already exists:” or “Folder already exists:” with Overwrite",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "42de00003ff6fb08", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 502, 55], [140, 823, 266, 38], [132, 904, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "other-kind-exists",
+    "reach": "Paste a file where a folder has its name, or the other way round",
+    "condition": "The same words as a notice without a choice, because a file and a folder share the name",
+    "builder": "frontend/apps/filemanager/filemanager.lua:988",
+    "pictures": [
+     {"asset": "154901c9b4ecb639", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 653, 55], [144, 823, 193, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "copy-or-move",
+    "reach": "Selected books › Selection & file options › Files & folders › Move… or Copy…, then a folder",
+    "condition": "Review the destination and decide whether to overwrite files when moving the selection.",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1008",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "3100af6fef183b16", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 602, 1072, 476], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 651, 546, 42], [142, 779, 357, 29], [147, 858, 469, 41], [132, 948, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Move or copy a file to a destination where it cannot be written.",
+    "condition": "Failed to move or Failed to copy names the file and the destination.",
+    "builder": "patches/FernFileActions.lua:1425",
+    "pictures": [
+     {"asset": "11415d7cc80b1da3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 475, 43], [140, 823, 520, 38], [132, 904, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "some-left",
+    "reach": "Move or copy the chosen files while some cannot be written or overwritten",
+    "condition": "“Failed to move” or “Failed to copy” gives the number of affected files. They stay selected.",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1063",
+    "pictures": [
+     {"asset": "d61d8e68a37a86b4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 614, 1072, 452], "bounds": [96, 614, 1072, 452], "stored": [536, 226], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 454, 55], [142, 791, 100, 29], [140, 855, 431, 38], [132, 936, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-provider",
+  "name": "Open with…",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanager.lua:1471",
+  "trigger": "File actions › Open with…",
+  "measurements": "radio-choice",
+  "opens": {
+   "Open for this file": ["file-provider/always-this-file"],
+   "Open for all such files": ["file-provider/always-this-type"],
+   "View defaults for file types": ["file-provider/view-defaults"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Engines that can open the file, with the default choices below",
+    "pictures": [
+     {"asset": "df2e9b4a2465e076", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 440, 1072, 799], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#7e552e", "#31382f"], "bands": [[137, 489, 328, 55], [142, 617, 976, 38], [144, 728, 123, 27], [140, 836, 199, 28], [147, 931, 662, 41], [147, 1019, 674, 41], [132, 1109, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "reset-default",
+    "reach": "File actions › Open with… for a file or a file type with a saved default",
+    "condition": "The same dialog with Reset default for this file, Reset default for %1 files and View defaults for file types. A reset acts at once, without a question.",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1518",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "always-this-file",
+    "reach": "Open with… › the choice for this file › Open",
+    "condition": "“Always open with %1?” names the file and has Cancel and Always.",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1578",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "96c70f3b8e6a631a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 729, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "always-this-type",
+    "reach": "Open with… › the choice for all such files › Open",
+    "condition": "“Always open with %1?” names the file type and has Cancel and Always.",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1588",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "6da0e28a01804a6c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 729, 55], [143, 823, 136, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "view-defaults",
+    "reach": "Open with… › View defaults for file types",
+    "condition": "A message box with each file type and its engine",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1556",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "f3087dff61bce04b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 594, 1072, 492], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 648, 973, 55], [144, 782, 978, 34], [144, 891, 979, 27], [140, 1000, 982, 34]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-convert",
+  "name": "Convert or run a file",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanagerconverter.lua:82",
+  "trigger": "File actions › Convert, or Execute %1 script",
+  "measurements": "button-dialog",
+  "opens": {"HTML": ["file-convert/file-exists"]},
+  "states": [
+   {
+    "tag": "formats",
+    "reach": "File actions › Convert, for a Markdown file",
+    "condition": "“Convert %1 to:” with HTML as the only choice",
+    "pictures": [
+     {"asset": "5d13acd3af01e189", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 659, 1072, 361], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 715, 972, 40], [143, 844, 145, 26], [146, 926, 168, 42]]}
+    ]
+   },
+   {
+    "tag": "file-exists",
+    "reach": "File actions › Convert › HTML, where that file exists",
+    "condition": "“Overwrite existing HTML file?” with Overwrite",
+    "builder": "frontend/apps/filemanager/filemanagerconverter.lua:93",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "a93597520a24edf4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 743, 831, 55], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "run-script",
+    "reach": "File actions › Execute %1 script",
+    "condition": "The example shows the Script finished notice after the script completes.",
+    "builder": "frontend/apps/filemanager/filemanagerutil.lua:345",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "85e8726d414dbadb", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [441, 778, 382, 126], "bounds": [441, 778, 382, 126], "stored": [191, 63], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[456, 793, 352, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-reset",
+  "name": "Reset book settings",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagerutil.lua:198",
+  "trigger": "Book actions or file actions › Reset, or a held File search result › Reset",
+  "measurements": "question",
+  "behavior": ["A check that has nothing to reset is off and gray."],
+  "states": [
+   {
+    "tag": "confirm",
+    "condition": "“Reset this document?” with a check for each thing to reset",
+    "pictures": [
+     {"asset": "8164b42997d54530", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 442, 1072, 796], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 491, 588, 42], [144, 621, 184, 27], [141, 683, 873, 38], [142, 733, 95, 34], [147, 805, 874, 75], [132, 1108, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "several",
+    "reach": "Selected books › Selection & file options › Reset document settings…",
+    "condition": "“Reset selected documents?” without checks",
+    "builder": "frontend/apps/filemanager/filemanagerutil.lua:251",
+    "pictures": [
+     {"asset": "643639733081b181", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 623, 1072, 434], "bounds": [96, 623, 1072, 434], "stored": [536, 217], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 672, 736, 42], [142, 800, 919, 38], [142, 846, 721, 38], [132, 927, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-search",
+  "name": "File search",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:80",
+  "trigger": "More › Annotations & files › File search on Home, or assign File search under File browser to a gesture or profile on Home or in a book",
+  "measurements": "question",
+  "behavior": [
+   "Home folder searches from Home. Current folder searches from the folder on screen. In a book the button says Book folder. Last file search results opens the form if there are no previous results."
+  ],
+  "opens": {
+   "Home folder or Current folder": ["file-search/searching", "file-results", "file-search/no-results"],
+   "Extract metadata": ["extract-covers/questions"]
+  },
+  "states": [
+   {
+    "tag": "form",
+    "condition": "A file name field with options for case, subfolders and book metadata",
+    "builder": "patches/FernFileActions.lua:1650–1657",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "1e97c177b1af7081", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1088, 753], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "The Kobo is turned: the title stays on one line, and the whole form stands above the keyboard",
+    "builder": "patches/FernFileActions.lua:1650–1657",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "67d83b782ead0369", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[60, 51, 1560, 487], [15, 546, 1650, 46], [78, 642, 1524, 34], [76, 775, 1526, 46], [77, 908, 1516, 47], [110, 1042, 1463, 38], [93, 1178, 1472, 35], [828, 1216, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "searching",
+    "condition": "“Searching… (tap to cancel)” while folders are read",
+    "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:142",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "no-results",
+    "condition": "“No results.” with a suggestion to try Home folder or include subfolders",
+    "builder": "patches/FernFileActions.lua:1767–1789",
+    "pictures": [
+     {"asset": "991e9c8d84b3114a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e"], "bands": [[52, 35, 1154, 59], [137, 104, 83, 31], [593, 737, 78, 78], [499, 865, 264, 37], [289, 942, 683, 38], [29, 1572, 315, 92]]}
+    ]
+   },
+   {
+    "tag": "metadata-missing",
+    "condition": "When some book metadata is missing, File search offers Extract metadata and Search again.",
+    "builder": "patches/FernFileActions.lua:1767–1789",
+    "pictures": [
+     {"asset": "55b84b0e4f88c40f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e"], "bands": [[52, 35, 1154, 59], [137, 105, 21, 8], [593, 714, 78, 78], [499, 842, 264, 37], [117, 919, 1028, 38], [601, 969, 60, 34], [29, 1572, 694, 92]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-results",
+  "name": "File search results",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:292",
+  "trigger": "A finished File search, Last file search results on Home, or a gesture or profile set to Last file search results, on Home or in a book",
+  "measurements": "button-dialog",
+  "opens": {
+   "The menu button": ["file-results/menu"],
+   "Hold a result": ["file-results/held"],
+   "Collections… in the dialog of a result": ["collections/choosing"],
+   "Delete in the dialog of a result": ["file-delete/confirm"],
+   "Reset in the dialog of a result": ["file-reset/confirm"],
+   "Open with… in the dialog of a result": ["file-provider/choices"],
+   "Book information in the dialog of a result": ["book-information"],
+   "Book cover in the dialog of a result": ["book-cover"],
+   "Book description in the dialog of a result": ["book-description"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "A finished File search, or Last file search results",
+    "condition": "Matching files",
+    "measurements": "file-chooser",
+    "pictures": [
+     {"asset": "bdd7aea42c44ed00", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[52, 35, 1154, 59], [137, 104, 86, 24], [56, 187, 157, 77], [58, 324, 348, 77], [124, 445, 1026, 32], [58, 478, 382, 42], [127, 529, 279, 24]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "File search results › the menu button",
+    "condition": "Tap the selection button to start choosing files. Tap it again for the count, Select all, Deselect all, Select in file browser and Exit select mode.",
+    "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:578",
+    "pictures": [
+     {"asset": "c3cf731ff4e7eb56", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 539, 1072, 601], "bounds": [96, 539, 1072, 601], "stored": [536, 300], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 593, 973, 42], [145, 725, 220, 29], [146, 832, 265, 34], [144, 943, 434, 32], [151, 1052, 349, 29]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "held",
+    "reach": "File search results › hold a result",
+    "condition": "Hold a book result for Reading status, Book information, Book description, Add to collection, Show folder, More actions and Delete local book….",
+    "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:483",
+    "pictures": [
+     {"asset": "fa27843e5dabc016", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [95, 389, 1074, 902], "bounds": [95, 389, 1074, 902], "stored": [537, 451], "colors": ["#fffdf6", "#f5f5f5", "#31382f", "#c7cabd"], "bands": [[139, 437, 974, 41], [135, 559, 925, 47], [138, 670, 377, 38], [138, 780, 364, 41], [142, 892, 357, 30], [138, 1001, 278, 32], [140, 1111, 975, 28], [139, 1215, 399, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "move-to-archive",
+  "name": "Move to archive",
+  "where": "book",
+  "builder": "plugins/movetoarchive.koplugin/main.lua:153",
+  "trigger": "Reading tools › Move to archive",
+  "measurements": "question",
+  "opens": {
+   "Move current book to archive, or Copy current book to archive": ["move-to-archive/question"],
+   "Go to archive folder": ["browser"],
+   "Go to last copied/moved from folder": ["browser"],
+   "The archive folder": ["current-folder/folder"]
+  },
+  "states": [
+   {
+    "tag": "question",
+    "reach": "Reading tools › Move to archive › Move current book to archive or Copy current book to archive",
+    "condition": "“Book moved” asks whether to open the book from the archive folder.",
+    "pictures": [
+     {"asset": "df4e758df4f8b4f6", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 339, 42], [142, 823, 562, 38], [132, 904, 1000, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "page",
+    "reach": "Reading tools › Move to archive in a book",
+    "condition": "Move current book to archive, Copy current book to archive, Go to archive folder, Go to last copied/moved from folder, and the archive folder. All but the last are disabled until a folder is chosen.",
+    "builder": "plugins/movetoarchive.koplugin/main.lua:53",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "archive-viewer",
+  "name": "Archive viewer",
+  "where": "Home",
+  "builder": "plugins/archiveviewer.koplugin/main.lua:69",
+  "trigger": "Open a ZIP or another archive",
+  "measurements": "button-dialog",
+  "opens": {
+   "The menu button": ["archive-viewer/menu"],
+   "A file": ["archive-viewer/file"],
+   "Extract all files": ["archive-viewer/extract-all"],
+   "Extract": ["archive-viewer/extract"],
+   "View": ["archive-viewer/viewing"],
+   "Choose folder": ["path-chooser/folders-only"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Folders and files in the archive, with their sizes",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "c170f34d8d697392", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[47, 35, 1159, 57], [47, 104, 86, 24], [60, 194, 341, 40], [56, 307, 1142, 36], [58, 408, 1152, 42]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Open a ZIP or another archive › the menu button",
+    "condition": "A small window with one row, Extract all files",
+    "builder": "plugins/archiveviewer.koplugin/main.lua:97",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "file",
+    "reach": "Open a ZIP or another archive › a file",
+    "condition": "“Extract %1 to %2?” with Extract, View and Choose folder, and a line that says a file of that name is overwritten",
+    "builder": "plugins/archiveviewer.koplugin/main.lua:234",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "extract-all",
+    "reach": "Open a ZIP or another archive › the menu button › Extract all files",
+    "condition": "“Extract all files to %1?” with Extract and Choose folder, and a line that says files of the same name are overwritten",
+    "builder": "plugins/archiveviewer.koplugin/main.lua:267",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "extract",
+    "reach": "Open a ZIP or another archive › a file › Extract, or Extract all files",
+    "condition": "“Extracted to %1” or “All files extracted to %1”, for two seconds",
+    "builder": "plugins/archiveviewer.koplugin/main.lua:348",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "viewing",
+    "reach": "Open a ZIP or another archive › a file › View",
+    "condition": "A picture in the image viewer, or text in the text window",
+    "builder": "plugins/archiveviewer.koplugin/main.lua:323",
+    "measurements": "stock-view",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "open-random-document",
+  "name": "Open random document",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanager.lua:899",
+  "trigger": "Folder actions › Open random document",
+  "measurements": "question",
+  "behavior": ["A hold on the row offers only books that were never opened."],
+  "opens": {"Another": ["open-random-document/question"]},
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“Do you want to open %1?” with Open and Another",
+    "builder": "frontend/apps/filemanager/filemanager.lua:899",
+    "pictures": [
+     {"asset": "325bdc13cdcd1498", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 442, 55], [140, 766, 922, 150], [132, 960, 999, 96]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "reach": "Open random document in a folder without a file Fern can open",
+    "condition": "“File not found”",
+    "builder": "frontend/apps/filemanager/filemanager.lua:913",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is pending."
+   }
+  ]
+ },
+ {
+  "id": "page-file-browser-settings",
+  "name": "File browser settings",
+  "where": "Home",
+  "builder": "patches/kobo-menu-plan.lua:44",
+  "trigger": "Home panel › File browser settings",
+  "measurements": "panel",
+  "opens": {
+   "A row with a value, such as Sort by": ["page-file-browser-settings/choices"],
+   "File browser preferences": ["page-file-browser-preferences"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Filters, order and start page",
+    "pictures": [
+     {"asset": "a8c5e6135261eed2", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[34, 145, 1155, 84], [192, 240, 1022, 3], [47, 268, 1156, 48], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 494, 1161, 63], [22, 580, 1181, 55], [49, 654, 37, 7], [40, 703, 1163, 41]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "condition": "“Files & Home folder” gives file visibility, display, history, Home folder and other browser options.",
+    "pictures": [
+     {"asset": "40fc7a1d0319c883", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [47, 268, 1161, 46], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 494, 1161, 63], [22, 580, 1181, 59], [49, 654, 37, 7], [40, 703, 1163, 43], [194, 815, 1009, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "mixed-disabled",
+    "reach": "Home panel › File browser settings",
+    "condition": "Folders and files mixed is disabled, because the chosen order does not allow it",
+    "builder": "frontend/apps/filemanager/filemanagermenu.lua:481",
+    "missing": "The panel scene did not reach this file browser state with the needed preferences."
+   }
+  ]
+ },
+ {
+  "id": "page-file-browser-preferences",
+  "name": "Files & Home folder",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanagermenu.lua:153",
+  "trigger": "Home panel › File browser settings › Files & Home folder",
+  "measurements": "panel",
+  "opens": {
+   "A group of rows": ["page-file-browser-preferences/subpages"],
+   "Items per page or a font size": ["list-values"],
+   "Clear history of deleted files": ["history-filter/clear-question"],
+   "Set home folder": ["current-folder/folder"],
+   "Book info cache management": ["page-file-browser-preferences/cache-management"],
+   "Prune cache of removed books": ["cover-cache-tools/prune-question"],
+   "Compact cache database": ["cover-cache-tools/compact-question"],
+   "Delete cache database": ["cover-cache-tools/empty-question"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Files & Home folder contains file browser and home folder preferences.",
+    "pictures": [
+     {"asset": "dc406695e6bd004b", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1223], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [47, 268, 1161, 46], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 494, 1161, 63], [22, 580, 1181, 59], [49, 654, 37, 7], [40, 703, 1163, 43], [196, 816, 1007, 37]]}
+    ]
+   },
+   {
+    "tag": "subpages",
+    "condition": "Classic list, history, Home folder and cover list options",
+    "missing": "The panel scene did not reach this file browser state with the needed preferences."
+   },
+   {
+    "tag": "cache-management",
+    "reach": "File browser preferences › Mosaic and detailed list settings › Book info cache management",
+    "condition": "A page with four rows: Current cache size with the size, which does nothing, then Prune cache of removed books, Compact cache database and Delete cache database. Each of the last three opens a question.",
+    "builder": "plugins/coverbrowser.koplugin/main.lua:444",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "cloud",
+  "name": "Cloud storage+",
+  "where": "both",
+  "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:165",
+  "trigger": "More › Libraries & services › Cloud storage+, on Home or in a book, or a gesture set to it",
+  "measurements": "button-dialog",
+  "behavior": [
+   "Older cloud storage window (cloud-choose-service) is a separate row, Cloud storage, with its own servers."
+  ],
+  "opens": {
+   "A server": ["cloud/files"],
+   "The + button in the list of servers": ["cloud/add-server"],
+   "A service": ["cloud-account-form"],
+   "Arrange servers": ["cloud/arrange"],
+   "Hold a server": ["cloud/held-server"],
+   "Remove server": ["cloud/remove-question"],
+   "Server settings": ["cloud-account-form"],
+   "Sync now": ["cloud-sync/running"],
+   "Sync settings": ["cloud-sync/settings"],
+   "The + button in a folder": ["cloud-actions/choices"],
+   "Hold a file": ["cloud-actions/held-file"],
+   "A file": ["cloud-download/choices"]
+  },
+  "states": [
+   {
+    "tag": "services",
+    "condition": "Saved servers; a default one has a mark. With a default server its folder opens at once instead.",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "19c0cc640fb2a9db", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[47, 48, 1159, 55], [55, 168, 183, 51], [125, 221, 127, 24], [55, 302, 191, 49], [127, 353, 127, 31]]}
+    ]
+   },
+   {
+    "tag": "files",
+    "reach": "Cloud storage+ › a server",
+    "condition": "An account's folders and files",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:177",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "db4596b85dede034", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[52, 35, 1154, 59], [137, 105, 10, 23], [56, 210, 1142, 30], [62, 336, 1148, 42]]}
+    ]
+   },
+   {
+    "tag": "fetch-failed",
+    "reach": "Cloud storage+ › a server that does not answer",
+    "condition": "“Could not fetch server’s content” asks the reader to check the configuration or network connection.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:208",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "16d14723caf5ff82", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 663, 1072, 353], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 705, 972, 67], [137, 777, 208, 36], [144, 894, 766, 38], [142, 941, 201, 28]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "add-server",
+    "reach": "Cloud storage+ › + in the list of servers",
+    "condition": "“Add new server” with Dropbox, FTP and WebDAV, then Arrange servers",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:588",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "arrange",
+    "reach": "Cloud storage+ › + in the list of servers › Arrange servers",
+    "condition": "Accounts to put in order",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:573",
+    "measurements": "arrange-list",
+    "pictures": [
+     {"asset": "f3f251f0fa1bc71a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e"], "bands": [[44, 50, 1168, 53], [56, 159, 1164, 88], [54, 286, 1056, 88], [854, 1572, 381, 92]]}
+    ]
+   },
+   {
+    "tag": "held-server",
+    "reach": "Cloud storage+ › hold a server",
+    "condition": "Set as default or Reset default, Remove server and Server settings, then Sync now and Sync settings",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:526",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "remove-question",
+    "reach": "Cloud storage+ › hold a server › Remove server",
+    "condition": "Question before an account goes",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:471",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "fb8e2f81128678f2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 591, 1072, 498], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 642, 441, 40], [142, 768, 112, 29], [142, 832, 959, 38], [140, 878, 480, 38], [132, 959, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "choose-remote-folder",
+    "reach": "Hold a folder while a tool asks for a remote folder: Sync settings, Reading statistics or Vocabulary builder",
+    "condition": "“Choose this folder?” with Cancel and Choose",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:285",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "cloud-account-form",
+  "name": "Cloud account forms",
+  "where": "both",
+  "builder": "plugins/cloudstorage.koplugin/providers/webdav.lua:273",
+  "trigger": "Cloud storage+ › + in the list of servers › a service, or hold a server › Server settings",
+  "measurements": "text-input",
+  "opens": {"Info": ["cloud-account-form/help"]},
+  "states": [
+   {
+    "tag": "dropbox",
+    "condition": "Dropbox fields",
+    "builder": "plugins/cloudstorage.koplugin/providers/dropbox.lua:383",
+    "pictures": [
+     {"asset": "8a36a7a65720ca07", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[51, 31, 1127, 927], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "ftp",
+    "condition": "FTP fields",
+    "builder": "plugins/cloudstorage.koplugin/providers/ftp.lua:274",
+    "pictures": [
+     {"asset": "fdc405727c74bdd8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 84, 1072, 837], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 138, 525, 55], [139, 269, 692, 26], [136, 306, 911, 84], [139, 418, 653, 26], [155, 482, 626, 29], [641, 556, 318, 47], [138, 642, 178, 26], [153, 706, 118, 29], [137, 792, 990, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "webdav",
+    "condition": "WebDAV fields",
+    "pictures": [
+     {"asset": "1399265a223d0740", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[51, 31, 1127, 890], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "WebDAV fields with the Kobo turned. Cancel, Info and Save sit in the title bar, above the fields and keyboard.",
+    "pictures": [
+     {"asset": "b210019f559f5977", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 4, 1560, 581], "stored": [840, 632], "colors": ["#fffdf6", "#31382f", "#7e552e", "#000000"], "bands": [[109, 34, 1471, 96], [103, 187, 1270, 26], [100, 224, 1440, 163], [102, 434, 178, 26], [117, 498, 118, 29]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "account-information",
+    "condition": "What the server says about the account",
+    "builder": "plugins/cloudstorage.koplugin/providers/dropbox.lua:366",
+    "measurements": "message-box",
+    "missing": "A fixture of the current account information window is missing."
+   },
+   {
+    "tag": "help",
+    "reach": "A cloud account form › Info",
+    "condition": "A message box about the address or the token the form asks for",
+    "builder": "plugins/cloudstorage.koplugin/providers/webdav.lua:310",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "cloud-actions",
+  "name": "Cloud file operations",
+  "where": "both",
+  "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:599",
+  "trigger": "Cloud storage+ › a server › +, or hold a file",
+  "measurements": "button-dialog",
+  "opens": {
+   "New folder": ["cloud-actions/new-folder"],
+   "Upload selected files": ["cloud-actions/upload-question"],
+   "Upload file": ["path-chooser/files", "cloud-actions/uploading"],
+   "Info": ["cloud-account-form/account-information"],
+   "Sort by": ["cloud-actions/sort-by"],
+   "Delete": ["cloud-actions/delete-question"],
+   "Select": ["cloud-actions/choosing-files"],
+   "Download": ["cloud-download/several-files"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "reach": "Cloud storage+ › a server › +",
+    "condition": "New folder, Upload selected files, Upload file, Info, Sort by and Return to server list. What a service cannot do is gray.",
+    "pictures": [
+     {"asset": "7d7fb27056a890d7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 430, 1072, 819], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[137, 484, 972, 42], [148, 616, 259, 30], [146, 722, 256, 41], [143, 940, 967, 41], [148, 1161, 414, 30]]}
+    ]
+   },
+   {
+    "tag": "held-file",
+    "reach": "Cloud storage+ › a server › hold a file",
+    "condition": "The file’s name with Delete and Select",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:324",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "choosing-files",
+    "reach": "Cloud storage+ › a server › hold a file › Select, or hold the + button",
+    "condition": "A check stands in the title and chosen files are dimmed. The check opens “%1 files selected” with Delete, Download, Deselect all, Select all files in folder and Exit select mode; without files it says “No files selected”.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:369",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "sort-by",
+    "reach": "Cloud storage+ › a server › + › Sort by",
+    "condition": "The order of folders and files",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:643",
+    "pictures": [
+     {"asset": "e2fd9715d5be8263", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 421, 1072, 837], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#c7cabd"], "bands": [[136, 470, 196, 55], [143, 601, 975, 26], [143, 707, 393, 38], [141, 820, 74, 34], [161, 926, 4, 4], [142, 933, 63, 21], [142, 1034, 243, 29], [132, 1128, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "new-folder",
+    "reach": "Cloud storage+ › a server › + › New folder",
+    "condition": "Name field with “Enter folder after creation”. “Could not create folder:” shows when it fails.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:900",
+    "measurements": "text-input",
+    "missing": "A fixture of the current Cloud storage+ folder form is missing."
+   },
+   {
+    "tag": "delete-question",
+    "reach": "Cloud storage+ › hold a file › Delete, or several chosen files › Delete",
+    "condition": "“Delete this file?” for one, or “Delete %1 files?” for the chosen ones",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:334",
+    "measurements": "question",
+    "missing": "A fixture of the current Cloud storage+ delete question is missing."
+   },
+   {
+    "tag": "upload-question",
+    "reach": "Cloud storage+ › + › Upload selected files, with books chosen in the file browser",
+    "condition": "“Upload %1 files?” with Upload",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:857",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "uploading",
+    "reach": "Cloud storage+ › + › Upload file or Upload selected files",
+    "condition": "“Uploading…” for one file, or the count and name of each of several",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:834",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "upload-result",
+    "reach": "Cloud storage+ › + › Upload file or Upload selected files",
+    "condition": "“File uploaded:” or “Could not upload file:”, or how many were uploaded and failed. A file over 150 MB is refused with a notice.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:844",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "delete-result",
+    "reach": "Cloud storage+ › several chosen files › Delete",
+    "condition": "The count and name of each file while they go, then how many were deleted or failed. For one file only “Could not delete file:” shows.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:981",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "cloud-download",
+  "name": "Cloud download choices",
+  "where": "both",
+  "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:810",
+  "trigger": "Cloud storage+ › a server › a file, or several chosen files › Download",
+  "measurements": "question",
+  "opens": {
+   "Choose folder": ["path-chooser/folders-only"],
+   "Change filename": ["cloud-download/name-field"],
+   "Download": ["cloud-download/file-exists", "cloud-progress/downloading"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "reach": "Cloud storage+ › a server › a file",
+    "condition": "File name, size, download name and folder, with Choose folder, Change filename, Cancel and Download",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "23d9bd3d21a29f6c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 541, 1072, 597], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 590, 382, 42], [144, 717, 128, 26], [144, 801, 980, 40], [144, 914, 966, 32], [132, 1008, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "name-field",
+    "reach": "Cloud storage+ › a server › a file › Change filename",
+    "condition": "“Enter filename” with Set filename",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:749",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "file-exists",
+    "reach": "Cloud storage+ › a server › a file › Download, where the folder has a file of that name",
+    "condition": "Overwrite question",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:796",
+    "pictures": [
+     {"asset": "9c0359d11348309f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 346, 55], [140, 817, 262, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "several-files",
+    "reach": "Cloud storage+ › several chosen files › Download",
+    "condition": "“Download %1 files?”, the folder and “Existing files will be overwritten.”, with Choose folder and Download",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:992",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "cloud-progress",
+  "name": "Cloud download progress",
+  "where": "both",
+  "builder": "patches/FernCloudTransfer.lua:205",
+  "trigger": "Cloud storage+ › a file › Download, or several chosen files › Download",
+  "measurements": "message-box",
+  "behavior": ["Cancel stops this download. Pause takes effect between files in a batch."],
+  "opens": {"The answer that opens the book": ["book-opening"]},
+  "states": [
+   {
+    "tag": "downloading",
+    "reach": "Cloud storage+ › a file › Download",
+    "condition": "The file, progress and Cancel",
+    "measurements": "progress-window",
+    "pictures": [
+     {"asset": "e43d8f801587b222", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 568, 1072, 544], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#7e552e"], "bands": [[135, 616, 486, 56], [140, 747, 262, 38], [140, 818, 433, 40], [141, 882, 981, 26], [132, 982, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "finished",
+    "reach": "Cloud storage+ › a file › Download",
+    "condition": "“File saved to:” with “Would you like to read the downloaded book now?”. A file Fern cannot read gets the notice alone.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:698",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "4fc136592ca8ad67", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 547, 55], [140, 794, 262, 38], [141, 840, 893, 38], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Cloud storage+ › a file › Download",
+    "condition": "“Could not save file to:” with the place",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:709",
+    "pictures": [
+     {"asset": "9b35ee229e51431f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 663, 581, 43], [140, 794, 262, 38], [142, 840, 721, 38], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "several-downloading",
+    "reach": "Cloud storage+ › several chosen files › Download",
+    "condition": "The count and name of each file, as text in the long task window",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1020",
+    "pictures": [
+     {"asset": "f407bce360abeae4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 546, 1072, 588], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#252a24"], "bands": [[135, 594, 617, 56], [144, 725, 164, 29], [140, 777, 262, 38], [140, 848, 196, 40], [132, 1004, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "several-finished",
+    "reach": "Cloud storage+ › several chosen files › Download",
+    "condition": "How many files were downloaded and how many failed",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1043",
+    "missing": "A fixture of the current batch result is missing."
+   }
+  ]
+ },
+ {
+  "id": "cloud-sync",
+  "name": "Cloud folder sync",
+  "where": "both",
+  "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1053",
+  "trigger": "Cloud storage+ › hold a server › Sync settings or Sync now",
+  "measurements": "message-box",
+  "behavior": [
+   "Reading statistics and Vocabulary builder show “Successfully synchronized.” for two seconds, or “Something went wrong when syncing” for three."
+  ],
+  "opens": {
+   "The button for the remote folder": ["cloud/choose-remote-folder"],
+   "The button for the folder on the Kobo": ["path-chooser/folders-only"]
+  },
+  "states": [
+   {
+    "tag": "settings",
+    "reach": "Cloud storage+ › hold a server › Sync settings",
+    "condition": "Remote folder and folder on the Kobo, each with a button to choose it",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "fce0f1306c77572b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 585, 1072, 510], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 634, 316, 55], [143, 762, 967, 29], [144, 871, 966, 32], [132, 965, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "running",
+    "reach": "Cloud storage+ › hold a server › Sync now",
+    "condition": "“Retrieving files…”, then the count and name of each file. A tap asks whether to continue or abort.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1147",
+    "missing": "A fixture of the current folder sync progress is missing."
+   },
+   {
+    "tag": "result",
+    "reach": "Cloud storage+ › hold a server › Sync now",
+    "condition": "Sync finished reports how many files were downloaded.",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1164",
+    "pictures": [
+     {"asset": "3a5f40a0ec097f7a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 896, 363, 29]]}
+    ]
+   },
+   {
+    "tag": "nothing-to-download",
+    "reach": "Cloud storage+ › hold a server › Sync now",
+    "condition": "“No files to download.”, because the Kobo folder has them all",
+    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1138",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "cloud-choose-service",
+  "name": "Older cloud storage window",
+  "where": "both",
+  "builder": "frontend/apps/cloudstorage/cloudstorage.lua:53",
+  "trigger": "More › Libraries & services › Cloud storage on Home, or a gesture set to Cloud storage",
+  "measurements": "list",
+  "behavior": [
+   "It has its own list of servers, apart from Cloud storage+ (cloud). Reading statistics and Vocabulary builder use Cloud storage+, not this window. In a book only a gesture opens it."
+  ],
+  "opens": {
+   "The + button": ["cloud-choose-service/account-forms"],
+   "Info in a form": ["cloud-choose-service/account-notices"],
+   "A server": ["cloud-choose-service/folder-files"],
+   "Hold a server": ["cloud-choose-service/held-server"],
+   "Info for a held server": ["cloud-choose-service/server-information"],
+   "Edit": ["cloud-choose-service/account-forms"],
+   "Synchronize now": ["cloud-choose-service/syncing"],
+   "Synchronize settings": ["cloud-choose-service/sync-settings"],
+   "The + button in a folder": ["cloud-choose-service/folder-menu"],
+   "New folder": ["cloud-choose-service/new-folder"],
+   "Upload file": ["path-chooser/files", "cloud-choose-service/uploading"],
+   "A file": ["cloud-choose-service/download-choices"],
+   "Choose folder": ["path-chooser/folders-only"],
+   "Change filename": ["cloud-choose-service/filename-field"],
+   "Download": ["cloud-choose-service/file-exists", "cloud-choose-service/downloading"]
+  },
+  "states": [
+   {
+    "tag": "list",
+    "condition": "The servers of this window. The + button adds one.",
+    "pictures": [
+     {"asset": "79a2528d4e4046b2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[47, 48, 1159, 55], [55, 168, 183, 51], [127, 222, 49, 23]]}
+    ]
+   },
+   {
+    "tag": "account-forms",
+    "reach": "More › Libraries & services › Cloud storage › +",
+    "condition": "“Add new cloud storage” with Dropbox, FTP and WebDAV, then the fields of that service",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:124",
+    "measurements": "button-dialog",
+    "missing": "Only the windows of the Cloud storage+ plugin were drawn, not KOReader’s older account chooser."
+   },
+   {
+    "tag": "account-notices",
+    "reach": "More › Libraries & services › Cloud storage › + › a service › Info, or a form saved without its first fields",
+    "condition": "A message box about the address or the token, or “Please fill in all fields.” for FTP and WebDAV",
+    "builder": "frontend/apps/cloudstorage/webdav.lua:143",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "folder-files",
+    "reach": "More › Libraries & services › Cloud storage › a server",
+    "condition": "The folders and files of a server. “Cannot fetch list of folder contents” shows for three seconds when it does not answer.",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:169",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "held-server",
+    "reach": "More › Libraries & services › Cloud storage › hold a server",
+    "condition": "Info, Edit and Delete; for Dropbox also Synchronize now and Synchronize settings. Delete acts at once, without a question.",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:436",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "server-information",
+    "reach": "More › Libraries & services › Cloud storage › hold a server › Info",
+    "condition": "What the server says about the account",
+    "builder": "frontend/apps/cloudstorage/dropbox.lua:170",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "folder-menu",
+    "reach": "More › Libraries & services › Cloud storage › a server › +",
+    "condition": "Upload file, New folder and Return to cloud storage list, in a Dropbox or WebDAV folder. In an FTP folder the button goes back to the list.",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:594",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "new-folder",
+    "reach": "More › Libraries & services › Cloud storage › a server › + › New folder",
+    "condition": "Name field with “Enter folder after creation”",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:667",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "uploading",
+    "reach": "More › Libraries & services › Cloud storage › a server › + › Upload file",
+    "condition": "“Uploading…”, then “File uploaded:” or “Could not upload file:”. A file over 150 MB is refused with a notice.",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:646",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "download-choices",
+    "reach": "More › Libraries & services › Cloud storage › a server › a file",
+    "condition": "File name, size and folder, with Choose folder, Change filename, Cancel and Download",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:335",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "filename-field",
+    "reach": "More › Libraries & services › Cloud storage › a server › a file › Change filename",
+    "condition": "“Enter filename” with Set filename",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:274",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "file-exists",
+    "reach": "More › Libraries & services › Cloud storage › a server › a file › Download, where the folder has a file of that name",
+    "condition": "“File already exists. Would you like to overwrite it?”",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:321",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "downloading",
+    "reach": "More › Libraries & services › Cloud storage › a server › a file › Download",
+    "condition": "“Downloading…” with a progress bar",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:217",
+    "measurements": "progress-window",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "download-result",
+    "reach": "More › Libraries & services › Cloud storage › a server › a file › Download",
+    "condition": "“File saved to:” with the question “Would you like to read the downloaded book now?”, or “Could not save file to:”",
+    "builder": "frontend/apps/cloudstorage/dropbox.lua:36",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "sync-settings",
+    "reach": "More › Libraries & services › Cloud storage › hold a Dropbox server › Synchronize settings",
+    "condition": "The Dropbox folder and the folder on the Kobo, each with a button to choose it",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:544",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "syncing",
+    "reach": "More › Libraries & services › Cloud storage › hold a Dropbox server › Synchronize now",
+    "condition": "“Retrieving files…”, then the count and name of each file",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:485",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "sync-result",
+    "reach": "More › Libraries & services › Cloud storage › hold a Dropbox server › Synchronize now",
+    "condition": "How many files were downloaded or failed, or “No files to download from Dropbox.”, for three seconds",
+    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:466",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "usb-confirmation",
+  "name": "Share storage via USB?",
+  "where": "both",
+  "builder": "patches/2-fern-system-notices.lua:172",
+  "trigger": "Tap the USB sign, or connect with no status bar on screen",
+  "measurements": "window",
+  "behavior": [
+   "After Share, Fern closes and a separate program takes the screen (usb-session). Fern starts again when it ends.",
+   "With “Disable confirmation popup” on, plugging in starts sharing without this question. “Start USB storage” never asks."
+  ],
+  "opens": {"Share": ["usb-session"]},
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“Share storage via USB?”",
+    "pictures": [
+     {"asset": "606062c3a2ad367e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 629, 55], [144, 817, 786, 38], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "usb-session",
+  "name": "USB storage session",
+  "where": "both",
+  "builder": "koreader.sh:574",
+  "trigger": "Share in “Share storage via USB?”, a USB cable with “Disable confirmation popup” on, or Device & USB › Start USB storage",
+  "measurements": "external",
+  "behavior": [
+   "If the session cannot be set up, Fern starts again at once. If it fails later, the Kobo waits 90 seconds and turns off."
+  ],
+  "states": [
+   {
+    "tag": "sharing",
+    "reach": "Share storage via USB? › Share",
+    "condition": "KoboUSBMS, a separate program, holds the screen while the computer uses the storage. Its picture is a gray frond, or its own when the copy fails. The rest of what it draws is not known from the code.",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ }
+]

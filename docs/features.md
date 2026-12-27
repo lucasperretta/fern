@@ -1,6 +1,6 @@
 # ✨ Using Fern
 
-A short tour of what Fern adds, and where to find it. Everything KOReader does is still there; Fern changes how you reach it.
+A short tour of what Fern adds, and where to find it.
 
 **Contents:** [The panel](#-the-panel) · [Read-along](#-read-along) · [Headphones](#-headphones) · [Sheets](#-sheets) · [Home](#-home) · [Status bar](#-status-bar) · [Theme & colors](#-theme--colors) · [Battery](#-battery-indicator) · [Fern tab and launch](#-fern-tab-and-launch) · [Page buttons](#-page-buttons)
 
@@ -10,21 +10,21 @@ On Home or in a book, swipe down from the top edge to open the panel. Use the ta
 
 | Where | Rail | What is there |
 |---|---|---|
-| Home | **Library** | Continue reading, recently opened, collections and favorites, annotations, reading statistics |
-| | **Settings** | Library, Screen, Theme & colors, Connections, Controls, Sleep & power, Audio, Documents, Language, Device, Lookup |
-| | **More** | Storyteller and other libraries, reading tools, maintenance, help, power options |
-| In a book | **Book** | Original narration, Chapters, Bookmarks & highlights, Find in book, Go to page, Book details |
-| | **Text** | Font, size, line spacing and margins with − and + buttons; every other text option one level down |
-| | **Audio** | Play, Speed, Sleep timer, Chapters, Headphones, Narration settings |
-| | **Settings** | Screen, Theme & colors, connections, controls, sleep and power, and more |
-| | **More** | Storyteller, reading tools, exit |
+| Home | **Home** | Continue reading, Recently opened, Collections & favorites, Rows & columns, Show current book, Reading progress, Covers & shelves, Storage |
+| In a book | **Book** | Chapters, Go to page, Find in book, Bookmarks & highlights, Book details |
+| | **Layout** | Font, Size, Line spacing and Margins |
+| Both | **Audio** | Playback & recordings, Sleep timer, Player settings and Page & headphone buttons. In a read-along book, it also has Original narration and Audio chapters |
+| | **Accounts** | Storyteller, Audiobookshelf and other services |
+| | **Settings** | Theme & colors, Screen & light, Sleep screen, Connections, Controls, Sleep & power, System & language and document settings |
+| | **More** | Menu search, Reading statistics, Reading timer, annotations and files, plugins, support and About Fern |
 
-- The status bar matches the rail’s fill and separator while the panel is open. In a book, the return arrow leads to Home. The three-dot icon opens **More**. **Exit** is at the bottom of the rail.
+- The status bar matches the rail’s fill and separator while the panel is open. In a book, the house leads to Home with a tap or a long press and turns black while you press it. The three-dot icon opens **More**. **Exit** is at the bottom of the rail.
+- In **Book → Find in book**, type a word or phrase. Exact phrases appear first. **Near match** marks a less exact result. **Similar words** groups spelling suggestions. Swipe for more, hold for the chapter or tap to read there. The three dots open options for the current chapter, earlier results and **Fulltext search**, including case, accents and regular expressions.
 - Tap **Fern** in the panel header or choose **More → About Fern** for the version and credits.
 - The scroll bar at the edge of a popup or sheet shows how much more you can scroll.
 - The panel closes when you tap outside it or tap ✕.
-- Every KOReader setting has a place in the panel. Nothing was removed. A setting that Fern does not know, for example from a plugin you add, appears under **More**.
-- KOReader's bottom menu in a book is folded into **Text**.
+- Settings from a plugin you add appear under **More** when Fern has no other place for them.
+- The panel’s **Layout** page holds the type and page settings for the open book. The bottom settings gesture opens it directly. In a reflowable book, − and + change **Size** by one.
 
 ## 🎧 Read-along
 
@@ -38,27 +38,28 @@ Open a book that carries narration, such as a Storyteller EPUB. See [storyteller
 | Use the minified player | Tap Play/Pause or use the Speed button, Back and Skip. Tap the up-chevron button to open the bottom player |
 | Press next or previous on your headphones | **Headphone buttons** skips by sentence by default, or by 15 or 30 seconds. With sentences, back restarts the current sentence, or goes to the previous one in the first three seconds. Fast-forward and rewind keep the player's skip intervals. |
 | Use the bottom player | Tap the title for Chapters, drag the progress pill to seek, or adjust speed, Sleep timer and Volume |
-| Press the power button briefly while narration plays | The listening lock screen keeps narration playing with the light off, the cover visible and the bottom player open. Press again to return to the current sentence |
+| Press the power button briefly while narration plays | The listening lock screen keeps narration playing with the light off, the cover visible and the bottom player open. A book without a cover shows black. Press again to return to the current sentence |
 | Tap the sun on the listening lock screen | Turn the frontlight on or off without changing the saved brightness or warmth |
 | Tap **Lock** | The touch controls dim. Press and hold **Hold to unlock** to use them again |
 
-In **Audio → Narration settings → General settings**, **Player opens as** offers **Bottom player**, **Minified player**, **No player** and **Last used**. With **No player**, the page buttons can still control audio. Use **Audio → Narration settings → Open the player** to bring up the bottom player. **Keep player space** reserves room for the minified player before playback and has no effect with **No player**.
+In **Audio → Player settings**, **Player opens as** offers **Bottom player**, **Minified player**, **No player** and **Last used**. With **No player**, the page buttons can still control audio. Use **Audio → Open the player** to bring up the bottom player. **Keep player space** reserves room for the minified player before playback and has no effect with **No player**.
 
 Good to know:
 
-- **Whole sentences.** With the style tweak *Keep narrated sentences on one page* on, a narrated sentence that would be cut by a page break moves to the next page. Turn it on once for all books ([first run](install.md#-first-run)). It needs Fern's renderer, which loads only on KOReader v2026.07.1.
-- **Bluetooth turns itself on** when a read-along book opens. Switch that off in the narration settings if you read those books silently.
-- **Speed**, **Sleep timer** and **Chapters** are in the **Audio** tab.
-- **Audio → Dim text** defaults to **All around**. Choose **Only ahead** to leave text you’ve already heard at full contrast. **Surrounding text** still controls how much the other text fades.
-- **Daytime narration refresh trial** is an optional trial that refreshes the page differently in bright light. It is off unless you enable it in the narration settings.
+- **Whole sentences.** In read-along books made by Storyteller 3, Fern moves a narration cue to the next page when it would otherwise split and fits there. Longer cues can span pages. This works before Play, during narration and while paused. It needs Fern’s renderer, which loads only on KOReader v2026.07.1.
+- **Bluetooth turns itself on** when a read-along book opens. Turn off **Auto-enable for read-along** in **Settings → Connections → Bluetooth settings** if you read those books silently.
+- **Playback speed** is under **Audio → Playback & recordings**. **Audio chapters** and **Sleep timer** are on **Audio**. Choose a length and tap **Start timer**. While it runs, reopen **Sleep timer** to add time or choose **Stop timer**.
+- **Audio → Narration highlight → Dim text** defaults to **All around**. Choose **Only ahead** to leave text you’ve already heard at full contrast. **Surrounding text** still controls how much the other text fades.
+- **A calm page in Light mode.** As narration moves on, Fern redraws only the letters that change while **Surrounding text** dims the rest. In Night mode, on pages with color and while a window other than the player is over the page, the usual refresh stays. In either mode, highlighting the same sentence again leaves the screen alone when nothing on the page changed. Only **Highlight style** at **Invert colors** with **Surrounding text** at 100% is refreshed each time.
+- **Background Bluetooth wake trial** is an optional trial at the end of Bluetooth settings. When the Kobo wakes, Bluetooth turns on in the background, so page turns don’t wait for it. Bluetooth’s own controls, Play and opening or closing a book in that moment still do. It is off unless you turn it on.
 - Audio goes to Bluetooth headphones or speakers in stereo. The Kobo has no speaker.
 
 ## 🎧 Headphones
 
-**Audio → Headphones** in a book and **Settings → Audio → Bluetooth** on Home open Bluetooth settings.
+**Settings → Connections → Bluetooth settings** opens the Bluetooth page, on Home and in a book.
 
 - Tap a paired device to connect or disconnect.
-- For a new device, tap Bluetooth in the status bar, choose **Pair new headphones…**, then tap **Pair** beside its name.
+- For a new device, tap Bluetooth in the status bar, choose **Pair new device…**, then tap **Pair** beside its name.
 - If a connection fails in **Choose a device**, tap **Retry** or **Choose another pair**.
 - If Play or a double-tap opened **Choose a device**, the dialog closes and narration starts once any headphones are ready, even during a scan or pairing. Cancel to stop waiting.
 - Fern leaves saved AirPods alone when it detects playback or a call on another device. If that happens on wake, the player closes. Paused or free AirPods can reconnect automatically. Use **Play** or **Connect** to take them.
@@ -76,7 +77,7 @@ A sheet is a short list of actions that opens beside what you touched.
 | Tap a highlight | **Saved highlight**: its text, add note, style, color, adjust selection |
 | Tap a note | **Saved note** |
 | Tap a link | **Selected link**: follow it, or other actions for it |
-| Hold a book on Home | Open, add to collection, book details, select books, more |
+| Hold a book on Home | Open, add to collection, Reading status, Book details and More actions. **Select books** is under **More actions** |
 | Hold a Storyteller book | Download, book details |
 | Select several books | Add to collection, reading status, more |
 
@@ -86,13 +87,13 @@ A sheet is a short list of actions that opens beside what you touched.
 
 Home shows folders, local books and Storyteller books in a cover grid.
 
-- The ivory download badge marks Storyteller books that are available, queued or downloading. During download it shows the percentage.
-- **Settings → Library → Reading progress** is on by default and shows an ivory ribbon with the percentage on local books. Books with no saved reading progress show **To read** on two lines. A check inside a seal marks finished books.
-- **Settings → Library → Cover grid layout** sets rows and columns for each orientation. Portrait defaults to 4 × 3 and landscape to 5 × 2. The same dimensions apply in the file browser, and its other settings remain available there. Two more options are on by default.
-  - **Show current book** gives the last book you opened its own row on the first page if the book is on Home. Its cover stays uncropped. The title and author each get up to two lines, with an ellipsis when needed. The book appears only once, and later pages have the usual number of rows.
-  - **Hardcover** adds depth to book covers and Home ledges. Turn it off for flat covers and the original ledges. The Sleep screen keeps its original cover display.
-- Under **Settings → Library**, **Show shelves** is on by default and puts ledges below regular rows of covers. **Shelf style** offers Wood (the default) and Grayscale, both with inset ends. It also has **Wood color**, **Grain visibility**, and **Shelf angle** controls. **Home background** starts at Wood and can be changed independently to a plain surface, grain or one of 72 paper patterns.
-- **Storyteller.** Books on your server follow the books on the Kobo. Use **Search** in the status bar. The Home footer has **Sort books**, **Cloud** and **Sync**.
+- The ivory download badge marks Storyteller books that are available, queued or downloading. When the download size is known, it shows an arrow above the percentage.
+- **Home → Reading progress** is on by default and shows an ivory ribbon with the percentage on local books. Books with no saved reading progress show **To read** on two lines. Choosing Reading or On hold as Reading status changes **To read** to **0%**. A check inside a seal marks finished books.
+- **Home → Rows & columns** sets rows and columns for each orientation. The covers behind the open panel follow once you pause. Portrait defaults to 4 × 3 and landscape to 5 × 2. The same dimensions apply in the file browser, and its other settings remain available there. Two related options are on by default.
+  - **Show current book** on the Home panel gives the last book you opened its own row on the first page if the book is on Home. Its cover stays uncropped. The title and author each get up to two lines, with an ellipsis when needed. The book appears only once, and later pages have the usual number of rows.
+  - **Hardcover** under **Home → Covers & shelves** adds depth to book covers and Home ledges. Turn it off for flat covers and the original ledges. The Sleep screen keeps its original cover display.
+- Under **Home → Covers & shelves**, **Show shelves** is on by default and puts ledges below regular rows of covers. **Shelf style** offers Wood (the default) and Grayscale, both with inset ends. It also has **Wood color**, **Grain visibility**, and **Shelf angle** controls. **Home background** starts at Wood and can be changed independently to a plain surface, grain or one of 72 paper patterns.
+- **Storyteller.** Books on your server follow the books on the Kobo. **Search** in the status bar finds them and the books on the Kobo, also those in folders inside the Home folder. The Home footer has **Sort books**, **Cloud** and **Sync**.
 - Tap a folder to open the Home folder view over the grid. Go up from Home to use the file browser.
 
 ## 📶 Status bar
@@ -101,9 +102,9 @@ Home and the panel in a book share the same status bar. On Home, the background 
 
 Wi-Fi and Bluetooth icons are black when connected, gray when on but disconnected or connecting, and crossed out when off or unavailable. The Wi-Fi icon shows connection state only. Fern does not estimate signal strength.
 
-Tap the clock to see the time, date and current month with today highlighted. Tap **×** or outside the clock popup to close it. For 24-hour time, turn off **Settings → Language, time & units → Time and date → 12-hour clock**. AM/PM is the default for new installs. Updates keep the existing time format.
+Tap the clock to see the time, date and current month with today highlighted. Tap **×** or outside the clock popup to close it. For 24-hour time, turn off **Settings → System & language → Time and date → 12-hour clock**. AM/PM is the default for new installs. Updates keep the existing time format.
 
-Tap the Wi-Fi, Bluetooth or light icon for its controls. If you switched Wi-Fi or Bluetooth off in Fern, the first tap on Home turns it on. Tap again to open its controls.
+Tap the Wi-Fi, Bluetooth or light icon for its controls. When Wi-Fi is off, the first tap turns it on and connects, on Home and in a book. With no saved network nearby, the network list opens. If you switched Bluetooth off in Fern, the first tap on Home turns it on. Tap again to open the controls.
 
 In the Bluetooth popup, the **⋯** next to a paired device offers **Rename…**. The new name shows everywhere in Fern, and only in Fern: Kobo Home and your other devices keep the original. Save an empty name, or tap **Reset to original name**, to go back. Forgetting the device keeps its name in Fern, so it comes back if you pair the same device again.
 
@@ -113,19 +114,18 @@ In the Bluetooth popup, the **⋯** next to a paired device offers **Rename…**
 
 | Setting | What it does |
 |---|---|
-| **Palette** | 28 palettes in four families: Greens & sage, Rainbow pastels, Woods & earth, Bold & deep. The default is Sage |
+| **Light**, **Night** | Show each mode and switch the display to it. Night mode keeps the hue of the palette |
+| **Palette** | One grid of twelve named colors. The default is Sage. A color you chose earlier stays in the grid |
+| **Add a color**, **Edit color** | Up to twelve colors of your own, each with a name, set by Hue, Strength and Lightness |
 | **Intensity** | Medium, Strong (the default) or Vivid. A color e-ink screen shows about a third of a pastel's color, so stronger levels are what make a tint visible on the Libra Colour |
-| **Where colors apply** | Everywhere, menus and sheets, top panel only, or nowhere (classic gray) |
-| **Accent color** | Tints the selected tab and cards |
-| **Soft surfaces** | Tints menu and sheet backgrounds instead of white |
-| **Backgrounds and bars** | A soft wash of the palette on backgrounds, and color on the status bar and reading footer |
-| **Shelves follow the palette** | Home's shelves take the palette's color. Wood palettes keep the real wood |
-| **Highlights follow the palette** | New highlights use the palette. Saved ones keep their color |
-| **Contrast boost** | Darkens tinted text and icons slightly, for e-ink |
-| **Night palette** | Same as day, or a separate palette used automatically in night mode. Colors are shifted beforehand so they survive the inversion |
-| **Restore the default look** | Sage, Strong, everywhere |
+| **Set Light and Night separately** | Gives Night mode its own palette and intensity |
+| **Where colors apply** | Ten switches: icons, the selected tab mark, checks, card labels, the selected tab and cards, backgrounds, the top and bottom bars, shelves, highlights and **Contrast boost** |
+| **Color the top and bottom bars** | Plain bars and the reading footer take the palette's color. On by default |
+| **Shelves follow the palette** | The ledges on Home take the palette's color. Wood palettes keep the real wood. On by default |
+| **Highlights follow the palette** | New highlights use the palette. Saved ones keep their color. On by default, unless you chose a highlight color for all books |
+| **Restore the default look** | Sage at Strong, with every other choice on this page back at its default |
 
-With color rendering off, palettes become shades of gray and the press tint darkens by the intensity amount.
+With color rendering off, palettes become shades of gray.
 
 ## 🔋 Battery indicator
 
@@ -152,8 +152,8 @@ If holding the tab does not open the list on your device, see [Rollback](install
 
 ## 🔘 Page buttons
 
-- A short press turns one page, as always.
-- **Hold** a page button for half a second and release to jump to the first or last page of the book.
-- **Audio → Page buttons control audio** is on by default. While narration plays or is paused with the player in front, **Button press** defaults to **Sentence** and **Button hold** to **Volume**. Hold the upper button in portrait or the right button in landscape to raise the volume.
+- A press turns one page the moment the button goes down, in a book and on Home. Keeping it down does nothing more.
+- **Audio → Page & headphone buttons → Act on button down** is on by default. Turn it off if you want to hold the page buttons: a press then acts when you let go, and **holding** a button for half a second jumps to the first or last page of the book or of Home.
+- **Audio → Page & headphone buttons → Page buttons control audio** is on by default. While narration plays or is paused with the player in front, **Button press** defaults to **Sentence**, and the sentence changes as soon as the button goes down. **Button hold** defaults to **Volume** and is gray until you turn **Act on button down** off. Then hold the upper button in portrait or the right button in landscape to raise the volume.
 - Volume changes in ten steps. The bottom player shows the level inline. The volume indicator above the minified player clears after two seconds.
 - Choose **Button press** or **Button hold** to assign another action, such as **Back to narration** or **Bookmark sentence**.

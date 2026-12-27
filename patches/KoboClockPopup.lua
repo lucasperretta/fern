@@ -84,7 +84,7 @@ function Clock:icon(name)
     return Popup.icon(self, name, 4.6 * 4.2 * 14 / 12)
 end
 
--- Keep KoboPopup's modal input, press feedback and dismissal rules. Only
+-- Keep KoboPopup's modal input and dismissal rules. Only
 -- the close control is interactive. The calendar has no selectable dates.
 function Clock:rebuild()
     local metrics = Popup.closeMetrics()

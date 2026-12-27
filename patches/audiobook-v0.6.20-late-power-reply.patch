@@ -1,0 +1,25 @@
+--- a/btmanager.lua
++++ b/btmanager.lua
+@@ -707,11 +707,18 @@
+                 local state, received = get_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", 400)
+                 if received and state:match("boolean true") then return true end
+                 if received and state:match("boolean false") and not power_requested then
+-                    local _, ok = set_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", "variant:boolean:true", 700)
+-                    if not ok then break end
++                    local reply, ok = set_property(ADAPTER_PATH, ADAPTER_IFACE, "Powered", "variant:boolean:true", 700)
++                    if not ok then -- the error's name only: its text could name a device
++                        logger.warn("BTManager: power request not confirmed, BlueZ: "
++                            .. (reply:match("Error [%w_.]*%.([%w_]+)") or "no error name"))
++                    end
++                    -- No reply in that time is no refusal, nor is "busy": BlueZ may already be turning it on.
++                    local late = reply:find("org.freedesktop.DBus.Error.NoReply", 1, true)
++                        or reply:find("org.bluez.Error.Busy", 1, true)
++                    if not (ok or late) then break end
+                     power_requested = true
+-                    -- A late adapter still gets three chances to acknowledge the switch.
+-                    remaining = math.max(remaining, 3)
++                    -- A late adapter still gets three chances to acknowledge the switch, and such an answer just three.
++                    remaining = late and 3 or math.max(remaining, 3)
+                 end
+             end
+             if remaining > 0 then

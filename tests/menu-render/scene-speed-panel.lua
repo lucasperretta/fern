@@ -2,13 +2,16 @@
 -- states "Audio tab" and "Speed page" of docs/menu-redesign/speed.html: the
 -- Audio tab's Speed row and the Playback speed page it opens, in color,
 -- grayscale and night, with narration playing and stopped, a speed that is
--- not a quick speed, a full list being edited, a pressed chip and the corner
--- switch off. The Audio tab scenes also show Surrounding text, Page buttons
--- control audio (at its default, on) and its Button press and Button hold
--- selects (at their defaults, Volume and Play/pause, speed);
+-- not a quick speed, a full list being edited and the corner switch
+-- off. The Audio scenes also show Surrounding text, Page buttons
+-- control audio, its Button press and Button hold selects (at their
+-- defaults, Sentence and Volume) and Act on button down (at its default, on,
+-- so Button hold is gray);
 -- "audio-rows-normal-text" and its gray copy show Surrounding text at 100 %
 -- and the page-button switch off (both selects disabled),
--- "audio-rows-selects-*" show press Sentence and hold Volume,
+-- "audio-rows-selects-*" show press Sentence and hold Volume as saved choices,
+-- "audio-rows-down-off-*" the same with Act on button down off, Button hold
+-- in use,
 -- "button-press-page-*" and "button-hold-page-*" show a select open (its page
 -- of choices), and the "-landscape" scenes lay the panel out on a landscape
 -- screen ("-page2": the Audio tab's second page there).
@@ -213,6 +216,7 @@ function configurable:getValue(name) return self[name] end
 -- opts: state ("playing", "stopped"), speed, quick, corner, dim (the stored
 -- Surrounding text dim), buttons (false: page buttons control audio off),
 -- press_choice and hold_choice (the page-button selects' saved choices),
+-- on_down (false: Act on button down off),
 -- timer (seconds left on a running sleep timer), real (the plugin's own
 -- main.lua sleep timer and mediasync.lua chapter list, staged in
 -- /patches/audiobook/, see `realPlugin` below).
@@ -220,7 +224,8 @@ local realPlugin
 local function reader(opts)
     local store = { playback_speed = opts.speed or 1.1, quick_speeds = opts.quick,
         corner_speed_button = opts.corner, aligned_focus_dim = opts.dim, page_buttons_audio = opts.buttons,
-        page_buttons_press = opts.press_choice, page_buttons_hold = opts.hold_choice }
+        page_buttons_press = opts.press_choice, page_buttons_hold = opts.hold_choice,
+        page_buttons_on_down = opts.on_down }
     local plugin = { _init_ok = true, path = plugin_path, _hasMediaOverlays = function() return false end,
         getSleepTimerRemaining = function() return opts.timer or 0 end }
     function plugin:getSetting(key, default)
@@ -323,7 +328,7 @@ end
 
 -- opts: the reader's, plus page (open Playback speed), select (open the row
 -- of that name: a select's page of choices), next_page (the tab's second
--- page), edit, press (a chip index), color, night, landscape.
+-- page), edit, color, night, landscape.
 local function panelScene(name, opts)
     opts = opts or {}
     Theme.reset()
@@ -366,17 +371,6 @@ local function panelScene(name, opts)
     end
     underlay()
     panel:paintTo(screen.bb, 0, 0)
-    if opts.press then
-        -- A chip while it is held: the press tint the panel paints on touch.
-        local chips
-        for _, widget in ipairs(panel.widgets) do
-            if widget.zones and widget.chip_h then chips = widget end
-        end
-        panel._button_press = { target = assert(chips, "no chips").zones[opts.press], down = true }
-        underlay()
-        panel:paintTo(screen.bb, 0, 0)
-        panel._button_press = nil
-    end
     if opts.over then
         -- What the row opens, painted over the panel as the window stack would.
         for _, widget in ipairs(opts.over(panel, ui) or {}) do widget:paintTo(screen.bb, 0, 0) end
@@ -422,6 +416,12 @@ scene("audio-rows-selects-gray", with(SELECTS, { color = false }))
 scene("audio-rows-selects-night", with(SELECTS, { night = true }))
 scene("audio-rows-selects-landscape", with(SELECTS, { landscape = true }))
 scene("audio-rows-selects-landscape-page2", with(SELECTS, { landscape = true, next_page = true }))
+local DOWN_OFF = with(SELECTS, { on_down = false })
+scene("audio-rows-down-off", DOWN_OFF)
+scene("audio-rows-down-off-gray", with(DOWN_OFF, { color = false }))
+scene("audio-rows-down-off-night", with(DOWN_OFF, { night = true }))
+scene("audio-rows-down-off-landscape", with(DOWN_OFF, { landscape = true }))
+scene("audio-rows-down-off-landscape-page2", with(DOWN_OFF, { landscape = true, next_page = true }))
 scene("button-press-page", { select = "Button press" })
 scene("button-press-page-gray", { select = "Button press", color = false })
 scene("button-press-page-night", { select = "Button press", night = true })
@@ -438,7 +438,6 @@ scene("speed-page-night", { page = true, night = true })
 scene("speed-page-not-quick", { page = true, speed = 1.15 })
 scene("speed-page-stopped", { page = true, state = "stopped", speed = 1.3 })
 scene("speed-page-slowest", { page = true, speed = 0.5, corner = false })
-scene("speed-page-pressed", { page = true, press = 5 })
 scene("speed-page-edit", { page = true, edit = true, speed = 1.25, quick = FULL })
 scene("speed-page-edit-gray", { page = true, edit = true, speed = 1.25, quick = FULL, color = false })
 scene("speed-page-edit-night", { page = true, edit = true, speed = 1.25, quick = FULL, night = true })

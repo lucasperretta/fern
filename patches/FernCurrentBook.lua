@@ -1,5 +1,4 @@
--- Home's current book. Only use the cover grid's decoded pixels and metadata.
--- Even checking the shared book card cache would check file timestamps.
+-- Home's current book. The painter uses prepared metadata and decoded pixels.
 local BB = require("ffi/blitbuffer")
 local Font = require("ui/font")
 local Geom = require("ui/geometry")
@@ -7,8 +6,52 @@ local RenderImage = require("ui/renderimage")
 local Screen = require("device").screen
 local Text = require("ui/widget/textwidget")
 local _ = require("gettext")
+local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_rounded, roundedBuffer = pcall(dofile, directory .. "FernRoundedCorners.lua")
 local floor, min, max = math.floor, math.min, math.max
 local M = {}
+local overlay_loader, audio_lookup
+
+local function timeLeft(seconds)
+    if type(seconds) ~= "number" or not (seconds > 0 and seconds < math.huge) then return end
+    if seconds < 60 then return _("<1 min left") end
+    local minutes = math.floor(seconds / 60)
+    local hours, rest = math.floor(minutes / 60), minutes % 60
+    if hours == 0 then return string.format(_("%d min left"), minutes) end
+    if rest == 0 then return string.format(_("%d h left"), hours) end
+    return string.format(_("%d h %d min left"), hours, rest)
+end
+
+-- Called when Home builds page one, never during paint or the status bar tick.
+function M.prepareAudio(entry, plugin)
+    if not entry then return end
+    entry._fern_audio_time_left = nil
+    local path = entry.path
+    if not (type(path) == "string" and path:lower():match("%.epub$") and plugin and plugin.path) then return end
+    local settings = G_reader_settings:readSetting("audiobook_settings")
+    local positions = type(settings) == "table" and settings.aligned_positions
+    if type(positions) ~= "table" then return end
+    local mark
+    for _, position in pairs(positions) do
+        if type(position) == "table" and position.path == path then mark = position; break end
+    end
+    if not mark then return end
+    local ok, label = pcall(function()
+        local attr = require("libs/libkoreader-lfs").attributes(path)
+        if not attr then return end
+        if audio_lookup and audio_lookup.mark == mark and audio_lookup.size == attr.size
+                and audio_lookup.modified == attr.modification and audio_lookup.plugin_path == plugin.path then
+            return audio_lookup.text
+        end
+        if not overlay_loader then overlay_loader = dofile(plugin.path .. "/epubmediaoverlay.lua") end
+        if not overlay_loader.cachedSecondsLeft then return end
+        local value = timeLeft(overlay_loader:cachedSecondsLeft(path, plugin.path, mark.audio_path, mark.position))
+        audio_lookup = { mark = mark, plugin_path = plugin.path, size = attr.size,
+            modified = attr.modification, text = value }
+        return value
+    end)
+    if ok then entry._fern_audio_time_left = label end
+end
 
 local function round(n) return floor(n + 0.5) end
 local function mix(a, b, alpha) return round(a + alpha * (b - a)) end
@@ -167,9 +210,12 @@ local function fit(theme, art, source, w, h)
     local bitmap = RenderImage:scaleBlitBuffer(source, w, h, false)
     if not bitmap then return end
     local ok, palette = pcall(sample, theme, source)
-    local current = { source = source, w = w, h = h, bitmap = bitmap, palette = ok and palette or nil }
+    local current = { source = source, w = w, h = h, bitmap = bitmap, palette = ok and palette or nil,
+        source_w = source:getWidth(), source_h = source:getHeight() }
     art._fern_current_fit = current
-    if saved and not rawequal(saved.bitmap, saved.source) then saved.bitmap:free() end
+    if saved and not saved.kept and not rawequal(saved.bitmap, saved.source) then saved.bitmap:free() end
+    -- Home may keep the finished cover for the next visit to its page.
+    if art._fern_keep_fit then art._fern_keep_fit(current) end
     return current
 end
 
@@ -187,6 +233,23 @@ local function book(bb, x, y, size, ink)
             bb:paintRect(x + half + i, top + height, 1, stroke, ink)
         end
     end
+end
+
+local function headphones(bb, x, y, size, ink)
+    local radius = floor(size / 2) - 2
+    local stroke = max(1, round(size * 0.085))
+    local previous = 0
+    for dx = -radius, radius do
+        local rise = round(math.sqrt(radius * radius - dx * dx))
+        bb:paintRectRGB32(x + radius + 2 + dx, y + radius - max(rise, previous), 1,
+            stroke + math.abs(rise - previous), ink)
+        previous = rise
+    end
+    local cup = max(2, round(size * 0.20))
+    local line = y + radius - stroke
+    local corners = has_rounded and not BB.isColor8(ink) and roundedBuffer(bb) or bb
+    corners:paintRoundedRectRGB32(x + 2, line, cup, size - radius, ink, stroke)
+    corners:paintRoundedRectRGB32(x + size - 2 - cup, line, cup, size - radius, ink, stroke)
 end
 
 local function textWidget(value, face, w, ink)
@@ -251,7 +314,7 @@ local function wrap(value, face, w, balance)
     return lines
 end
 
-local function labels(bb, x, y, w, h, scale, title, author, ink, title_ink, byline, rule)
+local function labels(bb, x, y, w, h, scale, title, author, audio_time, ink, title_ink, byline, rule)
     local dpi = Screen:scaleBySize(1000) / 1000
     local function font(name, size)
         return Font:getFace(name, max(1 / dpi, (round(size * scale) - 0.5) / dpi))
@@ -260,6 +323,8 @@ local function labels(bb, x, y, w, h, scale, title, author, ink, title_ink, byli
     local count = select(2, title:gsub("[^\128-\191]", ""))
     local title_size, author_size, title_face, author_face, width
     local titles, authors, title_step, author_step, gap, author_gap, height
+    local time_size, time_gap = 31, 18
+    local time_face, time_space, show_time
     repeat
         width = min(w, round(812 * scale))
         author_size = 42
@@ -284,6 +349,16 @@ local function labels(bb, x, y, w, h, scale, title, author, ink, title_ink, byli
         gap, author_gap = busy and 49 or 71, busy and 17 or 24
         height = 36 + gap + title_size + (#titles - 1) * title_step
         if #authors > 0 then height = height + author_gap + author_size + (#authors - 1) * author_step end
+        show_time = false
+        if audio_time and round(32 * scale) >= 8 then
+            time_face, time_space = font(regular, time_size), round(46 * scale)
+            if width > time_space + 1 then
+                local probe = textWidget(audio_time, time_face, width - time_space, ink)
+                show_time = not probe:isTruncated()
+                probe:free()
+            end
+            if show_time then height = height + time_gap + time_size end
+        end
         if (height + 28) * scale <= h then break end
         scale = h / (height + 29)
     until false
@@ -323,10 +398,17 @@ local function labels(bb, x, y, w, h, scale, title, author, ink, title_ink, byli
     for row, value in ipairs(authors) do
         draw(value, author_face, x, round(baseline + (row - 1) * author_step * scale), width, byline)
     end
+    if show_time then
+        local time_base = round(top + (height - time_size * 0.19) * scale)
+        local size = round(32 * scale)
+        headphones(bb, x, time_base - round(size * 0.84), size, byline)
+        draw(audio_time, time_face, x + time_space, time_base, width - time_space, byline)
+    end
 end
 
--- Paint each shade once so faint bands survive blitter rounding.
-local function ambient(bb, x, y, w, h, radius, blur, drop, strength)
+-- Paint each shade once so faint bands survive blitter rounding. With `power`
+-- the shade thins out at once from the edge, instead of staying dark beside it.
+local function ambient(bb, x, y, w, h, radius, blur, drop, strength, power)
     local blend = Screen.night_mode and bb.lightenRect or bb.darkenRect
     local function inset(row, height, r)
         local d = max(0, r - min(row + 0.5, height - row - 0.5))
@@ -338,7 +420,7 @@ local function ambient(bb, x, y, w, h, radius, blur, drop, strength)
         local spread = round(blur * band / bands)
         local t = 1 - band / bands
         layers[#layers + 1] = { spread = spread, top = drop - spread, height = h + 2 * spread,
-            alpha = strength * t * t * (3 - 2 * t) }
+            alpha = strength * (power and t ^ power or t * t * (3 - 2 * t)) }
     end
     local row, last = layers[1].top, drop + h + layers[1].spread
     local straight_top, straight_end = drop + radius, h - radius
@@ -380,6 +462,29 @@ local function place(widget, x, y, w, h)
     widget.dimen = d
 end
 
+local function fineCoverEdge(bb, x, y, w, h, dx, dy, scale, ink)
+    local width = max(1, round(scale * 2))
+    local taper = max(1, round(scale * 14))
+    local rgb = ink:getColorRGB32()
+    local function edge(left, top, span, rows, alpha)
+        bb:blendRectRGB32(left, top, span, rows, BB.ColorRGB32(rgb.r, rgb.g, rgb.b, round(alpha * 255)))
+    end
+    for row = 0, h - 1 do
+        local t = min(1, row / taper, (h - 1 - row) / taper)
+        if t > 0 then edge(x - width, y + row, width, 1, 0.30 * t * t * (3 - 2 * t)) end
+    end
+    for col = 0, w - 1 do
+        local t = min(1, col / taper)
+        local corner = max(0, (col - w * 0.78) / (w * 0.22))
+        local alpha = (0.33 + 0.08 * corner * corner) * t * t * (3 - 2 * t)
+        if alpha > 0 then edge(x + col, y + h, 1, 1, alpha) end
+    end
+    for col = 0, dx - 1 do
+        local t = 1 - col / dx
+        edge(x + w + col, y + h - floor(col * dy / dx), 1, 1, 0.41 * t * t * (3 - 2 * t))
+    end
+end
+
 function M.paint(item, bb, x, y)
     item._fern_current_painted = false
     local theme = package.loaded.kobo_theme or package.loaded.kobo_theme_fallback
@@ -393,7 +498,11 @@ function M.paint(item, bb, x, y)
             or w < 100 or h < 48 then return false end
     local title, author = metadata(item, frame)
     if not title then return false end
-    local sw, sh = source:getWidth(), source:getHeight()
+    -- A kept cover is already fitted: measure the artwork it was made from.
+    local fitted = art._fern_current_fit
+    if not (fitted and rawequal(fitted.source, source)) then fitted = nil end
+    local sw = fitted and fitted.source_w or source:getWidth()
+    local sh = fitted and fitted.source_h or source:getHeight()
     if sw < 1 or sh < 1 then return false end
 
     -- The Home grid supplies the Midway card's bounds. Keep the full
@@ -418,14 +527,32 @@ function M.paint(item, bb, x, y)
     local cx, cy = x + w - right - cw - dx, y + dy + floor((h - ch - dy) / 2)
     local rgb = Screen:isColorEnabled() and bb:getType() == BB.TYPE_BBRGB32
     local fill, ink, title_ink, byline, rule = colors(theme, cover.palette, rgb)
-    local rounded = rgb and bb.paintRoundedRectRGB32 or bb.paintRoundedRect
     local radius = round(25 * finish_scale)
     ambient(bb, x, y, w, h, radius, round(32 * finish_scale), round(4 * finish_scale), 0.13)
-    rounded(bb, x, y, w, h, fill, radius)
-    labels(bb, x + padding, y, cx - x - 2 * padding, h, scale, title, author, ink, title_ink, byline, rule)
+    if rgb then
+        local corners = has_rounded and roundedBuffer(bb) or bb
+        corners:paintRoundedRectRGB32(x, y, w, h, fill, radius)
+    else
+        bb:paintRoundedRect(x, y, w, h, fill, radius)
+    end
+    labels(bb, x + padding, y, cx - x - 2 * padding, h, scale, title, author,
+        item.entry._fern_audio_time_left, ink, title_ink, byline, rule)
     local blit = Screen.sw_dithering and bb.ditherblitFrom or bb.blitFrom
-    ambient(bb, cx, cy - dy, cw + dx, ch + dy, 0,
-        round(24 * finish_scale), round(2 * finish_scale), 0.17)
+    local blur, drop = round(35 * finish_scale), round(4 * finish_scale)
+    ambient(bb, cx, cy - dy, cw + dx, ch + dy, 0, blur, drop, 0.12, 2.2)
+    if dx > 0 and dy > 0 then
+        -- The slanted corners of the binding leave these two squares uncovered:
+        -- each gets the shade beside it, which is fainter above the book.
+        local blend = Screen.night_mode and bb.lightenRect or bb.darkenRect
+        local function beside(distance) return 0.12 * max(0, 1 - distance / max(1, blur)) ^ 2.2 end
+        blend(bb, cx, cy - dy, dx, dy, beside(drop))
+        blend(bb, cx + cw, cy + ch - dy, dx, dy, beside(blur / 16))
+    end
+    local card_luma = theme.luma({ fill:getR(), fill:getG(), fill:getB() })
+    if Screen.night_mode then card_luma = 255 - card_luma end
+    if card_luma < 90 then
+        fineCoverEdge(bb, cx, cy, cw, ch, dx, dy, finish_scale, byline)
+    end
     if hardcover then hardcover.back(bb, cx, cy, cw, ch, dx, dy) end
     blit(bb, cover.bitmap, cx, cy, 0, 0, cw, ch)
     if Screen.night_mode then bb:invertRect(cx, cy, cw, ch) end

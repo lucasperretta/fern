@@ -39,7 +39,7 @@ API for the book and the listening lock screen:
     bar:onGesture(ges)       -> true when the bar took the gesture
     bar:handleEvent(event)   the same for an "onGesture" Event
     bar:setLockScreenMode(on), bar:isLockScreenMode()
-    bar:refresh(part[, mode]) part: "time", "progress", "loading", "play",
+    bar:refresh(part[, mode, force]) part: "time", "progress", "loading", "play",
                              "speed", "sleep", "volume", "title", "lock", "all"
     bar:cancelHold()         drop a hold-to-unlock in progress
     bar:free()
@@ -192,7 +192,7 @@ end
 
 function PlayerBar:_paper()
     local p = self.player
-    if p and p._getThemeBackground then return p:_getThemeBackground() end
+    if p and p._getThemeBackground and not (self.lock_screen and p.lock_screen_dark) then return p:_getThemeBackground() end
     return Blitbuffer.COLOR_WHITE
 end
 
@@ -285,6 +285,7 @@ function PlayerBar:_timeShape()
 end
 
 function PlayerBar:_layout()
+    self._curves_cache = nil
     U = min(Screen:getWidth(), Screen:getHeight()) / 632
     local D = self.DP
     local W = self.width
@@ -414,14 +415,100 @@ function PlayerBar:isLockScreenMode() return self.lock_screen end
 
 -- ── Painting ────────────────────────────────────────────────────────────
 
+-- Stock draws RGB corners and the progress dot one pixel at a time. That
+-- gets expensive when LuaJIT stops compiling the pixel setters. Ask stock
+-- for the shape once, then paint its horizontal runs with the current ink.
+-- Only geometry survives a paint, never colors, paper or framebuffer data.
+local function curveRuns(bb, r, bw, n)
+    local rows = {}
+    local pen = { canUseCbb = function() return false end }
+    function pen:setPixelClamped(x, y)
+        local row = rows[y]
+        if not row then row = {}; rows[y] = row end
+        row[x] = true
+    end
+    if bw then
+        bb.paintRoundedCorner(pen, 0, 0, n, n, bw, r, Blitbuffer.COLOR_BLACK)
+    else
+        bb.paintCircle(pen, r, r, r)
+    end
+    local runs = {}
+    for y, row in pairs(rows) do
+        local x = 0
+        while x < n do
+            if row[x] then
+                local start = x
+                repeat x = x + 1 until not row[x]
+                runs[#runs + 1], runs[#runs + 2], runs[#runs + 3] = start, y, x - start
+            else
+                x = x + 1
+            end
+        end
+    end
+    return runs
+end
+
+function PlayerBar:_curves(bb, color, accent)
+    -- A wrapper may bind the drawing methods to its own buffer.
+    if type(bb) ~= "cdata" then return bb end
+    local cache = self._curves_cache
+    -- The temporary Hold to unlock layer shares the current paint's runs.
+    if accent then
+        local appearance = table.concat({ bb:getType(), bb:getRotation(), bb:getInverse(),
+            color and 1 or 0, Screen.night_mode and 1 or 0, self._time_paper,
+            accent[1], accent[2], accent[3] }, "/")
+        if not cache or cache.appearance ~= appearance then
+            cache = { appearance = appearance }
+            self._curves_cache = cache
+        end
+    elseif not cache then
+        return bb
+    end
+    local function draw(x, y, r, c, bw, w, h)
+        -- Stock fills one pixel past the radius. Leave a gap beyond that
+        -- so each run can follow its own corner as the progress pill grows.
+        local n = 2 * r + 3
+        local dx, dy = bw and w - n or 0, bw and h - n or 0
+        local key = r .. "/" .. (bw or "circle")
+        local runs = cache[key]
+        if not runs then
+            runs = curveRuns(bb, r, bw, n)
+            cache[key] = runs
+        end
+        local fill = Blitbuffer.isColor8(c) and bb.paintRect or bb.paintRectRGB32
+        for i = 1, #runs, 3 do
+            local u, v = runs[i], runs[i + 1]
+            fill(bb, x + u + (u > r and dx or 0), y + v + (v > r and dy or 0), runs[i + 2], 1, c)
+        end
+    end
+    -- Keep stock's straight edges, radius limits and native grayscale corners.
+    local pen = {
+        paintBorder = bb.paintBorder, paintBorderRGB32 = bb.paintBorderRGB32,
+        paintRoundedRect = bb.paintRoundedRect, paintRoundedRectRGB32 = bb.paintRoundedRectRGB32,
+        paintRect = function(_, ...) bb:paintRect(...) end,
+        paintRectRGB32 = function(_, ...) bb:paintRectRGB32(...) end,
+    }
+    function pen:paintRoundedCorner(x, y, w, h, bw, r, c)
+        if Blitbuffer.isColor8(c) and bb:canUseCbb() then
+            return bb:paintRoundedCorner(x, y, w, h, bw, r, c, 0)
+        end
+        draw(x, y, r, c, bw, w, h)
+    end
+    function pen:paintCircle(x, y, r, c)
+        draw(x - r, y - r, r, c)
+    end
+    return pen
+end
+
 --- Rectangles in a palette color: RGB on a color screen, the luma in
 --- grayscale. Night mode inverts the screen: `keep` paints the complement
 --- so an accent stays green (as the loading bar and Home's marks do);
 --- neutral grays invert with the page.
-function PlayerBar:_painter(bb)
+function PlayerBar:_painter(bb, accent)
     local color = Screen.isColorEnabled and Screen:isColorEnabled() and bb.paintRectRGB32 and true or false
     local night = Screen.night_mode
-    local P = {}
+    local curves = self:_curves(bb, color, accent)
+    local P = { curves = curves }
     function P.color(c, keep)
         if night and keep then c = { 255 - c[1], 255 - c[2], 255 - c[3] } end
         if color then return Blitbuffer.ColorRGB32(c[1], c[2], c[3], 0xFF) end
@@ -435,11 +522,11 @@ function PlayerBar:_painter(bb)
     function P.rrect(x, y, w, h, r, c, keep)
         if w <= 0 or h <= 0 then return end
         local v = P.color(c, keep)
-        if color then bb:paintRoundedRectRGB32(x, y, w, h, v, r) else bb:paintRoundedRect(x, y, w, h, v, r) end
+        if color then curves:paintRoundedRectRGB32(x, y, w, h, v, r) else curves:paintRoundedRect(x, y, w, h, v, r) end
     end
     function P.border(x, y, w, h, bw, r, c, keep)
         local v = P.color(c, keep)
-        if color then bb:paintBorderRGB32(x, y, w, h, bw, v, r) else bb:paintBorder(x, y, w, h, bw, v, r) end
+        if color then curves:paintBorderRGB32(x, y, w, h, bw, v, r) else curves:paintBorder(x, y, w, h, bw, v, r) end
     end
     return P
 end
@@ -486,6 +573,32 @@ function PlayerBar:_fade(bb, x, y, w, h)
     if w > 0 and h > 0 and bb.lightenRect then bb:lightenRect(x, y, w, h, self.FADE) end
 end
 
+--- Paint what Night mode shows on a screen in Light mode: `paint` draws with
+--- Night mode's choices into the buffer it is given, at 0, 0. That is inverted,
+--- as Night mode inverts the screen, and copied to `bb` when finished: any refresh
+--- shows what stands in `bb`, so nothing light may stand there meanwhile.
+--- The buffer starts as the inverted screen: the pixels that `paint` doesn't
+--- touch (outside the round corners) stay as they were.
+function PlayerBar.paintDark(bb, x, y, w, h, paint)
+    local night = Screen.night_mode
+    local layer = Blitbuffer.new(w, h, bb:getType())
+    layer:blitFrom(bb, 0, 0, x, y, w, h)
+    layer:invertRect(0, 0, w, h)
+    Screen.night_mode = true
+    local ok, err = pcall(paint, layer)
+    Screen.night_mode = night
+    if ok then
+        layer:invertRect(0, 0, w, h)
+        bb:blitFrom(layer, x, y, 0, 0, w, h)
+    end
+    layer:free()
+    if not ok then error(err, 0) end
+end
+
+local function paperGray(paper)
+    return type(paper) == "number" and paper or paper.a
+end
+
 function PlayerBar:paintTo(bb, x, y)
     -- The clock labels follow the total's shape; a longer total lays out again.
     if self._time_shape ~= self:_timeShape() then self:_layout() end
@@ -500,22 +613,54 @@ function PlayerBar:paintTo(bb, x, y)
         self._clean_fill = nil
         self:_openRefresh()
     end
-    local P = self:_painter(bb)
+    self:invalidateTime()
+    -- The listening lock screen without a cover is black in Light mode too.
+    if self.lock_screen and self:_p().lock_screen_dark and not Screen.night_mode then
+        self.paintDark(bb, x, y, L.w, L.h, function(layer) self:_paint(layer, 0, 0) end)
+    else
+        self:_paint(bb, x, y)
+    end
+    -- Remember only a completed paint in the current screen context.
+    if not self:_loadingText() and bb == rawget(Screen, "bb") then
+        self._time_layout, self._time_screen = L, bb
+        self._time_x, self._time_y = x, y
+        self._time_night, self._time_dark = Screen.night_mode, self:_p().lock_screen_dark
+    end
+end
+
+-- Only the active Play or Pause and the dot need a lighter Night color.
+-- The painter takes visible RGB, so undo the buffer inversion here.
+function PlayerBar:activeAccent(accent, locked)
+    local theme = package.loaded.kobo_theme
+    if not self.lock_screen and not locked and not self:_p()._loading_text
+            and Screen.night_mode and Screen.isColorEnabled and Screen:isColorEnabled()
+            and theme and theme.primaryFill and theme.display then
+        local c = theme.display(theme.primaryFill())
+        return { 255 - c[1], 255 - c[2], 255 - c[3] }
+    end
+    return accent
+end
+
+function PlayerBar:_paint(bb, x, y)
+    local L = self.L
     local pal = self.palette
     local accent = self.accent()
     local paper = self:_paper()
+    self._time_paper = paperGray(paper)
+    local P = self:_painter(bb, accent)
     local locked = self:controlsLocked()
 
     -- Paper with a rounded top edge: the edge color as a rounded band, the
     -- paper inset by the border, then the rest of the bar.
     local r, bw = L.radius, L.border
     P.rrect(x, y, L.w, 2 * r + bw, r, pal.edge)
-    bb:paintRoundedRect(x + bw, y + bw, L.w - 2 * bw, 2 * r, paper, max(0, r - bw))
+    P.curves:paintRoundedRect(x + bw, y + bw, L.w - 2 * bw, 2 * r, paper, max(0, r - bw))
     bb:paintRect(x, y + r + bw, L.w, L.h - r - bw, paper)
 
     self:_paintTitleRow(bb, x, y, P, locked)
-    self:_paintProgressRow(bb, x, y, P, accent)
-    self:_paintTransport(bb, x, y, P, accent, locked)
+    local active = self:activeAccent(accent, locked)
+    self:_paintProgressRow(bb, x, y, P, accent, active)
+    self:_paintTransport(bb, x, y, P, active, locked)
     self:_paintChips(bb, x, y, P, accent, paper, locked)
 end
 
@@ -528,16 +673,17 @@ function PlayerBar:_paintTitleRow(bb, x, y, P, locked)
     -- Title, then its count in the muted ink; the count stays whole and the
     -- title gives way with an ellipsis.
     local count = self:_positionText()
-    local count_w = count ~= "" and self:_measure(count, D.title_font, false) or 0
+    -- Save battery on repeated paints: measure the widget we will draw.
+    local c = count ~= "" and self:_text("count", count, D.title_font, false, muted)
+    local cs = c and c:getSize()
+    local count_w = cs and cs.w or 0
     local title_max = max(S(40), L.text_max - count_w)
     local title = self:_text("title", self:_titleText(), D.title_font, true, ink, title_max)
     local ts = title:getSize()
     local ty = y + L.r1.y + floor((L.r1.h - ts.h) / 2)
     title:paintTo(bb, x + L.text_x, ty)
     local cx = L.text_x + ts.w
-    if count ~= "" then
-        local c = self:_text("count", count, D.title_font, false, muted, nil)
-        local cs = c:getSize()
+    if c then
         c:paintTo(bb, x + cx, y + L.r1.y + floor((L.r1.h - cs.h) / 2))
         cx = cx + cs.w
     end
@@ -555,7 +701,7 @@ function PlayerBar:_paintTitleRow(bb, x, y, P, locked)
     end
 end
 
-function PlayerBar:_paintProgressRow(bb, x, y, P, accent)
+function PlayerBar:_paintProgressRow(bb, x, y, P, accent, active)
     local L, D = self.L, self.DP
     local loading = self:_loadingText()
     if loading then
@@ -585,9 +731,9 @@ function PlayerBar:_paintProgressRow(bb, x, y, P, accent)
     -- Knob: accent dot in a paper ring with a thin tinted edge.
     local cx, cy = x + t.x + fw, y + t.y + tr
     local kr = L.knob_r
-    bb:paintCircle(cx, cy, L.knob_reach, P.color(self.mix(accent, self.TINT.knob_edge), true))
-    bb:paintCircle(cx, cy, kr + S(D.knob_ring), self:_paper())
-    bb:paintCircle(cx, cy, kr, P.color(accent, true))
+    P.curves:paintCircle(cx, cy, L.knob_reach, P.color(self.mix(accent, self.TINT.knob_edge), true))
+    P.curves:paintCircle(cx, cy, kr + S(D.knob_ring), self:_paper())
+    P.curves:paintCircle(cx, cy, kr, P.color(active, true))
 end
 
 function PlayerBar:_paintTransport(bb, x, y, P, accent, locked)
@@ -625,7 +771,7 @@ function PlayerBar:_chipFrame(bb, x, y, r, P, paper, style, accent)
         P.rrect(x + r.x + L.chip_bw, y + r.y + L.chip_bw, r.w - 2 * L.chip_bw, r.h - 2 * L.chip_bw,
             max(0, rad - L.chip_bw), tint, true)
     else
-        bb:paintRoundedRect(x + r.x, y + r.y, r.w, r.h, paper, rad)
+        P.curves:paintRoundedRect(x + r.x, y + r.y, r.w, r.h, paper, rad)
         P.border(x + r.x, y + r.y, r.w, r.h, L.chip_bw, rad, self.palette.mid)
     end
 end
@@ -700,8 +846,12 @@ end
 
 -- ── Refresh ─────────────────────────────────────────────────────────────
 
+function PlayerBar:invalidateTime()
+    self._time_layout, self._time_screen = nil, nil
+end
+
 --- The screen rectangle of a part, from the last paint (nil before it).
-function PlayerBar:partRect(part)
+function PlayerBar:partRect(part, tick)
     local d, L = self.dimen, self.L
     if not d then return nil end
     local r
@@ -709,8 +859,19 @@ function PlayerBar:partRect(part)
     if part == "time" and self._time_shape ~= self:_timeShape() then part = "loading" end
     if part == "time" then
         local a, b = L.time_left, L.time_right
-        return { Geom:new{ x = d.x + a.x, y = d.y + a.y, w = a.w, h = a.h },
-            Geom:new{ x = d.x + b.x, y = d.y + b.y, w = b.w, h = b.h } }
+        local left = Geom:new{ x = d.x + a.x, y = d.y + a.y, w = a.w, h = a.h }
+        -- Save battery only on an elapsed-only tick. Forced paints, loading,
+        -- changes of paper and a new layout still get both labels.
+        if tick and self._time_layout == L and self._time_screen == rawget(Screen, "bb")
+                and self._time_x == d.x and self._time_y == d.y
+                and self._time_night == Screen.night_mode and self._time_dark == self:_p().lock_screen_dark
+                and not self:_loadingText() and self._time_paper == paperGray(self:_paper()) then
+            local elapsed, total = self:_times()
+            if self._texts.elapsed._k_text ~= elapsed and self._texts.total._k_text == total then
+                return { left }
+            end
+        end
+        return { left, Geom:new{ x = d.x + b.x, y = d.y + b.y, w = b.w, h = b.h } }
     elseif part == "progress" then r = L.seek
     elseif part == "loading" then r = L.r2
     elseif part == "play" then r = L.play
@@ -737,12 +898,13 @@ end
 --- forward stay "ui", except for one GC16 of the row now and then (see
 --- _knobTrailDue): "ui" steps left a faint dashed trail of the knob's paper
 --- ring in the fill behind it on the Kobo.
-function PlayerBar:refresh(part, mode)
+function PlayerBar:refresh(part, mode, force)
     self:_noteShown()
-    local rects = self:partRect(part or "all")
+    if part == "loading" then self:invalidateTime() end
+    local eink = not mode and Device.hasEinkScreen and Device:hasEinkScreen()
+    local rects = self:partRect(part or "all", part == "time" and eink and not force)
     if not rects then return end
     if not mode then
-        local eink = Device.hasEinkScreen and Device:hasEinkScreen()
         local tick = part == "time" or part == "lock_fill" or (part == "progress" and self._scrubbing)
         mode = (eink and tick) and "fast" or "ui"
         -- The host still repaints the bar (mode nil: no refresh of its
@@ -842,7 +1004,10 @@ end
 
 --- A host that no longer shows the bar has closed it.
 function PlayerBar:_noteShown()
-    if not self:_hostShows() then open_on[self:_owner()] = nil end
+    if not self:_hostShows() then
+        self:invalidateTime()
+        open_on[self:_owner()] = nil
+    end
 end
 
 --- The bar's paint at an open: REAGL of the bar's rectangle after the
@@ -1158,6 +1323,8 @@ function PlayerBar:_finishHold()
 end
 
 function PlayerBar:free()
+    self._curves_cache = nil
+    self:invalidateTime()
     self:cancelHold(true)
     for _k, icon in pairs(self._icons) do if icon.free then icon:free() end end
     for _k, t in pairs(self._texts) do if t.free then t:free() end end

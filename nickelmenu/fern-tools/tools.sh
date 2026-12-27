@@ -5,7 +5,7 @@
 #
 # NickelMenu's cmd_output throws away the output when a command exits non-zero and
 # shows only "process exited with status N". So every message meant for the reader
-# is printed with exit 0. Only "confirm" uses its exit status, and it runs quiet.
+# is printed with exit 0.
 set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 # The Mac checks add stand-ins for Kobo-only commands such as logread.
@@ -69,34 +69,6 @@ info() {
     menu=$(head -n 1 "$board/.adds/.nm.initialized" 2>/dev/null) || menu=
     echo "Menu: ${menu:-unknown}"
     exit 0
-}
-
-# Two-tap confirmation for Restart and Power off. NickelMenu has no yes/no dialog.
-# First tap: remember the time and exit 1 (the menu shows "tap again").
-# Second tap 1 to 10 seconds later: exit 0 (the menu runs the action). The 1-second
-# minimum keeps a touch delivered twice from confirming on its own.
-# The marker lives in /tmp, which is cleared at every boot, and also records the
-# boot ID, so a marker that somehow survives a restart never matches.
-confirm() {
-    case "${1:-}" in restart|poweroff) ;; *) exit 2 ;; esac
-    marker=$root/tmp/fern-tools-confirm-$1
-    # Uptime in hundredths of a second, so the 1-second minimum is a real gap
-    # and not just a crossed second boundary.
-    # %.0f rounds and stays exact past 32 bits; busybox awk caps %d at 2^31.
-    now=$(awk '{printf "%.0f", $1 * 100}' "$root/proc/uptime" 2>/dev/null)
-    case "$now" in ''|*[!0-9]*) exit 2 ;; esac
-    boot=$(cat "$root/proc/sys/kernel/random/boot_id" 2>/dev/null) || boot=
-    armed_boot= armed=
-    read -r armed_boot armed <"$marker" 2>/dev/null
-    rm -f "$marker"
-    # Leading zeros would be read as octal by the shell, so they never match.
-    case "$armed" in ''|0?*|*[!0-9]*) armed= ;; esac
-    [ "$armed_boot" = "boot:${boot:-none}" ] || armed=
-    if [ -n "$armed" ] && [ $((now - armed)) -ge 100 ] && [ $((now - armed)) -le 1000 ]; then
-        exit 0
-    fi
-    echo "boot:${boot:-none} $now" >"$marker" || exit 2
-    exit 1
 }
 
 # KOReader v2026.07.1 skips every user patch while this marker file exists
@@ -259,14 +231,12 @@ radio_log() {
     say "$message Copy it over USB before you restart."
 }
 
-# The power guard answers first, so a failed account check can never confirm.
-[ "${1:-}" = confirm ] && confirm "${2:-}"
 [ "$(id -u)" = 0 ] || [ -n "$root" ] || say 'These tools need the Kobo root account.'
 case "${1:-}" in
     info) info ;;
     safe-mode) safe_mode ;;
     clear-cache) clear_cache ;;
     radio-log) radio_log ;;
-    # Non-zero, so a mismatched install can never pass for a confirmed tap.
+    # Non-zero: an unknown tool that gets past the account check above is a failure to NickelMenu.
     *) printf '%s\n' 'Unknown tool.'; exit 2 ;;
 esac

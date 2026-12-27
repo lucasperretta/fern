@@ -21,7 +21,7 @@ control row, in place of stock's row of five glyph buttons.
   keeps it) and the search glyph (Book › Find in book).
 
 The searches, the page moves, the match marks, skim mode on PDF, the slow
-regex wait and the results list stay stock's: stock's own step runs and only
+regex wait and the Fulltext search list stay stock's: its own step runs and only
 its button row is replaced. Moving between matches redraws the bar in place
 instead of closing and reopening it. Set the reader setting
 kobo_reader_sheets_off to true for stock behavior.
@@ -405,6 +405,40 @@ UIManager.show = function(um, widget, ...)
         if not disabled() and M.showSearchBar(pending.search, widget, pending.text) then return end
     end
     return stock_show(um, widget, ...)
+end
+
+-- Keep the original group intact when a reader lacks the extraction API
+-- or when an optional part was removed. Load the new code only on entry.
+function M.group(ui, item)
+    if disabled() or not (item and item.sub_item_table_func) then return item end
+    local fallback = item.sub_item_table_func
+    item.fern_find = true
+    item.sub_item_table_func = function(...)
+        if not disabled() then
+            local ok, rows = pcall(function()
+                if not M.passages then M.passages = dofile(directory .. "FernFindInBook.lua") end
+                return M.passages.rows(ui)
+            end)
+            if ok and rows then
+                rows.kobo_title = _("Find in book")
+                return rows
+            end
+            if not ok then logger.warn("Find in book: using Fulltext search", rows) end
+        end
+        return fallback(...)
+    end
+    return item
+end
+
+-- What the ranked passages have to know about the book. Sleep ends a search:
+-- its process reads the whole book.
+for _,name in ipairs{"onPreserveCurrentSession","onCloseDocument","onDocumentRerendered",
+        "onDocumentPartiallyRerendered","onTocReset","onSuspend","onResume"} do
+    local original = ReaderSearch[name]
+    ReaderSearch[name] = function(self,...)
+        if M.passages then M.passages.event(self,name) end
+        if original then return original(self,...) end
+    end
 end
 
 package.loaded.fern_reading_find = M

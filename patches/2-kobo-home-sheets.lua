@@ -3,8 +3,7 @@ Home contextual sheets for the approved Kobo redesign.
 
 A presentation layer over native handlers. The floating sheet follows the
 approved warm-paper visual language: serif heading, evergreen glyphs, a header
-Back arrow on subpages, a check on the chosen row (no fill: a tint read as a
-held press) and muted disabled
+Back arrow on subpages, a check on the chosen row (no fill) and muted disabled
 rows. Every row calls the native callback, enabled state, hold callback and
 confirmation that the stock dialog would have used.
 
@@ -45,8 +44,6 @@ local Screen = Device.screen
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
 local Popup = dofile(directory .. "KoboPopup.lua")
-local Press = dofile(directory .. "KoboPressFeedback.lua")
-Press.zone = "sheet"
 -- Color tokens come from the shared theme (Settings › Theme & colors).
 local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
 local icon_dir = directory .. "kobo-menu-icons/"
@@ -64,12 +61,8 @@ end
 -- ── Palette ─────────────────────────────────────────────────────────────
 -- Fills follow the color-rendering setting like KoboMenuPanel. Text, borders
 -- and rules stay 8-bit because the stock text and border painters expect it.
--- Night mode inverts every painted pixel, as it does for the panel and the
--- press tint, so the sheet keeps the day palette's lightness. Inverted warm
--- paper, sage and evergreen would turn navy, purple and pink, so at night the
--- fills use their neutral gray and the glyphs the ink tone: an even dark sheet
--- with light text and glyphs. With the theme's "Keep palette hues" the colors
--- are pre-shifted to survive the inversion, so the sheet stays in color.
+-- The theme shifts colors before Night mode inverts the screen. The sheet
+-- keeps its hues, with neutral grays as the fallback without a working theme.
 -- Paper, the checked fill and the glyph accent are theme tokens; their defaults
 -- are the constants this sheet always used.
 local function gray(r, g, b)
@@ -179,8 +172,30 @@ function M.semantic(label)
     end
 end
 
+-- "arrow-up" (Download next) is the Home footer's Up arrow: Lucide Fine, in
+-- KOReader's user icons folder beside the patches. It is one ink drawing, so it
+-- is painted in the color the other row glyphs have: the palette accent, its
+-- gray without color, ink at night, the disabled gray on a greyed row.
+local up_arrow = directory .. "../icons/lucide-fine/arrow_upward.svg"
+local function upArrow(sheet, size, tone)
+    local file = exists(up_arrow)
+    if not file then return end
+    local resolved, colors = Theme.resolved(), sheet.colors or {}
+    local color = tone == "off" and resolved.disabled or colors.night and resolved.ink or resolved.icon
+    if not colors.rgb then
+        local luma = Theme.luma(color)
+        color = { luma, luma, luma }
+    end
+    return Theme.tintedIcon(file, sheet:u(size), color)
+end
+
 function Sheet:icon(name, size, tone)
     local night = self.colors and self.colors.night
+    if name == "arrow-up" then
+        local arrow = upArrow(self, size, tone)
+        if arrow then return arrow end
+        name = "download" -- the Lucide Fine icons are not installed
+    end
     -- List checks use the theme's check tone, as the panel's do: the accent
     -- (or ink with that accent off) in color, the ink set without color or at
     -- night.
@@ -423,7 +438,6 @@ end
 
 -- Subpages show a Back chevron in the header instead of the leading glyph.
 function Sheet:rebuild()
-    Press.cancel(self)
     -- Design units are CSS pixels of the approved 500 px context preview, as in
     -- KoboActionSheet.lua, so Home and reader sheets share one scale.
     self.scale = math.min(self.dimen.w, self.dimen.h) / 500
@@ -1081,8 +1095,9 @@ function M.showPlus(manager, options)
     else
         local groups = place(getSpecs(), folderSlots(manager), "folder")
         -- The approved sheet titles this page "Folder actions"; the native title is the path.
-        -- Add to and Remove from folder shortcuts stay (U9): the row turns
-        -- into the other one, as the browser's folder sheet does.
+        -- Remove from folder shortcuts stays (U9) and its row turns into Add;
+        -- Add closes the sheet for stock's name dialog, as the browser's
+        -- folder sheet does.
         local folder = manager.file_chooser and manager.file_chooser.path
         local browser = package.loaded.fern_library_browser
         pages = { root = { title = _("Folder actions"), icon = "folder",

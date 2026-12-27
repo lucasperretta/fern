@@ -253,6 +253,8 @@ function EpubMediaOverlay:_extractFromZip(epub_path, internal_path)
     -- URIs (OPF hrefs, SMIL srcs): try each as written first, then
     -- percent-decoded, so re-saved books (encoded hrefs over literal-space
     -- members) extract while raw-named members keep working.
+    local member = self._texts and self:_listedMember(self._archive, internal_path)
+    if member and self._texts[member] then return self._texts[member] end
     local last_unsafe
     for _, path in ipairs(self:_zipMemberCandidates(internal_path)) do
         if not self:_validateZipMember(path) then
@@ -278,6 +280,48 @@ function EpubMediaOverlay:_extractFromZip(epub_path, internal_path)
             tostring(last_unsafe))
     end
     return nil
+end
+
+--- Read many text files with one unzip instead of one each. It writes them
+-- one after the other in the archive's order, so the listed sizes tell them
+-- apart. What doesn't fit is left out, and _extractFromZip reads it alone.
+-- @param names  every name in the archive, in its order (_listArchive)
+-- @param paths  the files wanted, as the book writes them
+function EpubMediaOverlay:_readTogether(epub_path, names, paths)
+    self._texts = {}
+    local wanted = {}
+    for _, path in ipairs(paths) do
+        local member = self:_listedMember(self._archive, path)
+        if member then wanted[member] = true end
+    end
+    local members, args, length = {}, {}, 0
+    local function run()
+        if #members == 0 then return end
+        local h = io.popen("exec unzip -p " .. self:_quoteShell(epub_path) .. " " .. table.concat(args, " ") .. " 2>/dev/null")
+        local texts, whole = {}, h ~= nil
+        for _, member in ipairs(members) do
+            local text = whole and h:read(self._archive[member])
+            -- Every one of them is XML: any other cut is seen here.
+            whole = text and #text == self._archive[member]
+                and text:find("^[\239\187\191%s]*<") and text:sub(-64):find(">%s*$")
+            if not whole then break end
+            texts[member] = text
+        end
+        if whole and not h:read(1) then
+            for member, text in pairs(texts) do self._texts[member] = text end
+        end
+        if h then h:close() end
+        members, args, length = {}, {}, 0
+    end
+    for _, name in ipairs(names) do
+        if wanted[name] and self._archive[name] > 0 then
+            members[#members + 1] = name
+            args[#args + 1] = self:_quoteShell(self:_escapeUnzipMember(name))
+            length = length + #args[#args] + 1
+            if length > 60000 then run() end -- one argument of sh holds 128 KB
+        end
+    end
+    run()
 end
 
 function EpubMediaOverlay:_findOpfPath(epub_path)
@@ -358,8 +402,22 @@ end
 -- SMIL parsing
 -- ---------------------------------------------------------------------------
 
+--- text:match(pattern), begun at the first `word`, the pattern's own start: a
+-- plain search gets there much faster than the pattern does.
+local function matchFrom(text, word, pattern)
+    local at = text:find(word, 1, true)
+    return at and text:match(pattern, at)
+end
+
+--- matchFrom inside text[from, to] only. A miss may search on to the text's end.
+local function matchIn(text, word, pattern, from, to)
+    local at = text:find(word, from, true)
+    if not at then return nil end
+    local _s, last, found = text:find(pattern, at)
+    return last and last <= to and found or nil
+end
+
 function EpubMediaOverlay:_parseSmil(smil_xml, smil_base_path)
-    smil_xml = self:_compactXml(smil_xml)
     -- Parse a SMIL file and return timing_data entries.
     -- SMIL structure:
     --   <smil>
@@ -378,42 +436,73 @@ function EpubMediaOverlay:_parseSmil(smil_xml, smil_base_path)
     -- and broke every relative audio src.
     local audio_base = smil_base_path or ""
 
-    -- Find all <par> elements.  gmatch with two captures yields two loop
-    -- values; the old single-variable loop bound only the attribute
-    -- capture and threw away the body that holds <text>/<audio>.
-    for _par_attrs, par_block in smil_xml:gmatch("<par([^>]*)>" .. RE_ANY_LAZY .. "</par>") do
+    local resolved = {} -- each audio src of this file, as a path in the archive
+
+    -- Find all <par> elements. Plain searches: this runs for every sentence of
+    -- the book, and a pattern over a whole <par> is slow on the Kobo.
+    -- Each cue is read where it stands: KOReader's LuaJIT hashes only a few bytes
+    -- of a string, so the blocks cut out of a book would nearly all share a hash.
+    -- From the first cue written another way on, a file is read block by block:
+    -- a miss in every cue would search a long file again and again.
+    local in_place = true
+    local pos = 1
+    while true do
+        local par = smil_xml:find("<par", pos, true)
+        local open_end = par and smil_xml:find(">", par + 4, true)
+        local par_end = open_end and smil_xml:find("</par>", open_end + 1, true)
+        if not par_end then break end
+        local from, to = open_end + 1, par_end - 1
+        pos = par_end + 6
+        local text_src, audio_src, clip_begin, clip_end
+        if in_place then
+            text_src = matchIn(smil_xml, "<text", '<text[^>]-src%s*=%s*"([^"]+)"', from, to)
+            local tag = text_src and smil_xml:find("<audio", from, true)
+            local tag_end = tag and smil_xml:find(">", tag, true)
+            if tag_end and tag_end <= to and smil_xml:byte(tag_end - 1) == 47 then -- "/>"
+                audio_src = matchIn(smil_xml, "src", 'src%s*=%s*"([^"]+)"', tag, tag_end)
+                clip_begin = audio_src and matchIn(smil_xml, "clipBegin", 'clipBegin%s*=%s*"([^"]+)"', tag, tag_end)
+                clip_end = clip_begin and matchIn(smil_xml, "clipEnd", 'clipEnd%s*=%s*"([^"]+)"', tag, tag_end)
+            end
+            in_place = audio_src and clip_begin and clip_end
+        end
+        local par_block = not in_place and smil_xml:sub(from, to)
         -- Extract text src (match the <text> element specifically; a bare
         -- src= match would also hit <audio src=...>)
-        local text_src = par_block:match('<text[^>]-src%s*=%s*"([^"]+)"')
+        text_src = text_src or matchFrom(par_block, "<text", '<text[^>]-src%s*=%s*"([^"]+)"')
             or par_block:match('src%s*=%s*"([^"]+)"')
+        if text_src and text_src:find("<", 1, true) then text_src = self:_compactXml(text_src) end
         -- Extract audio attributes ('/' must stay allowed in the capture:
         -- src paths contain slashes)
-        local audio_block = par_block:match("<audio([^>]-)/>")
+        local audio_block = in_place or matchFrom(par_block, "<audio", "<audio([^>]-)/>")
         if not audio_block then
             audio_block = par_block:match("<audio" .. RE_ANY_LAZY .. "</audio>")
         end
 
         if audio_block then
-            local audio_src = audio_block:match('src%s*=%s*"([^"]+)"')
-            local clip_begin = audio_block:match('clipBegin%s*=%s*"([^"]+)"')
-            local clip_end = audio_block:match('clipEnd%s*=%s*"([^"]+)"')
+            audio_src = audio_src or matchFrom(audio_block, "src", 'src%s*=%s*"([^"]+)"')
+            clip_begin = clip_begin or matchFrom(audio_block, "clipBegin", 'clipBegin%s*=%s*"([^"]+)"')
+            clip_end = clip_end or matchFrom(audio_block, "clipEnd", 'clipEnd%s*=%s*"([^"]+)"')
 
             if audio_src then
                 -- Resolve relative paths
-                local resolved_audio = audio_src
-                if audio_src:sub(1, 1) ~= "/" and audio_base ~= "" then
-                    resolved_audio = audio_base .. "/" .. audio_src
+                local resolved_audio = resolved[audio_src]
+                if not resolved_audio then
+                    resolved_audio = self:_compactXml(audio_src)
+                    if audio_src:sub(1, 1) ~= "/" and audio_base ~= "" then
+                        resolved_audio = audio_base .. "/" .. resolved_audio
+                    end
+                    -- Collapse "dir/../" segments: SMIL audio srcs are written
+                    -- relative to the SMIL dir ("../Audio/x.mp3"), but zip
+                    -- member names ("Audio/x.mp3") contain no dot-dots, so
+                    -- unzip would find nothing.
+                    local prev
+                    repeat
+                        prev = resolved_audio
+                        resolved_audio = resolved_audio:gsub("[^/]+/%.%./", "", 1)
+                    until resolved_audio == prev
+                    resolved_audio = resolved_audio:gsub("^%./", "")
+                    resolved[audio_src] = resolved_audio
                 end
-                -- Collapse "dir/../" segments: SMIL audio srcs are written
-                -- relative to the SMIL dir ("../Audio/x.mp3"), but zip
-                -- member names ("Audio/x.mp3") contain no dot-dots, so
-                -- unzip would find nothing.
-                local prev
-                repeat
-                    prev = resolved_audio
-                    resolved_audio = resolved_audio:gsub("[^/]+/%.%./", "", 1)
-                until resolved_audio == prev
-                resolved_audio = resolved_audio:gsub("^%./", "")
 
                 local start_time = self:_parseTimeToSeconds(clip_begin)
                 local end_time = self:_parseTimeToSeconds(clip_end)
@@ -448,9 +537,16 @@ function EpubMediaOverlay:_extractSentenceTexts(epub_path, html_zip_path)
     local stack = {} -- { id=string|nil, parts={} }
     local i = 1
     local n = #html
+    -- The next opening and closing tag: looked for again only once passed.
+    local s, e, attrs = 0, nil, nil
+    local cs, ce = 0, nil
     while i <= n do
-        local s, e, attrs = html:find("<span([^>]*)>", i)
-        local cs, ce = html:find("</span>", i)
+        if s and s < i then
+            s = html:find("<span", i, true)
+            e = s and html:find(">", s + 5, true)
+            if e then attrs = html:sub(s + 5, e - 1) else s = nil end
+        end
+        if cs and cs < i then cs, ce = html:find("</span>", i, true) end
         if s and (not cs or s < cs) then
             if s > i and #stack > 0 then
                 table.insert(stack[#stack].parts, html:sub(i, s - 1))
@@ -481,11 +577,16 @@ function EpubMediaOverlay:_extractSentenceTexts(epub_path, html_zip_path)
                     table.insert(stack[#stack].parts, body)
                 end
                 if finished.id and not map[finished.id] then
-                    local txt = body:gsub("<[^>]->", "")
-                        :gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">")
-                        :gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&apos;", "'")
-                        :gsub("&nbsp;", " "):gsub("&#160;", " ")
-                        :gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+                    local txt = body
+                    if txt:find("<", 1, true) then txt = txt:gsub("<[^>]->", "") end
+                    if txt:find("&", 1, true) then
+                        txt = txt:gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">")
+                            :gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&apos;", "'")
+                            :gsub("&nbsp;", " "):gsub("&#160;", " ")
+                    end
+                    txt = txt:gsub("%s+", " ")
+                    if txt:sub(1, 1) == " " then txt = txt:sub(2) end
+                    if txt:sub(-1) == " " then txt = txt:sub(1, -2) end
                     if txt ~= "" then map[finished.id] = txt end
                 end
             end
@@ -509,7 +610,11 @@ end
 -- Returns a map id -> path string.
 function EpubMediaOverlay:_extractSentencePaths(html)
     local paths = {}
-    local stack = {}  -- frames: { tag, idx, counters = { [tag] = n } }
+    -- frames: { step = "p[3]", counters = { [tag] = n }, path = once asked for }.
+    -- crengine usually writes a child index for every element
+    -- ("body/p[1]/span") but may omit "[1]" for first children;
+    -- normalizing both sides keeps the comparison style-blind.
+    local stack = {}
     local pos, n = 1, #html
     while pos <= n do
         local lt = html:find("<", pos)
@@ -535,25 +640,24 @@ function EpubMediaOverlay:_extractSentencePaths(html)
                 parent.counters[tag] = (parent.counters[tag] or 0) + 1
                 idx = parent.counters[tag]
             end
-            local frame = { tag = tag, idx = idx, counters = {} }
+            local frame = { step = tag, counters = {} }
             if tag == "body" then
                 -- CRe paths start at the document's <body> with no index.
-                frame.idx = 1
                 stack = { frame }
             elseif not self_close then
+                if idx > 1 then frame.step = tag .. "[" .. idx .. "]" end
                 table.insert(stack, frame)
             end
             local id = attrs and attrs:match('id%s*=%s*"([^"]+)"')
             if id and not self_close and #stack > 0 and frame ~= stack[1]
                 and not paths[id] then
-                local parts = {}
-                for _, f in ipairs(stack) do
-                    parts[#parts + 1] = f.tag .. "[" .. f.idx .. "]"
+                -- Many sentences share a parent: its path is joined once.
+                if not parent.path then
+                    local steps = {}
+                    for j = 1, #stack - 1 do steps[j] = stack[j].step end
+                    parent.path = table.concat(steps, "/")
                 end
-                -- crengine usually writes a child index for every element
-                -- ("body/p[1]/span") but may omit "[1]" for first children;
-                -- normalizing both sides keeps the comparison style-blind.
-                paths[id] = table.concat(parts, "/"):gsub("%[1%]", "")
+                paths[id] = parent.path .. "/" .. frame.step
             end
             pos = e + 1
         end
@@ -561,8 +665,59 @@ function EpubMediaOverlay:_extractSentencePaths(html)
     return paths
 end
 
+--- A file's path in the EPUB, from the folder of the file that names it,
+-- without "./", "../" and doubled slashes. Escaped characters stay: that is
+-- how the archive is read.
+local function memberPath(folder, href)
+    local path = href:sub(1, 1) == "/" and href or folder .. "/" .. href
+    local parts = {}
+    for part in path:gmatch("[^/]+") do
+        if part == ".." then
+            table.remove(parts)
+        elseif part ~= "." then
+            parts[#parts + 1] = part
+        end
+    end
+    return table.concat(parts, "/")
+end
+
+--- The one form of a content document's path: the only one that is compared.
+local function docPath(folder, href)
+    local function plain(path) return EpubMediaOverlay:_urlDecode((path:gsub("&amp;", "&"))) end
+    return memberPath(plain(folder), plain(href))
+end
+
+--- A timing cache from an earlier build has the paths as the book spells them.
+local function toOneForm(cached)
+    local forms = {}
+    local function form(path)
+        forms[path] = forms[path] or type(path) == "string" and docPath("", path) or path
+        return forms[path]
+    end
+    for _, e in ipairs(cached.timing) do e.text_doc = e.text_doc and form(e.text_doc) end
+    for _, list in ipairs{cached.spine_hrefs or {}, cached.spine_paths or {}} do
+        for i, path in ipairs(list) do list[i] = form(path) end
+    end
+    local titles = {}
+    for path, title in pairs(cached.chapter_titles or {}) do titles[form(path)] = title end
+    cached.chapter_titles = titles
+end
+
+--- Whether a timing cache can say which chapter file each sentence is in. An
+-- earlier build saved no paths: names do, unless two chapter files share one.
+local function tellsFilesApart(cached)
+    if cached.spine_paths then return true end
+    local seen = {}
+    for _, name in ipairs(cached.spine_hrefs or {}) do
+        if seen[name] then return false end
+        seen[name] = true
+    end
+    return true
+end
+
 --- Load chapter titles from the NCX table of contents.
--- Returns a map of content-document basename -> title.
+-- Returns a map of content-document basename -> title. A second document of
+-- that name in another folder has its title under its path in the EPUB.
 function EpubMediaOverlay:_loadChapterTitles(epub_path, opf_xml, opf_base)
     local ncx_href = opf_xml:match('<item[^>]-href="([^"]-)"[^>]-media%-type="application/x%-dtbncx%+xml"')
         or opf_xml:match('<item[^>]-media%-type="application/x%-dtbncx%+xml"[^>]-href="([^"]-)"')
@@ -573,15 +728,18 @@ function EpubMediaOverlay:_loadChapterTitles(epub_path, opf_xml, opf_base)
     end
     local ncx = self:_extractFromZip(epub_path, p)
     if not ncx or ncx == "" then return {} end
-    local titles = {}
+    local titles, named = {}, {}
     -- Each navPoint declares its content before any nested navPoints.
     for block in ncx:gmatch("(<navPoint%f[%s>].-<content%s[^>]*>)") do
         local label = block:match("<text>" .. RE_ANY_LAZY .. "</text>")
         local src = block:match('<content%s[^>]-src="([^"#]+)')
         if label and src then
-            local base = src:match("([^/]+)$")
+            local path = docPath(p:match("^(.*)/") or "", src)
+            local base = path:match("([^/]+)$")
             if base and not titles[base] then
-                titles[base] = label
+                titles[base], named[base] = label, path
+            elseif base and named[base] ~= path and not titles[path] then
+                titles[path] = label
             end
         end
     end
@@ -642,6 +800,153 @@ function EpubMediaOverlay:_extractAudioFile(epub_path, internal_path, cache_dir)
 end
 
 -- ---------------------------------------------------------------------------
+-- Audio files copied one by one
+-- ---------------------------------------------------------------------------
+-- Reading the book copies no audio: narration starts once its own part is
+-- there, and the other parts follow behind it (main.lua, _takePart and
+-- _copyPartsBehind). A part gets its name only when it is whole and written
+-- to storage. Its size, kept beside the timing, tells a damaged one.
+local PARTS_NAME = ".parts.v1"
+local PARTS_END = "end" -- the list's last line
+local PART_TMP_NAME = ".part.tmp" -- one for all: the next copy writes over it
+local COPY_CHUNK = 256 * 1024
+local COPY_FLUSH = 1024 * 1024
+
+--- The archive's files and their sizes, as `unzip -l` lists them, and their
+-- names in its order.
+function EpubMediaOverlay:_listArchive(epub_path)
+    local sizes, names = {}, {}
+    local h = io.popen("exec unzip -l " .. self:_quoteShell(epub_path) .. " 2>/dev/null")
+    if not h then return sizes, names end
+    for line in h:lines() do
+        local size, name = line:match("^%s*(%d+)%s+%S+%s+%d+:%d+%s+(.+)$")
+        -- A name listed twice has no one size.
+        if name then
+            sizes[name] = sizes[name] == nil and tonumber(size)
+            names[#names + 1] = name
+        end
+    end
+    h:close()
+    return sizes, names
+end
+
+--- The archive's own name and size for a path in the book, or nil when it
+-- isn't listed like that, or unzip would read it as a pattern.
+function EpubMediaOverlay:_listedMember(sizes, internal_path)
+    for _, path in ipairs(self:_zipMemberCandidates(internal_path)) do
+        if path:find("[*?\\]") then return nil end
+        if sizes[path] and self:_validateZipMember(path) then return path, sizes[path] end
+    end
+end
+
+--- Where a part goes in the cache. One that isn't listed is copied at once.
+function EpubMediaOverlay:_partPath(epub_path, internal_path)
+    local member, size = self:_listedMember(self._archive, internal_path)
+    if not member then return self:_extractAudioFile(epub_path, internal_path, self._cache_dir) end
+    local path = self._cache_dir .. "/" .. member
+    self._part_sizes[path] = size
+    return path
+end
+
+function EpubMediaOverlay:_savePartSizes()
+    -- As a part: it gets its name once it is whole and on storage.
+    local path = self._cache_dir .. "/" .. PARTS_NAME
+    local f = io.open(path .. ".tmp", "wb")
+    if not f then return end
+    local ok = true
+    for part, size in pairs(self._part_sizes) do
+        ok = ok and f:write(size, " ", part:sub(#self._cache_dir + 2), "\n")
+    end
+    ok = ok and f:write(PARTS_END, "\n") and f:flush() and require("ffi/util").fsyncOpenedFile(f, true)
+    if f:close() and ok and os.rename(path .. ".tmp", path) then return true end
+    os.remove(path .. ".tmp")
+end
+
+--- The parts' sizes, or nil without a whole list of them.
+-- @return sizes, and true when there is a list that isn't whole
+function EpubMediaOverlay:_loadPartSizes()
+    local f = io.open(self._cache_dir .. "/" .. PARTS_NAME, "rb")
+    if not f then return nil end
+    local sizes, whole = {}, false
+    for line in f:lines() do
+        local size, member = line:match("^(%d+) (.+)$")
+        if size then sizes[self._cache_dir .. "/" .. member] = tonumber(size) end
+        whole = line == PARTS_END
+    end
+    f:close()
+    return whole and sizes or nil, not whole
+end
+
+--- Without a list of sizes (an earlier build's cache, or a list that a power
+-- loss cut): ask the archive for them once a part is missing. False when `needed` isn't in it, or no book is being opened.
+function EpubMediaOverlay:_sizeEarlierParts(paths, needed)
+    if self._part_sizes or not self._epub_path then return false end
+    local sizes, folder = self:_listArchive(self._epub_path), self._cache_dir .. "/"
+    if not next(sizes) then return false end
+    self._part_sizes = {}
+    for _, path in ipairs(paths) do
+        local member, size
+        if path:sub(1, #folder) == folder then member, size = self:_listedMember(sizes, path:sub(#folder + 1)) end
+        if member and folder .. member == path then self._part_sizes[path] = size end
+    end
+    pcall(self._savePartSizes, self)
+    return self._part_sizes[needed] ~= nil
+end
+
+--- Whether a part is there, whole. One without a known size (an earlier
+-- build's cache) only has to be there.
+function EpubMediaOverlay:partReady(path)
+    local ok, lfs = pcall(require, "libs/libkoreader-lfs")
+    if not (ok and lfs and lfs.attributes) then return self:_fileExists(path) end
+    local attr = lfs.attributes(path)
+    local size = self._part_sizes and self._part_sizes[path]
+    return attr ~= nil and attr.mode == "file" and (not size or attr.size == size)
+end
+
+--- Copy one part out of the EPUB: in a child process (overlayloader.lua), or
+-- in Fern's own for a jump to a part that isn't there yet.
+-- @param gentle    write in small pieces, for the copy behind the narration
+-- @param go_on     asked at every piece; false ends the copy
+-- @return true when the part is there, whole
+function EpubMediaOverlay:copyPart(path, gentle, go_on)
+    local size = self._part_sizes and self._part_sizes[path]
+    if not size then return false end
+    local ffiutil = require("ffi/util")
+    local tmp = self._cache_dir .. "/" .. PART_TMP_NAME
+    os.execute("mkdir -p " .. self:_quoteShell(path:match("^(.*)/")))
+    os.remove(tmp) -- a copy just ended may still hold the old file
+    -- Without room for it, don't fill the storage first: Play tries it again.
+    if select(2, ffiutil.df(self._cache_dir)) < size then return false end
+    local to = io.open(tmp, "wb")
+    if not to then return false end
+    local member = self:_escapeUnzipMember(path:sub(#self._cache_dir + 2))
+    local from = io.popen("exec unzip -p " .. self:_quoteShell(self._epub_path) .. " "
+        .. self:_quoteShell(member) .. " 2>/dev/null")
+    -- One buffer for all of it. A Lua string for each piece would pile up: the
+    -- child has Fern's whole heap, and the collector falls behind with that.
+    local ffi = require("ffi")
+    require("ffi/posix_h")
+    local buffer = ffi.new("char[?]", COPY_CHUNK)
+    local got, flushed = 0, 0
+    while from and not (go_on and not go_on()) do
+        local count = tonumber(ffi.C.fread(buffer, 1, COPY_CHUNK, from))
+        if count == 0 or tonumber(ffi.C.fwrite(buffer, 1, count, to)) ~= count then break end
+        got = got + count
+        if gentle and got - flushed >= COPY_FLUSH then
+            ffiutil.fsyncOpenedFile(to)
+            flushed = got
+        end
+    end
+    if from then from:close() end
+    -- On storage before it gets its name: a power loss leaves no part that
+    -- only looks whole.
+    local whole = got == size and to:flush() and ffiutil.fsyncOpenedFile(to, true)
+    whole = to:close() and whole and os.rename(tmp, path)
+    if not whole then os.remove(tmp) end
+    return whole and true or false
+end
+
+-- ---------------------------------------------------------------------------
 -- Public API
 -- ---------------------------------------------------------------------------
 
@@ -668,9 +973,15 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
     -- Fast path: the parse of this exact EPUB from an earlier session.
     local epub_fp = self:_epubFingerprint(epub_path)
     local cached = self:_loadTimingCache(epub_fp)
+    if cached and not cached.one_form then toOneForm(cached) end
+    if cached and not tellsFilesApart(cached) then
+        logger.warn("EpubMediaOverlay: two chapter files of one name in a cache without paths, reparsing")
+        cached = nil
+    end
     if cached then
         self._chapter_titles = cached.chapter_titles
         self._spine_hrefs = cached.spine_hrefs or {}
+        self._spine_paths = cached.spine_paths -- nil in an older build's cache
         report("done", #cached.timing, 0,
             string.format("%d timing (cached)", #cached.timing))
         logger.warn("EpubMediaOverlay: loaded", #cached.timing,
@@ -707,26 +1018,24 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
     -- start narration from the page the user is on). Also drives SMIL
     -- parse order — string-sorting SMIL hrefs breaks when filenames are
     -- not zero-padded the same way as the spine.
-    self._spine_hrefs = {}
+    self._spine_hrefs, self._spine_paths = {}, {}
+    local spine_ids = {}
     local spine_block = opf_xml:match("<spine[^>]*>" .. RE_ANY_LAZY .. "</spine>") or ""
     for idref in spine_block:gmatch('<itemref[^>]-idref="([^"]+)"') do
         local it = manifest_items[idref]
         if it and it.href then
-            table.insert(self._spine_hrefs, it.href:match("([^/]+)$") or it.href)
+            local path = docPath(opf_base, it.href)
+            table.insert(self._spine_hrefs, path:match("([^/]+)$") or path)
+            table.insert(self._spine_paths, path)
+            table.insert(spine_ids, idref)
         end
     end
 
     -- Step 3: Parse SMIL files in spine order (fallback: SMIL href sort).
-    local by_content = {}
-    for content_href, info in pairs(overlay_manifest) do
-        local base = (info.content_href or content_href):match("([^/]+)$")
-            or info.content_href or content_href
-        by_content[base] = info
-    end
     local ordered_overlays = {}
     local seen = {}
-    for _, base in ipairs(self._spine_hrefs) do
-        local info = by_content[base]
+    for _, id in ipairs(spine_ids) do
+        local info = overlay_manifest[id]
         if info and not seen[info] then
             table.insert(ordered_overlays, info)
             seen[info] = true
@@ -742,6 +1051,15 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
             return (a.smil_href or "") < (b.smil_href or "")
         end)
     end
+
+    local names, texts = nil, {}
+    self._archive, names = self:_listArchive(epub_path)
+    self._part_sizes = {}
+    for _, info in ipairs(ordered_overlays) do
+        texts[#texts + 1] = memberPath(opf_base, info.smil_href or "")
+        texts[#texts + 1] = memberPath(opf_base, info.content_href)
+    end
+    self:_readTogether(epub_path, names, texts)
 
     local html_text_cache = {}
     local audio_path_cache = {}
@@ -766,6 +1084,7 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
 
         local smil_base = smil_path:match("^(.*)/") or ""
         local timing_data = self:_parseSmil(smil_xml, smil_base)
+        local doc_paths = {} -- each chapter file this one names, in its one form
 
         -- Resolve audio paths once per distinct audio_src (Storyteller books
         -- reference the same MP4 from thousands of <par> entries).
@@ -773,7 +1092,7 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
             if entry.audio_src then
                 local ap = audio_path_cache[entry.audio_src]
                 if not ap then
-                    ap = self:_extractAudioFile(epub_path, entry.audio_src, self._cache_dir)
+                    ap = self:_partPath(epub_path, entry.audio_src)
                     audio_path_cache[entry.audio_src] = ap or false
                 elseif ap == false then
                     ap = nil
@@ -787,21 +1106,16 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
             local tref = entry.text_ref or ""
             local doc_part, frag = tref:match("^([^#]+)#(.+)$")
             if doc_part and frag then
-                local doc_path = doc_part
-                if doc_path:sub(1, 1) ~= "/" and smil_base ~= "" then
-                    doc_path = smil_base .. "/" .. doc_path
+                local doc_path = doc_paths[doc_part]
+                if not doc_path then
+                    doc_path = docPath(smil_base, doc_part)
+                    doc_paths[doc_part] = doc_path
                 end
-                local prev
-                repeat
-                    prev = doc_path
-                    doc_path = doc_path:gsub("[^/]+/%.%./", "", 1)
-                until doc_path == prev
-                doc_path = doc_path:gsub("^%./", "")
                 entry.fragment_id = frag
                 entry.text_doc = doc_path
                 local cached = html_text_cache[doc_path]
                 if cached == nil then
-                    local tmap, pmap = self:_extractSentenceTexts(epub_path, doc_path)
+                    local tmap, pmap = self:_extractSentenceTexts(epub_path, memberPath(smil_base, doc_part))
                     cached = { text = tmap or false, paths = pmap }
                     html_text_cache[doc_path] = cached
                 end
@@ -817,6 +1131,7 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
         ::continue::
     end
 
+    self._texts = nil
     if #all_timing_data == 0 then
         return nil, "no timing data extracted"
     end
@@ -833,17 +1148,19 @@ function EpubMediaOverlay:loadFromEpub(epub_path, plugin_dir, progress_callback,
 
     logger.warn("EpubMediaOverlay: loaded", #all_timing_data, "timing entries,",
         unique_audio, "audio files")
-    pcall(self._saveTimingCache, self, epub_fp, all_timing_data)
+    local listed, sizes = pcall(self._savePartSizes, self)
+    local ok, saved = pcall(self._saveTimingCache, self, epub_fp, all_timing_data)
+    -- Without the sizes the timing can't be read back: its audio is missing.
+    self._timing_saved = listed and sizes and ok and saved
     return all_timing_data, nil, epub_fp
 end
 
 -- ---------------------------------------------------------------------------
 -- Parsed timing cache
 -- ---------------------------------------------------------------------------
--- Parsing a long book's overlays runs one unzip per SMIL and per content
--- document and pattern-matches every sentence: 20 s on a Kobo Clara BW for
--- an 18,000-sentence book, on every first play after KOReader starts. The
--- result only depends on the EPUB, so it is stored next to the extracted
+-- Parsing a long book's overlays pattern-matches every sentence of every
+-- content document, on every first play after KOReader starts. The result
+-- only depends on the EPUB, so it is stored next to the extracted
 -- audio. That directory is already wiped when the EPUB's size or mtime
 -- changes (_ensureCacheDir), so a stale file cannot outlive its book.
 -- Bump TIMING_CACHE_VERSION whenever the parse output changes shape.
@@ -870,12 +1187,17 @@ function EpubMediaOverlay:_loadTimingCache(epub_fp)
         logger.warn("EpubMediaOverlay: timing cache unusable, reparsing")
         return nil
     end
-    -- The audio files live in the same directory; if any went missing,
-    -- reparse (which re-extracts them) rather than play a hole.
+    -- The audio files live in the same directory. One with a known size is
+    -- copied when narration needs it; if any other went missing, reparse
+    -- rather than play a hole.
+    local cut
+    self._part_sizes, cut = self:_loadPartSizes()
+    if cut then self:_sizeEarlierParts(c.audio_paths or {}) end
     local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
     if ok_lfs and lfs and lfs.attributes then
         for _, p in ipairs(c.audio_paths or {}) do
-            if lfs.attributes(p, "mode") ~= "file" then
+            if not (self._part_sizes and self._part_sizes[p]) and lfs.attributes(p, "mode") ~= "file"
+                    and not self:_sizeEarlierParts(c.audio_paths, p) then
                 logger.warn("EpubMediaOverlay: cached audio missing", p, "; reparsing")
                 return nil
             end
@@ -885,6 +1207,7 @@ function EpubMediaOverlay:_loadTimingCache(epub_fp)
 end
 
 --- Store the parse result for this EPUB. Failures only cost the speed-up.
+-- @return true when the whole file is there
 function EpubMediaOverlay:_saveTimingCache(epub_fp, timing)
     local sb = stringBuffer()
     if not (sb and self._cache_dir and epub_fp) then return end
@@ -901,6 +1224,8 @@ function EpubMediaOverlay:_saveTimingCache(epub_fp, timing)
         timing = timing,
         chapter_titles = self._chapter_titles,
         spine_hrefs = self._spine_hrefs,
+        spine_paths = self._spine_paths,
+        one_form = true, -- the paths, see docPath
         audio_paths = audio_paths,
     })
     if not ok then
@@ -911,10 +1236,13 @@ function EpubMediaOverlay:_saveTimingCache(epub_fp, timing)
     local path = self._cache_dir .. "/" .. TIMING_CACHE_NAME
     local f = io.open(path .. ".tmp", "wb")
     if not f then return end
-    f:write(blob)
-    f:close()
-    os.rename(path .. ".tmp", path)
+    local written = f:write(blob)
+    if not (f:close() and written and os.rename(path .. ".tmp", path)) then
+        os.remove(path .. ".tmp")
+        return
+    end
     logger.warn("EpubMediaOverlay: saved timing cache,", #blob, "bytes")
+    return true
 end
 
 --- True when this exact EPUB already has a stored parse, so loadFromEpub
@@ -929,6 +1257,38 @@ function EpubMediaOverlay:hasTimingCache(epub_path, plugin_dir)
     local fp = self:_epubFingerprint(epub_path)
     if not fp or not EpubMediaOverlay.sameFingerprint(cached_fp, fp) then return false end
     return self:_fileExists(cache .. "/" .. TIMING_CACHE_NAME)
+end
+
+--- Remaining narration at a saved listening position, using the timing cache.
+-- This lookup neither extracts audio nor updates the cache's last-used date.
+function EpubMediaOverlay:cachedSecondsLeft(epub_path, plugin_dir, audio_path, position)
+    if not (epub_path and plugin_dir and type(audio_path) == "string"
+            and type(position) == "number" and position >= 0 and position < math.huge) then return end
+    local fp = self:_epubFingerprint(epub_path)
+    if not fp then return end
+    local reader = self:new()
+    reader._cache_dir = plugin_dir .. "/cache/overlays/" .. reader:_simpleHash(epub_path)
+    local cache = reader:_loadTimingCache(fp)
+    if not cache then return end
+
+    -- Playback groups cues by file and plays files in first-appearance order.
+    local files, ends = {}, {}
+    for _, cue in ipairs(cache.timing) do
+        if type(cue) ~= "table" then return end
+        local path, ending = cue.audio_path, cue.end_time
+        if type(path) ~= "string" or type(ending) ~= "number" or not (ending > 0 and ending < math.huge) then
+            return
+        end
+        if not ends[path] then files[#files + 1] = path end
+        ends[path] = math.max(ends[path] or 0, ending)
+    end
+    if not ends[audio_path] or position > ends[audio_path] then return end
+    local pending, seconds = false, -position
+    for _, path in ipairs(files) do
+        pending = pending or path == audio_path
+        if pending then seconds = seconds + ends[path] end
+    end
+    if seconds > 0 then return seconds end
 end
 
 function EpubMediaOverlay:getCacheDir()

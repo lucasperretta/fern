@@ -47,7 +47,7 @@ All renders use fixture text and fixture names only. The reading page is an inve
 - **Panel:**
   - stepper values keep a fixed width;
   - accent text reaches a contrast of 5:1 or more on paper and on cards;
-  - the Speed row lines up with the other steppers.
+  - Speed lines up with the other steppers.
 - **Status bar:** its divider matches the footer line and stays unbroken under a press and under the Home search field.
 - **Errors:** Fern's own error messages stay until tapped. Confirmations still close by themselves.
 - **Popups:**
@@ -109,7 +109,7 @@ Suggested order:
 
 ## 📷 Device checks still needed
 
-There is one photo pass at 10–30% front light, first in color, then in gray mode, then at night. It is grouped by screen: top panel, Speed page, Playback speed, reader sheets, Home sheets, popups and picker, night, battery and refresh. These are the main open questions:
+There is one photo pass at 10–30% Frontlight, first in color, then in gray mode, then at night. It is grouped by screen: panel, Speed page, Playback speed, reader sheets, Home sheets, popups and picker, night, battery and refresh. These are the main open questions:
 - **Labels:** do darkened Vivid labels still read as color?
 - **Press:** does the gray press read clearly beside the tinted panel press?
 - **Ghosting:** do the new close refreshes over reader text leave any?

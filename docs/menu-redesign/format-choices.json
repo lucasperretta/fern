@@ -154,7 +154,7 @@
       "Decrease",
       "Increase"
     ],
-    "note": "Custom 12–255, step 0.5, hold step 4. Hold the setting label for its native value details. Adjust by 0.5 per tap."
+    "note": "Custom 12–255. Hold the setting label for its native value details. The Layout page changes font size by 1 per tap."
   },
   {
     "key": "word_spacing",

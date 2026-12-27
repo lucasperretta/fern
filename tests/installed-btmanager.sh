@@ -1,4 +1,5 @@
 #!/bin/bash
+# run-host: none
 # Rebuild the btmanager.lua installed on the Kobo into a directory.
 #
 # Usage: tests/installed-btmanager.sh OUTPUT_DIR
@@ -6,8 +7,8 @@
 #   fails or the result is not byte-identical to the installed copy.
 #
 # The installed copy is the fork's btmanager.lua at the base commit below, plus the
-# manual route diagnostic, the Monza Pulse query and the AirPods-in-use patches,
-# applied in that order.
+# manual route diagnostic, the Monza Pulse query, the AirPods-in-use, the wake
+# write, the on after off and the late power reply patches, applied in that order.
 # It is never deployed from the fork, so fork tests must also run against it.
 #
 # Environment: AUDIOBOOK_FORK  audiobook plugin checkout [forks/audiobook.koplugin]
@@ -17,8 +18,8 @@ cd "$(dirname "$0")/.."
 REPO=$PWD
 
 BASE_COMMIT=ff3d9fe
-PATCHES="patches/audiobook-v0.6.20-manual-route-diagnostic.patch patches/audiobook-v0.6.20-monza-pulse-query.patch patches/audiobook-v0.6.20-airpods-in-use.patch"
-INSTALLED_SHA256=0474d0972ed9fc9dc4d3d161a0d43a64106ae04cb767ac1f872a8aecad1c0613
+PATCHES="patches/audiobook-v0.6.20-manual-route-diagnostic.patch patches/audiobook-v0.6.20-monza-pulse-query.patch patches/audiobook-v0.6.20-airpods-in-use.patch patches/audiobook-v0.6.20-wake-write.patch patches/audiobook-v0.6.20-on-after-off.patch patches/audiobook-v0.6.20-late-power-reply.patch"
+INSTALLED_SHA256=d429324ee6d630b274640e900324e177e553633db0c64407f5b84906638d66d3
 
 die() { echo "installed-btmanager: $*" >&2; exit 1; }
 

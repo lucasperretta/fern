@@ -1,0 +1,1117 @@
+[
+ {
+  "id": "panel-home",
+  "name": "Home panel",
+  "where": "Home",
+  "builder": "patches/kobo-menu-screens.lua:2439",
+  "trigger": "Open the panel on Home and tap Home",
+  "measurements": "panel",
+  "behavior": [
+   "The panel always opens on its first category, Home. Turning the Kobo while it is open keeps the category.",
+   "With a swipe down from the top edge the panel opens while the finger still moves. A slow drag opens it too.",
+   "A tap at the bottom edge does not open it. Menu activation in Settings › Controls › Gestures can leave only the tap or only the swipe."
+  ],
+  "opens": {
+   "Audio": ["audio-controls/on-home"],
+   "Accounts": ["page-services/on-home"],
+   "Settings": ["panel-settings/on-home"],
+   "More": ["panel-more/on-home"],
+   "About Fern": ["panel-about"],
+   "Storage": ["storage"],
+   "Recently opened": ["recently-opened"],
+   "Collections & favorites": ["collections"],
+   "File browser settings": ["page-file-browser-settings"]
+  },
+  "states": [
+   {
+    "tag": "frame",
+    "reach": "Tap or swipe down at the top edge on Home, or swipe up from the bottom edge",
+    "condition": "Continue reading when a book is available, then Recently opened, Collections & favorites, Rows & columns, Show current book, Reading progress, Covers & shelves, File browser settings and Storage.",
+    "pictures": [
+     {"asset": "b185043d4798d8e5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1265], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#252a24"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [15, 268, 1158, 208], [47, 512, 1156, 62], [22, 580, 91, 24], [49, 641, 1154, 37], [40, 703, 57, 19], [196, 749, 1007, 35], [196, 855, 1012, 35], [197, 961, 1011, 41], [197, 1070, 1006, 31]]}
+    ]
+   },
+   {
+    "tag": "subpage",
+    "reach": "Open any row of the panel that leads to a page",
+    "condition": "A back arrow stands before the title of a page inside a category",
+    "builder": "patches/KoboMenuPanel.lua:1672",
+    "pictures": [
+     {"asset": "9018045dc31b4acc", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#252a24"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 385, 1159, 47], [15, 457, 104, 19], [47, 493, 1161, 64], [22, 580, 1181, 59], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "several-pages",
+    "reach": "Open a long page, such as General settings",
+    "condition": "“n / m” between Previous and Next stands under the rows, because they do not fit",
+    "builder": "patches/KoboMenuPanel.lua:1744",
+    "missing": "A landscape picture of the current Home panel is missing."
+   },
+   {
+    "tag": "long-title",
+    "reach": "Open a panel page with a long title",
+    "condition": "The About Fern control shrinks to its frond because the title needs the room",
+    "builder": "patches/KoboMenuPanel.lua:1700",
+    "missing": "The previous picture predates the current panel routes. A matching long-title fixture is missing."
+   }
+  ]
+ },
+ {
+  "id": "panel-book",
+  "name": "Book panel",
+  "where": "book",
+  "builder": "patches/kobo-menu-screens.lua:2484",
+  "trigger": "Open the panel in a book and tap Book",
+  "measurements": "panel",
+  "behavior": [
+   "Chapters and Go to page open their own windows. Find in book shows passages in Book. Bookmarks & highlights opens the marks page."
+  ],
+  "opens": {
+   "Layout": ["panel-text"],
+   "Audio": ["audio-controls"],
+   "Accounts": ["page-services/in-book"],
+   "Settings": ["panel-settings/in-book"],
+   "More": ["panel-more/in-book"],
+   "About Fern": ["panel-about"],
+   "Chapters": ["reader-chapters"],
+   "Go to page": ["reader-goto"],
+   "Find in book": ["page-find-in-book"],
+   "Bookmarks & highlights": ["reader-marks"],
+   "Browse pages": ["page-navigation-tools"],
+   "Book details": ["page-book-details"],
+   "Other books": ["page-library-in-book"]
+  },
+  "states": [
+   {
+    "tag": "reflowable-book",
+    "reach": "Book panel › Book",
+    "condition": "The Book panel above a reflowable page.",
+    "pictures": [
+     {"asset": "e89435f2a530a614", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [45, 270, 374, 48], [31, 334, 75, 24], [47, 384, 405, 48], [35, 456, 65, 20], [49, 491, 1154, 64], [15, 580, 1188, 100], [22, 703, 1186, 43], [49, 777, 37, 7], [40, 814, 1163, 39]]}
+    ]
+   },
+   {
+    "tag": "fixed-layout",
+    "reach": "Book panel › Book",
+    "condition": "The Book panel in a fixed-layout book.",
+    "pictures": [
+     {"asset": "a50f1056270d284c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [45, 270, 374, 48], [31, 334, 75, 24], [47, 384, 405, 48], [35, 456, 65, 20], [49, 491, 1154, 64], [15, 580, 1188, 100], [22, 703, 1186, 43], [49, 777, 37, 7], [40, 814, 1163, 39]]}
+    ]
+   },
+   {
+    "tag": "book-rows",
+    "reach": "Open Book in the panel",
+    "condition": "Chapters, Go to page, Find in book, Bookmarks & highlights, Bookmark this page, Browse pages, Book details and Other books.",
+    "builder": "patches/kobo-menu-screens.lua:2442",
+    "missing": "The current order of Book actions is shown in the reflowable-book and fixed-layout states."
+   },
+   {
+    "tag": "page-bookmarked",
+    "reach": "Open Book on a page with a bookmark",
+    "condition": "Bookmark this page is checked: the page has a bookmark",
+    "builder": "patches/kobo-menu-screens.lua:2136",
+    "missing": "The current Book panel needs a picture with Bookmark this page checked."
+   }
+  ]
+ },
+ {
+  "id": "panel-settings",
+  "name": "Settings",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:2120",
+  "trigger": "Open the panel and tap Settings",
+  "measurements": "panel",
+  "opens": {
+   "Theme & colors": ["theme"],
+   "Screen & light": ["page-screen"],
+   "Sleep screen": ["sleep-settings"],
+   "Connections": ["page-connections"],
+   "Reading": ["page-settings-reading"],
+   "Document preferences": ["page-documents"],
+   "Controls": ["page-controls"],
+   "Sleep & power": ["page-sleep-power"],
+   "System & language": ["page-language"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "condition": "Theme & colors, Screen & light, Sleep screen, Connections, Document preferences, Controls, Sleep & power and System & language.",
+    "pictures": [
+     {"asset": "5c8fb7355d2ac059", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 383, 1154, 49], [15, 457, 104, 19], [47, 495, 1156, 63], [20, 580, 1183, 51], [49, 654, 37, 7], [40, 703, 1163, 43], [199, 814, 1004, 39], [198, 920, 1005, 40]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "The Settings categories include Reading when a book is open.",
+    "pictures": [
+     {"asset": "b6ef46f76adaa03f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 383, 1156, 49], [35, 456, 65, 20], [49, 495, 1154, 60], [15, 580, 104, 19], [195, 602, 1008, 29], [47, 632, 170, 49], [20, 703, 1183, 43], [49, 777, 37, 7]]}
+    ]
+   },
+   {
+    "tag": "night-palette-on",
+    "reach": "Panel › Settings in Night mode with a Night palette chosen",
+    "condition": "The Theme & colors row shows the name and swatch of the night palette",
+    "builder": "patches/kobo-theme-menu.lua:733–747",
+    "pictures": [
+     {"asset": "dd2217d61fc4e567", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1007], "stored": [632, 840], "colors": ["#090700", "#250811", "#d6dbd5", "#3f4235"], "bands": [[15, 132, 1234, 977]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ],
+  "behavior": ["Going into Settings, out of it or from page to page changes only the panel, without a flash."]
+ },
+ {
+  "id": "panel-more",
+  "name": "More",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:2425",
+  "trigger": "Open the panel and tap More",
+  "measurements": "panel",
+  "opens": {
+   "Reading statistics": ["reading-statistics-page"],
+   "Reading timer": ["reading-timer"],
+   "Annotations & files": ["panel-more"],
+   "Words & translation": ["page-dictionaries"],
+   "Plugins & profiles": ["page-maintenance"],
+   "Support & diagnostics": ["page-help"],
+   "About Fern": ["panel-about"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "condition": "Menu search, Reading statistics, Reading timer, Annotations & files, Words & translation, Plugins & profiles, Support & diagnostics and About Fern.",
+    "pictures": [
+     {"asset": "7f0256e1c17b74ae", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 41, 18], [47, 167, 1142, 43], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 435, 47], [35, 333, 65, 20], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 489, 1156, 68], [22, 580, 1181, 55], [49, 654, 37, 7], [39, 704, 1164, 37]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "Menu search, Reading statistics, Reading timer, Annotations & files, Words & translation, Plugins & profiles, Support & diagnostics and About Fern.",
+    "builder": "patches/kobo-menu-screens.lua:2404",
+    "pictures": [
+     {"asset": "5aeb6cb9cfeb510c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 437, 45], [31, 334, 75, 24], [47, 388, 1156, 44], [35, 456, 65, 20], [49, 489, 1154, 66], [15, 580, 104, 19], [47, 602, 1156, 78], [22, 703, 1181, 38], [49, 777, 37, 7], [39, 812, 1164, 41]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "panel-about",
+  "name": "About Fern",
+  "where": "both",
+  "builder": "patches/KoboAbout.lua:149",
+  "trigger": "More › About Fern or the About Fern control at the top of a panel page",
+  "measurements": "panel-about",
+  "states": [
+   {
+    "tag": "page",
+    "reach": "More › About Fern or the About Fern control at the top of a panel page",
+    "condition": "Version, base and credits",
+    "behavior": [
+     "One page in portrait, two in landscape, at the normal text size. It never scrolls.",
+     "The arrows, the page buttons and swipes to the side go round the pages. A swipe down doesn’t change the page.",
+     "Back returns to the page before. ×, the menu key, a tap below or a swipe up close the panel. Each category opens its first page. Exit goes to Kobo Home.",
+     "The text and the address don’t respond to a tap. The status bar opens its controls: on Home the panel closes, in a book it stays behind them.",
+     "With larger interface text the page continues on more pages."
+    ],
+    "missing": "The render shows the development build. A picture from a released build is missing."
+   },
+   {
+    "tag": "development-build",
+    "reach": "More › About Fern or the About Fern control at the top of a panel page",
+    "condition": "“Development build” in place of the version",
+    "builder": "patches/KoboAbout.lua:166",
+    "behavior": [
+     "One page in portrait, two in landscape, at the normal text size. It never scrolls.",
+     "The arrows, the page buttons and swipes to the side go round the pages. A swipe down doesn’t change the page.",
+     "Back returns to the page before. ×, the menu key, a tap below or a swipe up close the panel. Each category opens its first page. Exit goes to Kobo Home.",
+     "The text and the address don’t respond to a tap. The status bar opens its controls: on Home the panel closes, in a book it stays behind them.",
+     "With larger interface text the page continues on more pages."
+    ],
+    "pictures": [
+     {"asset": "6e27387eaef4f5f9", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1050], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#dfc59f"], "bands": [[47, 145, 41, 18], [47, 164, 1142, 46], [35, 211, 66, 19], [192, 240, 1022, 3], [35, 268, 833, 178], [15, 457, 104, 19], [22, 498, 736, 106], [195, 606, 270, 28], [49, 649, 1164, 28], [39, 691, 1174, 30], [193, 733, 1020, 28], [195, 775, 1018, 27]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-screen",
+  "name": "Screen & light",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:64",
+  "trigger": "Settings › Screen & light",
+  "measurements": "panel",
+  "behavior": ["Color rendering shows on a color screen."],
+  "opens": {
+   "Frontlight": ["screen-popup"],
+   "Rotation": ["display-rotation"],
+   "Color rendering": ["restart-question"],
+   "Automatic lighting": ["page-screen"],
+   "Fine display settings": ["page-screen"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "reach": "Settings › Screen & light",
+    "condition": "Screen & light groups frontlight, rotation, color and refresh settings on Home.",
+    "pictures": [
+     {"asset": "e7d078252a46af45", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 386, 50], [35, 333, 65, 20], [49, 386, 1154, 46], [15, 457, 104, 19], [47, 489, 1161, 69], [20, 580, 1183, 57], [49, 654, 37, 7], [40, 703, 1163, 43], [197, 813, 728, 40]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "reach": "Settings › Screen & light",
+    "condition": "The Screen & light settings with a book open.",
+    "pictures": [
+     {"asset": "5054e0e2c546e9a6", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 388, 48], [31, 334, 75, 24], [47, 386, 1156, 46], [35, 456, 65, 20], [49, 489, 1159, 66], [15, 580, 1188, 101], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 813, 885, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-rotation",
+  "name": "Device rotation",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_rotation_menu_table.lua:7",
+  "trigger": "Settings › Screen & light › Device rotation",
+  "measurements": "panel",
+  "opens": {"Image viewer rotation": ["display-image-rotation"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Directions and the lock",
+    "pictures": [
+     {"asset": "057acdaac4ed1fd0", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 386, 1159, 46], [15, 457, 104, 19], [47, 493, 1161, 65], [20, 580, 335, 56], [49, 654, 37, 7], [40, 703, 1167, 40], [197, 813, 158, 37]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-image-rotation",
+  "name": "Image viewer rotation",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_rotation_menu_table.lua:86",
+  "trigger": "Settings › Screen & light › Device rotation › Image viewer rotation",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Directions for pictures",
+    "pictures": [
+     {"asset": "9776b086b332d66f", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 386, 1159, 46], [15, 457, 104, 19], [47, 493, 1161, 65], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-density",
+  "name": "Screen density (dpi)",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_dpi_menu_table.lua:43",
+  "trigger": "Settings › Screen & light › Screen density (dpi)",
+  "measurements": "panel",
+  "opens": {"Hold Custom DPI": ["display-density-edit"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Fixed values and a custom one",
+    "pictures": [
+     {"asset": "07b919ce6b67acaa", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1160, 47], [35, 333, 65, 20], [49, 385, 404, 47], [15, 457, 104, 19], [47, 492, 454, 66], [20, 580, 437, 59], [49, 654, 37, 7], [40, 703, 502, 43], [197, 813, 453, 40], [197, 920, 551, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-density-edit",
+  "name": "Custom screen DPI",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_dpi_menu_table.lua:26",
+  "trigger": "Hold Custom DPI",
+  "measurements": "number-editor",
+  "behavior": ["A new value asks for a restart."],
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Number editor",
+    "pictures": [
+     {"asset": "1ce84b42be49c008", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 527, 1072, 626], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[148, 584, 518, 41], [139, 714, 515, 36], [456, 833, 351, 102], [136, 1024, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-eink",
+  "name": "Screen refresh",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_eink_opt_menu_table.lua:8",
+  "trigger": "Settings › Screen & light › Screen refresh",
+  "measurements": "panel",
+  "opens": {
+   "Full refresh rate": ["display-refresh"],
+   "The Sleep screen redraw row": ["sleep-flashes"],
+   "Refresh speed and fidelity": ["display-waveform"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Screen refresh holds the full refresh rate and other refresh controls.",
+    "pictures": [
+     {"asset": "c7722958ff11f081", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1156, 49], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 492, 1161, 66], [20, 580, 1188, 59], [49, 654, 37, 7], [40, 703, 1168, 43], [195, 811, 729, 42]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-refresh",
+  "name": "Full refresh rate",
+  "where": "both",
+  "builder": "frontend/ui/elements/refresh_menu_table.lua:54",
+  "trigger": "Settings › Screen & light › Screen refresh › Full refresh rate",
+  "measurements": "panel",
+  "opens": {"Hold a custom row": ["display-refresh-edit"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Never to every page",
+    "pictures": [
+     {"asset": "2a4b703208705bed", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1223], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 47], [35, 333, 65, 20], [49, 386, 1159, 46], [15, 457, 104, 19], [47, 493, 1161, 65], [20, 580, 1188, 59], [49, 654, 37, 7], [40, 703, 1168, 43], [198, 814, 1010, 39]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-refresh-edit",
+  "name": "Custom refresh rate",
+  "where": "both",
+  "builder": "frontend/ui/elements/refresh_menu_table.lua:26",
+  "trigger": "Hold a custom row in Full refresh rate",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Day and night values side by side",
+    "pictures": [
+     {"asset": "74b580abca815610", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 489, 1072, 701], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 544, 646, 43], [139, 676, 384, 36], [278, 792, 685, 47], [190, 870, 883, 102], [136, 1061, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-waveform",
+  "name": "Refresh speed and fidelity",
+  "where": "both",
+  "builder": "frontend/ui/elements/waveform_level.lua:8",
+  "trigger": "E-ink settings, on devices whose driver offers it",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Levels from quality to speed",
+    "missing": "KOReader offers these levels only on some other devices, not on a Kobo."
+   }
+  ]
+ },
+ {
+  "id": "display-notifications",
+  "name": "Notifications",
+  "where": "both",
+  "builder": "frontend/ui/elements/screen_notification_menu_table.lua:45",
+  "trigger": "Settings › System & language › Notifications",
+  "measurements": "panel",
+  "opens": {"Show past notifications": ["display-past-notifications"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Which notices show",
+    "pictures": [
+     {"asset": "430d3954705174e7", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 47], [35, 333, 65, 20], [49, 385, 1159, 47], [15, 457, 104, 19], [47, 492, 1161, 66], [20, 580, 1188, 56], [49, 654, 37, 7], [40, 703, 1168, 43], [196, 815, 1012, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "display-past-notifications",
+  "name": "Past notifications",
+  "where": "both",
+  "builder": "patches/2-fern-system-notices.lua:213",
+  "trigger": "Notifications › Show past notifications",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "text",
+    "condition": "Earlier notices, the newest first, each with its time. A list too long for the window shows as pages of text.",
+    "pictures": [
+     {"asset": "2af651332a71c46e", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 601, 1072, 478], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 655, 973, 42], [136, 787, 993, 38], [132, 896, 997, 38], [136, 1005, 993, 29]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "“No notifications available”",
+    "pictures": [
+     {"asset": "72d02aa8992dd900", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 42], [144, 896, 623, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-controls",
+  "name": "Controls",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:104",
+  "trigger": "Settings › Controls",
+  "measurements": "panel",
+  "opens": {
+   "Physical buttons": ["page-controls/page"],
+   "Navigation": ["page-navigation"],
+   "Gesture bindings": ["page-gestures"],
+   "Links": ["page-links"],
+   "Page turns": ["page-turns"],
+   "Scrolling": ["page-scrolling"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Gesture bindings, physical buttons and Navigation. In a book, Controls also includes page turns, scrolling and links.",
+    "pictures": [
+     {"asset": "47da1bbcc01f6530", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 383, 1159, 49], [15, 457, 104, 19], [47, 490, 1161, 68], [20, 580, 1183, 59], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "inversion-disabled",
+    "reach": "Only on a device with a D-pad: Controls › Physical buttons, then turn on one of the inversions",
+    "condition": "Inverting both sides disables the rows for the left and the right side, and one of those disables the row for both",
+    "builder": "frontend/ui/elements/physical_buttons.lua:12",
+    "missing": "The panel scene did not reach this state with the needed system or control settings."
+   }
+  ]
+ },
+ {
+  "id": "page-gestures",
+  "name": "Gesture bindings",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:106–114,594–602",
+  "trigger": "Settings › Controls › Gesture bindings",
+  "measurements": "panel",
+  "opens": {
+   "Gesture manager": ["gesture-manager/gestures"],
+   "Gesture overview": ["gesture-overview"],
+   "Gesture intervals": ["gesture-values"],
+   "Activate menu": ["page-gestures/choices"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "condition": "Gestures on Home include the manager, overview, intervals, corner holds, double taps and menu activation.",
+    "pictures": [
+     {"asset": "d8b9d7d438936bd3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 902], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 373, 40], [197, 385, 1006, 40], [197, 492, 361, 37], [197, 599, 1006, 37], [197, 706, 1011, 40], [197, 813, 1011, 40], [197, 920, 1006, 37]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "The same controls apply to gestures in a book. The Home button appears in the status bar.",
+    "pictures": [
+     {"asset": "b4d805650663bac1", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 902], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 373, 40], [197, 385, 1006, 40], [197, 492, 361, 37], [197, 599, 1006, 37], [197, 706, 1011, 40], [197, 813, 1011, 40], [197, 920, 1006, 37]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "condition": "Menu activation and intervals",
+    "missing": "A fixture of the current gesture settings choices is missing."
+   },
+   {
+    "tag": "scrolling-live",
+    "reach": "In a book, choose continuous view on Page, then open Settings › Controls › Scrolling.",
+    "condition": "Scrolling works: the book is in continuous view",
+    "builder": "frontend/apps/reader/modules/readerscrolling.lua:92",
+    "missing": "A fixture of current gesture settings in a continuous-view book is missing."
+   }
+  ]
+ },
+ {
+  "id": "gesture-manager",
+  "name": "Gesture manager",
+  "where": "both",
+  "builder": "plugins/gestures.koplugin/main.lua:849",
+  "trigger": "Settings › Controls › Gesture bindings › Gesture manager",
+  "measurements": "panel",
+  "opens": {
+   "A kind of gesture, or a gesture": ["gesture-manager/gestures"],
+   "A gesture › Nothing": ["action-tools/remove-question"],
+   "An action with a value": ["action-tools/value"],
+   "Rename QuickMenu actions › an action": ["action-tools/text"],
+   "The row that arranges the actions": ["arrange-list"],
+   "The row that records a multiswipe": ["multiswipe-recorder/recording"],
+   "Hold a custom multiswipe": ["multiswipe-recorder/remove-question"]
+  },
+  "states": [
+   {
+    "tag": "gestures",
+    "condition": "The gestures by kind, and the gestures of one kind with what each one does",
+    "pictures": [
+     {"asset": "5b501278699d9b63", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c7cabd"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 1188, 101], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 813, 1163, 40], [197, 1027, 1006, 40]]}
+    ]
+   },
+   {
+    "tag": "actions",
+    "reach": "Choose a gesture",
+    "condition": "Actions to give a gesture, in groups",
+    "missing": "The panel scene did not reach this state with the needed system or control settings."
+   },
+   {
+    "tag": "in-book",
+    "condition": "The book's own gestures",
+    "missing": "The panel scene did not reach this state with the needed system or control settings."
+   }
+  ]
+ },
+ {
+  "id": "gesture-overview",
+  "name": "Gesture overview",
+  "where": "both",
+  "builder": "plugins/gestures.koplugin/main.lua:642",
+  "trigger": "Settings › Controls › Gesture bindings › Gesture overview",
+  "measurements": "data-list",
+  "opens": {"A gesture with several actions": ["gesture-overview/row-actions"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Gestures in a book lists each assigned gesture and its action, grouped by gesture type.",
+    "pictures": [
+     {"asset": "9de838299d0a58bd", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24", "#525849"], "bands": [[47, 48, 1158, 42], [53, 182, 167, 31], [52, 244, 131, 38], [53, 293, 304, 31], [52, 363, 159, 38], [53, 412, 260, 31], [56, 482, 198, 29], [53, 531, 250, 31], [54, 611, 268, 32], [54, 674, 369, 38], [55, 723, 270, 24], [56, 793, 267, 38]]}
+    ]
+   },
+   {
+    "tag": "row-actions",
+    "reach": "Gesture bindings › Gesture overview › a gesture with several actions",
+    "condition": "A message box with every action of the gesture",
+    "builder": "plugins/gestures.koplugin/main.lua:597",
+    "measurements": "message-box",
+    "missing": "The panel scene lacks a saved gesture to tap for this view."
+   }
+  ]
+ },
+ {
+  "id": "gesture-values",
+  "name": "Gesture intervals",
+  "where": "both",
+  "builder": "plugins/gestures.koplugin/main.lua:659",
+  "trigger": "Settings › Controls › Gesture bindings › Gesture intervals",
+  "measurements": "number-editor",
+  "opens": {"The number": ["number-entry"]},
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Seven number editors: Text selection rate, Tap interval, Tap interval on keyboard, Double tap interval, Two finger tap duration, Long-press interval and Swipe interval",
+    "pictures": [
+     {"asset": "25155c09e7cd8144", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 537, 55], [391, 733, 482, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "multiswipe-recorder",
+  "name": "Multiswipe recorder",
+  "where": "both",
+  "builder": "plugins/gestures.koplugin/main.lua:458",
+  "trigger": "Gesture manager › a custom multiswipe",
+  "measurements": "question",
+  "behavior": ["An old gesture setting that Fern cannot use answers with “Gestures have been upgraded.” once it is made."],
+  "opens": {"Save": ["multiswipe-recorder/refused"]},
+  "states": [
+   {
+    "tag": "recording",
+    "condition": "“Multiswipe recorder”: a field that fills with the directions, with Cancel and Save",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "4f6671d2a29dae94", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 553, 1072, 573], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 602, 567, 55], [142, 732, 543, 38], [132, 996, 491, 96]]}
+    ]
+   },
+   {
+    "tag": "refused",
+    "reach": "Save a multiswipe that has a gesture already",
+    "condition": "“Recorded multiswipe already exists.”, for five seconds",
+    "builder": "plugins/gestures.koplugin/main.lua:479",
+    "measurements": "message-box",
+    "missing": "It needs a multiswipe on the screen."
+   },
+   {
+    "tag": "first-use-question",
+    "reach": "Make a multiswipe before multiswipes were turned on or off",
+    "condition": "“You have just performed your first multiswipe gesture.” with a text about them, Turn off and Turn on",
+    "builder": "plugins/gestures.koplugin/main.lua:1334",
+    "missing": "It needs a multiswipe on the screen."
+   },
+   {
+    "tag": "remove-question",
+    "reach": "Gesture manager › hold a custom multiswipe",
+    "condition": "“Remove custom multiswipe %1?”",
+    "builder": "plugins/gestures.koplugin/main.lua:540",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "hardware-shortcuts",
+  "name": "Keyboard shortcuts",
+  "where": "both",
+  "builder": "patches/FernLanguageTools.lua:136, 196",
+  "trigger": "Settings › System & language › Keyboard & lists › Keyboard shortcuts",
+  "measurements": "panel",
+  "behavior": ["A change of how shortcuts work asks for a restart."],
+  "opens": {"A key": ["gesture-manager/actions"], "A switch": ["restart-question"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Cursor keys, page-turn buttons, function keys and alphabet keys are separate groups.",
+    "pictures": [
+     {"asset": "e03c4198a1366836", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 383, 1156, 49], [35, 456, 65, 20], [49, 495, 1154, 60], [15, 580, 104, 19], [47, 600, 1156, 81], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "keys",
+    "condition": "The group lists each key combination and its current action.",
+    "pictures": [
+     {"asset": "67e312ce9c2b1be5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 1188, 101], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 813, 1163, 37], [197, 920, 1006, 37]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-navigation",
+  "name": "Navigation",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:114",
+  "trigger": "Controls › Navigation",
+  "measurements": "panel",
+  "opens": {"A row with a value": ["page-navigation/choices"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "What Back does",
+    "pictures": [
+     {"asset": "1012cd4e18940b84", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 492, 1156, 66], [20, 580, 428, 59], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "condition": "Its choice pages",
+    "pictures": [
+     {"asset": "b1daeefcae326b7f", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1160, 50], [35, 333, 65, 20], [49, 388, 540, 44], [15, 457, 104, 19], [47, 511, 41, 47], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-language",
+  "name": "Language",
+  "where": "both",
+  "builder": "patches/FernLanguageTools.lua:196 and patches/kobo-menu-screens.lua:2130",
+  "trigger": "Settings › System & language › Language or Language support",
+  "measurements": "panel",
+  "behavior": ["Language support plugins is absent when none is turned on."],
+  "opens": {
+   "Language": ["restart-question"],
+   "Time and date, units and fallback fonts": ["page-language/time-and-units"],
+   "Set time": ["time-date/time"],
+   "Set date": ["time-date/date"],
+   "Synchronize clock": ["clock-sync"],
+   "Language support": ["page-language/languages"],
+   "About additional UI fallback fonts": ["fallback-font-notice/help"],
+   "A fallback font": ["fallback-font-notice/too-many", "restart-question"],
+   "Japanese": ["japanese-support/pages"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Language, time, units and fonts",
+    "pictures": [
+     {"asset": "c533e6a208bcec84", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#c7cabd"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 330, 45], [31, 334, 75, 24], [47, 385, 372, 47], [35, 456, 65, 20], [49, 492, 314, 63], [15, 580, 390, 101], [20, 703, 372, 43], [49, 777, 37, 7], [40, 813, 1167, 40]]}
+    ]
+   },
+   {
+    "tag": "languages",
+    "condition": "Language support lists enabled plugins. Here Japanese is the only one enabled.",
+    "reach": "Settings › System & language › Language support",
+    "pictures": [
+     {"asset": "077738a8bd53c581", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 872], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 1006, 40]]}
+    ],
+    "builder": "frontend/languagesupport.lua:249–295 and patches/FernLanguageTools.lua:202–205"
+   },
+   {
+    "tag": "time-and-units",
+    "condition": "Time, duration, units and fallback fonts",
+    "missing": "A fixture of the current time and units page is missing."
+   }
+  ]
+ },
+ {
+  "id": "page-documents",
+  "name": "Documents",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:95",
+  "trigger": "Advanced › Documents",
+  "measurements": "panel",
+  "opens": {
+   "A row with a value": ["page-documents/choices"],
+   "A location for book metadata": ["metadata-location-notices/warning"],
+   "About book metadata location": ["metadata-location-notices/help"],
+   "Important info about this auto-save option": ["metadata-location-notices/help"],
+   "Show documents with hash-based metadata": ["metadata-location-notices/hash-list"],
+   "Move book metadata": ["metadata-location-notices/scan-question"],
+   "Archived book list": ["book-metadata-archive/listed"],
+   "Book metadata archive › About": ["book-metadata-archive/about"],
+   "Archive location": ["current-folder/reset"],
+   "Tweak document settings": ["doc-defaults"],
+   "Hold Enable partial renderings": ["default-question/partial-rendering"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "End of book, saving and metadata",
+    "pictures": [
+     {"asset": "9df12d6f451abcde", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 47], [35, 333, 65, 20], [49, 385, 1154, 47], [15, 457, 104, 19], [47, 495, 1156, 63], [20, 580, 603, 56], [49, 654, 37, 7], [40, 703, 1163, 41], [197, 813, 247, 37]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "condition": "Its choice pages",
+    "pictures": [
+     {"asset": "43efec6451fe948b", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1223], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 385, 1158, 47], [15, 457, 104, 19], [47, 492, 408, 66], [20, 580, 444, 57], [49, 654, 37, 7], [40, 703, 395, 39], [196, 816, 306, 37]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "Rows for the open book, with Enable partial renderings, disabled when the book has a single part or is a PDF",
+    "pictures": [
+     {"asset": "046153fbd92072cc", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 104, 19], [47, 602, 1156, 79], [20, 703, 1183, 41], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-device-usb",
+  "name": "Device & USB",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:87",
+  "trigger": "Settings › Connections › Device & USB",
+  "measurements": "panel",
+  "opens": {
+   "Device status alerts and USB storage": ["page-device-usb/subpages"],
+   "An interval or a limit": ["alert-values"],
+   "Start USB storage": ["usb-session"],
+   "Screenshot folder": ["current-folder/folder"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Device & USB groups the controls for USB storage, charging and the device.",
+    "pictures": [
+     {"asset": "ba14ba49e96abf73", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 389, 514, 43], [15, 457, 104, 19], [47, 492, 1161, 66], [20, 580, 544, 58], [49, 654, 37, 7], [40, 703, 337, 40], [52, 827, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "subpages",
+    "condition": "Alerts and USB storage",
+    "pictures": [
+     {"asset": "1cbeb35691fdc90f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 1011, 40], [196, 387, 1012, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-keyboard",
+  "name": "Keyboard & lists",
+  "where": "both",
+  "builder": "frontend/ui/elements/menu_keyboard_layout.lua:137",
+  "trigger": "Settings › System & language › Keyboard & lists",
+  "measurements": "panel",
+  "opens": {
+   "Keyboard layouts": ["page-keyboard/layouts"],
+   "A fifth layout": ["page-keyboard/too-many"],
+   "Keyboard appearance settings": ["page-keyboard/font-size"],
+   "Layout-specific keyboard settings": ["page-keyboard/layout-settings"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Keyboard & lists groups keyboard and list settings.",
+    "missing": "The panel scene did not reach this state with the needed system or control settings."
+   },
+   {
+    "tag": "layouts",
+    "condition": "Keyboard has a row for layouts, layout-specific settings, and keyboard appearance.",
+    "pictures": [
+     {"asset": "c87c89cb9f77d036", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 384, 1154, 48], [15, 457, 104, 19], [47, 491, 1161, 67], [20, 580, 1188, 59], [49, 654, 37, 7], [40, 703, 735, 43]]}
+    ]
+   },
+   {
+    "tag": "too-many",
+    "reach": "Settings › System & language › Keyboard & lists › Keyboard › Keyboard layouts › enable a fifth layout.",
+    "condition": "“Up to four layouts can be enabled.”, for two seconds",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:72",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "38d29e14b5db1725", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [281, 786, 701, 108], "bounds": [281, 786, 701, 108], "stored": [350, 54], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[328, 825, 603, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "font-size",
+    "reach": "Optional features › Keyboard › Keyboard appearance settings",
+    "condition": "“Keyboard font size”: a text field for a number from 16 to 30, with check boxes for bold, border and compact",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:171",
+    "measurements": "text-input",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "layout-settings",
+    "reach": "Optional features › Keyboard › Layout-specific keyboard settings",
+    "condition": "Shows a row for each enabled keyboard layout with settings. The picture shows the page with none available.",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:117",
+    "pictures": [
+     {"asset": "5c61cb7ed1175a2f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [196, 277, 781, 41]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "system-keyboard",
+  "name": "Keyboard layout chooser",
+  "where": "both",
+  "builder": "frontend/ui/widget/virtualkeyboard.lua:347",
+  "trigger": "The globe key",
+  "measurements": "stock-view",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Keyboard layout lists enabled layouts. A check marks the current layout. More layouts opens the complete list.",
+    "pictures": [
+     {"asset": "3b65ae4bf2325c93", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[81, 73, 1049, 46], [80, 133, 1088, 753], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-developer-tools",
+  "name": "Developer tools",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:170",
+  "trigger": "Advanced › Developer tools",
+  "measurements": "panel",
+  "opens": {
+   "Advanced settings": ["advanced-settings/warning"],
+   "Developer options": ["developer-options/page"],
+   "System statistics": ["system-statistics"],
+   "Terminal emulator": ["terminal/settings-page"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "condition": "Advanced settings, developer options, statistics and terminal",
+    "pictures": [
+     {"asset": "40ec3f3707a63f4e", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 513, 47], [35, 333, 65, 20], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 512, 41, 45], [22, 580, 91, 24], [49, 654, 37, 7], [39, 704, 59, 17], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "Only System statistics and Terminal emulator. Edit Fern defaults and Developer options are on Home only.",
+    "missing": "The panel scene did not reach this state with the needed system or control settings."
+   }
+  ]
+ },
+ {
+  "id": "page-help",
+  "name": "Support & diagnostics",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:169",
+  "trigger": "More › Support & diagnostics",
+  "measurements": "panel",
+  "opens": {
+   "Report a bug": ["report-bug"],
+   "HTTP inspector": ["http-inspector"],
+   "Developer tools": ["page-developer-tools"],
+   "Session recorder": ["audio-recorder"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Support & diagnostics holds the help, reporting and developer tools.",
+    "pictures": [
+     {"asset": "38250337c938d4a4", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 437, 50], [35, 333, 65, 20], [49, 387, 1154, 45], [15, 457, 104, 19], [47, 491, 298, 66], [22, 580, 1181, 59], [49, 654, 37, 7], [39, 704, 59, 17], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-services",
+  "name": "Accounts",
+  "where": "both",
+  "builder": "patches/kobo-menu-screens.lua:2390",
+  "trigger": "Panel › Accounts",
+  "measurements": "panel",
+  "behavior": [
+   "Each row belongs to a plugin and is absent while that plugin is turned off. The Storyteller row is absent without Storyteller Sync."
+  ],
+  "opens": {
+   "Storyteller": ["storyteller-page"],
+   "Audiobookshelf": ["audio-shelf"],
+   "Calibre": ["calibre/page"],
+   "Progress sync": ["progress-sync/page"],
+   "Cloud storage": ["cloud-choose-service"],
+   "Cloud storage+": ["cloud"],
+   "Catalogs & articles › Wallabag": ["wallabag/page"],
+   "Catalogs & articles › News downloader (RSS/Atom)": ["news-downloader/page"],
+   "The Calibre catalog row": ["calibre-search"],
+   "Catalogs & articles › OPDS": ["opds"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "condition": "Storyteller, Audiobookshelf, Calibre, Cloud storage+, Cloud storage and Catalogs & articles. The Storyteller row says whether you are signed in.",
+    "pictures": [
+     {"asset": "7c59733f419a9c6d", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 387, 1154, 45], [15, 458, 107, 17], [47, 495, 1156, 62], [22, 580, 1181, 59], [49, 654, 37, 7], [40, 703, 462, 43], [52, 816, 1151, 43]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "condition": "Adds Progress sync",
+    "pictures": [
+     {"asset": "60732a1cfee393fd", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 384, 452, 48], [35, 456, 65, 20], [49, 494, 1154, 61], [15, 581, 107, 17], [198, 602, 1005, 29], [47, 632, 189, 48], [22, 703, 1181, 43], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-maintenance",
+  "name": "Plugins & profiles",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:162",
+  "trigger": "More › Plugins & profiles",
+  "measurements": "panel",
+  "opens": {"Profiles": ["profiles"], "Manage plugins": ["plugin-manager"], "Manage user patches": ["patch-manager"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Plugins & profiles contains profile, plugin and user patch controls.",
+    "pictures": [
+     {"asset": "d212027ade753503", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1158, 45], [31, 334, 75, 24], [47, 384, 1156, 48], [35, 456, 65, 20], [49, 491, 1154, 64], [15, 580, 104, 19], [47, 601, 1161, 80], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "row-help",
+  "name": "Row help",
+  "where": "both",
+  "builder": "patches/KoboMenuPanel.lua:923",
+  "trigger": "Hold a panel row",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "message",
+    "condition": "The row’s help in a message box, also for a disabled row that has one",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "full-name",
+    "reach": "Hold a row without help whose name ends in “…”",
+    "condition": "The complete text of a row that is cut short",
+    "builder": "frontend/ui/widget/touchmenu.lua:940",
+    "missing": "A render of this state in the current build is pending."
+   }
+  ]
+ },
+ {
+  "id": "menu-search",
+  "name": "Menu search",
+  "where": "both",
+  "builder": "patches/FernMenuSearch.lua:227",
+  "trigger": "More › Menu search, or a gesture assigned to Menu search.",
+  "measurements": "text-input",
+  "opens": {"Search": ["menu-results", "menu-search/none"]},
+  "states": [
+   {
+    "tag": "field",
+    "condition": "Search field with the earlier text, or “Help” the first time",
+    "pictures": [
+     {"asset": "0047854aace27be6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 934], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[103, 62, 1039, 42], [123, 209, 3, 47], [112, 329, 171, 39], [184, 425, 286, 36], [185, 475, 80, 21], [110, 536, 347, 71], [113, 647, 441, 71], [112, 758, 344, 71], [102, 866, 572, 30]]}
+    ],
+    "reach": "Open More › Menu search, or use a gesture assigned to Menu search."
+   },
+   {
+    "tag": "none",
+    "condition": "“No menus containing '%1' found.”",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "db7721473a9926c2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 397], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#ba9870", "#252a24"], "bands": [[103, 62, 1039, 42], [124, 209, 143, 47], [102, 320, 1003, 30]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "menu-results",
+  "name": "Menu search results",
+  "where": "both",
+  "builder": "patches/FernMenuSearch.lua:281, 305",
+  "trigger": "Type in Menu search",
+  "measurements": "text-input",
+  "opens": {},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Matches show the label and its route. This search finds margins in a reflowable book.",
+    "pictures": [
+     {"asset": "86380fc7140ee8f6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 986], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[103, 62, 1039, 42], [126, 209, 122, 47], [114, 314, 442, 78], [113, 425, 559, 78], [114, 537, 345, 77], [114, 648, 345, 77], [184, 758, 52, 27], [185, 806, 711, 30], [184, 870, 45, 26], [185, 917, 711, 30]]}
+    ]
+   },
+   {
+    "tag": "wide",
+    "condition": "In landscape the results sit above a wider keyboard.",
+    "pictures": [
+     {"asset": "f56ee1b0ad71411b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [84, 8, 1512, 573], "stored": [840, 632], "colors": ["#fffdf6", "#31382f", "#ba9870", "#252a24"], "bands": [[124, 62, 1413, 42], [147, 209, 122, 47], [135, 314, 442, 78], [134, 425, 559, 78], [121, 533, 540, 30]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "Results show where each setting lives. Open a result to go to its page without changing the setting.",
+   "In Layout, Size also matches text size and font size. Margins matches horizontal. Reflow the text matches text wrap."
+  ]
+ },
+ {
+  "id": "folder-panel",
+  "name": "Folder panel",
+  "where": "Home",
+  "builder": "patches/2-kobo-menu-panel.lua:191",
+  "trigger": "Tap or swipe down at the top edge in a folder outside Home, or swipe up from the bottom edge, or use a gesture set to Show menu",
+  "measurements": "panel",
+  "behavior": ["A tap at the bottom edge does not open it."],
+  "opens": {
+   "Settings": ["folder-panel/settings", "panel-settings/on-home"],
+   "More": ["folder-panel/more", "panel-more/on-home"],
+   "About Fern": ["panel-about"]
+  },
+  "states": [
+   {
+    "tag": "open",
+    "reach": "Tap or swipe down at the top edge in a folder outside Home, or swipe up from the bottom edge",
+    "condition": "The main panel under the folder header",
+    "pictures": [
+     {"asset": "e146ed6ff6510178", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#f1e4cf", "#efe1cb"], "bands": [[36, 50, 1188, 50], [47, 173, 1142, 65], [34, 240, 68, 17], [192, 268, 1022, 3], [15, 296, 1158, 208], [47, 540, 1156, 62], [22, 608, 91, 24], [49, 669, 1154, 37], [40, 731, 57, 19], [196, 777, 1007, 35], [196, 883, 1012, 35], [197, 989, 1011, 41]]}
+    ]
+   },
+   {
+    "tag": "settings",
+    "reach": "Tap or swipe down at the top edge in a folder outside Home, or swipe up from the bottom edge",
+    "condition": "Its Settings page",
+    "pictures": [
+     {"asset": "455b95c756f479e3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#efe1cb", "#252a24"], "bands": [[36, 50, 1188, 50], [35, 173, 1154, 85], [192, 268, 1022, 3], [47, 296, 1156, 50], [35, 361, 65, 20], [49, 411, 1154, 49], [15, 485, 104, 19], [47, 523, 1156, 63], [20, 608, 1183, 51], [49, 682, 37, 7], [40, 731, 1163, 43], [199, 842, 1004, 39]]}
+    ]
+   },
+   {
+    "tag": "more",
+    "reach": "Tap or swipe down at the top edge in a folder outside Home, or swipe up from the bottom edge",
+    "condition": "Its More page",
+    "pictures": [
+     {"asset": "518e5c316deda7c7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#efe1cb", "#252a24"], "bands": [[36, 50, 1188, 50], [47, 173, 41, 18], [47, 195, 1142, 43], [35, 239, 66, 19], [192, 268, 1022, 3], [47, 296, 435, 47], [35, 361, 65, 20], [49, 416, 1154, 44], [15, 485, 104, 19], [47, 517, 1156, 68], [22, 608, 1181, 55], [49, 682, 37, 7]]}
+    ]
+   }
+  ]
+ }
+]

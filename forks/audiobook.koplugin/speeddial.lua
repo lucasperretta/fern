@@ -49,10 +49,8 @@ local Screen = Device.screen
 -- Stock TextWidget blits glyphs with colorblitFrom, which turns a color into
 -- its gray equivalent: the accent "Quick speeds" and "Edit" came out gray.
 -- On a color screen, colored text is blitted as RGB32, as the panel does
--- (patches/KoboMenuPanel.lua). At night without "Keep palette hues" the text
--- keeps the stock gray path, as at baseline and as the Home sheets paint it
--- (2-kobo-home-sheets.lua M.palette): the inversion would turn colored text
--- pink. Set by palette() at each build.
+-- (patches/KoboMenuPanel.lua). At night, use gray text only when the
+-- theme's color transform is unavailable. Set by palette() at each build.
 local text_gray = false
 if type(TextWidget.extend) == "function" then
     local RenderText -- loaded on the first colored paint
@@ -196,7 +194,7 @@ local function palette()
     end
     -- The primary fill: the theme's one rule (KoboTheme.lua Theme.primaryFill,
     -- shared with the Speed page and the picker, which also holds 5:1 as
-    -- painted at night with "Keep palette hues"). Without Fern's theme, the
+    -- painted in Night mode). Without Fern's theme, the
     -- same day rule here: the accent mixed toward ink in 5 % steps until white
     -- text on it reaches 5:1. Fills darken only for that contrast.
     do
@@ -314,36 +312,6 @@ local function whiteIcon(name, size)
     end
 end
 
--- ── Press feedback ───────────────────────────────────────────────────────
--- The shared press (patches/KoboPressFeedback.lua) when Fern's patches are
--- installed, beside the theme; else no press, as before. Its own zone,
--- "dial", is tinted only when the press tint is set to "everywhere"
--- (KoboTheme.lua Theme.pressScope), so by default the dial presses in the
--- neutral gray: the sage press trial is not extended to it.
-local Press
-local function pressModule()
-    if Press ~= nil then return Press or nil end
-    Press = false
-    local Theme = theme()
-    if Theme and type(Theme.resolved) == "function" then
-        local dir = (debug.getinfo(Theme.resolved, "S").source or ""):match("^@(.*/)")
-        if dir and exists(dir .. "KoboPressFeedback.lua") then
-            local ok, mod = pcall(dofile, dir .. "KoboPressFeedback.lua")
-            if ok and type(mod) == "table" and mod.attach and mod.paint then
-                mod.zone = "dial"
-                Press = mod
-            end
-        end
-    end
-    return Press or nil
-end
-
--- The shared rounded press (KoboPressFeedback.paintRounded), else a box.
-local function tintRounded(bb, x, y, w, h, r)
-    if r and r > 0 and Press.paintRounded then return Press.paintRounded(bb, x, y, w, h, r) end
-    Press.paint(bb, x, y, w, h)
-end
-
 -- ── Text ─────────────────────────────────────────────────────────────────
 local function duration(seconds)
     local minutes = math.max(1, math.floor(seconds / 60 + 0.5))
@@ -406,15 +374,6 @@ function SpeedDial:init()
         self.key_events = { Close = { { group.Back }, { group.PgFwd }, { group.PgBack } } }
     end
     self:layout()
-    -- The shared press on − +, chips, Edit, the buttons and ×: drawn and
-    -- cleared with "ui" on the control's own area. The scale has none.
-    if pressModule() then
-        Press.attach(self, self, function(dial, pos)
-            if dial.closed or dial.closing or not dial.shown or not dial.painted or not pos then return end
-            local t = dial:targetAt(pos)
-            if t and t.tint_screen then return t, t.tint_screen:copy() end
-        end)
-    end
 end
 
 function SpeedDial:quick()
@@ -496,14 +455,7 @@ function SpeedDial:header(y)
     local x_glyph = u(21)
     local gx, gy = close_x + math.floor((close - x_glyph) / 2), close_y + math.floor((close - x_glyph) / 2)
     self:put(icon("x", x_glyph, "ink"), gx, gy)
-    -- The press shows as the panel's chip (the gallery's 28×32 rounded button
-    -- chip, radius 4, KoboMenuPanel.lua IconButtonArea), centered on the
-    -- glyph. The dial shares the panel's 568-unit base, so the two chips are
-    -- the same physical size. The hit area stays the whole 52 units.
-    local chip_w, chip_h = u(28), u(32)
-    self:target("close", close_x, close_y, close, close, function() self:close() end,
-        { tint = { x = gx + math.floor((x_glyph - chip_w) / 2), y = gy - math.floor((chip_h - x_glyph) / 2),
-            w = chip_w, h = chip_h, r = u(4) } })
+    self:target("close", close_x, close_y, close, close, function() self:close() end)
     y = y + line_h + u(11)
     -- Full width inside the outline, at the sheets' weight. The extra pixels
     -- come out of the gap above, so nothing below moves.
@@ -589,8 +541,7 @@ function SpeedDial:readout(y)
         local direction = spec[2]
         self:target(spec[1], bx - u(6), cy - u(6), size + u(12), size + u(12) + label_h,
             function() self:step(direction * STEP) end,
-            { hold = function() self:step(direction * SpeedDial.HOLD_STEP) end, round = true, repeats = true,
-                tint = { x = bx, y = cy, w = size, h = size, r = math.floor(size / 2) } })
+            { hold = function() self:step(direction * SpeedDial.HOLD_STEP) end, repeats = true })
     end
     local vy = y + math.floor((h - block_h) / 2)
     self:put(value, self.pad + math.floor((self.inner_w - vs.w) / 2), vy)
@@ -724,22 +675,18 @@ function SpeedDial:chips(y)
         end
         local value = q
         if self.editing then
-            -- At the least the list keeps, a chip has no mark and no press:
-            -- nothing to remove, as on the panel's Speed page.
+            -- At the least the list keeps, a chip has no mark: nothing to remove, as on the panel's Speed page.
             if removable then
-                self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:removeQuick(value) end,
-                    { round = true, tint = { x = x, y = y, w = chip_w, h = h, r = math.floor(h / 2) } })
+                self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:removeQuick(value) end)
             end
         else
-            self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:setSpeedFromDial(value) end,
-                { round = true, tint = { x = x, y = y, w = chip_w, h = h, r = math.floor(h / 2) } })
+            self:target("chip:" .. fmt(q), x, y, chip_w, h, function() self:setSpeedFromDial(value) end)
         end
     end
     local ex = self.pad + self.inner_w - edit_w
     local es = edit:getSize()
     self:put(edit, ex + math.floor((edit_w - es.w) / 2), y + math.floor((h - es.h) / 2))
-    self:target("edit", ex, y, edit_w, h, function() self:toggleEdit() end,
-        { tint = { x = ex, y = y, w = edit_w, h = h, r = u(4) } })
+    self:target("edit", ex, y, edit_w, h, function() self:toggleEdit() end)
     y = y + h
     self:section("chips", y1, y, table.concat({ table.concat(quick, ","), fmt(self.speed), tostring(self.editing) },
         "|"))
@@ -807,10 +754,8 @@ function SpeedDial:quickHead(y)
                     h = bar, color = ink }
             end
             self:put(text, gx + glyph_size + u(4), cy - math.floor(ts.h / 2))
-            -- An off button keeps its target (its run does nothing then) but
-            -- shows no press.
-            self:target(spec.id, x, y0, w, h, spec.run,
-                { tint = on and { x = x, y = y0 + u(4), w = w, h = h - u(8), r = u(4) } or nil })
+            -- An off button keeps its target (its run does nothing then).
+            self:target(spec.id, x, y0, w, h, spec.run)
             signature[#signature + 1] = spec.id .. ":" .. spec.text .. ":" .. tostring(on)
             x = x - gap
         end
@@ -853,8 +798,6 @@ function SpeedDial:layout()
     self.dimen = self.frame
     for _, t in ipairs(self.targets) do
         t.screen = rect(x + t.x, y + t.y, t.w, t.h)
-        local tint = t.tint
-        if tint then t.tint_screen = rect(x + tint.x, y + tint.y, tint.w, tint.h) end
     end
 end
 
@@ -1227,13 +1170,6 @@ function SpeedDial:paintTo(bb, x, y)
             if part.dashed then dashGaps(bb, px, py, part.w, part.h, part.r, part.bw, p.paper) end
         elseif part.kind == "del" then
             del(bb, px, py, part.w, p)
-        end
-    end
-    -- The pressed control's rounded tint, as on the reader sheets.
-    if Press then
-        for _, t in ipairs(self.targets) do
-            local s = t.tint_screen
-            if s and Press.isDown(self, t) then tintRounded(bb, s.x + x, s.y + y, s.w, s.h, t.tint.r) end
         end
     end
     self.painted = self:bounds()

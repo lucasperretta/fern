@@ -1,13 +1,13 @@
 name: Tests
 
-# The host test suite, tests/run-host.sh --fork, against the same pinned inputs a
-# contributor uses locally: LuaJIT built from its pinned commit and the stock
-# KOReader v2026.07.1 (kobov5) release, checked by SHA-256. tests/setup-host.sh
-# fetches both; the cache key is that script's hash, so changing a pin rebuilds them.
+# The whole host test suite, tests/run-host.sh --all, against the same pinned inputs a
+# contributor uses locally: LuaJIT built from its pinned commit, the stock
+# KOReader v2026.07.1 (kobov5) release, checked by SHA-256, and the pinned Storyteller
+# Sync source. tests/setup-host.sh fetches all three; the cache key is that script's
+# hash, so changing a pin rebuilds them.
 #
-# A skipped test fails the job unless it is listed in EXPECTED_SKIPS: those need a
-# host-built CREngine module, built probes or the QEMU render harness, which CI
-# does not have. Remove a name from the list once CI can run it.
+# .github/expected-skips.txt lists every skip, of a test or of cases inside one. A skip that is
+# not in it fails the job, and so does a listed one that no longer happens.
 
 on:
   pull_request:
@@ -27,16 +27,6 @@ jobs:
     name: Host tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      STORYTELLERSYNC_REPO: https://github.com/Sirozha1337/storytellersync.koplugin
-      STORYTELLERSYNC_COMMIT: ef852ec05e04b62569a83805ba7f54a7a9246d90
-      EXPECTED_SKIPS: >-
-        pagination-smoke
-        sentence-pagination
-        bug-hunt/pagination
-        menu-render
-        fork/kobo-cue-end
-        fork-installed/kobo-cue-end
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,31 +42,5 @@ jobs:
       - name: Fetch and build pinned inputs
         run: tests/setup-host.sh >>"$GITHUB_ENV"
 
-      - name: Fetch the pinned Storyteller Sync source for the sync tests
-        run: |
-          src="$RUNNER_TEMP/storytellersync-tests"
-          git init -q "$src"
-          git -C "$src" fetch -q --depth 1 "$STORYTELLERSYNC_REPO" "$STORYTELLERSYNC_COMMIT"
-          git -C "$src" checkout -q --detach FETCH_HEAD
-          test "$(git -C "$src" rev-parse HEAD)" = "$STORYTELLERSYNC_COMMIT"
-          echo "STORYTELLERSYNC_SRC=$src" >>"$GITHUB_ENV"
-
-      - name: Run tests/run-host.sh --fork
-        run: |
-          set -o pipefail
-          tests/run-host.sh --fork 2>&1 | tee "$RUNNER_TEMP/run-host.txt"
-
-      - name: Allow only the expected skips
-        if: success()
-        run: |
-          skipped=$(sed -n 's/^Skipped://p' "$RUNNER_TEMP/run-host.txt")
-          unexpected=
-          for name in $skipped; do
-            case " $EXPECTED_SKIPS " in *" $name "*) ;; *) unexpected="$unexpected $name" ;; esac
-          done
-          if [ -n "$unexpected" ]; then
-            echo "::error title=Unexpected skips::These tests were skipped but are not in EXPECTED_SKIPS:$unexpected"
-            grep '^SKIP' "$RUNNER_TEMP/run-host.txt"
-            exit 1
-          fi
-          echo "Skipped, as expected:${skipped:- none}"
+      - name: Run tests/run-host.sh --all
+        run: tests/run-host.sh --all --skips .github/expected-skips.txt

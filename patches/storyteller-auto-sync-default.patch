@@ -185,18 +185,18 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
  local InfoMessage = require("ui/widget/infomessage")
  local Locator = require("LocatorHelper")
  local NetworkMgr = require("ui/network/manager")
-@@ -149,6 +150,10 @@
-         if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
-         return
-     end
-+    if self:settleAuto(function() self:compare(show_errors) end, show_errors) then
+@@ -205,6 +206,10 @@
+ function BookSync:compare(show_errors)
+     if self.closed or self.dialog or self.compare_job then return end
+     if self.keep_kobo_job then
 +        if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
 +        return
 +    end
-     local uuid, local_position = self:context()
-     self.waiting_for_wifi = self.active and self.plugin:isLoggedIn() and not NetworkMgr:isConnected()
-     local remote = uuid and self:readRemote(uuid)
-@@ -172,6 +177,7 @@
++    if self:settleAuto(function() self:compare(show_errors) end, show_errors) then
+         if show_errors then showNotice(_("Saving the Kobo position to Storyteller…")) end
+         return
+     end
+@@ -231,6 +236,7 @@
          if not (show_errors and self.compare_job_silent) then return end
          self:cancelComparison()
      end
@@ -204,7 +204,7 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
      local plugin = self.plugin
      local ui, settings = plugin.ui, plugin.settings
      local document, doc_settings = ui.document, ui.doc_settings
-@@ -231,6 +237,8 @@
+@@ -290,6 +296,8 @@
  end
  
  function BookSync:presentComparison(uuid, local_position, remote, show_errors, can_prompt)
@@ -213,27 +213,31 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
      local plugin = self.plugin
      local settings = plugin.settings
      local session = {
-@@ -461,7 +469,9 @@
+@@ -551,7 +559,11 @@
  
  -- The position to write now, if the reading position moved since the position
  -- accepted or written in this session, and that session still applies.
 -function BookSync:suspendCandidate()
 +-- Fern: awake (an automatic save) also retries the page a failed sleep write
 +-- tried; only the sleep path skips it, so a lock doesn't retry it at every sleep.
++-- The page of a Keep Kobo choice not saved yet is also for awake alone: a lock
++-- there goes on at once.
 +function BookSync:suspendCandidate(awake)
      local plugin, session = self.plugin, self.session
      local settings = plugin.settings
      if not self.active or self.closed or self.dialog or self.keep_kobo_job or not session
-@@ -473,7 +483,7 @@
+@@ -562,8 +574,8 @@
+         return
      end
      local position = self:localPosition()
-     if not position or Locator.locatorsEqual(position, session.position)
+-    if not position or Locator.locatorsEqual(position, session.position)
 -            or Locator.locatorsEqual(position, self.suspend_attempt) then
++    if not position or (not (awake and self.kept) and Locator.locatorsEqual(position, session.position))
 +            or (not awake and Locator.locatorsEqual(position, self.suspend_attempt)) then
          return
      end
      return session, position
-@@ -511,7 +521,13 @@
+@@ -598,7 +610,13 @@
      return function()
          local latest, code = self:readRemote(uuid)
          if not latest then return { code = code } end
@@ -248,7 +252,7 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
          latest.checked_at = stamp
          local ok, write_code = self:writeLocal(uuid, position, latest)
          local saved = ok and self:readRemote(uuid) or nil
-@@ -540,6 +556,7 @@
+@@ -628,6 +646,7 @@
  BookSync.WIFI_OFF_TIMEOUT = 3
  
  function BookSync:writeBeforeWifiOff()
@@ -256,10 +260,10 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
      if not NetworkMgr:isConnected() then return end
      local session, position = self:suspendCandidate()
      if not session then return end
-@@ -557,18 +574,230 @@
+@@ -645,19 +664,232 @@
      self.dialog = nil
      self:cancelComparison()
-     self:cancelKeepKobo()
+     self:stopKeepKobo()
 +    self:cancelAuto()
  end
  
@@ -272,11 +276,13 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +    -- check leaves no comparison to save against).
 +    self.opening, self.unconfirmed = true, true
      UIManager:nextTick(function()
+-        self:recallKept()
 -        if reloading or self.waiting_for_wifi == "manual" then
 -            self:compareAsync(false)
 -        else
 -            self:compare(false)
 +        local ok, err = pcall(function()
++            self:recallKept()
 +            if reloading or self.waiting_for_wifi == "manual" then
 +                self:compareAsync(false)
 +            else
@@ -359,7 +365,7 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +    if settling then
 +        if explicit or not settling.explicit then
 +            settling.run, settling.explicit = run_check, explicit or settling.explicit
-         end
++        end
 +        return true
 +    end
 +    if not self.auto_job then return false end
@@ -433,7 +439,7 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +        local position = self:comparedSession() and select(2, self:suspendCandidate(true))
 +        if position and Locator.locatorsEqual(position, self.suspend_attempt) then
 +            self:autoWake(self.AUTO_MERGE - (now - self.auto_checked_at) + 0.1)
-+        end
+         end
 +        return
 +    end
 +    self.auto_checked_at = now
@@ -480,7 +486,8 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +        return
 +    end
 +    local latest = result.latest
-+    if type(latest) ~= "table" or self:comparedSession() ~= session or acceptedOrOwn(session, latest) then return end
++    if type(latest) ~= "table" or self:comparedSession() ~= session
++            or self:acceptedOrOwn(session, latest) then return end
 +    withoutNulls(latest.locator)
 +    if latest.locator ~= nil and not validLocator(latest.locator) then return end
 +    -- Another device moved the bookmark: offer both positions, as on open.

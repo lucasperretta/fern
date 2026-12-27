@@ -6,6 +6,139 @@ Base for every entry below: KOReader v2026.07.1 (kobov5), Audiobook Read-Along v
 
 Each release has a section headed with its version and date. How to release: [docs/development.md → Release package](docs/development.md#-release-package).
 
+## 0.4.0 (2026-12-27)
+
+### ✨ Highlights
+
+- In Storyteller 3 read-along books, Fern moves a sentence that would split to the next page if it fits there. This happens automatically, even before **Play**.
+- Fern opens large books without scanning every recording. The first time you tap **Play**, Fern copies just the audio part you need before starting narration. It copies the rest as you listen, so jumping ahead may take a moment.
+- On black-and-white pages in Light mode, Fern refreshes only the letters that change as you listen, as long as the surrounding text is dimmed. The usual refresh applies in Night mode, on color pages or when a window other than the player covers the text.
+- Page buttons now act as soon as you press them. They turn pages in books and on Home, or skip sentences by default while you listen. To restore long presses, turn off **Audio → Page & headphone buttons → Act on button down**.
+- Missing an accent or unsure of the wording? **Book → Find in book** shows exact matches first, then passages with spelling or word order changes. For very large books, try **Fulltext search**.
+- Browse **Collections & favorites** and **Recently opened** on Home's shelves. Search, filter or hold a cover for its usual actions. **Select books** works in **Recently opened** too.
+- Queue several Storyteller books with a tap on each cover. Downloads resume one at a time when Wi-Fi returns, even after sleep or a restart. Tap a waiting cover for **Download next** or **Remove from queue**.
+
+### 🎧 Read-along
+
+- If narration takes time to start, **Cancel** appears on the page and in **Original narration**. Tapping **Play** again leaves the first request running.
+- The page keeps following narration after font, margin or spacing changes. Resize text while paused and the spoken sentence stays in view.
+- The highlight follows the right sentence after a pause or jump with **Narration timing offset** set. In repeated passages, Fern follows the copy you hear.
+- Double-tapping a word or choosing **Play narration from here** works even when two chapter files have the same name.
+- A jump into another audio part starts where you asked. During music before a chapter, **Back** and **Skip** count from the point you hear.
+- Fern saves your place in the recording when the Kobo sleeps. Without a cover, the listening lock screen now stays black in Light mode too.
+- Tap **Sleep timer** to see when narration will pause, add time or stop the timer. A timer started on Home follows you across books. One started in a book keeps running through layout changes and ends when you close it.
+- If **Sleep timer** ends while narration loads, playback won't start. If it ends during sleep, it clears when you wake the Kobo.
+- **Playlist** puts **Shuffle** and **Loop** above the tracks. Track and chapter lists mark what's playing and turn pages correctly even when you hide the player.
+- In Night mode with color on, **Play**, **Pause** and the progress dot are lighter on the bottom player. The volume indicator now pairs a speaker with the percentage.
+- The switch for uninterrupted speed changes is gone. Changing speed pauses narration briefly and resumes in place.
+- Fern has removed unused text-to-speech controls and the optional larger version of the classic bar. Audio files still open in the bottom player. Tap the downward arrow to show the classic bar.
+
+### 📖 Reading
+
+- Pinch or spread to resize text and see the font and size. **Show bottom menu** opens **Layout**. Tap a number to edit it or use **−** and **+**. **New books too…** lets you choose new defaults.
+- In EPUBs, link the top and bottom margins under **Layout → More text options → Page**. In PDFs, **Reflow the text** adds text controls to **Layout**.
+- **Chapters** opens at your chapter. Tap a section to expand it or its page number to jump there. **Go to page** accepts a page or percentage on its own keypad. **Skim** opens separately.
+- **Book map** shows how far you've read in each chapter. **Page browser** marks your page in a grid of larger previews and adds a bar for the whole book.
+- **Bookmarks & highlights** groups marks by chapter and shows notes below their highlights. Select several marks to remove them. **Browse annotations** shows marks across all your books.
+- A note stays in draft while you look up a word or translate a passage. **Discard draft** restores the saved note.
+- In **Full entry**, switch between dictionaries and Wikipedia, change the article language or choose **Save as EPUB**. Look up a word inside an entry and go back without losing your place.
+- **Translate** shows the original above the translation, with **Copy** and **Save to note**. Offline, you can retry without retyping. Canceled lookups and translations stay closed.
+- **Look up** keeps your draft for the same word until you search. **Dictionaries for this book** lets you put your preferred dictionaries first.
+- **Vocabulary builder** lists review times. Choose **Review now** to practice the words that are due. Fern asks before removing a word.
+- At the end of a book, rate it, mark it finished or open the next file from a sheet over the last page.
+- **Reading statistics** shows the past week for this book or all your books. Tap a day in **Calendar view** to see books, pages and time read. **A day starts at** sets the same cutoff for lists and the calendar.
+- The alarm in **Reading timer** keeps its deadline as you switch books or return to Home. It reminds you without pausing narration.
+- The reading footer starts off on new installs. Updates also remove the progress bar and page count but keep other indicators. With **Lock status bar** off, tap the foot of the page to show them. **Chapter ticks** still applies to **Skim**.
+
+### 🏠 Home and library
+
+- Home shows the listening time left for the current book when Fern has the timing and your saved place. A light edge separates its cover from dark backgrounds.
+- **Search** reaches every folder under Home. Results update when you pause typing, without losing cover shading. Curly quotes and dashes no longer throw off searches or title order.
+- **Last read** includes books you're reading in Storyteller, even before you download them. If the server supplies reading times, Home uses your latest activity on either device.
+- Hold a book and open **Book details → More in this series** to see the other books in order, on the Kobo and on Storyteller.
+- **Reading status** is on the first sheet when you hold a book. Choose **Reading** or **On hold** before you start to show **0%** instead of **To read**. **Reset reading progress** takes effect immediately and keeps highlights and bookmarks.
+- **Select books** moved to **More actions**. The count now starts with the book you held. **Actions** stays legible on different backgrounds. For books with marks, **More actions** also offers **Browse bookmarks** and **Export highlights**.
+- Choose export formats, services, highlight styles and colors, file names and a folder on one page. If a destination fails, **Retry** sends highlights only there.
+- Search results become a collection only when you tap **Save as collection**. **Sort A to Z** puts numbered collections in order. A flag marks the one that opens first.
+- Missing books stay in lists as **Deleted** until you clear them with **Remove deleted files…**. **Undo** restores a book removed from a list.
+- **Home → Storage** shows free space and lists your largest books first. Tap **Remove** there or **More actions → Remove download** after holding a book to see how much space you'll free before you confirm.
+- Remove an unchanged Storyteller download and its temporary copies without losing your place, highlights, notes, bookmarks, reading status, custom cover or collections. The book stays in **Recently opened**. It must still be in the catalog and can't be open, playing or downloading.
+
+### 📚 Storyteller
+
+- Open **Accounts → Storyteller** on Home or in a book. **Server URL** checks the address. Keep **Sign in** open until you approve the code. Home then loads your books. **Sign out** asks first.
+- **Link this book** uses file size to mark **Your file** among matching titles. **Unlink this book** prevents another automatic match by title. Fern rechecks links when you switch accounts or servers.
+- If you enable both **Automatically sync** and **Sync on open and close**, opening a linked book can turn on Wi-Fi even after you switched it off. Keep reading as Fern checks your place and saves waiting positions from other books. Wi-Fi turns off again when idle. Your saved setting stays the same.
+- **Sync** on Home and **Sync now** in a book turn on Wi-Fi without asking. The sync icon turns beside the clock. You can cancel while connecting. In a book, the result appears on the same row.
+- You can usually keep reading during **Sync now** if **Sync on open and close** is enabled. Fern rechecks if the page turns and may pause after repeated turns. The listening lock screen defers position choices until the next check.
+- **Sync** on Home sends positions you couldn't save when closing a book. Fern remembers **Stay at …** or **Keep Kobo** after a failed save. If the server position changed, the book asks again when you reopen it.
+- Signing back into the same verified account keeps your book links, waiting positions and **Keep Kobo** choices.
+- An arrow above the download percentage distinguishes it from reading progress. **Cancel download** immediately discards the partial file. Fern also clears incomplete downloads that can no longer resume.
+- Fern retries downloads after connection drops or brief server outages. If your sign-in expires, use **Sign in** in the **Storyteller Sync** window. The queue resumes if the same server confirms the account Fern knew before. Otherwise, tap the books again.
+- If a download fails, Home names the book and offers the next step. For an unreadable file, **Choose another edition** appears if the catalog has another copy.
+- Book cards show saved Storyteller covers right away. Home requests larger covers over Wi-Fi and keeps the old ones until replacements arrive. Fern retries refused covers later or when you tap **Sync**.
+- Home compares titles, author names and edition sizes to avoid duplicate books. If a file disappears, its sheet lists Storyteller only when the book is in your catalog.
+
+### 🌙 Sleep and light
+
+- **Wake up on page-turn button press** now defaults to on, even after an update without a saved choice. Turn it off under **Settings → Sleep & power → Sleep cover & waking**.
+- **Settings → Sleep screen → Sleep screen cover** keeps your **Cropping** choices. **Around the cover** defaults to **Blurred cover**. Adjust **Blend sides**, **Blur** or **Cover shadow** and tap the preview to see it full screen with the light off.
+- **AI sides** extends a cover to the edges. **AI whole cover** redraws it, so details and lettering can change. Both are optional. When the Kobo is idle and online, they send covers of books you've opened to a paid image service. **Check the result** can incur extra charges. Anyone with the Kobo can read the API key you enter in **AI setup**.
+- Under **Settings → Sleep screen → Wallpaper**, choose **Show chapter's first page on sleep screen**. Your place stays put. Until the chapter page is ready, the current page stays visible. Home and power off use the cover. A missing picture leaves a black background.
+- **Frontlight** shows **Brightness** and **Warmth** together. Tap a percentage to edit it. Zero brightness turns off the light. Tap the large sun to restore the last level.
+
+### 🎨 Menus and themes
+
+- The panel opens as you swipe down from the top of Home. It starts on **Home** or **Book**. In a book, tap or hold the house to go Home. Slide your finger off the house to stay in the book.
+- Both panels have **Audio** and **Accounts**. **Menu search** finds settings as you type. Tap a result to open its page. **More → Annotations & files → File search** shows the folder for each result.
+- Change **Home → Rows & columns** and watch the covers rearrange behind the panel when you pause. **Show current book** is on **Home**. **Hardcover** is under **Covers & shelves**.
+- **Night mode** moves to **Theme & colors**. Both modes use the same color grid. **Set Light and Night separately** gives Night mode its own palette. Plain bars, shelves and new highlights follow the palette by default. Existing highlights and saved preferences stay as they were.
+- **Show shelves** now works in Night mode. **Wood color** defaults to **Soft walnut**. The former wood finish is called **Honey oak**. **Hardcover** adds a wider page edge and darker lines along the top.
+- Most taps no longer flash a button, row or key. The house in a book still darkens when pressed, and **Hold to unlock** still fills. The switches for tap effects are gone. Moving through **Settings** refreshes just the panel.
+- The clock is larger and status signs sit closer to it. In Light mode with **Color rendering** on, clock updates leave the shading around the time unchanged on Home. Neighboring settings have more distinct icons.
+- Page buttons turn through long help and lists. Dialog buttons fit long labels. Number and time editors open with long titles. Messages and questions center again after rotation.
+- Form buttons stay above the keyboard in either orientation. Hold a field for clipboard actions, including **Snippets** and **Show whole text**. Hold the globe to pick a keyboard or open **More layouts**.
+- When arranging dictionaries, collections or reading footer items, use the arrows on each row. **Save** keeps the new order and **Cancel** leaves it alone.
+
+### 📶 Bluetooth and Wi-Fi
+
+- Open **Settings → Connections → Bluetooth settings** from Home or a book. The Bluetooth popup lists the active device first. Retry pairing, edit a nickname after a failed save or close **Choose a device** to cancel pairing. **Forget device…** asks first.
+- Fern retries when Bluetooth is slow to respond. Turning Bluetooth off and back on quickly or closing a book just after switching it on no longer cancels the request. The status bar keeps showing connected headphones across book changes.
+- If Fern turned Bluetooth on just for playback or a scan, canceling the request turns it back off. This includes closing **Choose a device** without picking one.
+- Turn on **Background Bluetooth wake trial** to turn pages while Bluetooth starts after sleep. Playback, Bluetooth controls and opening or closing books may still wait. The trial is off by default. If Bluetooth stops responding, disable the trial and restart the Kobo.
+- Tap a saved network in the Wi-Fi popup to reconnect. Closing the popup leaves a scan running. **Show password** starts off each time. Fern asks before forgetting a network.
+- Fern renews the network address during long sessions after launch from Kobo Home. After **Exit**, Kobo Home may take longer to reconnect.
+- If a Wi-Fi scan finds nothing after sleep, Fern gives Bluetooth more time to settle and checks again before retrying. It leaves connected headphones alone. Unplugging USB during sleep now triggers a check that Bluetooth has shut down.
+
+### 🔋 Battery and speed
+
+- Tap the battery indicator for time left or time to full when enough history is available. **Battery statistics** compares awake and sleeping use. Fern distinguishes a connected cable from charging, shows zero charge correctly and prevents alert limits from crossing.
+- Fern checks the audio clock and headphones together. The player redraws only times that change and stops ticking on pause. **Back** and **Skip** still update your paused position.
+- Fern does less work looking for headphone buttons. During a long pause on the listening lock screen, it skips connection checks that can no longer bring sleep forward.
+- Highlighting the same sentence again skips a refresh on an unchanged page, except with **Highlight style** set to **Invert colors** and **Surrounding text** at full strength.
+- Full-page lists stop updates to the clock and download badges behind them. Bluetooth and reading progress can share a screen refresh on Home. Color updates from the status bar wait for the previous refresh.
+- Returning to Home takes one full refresh. Fern reuses covers on recently viewed pages. Home and the panel can open with the last known Wi-Fi and Bluetooth icons while Fern checks the connections.
+- While idle, Fern prepares Sleep screen covers for the current book and recent downloads. It works on other books in the Home folder while charging. If a picture isn't ready at sleep, Fern draws it then.
+- Closing books frees memory. Fern no longer inherits open files from Kobo Home. It saves changes to settings soon after you make them, even if you keep reading.
+
+### 📁 Files and tools
+
+- Taps and swipes work again in folders on Home. Covers keep their colors at night and update after file changes. The file browser shows parent folders when there's room. **Add to folder shortcuts** opens the name field in front.
+- **Choose this folder** selects the current folder. **New folder** flags names already in use. Copying or moving replaces files only with the box checked. Preview custom covers before applying them. **Folder defaults** has its own editor and saves without an error.
+- OPDS shows download choices and queued books in Fern windows. A warning marks a streamed page that couldn't load. **Progress sync** shows both positions before you choose.
+- **Cloud storage** and **Cloud storage+** keep separate server lists. You can see progress, cancel or retry an individual download.
+- **Audiobookshelf** remembers your place in lists and retries downloads at the file that failed. Playback positions stay with their account. **Sync progress now** reports when the server doesn't answer.
+- **Gesture overview** and **Keyboard shortcuts** show the assigned actions. Adjust the Japanese text scan length under **Language support**.
+- **Fulltext search** has larger arrows and sheets for result options and the chapter path. **Text editor**, **News downloader** and **Terminal emulator** keep their buttons above the keyboard.
+- **Manage plugins** and **Manage patches** show how many are enabled. Canceling changes to the order of actions also discards changes to separators.
+- **System statistics** groups related values. **Report a bug** explains how to collect a log. A failed save in **Terminal emulator** keeps your alias draft open.
+- **SSH access** checks its status in the background so pages and narration don't wait for it. Fern can restart the Kobo for a stuck Wi-Fi radio even with **Enable debug logging** on.
+
+### 🧰 Installation
+
+- Audiobook Read-Along updates with Fern. It no longer offers separate updates that could replace Fern's version.
+- Fresh installs keep **Color rendering** on and skip the old color notice. A gray frond appears while you share storage over USB.
+
 ## 0.3.1 (2026-12-14)
 
 - AM/PM and status icons keep their positions when clock digits change. The USB trident marks a pending storage prompt, and a dot on Bluetooth marks an audio connection.
@@ -101,7 +234,7 @@ Everything Fern is today. The sections after this one tell how it got here.
 - Bluetooth powers on by itself when a read-along book opens and after the Kobo wakes; headphones reconnect once, not repeatedly.
 - An hourglass instead of a dialog while audio starts, and no "Loading audiobook" notice on a simple re-position.
 - Chapter titles in the player.
-- Whole narrated sentences on a page, through a patched EPUB renderer and a style tweak, with an ARM alignment fix in the renderer.
+- Whole narrated sentences on a page, through a patched build of CREngine with an ARM alignment fix.
 - A daytime narration refresh trial, off by default.
 
 ### 🎧 Headphone picker

@@ -1,0 +1,587 @@
+[
+ {
+  "id": "message-box",
+  "name": "Message box",
+  "where": "both",
+  "builder": "patches/FernWindow.lua:512, 630",
+  "trigger": "The shared window behind most notices",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "message",
+    "condition": "Text without an icon that closes by itself or at a tap. Only a message with its own icon or picture, such as a warning, keeps it.",
+    "pictures": [
+     {"asset": "f1ea3bf31ece7378", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 42], [142, 896, 811, 38]]}
+    ]
+   },
+   {
+    "tag": "with-close",
+    "condition": "An X at the right of the text: the message stays until it is closed. Every message without a time limit has it.",
+    "pictures": [
+     {"asset": "9f321f52d8a94ced", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 728, 972, 67], [136, 806, 177, 30], [140, 917, 644, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "busy",
+    "reach": "Start something that takes a while",
+    "condition": "A sentence that ends in “…” while something runs: no X",
+    "builder": "patches/2-fern-dialogs-shared.lua:854",
+    "pictures": [
+     {"asset": "1045332ca9fd81c3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [321, 786, 622, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[369, 825, 523, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "with-cancel",
+    "reach": "Start something that needs Wi-Fi while it is off",
+    "condition": "A Cancel button sits beside the wait message.",
+    "builder": "patches/2-fern-dialogs-shared.lua:865",
+    "pictures": [
+     {"asset": "4db54451529abcbf", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [148, 752, 967, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[197, 792, 872, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "long-text",
+    "reach": "Hold a row with a long help text",
+    "condition": "When text needs more than one page, the arrows and the page count appear below it.",
+    "builder": "patches/2-fern-dialogs-shared.lua:212",
+    "pictures": [
+     {"asset": "75b2c0e551cb133f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 20, 1072, 1640], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[136, 74, 973, 55], [140, 209, 866, 38], [140, 255, 954, 38], [142, 301, 902, 38], [141, 347, 970, 38], [141, 393, 970, 38], [143, 439, 793, 38], [142, 485, 977, 38], [140, 577, 866, 38], [140, 623, 954, 38], [142, 669, 902, 38], [141, 715, 970, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "question-box",
+  "name": "Question box",
+  "where": "both",
+  "builder": "patches/FernWindow.lua:360, 512, 618, 625",
+  "trigger": "The shared window behind most questions",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "two-answers",
+    "condition": "One question, two buttons",
+    "pictures": [
+     {"asset": "cfbd0ea9b086eeb6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 679, 55], [140, 817, 266, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "three-answers",
+    "condition": "Each available answer is named. When dismissal is allowed, Back follows the same path as Cancel.",
+    "pictures": [
+     {"asset": "325bdc13cdcd1498", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 442, 55], [140, 766, 922, 150], [132, 960, 999, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "button-dialog",
+    "condition": "A column of buttons under a title at the left. An X stands beside the title when no button says Cancel, Close or Back.",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "25f693347b3252de", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 433, 1072, 813], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[135, 487, 974, 55], [138, 616, 166, 41], [138, 723, 382, 38], [140, 831, 159, 42], [138, 939, 216, 36], [139, 1047, 184, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "long-list",
+    "reach": "Open a choice with many answers",
+    "condition": "When the choices need more than one page, the pager appears below the rows.",
+    "builder": "patches/2-fern-dialogs-shared.lua:244",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "258015669c9dd814", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 271, 1072, 1137], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#c7cabd"], "bands": [[136, 328, 973, 39], [136, 459, 131, 27], [136, 567, 138, 27], [136, 674, 986, 28], [136, 783, 139, 27], [136, 891, 137, 27], [136, 999, 138, 27], [136, 1107, 138, 27], [136, 1215, 138, 27], [601, 1324, 159, 24]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "destructive-first",
+    "condition": "A destructive answer requires an explicit tap. Back, a page button and a tap outside follow Cancel when dismissal is allowed.",
+    "builder": "patches/FernWindow.lua:360, 618, 625",
+    "pictures": [
+     {"asset": "3d0b6709cb722b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 393, 55], [132, 856, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "long-labels",
+    "condition": "A longer question and answer labels wrap inside the window.",
+    "pictures": [
+     {"asset": "be862d1708e62f14", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 630, 1072, 419], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 672, 926, 55], [135, 738, 984, 55], [132, 843, 999, 172]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "system-notice",
+  "name": "Short notice",
+  "where": "both",
+  "builder": "patches/2-fern-dialogs-shared.lua:1009",
+  "trigger": "A gesture or a background task has something to say",
+  "measurements": "notice",
+  "behavior": [
+   "Until a level is chosen under Notifications, only the few notices whose result nothing on the screen shows appear. Fern keeps these: Disabled touch input, Restored touch input, Current location added to history, Page pinned, RTL page turning, LTR page turning, Increasing or Decreasing font size, Auto progress sync on or off, Statistics enabled or disabled, Ignore long-press on corners on or off, Annotations exported, Book metadata saved, and Book added to download list."
+  ],
+  "states": [
+   {
+    "tag": "shown",
+    "condition": "One line appears close to the bottom. A second notice or the Undo bar moves it up.",
+    "builder": "patches/2-fern-dialogs-shared.lua:984",
+    "pictures": [
+     {"asset": "f6e9844f57e39c03", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [407, 1429, 450, 99], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#a7a6a1"], "bands": [[426, 1462, 415, 43]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "long-task",
+  "name": "Long task window",
+  "where": "both",
+  "builder": "frontend/ui/trapper.lua:217",
+  "trigger": "A long task of a plugin: downloads, conversions and scans",
+  "measurements": "question",
+  "opens": {"A tap while it runs": ["long-task/stop-question"]},
+  "states": [
+   {
+    "tag": "running",
+    "condition": "A message that changes while the work goes on; a tap pauses it",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "eaf90d8bfd2f2735", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [315, 778, 638, 125], "bounds": [315, 778, 638, 125], "stored": [319, 62], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[330, 793, 608, 95]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "stop-question",
+    "reach": "Tap while a long task runs",
+    "condition": "“Paused”, or the task’s own words such as “Download paused”: Abort and Continue",
+    "builder": "frontend/ui/trapper.lua:158",
+    "pictures": [
+     {"asset": "9849f7421f884a54", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 743, 196, 42], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "choice",
+    "reach": "A long task that needs a choice before or while it runs",
+    "condition": "A question of the task with two answers of its own, such as Don’t refresh and Refresh",
+    "builder": "frontend/ui/trapper.lua:286",
+    "pictures": [
+     {"asset": "b729490722014788", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 635, 1072, 409], "bounds": [96, 635, 1072, 409], "stored": [536, 204], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 677, 910, 55], [137, 743, 950, 55], [137, 809, 292, 42], [132, 914, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "text-field",
+  "name": "Text field",
+  "where": "both",
+  "builder": "patches/2-fern-dialogs-quiet.lua:151",
+  "trigger": "Any name, search, note or address",
+  "measurements": "text-input",
+  "behavior": [
+   "Other fields keep nothing: Audiobookshelf’s Server URL opens with the saved address. A password is never kept.",
+   "In the large editor Reset answers with “Text reset” or “Resetting failed.”, and Save with “Saved” or “Saving failed.”; a tool can put its own words there."
+  ],
+  "opens": {
+   "Hold the field": ["text-field/clipboard"],
+   "Select": ["text-field/select-mode", "text-field/selection"],
+   "The pin": ["text-field/snippets"],
+   "New, or hold a snippet": ["text-field/snippet-form"],
+   "Closing the large editor after a change": ["text-field/close-question"]
+  },
+  "states": [
+   {
+    "tag": "empty",
+    "condition": "With its hint",
+    "pictures": [
+     {"asset": "7dcda42b9412a02f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "filled",
+    "condition": "With text and the keyboard",
+    "pictures": [
+     {"asset": "5dc3b60f8ae9de95", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "draft-kept",
+    "reach": "Type in one of these fields, choose Cancel and open it again",
+    "condition": "The text typed before Cancel is back in the same field, until it is saved or Fern restarts. Only notes, Find in book, Bookmark search, file search, Rename and New folder keep it; a second tap outside counts as Cancel.",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "close-question",
+    "condition": "“You have unsaved changes.” with Cancel, Discard and Save, in the large editor",
+    "measurements": "question",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "clipboard",
+    "reach": "Hold a text field",
+    "condition": "Clipboard shows copied text, choices to copy part of it, Paste, Snippets and Delete all.",
+    "builder": "frontend/ui/widget/inputtext.lua:272",
+    "measurements": "text-window",
+    "pictures": [
+     {"asset": "a8b38e53f2752f79", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#f5f5f5"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [15, 192, 1234, 1264], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "select-mode",
+    "reach": "Hold a text field › Select",
+    "condition": "“Set cursor to start of selection, then long-press in text box.”, and after that hold “Set cursor to end of selection, then long-press in text box.”, as short notices",
+    "builder": "frontend/ui/widget/inputtext.lua:341",
+    "measurements": "notice",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "selection",
+    "reach": "Hold a text field › Select, then hold the field at the start and at the end of the text",
+    "condition": "“Selection”: a text window with the chosen text, Delete and Copy. Copy answers “Selection copied to clipboard.”",
+    "builder": "frontend/ui/widget/inputtext.lua:384",
+    "measurements": "text-window",
+    "pictures": [
+     {"asset": "1ab7f937bdaf959c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#31382f"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [15, 250, 1234, 931], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "snippets",
+    "reach": "Hold a text field › the pin",
+    "condition": "A small window with New and one row for each saved snippet. A tap on a snippet puts it in the field; a hold opens it for editing. Opened from the fields of a snippet’s own form, the window has only the saved snippets: no New, and a hold does nothing. While none is saved, the pin is disabled there.",
+    "builder": "frontend/ui/widget/inputtext.lua:454",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "snippet-form",
+    "reach": "Hold a text field › the pin › New, or hold a snippet",
+    "condition": "“Clipboard snippet”: the text and an optional name, with Cancel, Remove and Save. New starts with what was copied, and its Remove is disabled. Save needs a text: without one it does nothing and the form stays. Remove and Save lead back to the snippets.",
+    "builder": "frontend/ui/widget/inputtext.lua:466",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "number-entry",
+  "name": "Enter number",
+  "where": "both",
+  "builder": "frontend/ui/widget/numberpickerwidget.lua:132",
+  "trigger": "Tap the number in any number editor",
+  "measurements": "text-input",
+  "opens": {"The button that sets the number": ["number-entry/out-of-range"]},
+  "states": [
+   {
+    "tag": "field",
+    "condition": "“Enter number” with the allowed range",
+    "pictures": [
+     {"asset": "bfc7d04ed20e7938", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 317, 1072, 1046], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[136, 366, 390, 42], [147, 514, 971, 62], [132, 595, 1000, 6], [284, 765, 697, 37], [280, 887, 702, 37], [281, 1009, 700, 37], [247, 1131, 745, 37], [132, 1233, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "out-of-range",
+    "condition": "“This value should be %1 or more.”, “This value should be %1 or less.” or “Invalid value. Please enter a valid value.”, for two seconds",
+    "builder": "frontend/ui/widget/numberpickerwidget.lua:199",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is pending."
+   }
+  ]
+ },
+ {
+  "id": "value-editor",
+  "name": "Custom value editor",
+  "where": "both",
+  "builder": "patches/FernWindow.lua:22 and patches/FernNavigation.lua:2342",
+  "trigger": "Tap the name or digits of a supported panel value, or choose Custom value…",
+  "measurements": "number-editor",
+  "opens": {"The number": ["number-entry"], "Set as default": ["set-as-default/from-value-editor"]},
+  "states": [
+   {
+    "tag": "one-value",
+    "condition": "Type a size in whole or half points and choose Set. The range appears beside the number.",
+    "pictures": [
+     {"asset": "05dd0f73d165a5e2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 198, 1072, 1284], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[136, 247, 107, 42], [147, 395, 970, 61], [132, 476, 1000, 6], [284, 762, 697, 37], [280, 884, 702, 37], [281, 1006, 700, 37], [247, 1128, 745, 37], [629, 1281, 6, 7], [132, 1352, 491, 96]]}
+    ],
+    "builder": "patches/FernTextPage.lua:586–598",
+    "reach": "Layout › Size › tap the number"
+   },
+   {
+    "condition": "Type a size in whole or half points and choose Set. The range appears beside the number.",
+    "builder": "patches/FernTextPage.lua:586–598",
+    "reach": "Layout › Size › tap the number",
+    "tag": "size-in-landscape",
+    "pictures": [
+     {"asset": "94e8a535cc5baf2f", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [160, 170, 1360, 924], "colors": ["#090700", "#3f4235", "#c9d0c7", "#d6dbd5"], "bands": [[175, 185, 1330, 894]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "two-values",
+    "condition": "The margin editor has separate values and reset controls. Set applies the pair.",
+    "pictures": [
+     {"asset": "fe683bffef2908ff", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 531, 1072, 618], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 580, 224, 55], [348, 710, 584, 38], [182, 775, 900, 104], [140, 899, 984, 96], [132, 1019, 491, 96]]}
+    ]
+   },
+   {
+    "tag": "row-stepper",
+    "condition": "The minus and plus buttons step the value. Tapping the number of a supported row opens its editor.",
+    "pictures": [
+     {"asset": "ebe0379b742d9144", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 764, 1072, 152], "stored": [632, 840], "colors": ["#fefdf7", "#ffffff", "#fefff8", "#fffffd"], "bands": [[124, 818, 980, 42]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "On supported rows, the number and the label open the same editor. Set applies the draft. Native PDF font fine-tuning, Speed and the fallback Surrounding text row keep their split controls."
+  ]
+ },
+ {
+  "id": "text-viewer",
+  "name": "Text window",
+  "where": "both",
+  "builder": "frontend/ui/widget/textviewer.lua:470",
+  "trigger": "Any long text: notes, descriptions, logs",
+  "measurements": "text-window",
+  "behavior": [
+   "Pin current page and Go to pinned page stand only in a window that shows a file. Pinning answers “Page pinned”, and each removal with a short notice.",
+   "A value that is cut short in a list of values, such as Book information, opens here in full, by a tap or a hold."
+  ],
+  "opens": {
+   "The menu button": ["text-viewer/menu"],
+   "Font size": ["text-viewer/font-size"],
+   "Find": ["text-viewer/find"],
+   "Hold Pin current page": ["text-viewer/remove-pinned-page"]
+  },
+  "states": [
+   {
+    "tag": "text",
+    "condition": "Long text has page controls at the bottom. The title bar has Text options, Find and Close.",
+    "pictures": [
+     {"asset": "6835e1a5ebfbfd44", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#31382f"], "bands": [[48, 26, 1168, 1627]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Text window › the menu button",
+    "condition": "Text options offers Font size, Monospace font and Justify. Plain text appears where available.",
+    "builder": "frontend/ui/widget/textviewer.lua:903",
+    "pictures": [
+     {"asset": "8794a08d06786783", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#31382f"], "bands": [[48, 26, 1168, 1627]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "find",
+    "reach": "Text window › Find",
+    "condition": "Find has a text field, Case sensitive, Cancel, Find first and Find next.",
+    "builder": "frontend/ui/widget/textviewer.lua:672",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "208e96b40dd7af2d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#31382f"], "bands": [[15, 26, 1234, 982], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "large-file-question",
+    "reach": "Open a large text file, such as a user patch or a notebook",
+    "condition": "“This file is %2:” with “Are you sure you want to open it?”",
+    "builder": "frontend/ui/widget/textviewer.lua:945",
+    "measurements": "question",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "font-size",
+    "reach": "Text window › the menu button › Font size",
+    "condition": "“Font size”: number editor that stays open while the text changes",
+    "builder": "frontend/ui/widget/textviewer.lua:852",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "remove-pinned-page",
+    "reach": "A text window that shows a file › hold Pin current page, once any page was pinned",
+    "condition": "“Remove pinned page?”: Remove pinned pages of all files, Remove pinned pages of deleted files, Cancel and Remove. Remove is disabled while this file has no pinned page.",
+    "builder": "frontend/ui/widget/textviewer.lua:314",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "arrange-list",
+  "name": "Arrange lists",
+  "where": "both",
+  "builder": "patches/FernFileActions.lua:1024, 1129",
+  "trigger": "Arrange books, collections, dictionaries, footer items, chapters or profile actions",
+  "measurements": "arrange-list",
+  "opens": {"The menu button": ["arrange-list/menu"], "The page count": ["page-number-field/number-only"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Items to put in order",
+    "pictures": [
+     {"asset": "092fce3ee8b0c6aa", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#252a24"], "bands": [[44, 48, 1168, 55], [56, 159, 1164, 88], [54, 286, 1166, 88], [56, 413, 1164, 88], [54, 540, 1056, 88], [854, 1572, 381, 92]]}
+    ]
+   },
+   {
+    "tag": "item-moving",
+    "condition": "One item chosen and moving with the arrows",
+    "pictures": [
+     {"asset": "214c9f5bc9aa6cd7", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 189, 1074, 1302], "stored": [632, 840], "colors": ["#fffdf6", "#f3e8d6", "#282828", "#c7cabd"], "bands": [[137, 233, 976, 69], [214, 309, 170, 26], [138, 414, 156, 28], [136, 523, 189, 28], [137, 632, 990, 38], [138, 742, 122, 27], [134, 849, 125, 29], [138, 958, 375, 38], [138, 1067, 382, 38], [138, 1176, 381, 38], [597, 1288, 193, 27], [166, 1376, 969, 91]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "condition": "The list’s sorting options",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "bf6cbc14cd6e240c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 485, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 539, 973, 55], [142, 673, 183, 27], [142, 782, 185, 27], [142, 889, 343, 35], [142, 998, 343, 35], [144, 1107, 311, 29]], "note": "Fern drew this window on a plain background with sample data."}
+    ]
+   },
+   {
+    "tag": "checkable",
+    "condition": "Some arrange lists use checkboxes as well as up and down controls.",
+    "pictures": [
+     {"asset": "a404a740b8c610f9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24", "#31382f"], "bands": [[46, 48, 1166, 55], [59, 159, 1161, 88], [59, 286, 1161, 88], [59, 413, 1161, 88], [59, 540, 1161, 88], [59, 667, 1161, 88], [59, 794, 1161, 88], [59, 921, 1161, 88], [59, 1048, 1161, 88], [59, 1175, 1161, 88], [59, 1302, 1161, 88], [59, 1429, 1161, 88]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-number-field",
+  "name": "Page number field",
+  "where": "both",
+  "builder": "frontend/ui/widget/menu.lua:836",
+  "trigger": "Tap the page count under a list with more than one page: the Home footer on Home and in the file browser, or the pager of a list window. Also a gesture set to Go to page on Home.",
+  "measurements": "text-input",
+  "behavior": [
+   "While Select books is on, the Home footer shows the number of chosen books in place of the page count.",
+   "Some lists replace Search with a search of their own."
+  ],
+  "opens": {"Search": ["file-search/form"]},
+  "states": [
+   {
+    "tag": "letter-or-page",
+    "reach": "Tap the page count in the Home footer",
+    "condition": "“Enter text, letter or page number” with the hint “(a - z) or (1 - %1)”: Search, Go to letter, Cancel and Go to page",
+    "pictures": [
+     {"asset": "7f0a47c0da4141bc", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [80, 192, 1088, 588], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "number-only",
+    "reach": "Tap the page count of a list of settings or values, or of an arrange list",
+    "condition": "“Enter page number” with the hint “(1 - %1)” and Go to page, in lists that have no letters to go to",
+    "builder": "frontend/ui/widget/keyvaluepage.lua:418",
+    "pictures": [
+     {"asset": "9691fdd7c31d4719", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 341, 534, 55], [136, 462, 992, 98], [136, 589, 992, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "preset-tools",
+  "name": "Presets",
+  "where": "both",
+  "builder": "frontend/ui/presets.lua:123",
+  "trigger": "Save the current settings as a preset, for the reading footer or dictionaries",
+  "measurements": "question",
+  "behavior": ["A loaded preset says “Preset '%1' loaded successfully.” for two seconds."],
+  "opens": {
+   "Create or Rename": ["preset-tools/name-refused"],
+   "Rename in the window of a preset": ["preset-tools/name-field"],
+   "Update or Delete": ["preset-tools/held-questions"]
+  },
+  "states": [
+   {
+    "tag": "name-field",
+    "condition": "“Enter preset name” with Create, or “Enter new preset name” with Rename",
+    "measurements": "text-input",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "name-refused",
+    "reach": "Save a preset without a name, or with a name that is taken",
+    "condition": "“Invalid preset name. Please choose a different name.” or “A preset named '%1' already exists. Please choose a different name.”, for two seconds. The field stays open.",
+    "builder": "frontend/ui/presets.lua:141",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "held",
+    "reach": "Hold a preset in Status bar presets or Dictionary presets",
+    "condition": "“What would you like to do with preset '%1'?”: Delete, Rename, Cancel and Update",
+    "builder": "frontend/ui/presets.lua:204",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "held-questions",
+    "reach": "Hold a preset › Update or Delete",
+    "condition": "“Are you sure you want to overwrite preset '%1' with current settings?” or “Are you sure you want to delete preset '%1'?”",
+    "builder": "frontend/ui/presets.lua:209",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "keyboard",
+  "name": "On-screen keyboard",
+  "where": "both",
+  "builder": "frontend/ui/widget/virtualkeyboard.lua:848",
+  "trigger": "Every text field",
+  "measurements": "keyboard",
+  "behavior": [
+   "It has no title on the screen.",
+   "Holding a key opens its alternate letters using the keyboard’s frame and colors. The held key has a darker fill. Sliding to a letter and releasing selects it."
+  ],
+  "opens": {"Hold a key": ["keyboard/key-popup"], "The globe key": ["system-keyboard"]},
+  "states": [
+   {
+    "tag": "letters",
+    "condition": "The letters",
+    "pictures": [
+     {"asset": "39fa5fc38d32a9a2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1001, 1264, 679], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#000000"], "bands": [[59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "symbols",
+    "condition": "Numbers and symbols",
+    "pictures": [
+     {"asset": "5da68636bfbe6a5d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1004, 1264, 676], "stored": [632, 840], "colors": ["#ffffff", "#fefefe", "#f6f6f6", "#fdfdfd"], "bands": [[612, 1028, 624, 6], [724, 1036, 22, 4], [66, 1058, 1134, 42], [60, 1186, 1170, 52], [214, 1296, 372, 4], [58, 1308, 1180, 60], [82, 1454, 1106, 48], [424, 1572, 2, 4], [424, 1588, 2, 4], [54, 1594, 1124, 34], [620, 1632, 20, 4]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "key-popup",
+    "condition": "Hold a letter to see alternate characters in a popup that matches the keyboard.",
+    "pictures": [
+     {"asset": "17a162513d52435a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 996, 1264, 684], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#000000"], "bands": [[15, 1011, 1190, 539], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "system-scroll",
+  "name": "Scroll bar",
+  "where": "both",
+  "builder": "patches/FernScrollBar.lua:111",
+  "trigger": "A list, text or sheet that is longer than its window",
+  "measurements": "scroll-bar",
+  "states": [
+   {
+    "tag": "in-lists",
+    "condition": "A scroll bar at the right of the Bluetooth popup shows how much of a long device list is visible.",
+    "pictures": [
+     {"asset": "62ea9c309d52889a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 63, 1120, 1553], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[144, 114, 943, 75], [132, 259, 1016, 1174], [136, 1509, 980, 50]], "note": "Fern drew this window on a plain background with sample data."}
+    ],
+    "reach": "Open the Bluetooth popup with more saved devices than fit."
+   }
+  ]
+ },
+ {
+  "id": "screenshot-saved",
+  "name": "Screenshot saved",
+  "where": "both",
+  "builder": "frontend/ui/widget/screenshoter.lua:111",
+  "trigger": "Take a screenshot with a gesture",
+  "measurements": "button-dialog",
+  "opens": {"View": ["reader-image/picture"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "“Screenshot saved to:” with the file: Delete, Set as book cover in a book, View and Set as wallpaper",
+    "pictures": [
+     {"asset": "7701dbd21fa70382", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 493, 1072, 693], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 547, 973, 42], [142, 677, 350, 30], [138, 771, 155, 37], [138, 883, 361, 38], [138, 988, 381, 35], [139, 1095, 184, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   }
+  ]
+ }
+]

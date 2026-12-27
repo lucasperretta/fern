@@ -17,9 +17,8 @@ local loaded = package.loaded
 
 if loaded.kobo_theme_fallback then return loaded.kobo_theme_fallback end
 
--- What the consumers call (KoboPressFeedback, the Status Bar, the panel and
--- the sheets).
-local API = { "resolved", "display", "color", "luma", "rotate", "press", "iconTone", "tintedIcon",
+-- What the consumers call (the Status Bar, the panel and the sheets).
+local API = { "resolved", "display", "color", "luma", "rotate", "iconTone", "tintedIcon",
     "paintBar", "paintBarLine" }
 
 local ok, Theme = pcall(dofile, directory .. "KoboTheme.lua")
@@ -55,7 +54,7 @@ local DEFAULT = {
 local looks = {}
 local function look(night)
     if looks[night] then return looks[night] end
-    local r = { night = night, palette = "sage", level = "medium", gray = 10, hues = false, wood = false, exact = true }
+    local r = { night = night, palette = "sage", level = "medium", hues = false, wood = false, exact = true }
     for name, hex in pairs(DEFAULT) do r[name] = triple(hex) end
     looks[night] = r
     return r
@@ -82,13 +81,6 @@ function Fallback.color(c, rgb)
     local BB = require("ffi/blitbuffer")
     if rgb then return BB.ColorRGB32(c[1], c[2], c[3], 0xFF) end
     return BB.Color8(Fallback.luma(c))
-end
-
--- The tint press everywhere but the Playback speed sheet and the Choose headphones dialog,
--- which are outside the press-tint trial (KoboTheme.pressScope); 10% gray
--- without color.
-function Fallback.press(zone)
-    return zone ~= "dial" and zone ~= "picker", look(false).tint, 0.10
 end
 
 -- The default look uses the generated glyph sets, so nothing is tinted.

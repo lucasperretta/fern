@@ -1,21 +1,22 @@
--- Exercise the real MediaSync auto-follow paths, delaying their paints until
--- after Pause as occurs on a loaded e-ink screen. First argument: plugin dir.
+-- run-host:
+-- covers: forks/audiobook.koplugin/mediasync.lua forks/audiobook.koplugin/utils.lua
+-- tier: read-along
+-- A pause right after narration turned the page, on MediaSync's own Follow narration page (aligned): the
+-- paint that was still waiting shows the cue once, on that page only, and nothing turns a page while paused.
 -- An auto turn paints its cue at once (one refresh with the page, R74); the
 -- delayed paint is the fallback for a view where the cue was not found yet,
 -- so the stale-callback cases below start with an unsettled view.
-local root=assert(arg[1]).."/"
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local check = T.check
+local k = T.koreader()
+package.loaded.logger.warn = function() end -- the plugin's log
+T.module("ui/widget/infomessage", {})
+T.module("audiobook_gettext", function(s) return s end)
 local noop=function() end
-local scheduled={}
-local uim={scheduleIn=function(_,t,fn) scheduled[t]=fn; return fn end, nextTick=function(_,fn) fn() end}
-package.loaded["ui/uimanager"]=uim
-package.loaded["device"]={screen={}}
-package.loaded.logger={warn=noop,info=noop,dbg=noop}
-package.loaded["ui/time"]={now=function() return 1 end,s=function(n) return n end}
-package.loaded["ui/event"]={new=function(_,name,delta) return {name=name,delta=delta} end}
-package.loaded["ui/widget/infomessage"]={}
-package.loaded["ui/geometry"]={}
-package.loaded.audiobook_gettext=function(s) return s end
-local MS=dofile(root.."mediasync.lua")
+local scheduled={} -- by its delay
+function k.ui.manager:scheduleIn(delay, fn) scheduled[delay]=fn end
+function k.ui.manager:nextTick(fn) fn() end
+local MS=dofile(T.plugin() .. "/mediasync.lua")
 local function exercise(path, stale, settled)
     scheduled={}
     local page,pos,clock,turns,paints=3,300,1,0,0
@@ -24,7 +25,7 @@ local function exercise(path, stale, settled)
         turns=turns+1;page=page+1;pos=page*100
     end
     local plugin={ui={rolling={},document=doc,handleEvent=function(_,ev)
-        assert(ev.name=="GotoViewRel");turn() end}}
+        check(ev.handler=="onGotoViewRel", "only a turn of the page is sent");turn() end}}
     local engine={BACKENDS={ANDROID="android"},backend="kobo",getPosition=function() return clock end,pause=noop}
     local hm={highlightSentence=function() paints=paints+1;return turns>0 and settled end,clearHighlights=noop}
     local ms=MS:new{plugin=plugin,media_engine=engine,highlight_manager=hm}
@@ -43,15 +44,15 @@ local function exercise(path, stale, settled)
     else
         ms:_updateHighlightAtTime(clock)
     end
-    assert(turns==1,path)
+    check(turns==1,path..": one turn")
     if settled then
         -- Painted with the turn: nothing is left for a delayed paint.
-        assert(next(scheduled)==nil and paints==(path=="split" and 1 or 2),path..": painted later")
-        assert(ms._highlighted_sentence_idx==1,path..": not marked painted")
+        check(next(scheduled)==nil and paints==(path=="split" and 1 or 2),path..": painted later")
+        check(ms._highlighted_sentence_idx==1,path..": not marked painted")
         return
     end
     ms:pause()
-    assert(ms.state==ms.STATE.PAUSED)
+    check(ms.state==ms.STATE.PAUSED,path..": paused")
     local before=paints
     if stale=="cue" then ms._current_sentence_idx=2
     elseif stale=="seek" then clock=5
@@ -65,15 +66,15 @@ local function exercise(path, stale, settled)
     local callback=assert(scheduled[path=="split" and 0.5 or 0.35])
     settled=true
     callback()
-    assert(paints-before==(stale and 0 or 1),path..":"..tostring(stale))
-    assert(turns==1, "paused callback moved page")
+    check(paints-before==(stale and 0 or 1),path..": the waiting paint, "..(stale and "stale: "..stale or "still good"))
+    check(turns==1, "paused callback moved page")
     local cleanup=scheduled[path=="split" and 1.5 or 2.0]
     if cleanup then cleanup() end
-    assert(plugin._media_sync_page_follow_count==0)
+    check(plugin._media_sync_page_follow_count==0,path..": no page follow left counted")
     if not stale then
         hm.highlightSentence=function() return false end
         ms:_updateHighlightAtTime(5)
-        assert(turns==1,"paused clock snap navigated")
+        check(turns==1,"paused clock snap navigated")
     end
 end
 for _,path in ipairs({"cue jump","split"}) do
@@ -83,4 +84,4 @@ for _,path in ipairs({"cue jump","split"}) do
         exercise(path,stale)
     end
 end
-print("Passed page-jump and wrapped-cue paints with the turn, paused fallback paints, 16 stale-callback guards, no paused auto-navigation.")
+T.finish()

@@ -1,0 +1,159 @@
+--- a/.adds/koreader/frontend/device/kobo/device.lua
++++ b/.adds/koreader/frontend/device/kobo/device.lua
+@@ -1060,11 +1060,15 @@
+     NetworkMgr:setWirelessBackend(
+         "wpa_supplicant", {ctrl_interface = "/var/run/wpa_supplicant/" .. net_if})
+ 
++    -- Every connection and Disconnect by hand passes here: the renewal of a taken over address ends first.
++    -- (An older koboquietwifi.lua has none.)
+     function NetworkMgr:obtainIP()
++        if self.quietWifi and self.quietWifi.dropAddress then self.quietWifi:dropAddress() end
+         return os.execute("./obtain-ip.sh")
+     end
+ 
+     function NetworkMgr:releaseIP()
++        if self.quietWifi and self.quietWifi.dropAddress then self.quietWifi:dropAddress() end
+         os.execute("./release-ip.sh")
+     end
+ 
+--- a/.adds/koreader/frontend/ui/network/koboquietwifi.lua
++++ b/.adds/koreader/frontend/ui/network/koboquietwifi.lua
+@@ -19,6 +19,10 @@
+ local JOIN_WAIT = 15
+ -- An automatic restart is allowed only this long after Fern opened.
+ local RESTART_WINDOW = 30
++-- The renewal of a taken over address starts this long after Fern opened, or looks again after it. After a minute
++-- of looks it looks less often.
++local ADDRESS_DELAY = 5
++local ADDRESS_DELAY_LATER = 60
+ 
+ local QuietWifi = {
+     -- The loop guard: written before an automatic restart, on onboard storage so it
+@@ -523,8 +527,58 @@
+     UIManager:scheduleIn(9, fallback)
+ end
+ 
++-- Fern took over Kobo Home's connection (NetworkMgr:init). koreader.sh ended the dhcpcd that renewed
++-- its address, so start one, in a worker and once Fern is open. Busy Wi-Fi only puts it off: a connection
++-- made meanwhile has a dhcpcd of its own, which obtain-ip.sh sees. So does a connection that is gone: it can
++-- come back by itself, with the same address and nobody to renew it. Once Wi-Fi is off, the next connection
++-- brings its own. A failure is only logged.
++function QuietWifi:keepAddress()
++    self:dropAddress()
++    local looks = 0
++    self.address_task = function()
++        local network = self.manager
++        looks = looks + 1
++        if self.connection or self.cleanup or network.pending_connection
++                or network:isWifiOn() and not network:isConnected() then
++            UIManager:scheduleIn(looks * ADDRESS_DELAY < 60 and ADDRESS_DELAY or ADDRESS_DELAY_LATER, self.address_task)
++        elseif not network:isWifiOn() then
++            self.address_task = nil
++            logger.info("Kobo Wi-Fi: renewal of the address given up: Wi-Fi is off")
++        elseif not self:start("address", 60, function()
++            -- `waitip` in dhcpcd.conf would keep the command in the foreground: hence the 60 s. The Kobo's has none.
++            return os.execute("./obtain-ip.sh --adopt") == 0
++        end, function(_, ok)
++            self.address_task = nil
++            logger.info("Kobo Wi-Fi: renewal of the address", ok and "is on" or "did not start")
++        end) then
++            self.address_task = nil
++        end
++    end
++    UIManager:scheduleIn(ADDRESS_DELAY, self.address_task)
++end
++
++local function stopAddress(self)
++    local job = self.address
++    if job then
++        UIManager:unschedule(job.poll)
++        stop(job.pid)
++        self.address = nil
++    end
++    return job ~= nil
++end
++
++-- Sleep, Off and Exit (cancel), and every address asked for or given back (obtainIP, releaseIP).
++function QuietWifi:dropAddress()
++    stopAddress(self)
++    if self.address_task then
++        UIManager:unschedule(self.address_task)
++        self.address_task = nil
++    end
++end
++
+ function QuietWifi:cancel()
+     self.generation = self.generation + 1
++    if self.suspended or self.disabling or self.exiting then self:dropAddress() end
+     for _, kind in ipairs{ "connection", "dns", "cleanup", "radiolog" } do
+         local job = self[kind]
+         if job then
+@@ -552,6 +606,9 @@
+ end
+ 
+ function QuietWifi:start(kind, seconds, work, complete)
++    if kind == "connection" and stopAddress(self) then
++        UIManager:scheduleIn(ADDRESS_DELAY, self.address_task)
++    end
+     local pid, err = ffiutil.runInSubProcess(function()
+         -- Exit status is the IPC. This avoids a pipe surviving in wpa_supplicant or DHCP.
+         local ok, success, empty = pcall(work)
+--- a/.adds/koreader/frontend/ui/network/manager.lua
++++ b/.adds/koreader/frontend/ui/network/manager.lua
+@@ -193,6 +193,7 @@
+     -- Trigger an initial NetworkConnected event if WiFi was already up when we were launched
+     if self.is_connected then
+         if self.quietWifi then
++            if self.quietWifi.keepAddress then self.quietWifi:keepAddress() end
+             local current = self:getCurrentNetwork(true)
+             if current then
+                 -- Adopt the existing launcher lease without rerunning DHCP.
+--- a/.adds/koreader/obtain-ip.sh
++++ b/.adds/koreader/obtain-ip.sh
+@@ -49,6 +49,46 @@
+     fi
+ done
+ 
++# Fern took over the connection of Kobo Home, whose dhcpcd koreader.sh ended: nobody renews its address.
++# Start a dhcpcd for this interface, over the address that is there. Nothing is released.
++if [ "${1}" = "--adopt" ]; then
++    if [ ! -x "/sbin/dhcpcd" ]; then
++        exit 0
++    fi
++    # The pid file tells whose dhcpcd it is. One left behind can hold a number that another program has now, so the
++    # process has to be a dhcpcd too.
++    own="$(dhcpcd -P "${INTERFACE}" 2>/dev/null)"
++    shared="$(dhcpcd -P 2>/dev/null)"
++    running() {
++        pid="$(cat "${1}" 2>/dev/null)"
++        [ "$(cat "/proc/${pid}/comm" 2>/dev/null)" = "dhcpcd" ]
++    }
++    waited=0
++    while true; do
++        # After a restart of Fern the interface still has its own.
++        if [ "${own}" != "${shared}" ] && running "${own}"; then
++            echo "[obtain-ip.sh] The address is renewed already"
++            exit 0
++        fi
++        # Kobo Home's covers every interface. koreader.sh told it to end: wait for that.
++        running "${shared}" || break
++        if [ "${waited}" -ge 20 ]; then
++            # `manager` in dhcpcd.conf makes both names one file, and nothing tells whose dhcpcd that is. Kobo Home's
++            # would be gone by now: this one stays and renews the address, so start no second one.
++            if [ "${own}" = "${shared}" ]; then
++                echo "[obtain-ip.sh] The address is renewed already"
++                exit 0
++            fi
++            echo "[obtain-ip.sh] The dhcpcd of Kobo Home is still running after 5 s"
++            exit 1
++        fi
++        usleep 250000
++        waited=$((waited + 1))
++    done
++    # -b: don't wait for the server; -E: keep the last address while it is silent; -L: never make one up.
++    exec dhcpcd -d -b -E -L "${INTERFACE}"
++fi
++
+ ./release-ip.sh
+ 
+ # NOTE: Prefer dhcpcd over udhcpc if available. That's what Nickel uses,

@@ -28,6 +28,35 @@ function ABSSync:new(o)
 end
 
 -- ---------------------------------------------------------------------------
+-- Internal: whose entries
+-- ---------------------------------------------------------------------------
+
+-- The server and the user a position is recorded for, and whether they are signed in now. After Log out
+-- they are still the last ones: the position waits until that user signs in again. Empty: nobody is known.
+function ABSSync:_account()
+    local function get(key) return self.plugin and self.plugin:getSetting(key, "") or "" end
+    -- Without the last slash, as the client has it.
+    local server, user = get("abs_server_url"):gsub("/+$", ""), get("abs_user_id")
+    if user == "" then
+        local name = get("abs_username")
+        if name ~= "" then user = "username:" .. name end
+    end
+    if user == "" then server = "" end
+    return server, user, server ~= "" and get("abs_api_token") ~= ""
+end
+
+function ABSSync:beginPlayback(item_id)
+    local server, user, signed_in = self:_account()
+    self.playback_item = item_id
+    self.playback_server = signed_in and server or ""
+    self.playback_user = signed_in and user or ""
+end
+
+local function owned(entry, server, user)
+    return entry.server == server and entry.user == user
+end
+
+-- ---------------------------------------------------------------------------
 -- Internal: journal persistence
 -- ---------------------------------------------------------------------------
 
@@ -42,6 +71,17 @@ function ABSSync:_loadJournal()
             if ok and type(data) == "table" then
                 self.journal = data
                 logger.dbg("ABSSync: loaded journal with", #self.journal, "entries")
+                -- An earlier version wrote no owner. Its entries go to who is signed in the first
+                -- time they are read here. With nobody signed in they stay nobody's and are kept.
+                local server, user, signed_in = self:_account()
+                local claimed
+                for _i, entry in ipairs(data) do
+                    if not entry.server then
+                        entry.server, entry.user = signed_in and server or "", signed_in and user or ""
+                        claimed = true
+                    end
+                end
+                if claimed then self:_saveJournal() end
                 return
             end
         end
@@ -86,8 +126,11 @@ function ABSSync:recordProgress(item_id, local_file_path, position, duration, is
         return
     end
 
-    -- Debounce: don't record if position hasn't changed meaningfully
-    local last_entry = self:_findLastEntry(item_id)
+    local server, user = self:_account()
+    if self.playback_item == item_id then server, user = self.playback_server, self.playback_user end
+
+    -- Debounce within the account that owns this position.
+    local last_entry = self:_findLastEntry(item_id, server, user)
     if last_entry and math.abs(last_entry.position - position) < 5 then
         -- Position changed by less than 5 seconds; skip
         return
@@ -102,14 +145,21 @@ function ABSSync:recordProgress(item_id, local_file_path, position, duration, is
         local_timestamp = os.time(),
         synced = false,
     }
+    entry.server, entry.user = server, user
 
     table.insert(self.journal, entry)
 
-    -- Prune journal to last 100 entries
+    -- Prune journal to last 100 entries. The newest position of an item that still waits for its
+    -- account stays, however long somebody else listens.
     if #self.journal > 100 then
-        local new_journal = {}
-        for i = #self.journal - 99, #self.journal do
-            table.insert(new_journal, self.journal[i])
+        local new_journal, newer = {}, {}
+        for i = #self.journal, 1, -1 do
+            local e = self.journal[i]
+            local key = table.concat({ e.server, e.user, e.item_id }, "\n")
+            if i > #self.journal - 100 or not (e.synced or newer[key]) then
+                table.insert(new_journal, 1, e)
+            end
+            newer[key] = true
         end
         self.journal = new_journal
     end
@@ -118,9 +168,11 @@ function ABSSync:recordProgress(item_id, local_file_path, position, duration, is
     logger.dbg("ABSSync: recorded progress for", item_id, "@", position, "s")
 end
 
-function ABSSync:_findLastEntry(item_id)
+-- The last entry of this account.
+function ABSSync:_findLastEntry(item_id, server, user)
+    if server == nil then server, user = self:_account() end
     for i = #self.journal, 1, -1 do
-        if self.journal[i].item_id == item_id then
+        if self.journal[i].item_id == item_id and owned(self.journal[i], server, user) then
             return self.journal[i]
         end
     end
@@ -132,7 +184,7 @@ end
 -- ---------------------------------------------------------------------------
 
 --[[--
-Flush unsynced journal entries to ABS.
+Flush this account's unsynced journal entries to ABS. Those of another server or user wait for it.
 @param client ABSClient instance
 @return boolean, string|nil  success, error_message
 --]]
@@ -141,10 +193,17 @@ function ABSSync:flush(client)
         return false, _("No ABS client available.")
     end
 
+    local server, user, signed_in = self:_account()
+    local current_client = signed_in and client.server_url == server
+        and client.token == self.plugin:getSetting("abs_api_token", "")
+    local function waits(entry)
+        return current_client and not entry.synced and owned(entry, server, user)
+    end
+
     -- Collect unsynced entries, grouped by item_id (keep only latest per item)
     local latest_by_item = {}
     for _, entry in ipairs(self.journal) do
-        if not entry.synced then
+        if waits(entry) then
             local existing = latest_by_item[entry.item_id]
             if not existing or entry.local_timestamp > existing.local_timestamp then
                 latest_by_item[entry.item_id] = entry
@@ -184,7 +243,7 @@ function ABSSync:flush(client)
         -- Mark flushed entries as synced
         local flush_time = os.time()
         for _, entry in ipairs(self.journal) do
-            if not entry.synced and latest_by_item[entry.item_id] then
+            if waits(entry) then
                 entry.synced = true
                 entry.synced_at = flush_time
             end
@@ -277,7 +336,7 @@ function ABSSync:_updateLocalPosition(item, position)
     local audio_path = item.audio_files[1]
     if self.plugin and self.plugin._savePosition then
         self.plugin:_savePosition(audio_path, position)
-        logger.dbg("ABSSync: updated local position for", audio_path, "to", position)
+        logger.dbg("ABSSync: updated local position for", item.id, "to", position)
     end
 end
 

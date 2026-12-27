@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Door sign</title>
+<style>
+  :root { --main: var(--primary, #2f6f5e); --on-main: var(--primary-foreground, #fff); }  /* the project's accent color, if it has one */
+  body { margin: 0; font: 16px/1.5 var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); }
+  body.alone { padding: 16px; }              /* opened by its link, not inside a chat */
+  fieldset { border: 0; margin: 0 0 24px; padding: 0; min-width: 0; }
+  legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+  .versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+  label { display: block; padding: 12px; border: 1px solid var(--border, #8888); border-radius: var(--radius, 8px); cursor: pointer; }
+  label:has(:checked) { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+  input { accent-color: var(--main); }
+  small { display: block; }
+  [data-amount] .open { visibility: hidden; }
+  .amount { display: flex; align-items: center; gap: 8px; }
+  .amount [type=range] { flex: 1; min-width: 0; height: 44px; }
+  .amount [type=number] { width: 5em; min-height: 44px; box-sizing: border-box; font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: var(--radius, 8px); padding: 0 8px; }
+  button { display: block; width: 100%; min-height: 44px; margin-top: 8px; font: inherit; border-radius: var(--radius, 8px); border: 1px solid currentColor; background: none; color: inherit; cursor: pointer; }
+  .first { background: var(--main); border-color: var(--main); color: var(--on-main); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: var(--radius, 8px); padding: 8px; }
+  p { margin: 8px 0 0; }
+  [hidden] { display: none !important; }
+
+  /* Sample: the place the versions are seen in */
+  .door { margin: 8px 0; padding: 20px 12px; background: #6b4a34; }
+  .sign { background: #fffaf0; color: #222; text-align: center; padding: 10px; }
+</style>
+</head>
+<body data-receiver="">
+<div id="questions">
+
+<!-- One fieldset per question. The script sends data-question and the value of
+     the version picked. Replace both samples; preselect nothing. -->
+<fieldset data-question="Text on the sign">
+  <legend>What should the bakery's door sign say?</legend>
+  <div class="versions">
+    <label><input type="radio" name="text" value="Closing time"> Closing time (Recommended)
+      <div class="door"><div class="sign">Open until 6 pm</div></div>
+      <small>Answers what people ask at the door</small></label>
+    <label><input type="radio" name="text" value="Today's"> Today's
+      <div class="door"><div class="sign">Mon–Sat 8:00–18:00</div></div>
+      <small>Also helps when the shop is closed</small></label>
+    <label><input type="radio" name="text" value="Fresh bread"> Fresh bread
+      <div class="door"><div class="sign">Warm bread at 8 and 3</div></div>
+      <small>Gives a reason to come in</small></label>
+  </div>
+</fieldset>
+
+<!-- An amount: the slider starts at today's, --amount follows it, and it counts
+     once touched. The number field beside it is for typing. -->
+<fieldset data-question="Size of the letters" style="--amount: 18">
+  <legend>How large should the letters be?</legend>
+  <div class="door"><div class="sign" style="font-size: calc(var(--amount) * 1px)">Open until 6 pm</div></div>
+  <div class="amount">
+    <input type="range" min="12" max="40" value="18" data-unit="px" aria-label="Size of the letters">
+    <input type="number" min="12" max="40" value="18" aria-label="Size of the letters, typed"> px
+  </div>
+  <small>Today's is 18 px. At 26 px (Recommended) it can be read from across the street.</small>
+  <small class="open">Not picked yet: move or press the slider, or type.</small>
+</fieldset>
+
+</div>
+<p id="status" role="status">Checking the connection…</p>
+<textarea id="text" rows="3" readonly hidden aria-label="Your pick as text"></textarea>
+<button id="send" class="first" disabled>Submit</button>
+<button id="copy">Copy my pick instead</button>
+<script>
+const $ = id => document.getElementById(id);
+document.body.classList.toggle('alone', window === window.top);
+const receiver = document.body.dataset.receiver;   // filled in by receive.py
+const picked = () => $('questions').querySelector('input:checked, [data-amount]');
+const words = () => [...$('questions').querySelectorAll('fieldset[data-question]')].map(question =>
+  question.dataset.question + ': ' + ([...[...question.querySelectorAll('input:checked')]
+    .map(input => input.value), question.dataset.amount].filter(Boolean).join(', ') || 'still open')).join('\n');
+const say = text => { $('status').textContent = text; };
+let state = 'checking';                            // checking, open, sending, sent, cut
+
+// It can't send: say so, and put copying first.
+function cut(reason) {
+  if (state === 'sent' || state === 'cut') return;
+  state = 'cut';
+  $('send').hidden = true;
+  $('copy').className = 'first';
+  $('copy').textContent = 'Copy my pick';
+  $('text').value = words();
+  $('text').hidden = false;
+  say(reason + ' Pick here, copy it and paste it in the chat.');
+}
+
+// Ask once whether the receiver is there, and keep that empty request open:
+// it carries no pick, and it ends when the receiver ends.
+async function watch() {
+  let reached = false;
+  if (receiver) try {
+    const wait = new AbortController();
+    const late = setTimeout(() => wait.abort(), 5000);
+    const answer = await fetch(receiver + 'open', { signal: wait.signal });
+    clearTimeout(late);
+    if (!answer.ok) throw new Error();
+    reached = true;
+    if (state === 'checking') {
+      state = 'open';
+      $('send').disabled = false;
+      say('You can also type your pick in the chat.');
+    }
+    const reader = answer.body.getReader();
+    while (!(await reader.read()).done);
+  } catch {}
+  if (state === 'sending') return;                 // Submit reports its own result
+  cut(reached
+    ? 'This page is closed. If there is a newer one, use that.'
+    : 'This page can’t send from here. On a phone, tap the link under it in the chat. If that fails too, the page is closed.');
+}
+
+$('send').onclick = async () => {
+  if (state !== 'open') return;                    // a second press sends nothing
+  if (!picked()) return say('Pick one first.');
+  state = 'sending';
+  $('send').disabled = true;
+  say('Sending…');
+  try {
+    const answer = await fetch(receiver, { method: 'POST', body: words(), signal: AbortSignal.timeout(5000) });
+    if (!answer.ok) throw new Error();
+    state = 'sent';
+    $('questions').querySelectorAll('input').forEach(input => { input.disabled = true; });
+    say('Sent. If the chat is working, it reads this when its current step ends.');
+  } catch {
+    cut('Your pick was not sent.');
+  }
+};
+
+// A slider and its number field show the same amount. It counts once touched.
+function amount(event) {
+  const field = event.target, question = field.closest('fieldset');
+  const slider = question?.querySelector('input[type=range]');
+  if (!slider || !field.matches('input[type=range], input[type=number]')) return;
+  if (event.type === 'click' && field !== slider) return;
+  if (field.value !== '') {
+    slider.value = field.value;                    // the slider keeps it in range
+    question.dataset.amount = (slider.value + ' ' + (slider.dataset.unit ?? '')).trim();
+    question.style.setProperty('--amount', slider.value);
+  }
+  question.querySelectorAll('input[type=number]').forEach(number => {
+    if (number !== field || event.type === 'change') number.value = slider.value;
+  });
+}
+
+for (const type of ['input', 'change', 'click'])
+  $('questions').addEventListener(type, event => { amount(event); $('text').value = words(); });
+
+$('copy').onclick = async () => {
+  if (!picked()) return say('Pick one first.');
+  const copied = 'Copied. Paste it in the chat.';
+  try { await navigator.clipboard.writeText(words()); return say(copied); } catch {}
+  $('text').value = words();                       // frames without clipboard permission
+  $('text').hidden = false;
+  $('text').select();
+  if (!document.execCommand('copy')) return say('Select the text and copy it.');
+  $('text').hidden = state !== 'cut';
+  say(copied);
+};
+
+watch();
+</script>
+</body>
+</html>

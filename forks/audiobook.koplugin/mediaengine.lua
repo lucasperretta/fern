@@ -18,10 +18,6 @@ local Utils = dofile(_plugin_root .. "utils.lua")
 local ffi = require("ffi")
 pcall(function() ffi.cdef[[ int kill(int pid, int sig); ]] end)
 pcall(function() ffi.cdef[[ int mkfifo(const char *pathname, unsigned int mode); ]] end)
--- Live speed control FIFO (see "Live speed" below). One declaration per
--- call: KOReader may already declare some of them.
-pcall(function() ffi.cdef[[ int open(const char *pathname, int flags, ...); ]] end)
-pcall(function() ffi.cdef[[ long write(int fd, const void *buf, unsigned long count); ]] end)
 pcall(function() ffi.cdef[[ int getpid(void); ]] end)
 pcall(function() ffi.cdef[[
     int socket(int domain, int type, int protocol);
@@ -33,8 +29,6 @@ pcall(function() ffi.cdef[[
     struct sockaddr_un { unsigned short sun_family; char sun_path[108]; };
     struct timeval { long tv_sec; long tv_usec; };
 ]] end)
--- After the block above, so it cannot change what that block declares.
-pcall(function() ffi.cdef[[ int close(int fd); ]] end)
 
 local MediaEngine = {}
 
@@ -488,6 +482,7 @@ First usable ffmpeg from the candidate list (see _findFfmpegCandidates).
 @return string|nil  absolute path to ffmpeg binary, or nil
 --]]
 function MediaEngine:_findFfmpeg()
+    if self.backend == self.BACKENDS.FFMPEG_PIPE then return self.backend_cmd end
     local candidates = self:_findFfmpegCandidates()
     return candidates[1]
 end
@@ -944,14 +939,16 @@ function MediaEngine:_findFfprobe()
         local f = io.open(plugin_ffprobe, "r")
         if f then f:close() return plugin_ffprobe end
     end
-    -- Fall back to PATH.
-    local h = io.popen("command -v ffprobe 2>/dev/null")
-    if h then
-        local result = h:read("*l")
-        h:close()
-        if result and result ~= "" then return result end
+    -- Fall back to PATH, looked through once.
+    if self._path_ffprobe == nil then
+        local h = io.popen("command -v ffprobe 2>/dev/null")
+        if h then
+            local result = h:read("*l")
+            h:close()
+            self._path_ffprobe = result and result ~= "" and result or false
+        end
     end
-    return nil
+    return self._path_ffprobe or nil
 end
 
 function MediaEngine:_probeDurationFfprobe(path)
@@ -1080,6 +1077,23 @@ function MediaEngine:probeDuration(path)
 
     logger.warn("MediaEngine: could not probe duration for", path)
     return nil
+end
+
+--- probeDuration's own answer, asked once for a file of this size and date.
+--- The audio clock ends at it, so it is kept as it was given.
+function MediaEngine:_durationOf(path)
+    local ok, lfs = pcall(require, "libs/libkoreader-lfs")
+    local attr = ok and lfs and lfs.attributes and lfs.attributes(path)
+    local known = self._durations and self._durations[path]
+    if attr and known and known.size == attr.size and known.modification == attr.modification then
+        return known.duration
+    end
+    local duration = self:probeDuration(path)
+    if attr and duration then
+        self._durations = self._durations or {}
+        self._durations[path] = { size = attr.size, modification = attr.modification, duration = duration }
+    end
+    return duration
 end
 
 -- ---------------------------------------------------------------------------
@@ -1239,7 +1253,7 @@ end
 -- Playback control
 -- ---------------------------------------------------------------------------
 
-function MediaEngine:load(path)
+function MediaEngine:load(path, duration)
     if not path or path == "" then
         logger.err("MediaEngine: load() called with empty path")
         return false
@@ -1252,7 +1266,8 @@ function MediaEngine:load(path)
     end
 
     self.current_path = path
-    self.current_duration = self:probeDuration(path)
+    self.current_duration = duration or self:_durationOf(path)
+    self._duration_from_timing = duration ~= nil
     self.is_playing = false
     self.is_paused = false
     self._seek_offset = 0
@@ -1904,10 +1919,11 @@ function MediaEngine:_playFfmpegPipe(gen, pulse_sink)
     local ffmpeg = self.backend_cmd
     self._used_bluealsa_sink = false
 
+    local bt = self.plugin and self.plugin.bt_manager
+    local pulse = pulse_sink or (Device:isKobo() and bt and bt:hasNativePulse())
     -- Detect whether to use gstreamer + mtkbtmwrpcaudiosink or fall back to aplay
     local has_mtk_sink = false
-    local has_gst_launch = self:commandExists("gst-launch-1.0")
-    if has_gst_launch then
+    if not pulse and self:commandExists("gst-launch-1.0") then
         local h = io.popen("gst-inspect-1.0 mtkbtmwrpcaudiosink >/dev/null 2>&1 && echo yes || echo no")
         if h then
             has_mtk_sink = h:read("*l") == "yes"
@@ -1918,13 +1934,14 @@ function MediaEngine:_playFfmpegPipe(gen, pulse_sink)
     -- Raw PCM format: s16le, 44100 Hz, stereo.
     -- gstreamer pipeline uses audio/x-raw caps instead of wavparse.
     local player_cmd
-    local bt = self.plugin and self.plugin.bt_manager
-    local pulse = pulse_sink or (Device:isKobo() and bt and bt:hasNativePulse())
     self._pulse_error_file = nil
     if pulse then
         local server = "unix:/run/pulse/native"
         local addr = self.plugin:getSetting("bt_device_addr", "")
-        local sink = pulse_sink or bt:readAlongPulseSink(addr)
+        -- Play just checked this route, including after a part copy.
+        local verified = self.plugin._play_sink
+        self.plugin._play_sink = nil
+        local sink = pulse_sink or verified or bt:readAlongPulseSink(addr)
         if not sink then
             local message = "No Bluetooth audio device connected."
             if bt:supportsAutoReadAlongBluetooth() and self.plugin:allowReadAlongBluetooth()
@@ -2018,12 +2035,12 @@ function MediaEngine:_playFfmpegPipe(gen, pulse_sink)
     end
 
     -- If a session recording is active, also write decoded audio to a WAV file.
-    local wav_out, wav_path = "", nil
+    local wav_out = ""
     if self.plugin and self.plugin.session_recorder
             and self.plugin.session_recorder:isRecording() then
         local audio_dir = self.plugin.session_recorder._session_dir .. "/audio"
         os.execute('mkdir -p "' .. audio_dir:gsub('"', '\\"') .. '" 2>/dev/null')
-        wav_path = audio_dir .. "/playback.wav"
+        local wav_path = audio_dir .. "/playback.wav"
         wav_out = string.format(' -f wav "%s"', wav_path:gsub('"', '\\"'))
     end
 
@@ -2045,21 +2062,6 @@ function MediaEngine:_playFfmpegPipe(gen, pulse_sink)
         cmd = string.format(
             '("%s" -loglevel error%s -i "%s"%s -ar 44100 -ac 2 -f s16le -%s || echo decoder > %s) | (%s || echo headphones > %s)',
             ffmpeg, offset_arg, path, atempo, wav_out, self._pulse_error_file, player_cmd, self._pulse_error_file)
-        -- Change speed without a pause (live_speed_player): its own command,
-        -- or the one above when its control FIFO cannot be made.
-        self:_closeSpeedControl()
-        local live = self:_liveSpeedEnabled() and self:_openSpeedControl(gen)
-        if live then
-            self._speed_ctl = live
-            self:_startLiveClock(self._pulse_clock)
-            cmd = self:_livePulseCommand{
-                ffmpeg = ffmpeg, offset = offset, path = self.current_path, wav_path = wav_path,
-                sink = self._pulse_sink, error_file = self._pulse_error_file,
-                clock = self._pulse_clock.path, ctl = live,
-            }
-        end
-        logger.warn("MediaEngine: player=", live and "live" or "restart",
-            "lead=", live and self:_liveLeadSeconds() or "-")
     end
     logger.warn("MediaEngine: ffmpeg-pipe launch gen=", gen,
         "offset=", offset,
@@ -3062,12 +3064,10 @@ function MediaEngine:_startCompletionWatcher(gen)
                 local worker_status = self._pulse_worker and tonumber(self._pulse_worker.status[0])
                 if self._pulse_worker then self:_forgetPulseWorker() end
                 self._pulse_worker = nil
-                -- Live speed: nothing reads the control any more (F6).
-                self:_closeSpeedControl()
                 -- Process exited.  Distinguish EOS from a premature A2DP drop
                 -- (AirPods Pro often kill the stream after a short blip).
-                local pos = 0
-                pcall(function() pos = self:getPosition() or 0 end)
+                local pos = self._pulse_clock and self._pulse_clock.last or 0
+                pcall(function() pos = self:getPosition() or pos end)
                 local dur = tonumber(self.current_duration) or 0
                 -- Avoid false positives on short SMIL clips (1–3 s): only treat
                 -- as premature when clearly far from natural EOS.
@@ -3080,6 +3080,9 @@ function MediaEngine:_startCompletionWatcher(gen)
                     premature = pos < 1.0
                 end
 
+                -- The worker is gone and with it the running clock: hold its
+                -- last sample, so Stop saves where the sound ended or failed.
+                if self._pulse_clock then self._paused_position = pos end
                 self.is_playing = false
                 self.is_paused = false
                 self.audio_pid = nil
@@ -3227,11 +3230,6 @@ function MediaEngine:_startCompletionWatcher(gen)
                 return
             end
         end
-
-        -- Live speed: the control log is otherwise trimmed only while a
-        -- command is checked.
-        local ctl = self._speed_ctl
-        if ctl and ctl.trim then ctl:trim() end
 
         UIManager:scheduleIn(0.5, check)
     end
@@ -3394,7 +3392,6 @@ function MediaEngine:releasePausedPulse()
     self._pulse_worker, self.audio_pid, self._pulse_sink = nil, nil, nil
     -- Sleep stops the watcher. Retry a write that had not completed.
     self:closeDeviceVolume(true)
-    self:_closeSpeedControl()
     os.remove(self._pulse_clock.path)
     self._pulse_clock = nil
     if self._pulse_error_file then
@@ -3619,7 +3616,6 @@ function MediaEngine:stop()
     -- the shell pipeline also receive the signal.  Fall back to the
     -- individual PID if the group kill fails.
     local dying_pid = self.audio_pid
-    self:_closeSpeedControl()
     if self._pulse_worker then
         stopPulseWorker(self._pulse_worker)
         self:_forgetPulseWorker()
@@ -4061,41 +4057,13 @@ function MediaEngine:_readLastOutTime()
     return last
 end
 
--- Media position at paplay stream time T. A live-speed clock is piecewise:
--- segs = {{t = stream time, p = media position, s = speed}, ...} in order
--- (see "Live speed"); every other clock has one speed.
-local function clockAt(clock, T)
-    local segs = clock.segs
-    if not segs then return clock.start + T * clock.speed end
-    local seg = segs[1]
-    for i = 2, #segs do
-        if segs[i].t <= T then seg = segs[i] else break end
-    end
-    return seg.p + (T - seg.t) * seg.s
+function MediaEngine:_newPulseClock(path, offset)
+    return {path = path, start = offset, last = offset, speed = self._playback_speed or 1}
 end
 
--- A live clock file is opened for appending (2>>), so it can be emptied
--- while paplay writes to it (M3): clock.last keeps the position.
-local CLOCK_FILE_LIMIT = 64 * 1024
-
-local function pulsePosition(clock, duration)
-    local f = io.open(clock.path, "rb")
-    if f then
-        local size = f:seek("end") or 0
-        f:seek("set", math.max(0, size - 512))
-        local tail = f:read("*a") or ""
-        f:close()
-        for sample in tail:gmatch("Time:%s*(%d+%.%d+)%s+sec;") do
-            local T = tonumber(sample)
-            if clock.t and T > clock.t then clock.t = T end
-            clock.last = math.max(clock.last, clockAt(clock, T))
-        end
-        if clock.append and size > CLOCK_FILE_LIMIT then
-            local w = io.open(clock.path, "w")
-            if w then w:close() end
-        end
-    end
-    return math.min(clock.last, duration or math.huge)
+-- Media position at paplay stream time T.
+local function clockAt(clock, T)
+    return clock.start + T * clock.speed
 end
 
 -- Active Bluetooth output. When the headphones or speaker a PulseAudio stream
@@ -4142,17 +4110,7 @@ end
 -- on: { address, heard (the clock at the last time line before the move), to },
 -- or nil. One move waits at a time; a move back onto its device withdraws it.
 -- A partial last line is left for the next call.
-local function scanPulseRoute(clock, launch_sink)
-    local f = io.open(clock.path, "rb")
-    if not f then return nil end
-    local size = f:seek("end") or 0
-    local at = clock.scan_at or 0
-    if size < at then at = 0 end -- emptied (live clock)
-    if size - at > MOVE_SCAN_LIMIT then at = size - MOVE_SCAN_LIMIT end
-    if size <= at then f:close(); return nil end
-    f:seek("set", at)
-    local chunk = f:read(size - at) or ""
-    f:close()
+local function scanPulseRoute(clock, launch_sink, chunk, at)
     local cut = chunk:match(".*()[\r\n]")
     if not cut then return nil end
     clock.scan_at = at + cut
@@ -4185,6 +4143,43 @@ local function scanPulseRoute(clock, launch_sink)
     end
     clock.scan_T = T
     return found
+end
+
+-- Save battery on the 50 ms checks. Read one snapshot for both consumers:
+-- route changes need every complete line since the last check, but the
+-- position uses only the last 512 bytes, even before the final line ends.
+local function samplePulseClock(clock, launch_sink, follow_route)
+    local f = io.open(clock.path, "rb")
+    if not f then return end
+    local size = f:seek("end") or 0
+    local at = math.max(clock.scan_at or 0, size - MOVE_SCAN_LIMIT)
+    local start = math.max(0, size - 512)
+    local offset = follow_route and math.min(at, start) or start
+    f:seek("set", offset)
+    local data = f:read(size - offset) or ""
+    f:close()
+    local tail = data:sub(start - offset + 1)
+    local move
+    if follow_route and size > at then
+        move = scanPulseRoute(clock, launch_sink, data:sub(at - offset + 1), at)
+    end
+
+    -- Check content, not just size: a replacement log may be just as long.
+    if tail ~= clock.tail then
+        local samples = tail
+        -- On an append, skip complete lines already handled. Include any
+        -- unfinished line again, since it may now contain a whole sample.
+        local overlap = (clock.tail_end or 0) - start
+        if overlap > 0 and overlap <= #tail and at > start and at <= start + overlap
+                and tail:sub(1, overlap) == clock.tail:sub(-overlap) then
+            samples = tail:sub(at - start + 1)
+        end
+        for sample in samples:gmatch("Time:%s*(%d+%.%d+)%s+sec;") do
+            clock.last = math.max(clock.last, clockAt(clock, tonumber(sample)))
+        end
+    end
+    clock.tail, clock.tail_end = tail, start + #tail
+    return move
 end
 
 --- The stream's Bluetooth output went away while playing: hold the position at
@@ -4284,13 +4279,8 @@ function MediaEngine:getPosition()
 
     if self._pulse_clock then
         local clock = self._pulse_clock
-        -- Live speed: a change sent and not yet placed. ffmpeg reports where it
-        -- landed before it is heard; read that before the clock goes past it,
-        -- and before a move is mapped to a media position.
-        local ctl = self._speed_ctl
-        if ctl and not ctl.broken and (ctl.waiting or 0) > 0 then self:_applyLiveLandings() end
-        if not self._output_lost and not self.is_paused then
-            local move = scanPulseRoute(clock, self._pulse_sink)
+        if not self._output_lost then
+            local move = samplePulseClock(clock, self._pulse_sink, not self.is_paused)
             if move then
                 logger.warn("MediaEngine: stream moved off", move.address, "to", move.to,
                     "heard at", move.heard)
@@ -4303,7 +4293,7 @@ function MediaEngine:getPosition()
         end
         -- Bluetooth output gone: hold what was heard until the pause takes it.
         if self._output_lost then return self._output_lost.pos end
-        return pulsePosition(clock, self.current_duration)
+        return math.min(clock.last, self.current_duration or math.huge)
     end
 
     -- Android: MediaPlayer position; while paused prefer the saved pause mark.
@@ -4449,6 +4439,15 @@ function MediaEngine:getPosition()
     return 0
 end
 
+--- Where the stream began, once any of it has been heard; nil before that.
+function MediaEngine:heardFrom()
+    local clock = self._pulse_clock
+    if clock then return clock.last > clock.start and clock.start or nil end
+    if self.is_playing and not self._pulse_seek_paused and not self._waiting_for_bt then
+        return self._seek_offset or 0
+    end
+end
+
 function MediaEngine:getDuration()
     return self.current_duration or 0
 end
@@ -4530,8 +4529,6 @@ function MediaEngine:setSpeed(speed, no_flush)
         -- While playing, force the restart: the position barely moves, so
         -- the no-op guard in seek() would otherwise drop it (PulseAudio,
         -- where position_latency_s is 0, never heard the change).
-        -- Change speed without a pause updates the running stream.
-        if math.abs(speed - old_speed) >= 0.01 and self:_liveSpeedChange(speed) then return end
         if math.abs(speed - old_speed) >= 0.01 and self._speed_via_atempo ~= false then
             -- A held pause mark is already where to continue; only a live
             -- (playing or SIGSTOPped) stream's clock leads the listener.
@@ -4621,10 +4618,8 @@ end
 --- would skip the audio still in flight (~2.7 s jump forward every change).
 --- As in setSpeed: force the restart (on PulseAudio the position barely
 --- moves, so seek()'s no-op guard dropped it), and while paused release the
---- paused stream so Play continues at the new volume. A player that can
---- change its gain live overrides this.
+--- paused stream so Play continues at the new volume.
 function MediaEngine:_applyGainVolume()
-    if self:_liveGainChange() then return end
     local held = self.is_paused and self._paused_position ~= nil
     local pos = (self:getPosition() or 0) - (held and 0 or (self.position_latency_s or 0))
     self:seek(math.max(0, pos), "absolute", true)
@@ -4642,7 +4637,6 @@ end
 --- applies it without waiting for more presses.
 function MediaEngine:isVolumeLive()
     return self._volume_mode == "device" or self.backend == self.BACKENDS.ANDROID
-        or self:_gainIsLive()
 end
 
 --- True when the narration volume is the device's (not the saved gain).
@@ -4969,7 +4963,7 @@ end
 
 MediaEngine.PULSE_WORKER_FILE = "/tmp/koreader-pulse-worker.pid"
 MediaEngine.PULSE_TMP = "/tmp"
--- What every Pulse worker command contains (both players).
+-- What every Pulse worker command contains.
 local PULSE_WORKER_MARK = "paplay --verbose --latency-msec=100"
 
 function MediaEngine:_recordPulseWorker(pid)
@@ -4994,7 +4988,7 @@ function MediaEngine._readProc(pid, name)
 end
 
 --- Startup, once per process: kill the Pulse worker group a killed KOReader
---- left, and remove the live player's FIFOs and both players' logs.
+--- left, and remove its clock and failure files.
 function MediaEngine.cleanupPulseLeftovers()
     local file = MediaEngine.PULSE_WORKER_FILE
     local f = io.open(file, "r")
@@ -5011,401 +5005,7 @@ function MediaEngine.cleanupPulseLeftovers()
     end
     os.remove(file)
     local dir = shellQuote(MediaEngine.PULSE_TMP)
-    os.execute("rm -f " .. dir .. "/koreader-ffctl-* " .. dir .. "/koreader-ffmpeg-* "
-        .. dir .. "/koreader-pulse-time-* " .. dir .. "/koreader-pulse-failure-* 2>/dev/null")
-end
-
--- ---------------------------------------------------------------------------
--- Live speed (Kobo PulseAudio path; setting live_speed_player)
--- ---------------------------------------------------------------------------
--- One ffmpeg per stream reads commands from a control FIFO on its stdin. A
--- speed change while playing writes "Catempo -1 tempo <s>": ffmpeg switches
--- its single atempo filter where its decoder is when it takes the command,
--- so nothing restarts and nothing goes silent. Where that is, ffmpeg itself
--- reports: an ashowinfo probe just before atempo logs each frame's media
--- time, and the first frame logged after the command's reply is where the
--- new speed starts (the landing). The clock is piecewise (clockAt): each
--- landing adds a segment whose stream time follows exactly from the one
--- before. Until ffmpeg reports a landing the clock keeps the old speed, which
--- is still what plays. (Timed commands sent a fixed lead ahead were assumed
--- to land on time; on the Kobo with Bluetooth some landed seconds late and
--- the text ran ahead of the voice until the next stream.) Seeks, part
--- changes, pauses and sleep use standard playback. Every failure,
--- a landing never reported included, falls back to a restart, and a command
--- ffmpeg does not take turns live speed off until the book closes.
--- The design: workflow notes, live-speed-design.md.
-
--- About how far the decoder runs ahead of what is heard, in output seconds:
--- only to see whether a change would still land before the part ends.
-local LIVE_LEAD_MS = 1500
-local CONTROL_LOG_LIMIT = 64 * 1024
--- Playing seconds to wait for ffmpeg to report where a change landed. The
--- clock is right while it waits (the old speed still plays), so this only
--- bounds how long a lost report can go unnoticed.
-local LANDING_WAIT_S = 10
--- Playing seconds from ffmpeg's reply to a speed change to the probe's next
--- frame line, normally the very next line of its log.
-local PROBE_WAIT_S = 2
-
-function MediaEngine:_liveSpeedEnabled()
-    if self._live_speed_broken then return false end
-    local plugin = self.plugin
-    return (plugin and plugin.getSetting and plugin:getSetting("live_speed_player", false) == true) or false
-end
-
-function MediaEngine:_liveLeadSeconds()
-    local plugin = self.plugin
-    local ms = tonumber(plugin and plugin.getSetting and plugin:getSetting("live_speed_lead_ms", LIVE_LEAD_MS))
-        or LIVE_LEAD_MS
-    return math.max(300, math.min(5000, ms)) / 1000
-end
-
-function MediaEngine:_newPulseClock(path, offset)
-    return {path = path, start = offset, last = offset, speed = self._playback_speed or 1}
-end
-
---- Makes a PulseAudio clock piecewise, its file appended to (2>>).
-function MediaEngine:_startLiveClock(clock)
-    clock.segs = {{t = 0, p = clock.start, s = clock.speed}}
-    clock.t = 0
-    clock.append = true
-    return clock
-end
-
--- The control: a FIFO ffmpeg reads as stdin, and its stderr log, where it
--- prints a prompt for every command it reads and any refusal.
-local SpeedControl = {}
-SpeedControl.__index = SpeedControl
-MediaEngine._SpeedControl = SpeedControl -- for tests
-
-local function controlOpenFlags()
-    -- O_RDWR | O_NONBLOCK | O_CLOEXEC: holding a read end means a write can
-    -- never raise SIGPIPE; a full pipe fails the write instead of blocking.
-    if ffi.os == "OSX" then return 0x2 + 0x4 + 0x1000000 end
-    return 0x2 + 0x800 + 0x80000
-end
-
---- Writes one command. what: a speed change's record (its landing is
---- reported), or a word for any other command; replies come in this order.
-function SpeedControl:send(line, what)
-    if not self.fd or self.fd < 0 then return false end
-    local ok, n = pcall(function() return ffi.C.write(self.fd, line, #line) end)
-    if not ok or tonumber(n) ~= #line then return false end
-    self.sent = self.sent + 1
-    self.due = self.due or {}
-    self.due[#self.due + 1] = what or "other"
-    return true
-end
-
---- True while a reply or a landing is still to come: the log is kept whole.
-function SpeedControl:pending()
-    return (self.due ~= nil and #self.due > 0) or self.awaiting ~= nil
-end
-
---- One line of the log: a prompt, a refusal, a reply, or a probe frame.
-function SpeedControl:_line(line)
-    if line:find("Enter command:", 1, true) then self.prompts = self.prompts + 1 end
-    if line:find("Queuing command", 1, true) or line:find("Parse error", 1, true) then
-        self.failed = "queue"
-    end
-    local ret = line:match("Command reply for stream %-?%d+: ret:(%-?%d+)")
-    if ret then
-        local what = self.due and table.remove(self.due, 1)
-        if tonumber(ret) < 0 then
-            self.failed = self.failed or "reply"
-        elseif type(what) == "table" then
-            self.awaiting = what
-        end
-    end
-    -- The first frame atempo gets after a speed change's reply: the landing.
-    local pts = self.awaiting and line:match("pts_time:(%-?[%d%.]+)")
-    if pts then
-        local rec = self.awaiting
-        self.awaiting = nil
-        rec.pts = tonumber(pts)
-        self.landed = self.landed or {}
-        self.landed[#self.landed + 1] = rec
-    end
-end
-
---- Reads new complete lines of the log: prompts, refusals, replies and,
---- after a speed change's reply, where it landed.
-function SpeedControl:poll()
-    local f = io.open(self.log, "rb")
-    if not f then return end
-    local size = f:seek("end") or 0
-    if size < self.read_at then self.read_at = 0 end
-    f:seek("set", self.read_at)
-    local chunk = f:read("*a") or ""
-    f:close()
-    local cut = chunk:match(".*()\n")
-    if cut then
-        chunk = chunk:sub(1, cut)
-        self.read_at = self.read_at + cut
-        if self:pending() or chunk:find("Command reply", 1, true) then
-            for line in chunk:gmatch("[^\n]*\n") do self:_line(line) end
-        else
-            -- Nothing awaited: the probe's frames only, read in one go.
-            for _ in chunk:gmatch("Enter command:") do self.prompts = self.prompts + 1 end
-            if chunk:find("Queuing command", 1, true) or chunk:find("Parse error", 1, true) then
-                self.failed = "queue"
-            end
-        end
-    end
-    -- Emptied only between commands, so no reply or landing is lost; past
-    -- four times the limit anyway (the wait for a landing then ends in a restart).
-    if size > CONTROL_LOG_LIMIT and (not self:pending() or size > 4 * CONTROL_LOG_LIMIT) then
-        local w = io.open(self.log, "w")
-        if w then w:close() end
-        self.read_at = 0
-    end
-end
-
---- Keeps the log small between commands too (decode errors on a damaged
---- file): past the limit, reads what is new as poll does and empties it.
-function SpeedControl:trim()
-    local f = io.open(self.log, "rb")
-    if not f then return end
-    local size = f:seek("end") or 0
-    f:close()
-    if size > CONTROL_LOG_LIMIT then self:poll() end
-end
-
---- ffmpeg's own messages at the end of the control log (its stderr),
---- without the prompts and the successful replies; nil when there are none.
-function SpeedControl:errors()
-    local f = io.open(self.log, "rb")
-    if not f then return nil end
-    local size = f:seek("end") or 0
-    f:seek("set", math.max(0, size - 2048))
-    local tail = f:read("*a") or ""
-    f:close()
-    local keep = {}
-    for line in tail:gmatch("[^\r\n]+") do
-        if not line:find("^Enter command:") and not line:find("ret:0 res:", 1, true)
-                and not line:find("pts_time:", 1, true) then
-            keep[#keep + 1] = line
-        end
-    end
-    return #keep > 0 and table.concat(keep, "\n") or nil
-end
-
-function SpeedControl:close()
-    local ok, err = pcall(self.errors, self)
-    if ok and err then logger.warn("MediaEngine: ffmpeg:", err) end
-    if self.fd and self.fd >= 0 then pcall(function() ffi.C.close(self.fd) end) end
-    self.fd = -1
-    os.remove(self.path)
-    os.remove(self.log)
-end
-
---- The control FIFO for the stream of generation gen, or nil (F1: that
---- stream then uses standard playback).
-function MediaEngine:_openSpeedControl(gen)
-    local dir = MediaEngine.PULSE_TMP
-    local path, log = dir .. "/koreader-ffctl-" .. gen, dir .. "/koreader-ffmpeg-" .. gen
-    os.remove(path)
-    os.remove(log)
-    local ok, fd = pcall(function()
-        if ffi.C.mkfifo(path, 384) ~= 0 then return -1 end -- 0600
-        return ffi.C.open(path, controlOpenFlags())
-    end)
-    fd = ok and tonumber(fd) or -1
-    if fd < 0 then
-        os.remove(path)
-        logger.warn("MediaEngine: live speed off for this stream: fifo", ok and "" or fd)
-        return nil
-    end
-    return setmetatable({fd = fd, path = path, log = log, sent = 0, prompts = 0, read_at = 0}, SpeedControl)
-end
-
-function MediaEngine:_closeSpeedControl()
-    local ctl = self._speed_ctl
-    self._speed_ctl = nil
-    if ctl then pcall(ctl.close, ctl) end
-end
-
---- The live worker command. Every path is single-quoted (W1); exactly one
---- atempo, as a command reaches every filter of that name, with the
---- ashowinfo probe right before it (its frame lines, at info level, say where
---- each change lands); a volume filter only when the device volume is not in
---- use, so the fallback gain can change live too. Not while recording: the
---- WAV output has no volume filter and answers cvolume with an error, so the
---- gain restarts there.
-function MediaEngine:_livePulseCommand(o)
-    local filter = string.format("ashowinfo,atempo=%.4f", self._playback_speed or 1)
-    if self._volume_mode ~= "device" then
-        filter = filter .. string.format(",volume=%.3f", self:_decodeGain())
-        o.ctl.has_volume = not o.wav_path
-    end
-    return table.concat{
-        "(", shellQuote(o.ffmpeg), " -nostats -hide_banner -loglevel info -stats_period 0.1",
-        o.offset > 0 and string.format(" -ss %.3f", o.offset) or "",
-        " -i ", shellQuote(o.path), " -filter:a ", shellQuote(filter), " -ar 44100 -ac 2 -f s16le -",
-        o.wav_path and (" -f wav " .. shellQuote(o.wav_path)) or "",
-        " 0<>", shellQuote(o.ctl.path), " 2>>", shellQuote(o.ctl.log),
-        " || echo decoder > ", shellQuote(o.error_file), ")",
-        " | (LC_ALL=C /usr/bin/", PULSE_WORKER_MARK, " --server=unix:/run/pulse/native",
-        " --device=", shellQuote(o.sink), " --raw --format=s16le --rate=44100 --channels=2",
-        " 2>>", shellQuote(o.clock), " || echo headphones > ", shellQuote(o.error_file), ")",
-    }
-end
-
---- A playing stream's speed change, in place. Returns false when this
---- change must restart instead (paused, no control, a failed write).
-function MediaEngine:_liveSpeedChange(speed)
-    local ctl, clock = self._speed_ctl, self._pulse_clock
-    if not (ctl and not ctl.broken and clock and clock.segs) then return false end
-    if not self.is_playing or self.is_paused or self._waiting_for_bt then return false end
-    if self._pulse_worker and not pulseWorkerRunning(self._pulse_worker) then return false end
-    pulsePosition(clock, self.current_duration)
-    self:_applyLiveLandings()
-    -- About where the decoder is now: a change that would land after the
-    -- part's end waits for the next part, which starts at the new speed.
-    local soon = clockAt(clock, clock.t + self:_liveLeadSeconds())
-    local dur = tonumber(self.current_duration) or 0
-    if dur > 0 and soon >= dur - 0.3 then
-        logger.warn("MediaEngine: live speed: this part ends first; the next starts at", speed)
-        return true
-    end
-    -- Applied where ffmpeg's decoder is when it takes it; the clock follows
-    -- once ffmpeg reports that point (_applyLiveLandings).
-    local rec = {speed = speed, n = ctl.sent + 1}
-    if not ctl:send(string.format("Catempo -1 tempo %.4f\n", speed), rec) then
-        ctl.broken = true -- F2: restart now, and for later changes on this stream
-        logger.warn("MediaEngine: live speed: control write failed; restarting")
-        return false
-    end
-    ctl.waiting = (ctl.waiting or 0) + 1
-    logger.warn("MediaEngine: live speed", speed, "sent at", clockAt(clock, clock.t), "stream time", clock.t)
-    self:_watchSpeedControl()
-    return true
-end
-
---- Moves the clock onto the landings ffmpeg reported: each speed change
---- starts at the media time of the first frame atempo took after it. A
---- landing at or before the last boundary (two changes taken together)
---- only changes that boundary's speed.
-function MediaEngine:_applyLiveLandings()
-    local ctl, clock = self._speed_ctl, self._pulse_clock
-    if not (ctl and clock and clock.segs) then return end
-    pcall(ctl.poll, ctl)
-    local landed = ctl.landed
-    if not (landed and #landed > 0) then return end
-    ctl.landed = {}
-    local segs = clock.segs
-    for _, rec in ipairs(landed) do
-        ctl.waiting = math.max(0, (ctl.waiting or 1) - 1)
-        local last = segs[#segs]
-        local p = clock.start + (tonumber(rec.pts) or 0)
-        -- A landing far past anything decoded is not a media time this
-        -- clock can use (a different timestamp origin): restart instead.
-        local heard = clockAt(clock, clock.t or 0)
-        if p > heard + 60 * math.max(1, last.s, rec.speed) then
-            if not self._live_failing then
-                self:_liveSpeedFailed(string.format("landing %.3f out of range at %.3f", p, heard))
-            end
-            return
-        end
-        if p <= last.p + 0.001 then
-            last.s, last.n = rec.speed, rec.n
-        else
-            segs[#segs + 1] = {t = last.t + (p - last.p) / last.s, p = p, s = rec.speed, n = rec.n}
-        end
-        logger.warn("MediaEngine: live speed", rec.speed, "landed at", p, "stream time", segs[#segs].t)
-    end
-end
-
---- True when the fallback gain can change live now (no restart).
-function MediaEngine:_gainIsLive()
-    local ctl = self._speed_ctl
-    return (ctl and ctl.has_volume and not ctl.broken and self.is_playing and not self.is_paused) and true or false
-end
-
---- The fallback gain, changed live while playing (volume-design fallback 3).
-function MediaEngine:_liveGainChange()
-    local ctl = self._speed_ctl
-    if not self:_gainIsLive() then return false end
-    if not ctl:send(string.format("cvolume -1 volume %.3f\n", self:_decodeGain()), "volume") then
-        ctl.broken = true
-        return false
-    end
-    self:_watchSpeedControl()
-    return true
-end
-
---- Checks that ffmpeg reads every command (F3) and takes it (F4): its log
---- must show a prompt per command within 1 s of playing time. Each speed
---- change must also be reported as landed (L) within LANDING_WAIT_S of
---- playing time; meanwhile the clock is moved onto every landing reported.
-function MediaEngine:_watchSpeedControl()
-    local ctl = self._speed_ctl
-    if not ctl or ctl.watching then return end
-    ctl.watching = true
-    local seen, waited, settled = ctl.sent, 0, false
-    local landing_wait, probe_wait = 0, 0
-    local function tick()
-        if self._speed_ctl ~= ctl or ctl.broken then return end
-        if ctl.sent ~= seen then seen, waited, settled = ctl.sent, 0, false end
-        local playing = self.is_playing and not self.is_paused
-        if playing then waited = waited + 0.25 end
-        local before = ctl.waiting or 0
-        self:_applyLiveLandings()
-        if self._speed_ctl ~= ctl or ctl.broken then return end
-        if ctl.failed then return self:_liveSpeedFailed("ffmpeg refused a command") end
-        local left = ctl.waiting or 0
-        if left < before then landing_wait, probe_wait = 0, 0 end
-        if left > 0 and playing then
-            landing_wait = landing_wait + 0.25
-            -- ffmpeg took the change (its reply came) but the probe shows no
-            -- frame after it: the landing is unknown, so stop guessing soon.
-            if ctl.awaiting then probe_wait = probe_wait + 0.25 else probe_wait = 0 end
-            if landing_wait >= LANDING_WAIT_S or probe_wait >= PROBE_WAIT_S then
-                local clock = self._pulse_clock
-                local dur = tonumber(self.current_duration) or 0
-                if clock and dur > 0 and clockAt(clock, clock.t or 0) >= dur - 3 then
-                    -- The part ends first; the next one starts at the new speed.
-                    ctl.watching = false
-                    return
-                end
-                return self:_liveSpeedFailed("ffmpeg did not report where a speed change landed")
-            end
-        end
-        if ctl.prompts >= ctl.sent and left == 0 then
-            -- One more look for a refusal printed after the prompt.
-            if settled then
-                ctl.confirmed = seen
-                ctl.watching = false
-                return
-            end
-            settled = true
-        elseif ctl.prompts < ctl.sent and waited >= 1.0 then
-            return self:_liveSpeedFailed("ffmpeg reads no commands")
-        end
-        UIManager:scheduleIn(0.25, tick)
-    end
-    UIManager:scheduleIn(0.25, tick)
-end
-
---- Live speed is off until the book closes. Keeps the landings ffmpeg
---- reported, then restarts where the listener is, at the speed asked for.
-function MediaEngine:_liveSpeedFailed(reason)
-    local ctl, clock = self._speed_ctl, self._pulse_clock
-    logger.warn("MediaEngine: live speed off until the book closes:", reason)
-    self._live_speed_broken = true
-    if ctl and not self._live_failing then
-        self._live_failing = true
-        pcall(self._applyLiveLandings, self)
-        self._live_failing = nil
-    end
-    if ctl then ctl.broken = true end
-    if not (clock and clock.segs) then return end
-    local pos = math.min(clockAt(clock, clock.t), tonumber(self.current_duration) or math.huge)
-    clock.last = pos
-    if self.is_playing then
-        if self.is_paused then self._paused_position = pos end
-        self:seek(pos, "absolute", true)
-    end
+    os.execute("rm -f " .. dir .. "/koreader-pulse-time-* " .. dir .. "/koreader-pulse-failure-* 2>/dev/null")
 end
 
 return MediaEngine

@@ -18,32 +18,57 @@ local T = require("ffi/util").template
 -- The name shown for a device (a Fern nickname or its own name): btnames.lua.
 local BtNames = dofile((debug.getinfo(1, "S").source:match("^@(.*/)[^/]*$") or "./") .. "btnames.lua")
 
--- Timed notices share the quick panel's frame, including scrolling for
--- long scans. As with InfoMessage, dismissing one only hides the message.
+-- Only the window changes. A notice never owns the Bluetooth operation.
+local function bluetoothWindow(spec)
+    local W = package.loaded.fern_window
+    spec.kind = "status"
+    local win = W.frame(spec)
+    -- Rotation dismisses the old bounds without flashing them.
+    function win:onSetDimensions() self:close("resize") end
+    local closed = spec.onClose
+    function spec.onClose(reason)
+        local rules = package.loaded.kobo_popup_rules
+        if reason ~= "resize" and reason ~= "timeout"
+                and rules and rules.overReader and rules.overReader() then
+            UIManager:setDirty(nil, "flashui", win.dimen)
+        end
+        if closed then closed() end
+    end
+    return win
+end
+
+-- Scroll long notices instead of adding controls that would take a tap.
+local function noticeBody(c, x, y, width, m, room)
+    local text = c:box(c.spec.body, m.text, width - 12)
+    local view = c:limitText(text, room - 2*m.top)
+    c.noticeScroll = view ~= text and view or nil
+    c:place(view, x, y + m.top)
+    return view:getSize().h + 2*m.top
+end
+
 local function notice(options)
-    local Popup = package.loaded.kobo_popup
-    if Popup then
-        local timer
-        return Popup:new{
-            title = options.title or _("Bluetooth"),
-            honor_silent_mode = true,
-            header_icon = options.header_icon or "bluetooth",
-            header_detail = options.header_detail,
-            build = options.build or function(popup)
-                popup:row(options.label or options.text, options.detail)
-            end,
-            onOutside = Popup.close, -- any tap, including the message itself
-            onKeyPress = Popup.close,
-            onShow = function(self)
-                Popup.onShow(self)
-                timer = function() self:closeTimed() end
-                UIManager:scheduleIn(options.timeout, timer)
-            end,
-            closed = function()
-                if timer then UIManager:unschedule(timer) end
-                if options.dismiss_callback then options.dismiss_callback() end
-            end,
+    if package.loaded.fern_window then
+        local win = bluetoothWindow{
+            title = options.title or _("Bluetooth"), icon = options.header_icon or "bluetooth",
+            body = options.label and options.label .. "\n" .. options.detail or options.text,
+            buildBody = noticeBody,
+            tap_close = true, onClose = options.dismiss_callback,
         }
+        win.honor_silent_mode = true
+        function win:onKeyPress(key)
+            if self.noticeScroll and self.noticeScroll:onKeyPress(key) then return true end
+            return self:onBack()
+        end
+        -- Only expiry and rotation skip the reader's close refresh. Start
+        -- on Show so silent mode sets no timer. The frame clears it on close.
+        local show = win.onShow
+        function win:onShow()
+            show(self)
+            if self.closed or self.expire then return end
+            self.expire = function() self:close("timeout") end
+            UIManager:scheduleIn(options.timeout, self.expire)
+        end
+        return win
     end
     local dialogs = package.loaded.fern_dialogs_shared
     if dialogs then
@@ -190,17 +215,29 @@ local function prepareScanPower(plugin, hooks)
     end
     hooks.power = power
     power.done = nil
+    -- A request that Off or its reader withdrew stays listed until Bluetooth is on. It is nobody else's. An answered
+    -- Play and On say so themselves (keepBluetoothOn).
+    local function shared()
+        for _, request in ipairs(power.worker or {}) do
+            if request.active ~= power.active and request.active() then return true end
+        end
+    end
+    -- While Bluetooth is held off by hand, a turn-on or restore still under way is wanted by nobody.
     local function ownsPower()
         return power.borrowed and power.action == plugin:currentReadAlongBluetoothAction()
-            and not (power.worker and #power.worker > 1)
-            and not bt._restore_request and not plugin._bt_restore_pending
-            and not plugin._bt_scan and not plugin._bt_suspended and not plugin._bt_closed
+            and not plugin:bluetoothKeptOn() and not shared()
+            and not bt._restore_request and (not plugin._bt_restore_pending or plugin:bluetoothTurnedOffByUser())
+            and not plugin._bt_scan and not plugin._bt_suspended
+            and (not plugin._bt_closed or plugin:bluetoothTurnedOffByUser())
     end
     hooks.canceled = function()
-        if hooks.by_user and ownsPower() then
-            if power.worker and bt._readalong_power == power.worker and not bt:isPowered() then
+        -- An Off by hand holds after its window closes too: a scan that ends with it takes its power along.
+        if (hooks.by_user or plugin._bt_closed) and ownsPower() then
+            if power.worker and bt._readalong_power == power.worker and not bt:isPowered() and not plugin._bt_closed then
                 plugin._bt_pending_scan_power = power
-            elseif not bt:powerOff() then
+            else
+                hooks.gave_back = true
+                if plugin:giveBluetoothBack() then return hooks.report() end
                 return hooks.report(false, _("Could not turn Bluetooth off."))
             end
         end
@@ -209,11 +246,12 @@ local function prepareScanPower(plugin, hooks)
     hooks.powerOn = function(active, done)
         power.done = done
         if power.worker and bt._readalong_power == power.worker then return end
-        if bt._readalong_power or bt._restore_request or plugin._bt_restore_pending then
+        if (bt._readalong_power or bt._restore_request or plugin._bt_restore_pending)
+                and not plugin:bluetoothTurnedOffByUser() then
             return bt:powerOnReadAlong(active, done)
         end
         power.borrowed = true
-        bt:powerOnReadAlong(function()
+        power.active = function()
             if plugin._bt_pending_scan_power == power then
                 if ownsPower() then return true end
                 -- The manager drops this request. A later scan must join
@@ -222,11 +260,12 @@ local function prepareScanPower(plugin, hooks)
             end
             local scan = plugin._bt_settings_scan
             return scan and scan.power == power
-        end, function(ok)
+        end
+        bt:powerOnReadAlong(power.active, function(ok)
             if plugin._bt_pending_scan_power == power then
                 plugin._bt_pending_scan_power = nil
                 if ownsPower() then
-                    local off = bt:powerOff()
+                    local off = plugin:giveBluetoothBack()
                     if refreshSettings(plugin) and not off then
                         UIManager:show(notice{ text = _("Could not turn Bluetooth off."), timeout = 4 })
                     end
@@ -286,14 +325,14 @@ function BtUI.buildBluetoothMenu(plugin)
                     timeout = 2,
                 })
             else
+                if bt.waitForWakeWrite then bt.waitForWakeWrite("Bluetooth on") end
                 -- Explicit On takes ownership even before its deferred callback.
                 plugin._bt_pending_scan_power = nil
-                local scan = plugin._bt_settings_scan
-                if scan and scan.power then scan.power.action = nil end
-                local restoring_saved, release_off_hold
+                plugin:keepBluetoothOn(true)
+                local restoring_saved
                 local function finish(ok)
+                    plugin:liftBluetoothHold(not ok)
                     if ok then
-                        if release_off_hold then plugin:holdReadAlongBluetooth(false) end
                         if auto_option and not restoring_saved and bt:autoReadAlongBluetoothEnabled(plugin) then
                             bt:restoreSavedDevice(plugin)
                         end
@@ -321,15 +360,13 @@ function BtUI.buildBluetoothMenu(plugin)
                 UIManager:show(notice{ text = _("Turning Bluetooth on…"), timeout = 2 })
                 if auto_option then
                     local action = plugin:currentReadAlongBluetoothAction()
-                    release_off_hold = not plugin:allowReadAlongBluetooth()
                     local pending = bt._restore_request
                     -- The shared power callback may finish this restore before ours runs.
                     restoring_saved = pending and (pending.reconnect_saved or pending.manual)
                         and pending.addr == plugin:getSetting("bt_device_addr")
                     UIManager:scheduleIn(0.1, function()
-                        bt:powerOnReadAlong(function()
-                            return not plugin._bt_closed and not plugin._bt_suspended
-                                and plugin:currentReadAlongBluetoothAction() == action
+                        bt:powerOnReadAlong(function() -- also when its window has closed since
+                            return not plugin._bt_suspended and plugin:currentReadAlongBluetoothAction() == action
                         end, finish)
                     end)
                 else
@@ -346,6 +383,8 @@ function BtUI.buildBluetoothMenu(plugin)
             kobo_icon = "bt",
             checked_func = function() return bt:autoReadAlongBluetoothEnabled(plugin) end,
             callback = function()
+                -- The wake's reconnect reads the setting right after its write.
+                if bt.waitForWakeWrite then bt.waitForWakeWrite("Auto-enable for read-along") end
                 local enable = not bt:autoReadAlongBluetoothEnabled(plugin)
                 plugin:setSetting("bt_auto_enable_readalong", enable)
                 if enable then
@@ -399,7 +438,7 @@ function BtUI.buildBluetoothMenu(plugin)
             if not powered then
                 hooks.started = function() refreshSettings(plugin) end
             end
-            if not powered or plugin._bt_pending_scan_power then prepareScanPower(plugin, hooks) end
+            if not powered or plugin._bt_pending_scan_power or bt._readalong_power then prepareScanPower(plugin, hooks) end
             plugin._bt_settings_scan = hooks
             hooks.cancel = plugin._bt_scan
             scanLabel()
@@ -553,7 +592,7 @@ local function connectedTo(plugin, address, original, name, action, on_connected
         or engine.audio_player_type == "bluealsa")
     -- Dismiss the picker before any playback or notice, so one outcome
     -- never leaves two feedback layers on screen.
-    if dismiss then dismiss(true) end
+    if dismiss and dismiss(true) == false then return end
     -- The browser lacks a text-to-speech engine, and Kobo's native PulseAudio
     -- path checks the headphone sink when audiobook playback starts.
     local starts_playback = action and on_connected and on_connected(address)
@@ -590,7 +629,7 @@ end
 -- `hooks` (optional) lets the Choose a device dialog own all feedback for one attempt:
 --   hooks.report(ok, err, kind)  result; kind is "power" when the radio is off
 --   hooks.canceled()             another request, Off, suspend or close canceled it
---   hooks.progress(step)         "pairing" before the blocking bt:pair, then "connecting"
+--   hooks.progress(step)         "pairing" before background pairing, then "connecting"
 -- With hooks no InfoMessage is shown for the connecting or failed states.
 -- btui records on `hooks.joined` the background reconnect this attempt joined, so
 -- the picker's Cancel can detach from it without ending it.
@@ -612,8 +651,32 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
     if previous_disconnect and previous_disconnect.stop_query then previous_disconnect.stop_query() end
     if disconnect and not for_playback then
         -- Honor the shown Disconnect action even if the headset left meanwhile.
-        if native and plugin:getSetting("bt_device_addr") == address then
+        local function same(addr) return type(addr) == "string" and addr:upper() == address:upper() end
+        local picker = plugin._headphone_picker
+        if picker and picker.selected and same(picker.selected.address) then
+            BtUI.closeHeadphonePicker(plugin, "disconnect")
+        end
+        -- A popup can own a Connect before the manager starts its request.
+        local attempt = plugin._bt_connect_attempt
+        if attempt and same(attempt.address) then
+            plugin._bt_connect_attempt = nil
+            if attempt.stop_pairing then attempt.stop_pairing(true) end
+            if attempt.on_canceled then attempt.on_canceled() end
+            if plugin._bt_connect_notice == attempt then
+                UIManager:close(attempt)
+                plugin._bt_connect_notice = nil
+            end
+        end
+        -- Play can be waiting on a reconnect with no device selected.
+        -- Keep the list and unrelated requests alive when canceling it.
+        local pending = bt._restore_request
+        if native and same(plugin:getSetting("bt_device_addr")) and not plugin._headphone_picker
+                and not plugin._bt_connect_attempt and (not pending or same(pending.addr)) then
             plugin:holdReadAlongBluetooth(true, "disconnect")
+        elseif pending and same(pending.addr) then
+            pending.owns_link = nil -- the explicit Disconnect below takes care of the link
+            plugin._bt_wake_request = nil
+            bt:cancelReadAlongBluetooth()
         end
         local function reported(disconnected)
             if plugin._bt_closed or plugin._bt_suspended then return end
@@ -658,7 +721,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
         local pending = bt._restore_request
         -- Joining a pending attempt keeps the controller from receiving two Connect calls at once.
         if not pending or pending.addr ~= address then
-            action = plugin:holdReadAlongBluetooth(false)
+            action = plugin:holdReadAlongBluetooth(false, for_playback and "list")
         else
             action = plugin:currentReadAlongBluetoothAction()
             if hooks then
@@ -684,6 +747,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
         }
         plugin._bt_connect_notice = connecting
     end
+    connecting.address = address
     local previous = plugin._bt_connect_attempt
     plugin._bt_connect_attempt = connecting
     -- A same-address request joins without withdrawing the older attempt
@@ -708,6 +772,10 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
             if connecting.on_canceled then connecting.on_canceled() end
             return
         end
+        if plugin._bt_closed or plugin._bt_suspended or hooks and hooks.valid and hooks.valid() == false then
+            if connecting.on_canceled then connecting.on_canceled() end
+            return
+        end
         if ok then
             if action then plugin._bt_silent_warned = nil end
             if dev.address == address then dev.connected = true end
@@ -724,7 +792,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
             end
             if action then
                 if feedback then
-                    feedback(false, err)
+                    feedback(false, err, kind)
                 elseif err then
                     UIManager:show(notice{ text = err, timeout = 4 })
                 end
@@ -753,6 +821,8 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
     UIManager:scheduleIn(0.3, function()
         local function active()
             return plugin._bt_connect_attempt == connecting
+                and not plugin._bt_closed and not plugin._bt_suspended
+                and (not hooks or not hooks.valid or hooks.valid() ~= false)
                 and (not action or plugin:allowReadAlongBluetooth(action))
         end
         if plugin._bt_connect_attempt ~= connecting then return end
@@ -765,7 +835,7 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
         local pending = action and bt._restore_request
         local needs_pairing = not paired and not disconnect and not (pending and pending.addr == address)
         local linkUp
-        local function afterPairing(ok, err)
+        local function afterPairing(ok, err, withdraw)
             if plugin._bt_connect_attempt ~= connecting then return end
             -- Off, suspend or close while a background pairing ran.
             if not active() then
@@ -776,11 +846,13 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
             end
             if ok then
                 if dev.address == address then dev.paired = true end
-            elseif hooks and not pairedOrConnected(bt, address) then
+            elseif (hooks or feedback) and not pairedOrConnected(bt, address) then
                 -- The picker reports a refused pairing at once instead of a
                 -- long connect that ends in a misleading audio failure.
                 logger.warn("BtUI: pairing failed:", err)
                 if plugin._bt_connect_attempt ~= connecting then return end
+                -- Neither strategy nor the fresh device list settled Pair.
+                if withdraw then withdraw() end
                 -- The picker heads this "Pairing didn’t finish" (kind "pairing").
                 finish(false, _("Put the device in pairing mode, then tap Retry."), "pairing")
                 return
@@ -795,26 +867,34 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
             linkUp()
         end
         local function connect(powered)
-            if not active() then return end
+            if not active() then
+                if plugin._bt_connect_attempt == connecting then finish(false) end
+                return
+            end
             if not powered then
                 finish(false, _("Could not turn Bluetooth on. Check Bluetooth on Kobo Home."), "power")
                 return
             end
             if needs_pairing then
                 if hooks and hooks.progress then
-                    -- Paint the pairing state first (bt:pair, where used, blocks).
+                    -- Let Cancel take effect even before the worker starts.
                     hooks.progress("pairing")
                     UIManager:forceRePaint()
                     if plugin._bt_connect_attempt ~= connecting then return end
                 end
                 -- R83: a background bluetoothctl session on BlueZ; the UI stays live.
                 if BtUI.pairInBackground(plugin, address, afterPairing) then return end
+                -- A cancellable window cannot fall back to a synchronous Pair.
+                if hooks or feedback then
+                    return finish(false, _("Check Bluetooth in Kobo Home, then tap Retry."), "pairing")
+                end
                 return afterPairing(bt:pair(address))
             end
             linkUp()
         end
         linkUp = function()
             if hooks and hooks.progress then hooks.progress("connecting") end
+            if needs_pairing and feedback and intent and intent.onPaired then intent.onPaired() end
             if plugin._bt_connect_attempt ~= connecting then return end
             if action then
                 local manual = {address = address, action = action}
@@ -846,71 +926,75 @@ function BtUI.btQuickConnect(plugin, dev, touchmenu_instance, on_connected, for_
     end)
 end
 
---- Long-press on a device row: show additional actions.
-function BtUI.btDeviceHoldMenu(plugin, dev, touchmenu_instance)
+-- Both Bluetooth settings and the status bar confirm the same address. Never
+-- remove a replacement row, or clear a nickname when removing a pairing.
+function BtUI.forgetDevice(plugin, address)
+    if not address or plugin._bt_closed or plugin._bt_suspended then return false end
     local bt = plugin.bt_manager
-    local intent = {
-        address = dev.address,
-        name = dev.name,
-        paired = dev.paired,
-        connected = dev.connected,
-    }
+    if bt.clearAudioDeviceCache then bt:clearAudioDeviceCache() end
+    for _, dev in ipairs(bt:listAudioDevices() or {}) do
+        if dev.address == address and dev.paired then
+            if not bt:remove(address) then return false end
+            if plugin.holdReadAlongBluetooth then plugin:holdReadAlongBluetooth(nil) end
+            if address == plugin:getSetting("bt_device_addr", nil) then
+                plugin:setSetting("bt_device_addr", nil)
+                plugin:setSetting("bt_device_name", nil)
+            end
+            return true
+        end
+    end
+    return false
+end
+
+function BtUI.btDeviceHoldMenu(plugin, dev, touchmenu_instance)
+    local intent = { address = dev.address, name = dev.name, paired = dev.paired, connected = dev.connected }
+    local function refresh()
+        -- updateItems alone redraws the old names. Rebuild the variable rows
+        -- on the live settings page, retaining its current page and parents.
+        if refreshSettings(plugin) then return end
+        if touchmenu_instance and not touchmenu_instance.closed then touchmenu_instance:updateItems() end
+    end
+    local function connect()
+        BtUI.btQuickConnect(plugin, dev, touchmenu_instance, nil, nil, intent)
+    end
+    local ok, popup = pcall(function()
+        return package.loaded.fern_bluetooth_popup or
+            dofile(require("datastorage"):getPatchesDir() .. "/FernBluetoothPopup.lua")
+    end)
+    if ok and type(popup) == "table" and popup.hold then
+        return popup.hold(plugin, BtUI, intent, connect, refresh)
+    end
+
+    -- Removable user patch. The native fallback must ask too.
+    local ButtonDialog = require("ui/widget/buttondialog")
     local name = BtNames.display(intent.address, intent.name)
-    local Popup = package.loaded.kobo_popup
     local dialog
-    local function closeDialog()
+    local function close()
         if plugin._bt_dialog ~= dialog then return false end
         plugin._bt_dialog = nil
         UIManager:close(dialog)
-        return true
+        return not plugin._bt_closed and not plugin._bt_suspended
     end
-
-    local primary = intent.connected and _("Disconnect") or _("Connect")
-    local function connect()
-        if closeDialog() then
-            BtUI.btQuickConnect(plugin, dev, touchmenu_instance, nil, nil, intent)
-        end
+    local buttons = { { { text = intent.connected and _("Disconnect") or _("Connect"),
+        callback = function() if close() then connect() end end } } }
+    if intent.paired then
+        table.insert(buttons, { { text = _("Forget device…"), callback = function()
+            if not close() then return end
+            local confirm = require("ui/widget/confirmbox"):new{
+                text = T(_("Forget %1?"), name) .. "\n" .. _("Its pairing is deleted from this Kobo. Pair again to use this device."),
+                ok_text = _("Forget"), ok_callback = function()
+                    local removed = BtUI.forgetDevice(plugin, intent.address)
+                    UIManager:show(notice{ text = removed and T(_("Removed %1."), name)
+                        or _("Couldn’t forget this device."), timeout = 2 })
+                    refresh()
+                end,
+            }
+            UIManager:show(confirm)
+        end } })
     end
-    local function forget()
-        if not closeDialog() then return end
-        local removed = bt:remove(intent.address)
-        if removed and bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth() then
-            plugin:holdReadAlongBluetooth(nil)
-        end
-        if removed and intent.address == plugin:getSetting("bt_device_addr", nil) then
-            plugin:setSetting("bt_device_addr", nil)
-            plugin:setSetting("bt_device_name", nil)
-        end
-        UIManager:show(notice{
-            text = T(removed and _("Removed %1.") or _("Could not remove %1."), name),
-            timeout = 2,
-        })
-        if touchmenu_instance then touchmenu_instance:updateItems() end
-    end
-
-    if Popup then
-        dialog = Popup:new{
-            title = _("Bluetooth"), header_icon = "bluetooth",
-            build = function(popup)
-                popup:row(name, intent.address, {
-                    { text = primary, width = intent.connected and 102 or 78, run = connect },
-                })
-                if intent.paired then popup:action(_("Forget device"), "x", forget, false) end
-            end,
-            closed = function()
-                if plugin._bt_dialog == dialog then plugin._bt_dialog = nil end
-            end,
-        }
-    else
-        local ButtonDialog = require("ui/widget/buttondialog")
-        local buttons = { { { text = primary, callback = connect } } }
-        if intent.paired then
-            table.insert(buttons, { { text = _("Forget (un-pair)"), callback = forget } })
-        end
-        table.insert(buttons, { { text = intent.address, enabled = false } })
-        table.insert(buttons, { { text = _("Cancel"), callback = closeDialog } })
-        dialog = ButtonDialog:new{ title = name, buttons = buttons }
-    end
+    table.insert(buttons, { { text = intent.address, enabled = false } })
+    table.insert(buttons, { { text = _("Cancel"), callback = close } })
+    dialog = ButtonDialog:new{ title = name, buttons = buttons }
     plugin._bt_dialog = dialog
     UIManager:show(dialog)
 end
@@ -1031,12 +1115,12 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
         list = function() return liveAudioDevices(bt) end,
         valid = opts.valid,
         connect = function(dev, report, progress)
-            local hooks = { progress = progress }
+            local hooks = { progress = progress, valid = opts.valid }
             attempt = hooks
             hooks.report = function(ok, err, kind)
-                if attempt ~= hooks then return end
+                if attempt ~= hooks then return false end
                 attempt = nil
-                report(ok, err, kind)
+                return report(ok, err, kind)
             end
             hooks.canceled = function()
                 if attempt ~= hooks then return end
@@ -1046,7 +1130,7 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
             local intent = { address = dev.address, name = dev.name, paired = dev.paired, connected = dev.connected }
             BtUI.btQuickConnect(plugin, dev, nil, on_connected, true, intent, hooks)
         end,
-        cancel_connect = function()
+        cancel_connect = function(reason)
             local hooks = attempt
             attempt = nil
             -- Only an attempt still owned by this picker is withdrawn here; a newer
@@ -1054,7 +1138,13 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
             local token = plugin._bt_connect_attempt
             if not (hooks and type(token) == "table" and token.on_canceled == hooks.canceled) then return end
             plugin._bt_connect_attempt = nil
-            if token.stop_pairing then token.stop_pairing() end
+            if token.stop_pairing then
+                token.stop_pairing(reason == "cancel" or reason == "disconnect" or reason == "suspend" or reason == "closed")
+            end
+            -- Before Connect starts there is no route to cancel. Invalidating
+            -- the token already ends our work. A global hold here would also
+            -- cancel an independent scan or an explicit On started since.
+            if picker.state == "pairing" and not hooks.joined then return end
             local joined = hooks.joined
             if joined then
                 -- A wake or automatic reconnect was already running for this pair:
@@ -1072,11 +1162,17 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
             -- (which may have finished meanwhile) keeps its pending resume.
             local wake = hooks.wake_request
             if wake and plugin._bt_wake_request ~= wake then wake = nil end
+            -- Keep power for an active connection request before its owner
+            -- clears it. The early Connecting display alone is not a request.
+            local pending = bt._restore_request
+            if hooks.manual and pending and pending.manual == hooks.manual then
+                plugin:keepBluetoothOn()
+            end
             plugin:holdReadAlongBluetooth(nil)
             if wake and plugin._bt_wake_request == nil then plugin._bt_wake_request = wake end
         end,
         scan = function(report)
-            local hooks = {}
+            local hooks = { by_list = true }
             scan_hooks = hooks
             hooks.report = function(ok, err, kind)
                 if scan_hooks ~= hooks then return end
@@ -1102,11 +1198,12 @@ function BtUI.showPlaybackDevicePicker(plugin, on_connected, opts)
             dialog.item_table = picker:itemTable()
             dialog:update(previous)
         end,
-        on_close = function(reason)
+        on_close = function(reason, was)
             if watch then watch.stop() end
             if plugin._headphone_picker == picker then plugin._headphone_picker = nil end
             if dialog then dialog:dismiss() end
             if reason ~= "connected" and opts.on_dismissed then opts.on_dismissed(reason) end
+            plugin:deviceListClosed(reason, was)
         end,
     }
     plugin._headphone_picker = picker
@@ -1185,6 +1282,8 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
         cancel = function()
             stopScan()
             if hooks.canceled then hooks.canceled() end
+            -- An Off by hand writes for itself first. Each write that fails holds the screen: one for each Cancel.
+            if not hooks.gave_back then UIManager:nextTick(function() plugin:bluetoothGivenUp() end) end
         end
     end
     if native then plugin._bt_scan = cancel end
@@ -1221,6 +1320,7 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
             if native and not active() then return end
             if native then
                 stopScan()
+                plugin:keepBluetoothOn(false, hooks and hooks.by_list) -- it ran to its end: whoever gives up later leaves Bluetooth on
             else
                 if hold then hold(); hold = nil end
                 bt:stopDiscovery()
@@ -1234,15 +1334,14 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
                 return
             end
             local devices = liveAudioDevices(bt)
-            if package.loaded.kobo_popup then
+            if package.loaded.fern_window then
+                local lines = {}
+                for _, dev in ipairs(devices) do
+                    lines[#lines+1] = BtNames.display(dev.address, dev.name) .. "\n" .. deviceStatus(dev)
+                end
                 UIManager:show(notice{
                     title = _("Scan complete"), timeout = 6,
-                    build = function(popup)
-                        if #devices == 0 then popup:row(_("No devices found")) end
-                        for _, dev in ipairs(devices) do
-                            popup:row(BtNames.display(dev.address, dev.name), deviceStatus(dev))
-                        end
-                    end,
+                    text = #lines > 0 and table.concat(lines, "\n\n") or _("No devices found"),
                 })
                 return
             end
@@ -1271,8 +1370,11 @@ function BtUI.btScanAndShow(plugin, on_scanned, hooks)
         if hooks and hooks.started then hooks.started() end
     end
     UIManager:scheduleIn(0.5, function()
+        if bt.waitForWakeWrite then bt.waitForWakeWrite("a scan") end
         if native and not active() then return end
-        if native and not bt:isPowered() then
+        -- Join a turn-on that is under way, also once the adapter is on: Wi-Fi's worker turns Bluetooth off again
+        -- after an Off by hand, unless somebody waits for it.
+        if native and (bt._readalong_power or not bt:isPowered()) then
             if hooks and hooks.powerOn then return hooks.powerOn(active, scan) end
             bt:powerOnReadAlong(active, scan)
         else
@@ -1357,7 +1459,6 @@ function BtUI._showBtSilentDialog(plugin)
         UIManager:close(dialog)
     end
     local function reconnect()
-        dismiss()
         if bt.supportsAutoReadAlongBluetooth and bt:supportsAutoReadAlongBluetooth() then
             BtUI.btQuickConnect(plugin, {address = address, name = saved or address, paired = true})
             return
@@ -1381,9 +1482,9 @@ function BtUI._showBtSilentDialog(plugin)
     -- Name it only when Bluetooth is actually on; otherwise the honest
     -- statement is that it is off, and the reconnect button simply fails.
     local powered = bt:isPowered()
-    local Popup = package.loaded.kobo_popup
+    local W = package.loaded.fern_window
     local title
-    if Popup or package.loaded.fern_dialogs_shared then
+    if W or package.loaded.fern_dialogs_shared then
         title = _("No audio device connected")
     elseif package.loaded.kobo_theme then
         title = _("No audio device is connected.")
@@ -1395,24 +1496,29 @@ function BtUI._showBtSilentDialog(plugin)
         title = _("Bluetooth is on but no audio device is connected, so you will not hear anything.")
     end
 
-    if Popup then
-        dialog = Popup:new{
-            title = title, header_icon = "headphones",
-            build = function(popup)
-                if address then
-                    popup:row(name or address, nil, { { text = _("Reconnect"), width = 102, run = reconnect } })
-                end
-                popup:action(_("Play anyway"), "arrow-right", dismiss, false)
-            end,
-            closed = function()
+    if W then
+        local actions = {}
+        if address then actions[1] = W.primary(_("Reconnect"), reconnect) end
+        actions[#actions+1] = { id = "play", label = _("Play anyway") }
+        dialog = bluetoothWindow{
+            title = title, icon = "headphones", body = address and (name or address),
+            actions = actions,
+            onClose = function()
                 if plugin._bt_silent_dialog == dialog then plugin._bt_silent_dialog = nil end
             end,
         }
+        -- Keyboard navigation starts at ×, without drawing focus before a key.
+        function dialog:onNext()
+            self.focus = self.focus or "close"
+            return self:move(1)
+        end
+        function dialog:onActivate() return self:activate(self.focus or "close") end
     else
         local buttons = {}
         if address then
             table.insert(buttons, { {
-                text = name and T(_("Reconnect %1"), name) or _("Reconnect"), callback = reconnect,
+                text = name and T(_("Reconnect %1"), name) or _("Reconnect"),
+                callback = function() dismiss(); reconnect() end,
             } })
         end
         table.insert(buttons, { { text = _("Play anyway"), callback = dismiss } })
@@ -1692,10 +1798,10 @@ local function stripAnsi(s)
     return (s:gsub("\27%[[%d;]*%a", ""):gsub("\27%[%?%d+[hl]", ""))
 end
 
---- Pair `address` without holding the UI thread: done(ok, err) runs from
---- UIManager once BlueZ says Paired (or Connected), or with the error after
---- both strategies. False when this device cannot (not BlueZ, no
---- bluetoothctl): the caller then uses bt:pair.
+--- Pair `address` without holding the UI thread. After both strategies
+--- fail, done(false, err, withdraw) supplies a withdrawal only for an
+--- unanswered Pair. The caller checks the device list before giving up.
+--- Returns false when BlueZ or bluetoothctl is unavailable.
 function BtUI.pairInBackground(plugin, address, done)
     local bt = plugin and plugin.bt_manager
     if not (isBluez(bt) and BtUI.hasBluetoothctl()) then return false end
@@ -1706,20 +1812,52 @@ function BtUI.pairInBackground(plugin, address, done)
     local function active()
         return plugin._bt_connect_attempt == owner and not plugin._bt_closed and not plugin._bt_suspended
     end
-    local function paired(on_result)
+    local function cancelPairing()
+        local path = "/org/bluez/hci0/dev_" .. address:gsub(":", "_")
+        BtUI.runInBackground("dbus-send --system --type=method_call --dest=org.bluez "
+            .. path .. " org.bluez.Device1.CancelPairing", 2, function() end)
+    end
+    -- Pair may have reached BlueZ before the command writer exited. Keep
+    -- withdrawal available through both property queries. A completed step
+    -- cannot stop the next step or withdraw a confirmed connection.
+    local function ownStep(stop, answered)
+        if not owner then return end
+        local function withdraw(cancel)
+            if owner.stop_pairing ~= withdraw then return end
+            owner.stop_pairing = nil
+            if stop then stop() end
+            -- Sleep and teardown mark the plugin first, including when
+            -- the status bar owns the attempt. Never wait for a D-Bus reply.
+            if not answered and (cancel or owner.cancel_pair or plugin._bt_suspended or plugin._bt_closed) then
+                cancelPairing()
+            end
+        end
+        owner.stop_pairing = withdraw
+    end
+    local function paired(result_known, on_result)
         local function query(property, callback)
+            local answered = false
             local started, stop = BtUI.queryDeviceProperty(plugin, address, property, function(value)
-                if not active() then return end
+                if answered or not active() then return end
+                answered = true
                 if owner then owner.stop_pairing = nil end
                 callback(value)
             end)
-            if owner and started then owner.stop_pairing = stop end
+            if started and not answered then ownStep(stop, result_known) end
         end
         query("Paired", function(yes)
             if yes then return on_result(true) end
             query("Connected", function(up) on_result(up == true) end)
         end)
     end
+    -- A second request can fail while the original Pair still runs.
+    -- InProgress, a transport error or an empty reply decides nothing.
+    local finalError = {
+        Refused = true, AuthenticationCanceled = true, AuthenticationFailed = true,
+        AuthenticationRejected = true, AuthenticationTimeout = true,
+        ConnectionAttemptFailed = true, AlreadyExists = true, Rejected = true,
+    }
+    local withdraw
     local function attempt(manual_agent, on_failed)
         if not active() then return end
         local stop = backgroundSession(pairScript(address, manual_agent), BtUI.PAIR_DEADLINE_S,
@@ -1728,18 +1866,22 @@ function BtUI.pairInBackground(plugin, address, done)
                 if owner then owner.stop_pairing = nil end
                 out = stripAnsi(out or "")
                 logger.warn("BtUI: bluetoothctl pairing output:", out:sub(1, 800))
-                paired(function(yes)
+                local failure = out:match("Failed to pair:%s*([%w%.]+)")
+                local code = failure and failure:gsub("^org%.bluez%.Error%.", "")
+                local result_known = out:find("Pairing successful", 1, true) or finalError[code]
+                paired(result_known, function(yes)
                     if not active() then return end
                     if yes then
                         logger.warn("BtUI: pairing succeeded", manual_agent and "(manual agent)" or "(--agent)")
                         if bt.clearAudioDeviceCache then pcall(bt.clearAudioDeviceCache, bt) end
                         return done(true)
                     end
+                    withdraw = not result_known and cancelPairing or nil
                     on_failed(out)
                 end)
             end)
-        if owner then owner.stop_pairing = stop end
-        if not stop then done(false, "could not start bluetoothctl") end
+        if stop then ownStep(stop) end
+        if not stop then done(false, "could not start bluetoothctl", withdraw) end
     end
     attempt(false, function()
         -- As the installed pairing does: some BlueZ versions need the agent set by hand.
@@ -1747,7 +1889,7 @@ function BtUI.pairInBackground(plugin, address, done)
             local err = out:match("Failed to pair: (.-)\n") or out:match("org%.bluez%.Error%.([%w]+)")
                 or "did not complete"
             logger.warn("BtUI: pairing failed:", err)
-            done(false, err)
+            done(false, err, withdraw)
         end)
     end)
     return true

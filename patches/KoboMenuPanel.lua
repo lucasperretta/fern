@@ -73,13 +73,12 @@ do
 end
 
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local has_rounded, roundedBuffer = pcall(dofile, directory .. "FernRoundedCorners.lua")
 local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
-local Press = dofile(directory .. "KoboPressFeedback.lua")
-Press.zone = "panel"
 -- Color tokens come from the shared theme (Settings › Theme & colors).
 local Theme = package.loaded.kobo_theme or dofile(directory .. "KoboThemeLoad.lua")
-local insetTint
 local Plan = dofile(directory .. "kobo-menu-plan.lua")
+local has_settings_glyphs, SettingsGlyphs = pcall(dofile, directory .. "KoboSettingsGlyphs.lua")
 local icon_dir = directory .. "kobo-menu-icons/"
 
 local M = {}
@@ -115,7 +114,7 @@ local rgb, keep_hues = false, false
 local function color(r, g, b)
     if rgb then
         if keep_hues then
-            -- "Keep palette hues" in night mode: see KoboTheme.rotate.
+            -- Night mode keeps the hue through inversion. See KoboTheme.rotate.
             local sum = math.max(r, g, b) + math.min(r, g, b)
             r, g, b = sum - r, sum - g, sum - b
         end
@@ -157,6 +156,8 @@ local function colors()
         rail_active = token(t.rail_active),
         rail_line = token(t.rail_line),
         green = token(t.label), -- card labels
+        accent = token(t.accent),
+        fill = token(Theme.primaryFill and Theme.primaryFill(t.accent) or t.accent),
         mark = token(t.rail_mark),
         ink = token(t.ink),
         -- Ink, muted text (#525849), disabled gray, the row rule and the
@@ -173,8 +174,6 @@ local function colors()
         exit_line = neutral(0xA9, 0xB2, 0xA0),
         step = token(t.step),
         step_line = token(t.step_line),
-        sample = color(0x34, 0x3C, 0x2E),
-        sample_line = color(0xB9, 0xBA, 0xB3),
     }
     return palette
 end
@@ -269,30 +268,55 @@ local semantic = {
     { "setting", { "setting", "preference", "gesture", "control", "keyboard", "navigation" } },
 }
 
--- The settings destinations' glyphs, as the gallery's groupIcons gives them
--- and the Home Settings tab draws them. A destination reached as a child row
--- (the book panel's Settings tab) uses the same glyph, not a keyword match.
+-- Shared destination glyphs in the Home, folder and book panels.
 local group_glyphs = {
-    ["Library"] = "library",
-    ["Screen"] = "sun",
-    ["Connections"] = "wifi",
-    ["Controls"] = "phone",
-    ["Sleep & power"] = "sleep",
+    ["Home"] = "grid",
+    ["Rows & columns"] = "columns",
+    ["Covers & shelves"] = "shelf",
+    ["Book"] = "book",
+    ["Browse pages"] = "map",
+    ["Book details"] = "info",
+    ["Other books"] = "library",
+    ["Layout"] = "type",
+    ["Font & typography"] = "align",
+    ["Page setup"] = "sheet",
+    ["Styles & images"] = "image",
+    ["Zoom & fit"] = "focus",
+    ["Reflow & text"] = "reflow",
+    ["Images & cleanup"] = "clean",
+    ["Defaults"] = "copy",
     ["Audio"] = "headphones",
-    ["Documents"] = "book",
-    ["Language, time & units"] = "clock",
+    ["Player settings"] = "setting",
+    ["Minified player"] = "minified",
+    ["Playback & recordings"] = "speed",
+    ["Following the narration"] = "readalong",
+    ["Narration highlight"] = "highlight",
+    ["Page & headphone buttons"] = "page-button",
+    ["Accounts"] = "account",
+    ["Catalogs & articles"] = "news",
+    ["Settings"] = "gear",
+    ["Screen & light"] = "sun",
+    ["Refresh & density"] = "refresh",
+    ["Sleep screen"] = "sleep",
+    ["Connections"] = "wifi",
     ["Reading"] = "book",
-    ["Advanced"] = "setting",
-    ["File browser settings"] = "folder",
-    ["Automatic lighting"] = "sun",
-    ["Fine display settings"] = "setting",
-    ["Wi-Fi behavior"] = "wifi",
-    ["Sleep cover & wake"] = "sleep",
-    ["Chapters and bookmarks"] = "pages",
-    ["Device & USB"] = "system",
-    ["Optional features"] = "tools",
+    ["Controls"] = "tap",
+    ["Sleep & power"] = "power",
+    ["Restart & power off"] = "refresh",
+    ["System & language"] = "globe",
+    ["More"] = "ellipsis",
+    ["Annotations & files"] = "folder",
+    ["Words & translation"] = "language",
+    ["Plugins & profiles"] = "puzzle",
+    ["Support & diagnostics"] = "support",
+    ["Device & USB"] = "plug",
+    ["Keyboard & lists"] = "keyboard",
     ["Developer tools"] = "tools",
-    ["Lookup & search"] = "search",
+    ["Chapter & bookmark settings"] = "list",
+    ["Sleep cover & waking"] = "book",
+    ["Navigation"] = "back",
+    ["Gesture bindings"] = "tap",
+    ["Wi-Fi"] = "wifi",
 }
 M.group_glyphs = group_glyphs
 
@@ -584,9 +608,14 @@ function M.optionItem(get_panel, ui, name, label, icon_name)
     local configurable, document = ui.document.configurable, ui.document
     if not optionShown(option, configurable, document) then return end
     local shim = configShim(get_panel, ui)
+    if name == "font_fine_tune" and not document.koptinterface and option.event == "ChangeSize"
+            and option.args and option.args[1] == -0.5 and option.args[2] == 0.5 then
+        option = setmetatable({ args = { -1, 1 } }, { __index = option })
+    end
     local stepper, value_name = stepperFor(option)
     local function title() return option_labels[option.name] or optionTitle(option, configurable) end
     local item = {
+        kobo_option = true,
         kobo_icon = icon_name or semanticIcon(title()),
         -- Stable across rebuilds, so Back returns to the page holding the row.
         menu_item_id = "kobo_option:" .. tostring(option.name),
@@ -636,9 +665,9 @@ function M.optionItem(get_panel, ui, name, label, icon_name)
                 end,
                 -- As a hold on a bottom-dialog choice: offer it as the default,
                 -- named as the row that opened the choices.
-                hold_callback = function()
+                hold_callback = not item.kobo_scoped and function()
                     shim:onMakeDefault(option.name, label or title(), stored, shown, i)
-                end,
+                end or nil,
             }
         end
         if option.more_options then
@@ -655,16 +684,15 @@ function M.optionItem(get_panel, ui, name, label, icon_name)
 end
 
 -- ── Rows ────────────────────────────────────────────────────────────────
+-- One rule for hold hints (TX1): no row tells the reader to hold. Stock's
+-- "(long-press for help)" suffix goes; the row's help still opens on a
+-- hold, as on every panel row.
+local function rowText(text)
+    return (text:gsub("%s*%(" .. _("long-press for help"):gsub("%p", "%%%0") .. "%)%s*$", ""))
+end
+
 -- Measurements follow the approved gallery (panel.html) in design px.
 local Row = InputContainer:extend{}
-
--- Press tint inside a rounded, bordered frame (stepper boxes, the card), or as
--- the gallery's rounded button chip (border 0).
-function insetTint(bb, x, y, w, h, radius, border)
-    border = border == nil and math.max(1, u(1)) or border
-    Press.paintFrame(bb, { width = w - 2 * border, height = h - 2 * border, radius = math.max(0, radius - border),
-        bordersize = 0, margin = 0, background = true }, x + border, y + border)
-end
 
 local function rowGestures(self)
     self.dimen = rect(0, 0, self.width, self.height)
@@ -681,8 +709,8 @@ function Row:place(widget, left, top)
     return size.w
 end
 
--- − value + with bordered buttons. The hit zones split the control at the
--- value and are each at least 44 design px wide.
+-- − value + with bordered buttons. Only rows with a value editor
+-- reserve the number for the same action as the label.
 function Row:layoutStepper(right, ink)
     local stepper = self.item.kobo_stepper
     local tone = self.enabled and "ink" or "off"
@@ -705,6 +733,18 @@ function Row:layoutStepper(right, ink)
     right = right - gap - box_w
     self.minus_box = { x = right, y = top, w = box_w, h = box_h }
     self:place(icon("minus", glyph, tone), right + math.floor((box_w - glyph) / 2))
+    -- Speed opens Playback speed or the player's controls, never a Set window.
+    if self.item.callback and self.item.menu_item_id ~= "kobo_speed" then
+        -- Leave the entire value slot to onMenuSelect. Reach into the
+        -- panel's right padding for + without moving either button.
+        local minus_end, plus_start = right + box_w + gap, self.plus_box.x - gap
+        local left = math.min(right - u(8), minus_end - u(44))
+        local padding = self.width == self.panel.content_w and self.panel.pad_r or 0
+        self.dimen.w = math.min(self.width + padding, math.max(self.width, plus_start + u(44)))
+        self.minus_hit = { x = left, w = minus_end - left }
+        self.plus_hit = { x = plus_start, w = self.dimen.w - plus_start }
+        return right
+    end
     local split = math.min(right + box_w + gap + math.floor(value_w / 2), self.width - u(44))
     local left = math.min(right - u(8), split - u(44))
     self.plus_hit = { x = split, w = self.width - split }
@@ -712,14 +752,37 @@ function Row:layoutStepper(right, ink)
     return right
 end
 
+local function settingsGlyphPage(panel)
+    if not has_settings_glyphs then return end
+    local depth = #panel.item_table_stack
+    if depth == 0 then return SettingsGlyphs.roots[panel.host] end
+    return panel.settings_glyph_pages[depth]
+end
+
+-- The glyph page of the submenu that item opens.
+local function submenuGlyphPage(panel, item, title)
+    local tab = panel.tab_item_table[panel.cur_tab]
+    if not (has_settings_glyphs and tab and tab.kobo_key == "settings") then return end
+    local page = SettingsGlyphs.open(settingsGlyphPage(panel), item, title)
+    local alias = item.kobo_group_alias
+    if page and alias then page = SettingsGlyphs.open(page, alias, alias.kobo_panel_label or alias.text) end
+    return page
+end
+
 local function rowGlyph(item, text, panel)
     if item.kobo_card or item.kobo_sample then return nil end
     local tab = panel and panel.tab_item_table and panel.tab_item_table[panel.cur_tab]
     local settings = tab and tab.kobo_key == "settings"
-    local glyph = item.kobo_icon
-    if glyph then return glyph end
+    if item.kobo_icon and (not settings or item.kobo_destination or item.id or #panel.item_table_stack == 0) then
+        return item.kobo_icon
+    end
+    if settings and has_settings_glyphs then
+        local override = SettingsGlyphs.glyph(settingsGlyphPage(panel), item, text)
+        if override then return override end
+    end
+    if item.kobo_icon then return item.kobo_icon end
     if settings then return semanticIcon(text or getMenuText(item)) or "setting" end
-    if glyph == nil and not item.radio then return semanticIcon(text or getMenuText(item)) end
+    if not item.radio then return semanticIcon(text or getMenuText(item)) end
 end
 
 function Row:init()
@@ -733,10 +796,7 @@ function Row:init()
     local gap = u(13)
     local x = 0
     self.parts = {}
-    -- One rule for hold hints (TX1): no row tells the reader to hold. Stock's
-    -- "(long-press for help)" suffix goes; the row's help still opens on a
-    -- hold, as on every panel row.
-    local text = getMenuText(item):gsub("%s*%(" .. _("long-press for help"):gsub("%p", "%%%0") .. "%)%s*$", "")
+    local text = rowText(getMenuText(item))
     local glyph = rowGlyph(item, text, self.panel)
     if glyph then
         x = x + self:place(icon(glyph, u(21), self.enabled and "green" or "off"), 0) + gap
@@ -748,7 +808,7 @@ function Row:init()
     end
     -- Right side, laid out from the right edge.
     local right = self.width
-    local checkable = item.checked_func ~= nil or item.checked ~= nil
+    local checkable = item.checked_func or item.checked ~= nil
     if item.kobo_stepper then
         right = self:layoutStepper(right, ink) - gap
     elseif checkable then
@@ -770,17 +830,31 @@ function Row:init()
             self.check_hit = { x = hit, w = self.width - hit }
         end
         right = right - gap
-    else
-        -- Every other row navigates or acts: it ends in a chevron (gallery row()).
+    elseif not item.kobo_plain_action and (item.sub_item_table or item.sub_item_table_func
+            or item.kobo_page or item.kobo_destination or item.kobo_chevron) then
+        -- Page links have a chevron. Direct commands on the first page do not.
         right = right - u(14)
         self:place(icon("arrow", u(14), self.enabled and "soft" or "off"), right)
         right = right - u(3)
     end
+    if item.kobo_mark_func and item.kobo_mark_func() then
+        right = right - u(20)
+        self:place(icon("check", u(20), "check"), right)
+        right = right - u(5)
+    end
     if item._fern_sync_attach then item._fern_sync_attach(self.panel) end
     local detail = item.mandatory_func and item.mandatory_func() or item.mandatory
     if detail and detail ~= "" then
-        local widget = TextWidget:new{ text = tostring(detail), face = face(u(14)),
-            fgcolor = self.enabled and p.muted or p.disabled, max_width = math.floor(self.width * 0.36) }
+        local hint = not self.enabled and detail == item.help_text
+        local most = math.floor(self.width * (hint and 0.5 or 0.36))
+        if self.whole_value then
+            -- A narrow column: the value takes the room that the label leaves.
+            local label = TextWidget:new{ text = text, face = face(u(16)), bold = MEDIUM }
+            most = math.max(most, right - u(10) - x - label:getSize().w - u(4))
+            label:free()
+        end
+        local widget = TextWidget:new{ text = tostring(detail), face = face(u(hint and 12 or 14)),
+            fgcolor = self.enabled and p.muted or p.disabled, max_width = most }
         right = right - widget:getSize().w
         self:place(widget, right)
         -- A color swatch before the value (Theme & colors): the item paints it.
@@ -812,8 +886,9 @@ function Row:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local p = palette
     for _, box in ipairs{ self.minus_box, self.plus_box } do
-        fillRound(bb, x + box.x, y + box.y, box.w, box.h, p.step, u(4))
-        outline(bb, x + box.x, y + box.y, box.w, box.h, math.max(1, u(1)),
+        local corners = rgb and has_rounded and roundedBuffer(bb) or bb
+        fillRound(corners, x + box.x, y + box.y, box.w, box.h, p.step, u(4))
+        outline(corners, x + box.x, y + box.y, box.w, box.h, math.max(1, u(1)),
             self.enabled and p.step_line or p.rail_line, u(4))
     end
     for _, part in ipairs(self.parts) do
@@ -826,23 +901,6 @@ function Row:paintTo(bb, x, y)
         fill(bb, x, y + self.height - math.max(1, u(1)), self.width, math.max(1, u(1)), p.row_line)
     end
     self._painted = true
-    for _, box in ipairs{ self.minus_box, self.plus_box } do
-        if Press.isDown(self.panel, box) then insetTint(bb, x + box.x, y + box.y, box.w, box.h, u(4)) end
-    end
-    if Press.isDown(self.panel, self) then Press.paint(bb, x, y, self.width, self.height) end
-end
-
--- Press feedback target: a stepper button highlights only its box.
-function Row:pressTarget(pos)
-    if not self.item.kobo_stepper then return self, self.dimen:copy() end
-    local rel = pos.x - self.dimen.x
-    for _, pair in ipairs{ { self.minus_hit, self.minus_box }, { self.plus_hit, self.plus_box } } do
-        local hit, box = pair[1], pair[2]
-        if hit and rel >= hit.x and rel < hit.x + hit.w then
-            return box, rect(self.dimen.x + box.x, self.dimen.y + box.y, box.w, box.h)
-        end
-    end
-    if self.item.callback then return self, self.dimen:copy() end
 end
 
 function Row:free()
@@ -852,6 +910,8 @@ end
 function Row:onTapSelect(_, ges)
     if not self._painted then return true end
     if not self.enabled then return true end
+    -- Only a row that opens a page surely changes nothing under the panel (Panel:updateItems).
+    if not (self.item.sub_item_table or self.item.sub_item_table_func) then self.panel.may_change_below = true end
     local stepper = self.item.kobo_stepper
     if stepper and ges and ges.pos then
         local rel = ges.pos.x - self.dimen.x
@@ -880,9 +940,16 @@ function Row:onHoldSelect()
     local item = self.item
     if not self.enabled and not item.allow_hold_when_disabled then
         local help = item.help_text_func and item.help_text_func(self) or item.help_text
-        if help then UIManager:show(InfoMessage:new{ text = help }) end
+        if help then
+            local ok, window = pcall(function()
+                return package.loaded.fern_window or dofile(directory .. "FernWindow.lua")
+            end)
+            if ok and window and window.notice then window.notice{ text = help }
+            else UIManager:show(InfoMessage:new{ text = help }) end
+        end
         return true
     end
+    self.panel.may_change_below = true
     self.panel:onMenuHold(item, self.text_truncated)
     return true
 end
@@ -894,15 +961,24 @@ function Card:init()
     rowGestures(self)
     self.enabled = true
     self.last = true
-    local card = self.item.kobo_card
-    self:buildParts(card.detail, card.glyph)
+    self:buildParts()
 end
 
-function Card:buildParts(detail, glyph_name)
+-- What the card says and offers now. A wait has its own button, and may have a count.
+function Card:says()
+    local card = self.item.kobo_card
+    local wait = card.wait
+    local button = wait and (wait.failure and (wait.retry_label or _("Retry")) or _("Cancel")) or nil
+    return card.detail, not wait and card.glyph or nil, button, wait and card.count or nil
+end
+
+function Card:buildParts()
     local p = palette
     self.parts = {}
     local card = self.item.kobo_card
-    self.shown_detail, self.shown_glyph, self.shown_action = detail, glyph_name, card.action
+    local detail, glyph_name, button, count = self:says()
+    self.shown = { detail, glyph_name, button, count }
+    self.shown_action = card.action
     -- The gallery card: 10 px above, 3 px below, 11 px side padding, cover 0.65 wide.
     self.inset_top, self.inset_bottom = u(10), u(3)
     local box_h = self.height - self.inset_top - self.inset_bottom
@@ -920,10 +996,34 @@ function Card:buildParts(detail, glyph_name)
     x = x + cover_w + u(18)
     local glyph_size = u(glyph_name and 24 or 22)
     local text_w = self.width - x - pad - glyph_size - u(8)
+    local detail_x, detail_w = x, text_w
+    self.button, self.button_hit = nil, nil
+    if button then
+        -- The gallery's pill at the card's right end, and a 34 px sign before the detail.
+        local failed = card.wait.failure and true or false
+        local h = u(28.75)
+        local label = TextWidget:new{ text = button, face = face(u(14.4)), bold = true,
+            fgcolor = failed and BB.COLOR_WHITE or p.accent, max_width = math.floor(self.width * 0.4) }
+        local w = math.max(u(76.4), label:getSize().w + u(24))
+        local left = self.width - pad - w
+        local top = self.inset_top + math.floor((box_h - h) / 2)
+        self.button = { x = left, y = top, w = w, h = h, solid = failed }
+        self.button_hit = { x = left - u(4), y = top - u(5.5), w = w + pad + u(4), h = h + u(11) }
+        self.parts[#self.parts + 1] = { widget = label, x = left + math.floor((w - label:getSize().w) / 2),
+            y = top + math.floor((h - label:getSize().h) / 2) }
+        text_w = left - u(8) - x
+        detail_x, detail_w = x + u(19.8), self.width - pad - x - u(19.8)
+        local size = u(15.3)
+        self.parts[#self.parts + 1] = { widget = icon(failed and "warning" or "time", size, failed and "ink" or "green"),
+            x = x, y = math.floor(self.inset_top + box_h / 2 + ut(27.8) - size / 2 + 0.5) }
+    end
+    local number = count and TextWidget:new{ text = count, face = face(u(14)), bold = true, fgcolor = p.accent }
+    if number then detail_w = detail_w - number:getSize().w - u(9) end
     local lines = {
         TextWidget:new{ text = card.label, face = face(u(12)), bold = true, fgcolor = p.green, max_width = text_w },
         TextWidget:new{ text = card.title or "", face = face(u(23), true), fgcolor = p.ink, max_width = text_w },
-        TextWidget:new{ text = detail or "", face = face(u(13)), fgcolor = p.muted, max_width = text_w },
+        TextWidget:new{ text = detail or "", face = face(u(button and 14.4 or 13)),
+            fgcolor = card.wait and card.wait.failure and p.ink or p.muted, max_width = detail_w },
     }
     -- Line centers measured on the gallery card, from the card's middle: the
     -- label 24.3 px above, the title 1.5 px and the detail 27.8 px below.
@@ -931,8 +1031,14 @@ function Card:buildParts(detail, glyph_name)
     for i, offset in ipairs{ -24.3, 1.5, 27.8 } do
         local line = lines[i]
         local center = middle + (offset < 0 and -ut(-offset) or ut(offset))
-        self.parts[#self.parts + 1] = { widget = line, x = x, y = math.floor(center - line:getSize().h / 2 + 0.5) }
+        self.parts[#self.parts + 1] = { widget = line, x = i == 3 and detail_x or x,
+            y = math.floor(center - line:getSize().h / 2 + 0.5) }
+        if number and i == 3 then
+            self.parts[#self.parts + 1] = { widget = number, x = detail_x + line:getSize().w + u(9),
+                y = math.floor(center - number:getSize().h / 2 + 0.5) }
+        end
     end
+    if button then return end
     -- The gallery's pine chevron / play mark: the theme's icon accent.
     local glyph = icon(glyph_name or "arrow", glyph_size, "green")
     self.parts[#self.parts + 1] = { widget = glyph, x = self.width - pad - glyph_size,
@@ -943,8 +1049,15 @@ function Card:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local p = palette
     local top, h = y + self.inset_top, self.height - self.inset_top - self.inset_bottom
-    fillRound(bb, x, top, self.width, h, p.card, u(6))
-    outline(bb, x, top, self.width, h, math.max(1, u(1)), p.card_line, u(6))
+    local corners = rgb and has_rounded and roundedBuffer(bb) or bb
+    fillRound(corners, x, top, self.width, h, p.card, u(6))
+    outline(corners, x, top, self.width, h, math.max(1, u(1)), p.card_line, u(6))
+    local button = self.button
+    if button then
+        local radius = math.floor(button.h / 2)
+        if button.solid then fillRound(corners, x + button.x, y + button.y, button.w, button.h, p.fill, radius)
+        else outline(corners, x + button.x, y + button.y, button.w, button.h, 3, p.accent, radius) end
+    end
     for _, part in ipairs(self.parts) do
         part.widget:paintTo(bb, x + part.x, y + part.y)
         if part.framed then
@@ -953,76 +1066,37 @@ function Card:paintTo(bb, x, y)
     end
     self._painted = true
     self.painted_action = self.shown_action
-    if Press.isDown(self.panel, self) then insetTint(bb, x, top, self.width, h, u(6)) end
+    -- The reader has seen why Play failed: closing the panel does not tell it again.
+    local request = self.shown_action
+    if type(request) == "table" and request.failure then request.seen = true end
 end
 
 function Card:onTapSelect(_, ges)
     -- A load can finish between the Cancel label being painted and the tap.
     if self.painted_action ~= self.item.kobo_card.action then return true end
+    -- While it waits, only its button acts.
+    local hit = self.button_hit
+    if hit and ges and ges.pos then
+        local x, y = ges.pos.x - self.dimen.x, ges.pos.y - self.dimen.y
+        if x < hit.x or x >= hit.x + hit.w or y < hit.y or y >= hit.y + hit.h then return true end
+    end
     return Row.onTapSelect(self, nil, ges)
 end
 
 function Card:refreshState()
     local card = self.item.kobo_card
-    local detail, glyph = card.detail, card.glyph
-    if detail == self.shown_detail and glyph == self.shown_glyph then
+    local now, same = { self:says() }, true
+    for i = 1, 4 do same = same and now[i] == self.shown[i] end
+    if same then
         -- The job can change while the label and icon stay the same.
         self.shown_action = card.action
         if self._painted then self.painted_action = self.shown_action end
         return
     end
     self:free()
-    self:buildParts(detail, glyph)
+    self:buildParts()
     if not self._painted then return end
     UIManager:setDirty(self.panel.show_parent, "ui", self.dimen, card.cover and true or nil)
-end
-
--- A card with a cover asks for a dithered refresh.
-function Card:pressTarget()
-    return self, rect(self.dimen.x, self.dimen.y + self.inset_top, self.width,
-        self.height - self.inset_top - self.inset_bottom), self.item.kobo_card.cover ~= nil
-end
-
--- Text sample at the reading font and size (gallery Text tab, reflowable books).
-local Sample = InputContainer:extend{}
-
-local function sampleFace(ui, cap)
-    local configurable = ui and ui.document and ui.document.configurable
-    local size = configurable and tonumber(configurable.font_size) or 22
-    local name = ui and ui.font and ui.font.font_face
-    local file, index
-    if name then
-        local ok, cre = pcall(function() return require("document/credocument"):engineInit() end)
-        if ok and cre and cre.getFontFaceFilenameAndFaceIndex then
-            local got, f, i = pcall(cre.getFontFaceFilenameAndFaceIndex, name)
-            if got and f then file, index = f, i end
-        end
-    end
-    -- CRE renders font_size through scaleBySize, as Font:getFace does; cap it to the row.
-    local font_scale = Screen:scaleBySize(100) / 100
-    size = math.min(size, cap / font_scale)
-    local spacing = configurable and tonumber(configurable.line_spacing) or 100
-    return Font:getFace(file or serifFile(), size, index), math.max(0.8, math.min(1.8, spacing / 100))
-end
-
-function Sample:init()
-    self.enabled = false
-    local font, spacing = sampleFace(self.ui, ut(26))
-    self.text = TextWidget:new{ text = _("A line of text at your reading size."), face = font,
-        fgcolor = palette.sample, max_width = self.width - 2 * u(4) }
-    local h = self.text:getSize().h
-    self.height = math.max(ut(46), math.floor(h * spacing + 0.5) + 2 * u(10))
-    self.dimen = rect(0, 0, self.width, self.height)
-end
-
-function Sample:paintTo(bb, x, y)
-    self.dimen.x, self.dimen.y = x, y
-    self.text:paintTo(bb, x + u(4), y + math.floor((self.height - self.text:getSize().h) / 2))
-    fill(bb, x, y + self.height - math.max(1, u(1)), self.width, math.max(1, u(1)), palette.sample_line)
-end
-
-function Sample:free()
-    self.text:free()
 end
 
 -- The first and last rows of a widget that hold ink (its visible top and
@@ -1080,28 +1154,9 @@ function RailButton:init()
     end
 end
 
-local function pressPixels(n) return u(n * 568 / 420) end
-
 function RailButton:paintGlyph(bb, x, y)
     self.glyph:paintTo(bb, x, y)
-    self.glyph_x, self.glyph_y = x, y
     self._painted = true
-    local pressed = Press.region(self.panel, self)
-    if pressed then Press.paintRounded(bb, pressed.x, pressed.y, pressed.w, pressed.h, pressPixels(5)) end
-end
-
-function RailButton:pressTarget()
-    if not self.glyph_ink then
-        local glyph = self.glyph
-        local dimen = glyph.dimen
-        glyph.dimen = nil
-        local ok, ink = pcall(Press.inkBounds, glyph)
-        glyph.dimen = dimen
-        local size = glyph:getSize()
-        self.glyph_ink = ok and ink or { left = 0, right = size.w, top = 0, bottom = size.h }
-    end
-    return self, Geom:new(Press.iconRegion(self.glyph_ink, self.glyph_x, self.glyph_y,
-        self.dimen.y, self.dimen.h, pressPixels))
 end
 
 function RailButton:paintTo(bb, x, y)
@@ -1125,7 +1180,7 @@ function RailButton:paintTo(bb, x, y)
 end
 
 function RailButton:onTapSelect()
-    if self._painted then self.callback() end
+    if self._painted and not self.disabled then self.callback() end
     return true
 end
 
@@ -1141,16 +1196,21 @@ local IconButtonArea = RailButton:extend{}
 function IconButtonArea:init()
     self.dimen = rect(0, 0, self.width, self.height)
     self.ges_events = { TapSelect = { GestureRange:new{ ges = "tap", range = self.dimen } } }
-    self.glyph = icon(self.icon_name, u(self.glyph_size or 18), "ink")
+    if self.pager_label then
+        self.glyph = TextWidget:new{ text = self.pager_label, face = face(u(15)),
+            max_width = self.width - u(4), fgcolor = self.disabled and palette.disabled or palette.ink }
+    else
+        self.glyph = icon(self.icon_name, u(self.glyph_size or 18), "ink")
+    end
 end
 
--- A pager arrow can take taps outside its 44-unit slot. The press follows
--- the glyph's ink within the slot.
+-- A pager arrow can take taps outside its 44-unit slot.
 function IconButtonArea:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
-    local sx, sw = x + (self.slot_x or 0), self.slot_w or self.width
     local gs = self.glyph:getSize()
-    self:paintGlyph(bb, sx + math.floor((sw - gs.w) / 2), y + math.floor((self.height - gs.h) / 2))
+    local offset = math.floor((self.width - gs.w) / 2)
+    if self.pager_label then offset = self.next_page and self.width - gs.w - u(6) or u(6) end
+    self:paintGlyph(bb, x + offset, y + math.floor((self.height - gs.h) / 2))
 end
 
 function IconButtonArea:free()
@@ -1159,16 +1219,14 @@ end
 
 -- The Fern pill (approved 2026-12-12): the frond and a serif "Fern" left of ×,
 -- on every panel page except About Fern, which it opens. `solo` draws the
--- frond alone, for a title that would not fit beside the full pill. Pressed,
--- it takes the press tint and the solid frond. The target spans the header's
--- height and at least 44 design px.
+-- frond alone, for a title that would not fit beside the full pill. The target
+-- spans the header's height and at least 44 design px.
 local FernButton = RailButton:extend{}
 
 function FernButton:init()
-    self.pill_h = u(31)
+    self.pill_h = u(44)
     self.glyph_size = u(20)
     self.glyph = icon("fern", self.glyph_size, "green")
-    self.glyph_down = icon("fern-solid", self.glyph_size, "green")
     local w = u(6) + self.glyph_size
     if self.solo then
         w = w + u(6)
@@ -1192,26 +1250,19 @@ function FernButton:paintTo(bb, x, y)
     local p = palette
     local px, py, w, h = x + self.pill_x, y + self.pill_y, self.pill_w, self.pill_h
     local r = math.floor(h / 2)
-    local down = Press.isDown(self.panel, self)
-    fillRound(bb, px, py, w, h, p.card, r)
-    outline(bb, px, py, w, h, math.max(1, u(1)), down and p.mark or p.card_line, r)
-    local glyph = down and self.glyph_down or self.glyph
-    glyph:paintTo(bb, px + u(6), py + math.floor((h - self.glyph_size) / 2))
+    local corners = rgb and has_rounded and roundedBuffer(bb) or bb
+    fillRound(corners, px, py, w, h, p.card, r)
+    outline(corners, px, py, w, h, math.max(1, u(1)), p.card_line, r)
+    self.glyph:paintTo(bb, px + u(6), py + math.floor((h - self.glyph_size) / 2))
     if self.caption then
         local cs = self.caption:getSize()
         self.caption:paintTo(bb, px + u(6) + self.glyph_size + u(5), py + math.floor((h - cs.h) / 2) + u(1))
     end
     self._painted = true
-    if down then insetTint(bb, px, py, w, h, r) end
-end
-
-function FernButton:pressTarget()
-    return self, rect(self.dimen.x + self.pill_x, self.dimen.y + self.pill_y, self.pill_w, self.pill_h)
 end
 
 function FernButton:free()
     self.glyph:free()
-    self.glyph_down:free()
     if self.caption then self.caption:free() end
 end
 
@@ -1228,6 +1279,7 @@ function Panel:init()
     self.show_parent = self.show_parent or self
     self.item_table_stack = {}
     self.page_scopes = {}
+    self.settings_glyph_pages = {}
     self.layout = {}
     self.top = self.top or 0
     self.width = self.screen_size.w
@@ -1248,7 +1300,8 @@ function Panel:init()
     self.content_w = self.width - self.rail_w - self.pad_l - self.pad_r
     -- Gallery minimum heights: 362 px on Home, 392 px in a book.
     self.min_h = math.min(u(self.host == "reader" and 392 or 362), self.screen_size.h - self.top)
-    self.max_h = math.max(self.min_h, math.floor(self.screen_size.h * 0.86) - self.top)
+    self.standard_max_h = math.max(self.min_h, math.floor(self.screen_size.h * 0.86) - self.top)
+    self.max_h = self.standard_max_h
     self.dimen = rect(0, self.top, self.width, self.min_h)
     if not self.close_callback then
         self.close_callback = function() UIManager:close(self.show_parent) end
@@ -1266,66 +1319,28 @@ function Panel:init()
         self.key_events.PrevPage = { { Device.input.group.PgBack } }
     end
     self.widgets = {}
-    -- Press feedback repaints through the window that is on the stack: the
-    -- host's container (show_parent), or the panel when shown alone.
-    Press.attach(self, self.show_parent, function(panel, pos)
-        if not panel.visible or not pos then return end
-        for _, widget in ipairs(panel.widgets) do
-            local d = widget.dimen
-            if widget._painted and widget.enabled ~= false and d and d:contains(pos) then
-                if widget.pressTarget then return widget:pressTarget(pos) end
-                return widget, d:copy()
-            end
-        end
-    end)
-    self:refinePressRefreshes()
     local index = self.last_index or 1
     if index > #self.tab_item_table then index = 1 end
     self:switchMenuTab(index)
 end
 
--- Two refinements of the shared press refreshes, made around its handler:
--- a press on cover art refreshes dithered, and a release whose action already
--- queued the panel's update (a stepper step) skips the separate untint refresh,
--- since that update repaints the control.
-function Panel:refinePressRefreshes()
-    local press_handle = self.handleEvent
-    function self:handleEvent(event)
-        if event.handler ~= "onGesture" then return press_handle(self, event) end
-        local release = self._button_press and self._button_press.down and event.args[1].ges ~= "touch"
-        local setDirty = UIManager.setDirty
-        UIManager.setDirty = function(manager, widget, mode, region, ...)
-            local press = self._button_press or self._last_press
-            if type(mode) == "string" and press and region == press.region then
-                if release and mode == "ui" and (self.queued or (self.applies_pending or 0) > 0) then
-                    local row = self.refresh_row and self.parts and self.parts.rows[self.refresh_row]
-                    if not self.refresh_row or row and row.widget.dimen and row.widget.dimen:contains(region) then
-                        return
-                    end
-                end
-                if press.target and press.target.item and press.target.item.kobo_card
-                        and press.target.item.kobo_card.cover then
-                    return setDirty(manager, widget, function() return mode, region, true end)
-                end
-            end
-            return setDirty(manager, widget, mode, region, ...)
-        end
-        self._last_press = self._button_press
-        local ok, result = xpcall(function() return press_handle(self, event) end, debug.traceback)
-        UIManager.setDirty = setDirty
-        self._last_press = nil
-        if not ok then error(result, 0) end
-        return result
-    end
-end
-
 -- Opening or closing an attached panel also changes the status bar above it.
 function Panel:paintedRegion(dimen)
     local region = (dimen or self.dimen):copy()
+    region.h = region.h + (self.cut_h or 0)
     if (self.paints_strip or self.paints_home_strip) and self.top > 0 then
         region = region:combine(rect(0, 0, self.width, self.top))
     end
     return region
+end
+
+-- Home's status bar, when the panel can paint it over the Home already on screen: no other window lies
+-- over the panel or between the two, and the Search field does not cover the bar.
+function Panel:homeStatusBar()
+    local find = package.loaded.kobo_reader_chrome.homeStatusBar
+    if find and UIManager:getNthTopWidget() == self.show_parent and UIManager:getNthTopWidget(2) == self.ui then
+        return find(self.ui)
+    end
 end
 
 function Panel:refreshSoon()
@@ -1381,6 +1396,10 @@ end
 -- Stock switchMenuTab reinstalls the tab's first screen as it was; build a
 -- marked one again first (rail taps and openMenu both come through here).
 function Panel:switchMenuTab(tab_num)
+    self.settings_glyph_pages = {}
+    -- The rail and Menu search start Layout again on its own page, not on Font.
+    self.return_to_fonts = nil
+    if self.parts and self.parts.text then self:freeWidgets() end
     local tab = self.tab_item_table[tab_num]
     if tab and tab.needs_refresh then
         local fresh = rebuilt(tab)
@@ -1412,6 +1431,7 @@ function Panel:backToUpperMenu(no_close)
     -- About Fern opened from the header pill returns to the page it covered,
     -- and that page's own Back still finds its row.
     local leaving = self.item_table or {}
+    self.settings_glyph_pages[#self.item_table_stack] = nil
     self:setPage(rebuilt(table.remove(self.item_table_stack)))
     if leaving.kobo_return_page then
         self:updateItems(leaving.kobo_return_page)
@@ -1445,7 +1465,41 @@ Panel.STAYS = {
     [_("Pull progress from other devices now")] = true,
 }
 
+-- Page providers are optional. A missing provider (or an explicit false)
+-- leaves selection to the native action, including its holds and conditions.
+function Panel:openPage(key)
+    local pages = package.loaded.fern_panel_pages
+    local page = pages and pages[key]
+    if not (page and type(page.open) == "function") or self.closed then return false end
+    local request = {}
+    self.page_request = request
+    local function onReturn()
+        if self.closed or self.page_request ~= request then return end
+        self.page_request = nil
+        self:configChanged()
+    end
+    local ok, opened = pcall(page.open, self, onReturn)
+    if ok and opened ~= false then return true end
+    if not ok then require("logger").warn("Panel page failed:", key, opened) end
+    self.page_request = nil
+    return false
+end
+
 function Panel:onMenuSelect(item, tap_on_checkmark)
+    if self.closed then return true end
+    if item and item.kobo_current and not item.kobo_current() then
+        self:refreshNarrationCard()
+        return true
+    end
+    if item and item.kobo_page and not item.kobo_search_path then
+        if self:openPage(item.kobo_page) then return true end
+        if item.kobo_provider_only then
+            item.kobo_provider_only()
+            self:rebuildCurrent()
+            self:updateItems()
+            return true
+        end
+    end
     if type(item) == "table" and not item.keep_menu_open and not (item.checked or item.checked_func)
             and not (item.sub_item_table or item.sub_item_table_func)
             and (item.kobo_stays or Panel.STAYS[getMenuText(item)]) then
@@ -1458,18 +1512,60 @@ function Panel:onMenuSelect(item, tap_on_checkmark)
     if self.item_table.kobo_key == "settings" then scope = "settings" end
     if item.id == "statistics" then
         scope = "statistics"
-    elseif scope == "settings" or item.id == "audiobook" then
+    elseif scope == "settings" then
         scope = "settings_section"
+    elseif item.id == "audiobook" and not scope then
+        scope = "narration_settings"
     end
     self.page_scopes[depth + 1] = scope
     self.pending_title = getMenuText(item)
+    self.settings_glyph_pages[depth + 1] = submenuGlyphPage(self, item, self.pending_title)
+    local tools = package.loaded.fern_extensions
+    if tools and tools.arrangeGesture and item.keep_menu_open and item.callback then
+        local arrange = tools.arrangeGesture(item.callback)
+        if arrange then item = setmetatable({ callback = arrange }, { __index = item }) end
+    end
     local result = TouchMenu.onMenuSelect(self, item, tap_on_checkmark)
+    if #self.item_table_stack <= depth then self.settings_glyph_pages[depth + 1] = nil end
     self.pending_title = nil
     return result
 end
 
+-- Whether the card of Original narration is on the page shown.
+function Panel:showsNarrationCard()
+    for _, part in ipairs(self.parts and self.parts.rows or {}) do
+        local item = part.widget.item
+        if item and item.kobo_narration and item.kobo_card then return true end
+    end
+    return false
+end
+
 function Panel:refreshNarrationCard()
     if not self.visible or self.closed then return end
+    -- Pause and resume only change the card. Start and stop can move the
+    -- plugin command between Audio and Playback & recordings. Replace both,
+    -- including the pages Back will return to, without leaving a deeper page.
+    for i, tab in ipairs(self.tab_item_table) do
+        if tab.kobo_audio_changed and tab.kobo_audio_changed() then
+            local fresh = rebuilt(tab, true)
+            self.tab_item_table[i] = fresh
+            if self.cur_tab ~= i then return end
+            local function replace(list)
+                if list == tab then return fresh end
+                if tab.kobo_playback and fresh.kobo_playback and list.kobo_title == tab.kobo_playback.text then
+                    return fresh.kobo_playback.sub_item_table_func()
+                end
+                return list
+            end
+            for j, list in ipairs(self.item_table_stack) do self.item_table_stack[j] = replace(list) end
+            local list = replace(self.item_table)
+            if list ~= self.item_table then
+                self.item_table = list
+                self:updateItems(self.page)
+            end
+            return
+        end
+    end
     for _, widget in ipairs(self.widgets) do
         if widget.item and widget.item.kobo_narration then
             widget:refreshState()
@@ -1494,33 +1590,19 @@ function Panel:pageTitle()
     return table_.kobo_title or ""
 end
 
--- The Text tab of a reflowable book opens with a reading-size sample
--- (gallery); a tab may also place one itself with { kobo_sample = true }.
-function Panel:wantsSample()
-    if #self.item_table_stack > 0 then return false end
-    local tab = self.tab_item_table[self.cur_tab]
-    local document = self.ui and self.ui.document
-    return tab and tab.kobo_key == "text" and document ~= nil and document.koptinterface == nil
-        and document.configurable ~= nil
-end
-
 function Panel:visibleItems()
     local items = {}
-    if self:wantsSample() then
-        local placed = false
-        for _, item in ipairs(self.item_table) do
-            if item.kobo_sample then placed = true end
-        end
-        if not placed then items[1] = { kobo_sample = true } end
-    end
     for _, item in ipairs(self.item_table) do
-        if item.kobo_card or item.kobo_sample or item.kobo_widget or item.text or item.text_func
+        if item.kobo_card or item.kobo_widget or item.text or item.text_func
                 or item.kobo_stepper then
             items[#items + 1] = item
         end
     end
     return items
 end
+
+-- Pages without a full refresh of their own (updateItems).
+local QUIET = { none = true, settings = true, settings_section = true }
 
 function Panel:updateItems(target_page, target_item_id)
     -- A native callback may close the panel and TouchMenu then asks it to
@@ -1532,9 +1614,25 @@ function Panel:updateItems(target_page, target_item_id)
         return
     end
     self.pending_build = nil
-    local cancelled_press = Press.cancel(self)
+    -- The native stretch dialog calls updateItems after each choice.
+    if self.item_table.kobo_wallpaper_options then self:rebuildCurrent() end
+    local mount, page_on = self.item_table.mount_text, self.parts and self.parts.text
+    if mount and page_on and not page_on.closed then
+        self.may_change_below = true
+        page_on.update()
+        return
+    end
     self:freeWidgets()
     colors()
+    -- Layout takes the place of the rail, the heading and the rows (FernTextPage.lua).
+    local opening, shown_page = self.is_fresh, self.showing_page
+    if mount and mount(self) then
+        self.showing_page = nil
+        if shown_page == "about" and self.end_wait then self.end_wait() end
+        if opening then UIManager:setDirty(self.show_parent, "flashui", self:paintedRegion())
+        elseif shown_page and not QUIET[shown_page] then UIManager:setDirty("all", "full") end
+        return
+    end
     local rail_changed = self.rail_fill and (self.rail_fill ~= palette.rail or self.rail_rule ~= palette.rail_line)
     self.rail_fill, self.rail_rule = palette.rail, palette.rail_line
     -- As stock: each row knows its place in item_table (native callbacks
@@ -1542,30 +1640,73 @@ function Panel:updateItems(target_page, target_item_id)
     for i, item in ipairs(self.item_table) do item.idx = i end
     local items = self:visibleItems()
     local samples = {}
-    for _, item in ipairs(items) do
-        if item.kobo_sample then
-            samples[item] = Sample:new{ ui = self.ui, width = self.content_w }
-        elseif item.kobo_widget then
-            -- A row that draws itself (Theme & colors): item.kobo_widget(panel,
-            -- width) returns a widget with a height, paintTo and free.
-            samples[item] = item.kobo_widget(self, self.content_w)
+    -- In landscape Settings, Where colors apply and the rows under the squares
+    -- of Theme & colors can stand in two columns.
+    local theme_grid = self.item_table.kobo_theme_grid
+    local wide = self.width > self.screen_size.h
+    local may_pair = wide and #items > 1 and (theme_grid or self.item_table.kobo_key == "settings"
+        or self.item_table.kobo_title == _("Where colors apply"))
+    local gap = u(25)
+    local column_w = math.floor((self.content_w - gap) / 2)
+    -- The rows that draw themselves and open the theme page keep the whole width.
+    local lead = 0
+    while theme_grid and items[lead + 1] and items[lead + 1].kobo_widget do lead = lead + 1 end
+    local function drawSamples(pair)
+        for i, item in ipairs(items) do
+            if item.kobo_widget then
+                if samples[item] then samples[item]:free() end
+                -- A row that draws itself (Theme & colors): item.kobo_widget(panel,
+                -- width) returns a widget with a height, paintTo and free.
+                samples[item] = item.kobo_widget(self, pair and i > lead and column_w or self.content_w)
+            end
         end
     end
+    drawSamples(may_pair)
     -- Page the rows to the available height; a card is taller than a row.
-    -- A first screen may ask for a few more design px (kobo_stretch) to keep its
-    -- rows on one page: Home Settings with the Theme & colors row.
-    local tab = self.tab_item_table[self.cur_tab]
-    local stretch = #self.item_table_stack == 0 and tab and tab.kobo_stretch and u(tab.kobo_stretch) or 0
-    local max_h = math.min(self.max_h + stretch, self.screen_size.h - self.top)
+    local max_h = math.min(self.max_h, self.screen_size.h - self.top)
+    -- Custom pages measure themselves against the existing height. New
+    -- lists can use the rest of the screen without resizing those pages.
+    if self.max_h == self.standard_max_h and not self.item_table.kobo_about
+            and self.item_table.kobo_title ~= _("Sleep screen cover")
+            and self.item_table.kobo_title ~= _("Bluetooth")
+            and self.item_table.kobo_title ~= _("Bluetooth settings") then
+        max_h = self.screen_size.h - self.top
+    end
+    -- The pages under Layout end with its "This book only" strip, beside the rail.
+    local tab_now = #self.item_table_stack > 0 and not self.item_table.kobo_about and self.tab_item_table[self.cur_tab]
+    local strip = tab_now and tab_now.text_strip and tab_now.text_strip(self, self.width - self.rail_w)
+    local strip_h = strip and strip.dimen.h or 0
+    max_h = max_h - strip_h
     local avail = max_h - self.head_h - u(12)
+    local line_h = self.row_h
     local function height(item)
         if samples[item] then return samples[item].height end
-        return item.kobo_card and self.card_h or self.row_h
+        return item.kobo_card and self.card_h or line_h
     end
-    local total = 0
-    for _, item in ipairs(items) do total = total + height(item) end
+    local function sum(from, to)
+        local h = 0
+        for i = from, to do h = h + height(items[i]) end
+        return h
+    end
+    -- Read the left column first. Keep the single column if large type or
+    -- a folder header would push the last control below the screen.
+    local half = lead + math.ceil((#items - lead) / 2)
+    local paired, lines, lines_h = may_pair, {}, 0
+    if may_pair then
+        for i = lead + 1, half do
+            lines[i] = math.max(height(items[i]), items[i + half - lead] and height(items[i + half - lead]) or 0)
+            lines_h = lines_h + lines[i]
+        end
+        paired = sum(1, lead) + lines_h <= avail and not (theme_grid and sum(1, #items) <= avail)
+        if not paired and not theme_grid then drawSamples(false) end
+    end
+    -- One column under the squares: lower rows, so that more of them share the page.
+    -- Less room below the last row keeps all of them, "Restore the default look" too, on one upright page.
+    local fits = theme_grid and avail + u(5) or avail
+    if theme_grid and not paired and sum(1, #items) > avail then line_h = math.min(line_h, math.max(u(44), ut(44))) end
+    local total = sum(1, #items)
     local pages, page_h = { {} }, 0
-    local limit = total > avail and avail - self.pager_h or avail
+    local limit = paired and total or total > fits and avail - self.pager_h or fits
     for _, item in ipairs(items) do
         if page_h + height(item) > limit and #pages[#pages] > 0 then
             pages[#pages + 1] = {}
@@ -1593,7 +1734,9 @@ function Panel:updateItems(target_page, target_item_id)
         local button = RailButton:new{
             panel = self, width = self.rail_w, height = u(52), icon_name = tab.kobo_icon,
             caption_text = tab.kobo_caption, active = i == self.cur_tab,
-            callback = function() self:switchMenuTab(i) end,
+            callback = function()
+                self:switchMenuTab(i)
+            end,
         }
         rail[#rail + 1] = { widget = button, y = u(7) + rail_y }
         rail_y = rail_y + u(52) + u(3)
@@ -1625,7 +1768,7 @@ function Panel:updateItems(target_page, target_item_id)
     -- The Fern pill ends where the title used to (40 design px left of the
     -- content edge); its target meets ×'s. A title that would not fit beside
     -- the full pill gets the frond alone.
-    if M.about and not self.item_table.kobo_about then
+    if M.about and not self.item_table.kobo_about and self.item_table.kobo_key ~= "more" then
         local function pill(solo)
             return FernButton:new{ panel = self, height = self.head_h, solo = solo,
                 callback = function() self:openAbout() end }
@@ -1658,39 +1801,46 @@ function Panel:updateItems(target_page, target_item_id)
     for _, item in ipairs(list) do
         if not samples[item] and rowGlyph(item, nil, self) then indent = true break end
     end
+    local pair_y = self.head_h + (paired and sum(1, lead) or 0)
     for i, item in ipairs(list) do
+        local right = paired and i > half
+        if paired and i == half + 1 then y = pair_y end
+        local line = paired and lines[right and i - half + lead or i]
+        local last = i == #list or paired and i == half
         local row = samples[item]
         if row then
             samples[item] = nil
-            row.index, row.last = i, i == #list
+            row.index, row.last = i, last
+            -- Both rows of a line are as tall as the taller one.
+            if line and row.grow then row:grow(line) end
         else
             local class = item.kobo_card and Card or Row
-            row = class:new{ panel = self, item = item, width = self.content_w, index = i,
-                height = item.kobo_card and self.card_h or self.row_h, last = i == #list, indent = indent }
+            row = class:new{ panel = self, item = item, width = line and column_w or self.content_w, index = i,
+                height = item.kobo_card and self.card_h or line or line_h, last = last, indent = indent,
+                whole_value = theme_grid and paired }
         end
-        rows[#rows + 1] = { widget = row, x = x0, y = y }
-        y = y + row.height
+        rows[#rows + 1] = { widget = row, x = right and x0 + column_w + gap or x0, y = y }
+        y = y + (line or row.height)
         self.widgets[#self.widgets + 1] = row
     end
     for _, sample in pairs(samples) do sample:free() end
+    if paired then y = pair_y + lines_h end
     if self.page_num > 1 then
+        -- Keep the count and both targets level on a short final page.
+        y = max_h - self.pager_h - u(12)
         local label = TextWidget:new{ text = string.format("%d / %d", self.page, self.page_num),
             face = face(u(14)), fgcolor = palette.muted }
         local cx = x0 + math.floor(self.content_w / 2)
         local label_x, label_w = cx - math.floor(label:getSize().w / 2), label:getSize().w
-        -- The arrows sit in the gallery's 44 px slots, 40 px either side of
-        -- the center. Each one's target runs from its row end to the count,
-        -- as on the reader sheets and the picker; never narrower than the slot.
-        local prev_slot, next_slot = cx - u(40) - u(44), cx + u(40)
-        local prev_x = math.min(x0, prev_slot)
-        local prev_r = math.max(prev_slot + u(44), label_x)
-        local next_x = math.min(next_slot, label_x + label_w)
-        local next_r = math.max(x0 + self.content_w, next_slot + u(44))
-        local prev = IconButtonArea:new{ panel = self, width = prev_r - prev_x, height = self.pager_h,
-            slot_x = prev_slot - prev_x, slot_w = u(44), icon_name = "back",
+        local prev_x = x0
+        local next_x = label_x + label_w + u(10)
+        local prev = IconButtonArea:new{
+            panel = self, width = label_x - u(10) - prev_x, height = self.pager_h,
+            pager_label = _("‹ Previous"), disabled = self.page == 1,
             callback = function() self:onPrevPage() end }
-        local next_ = IconButtonArea:new{ panel = self, width = next_r - next_x, height = self.pager_h,
-            slot_x = next_slot - next_x, slot_w = u(44), icon_name = "skip",
+        local next_ = IconButtonArea:new{
+            panel = self, width = x0 + self.content_w - next_x, height = self.pager_h,
+            pager_label = _("Next ›"), next_page = true, disabled = self.page == self.page_num,
             callback = function() self:onNextPage() end }
         rows[#rows + 1] = { widget = prev, x = prev_x, y = y }
         rows[#rows + 1] = { widget = label, x = label_x,
@@ -1701,7 +1851,15 @@ function Panel:updateItems(target_page, target_item_id)
         y = y + self.pager_h
     end
     -- 10 px content padding and the 2 px bottom edge, as in the gallery.
-    local panel_h = math.max(self.min_h, math.min(max_h, y + u(12)))
+    local panel_h = math.max(self.min_h, math.min(max_h, y + u(12)) + strip_h)
+    -- A line of the book that the lower edge would cut in half is covered whole.
+    local cut, cut_before = 0, self.cut_h or 0
+    if strip then
+        strip.dimen.x, strip.dimen.y = self.rail_w, self.top + panel_h - strip_h
+        self.widgets[#self.widgets + 1] = strip
+        cut = tab_now.text_cut(self.top + panel_h, self.width)
+    end
+    self.cut_h = cut
     local exit_item = self.exit_item
     if exit_item then
         -- Its space runs from the separator down to the panel's bottom edge.
@@ -1712,7 +1870,9 @@ function Panel:updateItems(target_page, target_item_id)
         rail[#rail + 1] = { widget = exit, y = panel_h - u(44) - u(9) }
         self.widgets[#self.widgets + 1] = exit
     end
-    self.parts = { rail = rail, head = head, rows = rows, title = title }
+    self.parts = { rail = rail, head = head, rows = rows, title = title,
+        strip = strip, strip_y = panel_h - strip_h, cut = strip and tab_now.text_cut,
+        divider_y = pair_y, divider_h = paired and lines_h, pager_y = self.page_num > 1 and y - self.pager_h }
     local signatures = {}
     for i, part in ipairs(rows) do
         if i > #list then break end
@@ -1728,6 +1888,8 @@ function Panel:updateItems(target_page, target_item_id)
     local layout = table.concat({ self.cur_tab, #self.item_table_stack, self.page, self.page_num }, ".")
     local same_layout = self.layout_key == layout
     self.layout_key = layout
+    -- Built again in place: a setting changed, maybe one that shows under the panel.
+    if same_layout then self.may_change_below = true end
 
     local old = self.dimen:copy()
     self.dimen.h = panel_h
@@ -1736,12 +1898,20 @@ function Panel:updateItems(target_page, target_item_id)
     local fresh = self.is_fresh
     self.is_fresh = false
     local region = old:combine(self.dimen)
+    if cut > 0 or cut_before > 0 then
+        region = region:combine(rect(0, self.top, self.width, math.max(old.h + cut_before, panel_h + cut)))
+    end
     local refresh_strip = fresh or rail_changed and (self.paints_strip or self.paints_home_strip)
     if refresh_strip then
         region = self:paintedRegion(region)
-        -- Home owns its status bar, so repaint that window in the same frame.
-        if self.paints_home_strip then UIManager:setDirty(self.ui) end
+        -- Home owns its status bar. On opening, only the bar changes: this window's paint draws it (paintTo),
+        -- and Home stays as it is. Otherwise repaint Home in the same frame.
+        if self.paints_home_strip then
+            self.home_bar_due = fresh and self:homeStatusBar() ~= nil
+            if not self.home_bar_due then UIManager:setDirty(self.ui) end
+        end
     end
+    local over_home = self.home_bar_due
     -- A stepper tap that changed only its own row refreshes that row.
     if row_only and not refresh_strip and same_layout and old.h == panel_h and before and #before == #signatures then
         local changed
@@ -1752,30 +1922,63 @@ function Panel:updateItems(target_page, target_item_id)
         if not changed and part then
             region = rect(self.dimen.x + part.x, self.dimen.y + part.y, part.widget.width, part.widget.height)
             covers = part.widget.item ~= nil and part.widget.item.kobo_card ~= nil and covers
+            if strip then region = region:combine(strip.dimen) end
         end
     end
-    -- Refresh both sides of a whole-page transition, never a list step.
+    -- About Fern, a statistics page and Narration settings get a full refresh on entry and return, never at a list
+    -- step. Settings changes without a flash, like the other categories (docs/display.md says why).
     local depth = #self.item_table_stack
     local page = self.page_scopes[depth]
     if self.item_table.kobo_about then page = "about"
     elseif self.item_table.kobo_key == "settings" then page = "settings" end
-    if page ~= self.showing_page then
+    local paint_all = panel_h + cut < old.h + cut_before
+    local step = page ~= self.showing_page
+    -- The windows below may look different: this step paints them and refreshes the whole screen. Within one kind
+    -- of page that happens only when they are painted anyway.
+    if (self.may_change_below or rail_changed) and (step or paint_all) then
+        self.may_change_below = nil
+        paint_all, region = true, rect(0, 0, self.screen_size.w, self.screen_size.h)
+    end
+    if step then
+        local quiet = QUIET[page or "none"] and QUIET[self.showing_page or "none"]
+        -- A redraw of Home left waiting under About Fern shares this refresh.
+        if self.showing_page == "about" and self.end_wait then self.end_wait() end
         self.showing_page = page
-        UIManager:setDirty("all", "full")
-        return
+        -- The windows below are painted again only when they may look different or the panel uncovers part of
+        -- them. A window over the panel, as the minified player can be, may be see-through, so it needs them too.
+        paint_all = paint_all or UIManager:getNthTopWidget() ~= self.show_parent
+        if not quiet then
+            -- Folders always paint them.
+            if paint_all or self.host == "home" and not self.paints_home_strip then
+                UIManager:setDirty("all", "full")
+            else
+                UIManager:setDirty(self.show_parent)
+                UIManager:setDirty(nil, "full") -- dithered when any window is, as with "all"
+            end
+            return
+        end
     end
-    if cancelled_press and not region:contains(cancelled_press) then
-        UIManager:setDirty(nil, "ui", cancelled_press, covers or nil)
-    end
-    -- Cover art refreshes dithered.
-    UIManager:setDirty(panel_h < old.h and "all" or self.show_parent, function()
-        return fresh and "flashui" or "ui", region, covers or nil
+    -- Cover art refreshes dithered, and so does the opening over a Home that shows covers.
+    UIManager:setDirty(paint_all and "all" or self.show_parent, function()
+        return fresh and "flashui" or "ui", region, covers or over_home and self.ui.dithered or nil
     end)
 end
 
 function Panel:paintTo(bb, x, y)
     local parts = self.parts
     if not parts then return end
+    if parts.text then return parts.text:paintTo(bb, x, y + self.top) end
+    if self.home_bar_due then
+        self.home_bar_due = nil
+        local bar = package.loaded.kobo_reader_chrome.homeStatusBar(self.ui)
+        if bar then
+            -- A mark that changed since Home's last paint asks for its refresh and a paint of Home. The refresh
+            -- stays; this paint is the one it asked for, so only a request from before it stays too.
+            local waiting = UIManager._dirty[self.ui]
+            bar:paintTo(bb, bar.dimen.x, bar.dimen.y)
+            UIManager._dirty[self.ui] = waiting
+        end
+    end
     local p = palette
     local top = y + self.top
     local h = self.dimen.h
@@ -1787,8 +1990,19 @@ function Panel:paintTo(bb, x, y)
     for _, part in ipairs(parts.head) do part.widget:paintTo(bb, x + part.x, top + part.y) end
     local line = math.max(1, u(1.5))
     fill(bb, x + self.rail_w + self.pad_l, top + self.head_h - line, self.content_w, line, p.head_line)
+    local left = x + self.rail_w + self.pad_l
+    if parts.divider_h then
+        fill(bb, left + math.floor(self.content_w / 2), top + parts.divider_y, u(1), parts.divider_h, p.row_line)
+    end
+    if parts.pager_y then fill(bb, left, top + parts.pager_y, self.content_w, u(1), p.row_line) end
     for _, part in ipairs(parts.rows) do part.widget:paintTo(bb, x + part.x, top + part.y) end
+    if parts.strip then parts.strip:paintTo(bb, x + self.rail_w, top + parts.strip_y) end
     fill(bb, x, top + h - u(2), self.width, u(2), p.edge)
+    if parts.cut then
+        parts.cut(top + h, self.width, function(left, span, height)
+            bb:paintRect(x + left, top + h, span, height, BB.COLOR_WHITE)
+        end)
+    end
 end
 
 function Panel:propagateEvent(event)
@@ -1817,6 +2031,33 @@ function Panel:onSwipe(_, ges)
     return true
 end
 
+-- Layout's Font page turns its own pages.
+function Panel:turnPage(target)
+    local page = self.parts and self.parts.text
+    if not page then return false end
+    if page:control(target) then page:activate(target) end
+    return true
+end
+
+function Panel:onNextPage()
+    return self:turnPage("next") or TouchMenu.onNextPage(self)
+end
+
+function Panel:onPrevPage()
+    return self:turnPage("prev") or TouchMenu.onPrevPage(self)
+end
+
+-- Opens a setting drawn on Layout, from wherever the panel is.
+function Panel:openTextSetting(key)
+    for i, tab in ipairs(self.closed and {} or self.tab_item_table) do
+        if tab.mount_text then
+            self:switchMenuTab(i)
+            if self.parts and self.parts.text then self.parts.text:openSetting(key) end
+            return
+        end
+    end
+end
+
 function Panel:onShow()
     self.visible = true
     -- Shown by a host that created it with not_shown: build (and flash) now.
@@ -1825,12 +2066,32 @@ function Panel:onShow()
     end
 end
 
+-- Closed: a narration that still waits shows its clock and Cancel in the book from here on, and a failure that was not
+-- seen shows its window. `returns`: a panel that comes back after a rotation tells that failure itself.
+function Panel:leaveNarration(returns)
+    local plugin = self.ui and self.ui.audiobook
+    local request = plugin and plugin.narrationWait and plugin:narrationWait()
+    if request and request.reveal and not self.host_closing
+            and (request.panel == self or request.failure and not returns) then request.reveal() end
+end
+
 function Panel:onCloseWidget()
-    Press.cancel(self)
     self.visible = false
+    self.page_request = nil
     self.closed = true
+    -- A redraw of Home that waits for a pause in the taps (2-clean-library-grid.lua) comes now.
+    if self.end_wait then self.end_wait(self.host_closing) end
     if self.queued then UIManager:unschedule(self.queued); self.queued = nil end
+    -- Storyteller on Home: a sign-in started from this panel and still waiting
+    -- for approval stops with it (FernStorytellerAccount.lua; the plugin's own
+    -- onCloseWidget does this in a book). A close for a rotation leaves it
+    -- waiting: the code dialog stays up, and the panel that comes back, or
+    -- the next one, stops it when the reader closes that.
+    if self.host == "home" and not self.reflow_close and M.storyteller and M.storyteller.panelClosed then
+        pcall(M.storyteller.panelClosed, self.ui)
+    end
     self:freeWidgets()
+    self:leaveNarration(self.returns)
     -- As stock TouchMenu: no flash while the host is being replaced (opening a
     -- book, reloading); the next window owns that refresh.
     if self.ui and self.ui.tearing_down then return end
@@ -1841,37 +2102,71 @@ function Panel:onCloseWidget()
     end
 end
 
+-- Building these pages changes or asks something: the fallback fonts forget
+-- saved ones, News downloader makes its folder and file, and Bluetooth
+-- settings ask the radio. Search lists their rows and leaves the pages alone.
+local unbuilt = { font_ui_fallbacks = true, news_downloader = true, audiobook_bluetooth = true }
+
+-- A label that takes work to make has a plain name for the search, which so
+-- never asks for the label.
+local function searchText(item) return item.kobo_search_name or getMenuText(item) end
+
 -- Search the panel’s current menu so results open the same Settings pages.
--- Keep the native search dialog and result list.
+-- A row that asks not to be searched is listed too, without its page.
+-- FernMenuSearch.lua shows them; self.searched_rows has how each row looks.
 function Panel:search(query)
     local lowercase = require("ffi/utf8proc").lowercase
     local results, searched_rows = {}, {}
     self.searched_rows = searched_rows
+    local place -- where the walk is, as far as rowGlyph asks a panel
     local function walk(rows, path, breadcrumb, depth)
         if rows.ignored_by_menu_search or depth >= 10 then return end
         for i, item in ipairs(rows) do
-            if type(item) == "table" and not item.ignored_by_menu_search then
-                local ok, text = pcall(getMenuText, item)
-                if ok and type(text) == "string" and text ~= "" then
+            if type(item) == "table" then
+                local ok, text = pcall(searchText, item)
+                -- As the page shows it: a card has a label, not a row's text.
+                local shown = item.kobo_card and item.kobo_card.label or ok and type(text) == "string" and rowText(text)
+                if shown and shown ~= "" then
                     local target = path .. "." .. i
-                    local trail = breadcrumb .. "\n→ " .. text
-                    searched_rows[target] = { id = item.id, text = text }
-                    local old_bluetooth_name = item.id == "audiobook_bluetooth"
-                        and (query == "headphones" or query == "headphone")
-                    if old_bluetooth_name or lowercase(text):find(query, 1, true) then
-                        results[#results + 1] = {text, nil, target, trail}
+                    local trail = breadcrumb .. "\n→ " .. shown
+                    local enabled = item.enabled
+                    if item.enabled_func then
+                        local asked, value = pcall(item.enabled_func)
+                        if asked then enabled = value end
                     end
-                    local children = item.sub_item_table
-                    if item.sub_item_table_func then
-                        local built, value = pcall(item.sub_item_table_func)
-                        children = built and value or nil
+                    searched_rows[target] = { id = item.id, text = text, glyph = rowGlyph(item, shown, place),
+                        off = enabled == false, choice = item.radio }
+                    if lowercase(shown):find(query, 1, true) then
+                        results[#results + 1] = {shown, nil, target, trail}
                     end
-                    if type(children) == "table" then walk(children, target, trail, depth + 1) end
+                    -- A disabled row itself can be shown. Its children cannot
+                    -- be reached by openMenu, nor can a text input be entered.
+                    if (item.sub_item_table or item.sub_item_table_func) and item.enabled ~= false
+                            and not item.ignored_by_menu_search and not unbuilt[item.id]
+                            and not item.tap_input and not item.tap_input_func then
+                        local allowed, enabled = true, true
+                        if item.enabled_func then allowed, enabled = pcall(item.enabled_func) end
+                        if allowed and enabled ~= false then
+                            local children = item.sub_item_table
+                            if item.sub_item_table_func then
+                                local built, value = pcall(item.sub_item_table_func)
+                                children = built and value or nil
+                            end
+                            if type(children) == "table" then
+                                place.settings_glyph_pages[depth + 1] = submenuGlyphPage(place, item, text)
+                                place.item_table_stack[depth + 1] = rows
+                                walk(children, target, trail, depth + 1)
+                                place.item_table_stack[depth + 1] = nil
+                            end
+                        end
+                    end
                 end
             end
         end
     end
     for i, tab in ipairs(self.tab_item_table) do
+        place = { host = self.host, tab_item_table = self.tab_item_table, cur_tab = i,
+            item_table_stack = {}, settings_glyph_pages = {} }
         walk(tab, tostring(i), tab.kobo_caption or "", 0)
     end
     return results
@@ -1879,6 +2174,7 @@ end
 
 function Panel:onShowMenuSearch()
     if self.closed then return true end
+    if self:openPage("search") then return true end
     TouchMenu.onShowMenuSearch(self)
     return true
 end
@@ -1901,8 +2197,12 @@ function Panel:openMenu(path, _, before_show)
         if type(item) ~= "table" then return end
         prefix = prefix .. "." .. index
         local expected = self.searched_rows and self.searched_rows[prefix]
-        if expected and (expected.id ~= item.id or expected.text ~= getMenuText(item)) then return end
+        if expected and (expected.id ~= item.id or expected.text ~= searchText(item)) then return end
         if #parts == 0 then
+            if item.fern_font_settings and self.parts and self.parts.text then
+                self.parts.text:openSetting("font")
+                return true
+            end
             item.menu_item_id = item.menu_item_id or tostring(item)
             self:updateItems(nil, item.menu_item_id)
             return true
@@ -1915,6 +2215,7 @@ function Panel:openMenu(path, _, before_show)
         -- The projected path only enters a menu. A changed submenu cannot
         -- fall through to a row action while opening search results.
         local link = setmetatable({
+            kobo_search_path = true,
             sub_item_table = children,
             sub_item_table_func = false,
         }, { __index = item })
@@ -1947,6 +2248,315 @@ local function documentKind(ui)
     return ui.document.koptinterface ~= nil and "kopt" or "cre"
 end
 
+-- Register once with the panel, before a reader opens it. The native
+-- submenus and their file reads stay lazy.
+local function optionalTools(key, file)
+    local ok, tools = pcall(function() return package.loaded[key] or dofile(directory .. file) end)
+    if ok and type(tools) == "table" and tools.decorate then return tools end
+end
+local extensions = optionalTools("fern_extensions", "FernExtensions.lua")
+local languages = optionalTools("fern_language_tools", "FernLanguageTools.lua")
+local toolsFor = { plugin_management = extensions, patch_management = extensions, profiles = extensions,
+    language = languages, language_support = languages, font_ui_fallbacks = languages,
+    hotkeys = languages, external_keyboard = languages }
+
+local presentation = {
+    doc_setting_tweak = { _("Folder defaults"), "folder" },
+    advanced_settings = { _("Edit Fern defaults"), "setting" },
+    audiobook_bluetooth = { _("Bluetooth settings"), "bt" },
+    auto_straighten = { _("Automatically straighten pages"), "rotate" },
+    autodim = { _("Automatic dimmer"), "dim" },
+    autoshutdown = { _("Power off after"), "power" },
+    autosuspend = { _("Sleep after"), "timer" },
+    autoturn = { _("Automatic page turns"), "timer" },
+    autowarmth = { _("Automatic warmth"), "sunset" },
+    b_page_margin = { _("Bottom margin"), "margin" },
+    background_cleanup = { _("Background cleanup"), "brush" },
+    battery_statistics = { _("Battery statistics"), "battery" },
+    block_rendering_mode = { _("Render mode"), "book" },
+    book_info = { _("Book info"), "book" },
+    book_map = { _("Book map"), "map" },
+    book_shortcuts = { _("Book shortcuts"), "bolt" },
+    book_status = { _("Book status"), "info" },
+    bookmark_browser = { _("Browse annotations"), "highlight" },
+    bookmark_browsing_mode = { _("Browse by bookmark"), "mark" },
+    calibre = { _("Calibre"), "computer" },
+    change_font = { _("Font"), "type" },
+    cjk_width_scaling = { _("Chinese, Japanese and Korean character width"), "spacing" },
+    cloud_storage = { _("Cloud storage"), "server" },
+    cloudstorage = { _("Cloud storage+"), "cloud" },
+    collections = { _("Collections & favorites"), "layers" },
+    color_rendering = { _("Color rendering"), "palette" },
+    contrast = { _("Contrast"), "contrast" },
+    dictionary_lookup = { _("Dictionary"), "book" },
+    dictionary_settings = { _("Dictionary settings"), "setting" },
+    djvu_render_mode = { _("DjVu render mode"), "layers" },
+    embedded_css = { _("Embedded style"), "brush" },
+    embedded_fonts = { _("Embedded fonts"), "type" },
+    exporter = { _("Export highlights"), "upload" },
+    file_search = { _("File search"), "search" },
+    file_search_results = { _("Last file search results"), "clock" },
+    filebrowser_settings = { _("Files & Home folder"), "file" },
+    follow_links = { _("Links"), "link" },
+    font_base_weight = { _("Font weight"), "type" },
+    font_fine_tune = { _("Font size"), "font-size" },
+    font_gamma = { _("Contrast"), "contrast" },
+    font_hinting = { _("Font hinting"), "type" },
+    font_kerning = { _("Font kerning"), "type" },
+    forced_ocr = { _("Force text recognition (OCR)"), "type" },
+    fulltext_search_settings = { _("Find in book settings"), "search" },
+    go_to = { _("Go to page"), "goto" },
+    go_to_next_location = { _("Next location"), "skip" },
+    go_to_previous_location = { _("Previous location"), "back" },
+    h_page_margins = { _("Left and right margins"), "margin" },
+    hide_nonlinear_flows = { _("Hide non-linear sections"), "eye" },
+    highlight_options = { _("Highlight settings"), "highlight" },
+    history = { _("Recently opened"), "clock" },
+    httpremote = { _("HTTP inspector"), "server" },
+    hw_dithering = { _("Hardware dithering"), "grid" },
+    justification = { _("Text alignment"), "align" },
+    keep_alive = { _("Keep device awake"), "cup" },
+    language = { _("Language"), "language" },
+    language_support = { _("Language support"), "globe" },
+    library_grid_layout = { _("Rows & columns"), "columns" },
+    library_home_background = { _("Home background"), "image" },
+    library_list_settings = { _("List settings"), "list" },
+    library_reading_progress = { _("Reading progress"), "progress" },
+    library_shelf_style = { _("Shelf style"), "brush" },
+    library_show_shelves = { _("Show shelves"), "shelf" },
+    line_spacing = { _("Line spacing"), "spacing" },
+    long_press = { _("Long-press on text"), "type" },
+    max_columns = { _("Document columns"), "columns" },
+    more_tools = { _("Other registered tools"), "tools" },
+    move_to_archive = { _("Move to archive"), "archive" },
+    network = { _("Network tools"), "tools" },
+    network_wifi = { _("Wi-Fi"), "wifi" },
+    news_downloader = { _("News downloader"), "news" },
+    nightmode_document = { _("Invert document"), "moon" },
+    nightmode_images = { _("Invert images"), "moon" },
+    opds = { _("OPDS catalog"), "library" },
+    physical_buttons_setup = { _("Physical buttons"), "page-button" },
+    font_ui_fallbacks = { _("Fallback fonts"), "type" },
+    open_previous_document = { _("Continue reading"), "reopen" },
+    page_browser = { _("Page browser"), "thumbs" },
+    page_gap_height = { _("Page gap"), "spacing" },
+    page_margin = { _("Page margin"), "margin" },
+    page_opt = { _("Remove watermarks"), "x" },
+    page_scroll = { _("View mode"), "pages" },
+    page_turns = { _("Page turns"), "pages" },
+    patch_management = { _("Manage patches"), "patch" },
+    plugin_management = { _("Manage plugins"), "puzzle" },
+    plugins_disable_external = { _("Disable external plugins and user patches"), "x" },
+    poweroff = { _("Power off Kobo"), "power" },
+    profiles = { _("Profiles"), "actions" },
+    progress_sync = { _("Progress sync"), "sync" },
+    qrclipboard = { _("QR code from clipboard"), "qr" },
+    quality = { _("Image quality"), "image" },
+    read_timer = { _("Reading timer"), "timer" },
+    reboot = { _("Restart Kobo"), "refresh" },
+    render_dpi = { _("Zoom (dpi)"), "zoom" },
+    report_bug = { _("Report a bug"), "bug" },
+    restart_koreader = { _("Restart Fern"), "refresh" },
+    rotation_mode = { _("Rotation for this book"), "rotate" },
+    saturation = { _("Saturation"), "droplet" },
+    screen = { _("Display settings provided by extensions"), "setting" },
+    screen_dpi = { _("Screen density (dpi)"), "dots" },
+    screen_eink_opt = { _("Screen refresh"), "redraw" },
+    screen_notification = { _("Notifications"), "bell" },
+    screen_rotation = { _("Device rotation"), "rotate" },
+    screensaver = { _("Sleep screen"), "sleep" },
+    scrolling = { _("Scrolling"), "scroll" },
+    search_menu = { _("Menu search"), "search" },
+    set_render_style = { _("Render style"), "type" },
+    skim_to = { _("Skim book"), "slider" },
+    sleep = { _("Sleep now"), "sleep" },
+    smooth_scaling = { _("Image scaling"), "image" },
+    ssh = { _("SSH"), "terminal" },
+    statistics = { _("Reading statistics"), "stats" },
+    status_bar = { _("Reading footer"), "footer" },
+    status_line = { _("Alternate reading display"), "topbar" },
+    storage = { _("Storage"), "hard-drive" },
+    storyteller_sync = { _("Storyteller"), "book-check" },
+    style_tweaks = { _("Style tweaks"), "brush" },
+    sync_t_b_page_margins = { _("Link top and bottom margins"), "link" },
+    synchronize_time = { _("Synchronize clock"), "sync" },
+    t_page_margin = { _("Top margin"), "margin" },
+    table_of_contents = { _("Chapters"), "list" },
+    text_editor = { _("Text editor"), "edit" },
+    text_wrap = { _("Reflow"), "align" },
+    time = { _("Time and date"), "time" },
+    translate_current_page = { _("Translate current page"), "language" },
+    translation_settings = { _("Translation"), "speech" },
+    trim_page = { _("Cropping"), "crop" },
+    typography = { _("Typography"), "align" },
+    units = { _("Units"), "ruler" },
+    view_mode = { _("View mode"), "pages" },
+    visible_pages = { _("Two columns"), "columns" },
+    vocabbuilder = { _("Vocabulary builder"), "list-checks" },
+    wallabag = { _("Wallabag"), "file" },
+    white_threshold = { _("White threshold"), "sun" },
+    wikipedia_lookup = { _("Wikipedia"), "globe" },
+    wikipedia_settings = { _("Wikipedia settings"), "setting" },
+    word_expansion = { _("Word expansion"), "spacing" },
+    word_spacing = { _("Word gap"), "spacing" },
+    writing_direction = { _("Writing direction"), "align" },
+    zoom_direction = { _("Zoom direction"), "zigzag" },
+    zoom_factor = { _("Zoom factor"), "zoom" },
+    zoom_mode_genus = { _("Zoom to"), "zoom" },
+    zoom_mode_type = { _("Fit"), "focus" },
+    zoom_overlap_h = { _("Horizontal overlap"), "spacing" },
+    zoom_overlap_v = { _("Vertical overlap"), "spacing" },
+    zoom_range_number = { _("Zoom range"), "zoom" },
+}
+
+local function project(item, fields)
+    return setmetatable(fields, { __index = item })
+end
+
+local function filterPreferences(rows)
+    local out = {}
+    for _i, child in ipairs(rows) do
+        if child.text == _("History settings") and child.sub_item_table then
+            local history = {}
+            for _i, action in ipairs(child.sub_item_table) do
+                if action.text ~= _("Clear history of deleted files") then history[#history + 1] = action end
+            end
+            child = project(child, { sub_item_table = history })
+        end
+        if child.text ~= _("List settings") then out[#out + 1] = child end
+    end
+    return out
+end
+
+-- Keep the native order editor (including Fern's hidden page-count guard)
+-- next to the switches it orders. Do not change the saved footer or presets.
+local function footerRows(rows)
+    local toggles, configure, arrange
+    for _i, row in ipairs(rows) do
+        if row.text == _("Status bar items") then toggles = row end
+        if row.text == _("Configure items") then configure = row end
+    end
+    if not (toggles and toggles.sub_item_table and configure and configure.sub_item_table) then return end
+    local appearance = {}
+    for _i, row in ipairs(configure.sub_item_table) do
+        if row.text == _("Arrange items in status bar") then arrange = row
+        else appearance[#appearance + 1] = row end
+    end
+    if not arrange then return end
+    local choices = { project(arrange, { text = _("Change order"), kobo_icon = "sort" }) }
+    for _i, row in ipairs(toggles.sub_item_table) do
+        local read = row.text_func
+        if read then
+            -- Keep the live symbol supplied by ReaderFooter for this indicator.
+            row = project(row, { text_func = function()
+                local text = read()
+                local symbol = text:match("^%S+ memory usage (%(.*%))$")
+                return symbol and _("Fern memory usage") .. " " .. symbol or text
+            end })
+        end
+        choices[#choices + 1] = row
+    end
+    for i, row in ipairs(rows) do
+        if row == toggles then rows[i] = project(row, { text = _("Reading footer items"), sub_item_table = choices })
+        elseif row == configure then
+            rows[i] = project(row, { text = _("Reading footer appearance"), sub_item_table = appearance })
+        end
+    end
+end
+
+-- Only look for an image when opening Wallpaper options or searching.
+-- Use the same non-recursive scan and file cap as the native random picker.
+local function hasCustomImage()
+    local mode = G_reader_settings:readSetting("screensaver_type")
+    if mode == "document_cover" then
+        local path = G_reader_settings:readSetting("screensaver_document_cover")
+        return type(path) == "string" and path ~= "" and require("libs/libkoreader-lfs").attributes(path, "mode") == "file"
+    elseif mode == "random_image" then
+        local dir = G_reader_settings:readSetting("screensaver_dir")
+        if type(dir) ~= "string" or dir == "" then return false end
+        local registry = require("document/documentregistry")
+        local found = false
+        require("util").findFiles(dir, function(path, name)
+            if not found and name:sub(1, 2) ~= "._" then found = registry:isImageFile(path) end
+        end, false, G_reader_settings:readSetting("screensaver_max_files") or 256)
+        return found
+    end
+end
+
+-- Move the existing fill choices only. Stretch, rotation and every cover
+-- control still use their own callbacks. Re-evaluate after changing Wallpaper.
+local function wallpaperRows(rows, crop, book)
+    for i, row in ipairs(rows) do
+        if row.text == _("Wallpaper") and row.sub_item_table then
+            local choices, options, border = {}, {}, nil
+            for _i, child in ipairs(row.sub_item_table) do
+                if child.text == _("Border fill, rotation, and fit") then border = child
+                elseif child.radio then choices[#choices + 1] = child
+                else options[#options + 1] = child end
+            end
+            local fields = border and border.sub_item_table
+            if fields and #choices > 0 and fields[1] and fields[1].text == _("Black fill")
+                    and fields[2] and fields[2].text == _("White fill")
+                    and fields[3] and fields[3].text == _("No fill") then
+                rows[i] = project(row, { kobo_icon = "image", sub_item_table = choices })
+                local function build()
+                    local result = { kobo_wallpaper_options = true }
+                    local tail = {}
+                    for _i, option in ipairs(options) do
+                        if option.text == _("Ignore book cover") then
+                            result[#result + 1] = project(option, { text = _("Skip the book cover"), kobo_icon = "image", checked_func = false })
+                        elseif option.text == _("Postpone screen update after wake-up") then
+                            tail[#tail + 1] = project(option, { text = _("Wake message"), kobo_icon = "note" })
+                        else
+                            tail[#tail + 1] = option
+                        end
+                    end
+                    for j = 4, #fields do
+                        local field = fields[j]
+                        local function enabled()
+                            return (not border.enabled_func or border.enabled_func()) and field.enabled ~= false
+                                and (not field.enabled_func or field.enabled_func())
+                        end
+                        if j == 4 and field.text_func then
+                            result[#result + 1] = project(field, {
+                                text = _("Cover stretch limit"), text_func = false, kobo_icon = "ruler",
+                                enabled_func = enabled, checked_func = false, keep_menu_open = true,
+                                mandatory_func = function()
+                                    if G_reader_settings:readSetting("screensaver_stretch_images") == false then return _("Off") end
+                                    local limit = G_reader_settings:readSetting("screensaver_stretch_limit_percentage")
+                                    return limit and tostring(limit) .. "%" or _("Full stretch")
+                                end,
+                            })
+                        else
+                            result[#result + 1] = project(field, { enabled_func = enabled, kobo_icon = "image" })
+                        end
+                    end
+                    local full = G_reader_settings:readSetting("screensaver_stretch_images") ~= false
+                        and not G_reader_settings:readSetting("screensaver_stretch_limit_percentage")
+                    if not full and hasCustomImage() then
+                        result[#result + 1] = project(border, {
+                            text = _("Custom image fill"), kobo_icon = "layers",
+                            sub_item_table = { fields[1], fields[2], fields[3] },
+                            mandatory_func = function()
+                                for j = 1, 3 do
+                                    if fields[j].checked_func and fields[j].checked_func() then return fields[j].text end
+                                end
+                            end,
+                        })
+                    end
+                    for _, option in ipairs(tail) do result[#result + 1] = option end
+                    return result
+                end
+                table.insert(rows, i + 1, M.groupRow(_("Wallpaper options"), "setting", build))
+            end
+            if crop and M.sleepCropRows then
+                for offset, control in ipairs(M.sleepCropRows(crop, book)) do table.insert(rows, i + offset - 1, control) end
+            end
+            break
+        end
+    end
+end
+
 -- Build the rail tabs for a host from the live menu tree.
 -- extras.tabs(native, group, kind, items) returns the rail tabs: native(id) binds
 -- one live item (or a ReaderConfig option), group(label, destination) one plan
@@ -1977,19 +2587,32 @@ function M.build(host, ui, tab_item_table, extras)
     -- MenuSorter marks items outside the menu order as NEW; a placed one has a home.
     local orphan = require("ui/menusorter").orphaned_prefix
 
-    -- A native container keeps the children that are not placed elsewhere.
-    local labels = {
-        status_bar = _("Reading footer & indicators"),
-        filebrowser_settings = _("File browser preferences"),
-        advanced_settings = _("Edit KOReader defaults"),
-        screen_rotation = _("Rotation"),
-        audiobook_bluetooth = _("Bluetooth settings"),
-    }
-    local function nativeRow(id, label, glyph)
+    -- Native values, holds and enable predicates belong to the original row.
+    -- Change only its presentation in the panel.
+    -- A few registrations open their own page through a callback.
+    local pages = { history = true, collections = true, statistics = true, read_timer = true,
+        calibre = true, cloudstorage = true, opds = true, storage = true, plugin_management = true, patch_management = true }
+    local direct = { open_previous_document = true, cloud_storage = true, search_menu = true, table_of_contents = true, go_to = true,
+        change_font = true, zoom_mode_genus = true, trim_page = true }
+    local function nativeRow(id, label, glyph, probe)
+        local style = presentation[id]
+        if style then
+            glyph = glyph or style[2]
+            if id == "open_previous_document" or not (by_id[id] and by_id[id].text_func) then label = label or style[1] end
+        end
         local item = by_id[id]
         if item then
             used[id] = true
-            if id == "search_menu" then
+            if id == "open_previous_document" and item.text_func then
+                local previous = item.text_func
+                item = project(item, { mandatory_func = function()
+                    local name = previous()
+                    if name ~= _("Open previous document") then return name end
+                end })
+            elseif id == "change_font" then
+                label = _("Font")
+                item = project(item, { mandatory_func = function() return ui.font and ui.font.font_face or "" end })
+            elseif id == "search_menu" then
                 item = setmetatable({
                     keep_menu_open = true,
                     callback = function(menu) return menu:onShowMenuSearch() end,
@@ -2001,7 +2624,6 @@ function M.build(host, ui, tab_item_table, extras)
                     sub_item_table = false,
                 }, { __index = item })
             end
-            label = label or labels[id]
             if id == "network_wifi" and Device:isKobo() then
                 local chrome = package.loaded.kobo_reader_chrome
                 local popups = chrome and chrome.StatusPopups
@@ -2014,11 +2636,12 @@ function M.build(host, ui, tab_item_table, extras)
                     }, { __index = item })
                 end
             end
-            -- More › Help › About opens the About Fern page (the
+            -- More › About Fern opens the protected page (the
             -- stock menus keep 2-fern-name.lua's dialog).
             if id == "about" and M.about then
-                return setmetatable({ sub_item_table_func = M.about.page, menu_item_id = "kobo_native:about" },
-                    { __index = item })
+                local about = M.about.row()
+                about.kobo_plain_action = true
+                return project(item, about)
             end
             if id == "frontlight" then
                 return setmetatable({ callback = function(menu)
@@ -2035,58 +2658,70 @@ function M.build(host, ui, tab_item_table, extras)
             if item.new and orphan and type(text) == "string" and text:sub(1, #orphan) == orphan then
                 item = setmetatable({ text = text:sub(#orphan + 1) }, { __index = item })
             end
+            local tools = toolsFor[id]
+            if probe and tools then
+                if id == "hotkeys" and not (Device:hasKeyboard() or Device:hasScreenKB()) then return end
+                if item.sub_item_table and not item.sub_item_table_func and #item.sub_item_table == 0 then return end
+                return item
+            end
             if item.sub_item_table and not item.sub_item_table_func then
                 local kept = {}
                 for k, v in pairs(item.sub_item_table) do
                     if type(k) ~= "number" then kept[k] = v end
                 end
-                for _, child in ipairs(item.sub_item_table) do
-                    if not (child.id and placed[child.id] ~= nil and child.id ~= id) then
+                for _i, child in ipairs(item.sub_item_table) do
+                    if not (child.id and placed[child.id] ~= nil and child.id ~= id)
+                            and not (id == "menu_activate" and child.text == _("Auto-show bottom menu")) then
                         kept[#kept + 1] = child
                     end
                 end
                 if #kept == 0 then return end
                 local changed = #kept ~= #item.sub_item_table
-                -- Only the panel copy gets the optional Sleep screen control.
-                local crop = id == "screensaver" and package.loaded.fern_sleep_crop
-                if crop and M.sleepCropRows then
+                if id == "dictionary_settings" then
+                    -- Manage dictionaries has no ID. Only this callback has
+                    -- both a live count and an availability check.
                     for i, child in ipairs(kept) do
-                        if child.text == _("Wallpaper") then
-                            local book = host == "reader" and ui.document and ui.doc_settings
-                            for offset, row in ipairs(M.sleepCropRows(crop, book)) do
-                                table.insert(kept, i + offset, row)
-                            end
+                        if child.text_func and child.enabled_func and child.keep_menu_open and child.callback then
+                            kept[i] = project(child, { kobo_chevron = true })
                             changed = true
-                            break
                         end
                     end
+                elseif id == "screensaver" then
+                    wallpaperRows(kept, package.loaded.fern_sleep_crop, host == "reader" and ui.doc_settings)
+                    changed = true
+                elseif id == "status_bar" then
+                    footerRows(kept)
+                    changed = true
+                elseif id == "filebrowser_settings" then
+                    kept, changed = filterPreferences(kept), true
                 end
                 if changed then
                     local proxy = setmetatable({ sub_item_table = kept }, { __index = item })
                     item = proxy
                 end
             end
-            if id == "report_bug" then glyph = glyph or "note" end
+            if tools then
+                item = tools.decorate(id, item, ui)
+                if not item then return end
+            end
             if label or glyph then
                 item = setmetatable({ text = label or nil, text_func = not label and item.text_func or false,
-                    kobo_icon = glyph }, { __index = item })
+                    kobo_icon = glyph, kobo_plain_action = direct[id], kobo_chevron = pages[id] }, { __index = item })
             end
             -- A proxy is new on each rebuild: give it an id that is not.
             if item ~= by_id[id] then rawset(item, "menu_item_id", "kobo_native:" .. tostring(id)) end
             return item
         end
-        if id == "bluetooth_settings_shortcut" then
-            local bluetooth = by_id.audiobook_bluetooth
-            if bluetooth then
-                return {
-                    text = label or _("Bluetooth settings"),
-                    kobo_icon = glyph or "bt",
-                    menu_item_id = "kobo_native:bluetooth_settings_shortcut",
-                    ignored_by_menu_search = true,
-                    sub_item_table = bluetooth.sub_item_table,
-                    sub_item_table_func = bluetooth.sub_item_table_func,
-                }
-            end
+        if id == "cloud_storage" and host == "reader" and ui.menu and ui.menu.onShowCloudStorage then
+            return { text = label, kobo_icon = glyph, kobo_plain_action = true,
+                menu_item_id = "kobo_native:cloud_storage",
+                callback = function() return ui.menu:onShowCloudStorage() end }
+        end
+        -- Home has no Storyteller Sync instance (the plugin loads with a book):
+        -- FernStorytellerAccount.lua builds the page from the plugin's own rows
+        -- that work without a book, or gives no row.
+        if id == "storyteller_sync" and host == "home" then
+            return M.storyteller and M.storyteller.homeRow(ui, label, glyph) or nil
         end
         if id == "choose_network" then
             local chrome = package.loaded.kobo_reader_chrome
@@ -2103,42 +2738,134 @@ function M.build(host, ui, tab_item_table, extras)
         end
         -- A ReaderConfig option of the open document.
         if kind and panel_ref then
-            return M.optionItem(panel_ref, ui, id, label, glyph)
+            local option = M.optionItem(panel_ref, ui, id, label, glyph)
+            if option and direct[id] then option.kobo_plain_action = true end
+            return option
         end
     end
 
     -- Rows of a destination: its native items for this format, then its
     -- nonempty child destinations.
-    local function groupItems(name)
+    local order = {
+        ["Settings › Connections"] = { "Wi-Fi", "audiobook_bluetooth", "Device & USB", "network", "ssh" },
+        ["Settings › Controls"] = { "Gesture bindings", "physical_buttons_setup", "Navigation" },
+        ["Settings › Sleep & power"] = { "sleep", "autosuspend", "autoshutdown", "keep_alive", "Sleep cover & waking" },
+        ["Settings › System & language"] = { "language", "language_support", "Keyboard & lists" },
+        ["Settings › Reading"] = { "status_bar", "status_line", "highlight_options", "Chapter & bookmark settings" },
+        ["More › Support & diagnostics"] = { "report_bug", "Developer tools" },
+    }
+    -- MenuSorter can wrap the button controls in a second Physical buttons
+    -- page. Present the controls at their parent's position in Controls.
+    local function expandButtons(rows, at, parent)
+        local invert, repeatKey, others = nil, nil, {}
+        local function collectButtons(children)
+            for _i, child in ipairs(children) do
+                if child.text == _("Physical buttons") and child.sub_item_table then
+                    collectButtons(child.sub_item_table)
+                elseif child.text == _("Invert page-turn buttons") then
+                    invert = child
+                elseif child.text == _("Disable key repeat") then
+                    repeatKey = child
+                else
+                    others[#others + 1] = child
+                end
+            end
+        end
+        collectButtons(parent.sub_item_table)
+        if not invert then return end
+        -- Preserve the registered item's identity and the control's callbacks.
+        local fields = { sub_item_table = false, sub_item_table_func = false, text_func = false, kobo_icon = "page-button" }
+        for k, v in pairs(invert) do fields[k] = v end
+        rows[at] = project(parent, fields)
+        for j, child in ipairs(others) do table.insert(rows, at + j, child) end
+        if repeatKey then table.insert(rows, at + 1, project(repeatKey, { kobo_icon = "repeat" })) end
+    end
+
+    -- Font discovery is expensive. Ask stock only when opening the picker
+    -- or the explanation, never on the way into the panel.
+    local function expandFonts(rows, at, parent)
+        local build = parent.sub_item_table_func
+        local function split()
+            local all = build()
+            if not (all and all[1] and all[1].text == _("About additional UI fallback fonts")) then return all end
+            local choices = { kobo_title = _("Choose fallback fonts") }
+            for i = 2, #all do choices[i - 1] = all[i] end
+            return choices, all[1]
+        end
+        rows[at] = project(parent, {
+            text = _("Choose fallback fonts"), kobo_plain_action = true, sub_item_table_func = split,
+        })
+        table.insert(rows, at + 1, {
+            text = _("About fallback fonts"), kobo_icon = "info", keep_menu_open = true,
+            callback = function(menu)
+                local choices, about = split()
+                if about and about.callback then about.callback(menu) end
+            end,
+        })
+    end
+    local function groupItems(name, probe)
         local rows = {}
         for _, entry in ipairs(plan.groups[name] or {}) do
             local id, fmt = entry, nil
             if type(entry) == "table" then id, fmt = entry.id, entry.format end
             if not fmt or fmt == kind then
-                local row = nativeRow(id)
+                local row = nativeRow(id, nil, nil, probe)
                 if row then rows[#rows + 1] = row end
             end
         end
         local prefix = name .. " › "
         for i, child in ipairs(plan.order) do
             if child:sub(1, #prefix) == prefix and not child:sub(#prefix + 1):find(" › ", 1, true)
-                and #groupItems(child) > 0 then
+                and #groupItems(child, true) > 0 then
                 local leaf = child:sub(#prefix + 1)
                 local row = M.groupRow(_(leaf), group_glyphs[leaf], function() return groupItems(child) end)
                 row.kobo_destination = child
                 rows[#rows + 1] = row
             end
         end
+        -- Interleave pages with actions. Unknown extensions retain native order.
+        local at = 1
+        for _, key in ipairs(order[name] or {}) do
+            for i = at, #rows do
+                local row = rows[i]
+                if row.id == key or row.menu_item_id == "kobo_option:" .. key or row.kobo_destination == prefix .. key then
+                    table.insert(rows, at, table.remove(rows, i))
+                    at = at + 1
+                    break
+                end
+            end
+        end
+        if name == "Settings › Controls" or name == "Settings › System & language" then
+            for i, row in ipairs(rows) do
+                if row.id == "physical_buttons_setup" and row.sub_item_table then
+                    expandButtons(rows, i, row)
+                    break
+                elseif row.id == "font_ui_fallbacks" and row.sub_item_table_func then
+                    expandFonts(rows, i, row)
+                    break
+                end
+            end
+        end
         return rows
     end
 
     local function group(label, name, glyph)
-        local rows = groupItems(name)
+        -- A group only needs to know whether its entry exists. Decorate
+        -- its rows when opening it or walking into it in Menu search.
+        local rows = groupItems(name, true)
         if #rows == 0 then return end
-        -- A destination with one row opens or runs that row directly.
-        if #rows == 1 then
+        -- Keep Settings pages stable for links from the status bar.
+        if #rows == 1 and not name:match("^Settings › ") then
+            if toolsFor[rows[1].id] then
+                local original = rows[1]
+                rows[1] = project(original, { sub_item_table = false, sub_item_table_func = function()
+                    local row = nativeRow(original.id)
+                    return row.sub_item_table_func and row.sub_item_table_func() or row.sub_item_table
+                end })
+            end
             return setmetatable({ text = label, text_func = false, kobo_icon = glyph,
-                menu_item_id = "kobo_group:" .. name, kobo_destination = name }, { __index = rows[1] })
+                menu_item_id = "kobo_group:" .. name, kobo_destination = name, kobo_group_alias = rows[1] },
+                { __index = rows[1] })
         end
         local row = M.groupRow(label, glyph, function() return groupItems(name) end)
         row.kobo_destination = name
@@ -2175,11 +2902,11 @@ function M.build(host, ui, tab_item_table, extras)
         local tabs = extras.tabs(nativeRow, group, kind, groupItems)
         if not others then findOthers() end
         if #others > 0 then
-            -- Gallery order: Plugins comes before Help.
+            -- Gallery order: Plugins comes before Support & diagnostics.
             local more = tabs[#tabs]
             local at = #more + 1
             for i, row in ipairs(more) do
-                if row.text == _("Help") or row.text == _("Power options") or row.menu_item_id == "kobo_about" then
+                if row.text == _("Support & diagnostics") or row.menu_item_id == "kobo_about" then
                     at = i
                     break
                 end
@@ -2262,20 +2989,42 @@ M.u = u
 M.Row = Row
 M.kit = {
     u = u, ut = ut, rect = rect, face = face, icon = icon, color = color, token = token, fill = fill,
-    fillRound = fillRound, outline = outline, insetTint = insetTint, rowGestures = rowGestures,
-    TextWidget = TextWidget, MEDIUM = MEDIUM, Press = Press,
+    fillRound = fillRound, outline = outline, rowGestures = rowGestures,
+    TextWidget = TextWidget, MEDIUM = MEDIUM,
     palette = function() return palette end,
     rgb = function() return rgb end,
 }
 M.semanticIcon = semanticIcon
 M.findOption = findOption
 
--- About Fern (KoboAbout.lua): the header pill, the More rows and the
--- More › Help › About page. Without it the panel has none of them.
+-- The pill and More both open the same About Fern page.
 local about_ok, About = pcall(function() return dofile(directory .. "KoboAbout.lua")(M) end)
 if about_ok and type(About) == "table" then
     M.about = About
 else
     require("logger").warn("Kobo menu panel: About Fern unavailable:", About)
+end
+-- Storyteller on Home (FernStorytellerAccount.lua): the Storyteller row of
+-- Accounts. Without it Home has no such row.
+local account_ok, Account = pcall(dofile, directory .. "FernStorytellerAccount.lua")
+if account_ok and type(Account) == "table" then
+    -- Only this panel's private copy of the Home adapter. Observe the same
+    -- short-lived sign-in across tab rebuilds and rotation without owning it.
+    local accounts = setmetatable({}, { __mode = "kv" })
+    local standIn = Account.standIn
+    function Account.standIn(class, ui)
+        local account = standIn(class, ui)
+        accounts[account] = ui
+        return account
+    end
+    function Account.waiting(ui)
+        for account, owner in pairs(accounts) do
+            if owner == ui and account.device_auth_polling then return true end
+        end
+        return false
+    end
+    M.storyteller = Account
+else
+    require("logger").warn("Panel: Storyteller on Home unavailable:", Account)
 end
 return M

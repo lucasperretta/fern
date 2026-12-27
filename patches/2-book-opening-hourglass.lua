@@ -29,7 +29,8 @@ reader's full refresh covers it.
   costs nothing; an uncached one is decoded before the first paint. Each open
   logs "Fern opening card: ..." with the book-info time; when an uncached
   decode took longer than M.SLOW_COVER_MS, later opens in that session skip
-  uncached covers (title and author only).
+  uncached covers (title and author only; a book the cover browser has no
+  record of takes both from its Storyteller book when it is linked).
 - The card draws the saved reading position once, before the reader blocks.
   Engine progress never overwrites the book's position or draws a second bar.
 
@@ -92,9 +93,8 @@ local function luma(c)
     return round(0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3])
 end
 
--- "Opening" in the theme's label token: its color on a color screen, its
--- gray without color and at night unless "Keep palette hues" is on, as the
--- popup's header rule does (popups paint gray).
+-- Opening uses the theme label color in both modes. Use its gray when
+-- color rendering is off or the Night mode color transform is missing.
 function M.labelColor()
     local Theme = theme()
     local ok, t = pcall(function() return Theme and Theme.resolved() end)
@@ -112,10 +112,20 @@ end
 local skip_uncached = false
 
 local function infoWithoutCover(file)
+    local info
     local ok, manager = pcall(require, "bookinfomanager")
-    if not (ok and type(manager) == "table" and manager.getBookInfo) then return nil end
-    local got, info = pcall(manager.getBookInfo, manager, file, false)
-    return got and type(info) == "table" and info or nil
+    if ok and type(manager) == "table" and manager.getBookInfo then
+        local got, result = pcall(manager.getBookInfo, manager, file, false)
+        if got and type(result) == "table" then info = result end
+    end
+    -- The Storyteller title and author where the record has none
+    -- (2-fern-storyteller-covers.lua). Nothing is decoded.
+    local Cover = package.loaded.fern_storyteller_cover
+    if type(Cover) == "table" and type(Cover.bookText) == "function" then
+        local got, filled = pcall(Cover.bookText, file, info)
+        if got and type(filled) == "table" then info = filled end
+    end
+    return info
 end
 
 --- The book's info for the card, how the cover was found, and the time it

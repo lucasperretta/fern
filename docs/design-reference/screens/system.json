@@ -1,0 +1,149 @@
+[
+ {
+  "id": "fern-tab",
+  "name": "Fern tab",
+  "where": "Home",
+  "builder": "nickelmenu/fern-tab/options-ui:4",
+  "trigger": "Kobo Home › the second tab",
+  "measurements": "external",
+  "states": [
+   {
+    "tag": "idle",
+    "condition": "The tab with Fern's mark",
+    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+   }
+  ]
+ },
+ {
+  "id": "opening-fern",
+  "name": "Opening Fern…",
+  "where": "Home",
+  "builder": "nickelmenu/koreader:1",
+  "trigger": "Kobo Home › tap the Fern tab",
+  "measurements": "external",
+  "states": [
+   {
+    "tag": "opening",
+    "condition": "“Opening Fern…” on Kobo Home until Fern draws",
+    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+   },
+   {
+    "tag": "failed",
+    "condition": "The launch failed and Kobo Home stays",
+    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+   }
+  ]
+ },
+ {
+  "id": "nickelmenu-list",
+  "name": "NickelMenu list",
+  "where": "Home",
+  "builder": "nickelmenu/fern-tools/README.md:13",
+  "trigger": "Hold the Fern tab",
+  "measurements": "external",
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Tools on Kobo Home",
+    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+   },
+   {
+    "tag": "result",
+    "condition": "A tool's message",
+    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+   }
+  ]
+ },
+ {
+  "id": "start-notices",
+  "name": "Notices at the start",
+  "where": "both",
+  "builder": "patches/2-fern-system-notices.lua:205",
+  "trigger": "Fern starts after a change, an update or a failure",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "customization-failed",
+    "condition": "“A customization did not load” with the file’s name, when a user patch cannot run",
+    "pictures": [
+     {"asset": "1c9e83634eacfa22", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 869, 43], [140, 794, 403, 29], [142, 840, 245, 38], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "last-book-missing",
+    "reach": "Fern is set to start with the last book",
+    "condition": "“Cannot open last file” with the file’s name, Close and Retry",
+    "builder": "patches/2-fern-system-notices.lua:195",
+    "pictures": [
+     {"asset": "a53839487939c8d2", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 663, 639, 55], [140, 794, 896, 38], [144, 840, 170, 38], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "startup-updated",
+    "condition": "“Fern was updated” after its start script changed, with Ignore and Exit",
+    "builder": "patches/2-fern-system-notices.lua:192",
+    "pictures": [
+     {"asset": "aa7f68f4a7e4cd5c", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 491, 55], [144, 817, 541, 38], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "update-at-start",
+  "name": "Update at start",
+  "where": "both",
+  "builder": "koreader.sh:95",
+  "trigger": "Fern starts or restarts with an update file in its ota folder",
+  "measurements": "external",
+  "behavior": [
+   "Fern leaves Update out of its menus and nothing in Fern writes that file, so only a file put there by hand brings these screens."
+  ],
+  "states": [
+   {
+    "tag": "updating",
+    "reach": "Put an update file in the ota folder, then start Fern",
+    "condition": "“Updating Fern” and a progress bar on an empty screen",
+    "builder": "patches/koreader-v2026.07.1-fern-brand.patch:8",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "successful",
+    "reach": "Let that update finish",
+    "condition": "“Update successful :)” and “Fern will start momentarily . . .”. When the start script changed too, also “Update contains a startup script update!”",
+    "builder": "patches/koreader-v2026.07.1-fern-brand.patch:17",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "failed",
+    "reach": "Start Fern with a damaged update file",
+    "condition": "“Update failed :(” and “Fern may fail to function properly!”",
+    "builder": "patches/koreader-v2026.07.1-fern-brand.patch:26",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "crash-screen",
+  "name": "Crash screen",
+  "where": "both",
+  "builder": "koreader.sh:469",
+  "trigger": "Fern stops with an error",
+  "measurements": "external",
+  "behavior": ["After the fifth crash in a row, each within 20 seconds of the last, Fern does not start again."],
+  "states": [
+   {
+    "tag": "first-crash",
+    "condition": "A gray screen with a large bomb, “Don’t Panic!” with the crash number and the error code, “Tap the screen to continue.”, and the last 25 lines of the log at the bottom. Fern starts again after a tap or 15 seconds.",
+    "builder": "koreader.sh:476",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "repeated-crash",
+    "reach": "Fern stops again within 20 seconds of the last crash",
+    "condition": "The same screen with a higher number and without “Tap the screen to continue.” It does not wait for a tap.",
+    "builder": "koreader.sh:472",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ }
+]

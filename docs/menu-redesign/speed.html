@@ -230,14 +230,12 @@ svg.m{fill:currentColor;stroke:none}
  <li><b>Corner player default.</b><span class="rec">show the speed button by default, since you asked for it. Hiding it brings the corner player back to today’s size.</span></li>
  <li><b>Time left at this speed</b> under the large number in the dial.<span class="rec">show it when the book’s total length is known; otherwise leave the line out.</span></li>
  <li><b>Speed row while narration is stopped.</b> Today the row is disabled and says “Start narration to use this control”.<span class="rec">keep it enabled. The speed is saved and used the next time narration starts.</span></li>
- <li><b>Large player bar.</b><span class="rec">add Speed to “Arrange the bar’s buttons”. The large bar already has a slot for a speed button, used by text-to-speech.</span></li>
 </ol>
 
 <h2>What the current code fixes in place</h2>
 <table>
  <tr><th>Item</th><th>Device size (1264 px wide)</th><th>Consequence</th></tr>
  <tr><td>Classic bar</td><td>44 dp → 93 px tall; buttons 73 px; spacing 22 px (scale 2.107)</td><td>The read-along bar already holds 8 buttons. Adding the speed pill (110 px) shrinks the title from about 460 px to about 330 px; “Chapter eight” and the time still fit.</td></tr>
- <tr><td>Large bar</td><td>64 dp → 135 px; title keeps at least 329 px</td><td>Its buttons shrink together. A <code>speed</code> slot already exists, used by text-to-speech.</td></tr>
  <tr><td>Corner player</td><td>30 dp → 64 px controls; 6 dp inset; 4 dp gaps; skip pair 128 px</td><td>The speed pill (84 px) widens it from about 201 px to about 294 px. <code>_applyMinimizedGeometry</code> and the corner’s hand-written tap areas (measured from its left edge) must include it.</td></tr>
  <tr><td>Corner opacity</td><td>40 % by default</td><td>The speed label is as faint as the other corner controls. Use the Opacity switch to compare.</td></tr>
  <tr><td>Holds</td><td>A hold on play/pause in the corner already reopens the bar</td><td>A hold on the speed pill is separate, so there’s no conflict. Holds that start on the bar are already captured, so they can’t select a word underneath.</td></tr>
@@ -381,7 +379,7 @@ const box=(name,on,act,desc='',extra='')=>'<button class="row'+extra+'" data-pre
 const PAGES={
  audio:{title:'Audiobook',root:true,body:()=>
   '<div class="row" data-press data-link="page">'+I('speed')+'<span class="name">Speed<small>Tap for the speed dial and quick speeds</small></span><span class="step"><button data-press data-act="minus" aria-label="Slower">−</button><output>'+fmt(S.speed)+'</output><button data-press data-act="plus" aria-label="Faster">+</button></span>'+I('arrow').replace('<svg','<svg style="width:14px;height:14px;color:#757b6f"')+'</div>'
-  +row('clock','Sleep timer','x','Off')+row('pages','Chapters','x')+row('headphones','Headphones','x','AirPods Max')+row('setting','Narration settings','settings')},
+  +row('clock','Sleep timer','x','Off')+row('pages','Chapters','x')+row('setting','Narration settings','settings')},
  page:{title:'Playback speed',body:()=>dial('page')
   +'<span class="label">Speed button</span>'
   +'<p class="note">On the player bar and the corner player: tap for the next quick speed, hold for this page’s dial.</p>'
@@ -389,13 +387,10 @@ const PAGES={
   +'<p class="note">Applies to narration and text-to-speech. Text-to-speech plays from 0.25× to 2×; quick speeds above 2× are skipped there.</p>'},
  settings:{title:'General settings',body:()=>
   '<span class="label">Narration settings › General settings</span>'
-  +box('Auto-advance pages',true,'noop')
   +row('','Corner player opacity: '+S.opacity+'%','x')
   +row('','Corner player: Back (15 seconds)','x')
   +row('','Corner player: Skip (15 seconds)','x')
   +box('Corner player: Speed button',S.corner,'corner','',' new')
-  +box('Large player bar',false,'noop')
-  +row('','Arrange the bar’s buttons','x','Speed included')
   +'<p class="note">Rows from the plugin’s existing menu, shown in panel style. Only the speed button row is new; the rest is today’s list, shortened.</p>'}
 };
 function renderPanel(open){
@@ -426,7 +421,7 @@ const CAP={
  edit:['Quick speeds','<b>Edit</b> turns the chips into removable ones. Here 1.25× was set on the dial and added: it slots in between 1.1× and 1.3× (outlined dashed), and the counter shows 8 of 8, so Add is off until one is removed. <b>Reset to defaults</b> restores 0.8, 0.9, 1, 1.1, 1.3, 1.5 and 2×.'],
  audio:['Audio tab','The existing Speed row keeps its inline stepper (0.05 steps), like Size and Line spacing on the Text tab. Its name now opens <b>Playback speed</b> inside the panel instead of closing the panel for a dialog. Proposed: the row stays enabled with narration stopped, and the change applies next time.'],
  page:['Playback speed page','The same dial as the sheet, inside the panel because it was opened there. Below it is the <b>Speed button</b> group, with the corner-player switch the request asked for.'],
- settings:['Narration settings','The plugin’s General settings already list Corner player opacity, Back and Skip, so the new switch goes next to them. It is the same switch as on the Playback speed page. Speed also joins <i>Arrange the bar’s buttons</i> for the large player bar.']
+ settings:['Narration settings','The plugin’s General settings already list Corner player opacity, Back and Skip, so the new switch goes next to them. It is the same switch as on the Playback speed page.']
 };
 function caption(){const c=CAP[stateName];document.getElementById('caption').innerHTML='<h3>'+c[0]+'</h3><p>'+c[1]+'</p>'}
 

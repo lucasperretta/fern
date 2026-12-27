@@ -26,7 +26,7 @@ These are the maintainer's working notes, published so that contributors and the
 | [Theme notes](menu-redesign/theme-notes.md) | Palettes, color math, where colors apply, the battery indicator |
 | [Context actions](menu-redesign/actions-map.md) · [audio dialogs](menu-redesign/audio-dialogs.md) | The callbacks and state transitions behind the sheets and the Choose a device dialog |
 
-Design references, in [`menu-redesign/`](menu-redesign/): [Theme & colors](menu-redesign/theme.html), [battery indicator](menu-redesign/battery.html) and [Choose a device](menu-redesign/headphones.html) previews, the menu inventory (`inventory.json`, `nested.json`, `supplement.json`, `format-choices.json`, `headphones.json`) and the tools that generate the panel plan. They are browser mock-ups, not device captures; where they differ from the device, the device is the reference.
+The [design reference](agents/design-reference.md) shows the screens Fern has today. Design previews, in [`menu-redesign/`](menu-redesign/): [Theme & colors](menu-redesign/theme.html), [battery indicator](menu-redesign/battery.html) and [Choose a device](menu-redesign/headphones.html) previews, the menu inventory (`inventory.json`, `nested.json`, `supplement.json`, `format-choices.json`, `headphones.json`) and the tools that generate the panel plan. They are browser mock-ups, not device captures; where they differ from the device, the device is the reference.
 
 Every other note (audio and Bluetooth, display, library sync, the launcher, the NickelMenu fork, sentence pagination, the Wi-Fi radio, reader options, plugin maintenance and SSH) is listed in the [topic index](index.md).
 

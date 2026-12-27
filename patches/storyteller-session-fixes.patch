@@ -35,7 +35,7 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
      if ok and type(data) == "table" and validLocator(data.locator) then
          return { locator = data.locator, timestamp = data.timestamp, checked_at = checked_at }
      elseif code == 404 then
-@@ -70,6 +93,33 @@
+@@ -70,6 +93,92 @@
              or Locator.locatorsEqual(previous.locator, current.locator))
  end
  
@@ -56,20 +56,79 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +
 +-- The server bookmark matches the session's accepted one, or a lost write of
 +-- this Kobo's; in the second case the session takes it as accepted.
-+local function acceptedOrOwn(session, remote)
++function BookSync:acceptedOrOwn(session, remote)
 +    if unchanged(session.remote, remote) then return true end
 +    local write = ownWrite(session.pending, remote)
 +    if not write then return false end
 +    session.remote = { locator = remote.locator, timestamp = remote.timestamp }
 +    session.position = write.locator
 +    session.pending = nil
++    self:setKept()
 +    return true
++end
++
++-- Fern: Keep Kobo stands until the Kobo position is on Storyteller. While
++-- self.kept is set, the next save (page turns, wake, closing) writes the page
++-- even if it is the one the choice was made on, and only over the bookmark the
++-- reader passed over or a lost write of this Kobo's. Sleep must not wait for
++-- it and leaves that page to the next save. The choice is kept with the
++-- book too: closed without a network and opened where it was closed, the book
++-- doesn't ask again while Storyteller still holds that bookmark.
++local KEPT = "storyteller_kept_kobo"
++
++function BookSync:setKept(kept)
++    self.kept = kept or false
++    local doc_settings = self.plugin.ui.doc_settings
++    if doc_settings and (kept or doc_settings:readSetting(KEPT) ~= nil) then
++        doc_settings:saveSetting(KEPT, kept or nil)
++    end
++end
++
++function BookSync:keep(session, remote)
++    session.remote = remote
++    -- Only what a later check compares: the book's settings can't store the
++    -- decoder's null sentinel, which may sit in any other field.
++    local locations = remote.locator.locations
++    self:setKept({
++        position = session.position,
++        remote = {
++            timestamp = tonumber(remote.timestamp),
++            locator = {
++                href = remote.locator.href,
++                locations = {
++                    totalProgression = locations.totalProgression,
++                    fragments = locations.fragments and { locations.fragments[1] },
++                },
++            },
++        },
++    })
++end
++
++-- Once per visit. Opened at another place (progress reset, or moved by another
++-- sync), the choice was not made about this position: it no longer counts. Nor
++-- does a damaged entry.
++function BookSync:recallKept()
++    if self.kept ~= nil or self.closed then return end
++    local doc_settings = self.plugin.ui.doc_settings
++    local kept = doc_settings and doc_settings:readSetting(KEPT)
++    self:setKept(type(kept) == "table"
++        and Locator.locatorsEqual(self:localPosition(), kept.position) and kept)
++end
++
++-- A write about to be sent: if its result is lost, a later check still
++-- recognizes it on the server as this Kobo's own.
++function BookSync:recordWrite(session, position, stamp)
++    local pending = session.pending or {}
++    pending[#pending + 1] = { locator = position, timestamp = stamp }
++    if #pending > MAX_PENDING then table.remove(pending, 1) end
++    session.pending = pending
++    if self.kept then self.kept.pending = pending end
 +end
 +
  function BookSync:writeLocal(uuid, position, observed)
      local settings = self.plugin.settings
      local ok, _, code = Api:updatePosition(
-@@ -94,7 +144,11 @@
+@@ -94,7 +203,11 @@
  end
  
  function BookSync:compare(show_errors)
@@ -82,23 +141,62 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
      local uuid, local_position = self:context()
      self.waiting_for_wifi = self.active and self.plugin:isLoggedIn() and not NetworkMgr:isConnected()
      local remote = uuid and self:readRemote(uuid)
-@@ -164,9 +218,13 @@
+@@ -186,6 +299,9 @@
+         token = settings.auth_token,
+     }
+     if not remote.locator then
++        -- Fern: no bookmark to keep the Kobo position over (it may be another
++        -- account's book): the choice no longer counts.
++        self:setKept()
+         self.session = session
+         self.session.remote = remote
+         if show_errors then showNotice(_("No bookmark on Storyteller yet.")) end
+@@ -205,16 +321,30 @@
+     end
+ 
+     if matchesScreen() then
++        self:setKept()
+         self.session = session
+         self.session.remote = remote
+         if show_errors then showNotice(_("Already in sync.")) end
+         return
++    end
++
++    -- Fern: Keep Kobo was already chosen over this bookmark. Only a check the
++    -- reader asks for (Sync now) offers the choice again.
++    local kept = self.kept
++    if kept and not show_errors then
++        session.remote, session.pending = kept.remote, kept.pending
++        if self:acceptedOrOwn(session, remote) then
++            self.session = session
++            return
++        end
++        session.remote, session.pending = nil, nil
+     end
+ 
+     -- A reconnect or a closed panel cannot present a position choice.
+     -- Keep the accepted session so automatic saves can still recheck it.
+     if can_prompt == false or (can_prompt and not can_prompt()) then return end
+ 
++    self:setKept()
+     self.session = session
+     local function currentContext()
+         return not self.closed and self.session == session
+@@ -265,8 +395,11 @@
                  {
                      text = _("Keep Kobo"),
                      callback = function()
 -                        if closeDialog() and currentContext()
 -                                and Locator.locatorsEqual(self:localPosition(), local_position) then
 +                        if not closeDialog() or not currentContext() then return end
++                        -- Accept the bookmark shown, whatever becomes of the save now: the
++                        -- next save uploads the page if the bookmark still holds.
++                        self:keep(session, remote)
 +                        if Locator.locatorsEqual(self:localPosition(), local_position) then
                              self:keepKobo(session, remote, currentContext)
-+                        else
-+                            -- The page moved meanwhile: accept the bookmark shown, so the
-+                            -- close and sleep writes upload the newer page if it still holds.
-+                            session.remote = remote
                          end
                      end,
-                 },
-@@ -174,9 +232,18 @@
+@@ -275,9 +408,18 @@
                      text = _("Use Storyteller"),
                      callback = function()
                          if not closeDialog() or not currentContext() then return end
@@ -119,21 +217,25 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
                              self.session.remote = remote
                          end
                      end,
-@@ -226,7 +293,12 @@
+@@ -333,12 +475,16 @@
              checkFailed(result.code)
              return
          end
 -        if not Locator.locatorsEqual(self:localPosition(), position) then return end
 +        if not Locator.locatorsEqual(self:localPosition(), position) then
-+            -- The page moved during the check: keep the checked bookmark as the
-+            -- baseline, so the close and sleep writes upload the newer page.
-+            if unchanged(remote, latest) then session.remote = latest end
++            -- The page moved during the check: the next save uploads the newer page.
 +            return
 +        end
          if not unchanged(remote, latest) then
              self:presentComparison(uuid, position, latest, true)
              return
-@@ -247,6 +319,9 @@
+         end
+ 
++        self:recordWrite(session, position, latest.checked_at)
+         start(function()
+             local ok, code = self:writeLocal(uuid, position, latest)
+             local saved
+@@ -354,8 +500,13 @@
                      self:presentComparison(uuid, position, saved, true)
                  end
                  return
@@ -142,8 +244,42 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +                session.remote = { locator = position, timestamp = latest.checked_at }
              end
              if write.ok then
++                session.pending = nil
++                self:setKept()
                  showNotice(_("Kobo position saved to Storyteller."))
-@@ -305,12 +380,23 @@
+             elseif write.code == 401 or write.code == 403 then
+                 checkFailed(write.code)
+@@ -374,14 +525,28 @@
+     end
+ end
+ 
+-function BookSync:cancelKeepKobo()
++function BookSync:stopKeepKobo()
+     self.keep_kobo_saving = nil
+     if self.keep_kobo_job then
+         self.keep_kobo_job()
+         self.keep_kobo_job = nil
++        return true
+     end
+ end
+ 
++-- The reader's Cancel, another account or another book link takes the choice
++-- back, whether or not a save is running. Closing only stops the save: the
++-- choice stands. Logout and Login on Home don't come here. The stored choice
++-- then counts only over the very bookmark the reader passed over (or this
++-- Kobo's own write), so another account's bookmark asks.
++function BookSync:cancelKeepKobo()
++    local running = self:stopKeepKobo()
++    if self.session and (running or self.kept) then
++        self.session.remote, self.session.pending = nil, nil
++    end
++    self:setKept()
++end
++
+ -- Sleep (lock): a silent version of the close-time write. Nothing here shows UI.
+ 
+ -- The position to write now, if the reading position moved since the position
+@@ -421,12 +586,20 @@
  
  -- Runs in a child process: read, compare with the accepted bookmark, write,
  -- then read back. The result holds no credentials.
@@ -155,10 +291,7 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
 +    -- The earlier lost writes, captured before this one is added.
 +    local earlier = session.pending and { unpack(session.pending) }
 +    local stamp = math.floor(socket.gettime() * 1000)
-+    local pending = session.pending or {}
-+    pending[#pending + 1] = { locator = position, timestamp = stamp }
-+    if #pending > MAX_PENDING then table.remove(pending, 1) end
-+    session.pending = pending
++    self:recordWrite(session, position, stamp)
      return function()
          local latest, code = self:readRemote(uuid)
          if not latest then return { code = code } end
@@ -168,27 +301,64 @@ diff --git a/StorytellerBookSync.lua b/StorytellerBookSync.lua
          local ok, write_code = self:writeLocal(uuid, position, latest)
          local saved = ok and self:readRemote(uuid) or nil
          return { ok = ok, code = write_code, checked_at = latest.checked_at, saved = saved }
-@@ -323,6 +409,7 @@
+@@ -439,6 +612,8 @@
      if type(result) ~= "table" or not result.ok or self.session ~= session then return false end
      local saved = result.saved
      session.position = position
 +    session.pending = nil
++    self:setKept()
      if type(saved) == "table" and saved.timestamp == result.checked_at
              and Locator.locatorsEqual(saved.locator, position) then
          session.remote = saved
-@@ -375,10 +462,11 @@
-     if uuid ~= session.uuid or Locator.locatorsEqual(local_position, session.position) then return end
+@@ -469,7 +644,7 @@
+     if self.dialog then UIManager:close(self.dialog) end
+     self.dialog = nil
+     self:cancelComparison()
+-    self:cancelKeepKobo()
++    self:stopKeepKobo()
+ end
+ 
+ function BookSync:open()
+@@ -477,6 +652,7 @@
+     -- background re-layout) is no new visit: check quietly, never ask again.
+     local reloading = self.plugin.ui and self.plugin.ui.reloading
+     UIManager:nextTick(function()
++        self:recallKept()
+         if reloading or self.waiting_for_wifi == "manual" then
+             self:compareAsync(false)
+         else
+@@ -487,23 +663,26 @@
+ 
+ function BookSync:close()
+     self.closed = true
+-    local keep_kobo_pending = self.keep_kobo_job
+     self:dismiss()
++    if self.kept then self.kept.position = self:localPosition() end
+     local session = self.session
+     self.session = nil
+     local settings = self.plugin.settings
+-    if keep_kobo_pending or not session or not session.remote or settings.server_url ~= session.server_url
++    if not session or not session.remote or settings.server_url ~= session.server_url
+             or settings.auth_token ~= session.token then return end
+ 
+     local uuid, local_position = self:context()
+-    if uuid ~= session.uuid or Locator.locatorsEqual(local_position, session.position) then return end
++    if uuid ~= session.uuid
++            or (not self.kept and Locator.locatorsEqual(local_position, session.position)) then return end
  
      local remote = self:readRemote(uuid)
 -    if not unchanged(session.remote, remote) then
-+    if not acceptedOrOwn(session, remote) then
++    if not self:acceptedOrOwn(session, remote) then
          -- CloseDocument runs during teardown. The next open will offer both positions.
          return
      end
-+    if Locator.locatorsEqual(local_position, session.position) then return end
-     self:writeLocal(uuid, local_position, remote)
+-    self:writeLocal(uuid, local_position, remote)
++    if not self.kept and Locator.locatorsEqual(local_position, session.position) then return end
++    -- KOReader writes the book's settings after this: a saved choice is gone from them.
++    if self:writeLocal(uuid, local_position, remote) then self:setKept() end
  end
  
+ return BookSync
 diff --git a/StorytellerBookmarkJob.lua b/StorytellerBookmarkJob.lua
 --- a/StorytellerBookmarkJob.lua
 +++ b/StorytellerBookmarkJob.lua

@@ -14,6 +14,9 @@ local Device = require("device")
 local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
+local ffi = require("ffi")
+local bit = require("bit")
+local band, bxor, rshift = bit.band, bit.bxor, bit.rshift
 local _ = require("audiobook_gettext")
 
 -- Shared utility modules (DRY: ws helper)
@@ -155,66 +158,163 @@ function HighlightManager:_boxesMatchCurrentView()
     return true
 end
 
--- CRe can draw colored text without setting a dithering hint.
+-- ── The next cue in Light mode: only the pixels that change ─────────────
+-- KOReader's partial refresh drives every pixel of its area, so unchanged
+-- letters in it flash too. Fern's narration refresh sends one rectangle around
+-- the old and the new cue as a partial update. The pixels that end black go
+-- first, with a waveform that only reaches black or white and gets there
+-- directly, then the others that differ. It is for Light mode, gray content
+-- and a page with no window over it, on the Kobo Libra Colour. Anything else,
+-- anything unknown and any error is KOReader's own partial refresh.
+local WAVEFORM_BLACK, WAVEFORM_REST = 1, 3 -- the driver's DU and GL16
+
+-- CRe can draw colored text without setting a dithering hint. One 32-bit read
+-- per pixel: red, green and blue are its three low bytes, equal when the word
+-- and its shift by a byte agree in the two lowest. Any size of area may come:
+-- see "Narration refresh in Light mode" in docs/display.md for the cost.
 local function isGrayscale(bb, x, y, w, h)
+    local uint32_pointer = ffi.typeof("const uint32_t *")
     x, y, w, h = bb:getPhysicalRect(x, y, w, h)
     for row = y, y + h - 1 do
-        local pixels = bb:getPixelP(x, row)
+        local pixels = ffi.cast(uint32_pointer, bb:getPixelP(x, row))
         for col = 0, w - 1 do
             local pixel = pixels[col]
-            if pixel.r ~= pixel.g or pixel.g ~= pixel.b then return false end
+            if band(bxor(pixel, rshift(pixel, 8)), 0xFFFF) ~= 0 then return false end
         end
     end
     return true
 end
 
-function HighlightManager:_offerDaytimeRefresh(region, boxes, page, dialog)
-    local previous = self._painted_focus
+-- The pixels of an area, one word each: `before` the paint and `after` it. The
+-- buffers are kept for the next cue.
+local kept = { before = { size = 0 }, after = { size = 0 } }
+local function keepPixels(buffer, bb, x, y, w, h)
+    x, y, w, h = bb:getPhysicalRect(x, y, w, h)
+    if buffer.size < w * h then
+        buffer.pixels, buffer.size = ffi.new("uint32_t[?]", w * h), w * h
+    end
+    for row = 0, h - 1 do ffi.copy(buffer.pixels + row * w, bb:getPixelP(x, y + row), w * 4) end
+end
+
+-- After the paint: puts the old pixels back in the area but where the new one
+-- is black. Returns a function that brings all new ones back, or nil when no
+-- pixel turned black. Nil or an error: the new ones are back already.
+local function onlyBlack(bb, x, y, w, h)
+    local before = kept.before.pixels
+    keepPixels(kept.after, bb, x, y, w, h)
+    local px, py, pw, ph = bb:getPhysicalRect(x, y, w, h)
+    local function finish()
+        for row = 0, ph - 1 do ffi.copy(bb:getPixelP(px, py + row), kept.after.pixels + row * pw, pw * 4) end
+    end
+    local ok, found = pcall(function()
+        local uint32_pointer, any = ffi.typeof("uint32_t *"), false
+        for row = 0, ph - 1 do
+            local pixels, old = ffi.cast(uint32_pointer, bb:getPixelP(px, py + row)), before + row * pw
+            for col = 0, pw - 1 do
+                if pixels[col] ~= old[col] then
+                    if band(pixels[col], 0xFFFFFF) == 0 then any = true else pixels[col] = old[col] end
+                end
+            end
+        end
+        return any
+    end)
+    if ok and found then return finish end
+    finish()
+    if not ok then error(found, 0) end
+end
+
+--- For a cue's refresh that may drive only the pixels that change: a function
+--- that marks the region for it. UIManager asks again after the paint. Nil:
+--- KOReader's partial refresh.
+function HighlightManager:_changedOnly(region, boxes, page, dialog)
+    local previous = self._painted
     local cue = self._aligned_sentence
     local ui = self.ui
-    if not (UIManager.preferUIForRegionalPartial and Device.model == "Kobo_monza"
-            and dialog and not Screen.night_mode and self.plugin and cue
+    if not (UIManager.refreshChangedPixels and Device.model == "Kobo_monza"
+            and dialog and not Screen.night_mode and cue
             and previous and previous.boxes == self._last_boxes
             and previous.page == page and previous.pos == self._pending_view_pos
             and previous.document == ui.document and previous.layout == self._focus_layout
             and previous.width == self._focus_width and previous.height == self._focus_height
             and (previous.fragment_id ~= cue.fragment_id or previous.text_doc ~= cue.text_doc)
             and ui.view.view_mode == "page" and ui.view.state.drawn
-            and not dialog.dithered and ui.view.img_count == 0
-            and self.plugin:getSetting("aligned_focus_day_waveform_trial", false) == true) then
+            and not dialog.dithered and ui.view.img_count == 0)
+            or select(2, self:_coveredRects(dialog)) then
         return
     end
 
     local bb = Screen.bb
     if Screen.viewport or not bb or bb:getType() ~= Blitbuffer.TYPE_BBRGB32 then return end
-    -- Use the same alignment as the driver and bound the cost of scanning.
+    -- The area the framebuffer code sends: aligned outward.
     local x, y, w, h = bb:getBoundedRect(region.x, region.y, region.w, region.h, Screen.alignment_constraint or 16)
-    if w <= 1 or h <= 1 or w * h > self._focus_width * self._focus_height / 8
-            or not isGrayscale(bb, x, y, w, h) then
-        return
-    end
+    if w <= 1 or h <= 1 or not isGrayscale(bb, x, y, w, h) then return end
 
-    UIManager:preferUIForRegionalPartial(region, function()
-        local painted = self._painted_focus
+    local function check()
+        local painted = self._painted
         if Screen.night_mode or Screen.swipe_animations or dialog.dithered
                 or Screen.bb ~= bb or ui.view.img_count ~= 0 or self.ui ~= ui or ui.dialog ~= dialog
                 or ui.document ~= previous.document or self._aligned_sentence ~= cue
                 or not painted or painted == previous or painted.boxes ~= boxes
                 or not ui.view.highlight
                 or (ui.view.highlight.temp and next(ui.view.highlight.temp))
-                or self.plugin:getSetting("aligned_focus_day_waveform_trial", false) ~= true then
+                or select(2, self:_coveredRects(dialog)) then
             return false
         end
-        local top = UIManager:getNthTopWidget()
-        local bar = self.plugin.media_sync and self.plugin.media_sync.playback_bar
-        local region_bottom = y + h
-        if y < (ui.rolling.current_header_height or 0) or region_bottom > painted.bottom then
-            return false
+        if y < painted.top or y + h > painted.bottom then return false end
+        return isGrayscale(bb, x, y, w, h)
+    end
+    keepPixels(kept.before, bb, x, y, w, h)
+    local function first()
+        local area = boxesUnionRegion({ boxes }):intersect(region)
+        if area.w <= 0 or area.h <= 0 then return end
+        local finish = onlyBlack(bb, x, y, w, h)
+        if finish then return area, WAVEFORM_BLACK, finish end
+    end
+    return function() UIManager:refreshChangedPixels(region, check, WAVEFORM_REST, first) end
+end
+
+-- ── The same cue again ──────────────────────────────────────────────────
+local function sameBoxes(a, b)
+    if #a ~= #b then return false end
+    for i, box in ipairs(a) do
+        local other = b[i]
+        if box.x ~= other.x or box.y ~= other.y or box.w ~= other.w or box.h ~= other.h then return false end
+    end
+    return true
+end
+
+--- True when the screen already shows this cue, painted the same way on the
+--- same view, and no repaint or refresh waits: painting it again would change
+--- nothing. While something waits (a closed window, a page turn, the refresh
+--- owed at the start of narration) the cue is queued with it. The invert
+--- style with undimmed text has no record here: CRe draws it as its own
+--- selection, which others can clear. That cue is sent each time.
+function HighlightManager:_alreadyShown(boxes)
+    local on, cue = self._painted, self._aligned_sentence
+    if not (on and cue) then return false end
+    local dirty, queued, functions = UIManager._dirty, UIManager._refresh_stack, UIManager._refresh_func_stack
+    if not (dirty and queued and functions) or next(dirty) or queued[1] or functions[1] then return false end
+    return on.boxes == self._last_boxes and sameBoxes(on.boxes, boxes)
+        and on.fragment_id == cue.fragment_id and on.text_doc == cue.text_doc
+        and on.bb == Screen.bb and on.night == (Screen.night_mode or false)
+        and on.style == self.current_style and on.dim == self._focus_dim
+        and on.ahead == (self._focus_ahead or false)
+        and on.document == self.ui.document and on.page == self._pending_view_page
+        and on.pos == self._pending_view_pos and on.boxes_layout == self._boxes_layout
+        and on.screen_width == Screen:getWidth() and on.screen_height == Screen:getHeight()
+end
+
+--- Refresh for a cue found on the page, whose boxes are now the pending ones.
+function HighlightManager:_showBoxes(boxes, page)
+    if self._pending_boxes then
+        local ok, shown = pcall(self._alreadyShown, self, boxes)
+        if ok and shown then
+            -- Still what the last refresh was for.
+            self._pending_boxes = self._last_boxes
+            return
         end
-        local reader_exposed = top == dialog or (bar and top == bar and bar._minimized and bar.dimen
-            and region_bottom <= bar.dimen.y and UIManager:getNthTopWidget(2) == dialog)
-        return reader_exposed and isGrayscale(bb, x, y, w, h)
-    end)
+    end
+    self:_refreshHighlight(boxes, page)
 end
 
 -- The highlight's refreshes never count toward KOReader's periodic full
@@ -321,19 +421,21 @@ end
 HighlightManager._uncovered = uncovered
 
 --- The boxes of the windows above the reader, or nil when there are none
---- (or the reader is not in the window stack).
+--- (or the reader is not in the window stack). Then whether a window may be
+--- above it, one whose box is unknown included.
 function HighlightManager:_coveredRects(dialog)
     local stack = UIManager._window_stack
-    if not (dialog and type(stack) == "table") then return nil end
+    if not (dialog and type(stack) == "table") then return nil, true end
     local p = self.plugin
     local media_bar = p and p.media_sync and p.media_sync.playback_bar
     local tts_bar = p and p.sync_controller and p.sync_controller.playback_bar
     local sw, sh = Screen:getWidth(), Screen:getHeight()
-    local rects
+    local rects, over = nil, false
     for i = #stack, 1, -1 do
         local w = stack[i].widget
-        if w == dialog then return rects end
+        if w == dialog then return rects, over end
         if type(w) == "table" and w ~= media_bar and w ~= tts_bar and not w.invisible then
+            over = true
             local r = windowRect(w, sw, sh)
             if r then
                 rects = rects or {}
@@ -341,18 +443,20 @@ function HighlightManager:_coveredRects(dialog)
             end
         end
     end
-    return nil
+    return nil, true
 end
 
 --- setDirty for the reader, leaving out the windows above it. region nil:
 --- the whole screen. Wholly covered: nothing now; closing the window
 --- repaints the reader under it.
-function HighlightManager:_refreshReader(mode, region, dither)
+--- mark: see _changedOnly, which gives none with a window over the page.
+function HighlightManager:_refreshReader(mode, region, dither, mark)
     local dialog = self.ui and self.ui.dialog
     local covers = self:_coveredRects(dialog)
     local whole = region or { x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
     local pieces = covers and uncovered(whole, covers)
     if not pieces then
+        if mark then mark() end
         setDirtyUncounted(dialog or "all", mode, region, dither)
         return
     end
@@ -445,13 +549,14 @@ function HighlightManager:_refreshHighlight(new_boxes, page)
         end
         if region.h > 0 then
             local color_refresh = self.current_style == "yellow" or self._last_style_yellow
-            local dialog = self.ui.dialog
+            local mark
             if focus > 0 and not color_refresh then
-                self:_offerDaytimeRefresh(region, new_boxes, page, dialog)
+                local ok, result = pcall(self._changedOnly, self, region, new_boxes, page, self.ui.dialog)
+                if ok then mark = result else logger.warn("HighlightManager: narration refresh left out:", result) end
             end
             -- Never counted toward the periodic full flash (_refreshReader);
             -- a page turn painted in this tick still counts.
-            self:_refreshReader((color_refresh or focus > 0) and "partial" or "ui", region, color_refresh)
+            self:_refreshReader((color_refresh or focus > 0) and "partial" or "ui", region, color_refresh, mark)
             self._last_style_yellow = self.current_style == "yellow"
         end
     end
@@ -526,14 +631,16 @@ function HighlightManager:highlightSentence(sentence, parsed_data, fragment_only
         -- Storyteller / EPUB3 Media Overlays: prefer the SMIL fragment id
         -- (Readest-style) over fuzzy on-screen text matching.
         if sentence.fragment_id then
-            local frag_ok = self:_highlightByFragmentId(doc, sentence.fragment_id, sentence)
+            local frag_ok, elsewhere = self:_highlightByFragmentId(doc, sentence.fragment_id, sentence)
             if frag_ok then return true end
             -- Same content document: CRe's #id index often misses Storyteller
             -- <span id> nested inside Word-exported <p>/<h1>, so fall back to
             -- a contiguous text match on this page. An other-document miss
             -- must still return false (#64) so page-advance can run instead
-            -- of highlighting a look-alike sentence here.
-            if not fragment_only and self:_fragmentOnCurrentDoc(sentence) then
+            -- of highlighting a look-alike sentence here. Nor when the id names
+            -- a place on another page: the words here are then another copy of a
+            -- repeated passage.
+            if not fragment_only and not elsewhere and self:_fragmentOnCurrentDoc(sentence) then
                 dlog("hl-frag-roll", "id", tostring(sentence.fragment_id))
                 if self:_highlightSentenceRolling(sentence, parsed_data, doc, nil, true) then return true end
             end
@@ -864,9 +971,20 @@ function HighlightManager:_fragmentTextRange(doc, fragment_id, sentence)
     return xp0, xp1, node_text
 end
 
+--- True when this place comes after everything on the view. False when CRe
+--- cannot tell.
+local function isPastView(doc, xp)
+    local ok, past = pcall(function()
+        return not doc:isXPointerInCurrentPage(xp) and doc:compareXPointers(doc:getXPointer(), xp) == 1
+    end)
+    return ok and past or false
+end
+
 --- Highlight a SMIL sentence via its DOM id (e.g. "html39-s12").
 -- Mirrors Readest: the highlighted unit is the element the publisher marked,
 -- not a nearby phrase found by searching the page.
+-- Returns whether it is highlighted and, when not, whether the id is known to
+-- name a place outside the view.
 function HighlightManager:_highlightByFragmentId(doc, fragment_id, sentence)
     if not doc or not fragment_id then return false end
     local xp0, xp1, node_text = self:_fragmentTextRange(doc, fragment_id, sentence)
@@ -889,11 +1007,11 @@ function HighlightManager:_highlightByFragmentId(doc, fragment_id, sentence)
         dlog("hl-frag-mismatch", "id", tostring(fragment_id),
             "drawn_w", #foldedWords(drawn), "want_w", #foldedWords(want))
         pcall(function() doc:clearSelection() end)
-        return false
+        return false, isPastView(doc, xp0)
     end
     if drawn == "" then
         pcall(function() doc:clearSelection() end)
-        return false
+        return false, isPastView(doc, xp0)
     end
 
     -- Master used to report success whenever anything was drawn, even with
@@ -916,7 +1034,9 @@ function HighlightManager:_highlightByFragmentId(doc, fragment_id, sentence)
     if on_screen == 0 then
         pcall(function() doc:clearSelection() end)
         dlog("hl-frag-offpage", "id", tostring(fragment_id))
-        return false
+        -- A range that stops short of the cue's last word may still end here.
+        local whole = boxes ~= nil and #foldedWords(drawn) == #foldedWords(want)
+        return false, whole or isPastView(doc, xp0)
     end
 
     self._selection_active = true
@@ -931,7 +1051,7 @@ function HighlightManager:_highlightByFragmentId(doc, fragment_id, sentence)
     end
     dlog("hl-frag", "drawn_w", #foldedWords(drawn), "want_w", #foldedWords(want),
         "nbox", on_screen, "id", tostring(fragment_id))
-    self:_refreshHighlight(boxes, doc:getCurrentPage())
+    self:_showBoxes(boxes, doc:getCurrentPage())
     return true
 end
 
@@ -1360,7 +1480,7 @@ function HighlightManager:_highlightSentenceRolling(sentence, parsed_data, doc, 
             page = cur_page,
         }
         self._word_scan = nil
-        self:_refreshHighlight(boxes, cur_page)
+        self:_showBoxes(boxes, cur_page)
         dlog("hl-roll", "sent_words", #sent_words, "span", first_w, last_w, "mlen", matched_len, "want", want_len, "lines", start_line, end_line, "nbox", #boxes, "cre_n", cre_len or 0)
         return true
     end
@@ -1390,6 +1510,21 @@ local function paintAhead(bb, ahead, x, y, opacity)
         bb:lightenRect(x, y + ahead.bottom, ahead.width, ahead.limit - ahead.bottom, opacity)
     end
     return true
+end
+
+-- What the screen shows once this paint is refreshed: one table per paint.
+function HighlightManager:_notePainted(bb, boxes, top, bottom)
+    local cue = self._aligned_sentence
+    if not cue then return end
+    self._painted = {
+        boxes = boxes, fragment_id = cue.fragment_id, text_doc = cue.text_doc,
+        document = self.ui.document, page = self._pending_view_page, pos = self._pending_view_pos,
+        layout = self._focus_layout, width = self._focus_width, height = self._focus_height,
+        top = top, bottom = bottom,
+        bb = bb, night = Screen.night_mode or false, style = self.current_style,
+        dim = self._focus_dim, ahead = self._focus_ahead or false, boxes_layout = self._boxes_layout,
+        screen_width = Screen:getWidth(), screen_height = Screen:getHeight(),
+    }
 end
 
 -- Dim the complement of all visible sentence boxes. Splitting rectangles keeps
@@ -1429,7 +1564,7 @@ Paints highlight rectangles for all styles (including invert).
 @param bb BlitBuffer The screen framebuffer
 --]]
 function HighlightManager:_paintOverlay(bb, _x, _y)
-    self._painted_focus = nil
+    self._painted = nil
     local boxes = self._pending_boxes
     if not boxes or #boxes == 0 then return end
     if not self:_boxesMatchCurrentView() then
@@ -1456,15 +1591,7 @@ function HighlightManager:_paintOverlay(bb, _x, _y)
         else
             painted = paintSentenceFocus(bb, boxes, _x, _y, Screen:getWidth(), top, bottom, self._focus_dim / 100)
         end
-        local cue = self._aligned_sentence
-        if painted and cue and UIManager.preferUIForRegionalPartial and Device.model == "Kobo_monza" then
-            self._painted_focus = {
-                boxes = boxes, fragment_id = cue.fragment_id, text_doc = cue.text_doc,
-                document = self.ui.document, page = self._pending_view_page, pos = self._pending_view_pos,
-                layout = self._focus_layout, width = self._focus_width, height = self._focus_height,
-                bottom = bottom,
-            }
-        end
+        if painted then self:_notePainted(bb, boxes, top, bottom) end
         return
     end
     local style = self.current_style
@@ -1517,6 +1644,7 @@ function HighlightManager:_paintOverlay(bb, _x, _y)
             end
         end
     end
+    self:_notePainted(bb, boxes)
 end
 
 --[[--
@@ -1703,7 +1831,7 @@ Clear all highlights.
 --]]
 function HighlightManager:clearHighlights()
     self._aligned_sentence = nil
-    self._painted_focus = nil
+    self._painted = nil
     self._focus_dim = 0
     if self._selection_active and self.ui and self.ui.document then
         pcall(function() self.ui.document:clearSelection() end)

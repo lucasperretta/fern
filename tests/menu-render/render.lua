@@ -224,7 +224,7 @@ end
 
 -- The gesture hook patch, loaded as KOReader loads it, publishes show(): the
 -- panel inside its real window container (status bar strip in a book).
--- Press scenes use it, so feedback runs against what is on the window stack.
+-- Touch scenes use it, so a touch meets what is on the window stack.
 local DataStorage = require("datastorage")
 local data_dir = DataStorage.getDataDir
 DataStorage.getDataDir = function() return "" end
@@ -239,10 +239,10 @@ DataStorage.getDataDir = data_dir
 local api = package.loaded.kobo_menu_panel
 step("gesture patch " .. (patched and api and "loaded" or ("failed " .. tostring(patch_error))))
 
--- Press options also take gray8 (the 8-bit grayscale framebuffer of a
+-- Touch options also take gray8 (the 8-bit grayscale framebuffer of a
 -- black-and-white Kobo) and hw_night (hardware inversion: the panel paints in
 -- day space and the display inverts it, so the PNG is inverted after painting).
-local function pressScene(name, host, ui, tab_index, opts)
+local function touchScene(name, host, ui, tab_index, opts)
     KOBO_COLOR = opts.color ~= false and not opts.gray8
     local bb_type = opts.gray8 and BB.TYPE_BB8 or BB.TYPE_BBRGB32
     if W ~= 1264 or screen.bb:getType() ~= bb_type then
@@ -267,13 +267,20 @@ local function pressScene(name, host, ui, tab_index, opts)
         screen.bb:setInverse(0)
     end
     paint()
-    -- Drive the real press-feedback path with a touch gesture on the window, then repaint.
-    local x, y = opts.press(panel)
+    -- A touch on the window, then a repaint: the picture stays as it was.
+    local at_rest = screen.bb:copy()
+    local x, y = opts.touch(panel)
     container:handleEvent(Event:new("Gesture", { ges = "touch", pos = Geom:new{ x = x, y = y, w = 0, h = 0 } }))
-    local down = panel._button_press and panel._button_press.down
-    print("KOBO_PRESS " .. name .. " down=" .. tostring(down))
-    if not down then error(name .. ": press feedback did not start") end
     paint()
+    local changed = 0
+    for py = 0, H - 1 do
+        for px = 0, W - 1 do
+            if screen.bb:getPixel(px, py) ~= at_rest:getPixel(px, py) then changed = changed + 1 end
+        end
+    end
+    at_rest:free()
+    print("KOBO_TOUCH " .. name .. " changed=" .. changed)
+    if changed > 0 then error(name .. ": the touch marked the control") end
     if opts.hw_night then screen.bb:invertRect(0, 0, W, H) end
     emit(name)
     panel:closeMenu()
@@ -281,8 +288,8 @@ local function pressScene(name, host, ui, tab_index, opts)
     step("rendered " .. name)
 end
 
-local function press(name, ...)
-    local done, failure = pcall(pressScene, name, ...)
+local function touch(name, ...)
+    local done, failure = pcall(touchScene, name, ...)
     if not done then print("KOBO_SCENE_ERROR " .. name .. " " .. tostring(failure)) end
 end
 
@@ -295,7 +302,7 @@ local function widgetPoint(match)
                 return d.x + math.floor(d.w / 2), d.y + math.floor(d.h / 2)
             end
         end
-        error("no painted widget for the press")
+        error("no painted widget to touch")
     end
 end
 local closePoint = widgetPoint(function(w) return w.icon_name == "x" end)
@@ -386,7 +393,7 @@ pdf("reader-pdf-book", 1)
 pdf("reader-pdf-text", 2)
 pdf("reader-pdf-text-reflow", 2, { "Reflow & columns" })
 
--- Modes: grayscale, night, landscape, larger text, press feedback
+-- Modes: grayscale, night, landscape, larger text, a touch
 home("home-library-gray", 1, nil, { color = false })
 cre("reader-text-gray", 2, nil, { color = false })
 cre_ui.audiobook = narration("stopped")
@@ -398,20 +405,12 @@ home("home-settings-landscape", 2, nil, { landscape = true })
 cre("reader-text-landscape", 2, nil, { landscape = true })
 home("home-library-large", 1, nil, { large = 450 })
 cre("reader-text-large", 2, nil, { large = 450 })
-press("home-library-press", "home", home_ui, 1, { press = rowPoint("Recently opened") })
-press("home-library-press-night", "home", home_ui, 1, { press = rowPoint("Recently opened"), night = true })
-press("home-library-press-night-gray", "home", home_ui, 1,
-    { press = rowPoint("Recently opened"), night = true, color = false })
-press("reader-text-press-plus", "reader", cre_ui, 2, { press = rowPoint("Size", "plus") })
+touch("home-library-touched", "home", home_ui, 1, { touch = rowPoint("Recently opened") })
+touch("reader-text-touched-plus", "reader", cre_ui, 2, { touch = rowPoint("Size", "plus") })
+touch("home-library-touched-close", "home", home_ui, 1, { touch = closePoint })
+touch("home-library-touched-card", "home", home_ui, 1, { touch = cardPoint })
 -- The 8-bit grayscale framebuffer and hardware night mode.
-press("home-library-press-gray8", "home", home_ui, 1, { press = rowPoint("Recently opened"), gray8 = true })
-press("reader-text-press-plus-gray8", "reader", cre_ui, 2, { press = rowPoint("Size", "plus"), gray8 = true })
-press("home-library-press-hwnight", "home", home_ui, 1, { press = rowPoint("Recently opened"), hw_night = true })
-press("home-library-press-hwnight-gray8", "home", home_ui, 1,
-    { press = rowPoint("Recently opened"), hw_night = true, gray8 = true })
--- Rounded tints: the × chip, the card frame.
-press("home-library-press-close", "home", home_ui, 1, { press = closePoint })
-press("home-library-press-card", "home", home_ui, 1, { press = cardPoint })
-press("home-library-press-card-gray8", "home", home_ui, 1, { press = cardPoint, gray8 = true })
+touch("home-library-touched-gray8", "home", home_ui, 1, { touch = rowPoint("Recently opened"), gray8 = true })
+touch("home-library-touched-hwnight", "home", home_ui, 1, { touch = rowPoint("Recently opened"), hw_night = true })
 end)
 print(ok and "KOBO_TEST_EXIT=0" or ("KOBO_ERROR " .. tostring(err)))

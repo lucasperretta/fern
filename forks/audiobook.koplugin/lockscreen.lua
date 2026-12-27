@@ -11,7 +11,8 @@ Locked:
   * the light starts off; the sun toggles it until cover close, unlock or sleep;
   * the screen shows the book's cover large, a small clock and battery at
     the top, and the bottom player in lock-screen mode (no ⌄, always
-    expanded; playerbar.lua);
+    expanded; playerbar.lua). Without a cover the screen is black, also in
+    Light mode;
   * taps on the sun and bar controls work, every other touch is ignored; the
     page buttons and the speaker's buttons keep working;
   * it is not a real sleep: KOReader's automatic sleep and standby are held
@@ -247,6 +248,9 @@ function LockWindow:layout()
     self.cover_box = { x = floor((w - px(D.cover_w)) / 2), y = top, w = px(D.cover_w), h = max(0, bottom - top) }
     self:_fitCover()
     self:_layoutTop()
+    -- Nothing to show but the controls: black, as Night mode shows them. The bar reads it too.
+    self.dark = not self.cover_rect and bar and bar.paintDark or nil
+    if player then player.lock_screen_dark = self.dark ~= nil end
 end
 
 function LockWindow:_freeScaledCover()
@@ -339,7 +343,7 @@ end
 
 function LockWindow:_paper()
     local p = self.player
-    if p and p._getThemeBackground then
+    if p and p._getThemeBackground and not self.dark then -- black is black on any page color
         local ok, c = pcall(p._getThemeBackground, p)
         if ok and c then return c end
     end
@@ -397,6 +401,14 @@ end
 function LockWindow:paintTo(bb, x, y)
     -- A rotation: lay out again for the new screen.
     if Screen:getWidth() ~= self.dimen.w or Screen:getHeight() ~= self.dimen.h then self:layout() end
+    if self.dark and not Screen.night_mode then
+        self.dark(bb, x, y, self.dimen.w, self.dimen.h, function(layer) self:_paint(layer, 0, 0) end)
+    else
+        self:_paint(bb, x, y)
+    end
+end
+
+function LockWindow:_paint(bb, x, y)
     local d = self.dimen
     bb:paintRect(x, y, d.w, d.h, self:_paper())
     -- Clock and battery.
@@ -509,6 +521,7 @@ function LockWindow:free()
     self.cover_rect = nil
     if self.cover_bb and self.cover_bb.free then self.cover_bb:free() end
     self.cover_bb = nil
+    if self.player then self.player.lock_screen_dark = nil end
     if self._clock then self._clock:free(); self._clock = nil end
     if self._bat_text then self._bat_text:free(); self._bat_text = nil end
 end

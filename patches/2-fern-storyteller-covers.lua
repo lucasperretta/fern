@@ -16,6 +16,11 @@ them to the cached Storyteller cover instead (FernStorytellerCover.lua):
   a folder opened from Home, and Recently opened and Collections. A book whose
   cover is hidden (ignore_cover) stays hidden.
 
+A book the cover browser has no record of yet (its lists never showed it) is
+left to those lists, which index it when they draw it. The three cards don't
+wait for that: they ask FernStorytellerCover.bookInfo for the Storyteller
+cover, title and author (kobo-menu-screens.lua, bookInfo).
+
 The cover browser's own extraction is left alone, so its database keeps the
 file's covers and deleting this patch needs no cache rebuild.
 
@@ -38,9 +43,8 @@ if not Cover then
     package.loaded.fern_storyteller_cover = Cover
 end
 
--- Thumbnails at most this size: a 4 × 3 Home or History tile on the Libra
--- Colour (about 300 × 420) and the panel cards fit inside it.
-local THUMB_W, THUMB_H = 400, 560
+-- Thumbnails at most this size (FernStorytellerCover.lua).
+local THUMB_W, THUMB_H = Cover.THUMB_W or 400, Cover.THUMB_H or 560
 
 -- Set while the cover browser extracts a book into its database.
 local extracting = 0

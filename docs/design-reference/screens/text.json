@@ -1,0 +1,1103 @@
+[
+ {
+  "id": "panel-text",
+  "name": "Layout",
+  "where": "book",
+  "builder": "patches/2-kobo-menu-panel.lua:545–558 and patches/FernTextPage.lua:1249–1356",
+  "trigger": "In a book, choose Layout in the panel or use a gesture assigned to Reader › Show bottom menu.",
+  "measurements": "layout-grid",
+  "behavior": [
+   "Font opens a browsable list. Size, Line spacing and Margins change the open book.",
+   "The strip below the controls shows whether the book differs from new books. New books too… asks which settings to save.",
+   "Fixed-layout books use the controls for their current zoom mode. More page options opens related pages.",
+   "Tap the number for Size, EPUB Line spacing or either margin pair to open its editor. Use Set to apply the draft.",
+   "In an EPUB, the Size buttons step by one point. The number pad also accepts half points."
+  ],
+  "opens": {
+   "Font": ["page-font"],
+   "More text options": ["more-text-options"],
+   "New books too…": ["panel-text/scope", "panel-text/fixed-scope"],
+   "Size": ["value-editor/one-value"],
+   "Margins": ["page-margins/page"],
+   "Zoom": ["page-fit/choices"],
+   "Columns": ["page-reflow-columns/reflow-off"]
+  },
+  "states": [
+   {
+    "tag": "reflowable-book",
+    "condition": "Font, Size, Line spacing and Margins above the book scope strip.",
+    "builder": "patches/FernTextPage.lua:1249–1302",
+    "pictures": [
+     {"asset": "4b8614be95ccbbda", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 552], "colors": ["#fffdf6", "#252a24", "#8e9486", "#95ae9a"], "bands": [[70, 148, 1120, 55], [53, 259, 1147, 33], [52, 353, 974, 37], [99, 432, 1075, 25], [52, 595, 273, 23]]}
+    ]
+   },
+   {
+    "condition": "Font, Size, Line spacing and Margins above the book scope strip.",
+    "builder": "patches/FernTextPage.lua:1249–1302",
+    "tag": "epub-in-landscape",
+    "pictures": [
+     {"asset": "55769d7c1dee5876", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 117, 1680, 552], "colors": ["#090700", "#73796b", "#d6dbd5", "#c9d0c7"], "bands": [[15, 132, 1650, 522]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "fixed-layout",
+    "condition": "Zoom, Cropping, Columns and Rotation, with the settings that apply to this document.",
+    "pictures": [
+     {"asset": "2f9a05bebd62c547", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 673], "colors": ["#fffdf6", "#252a24", "#8e9486", "#c7cabd"], "bands": [[70, 148, 1120, 55], [54, 243, 1140, 76], [116, 391, 739, 26], [54, 423, 1140, 52], [116, 541, 132, 25], [54, 573, 1150, 44], [52, 716, 273, 23]]}
+    ],
+    "reach": "Open Layout in a PDF or use Show bottom menu there."
+   },
+   {
+    "condition": "Zoom, Cropping, Columns and Rotation, with the settings that apply to this document.",
+    "reach": "Open Layout in a PDF or use Show bottom menu there.",
+    "tag": "pdf-in-landscape",
+    "pictures": [
+     {"asset": "c49d30a6a38cd353", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 117, 1680, 673], "colors": ["#090700", "#73796b", "#3f4235", "#d6dbd5"], "bands": [[15, 132, 1650, 643]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "two-columns",
+    "condition": "Both columns start on full lines under the Layout controls.",
+    "pictures": [
+     {"asset": "f048eaccff0cbbee", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 552], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#8e9486", "#95ae9a"], "bands": [[70, 148, 1120, 55], [53, 259, 1147, 33], [52, 353, 974, 37], [99, 432, 1075, 25], [52, 595, 273, 23]]}
+    ]
+   },
+   {
+    "tag": "scope",
+    "condition": "Select the settings to use for new books, or keep them for this book only.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "44065f28fcc2ab62", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [142, 542, 980, 596], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[181, 591, 637, 42], [180, 709, 903, 26], [181, 784, 894, 76], [180, 894, 895, 75], [178, 1008, 908, 96]]}
+    ]
+   },
+   {
+    "tag": "fixed-scope",
+    "condition": "Choose which changes to use for new books of this format.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "fa5547c701bb9a52", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [142, 542, 980, 596], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[181, 591, 637, 42], [180, 709, 903, 26], [179, 784, 896, 83], [181, 894, 894, 75], [178, 1008, 908, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-font",
+  "name": "Font",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:640–685",
+  "trigger": "Layout › Font",
+  "measurements": "layout-grid",
+  "opens": {"Font settings": ["page-font-settings"], "New books too…": ["panel-text/scope"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Fonts arranged in columns, with the current font checked and the book scope below.",
+    "pictures": [
+     {"asset": "ca1df5ec4eb79da3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 759], "stored": [632, 840], "colors": ["#fefdf7", "#eff4e7", "#d2e1cc", "#fffef8"], "bands": [[70, 148, 1120, 42], [50, 260, 1154, 36], [52, 372, 746, 28], [54, 484, 746, 28], [54, 596, 832, 28], [604, 682, 596, 56], [50, 768, 1164, 88]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "The name of the current font is checked. The page opens where that font is listed. Font settings is in the header.",
+   "Tap a typeface to change the font. To use it for new books, choose New books too…"
+  ]
+ },
+ {
+  "id": "page-margins",
+  "name": "Margins",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:534–548,558–599,628",
+  "trigger": "Tap the Margins value on Layout in a reflowable book.",
+  "measurements": "panel",
+  "opens": {
+   "More text options › Page": ["page-layout"],
+   "Link top and bottom margins": ["page-layout/link-top-and-bottom-margins"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Set Left and Right separately. For Top & bottom margins, open More text options › Page.",
+    "pictures": [
+     {"asset": "3c369e9f82dd1a93", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 531, 1072, 618], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 580, 224, 55], [348, 710, 584, 38], [182, 775, 900, 104], [132, 1019, 491, 96]]}
+    ],
+    "measurements": "number-editor"
+   },
+   {
+    "tag": "choices",
+    "reach": "Layout › More text options › Page › Link top and bottom margins",
+    "condition": "Choose On or Off.",
+    "builder": "patches/FernTextPage.lua:217,1165",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "page-layout",
+  "name": "Page",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:1162–1169",
+  "trigger": "In an EPUB, choose Layout › More text options › Page.",
+  "measurements": "panel",
+  "opens": {
+   "A row": ["page-layout/choices"],
+   "Hold a choice": ["set-as-default/question"],
+   "Link top and bottom margins": ["page-layout/link-top-and-bottom-margins"],
+   "New books too…": ["page-layout/new-books-too"],
+   "Top & bottom margins": ["value-editor/two-values"],
+   "Page overlap": ["page-overlap"]
+  },
+  "states": [
+   {
+    "condition": "Link top and bottom margins is off. The row sits directly below Top & bottom margins.",
+    "tag": "link-top-and-bottom-margins",
+    "pictures": [
+     {"asset": "ea6a5f80e7f68812", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 918], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [198, 278, 997, 40], [197, 384, 1006, 41], [195, 493, 1008, 36], [268, 602, 935, 34], [196, 707, 1007, 35], [196, 812, 1007, 39], [188, 961, 273, 23]]}
+    ]
+   },
+   {
+    "tag": "page",
+    "condition": "The screenshot shows the top of Page through Top & bottom margins. The full panel also offers Link top and bottom margins.",
+    "pictures": [
+     {"asset": "8d75819c216248f1", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 350], "bounds": [0, 117, 1264, 233], "stored": [632, 175], "colors": ["#fffdf6", "#e1e9d8", "#e4ebdb", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1150, 48]], "note": "The screenshot ends after the Top & bottom margins row."}
+    ]
+   },
+   {
+    "condition": "Choose This book only or save the checked change for new books too.",
+    "tag": "new-books-too",
+    "pictures": [
+     {"asset": "903426617f7f8044", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [142, 639, 980, 401], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[181, 688, 637, 42], [181, 795, 894, 76], [178, 910, 908, 96]]}
+    ],
+    "measurements": "question",
+    "builder": "patches/FernTextPage.lua:279–286,410–487",
+    "reach": "Change Link top and bottom margins, then tap New books too…"
+   },
+   {
+    "condition": "Link top and bottom margins is off. The row sits directly below Top & bottom margins.",
+    "measurements": "panel",
+    "builder": "patches/FernTextPage.lua:1162–1169",
+    "reach": "In an EPUB, choose Layout › More text options › Page.",
+    "tag": "page-in-landscape",
+    "pictures": [
+     {"asset": "9359688c47161860", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 117, 1680, 918], "colors": ["#090700", "#1a1f11", "#d6dbd5", "#3f4235"], "bands": [[15, 132, 1650, 888]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Layout › More text options › Page",
+    "condition": "Four choice pages: Rotation, Two Columns, View Mode and Alt Status Bar",
+    "builder": "patches/KoboMenuPanel.lua:648",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   },
+   {
+    "tag": "columns-disabled",
+    "reach": "Layout › More text options › Page",
+    "condition": "Two Columns is disabled in continuous view",
+    "builder": "frontend/ui/data/creoptions.lua:120",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "page-typography",
+  "name": "Letters & words",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:1163–1164",
+  "trigger": "Layout › More text options › Letters & words",
+  "measurements": "panel",
+  "opens": {"A row with a value": ["page-typography/choices"], "Custom value…": ["page-typography/custom-value"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Word gap, Word expansion, Contrast, Font weight, Font hinting and Font kerning.",
+    "pictures": [
+     {"asset": "51ba7ddc70527484", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 917], "stored": [632, 840], "colors": ["#fffdf6", "#e9efe0", "#e1e9d8", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1158, 48], [28, 335, 82, 23], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 491, 1146, 64], [15, 580, 104, 19], [47, 600, 1156, 81], [22, 703, 1181, 43], [49, 777, 37, 7], [40, 814, 1163, 39]]}
+    ],
+    "builder": "patches/FernTextPage.lua:1163–1164"
+   },
+   {
+    "tag": "fixed-layout",
+    "reach": "Layout › More text options › Letters & words",
+    "condition": "The few rows a PDF has, such as Word Gap, which is disabled while Reflow is off",
+    "builder": "patches/kobo-menu-plan.lua:281",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   },
+   {
+    "tag": "choices",
+    "reach": "Layout › More text options › Letters & words",
+    "condition": "Choice pages: Word Spacing, Word Expansion, CJK width scaling when the book has such text, Font Weight, Font Hinting, Font Kerning, Embedded Style, Embedded Fonts, and Word Gap in a PDF",
+    "builder": "patches/KoboMenuPanel.lua:648",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   },
+   {
+    "tag": "custom-value",
+    "reach": "Layout › More text options › Letters & words › Font weight",
+    "condition": "The choice page ends with “Custom value…”, which opens a number editor",
+    "builder": "patches/KoboMenuPanel.lua:673",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "fonts-disabled",
+    "reach": "Layout › More text options › Letters & words",
+    "condition": "Book style hides Embedded fonts when Embedded style is off or the book has no embedded fonts.",
+    "builder": "patches/FernTextPage.lua:1158",
+    "pictures": [
+     {"asset": "86092a6da296c57b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#d2e0cb", "#eff3e7"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [28, 335, 82, 23], [47, 385, 426, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 1188, 54], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-font-settings",
+  "name": "Font settings",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:777",
+  "trigger": "Layout › Font › Font settings",
+  "measurements": "panel",
+  "opens": {
+   "Hold Sort fonts by recently selected": ["default-question/font-history"],
+   "Monospace fonts scaling": ["page-font-settings/monospace-scaling"],
+   "Generate font test document": ["font-test-document/question"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The row shows whether fonts are listed by name.",
+    "pictures": [
+     {"asset": "1117e40167f4b862", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#e9eee0", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [195, 279, 1013, 34], [187, 883, 1027, 86]]}
+    ]
+   },
+   {
+    "tag": "monospace-scaling",
+    "reach": "Font › Font settings › Monospace fonts scaling",
+    "condition": "“Monospace font scaling”: number editor that stays open while the page shows the new size",
+    "builder": "frontend/apps/reader/modules/readerfont.lua:753",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "page-font-families",
+  "name": "Font-family fonts",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfont.lua:441",
+  "trigger": "Font › Font-family fonts",
+  "measurements": "message-box",
+  "opens": {
+   "About font-family fonts": ["page-font-families/about"],
+   "A family": ["page-font-families/choices"],
+   "A typeface": ["page-font-families/book-only-notice"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "One row for each font family a book can ask for, with its typeface",
+    "measurements": "panel",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   },
+   {
+    "tag": "choices",
+    "reach": "Font › Font-family fonts › a family",
+    "condition": "The typefaces as choices, with the main font first",
+    "builder": "frontend/apps/reader/modules/readerfont.lua:542",
+    "measurements": "panel",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   },
+   {
+    "tag": "about",
+    "reach": "Font › Font-family fonts › About font-family fonts",
+    "condition": "A text window about font families",
+    "builder": "frontend/apps/reader/modules/readerfont.lua:394 and patches/1-fern-brand-text.lua:21–47",
+    "pictures": [
+     {"asset": "dc9e3855435b3daa", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 382, 1072, 916], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[134, 428, 963, 38], [134, 474, 940, 38], [133, 520, 190, 29], [136, 566, 986, 38], [133, 612, 444, 38], [132, 658, 931, 38], [134, 704, 458, 29], [132, 750, 953, 38], [134, 795, 911, 39], [135, 842, 349, 38], [132, 888, 671, 38], [134, 934, 985, 38]]}
+    ]
+   },
+   {
+    "tag": "book-only-notice",
+    "reach": "Font › Font-family fonts › a family › a typeface",
+    "condition": "“Font family font set for this book only.”, as a short notice before the page is laid out again",
+    "builder": "frontend/apps/reader/modules/readerfont.lua:622",
+    "pictures": [
+     {"asset": "1ba4ccc0d9456877", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [248, 786, 767, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[296, 825, 668, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-document-settings",
+  "name": "Document settings",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readermenu.lua:181",
+  "trigger": "Book › Book details › Document settings",
+  "measurements": "panel",
+  "opens": {
+   "Reset document settings to default": ["book-defaults-question/reset"],
+   "Save document settings as default": ["book-defaults-question/save"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Reset document settings to default or save the current settings as the default.",
+    "pictures": [
+     {"asset": "9844927746f69992", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#252a24", "#c3d5b9"], "bands": [[39, 145, 1150, 84], [192, 240, 1022, 3], [45, 270, 809, 48], [31, 334, 75, 24], [47, 385, 795, 47], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-style-tweaks",
+  "name": "Style tweaks",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerstyletweak.lua:723",
+  "trigger": "Layout › More text options › Book style › Style tweaks",
+  "measurements": "panel",
+  "opens": {
+   "A kind of tweak": ["page-style-tweaks/one-kind"],
+   "Hold a tweak": ["style-tweak-info/message"],
+   "Hold Enable style tweaks (long-press for help)": ["style-tweak-info/about"],
+   "Book-specific tweak": ["reader-styles/editor"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The switch for all tweaks, the kinds of tweaks and the book’s own tweak",
+    "pictures": [
+     {"asset": "79bb2d29d2cfa56d", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1238], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#e9efe0", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1163, 48], [28, 335, 82, 23], [47, 386, 1156, 46], [35, 456, 65, 20], [49, 497, 1154, 58], [15, 580, 1188, 101], [22, 703, 1181, 43], [49, 777, 37, 7], [40, 816, 1163, 29], [198, 921, 1005, 39]]}
+    ]
+   },
+   {
+    "tag": "one-kind",
+    "reach": "Layout › More text options › Book style › Style tweaks",
+    "condition": "The tweaks of one kind as switches; some kinds hold further pages",
+    "builder": "frontend/apps/reader/modules/readerstyletweak.lua:519",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "style-tweak-info",
+  "name": "Style tweak information",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerstyletweak.lua:559",
+  "trigger": "Hold a style tweak",
+  "measurements": "tweak-window",
+  "behavior": ["A few rows only hold a text; a tap or a hold shows it in a message box."],
+  "states": [
+   {
+    "tag": "message",
+    "condition": "A window with the name of the tweak, what it does and its style rules, with Show in action list or Don’t show in action list, Close, and Use on all books or Don’t use on all books. A tap on the rules copies them.",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "about",
+    "reach": "Typography & styles › Style tweaks › hold Enable style tweaks (long-press for help)",
+    "condition": "A message box about style tweaks",
+    "builder": "frontend/apps/reader/modules/readerstyletweak.lua:497",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "d651788ab955259b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 474, 1072, 732], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 520, 954, 38], [134, 566, 896, 38], [132, 612, 881, 38], [135, 658, 255, 38], [134, 750, 915, 38], [135, 796, 762, 38], [132, 888, 928, 29], [133, 934, 992, 38], [134, 980, 339, 29], [132, 1076, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-style-sheet",
+  "name": "Render style",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:1166–1167 and patches/KoboMenuPanel.lua:2366",
+  "trigger": "Layout › More text options › Book style › Render style",
+  "measurements": "panel",
+  "opens": {
+   "Obsolete": ["page-style-sheet/obsolete"],
+   "Hold a style sheet": ["default-question/style-sheet"],
+   "A style sheet": ["rendering-questions/reload"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The standard style sheets as choices, with rows for text files where they apply",
+    "pictures": [
+     {"asset": "d82f7fcc1482c6a5", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 917], "stored": [632, 840], "colors": ["#fffdf6", "#e9efe0", "#e1e9d8", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1163, 43], [28, 335, 82, 23], [47, 386, 1161, 46], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [47, 600, 1161, 81], [22, 703, 91, 24], [49, 777, 37, 7], [40, 815, 1168, 33]]}
+    ]
+   },
+   {
+    "tag": "obsolete",
+    "reach": "Layout › More text options › Book style › Render style › Obsolete",
+    "condition": "A page with the older style sheets",
+    "builder": "frontend/apps/reader/modules/readertypeset.lua:305",
+    "pictures": [
+     {"asset": "76259f962a62a14e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#d2e0cb", "#e9eee0"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 43], [28, 335, 82, 23], [47, 387, 1161, 45], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [193, 601, 1015, 33], [47, 635, 41, 45], [22, 703, 1186, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-styles",
+  "name": "Book style editor",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:1120 and patches/2-fern-dialogs-shared.lua:1190, 1209",
+  "trigger": "Typography & styles › Style tweaks › Book-specific tweak while the book has none, or hold that row",
+  "measurements": "text-editor",
+  "behavior": [
+   "Closing the editor shows a short notice such as “Book tweak created, applying…” or “Book tweak not modified.”"
+  ],
+  "opens": {
+   "The CSS button": ["reader-styles/suggestions"],
+   "Hold a style rule": ["reader-styles/suggestion-information"]
+  },
+  "states": [
+   {
+    "tag": "editor",
+    "condition": "The Book style tweak editor keeps the draft and has Suggestions, Find and Apply or Save.",
+    "pictures": [
+     {"asset": "ce17d1f5e9836417", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fefefe", "#fefdf7", "#fdfdfd"], "bands": [[46, 46, 1172, 60], [42, 200, 456, 46], [36, 880, 1190, 96], [15, 1004, 1234, 4], [106, 1022, 1130, 32], [60, 1056, 1144, 34], [58, 1188, 1148, 48], [1230, 1314, 2, 4], [58, 1320, 1172, 50], [414, 1432, 6, 12], [410, 1448, 16, 4], [82, 1456, 1106, 38]]}
+    ]
+   },
+   {
+    "tag": "suggestions",
+    "reach": "Book-specific tweak › the CSS button",
+    "condition": "Suggestions opens the available CSS choices above the keyboard.",
+    "builder": "frontend/apps/reader/modules/readerstyletweak.lua:1131",
+    "measurements": "button-dialog",
+    "missing": "The earlier image shows editor commands that have moved to More actions. A full-screen draw of Suggestions with the current footer is missing."
+   },
+   {
+    "tag": "suggestion-information",
+    "reach": "Book-specific tweak › the CSS button › hold a style rule",
+    "condition": "What a style rule does, in a message box",
+    "builder": "frontend/apps/reader/modules/readerstyletweak.lua:1127",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "more-actions",
+    "condition": "More actions offers editing, navigation and keyboard commands.",
+    "pictures": [
+     {"asset": "39a39ef937424c1a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 325, 1072, 1029], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 379, 973, 42], [136, 511, 125, 38], [136, 727, 250, 38], [134, 835, 168, 29]]}
+    ]
+   },
+   {
+    "tag": "close-question",
+    "condition": "Closing with a changed draft prompts for Discard changes or Save.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "3d0b6709cb722b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 393, 55], [132, 856, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "disabled",
+    "condition": "A disabled book style tweak leaves Save unavailable until there is a change.",
+    "measurements": "text-editor",
+    "pictures": [
+     {"asset": "23f2473b001d45ae", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fefdf7", "#fefefe", "#fdfdfd"], "bands": [[46, 46, 1172, 60], [22, 200, 456, 46], [36, 880, 994, 96], [15, 1004, 1234, 4], [106, 1022, 1130, 28], [60, 1056, 1144, 34], [58, 1188, 1148, 48], [1230, 1314, 2, 4], [58, 1320, 1172, 50], [414, 1432, 6, 12], [410, 1448, 16, 4], [82, 1456, 1106, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-typography-rules",
+  "name": "Language & hyphenation",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:849–861,1169",
+  "trigger": "Layout › More text options › Language & hyphenation",
+  "measurements": "panel",
+  "opens": {
+   "A language": ["typography-language/changed"],
+   "Hold a language": ["typography-language/default-language"],
+   "About typography rules": ["typography-language/about"],
+   "Hold About typography rules": ["typography-language/used-languages"],
+   "Hold Respect embedded lang tags": ["default-question/embedded-languages"],
+   "Hold Hanging punctuation": ["default-question/hanging-punctuation"],
+   "Hyphenation controls": ["page-hyphenation"],
+   "Typography rules": ["page-typography-rules/languages"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Typography rules and hyphenation share this page. Choose a language and whether to respect the language tags in the book.",
+    "pictures": [
+     {"asset": "d824b5151930d428", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1452], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#e9efe0", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 618, 48], [28, 335, 82, 23], [47, 386, 1156, 46], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [47, 601, 1161, 80], [22, 703, 958, 43], [49, 777, 37, 7], [40, 815, 1168, 38]]}
+    ]
+   },
+   {
+    "tag": "languages",
+    "reach": "Layout › More text options › Language & hyphenation › Typography rules",
+    "condition": "A long list of languages as choices",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:278",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "typography-language",
+  "name": "Typography rules windows",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readertypography.lua:252",
+  "trigger": "Layout › More text options › Language & hyphenation",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "default-language",
+    "reach": "Typography rules › the language row › hold a language",
+    "condition": "“Would you like %1 to be used as the default (★) or fallback (�) language for typography rules?”",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:252",
+    "measurements": "question",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "hyphenation-limits",
+    "reach": "Typography rules › Hyphenation › the smallest sizes row",
+    "condition": "Two numbers for the shortest parts",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:365",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "996fcd999e75e65a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 357, 1072, 966], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 412, 532, 55], [138, 543, 807, 37], [136, 591, 975, 36], [138, 638, 171, 36], [138, 684, 602, 37], [323, 801, 636, 47], [206, 879, 851, 102], [136, 1070, 992, 96], [136, 1194, 487, 96]]}
+    ]
+   },
+   {
+    "tag": "about",
+    "reach": "Typography rules › About typography rules",
+    "condition": "A long message box about the language rules",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:148",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "used-languages",
+    "reach": "Typography rules › hold About typography rules",
+    "condition": "A text window with the language tags and hyphenation dictionaries used since the start",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:201",
+    "measurements": "text-window",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "changed",
+    "reach": "Typography rules › the language row › a language",
+    "condition": "“Changed language for typography rules to %1.”, or to the book language, for two seconds",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:245",
+    "missing": "A render of this state in the current build is still needed."
+   }
+  ]
+ },
+ {
+  "id": "page-hyphenation",
+  "name": "Hyphenation",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:849–861,1169",
+  "trigger": "Layout › More text options › Language & hyphenation",
+  "measurements": "panel",
+  "opens": {
+   "The smallest sizes row": ["typography-language/hyphenation-limits"],
+   "Hold Enable hyphenation": ["default-question/hyphenation"],
+   "Hold Trust soft hyphens": ["default-question/trust-soft-hyphens"],
+   "Hold Algorithmic hyphenation": ["default-question/algorithmic-hyphenation"],
+   "Hold Soft hyphens only": ["default-question/soft-hyphens-only"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "On Language & hyphenation, enable hyphenation to see the minimum lengths, soft hyphens and dictionary options.",
+    "pictures": [
+     {"asset": "bd2d580a519f3eb0", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1452], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#e9efe0", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 618, 48], [28, 335, 82, 23], [47, 386, 1156, 46], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [47, 601, 1161, 80], [22, 703, 958, 43], [49, 777, 37, 7], [40, 815, 1168, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-hyphenate",
+  "name": "Hyphenate",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:1360",
+  "trigger": "Word actions › Hyphenate",
+  "measurements": "message-box",
+  "behavior": ["The window has Cancel, Remove and Save."],
+  "opens": {"Save": ["reader-hyphenate/wrong"]},
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "Insert hyphens or spaces in the word to choose break positions. Remove clears the custom entry.",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "0aa44d4187075026", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 303, 299, 55], [136, 436, 973, 36], [136, 499, 992, 98], [137, 626, 990, 96]]}
+    ]
+   },
+   {
+    "tag": "wrong",
+    "condition": "“Invalid hyphenation!”",
+    "builder": "frontend/apps/reader/modules/readeruserhyph.lua:315",
+    "pictures": [
+     {"asset": "0166331aadd539cc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [405, 786, 454, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[451, 825, 357, 38]]}
+    ]
+   },
+   {
+    "tag": "dictionary-damaged",
+    "reach": "Open a book while the saved hyphenation file is damaged",
+    "condition": "“The user dictionary %1 is not alphabetically sorted.” or “has corrupted entries.”",
+    "builder": "frontend/apps/reader/modules/readeruserhyph.lua:45",
+    "pictures": [
+     {"asset": "0375c4ede0be0cf4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 635, 1072, 410], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 681, 773, 38], [134, 727, 374, 38], [134, 819, 398, 29], [132, 915, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-rendering",
+  "name": "Images and Image quality",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:458",
+  "trigger": "Layout › More text options › Images, or Layout › More page options › Image quality",
+  "measurements": "panel",
+  "opens": {
+   "A row with a value": ["page-rendering/choices"],
+   "Custom value…": ["page-rendering/custom-value"],
+   "Render Mode": ["rendering-questions/reload"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "In an EPUB: Render Mode, Zoom (dpi) and Image Scaling",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   },
+   {
+    "tag": "fixed-layout",
+    "reach": "Layout › More text options › Images, or Layout › More page options › Image quality",
+    "condition": "Image quality groups changes to a fixed-layout book’s images.",
+    "builder": "patches/kobo-menu-plan.lua:458",
+    "pictures": [
+     {"asset": "45d1f4d25c3fa145", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1150, 48], [28, 335, 82, 23], [47, 383, 1148, 49], [35, 456, 65, 20], [49, 495, 1154, 60], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Layout › More text options › Images, or Layout › More page options › Image quality",
+    "condition": "Choice pages: Render Mode, Zoom (dpi), Image Scaling and Invert Images in an EPUB; Dewatermark, Background cleanup, dithering, Quality and Invert Document in a PDF",
+    "builder": "patches/KoboMenuPanel.lua:648",
+    "pictures": [
+     {"asset": "aabcb488f8095e55", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#d2e0cb", "#e9eee0"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 202, 40], [28, 335, 82, 23], [47, 389, 185, 43], [35, 456, 65, 20], [49, 492, 1158, 63], [15, 580, 104, 19], [195, 603, 58, 28], [47, 635, 41, 45], [22, 703, 231, 35]]}
+    ]
+   },
+   {
+    "tag": "custom-value",
+    "reach": "Rendering & images › Zoom (dpi)",
+    "condition": "The choice page ends with “Custom value…”, which opens a number editor",
+    "builder": "patches/KoboMenuPanel.lua:673",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "night-row",
+    "reach": "Layout › More text options › Images, or Layout › More page options › Image quality",
+    "condition": "Invert Images, or Invert Document in a PDF, shows only while Night mode is on",
+    "builder": "frontend/ui/data/creoptions.lua:739",
+    "pictures": [
+     {"asset": "e6b2a744fe8b0b4f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#090700", "#000000", "#26341f", "#1a1f11"], "bands": [[15, 15, 1234, 970], [15, 989, 1234, 676]]}
+    ]
+   },
+   {
+    "tag": "rows-disabled",
+    "reach": "Layout › More text options › Images, or Layout › More page options › Image quality",
+    "condition": "Saturation is disabled with Color rendering off, Dewatermark once White Threshold is changed, and Quality while Reflow is off",
+    "builder": "frontend/ui/data/koptoptions.lua:557",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "page-fit",
+  "name": "Zoom",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:701–726",
+  "trigger": "Layout › Zoom in a fixed-layout book",
+  "measurements": "panel",
+  "opens": {
+   "A row with a value": ["page-fit/choices"],
+   "Custom value…": ["page-fit/custom-value"],
+   "Page Crop › the manual crop": ["reader-crop"],
+   "A zoom": ["reader-zoom-values/notice"],
+   "The name of an overlap or of the zoom factor": ["reader-zoom-values/value"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "reach": "Layout › Zoom in a fixed-layout book",
+    "condition": "Fit the width, Fit the height, Whole page or By hand.",
+    "builder": "patches/FernTextPage.lua:701–726",
+    "pictures": [
+     {"asset": "c1de178a913750a4", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e9efe0", "#e1e9d8", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1162, 40], [28, 335, 82, 23], [47, 388, 367, 44], [35, 456, 65, 20], [49, 495, 341, 60], [15, 580, 104, 19], [47, 602, 279, 79], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "custom-value",
+    "reach": "Page fit & reflow › Auto Straighten, Zoom range or Zoom factor",
+    "condition": "The choice page ends with “Custom value…”, which opens a number editor",
+    "builder": "patches/KoboMenuPanel.lua:673",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "reflow-on",
+    "reach": "Layout › Zoom in a fixed-layout book",
+    "condition": "Reflow is on: the fit, zoom, direction and overlap rows are disabled and Alignment works. With Reflow off it is the other way around.",
+    "builder": "frontend/ui/data/koptoptions.lua:163",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "page-overlap",
+  "name": "Page overlap",
+  "where": "book",
+  "builder": "frontend/ui/elements/page_overlap.lua:8",
+  "trigger": "Layout › More text options › Page › Page overlap, or More page options › Moving through pages in a fixed-layout book.",
+  "measurements": "panel",
+  "opens": {"Number of overlapped lines": ["paging-values/values"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The switch, the number of overlapped lines and the overlap styles as choices",
+    "pictures": [
+     {"asset": "ff33fd04893497c5", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1024], "stored": [632, 840], "colors": ["#fffdf6", "#e9efe0", "#e1e9d8", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1163, 48], [28, 335, 82, 23], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-panel-zoom",
+  "name": "Panel zoom (manga/comic)",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:735",
+  "trigger": "Layout › More page options › Moving through pages › Panel zoom (manga/comic)",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Allow panel zoom and Fall back to text selection",
+    "pictures": [
+     {"asset": "2b3570b28efd344b", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e9efe0", "#e1e9d8", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1163, 48], [28, 335, 82, 23], [47, 387, 1161, 45], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-reflow-columns",
+  "name": "Columns",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:738–770",
+  "trigger": "Layout › Columns in a fixed-layout book",
+  "measurements": "panel",
+  "opens": {"A row with a value": ["page-reflow-columns/choices"]},
+  "states": [
+   {
+    "tag": "reflow-off",
+    "condition": "With reflow off and Zoom mode set to Content, only the Zoom mode row appears.",
+    "builder": "patches/FernTextPage.lua:738–770",
+    "pictures": [
+     {"asset": "e21da4cedb3a7d1d", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e9efe0", "#e1e9d8", "#c3d5b9"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 1168, 47], [28, 335, 82, 23], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Layout › Columns in a fixed-layout book",
+    "condition": "Choose a zoom mode. Split modes also offer the number of rows or columns, direction and overlap.",
+    "builder": "patches/FernTextPage.lua:738–770",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "page-reflow-ocr",
+  "name": "Text & language",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:336",
+  "trigger": "Layout › More page options › Text & language in a fixed-layout book",
+  "measurements": "panel",
+  "opens": {"A row with a value": ["page-reflow-ocr/choices"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Text & language contains OCR and, if reflow is on, text settings.",
+    "pictures": [
+     {"asset": "0881b015bdbfcc5f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#d2e0cb", "#e9eee0"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [28, 335, 82, 23], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7]]}
+    ]
+   },
+   {
+    "tag": "reflow-off",
+    "condition": "With reflow off, this PDF offers Force text recognition (OCR).",
+    "pictures": [
+     {"asset": "e6e3895812abd36b", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [28, 335, 82, 23], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Layout › More page options › Text & language in a fixed-layout book",
+    "condition": "Choice pages: Document Language, Forced OCR, Writing Direction and Document Columns",
+    "builder": "patches/KoboMenuPanel.lua:648",
+    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+   }
+  ]
+ },
+ {
+  "id": "more-text-options",
+  "name": "More text options",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:49, 1120",
+  "trigger": "Layout › More text options",
+  "measurements": "panel",
+  "opens": {
+   "Letters & words": ["page-typography"],
+   "Page": ["page-layout"],
+   "Book style › Render style": ["page-style-sheet"],
+   "Book style › Style tweaks": ["page-style-tweaks"],
+   "Book style › Folder defaults": ["folder-defaults"],
+   "Images": ["page-rendering"],
+   "Language & hyphenation": ["page-typography-rules"],
+   "More page options": ["more-text-options/fixed-layout"],
+   "Moving through pages › Panel zoom (manga/comic)": ["page-panel-zoom"],
+   "Text & language": ["page-reflow-ocr"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "reach": "Layout › More text options in a reflowable book",
+    "condition": "Options for a reflowable book, with the book scope strip at the foot.",
+    "pictures": [
+     {"asset": "ae9bc993837942ae", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 917], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 1006, 37], [198, 386, 1005, 39], [194, 492, 1009, 40], [197, 599, 1006, 40], [195, 706, 1008, 40], [196, 813, 1007, 40], [188, 960, 273, 23]]}
+    ]
+   },
+   {
+    "tag": "fixed-layout",
+    "reach": "Layout › More page options in a PDF or comic",
+    "condition": "“More page options” groups Moving through pages, Image quality, Text & language and This book’s settings when they apply.",
+    "builder": "patches/FernTextPage.lua:1142",
+    "pictures": [
+     {"asset": "545c2a7bf9805a45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#d2e0cb", "#e9eee0"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [28, 335, 82, 23], [47, 384, 1156, 48], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 1188, 100], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "Letters & words, Page, Book style, Images and Language & hyphenation group the settings. This book’s settings lists the book’s changes."
+  ]
+ },
+ {
+  "id": "set-as-default",
+  "name": "Set as default?",
+  "where": "book",
+  "builder": "frontend/ui/widget/configdialog.lua:1410",
+  "trigger": "Hold a choice on a Text page, or Set as default in a custom value editor",
+  "measurements": "question",
+  "behavior": [],
+  "states": [
+   {
+    "tag": "question",
+    "reach": "Hold a choice on a Text page",
+    "condition": "“Set default %1 to %2?” with Set as default: this value for new books too",
+    "pictures": [
+     {"asset": "2ed1ea99aec16b1d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 896, 55], [132, 856, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "from-value-editor",
+    "reach": "Text page › Custom value… › Set as default",
+    "condition": "The same question with the number of the editor",
+    "builder": "frontend/ui/widget/configdialog.lua:1344",
+    "missing": "Not drawn apart from another state of this screen: the same question with another text."
+   }
+  ]
+ },
+ {
+  "id": "default-question",
+  "name": "Default for new books",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readertypography.lua:327",
+  "trigger": "Hold a setting in a book’s pages or in Dictionary settings to choose its default",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "hyphenation",
+    "reach": "Typography rules › Hyphenation › hold Enable hyphenation",
+    "condition": "Enable hyphenation: Disable or Enable, the default marked with a star",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:327",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "trust-soft-hyphens",
+    "reach": "Typography rules › Hyphenation › hold Trust soft hyphens",
+    "condition": "The same question for Trust soft hyphens",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:416",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "algorithmic-hyphenation",
+    "reach": "Typography rules › Hyphenation › hold Algorithmic hyphenation",
+    "condition": "The same question for Algorithmic hyphenation",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:474",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "soft-hyphens-only",
+    "reach": "Typography rules › Hyphenation › hold Soft hyphens only",
+    "condition": "The same question for Soft hyphens only",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:512",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "hanging-punctuation",
+    "reach": "Typography rules › hold Hanging punctuation",
+    "condition": "The same question for Hanging punctuation",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:619",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "embedded-languages",
+    "reach": "Typography rules › hold Respect embedded lang tags",
+    "condition": "Respect or ignore embedded lang tags",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:294",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "inverted-dialogs",
+    "reach": "Document settings or Page turns › hold Invert document-related dialogs",
+    "condition": "Whether new books invert document-related dialogs",
+    "builder": "frontend/apps/reader/modules/readermenu.lua:242",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "page-turns",
+    "reach": "Controls › Page turns › hold the inverted page turns row",
+    "condition": "Left to right or right to left for new books",
+    "builder": "frontend/ui/elements/page_turns.lua:148",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "partial-rendering",
+    "reach": "Advanced › Documents in a book › hold Enable partial renderings",
+    "condition": "Enable or disable partial renderings, with a longer text in a smaller font",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:481",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "fuzzy-search",
+    "reach": "Dictionary settings › hold Enable fuzzy search",
+    "condition": "Disable or enable fuzzy search",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1937",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "font-history",
+    "reach": "Font › Font settings › hold Sort fonts by recently selected",
+    "condition": "“Do you want to clear the history of selected fonts?” with Clear",
+    "builder": "frontend/apps/reader/modules/readerfont.lua:690",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "style-sheet",
+    "reach": "Typography & styles › the style sheet row › hold a style sheet",
+    "condition": "“Set default style to %1?” with the description of the style sheet",
+    "builder": "frontend/apps/reader/modules/readertypeset.lua:464",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "font-size-gesture",
+  "name": "Font size gesture",
+  "where": "book",
+  "builder": "patches/2-fern-pinch.lua:247",
+  "trigger": "Pinch or spread on the page",
+  "measurements": "pinch-notice",
+  "behavior": [
+   "With the default bindings the page changes in unit steps. Back cancels. The notice lasts 1.2 seconds after lift."
+  ],
+  "states": [
+   {
+    "tag": "notice",
+    "condition": "The pinch notice shows the Font and size, with Aa in the Accent color.",
+    "pictures": [
+     {"asset": "9745947e86ddf837", "kind": "render", "date": "2026-12-26", "note": "Over a sample page, with the minified player and the volume indicator below it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [421, 1299, 422, 126], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#ffffff", "#272727"], "bands": [[436, 1314, 392, 17], [461, 1341, 332, 43], [436, 1393, 392, 17]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "font-test-document",
+  "name": "Font test document",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfont.lua:930",
+  "trigger": "Font › make a document that shows every typeface",
+  "measurements": "question",
+  "opens": {
+   "The answer that makes the document": ["font-test-document/open-question"],
+   "The answer that opens it": ["font-test-document/opened"]
+  },
+  "states": [
+   {
+    "tag": "question",
+    "reach": "Font › Font settings › Generate font test document",
+    "condition": "“Would you like to generate an HTML document showing a text sample rendered with each available font?”",
+    "builder": "frontend/apps/reader/modules/readerfont.lua:781",
+    "pictures": [
+     {"asset": "35931817ed6a4e07", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 681, 1072, 318], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[133, 727, 989, 38], [134, 773, 853, 38], [132, 869, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "open-question",
+    "reach": "Agree to generate the font test document",
+    "condition": "Where the document was made, and “Would you like to view it now?”",
+    "pictures": [
+     {"asset": "4092cfd198cdac86", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 663, 843, 55], [144, 794, 381, 29], [141, 840, 628, 29], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "opened",
+    "condition": "The document as a book",
+    "measurements": "reader",
+    "pictures": [
+     {"asset": "4495a66d18bb2b42", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[364, 50, 532, 42], [118, 216, 376, 36], [118, 281, 199, 35], [118, 344, 207, 36], [118, 408, 413, 36], [118, 473, 217, 35], [118, 536, 437, 36], [116, 600, 461, 47], [116, 665, 377, 46], [116, 728, 550, 47], [118, 792, 225, 36]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "fallback-font-notice",
+  "name": "Fallback font notices",
+  "where": "both",
+  "builder": "frontend/ui/elements/font_ui_fallbacks.lua:106",
+  "trigger": "Language, time & units › additional fallback fonts",
+  "measurements": "message-box",
+  "behavior": ["A changed font asks for a restart."],
+  "states": [
+   {
+    "tag": "help",
+    "reach": "Language, time & units › additional fallback fonts › About additional UI fallback fonts",
+    "condition": "What the fonts are for, in a message box",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "too-many",
+    "reach": "Language, time & units › additional fallback fonts › one font too many",
+    "condition": "“The number of allowed additional fallback fonts is limited to %1. Uncheck some of them if you want to add this one.”",
+    "builder": "frontend/ui/elements/font_ui_fallbacks.lua:143",
+    "pictures": [
+     {"asset": "f5132edff1c929b2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 635, 1072, 410], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 681, 881, 29], [135, 727, 207, 29], [135, 819, 895, 38], [132, 915, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "this-book-settings",
+  "name": "This book’s settings",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:939, 1079, 1120",
+  "trigger": "Layout › More text options › This book’s settings",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The changed settings appear with their current values. Reset the rest… restores settings outside the individual rows.",
+    "pictures": [
+     {"asset": "6929375193095ddf", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#e9eee0", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [198, 278, 997, 40], [197, 385, 998, 40], [195, 493, 1000, 33], [196, 597, 327, 41], [187, 883, 1027, 86]]}
+    ]
+   }
+  ]
+ }
+]

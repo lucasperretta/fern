@@ -1,0 +1,2515 @@
+[
+ {
+  "id": "selected-word",
+  "name": "Selected word",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:207",
+  "trigger": "Hold one word. The back arrow in Dictionary or Full entry returns to Selected word. With Dictionary on single word selection on, a hold opens the dictionary.",
+  "measurements": "selection",
+  "behavior": [
+   "The rows need Audiobook Read-Along for Play narration from here; without the plugin it is absent everywhere."
+  ],
+  "states": [
+   {
+    "tag": "with-narration",
+    "reach": "Hold one word in a book with narration",
+    "condition": "The book has original narration, or Fern cannot tell: the word quoted on one line, then Dictionary, Highlight, Add note, Play narration from here and More actions. It does not matter whether this word has narration.",
+    "pictures": [
+     {"asset": "f256d088c563ae7b", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 451, 981, 40], [133, 586, 155, 29], [138, 687, 977, 41], [138, 792, 230, 42], [140, 898, 224, 38], [146, 1006, 493, 40], [140, 1115, 975, 28]]}
+    ]
+   },
+   {
+    "tag": "without-narration",
+    "reach": "Hold one word in a book without narration",
+    "condition": "The book has no narration: the first rows end with Add note and More actions, and Play narration from here stands in More actions",
+    "pictures": [
+     {"asset": "e54f6ac17a1f5241", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 391, 1074, 697], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[136, 441, 981, 40], [133, 576, 129, 29], [138, 677, 977, 41], [138, 782, 230, 42], [140, 888, 224, 38], [140, 999, 975, 28]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "selected-passage",
+  "name": "Selected passage",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:241",
+  "trigger": "Hold and drag over text while Long-press on text asks what to do, hold longer with another choice there, or finish Extend selection",
+  "measurements": "selection",
+  "behavior": ["Without Audiobook Read-Along there is no Play narration from here."],
+  "states": [
+   {
+    "tag": "with-narration",
+    "reach": "Hold and drag over text in a book with narration",
+    "condition": "The book has original narration, or Fern cannot tell: Play narration from here, Highlight, Add note, Dictionary and More actions, without a quote. A passage without narration of its own gets the same rows.",
+    "pictures": [
+     {"asset": "22155c578bc2628b", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 701], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[146, 450, 971, 54], [146, 586, 493, 40], [138, 690, 230, 42], [140, 796, 224, 38], [138, 903, 977, 41], [140, 1013, 975, 28]]}
+    ]
+   },
+   {
+    "tag": "without-narration",
+    "reach": "Hold and drag over text in a book without narration",
+    "condition": "The book has no narration: Highlight comes first, and Play narration from here stands in More actions. No quote either.",
+    "pictures": [
+     {"asset": "62ba60d3ed7c6c5c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 465, 1074, 595], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#282828", "#c8c8c8"], "bands": [[146, 514, 971, 54], [138, 648, 230, 42], [140, 754, 224, 38], [138, 861, 977, 41], [140, 971, 975, 28]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "selected-link",
+  "name": "Selected link",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:234",
+  "trigger": "Hold a word or a passage that holds a link",
+  "measurements": "selection",
+  "states": [
+   {
+    "tag": "link",
+    "reach": "Hold a link",
+    "condition": "Follow link comes first, then the rows of a selected word or passage. Nothing is quoted.",
+    "pictures": [
+     {"asset": "3f68576651ce02aa", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 744, 1074, 812], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[139, 793, 978, 43], [150, 931, 243, 29], [138, 1034, 977, 41], [138, 1139, 230, 42], [140, 1245, 224, 38], [146, 1353, 493, 40], [140, 1462, 975, 28]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "saved-highlight",
+  "name": "Saved highlight",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:419",
+  "trigger": "Tap a highlight without a note, choose one in Choose highlight, or Saved note › Highlight actions",
+  "measurements": "selection",
+  "behavior": [
+   "The Style and Color rows show the current choice at their right. The quote is cut shorter, or left out, when the sheet has little room beside the highlight."
+  ],
+  "states": [
+   {
+    "tag": "without-note",
+    "reach": "Tap a highlight without a note",
+    "condition": "Add note is offered",
+    "builder": "patches/2-kobo-reader-sheets.lua:522",
+    "pictures": [
+     {"asset": "6fd0b813458d2b96", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[139, 450, 978, 54], [133, 586, 641, 38], [140, 686, 224, 38], [207, 796, 908, 38], [207, 902, 908, 29], [205, 1008, 910, 38], [140, 1115, 975, 28]]}
+    ]
+   },
+   {
+    "tag": "with-note",
+    "reach": "Tap a highlight that has a note, then Highlight actions",
+    "condition": "Edit note takes the place of Add note",
+    "builder": "patches/2-kobo-reader-sheets.lua:597",
+    "pictures": [
+     {"asset": "9855e1efa7bcc876", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[139, 450, 978, 54], [133, 586, 641, 38], [140, 686, 222, 38], [207, 796, 908, 38], [207, 902, 908, 29], [205, 1008, 910, 38], [140, 1115, 975, 28]]}
+    ]
+   },
+   {
+    "tag": "color-disabled",
+    "reach": "Tap a highlight without a note, or Saved note › Highlight actions",
+    "condition": "The style is Invert, so the Color row is disabled",
+    "builder": "patches/2-kobo-reader-sheets.lua:525",
+    "pictures": [
+     {"asset": "0a75b2016257cba4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 539, 1074, 803], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[139, 588, 978, 54], [133, 724, 989, 38], [140, 824, 224, 38], [207, 934, 81, 38], [205, 1146, 910, 38], [140, 1253, 975, 28]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "saved-note",
+  "name": "Saved note",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:591",
+  "trigger": "Tap a highlight that has a note, or choose one in Choose highlight",
+  "measurements": "selection",
+  "behavior": ["Up to four lines of the note show as plain text; Read full note shows it all."],
+  "states": [
+   {
+    "tag": "note",
+    "reach": "Tap a highlight that has a note",
+    "condition": "The note with Edit note, Highlight actions, Read full note, Delete note and Delete highlight",
+    "pictures": [
+     {"asset": "e64c162844a2b9af", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[139, 450, 978, 41], [133, 586, 553, 38], [140, 686, 222, 38], [138, 792, 977, 42], [138, 899, 977, 35], [139, 1004, 270, 38], [139, 1110, 349, 42]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "word-actions",
+  "name": "Word actions",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:251",
+  "trigger": "Selected word › More actions",
+  "measurements": "selection",
+  "behavior": [
+   "A command that a plugin, a setting or the book does not offer has no row. The row that adds to the contents shows only with a custom table of contents."
+  ],
+  "states": [
+   {
+    "tag": "rows",
+    "condition": "Copy, Translate, Find in book, Extend selection, Wikipedia, the hyphenation row and Text tools",
+    "pictures": [
+     {"asset": "ecf6ca774ed289fc", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 807], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[143, 450, 974, 41], [140, 584, 154, 42], [137, 691, 978, 34], [138, 796, 285, 38], [209, 906, 906, 29], [206, 1012, 909, 38], [205, 1118, 910, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "selection-actions",
+  "name": "Selection actions",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:284",
+  "trigger": "Selected passage › More actions, or Saved highlight › More actions › Text selection actions",
+  "measurements": "selection",
+  "behavior": [
+   "A command that a plugin, a setting or the book does not offer has no row. The row that adds to the contents shows only with a custom table of contents."
+  ],
+  "states": [
+   {
+    "tag": "new-selection",
+    "reach": "Selected passage › More actions",
+    "condition": "Copy, Translate, Find in book, Extend selection, Wikipedia and Text tools for new text",
+    "pictures": [
+     {"asset": "cafbc11be63b2afd", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 807], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[143, 450, 974, 41], [140, 584, 154, 42], [137, 691, 978, 34], [138, 796, 285, 38], [209, 906, 906, 29], [206, 1012, 909, 38], [205, 1118, 910, 29]]}
+    ]
+   },
+   {
+    "tag": "saved-highlight",
+    "reach": "Saved highlight › More actions › Text selection actions",
+    "condition": "Commands for a saved highlight’s text, under the title Selection actions",
+    "builder": "patches/2-kobo-reader-sheets.lua:488",
+    "pictures": [
+     {"asset": "8716913c6433843b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 613, 1074, 807], "stored": [632, 840], "colors": ["#fdfdfd", "#c8c8c8", "#353535", "#282828"], "bands": [[143, 662, 974, 41], [146, 798, 493, 40], [138, 1115, 977, 41], [140, 1225, 975, 28], [209, 1330, 906, 29]]}
+    ]
+   },
+   {
+    "tag": "saved-highlight-more",
+    "reach": "Saved highlight › More actions › Text selection actions › More actions",
+    "condition": "The remaining commands, under the title More actions",
+    "builder": "patches/2-kobo-reader-sheets.lua:282",
+    "pictures": [
+     {"asset": "052f4cb5357a554e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 687, 1074, 701], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[143, 736, 974, 41], [140, 870, 154, 42], [137, 977, 978, 35], [138, 1082, 285, 38], [206, 1192, 909, 38], [205, 1298, 910, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "text-tools",
+  "name": "Text tools",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:264",
+  "trigger": "Word actions or Selection actions › Text tools",
+  "measurements": "selection",
+  "behavior": [
+   "A command that a plugin registers without a name reads “Plugin action”. Without any command the Text tools row is absent."
+  ],
+  "states": [
+   {
+    "tag": "rows",
+    "condition": "View HTML, QR code and plugin commands",
+    "pictures": [
+     {"asset": "519df9c9b2cc23d6", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 383], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[143, 451, 974, 40], [136, 588, 319, 35], [134, 695, 196, 28]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "selection-sheet-frame",
+  "name": "Reader sheet frame",
+  "where": "book",
+  "builder": "patches/KoboActionSheet.lua:675",
+  "trigger": "Every sheet beside selected text",
+  "measurements": "selection",
+  "behavior": [
+   "A long quote is shortened so the rows fit. When no place beside the selection is large enough, the sheet covers part of it."
+  ],
+  "states": [
+   {
+    "tag": "beside-text",
+    "condition": "The sheet sits beside the selection",
+    "pictures": [
+     {"asset": "afe401809c4055b3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 391, 1074, 701], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[146, 440, 971, 54], [146, 576, 493, 40], [138, 680, 230, 42], [140, 786, 224, 38], [138, 893, 977, 41], [140, 1003, 975, 28]]}
+    ]
+   },
+   {
+    "tag": "near-edge",
+    "condition": "It moves to stay on the page",
+    "pictures": [
+     {"asset": "e24b494e0b9e45f2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 580, 1074, 701], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[146, 629, 971, 54], [146, 765, 493, 40], [138, 869, 230, 42], [140, 975, 224, 38], [138, 1082, 977, 41], [140, 1192, 975, 28]]}
+    ]
+   },
+   {
+    "tag": "several-pages",
+    "condition": "Rows continue on another page of the sheet, with “n / m” and an arrow on each side under them",
+    "builder": "patches/KoboActionSheet.lua:482",
+    "pictures": [
+     {"asset": "f0f648830899c787", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 106, 1074, 805], "stored": [632, 840], "colors": ["#fdfdfd", "#282828", "#353535", "#c8c8c8"], "bands": [[139, 155, 978, 54], [138, 286, 852, 75], [138, 424, 888, 75], [138, 562, 987, 84], [138, 703, 577, 42], [460, 818, 343, 30]]}
+    ]
+   },
+   {
+    "tag": "subpage",
+    "reach": "Open More actions, Style or another row with an arrow in the sheet",
+    "condition": "A back arrow takes the place of the icon beside the title",
+    "builder": "patches/KoboActionSheet.lua:297",
+    "pictures": [
+     {"asset": "0e5ea70fce1d5635", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 539, 1074, 913], "stored": [632, 840], "colors": ["#fdfdfd", "#c8c8c8", "#353535", "#282828"], "bands": [[143, 588, 974, 41], [140, 722, 154, 42], [137, 829, 978, 35], [138, 934, 285, 38], [209, 1044, 906, 29], [206, 1150, 909, 38], [209, 1256, 187, 38], [205, 1362, 910, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "highlight-actions",
+  "name": "Highlight actions",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:484",
+  "trigger": "Saved highlight › More actions",
+  "measurements": "selection",
+  "behavior": ["Extend is disabled when the text of the highlight was edited."],
+  "states": [
+   {
+    "tag": "rows",
+    "condition": "Details, Text selection actions, Extend and Delete highlight",
+    "pictures": [
+     {"asset": "033487fc8b0055f9", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 595], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[143, 450, 974, 54], [209, 588, 116, 29], [205, 694, 910, 29], [209, 800, 906, 29], [139, 902, 349, 42]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "highlight-adjust",
+  "name": "Adjust selection",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:421",
+  "trigger": "Saved highlight › Adjust selection",
+  "measurements": "selection",
+  "states": [
+   {
+    "tag": "steppers",
+    "condition": "Start and end by word or character",
+    "pictures": [
+     {"asset": "d54fb270ede6cad1", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 535], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#94938b", "#31382f"], "bands": [[143, 450, 974, 54], [133, 581, 438, 35], [272, 694, 704, 29], [283, 831, 684, 29]]}
+    ]
+   },
+   {
+    "tag": "text-edited",
+    "condition": "The text was edited, so the ends cannot move",
+    "pictures": [
+     {"asset": "6ab10b3fd39a0bde", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 539, 1074, 535], "stored": [632, 840], "colors": ["#fdfdfd", "#f5f5f5", "#929292", "#353535"], "bands": [[143, 588, 974, 54], [133, 719, 438, 35]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "highlight-style",
+  "name": "Highlight style and color",
+  "where": "book",
+  "builder": "patches/2-fern-reading-highlight-pickers.lua:105",
+  "trigger": "Saved highlight › Style or Color",
+  "measurements": "selection",
+  "states": [
+   {
+    "tag": "style",
+    "condition": "Four styles: Lighten, Underline, Strikethrough and Invert",
+    "pictures": [
+     {"asset": "846e9887beb92f96", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 723, 1074, 445], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#94938b", "#31382f"], "bands": [[143, 773, 974, 53], [314, 926, 685, 38], [235, 1063, 730, 38]]}
+    ]
+   },
+   {
+    "tag": "color",
+    "condition": "Named colors",
+    "pictures": [
+     {"asset": "b4658503e0642799", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 723, 1074, 856], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#94938b", "#31382f"], "bands": [[143, 773, 974, 40], [319, 926, 659, 38], [321, 1063, 643, 30], [357, 1200, 597, 38], [314, 1337, 655, 38], [312, 1474, 130, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "choose-highlight",
+  "name": "Choose highlight",
+  "where": "book",
+  "builder": "patches/2-kobo-reader-sheets.lua:626",
+  "trigger": "Tap where two or more saved highlights overlap",
+  "measurements": "selection",
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "Tap where saved highlights overlap",
+    "condition": "One row for each highlight under the finger, with a pen, or a note icon when the highlight has a note",
+    "pictures": [
+     {"asset": "d9a0ea945686c5dc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 539, 1074, 415], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#282828", "#919191"], "bands": [[139, 588, 978, 54], [138, 719, 952, 75], [140, 860, 163, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "extend-selection",
+  "name": "Extend selection help",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:967",
+  "trigger": "Tap the selection mark in the page corner",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“You are extending a selection” explains how to finish the selection and offers Go on or Stop selecting.",
+    "builder": "patches/FernMarks.lua:1355",
+    "pictures": [
+     {"asset": "44e640ca220c074c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 387], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 814, 55], [140, 828, 662, 38], [132, 903, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "mark-undo",
+  "name": "Undo bar",
+  "where": "both",
+  "builder": "patches/KoboUndo.lua:321",
+  "trigger": "Something that can be taken back was just done",
+  "measurements": "undo-bar",
+  "behavior": [
+   "It stays about 7 seconds, and any tap elsewhere, key or full-screen window closes it. It sits above the Home footer, the minified player or the bar the timer was on."
+  ],
+  "states": [
+   {
+    "tag": "highlight-deleted",
+    "reach": "Delete a highlight in Highlight actions or Saved note",
+    "condition": "“Highlight deleted” with Undo",
+    "builder": "patches/2-fern-reading-annotations.lua:124",
+    "pictures": [
+     {"asset": "ada368ee5f34bbbc", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1475, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1538, 950, 49]]}
+    ]
+   },
+   {
+    "tag": "note-deleted",
+    "reach": "Saved note › Delete note",
+    "condition": "“Note deleted” with Undo; the highlight stays",
+    "builder": "patches/2-fern-reading-annotations.lua:138",
+    "pictures": [
+     {"asset": "7423fac69354cdc1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#252a24", "#7e552e"], "bands": [[51, 30, 1154, 59], [137, 103, 205, 29], [44, 176, 1176, 90], [53, 310, 129, 24], [52, 366, 1153, 51], [62, 462, 1148, 36], [52, 564, 233, 24], [52, 620, 1159, 92], [53, 771, 283, 24], [52, 827, 1159, 142], [55, 1025, 201, 24], [62, 1088, 1148, 36]]}
+    ]
+   },
+   {
+    "tag": "bookmark-removed",
+    "reach": "Book panel › Bookmark this page on a page with a bookmark, or Bookmark details › Remove bookmark",
+    "condition": "“Bookmark removed” with Undo",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "reading-status-changed",
+    "reach": "Change Reading status for several selected books",
+    "condition": "“Reading status changed” with Undo",
+    "builder": "patches/2-kobo-home-sheets.lua:920",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "speed-removed",
+    "reach": "Edit the Quick speeds in Audio › Speed, or in Playback speed opened on a player, and remove a speed",
+    "condition": "“Speed removed” with Undo",
+    "builder": "patches/kobo-menu-screens.lua:936",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "speeds-reset",
+    "reach": "Audio › Speed, or Playback speed opened on a player › Edit › Reset to defaults",
+    "condition": "“Speeds reset” with Undo",
+    "builder": "patches/kobo-menu-screens.lua:944",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "bookmarks-removed",
+    "reach": "Remove several entries in Bookmarks & highlights",
+    "condition": "“Bookmarks removed” with Undo; for a single one, “Bookmark removed”",
+    "builder": "patches/2-fern-reading-annotations.lua:251",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "theme-reset",
+    "reach": "Theme & colors › Restore the default look",
+    "condition": "“Default look restored” with Undo",
+    "builder": "patches/kobo-theme-menu.lua:700–719",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "timer-stopped",
+    "reach": "Tap the timer on a player while it runs, or choose Stop timer in the picker",
+    "condition": "“Timer stopped · %1 left” with Undo, which lets the timer run on",
+    "builder": "forks/audiobook.koplugin/main.lua:4418",
+    "pictures": [
+     {"asset": "b17cb3d684435e35", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1370, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[122, 1433, 954, 49]]}
+    ]
+   },
+   {
+    "tag": "removed-from-history",
+    "reach": "Recently opened › hold a book › Remove from history",
+    "condition": "Removed from Recently opened, with Undo.",
+    "builder": "patches/2-fern-collections.lua:2155",
+    "pictures": [
+     {"asset": "663d7f9d8759f6ab", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1370, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1433, 950, 49]]}
+    ]
+   },
+   {
+    "tag": "removed-from-collection",
+    "reach": "A collection › hold a book › Remove from collection",
+    "condition": "“Removed from collection” with Undo",
+    "builder": "patches/2-fern-collections.lua:2115",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "note-full",
+  "name": "Read full note",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:1307",
+  "trigger": "Saved note › Read full note",
+  "measurements": "text-window",
+  "opens": {"The button that edits the note": ["note-edit"]},
+  "states": [
+   {
+    "tag": "text",
+    "condition": "The standard window with the note, the same from both ways in",
+    "pictures": [
+     {"asset": "7374d1234c1f1b1e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 609, 1072, 461], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[147, 661, 962, 39], [142, 783, 607, 38], [142, 848, 593, 43], [132, 940, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "note-edit",
+  "name": "Note editor",
+  "where": "book",
+  "builder": "patches/FernMarks.lua:1063 and patches/2-fern-reading-annotations.lua:192",
+  "trigger": "Add note or Edit note, or Save to note from a translation",
+  "measurements": "text-input",
+  "behavior": ["A note left with Cancel is back when the editor opens again (text-field, draft-kept)."],
+  "states": [
+   {
+    "tag": "editing",
+    "reach": "Add note or Edit note",
+    "condition": "The note field opens with Cancel and Save above the keyboard.",
+    "pictures": [
+     {"asset": "e19618174115019f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#7e552e", "#000000"], "bands": [[96, 241, 1072, 523], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ],
+    "builder": "patches/FernMarks.lua:759 and patches/2-fern-reading-annotations.lua:192"
+   },
+   {
+    "tag": "translation-added",
+    "reach": "Type a new note, choose Cancel, then translate the same text and save the translation to the note",
+    "condition": "The kept draft, a blank line and the translation. Only for a highlight without a saved note.",
+    "builder": "patches/FernMarks.lua:1063",
+    "pictures": [
+     {"asset": "59fe40f58966209c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 189, 1072, 627], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[134, 223, 980, 65], [134, 296, 345, 31], [141, 377, 960, 36], [188, 420, 81, 26], [132, 473, 1000, 183], [132, 686, 999, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-marks",
+  "name": "Bookmarks & highlights",
+  "where": "book",
+  "builder": "patches/FernMarks.lua:931, 1042",
+  "trigger": "Book › Bookmarks & highlights",
+  "measurements": "window",
+  "opens": {
+   "The menu button": ["marks-filter/filters", "reader-marks/selecting"],
+   "Hold a mark": ["mark-details/text"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Marks grouped by chapter with tabs for All, Highlights, Notes and Bookmarks.",
+    "pictures": [
+     {"asset": "b4f0adfa63f00a96", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#7e552e", "#c7cabd"], "bands": [[51, 30, 1154, 59], [137, 103, 205, 29], [44, 176, 1176, 90], [53, 310, 129, 24], [52, 366, 1153, 96], [62, 505, 1148, 36], [52, 607, 233, 24], [52, 663, 1159, 92], [53, 814, 283, 24], [52, 870, 1159, 142], [55, 1068, 201, 24], [62, 1131, 1148, 36]]}
+    ]
+   },
+   {
+    "tag": "empty",
+    "condition": "No mark yet",
+    "pictures": [
+     {"asset": "7e115612c9e1778f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[51, 30, 1154, 59], [137, 103, 205, 29], [605, 792, 54, 78], [468, 920, 327, 49], [275, 1009, 714, 38]]}
+    ]
+   },
+   {
+    "tag": "selecting",
+    "condition": "Several marks chosen",
+    "pictures": [
+     {"asset": "f2c1a70fae2ba435", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#c7cabd"], "bands": [[53, 48, 1152, 42], [53, 181, 129, 24], [59, 248, 1146, 85], [59, 376, 1151, 36], [52, 478, 233, 24], [59, 545, 1152, 80], [53, 685, 283, 24], [128, 752, 1083, 38], [59, 792, 224, 36], [133, 844, 527, 39], [55, 939, 201, 24], [59, 1002, 1151, 36]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "The page lists bookmarks, highlights and notes. Filter, Search and Select are at the foot.",
+   "Going to a mark closes the panel. Back returns to the panel."
+  ]
+ },
+ {
+  "id": "marks-filter",
+  "name": "Bookmark list menu",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerbookmark.lua:1062",
+  "trigger": "Bookmarks & highlights › menu",
+  "measurements": "button-dialog",
+  "opens": {
+   "Filter by highlight style": ["marks-filter/filters"],
+   "Filter by highlight color": ["marks-filter/filters"],
+   "Search bookmarks": ["marks-search"],
+   "Export annotations": ["system-notice"],
+   "Import embedded annotations": ["marks-filter/import-notice"],
+   "Remove": ["mark-undo/bookmarks-removed", "marks-filter/delete-question"],
+   "Delete note": ["marks-filter/delete-question"]
+  },
+  "states": [
+   {
+    "tag": "filters",
+    "condition": "The Filter sheet combines Color, Style and Edited text. Reset all filters clears the choices.",
+    "pictures": [
+     {"asset": "d2b307e22d69f31f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 367, 1072, 945], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 416, 973, 42], [142, 546, 82, 24], [132, 584, 940, 90], [132, 690, 891, 90], [132, 796, 200, 90], [142, 924, 75, 31], [132, 962, 979, 90], [147, 1096, 259, 36], [641, 1182, 491, 96]]}
+    ],
+    "reach": "Bookmarks & highlights › Filter",
+    "builder": "patches/FernMarks.lua:955"
+   },
+   {
+    "tag": "delete-question",
+    "reach": "Bookmarks & highlights › Select › select marks with notes › Remove…",
+    "condition": "The sheet offers to delete the notes or remove the marks. Undo can restore what was removed.",
+    "builder": "patches/FernMarks.lua:428",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "bcc5ace5c273286a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 566, 1072, 547], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#525849"], "bands": [[136, 600, 803, 42], [136, 673, 174, 31], [147, 749, 598, 80], [145, 868, 363, 80], [132, 983, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "import-notice",
+    "reach": "In a PDF with Reflow off, open Bookmarks & highlights and choose Import embedded annotations from its menu",
+    "condition": "A notice reports the import or says that all embedded annotations are already imported.",
+    "builder": "patches/FernMarks.lua:1031",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "78a1f8f522d9d149", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [142, 757, 979, 166], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[168, 787, 817, 117]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "marks-search",
+  "name": "Search bookmarks",
+  "where": "book",
+  "builder": "patches/FernMarks.lua:1050",
+  "trigger": "Book › Bookmarks & highlights › Search",
+  "measurements": "text-input",
+  "behavior": ["The field has a check box for Case sensitive and one for each kind of mark."],
+  "states": [
+   {
+    "tag": "field",
+    "condition": "Choose which kinds of marks to search and whether to match case.",
+    "pictures": [
+     {"asset": "2df9658c6417d7e6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 109, 1072, 787], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 158, 518, 42], [132, 274, 1000, 96], [147, 410, 249, 44], [147, 498, 172, 36], [147, 586, 269, 36], [147, 674, 315, 36], [132, 766, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "In landscape, Search bookmarks keeps its field and filters above the keyboard.",
+    "builder": "patches/FernMarks.lua:467",
+    "pictures": [
+     {"asset": "55524434bab201db", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 125, 1560, 339], "stored": [840, 632], "colors": ["#fffdf6", "#ffffff", "#31382f", "#7e552e"], "bands": [[100, 140, 1496, 83], [96, 256, 1488, 96], [111, 392, 1431, 44]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "mark-details",
+  "name": "Bookmark details",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerbookmark.lua:1362",
+  "trigger": "Highlight actions › Details, or a held mark in the list",
+  "measurements": "text-window",
+  "behavior": [
+   "The window has steps to the first, previous, next and last mark, Reset text, Edit text, Remove bookmark, Add note or Edit note, Go to bookmark and Close. Reset text asks nothing."
+  ],
+  "opens": {
+   "Edit text": ["mark-edit-text"],
+   "Remove bookmark": ["mark-undo/bookmarks-removed", "mark-details/delete-question"],
+   "Add note, or Edit note": ["note-edit/editing"]
+  },
+  "states": [
+   {
+    "tag": "text",
+    "condition": "Text, page and dates with steps to the next mark",
+    "pictures": [
+     {"asset": "c863295c05f8c585", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 434, 1072, 812], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#f6eedf", "#31382f"], "bands": [[141, 471, 968, 63], [207, 541, 240, 31], [140, 622, 723, 55], [162, 733, 514, 38], [141, 841, 422, 31], [601, 917, 170, 24], [132, 1004, 1000, 96], [132, 1116, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "delete-question",
+    "reach": "Open a mark in Bookmarks & highlights and tap Remove…",
+    "condition": "The removal menu distinguishes deleting a note from removing the highlight.",
+    "builder": "patches/FernMarks.lua:428",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "2ca08b28eef0cc0f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 566, 1072, 547], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 600, 657, 42], [137, 673, 158, 31], [147, 749, 419, 80], [145, 868, 448, 80], [132, 983, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "mark-edit-text",
+  "name": "Edit highlighted text",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerbookmark.lua:1465",
+  "trigger": "Bookmark details › Edit text",
+  "measurements": "text-input",
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "Text field",
+    "builder": "patches/2-fern-reading-annotations.lua:222",
+    "pictures": [
+     {"asset": "10421b7db219a62e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 241, 1072, 523], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 275, 235, 42], [137, 349, 370, 30], [132, 421, 1000, 183], [132, 634, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "browse-annotations",
+  "name": "Browse annotations",
+  "where": "both",
+  "builder": "frontend/ui/widget/bookmarkbrowser.lua:255",
+  "trigger": "Library › Browse annotations on Home, More › Library › Browse annotations in a book, or a gesture set to Bookmark browser",
+  "measurements": "button-dialog",
+  "opens": {
+   "A source": ["browse-annotations/reading-books", "browse-annotations/listed"],
+   "Collections as the source": ["collections/choosing"],
+   "Folder as the source": ["path-chooser/folders-only"],
+   "The menu button": ["browse-annotations/filters"],
+   "Books": ["browse-annotations/book-filter"],
+   "Style, Type or Color": ["browse-annotations/filter-choices"],
+   "Search": ["browse-annotations/search-field"],
+   "Book source": ["browse-annotations/source"],
+   "Book list": ["browse-annotations/book-list"],
+   "The title row of a book": ["browse-annotations/book-actions"],
+   "A mark": ["browse-annotations/details"],
+   "Book information in the window of a book": ["book-information"],
+   "Its cover": ["book-cover"],
+   "Its description": ["book-description"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "Library › Browse annotations",
+    "condition": "Highlights, notes and bookmarks of many books",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "9c5c63a90c5ce3f6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#c7cabd", "#7e552e"], "bands": [[46, 30, 1159, 58], [46, 103, 113, 24], [44, 176, 1176, 90], [53, 303, 1147, 32], [52, 376, 1153, 96], [62, 515, 1148, 36], [52, 597, 1159, 92], [52, 728, 1159, 142], [62, 913, 1148, 36], [52, 995, 1158, 51], [52, 1084, 1158, 92], [53, 1228, 1147, 34]]}
+    ]
+   },
+   {
+    "tag": "source",
+    "reach": "Library › Browse annotations",
+    "condition": "“Book source”: History, Collections, Selected files, Book metadata archive, Home folder or another folder, each with or without subfolders",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:213",
+    "pictures": [
+     {"asset": "55048ca1072a5cc9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 323, 1072, 1034], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#c7cabd", "#31382f"], "bands": [[147, 372, 962, 42], [144, 505, 974, 38], [142, 614, 190, 29], [144, 832, 403, 29], [144, 941, 219, 29], [144, 1034, 219, 29], [141, 1083, 235, 24], [142, 1169, 970, 29], [142, 1262, 970, 42], [141, 1311, 235, 24]]}
+    ]
+   },
+   {
+    "tag": "reading-books",
+    "reach": "Library › Browse annotations",
+    "condition": "“Fetching bookmarks…” notice while books are read",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:40",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "filters",
+    "reach": "Library › Browse annotations",
+    "condition": "“Filters”: books, style, type, color and search, then Reset all filters and Book source",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:767",
+    "pictures": [
+     {"asset": "81d635590f3f0eba", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 420, 1072, 840], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[136, 469, 973, 42], [144, 600, 968, 31], [140, 709, 972, 40], [142, 818, 970, 40], [142, 927, 970, 31], [144, 1037, 968, 33], [641, 1130, 491, 96]]}
+    ]
+   },
+   {
+    "tag": "filter-choices",
+    "reach": "Browse annotations › Filters › Style, Type or Color",
+    "condition": "A small window with one button for each highlight style, kind of mark or color, the current one marked. A hold on the filter’s own button clears it.",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:662",
+    "pictures": [
+     {"asset": "3b1dd25b106a5fc4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 551, 1072, 578], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#c7cabd"], "bands": [[147, 603, 962, 52], [140, 733, 978, 29], [144, 842, 979, 38], [144, 951, 978, 29], [144, 1060, 978, 29]]}
+    ]
+   },
+   {
+    "tag": "book-filter",
+    "reach": "Browse annotations › Filters › Books",
+    "condition": "“Enabled books: %1”: a list of the books with check marks, and its menu to filter by author, series, language or keywords",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:937",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "ffcbd99bff8ea385", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 573, 1072, 533], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[147, 622, 962, 42], [140, 739, 977, 73], [140, 858, 977, 73], [132, 976, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "details",
+    "reach": "Library › Browse annotations",
+    "condition": "One mark in a text window with its actions",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:615",
+    "measurements": "text-window",
+    "pictures": [
+     {"asset": "b226b74b339694d0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 490, 1072, 700], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#7e552e", "#31382f"], "bands": [[141, 527, 968, 63], [207, 597, 327, 31], [140, 678, 723, 55], [162, 789, 514, 38], [141, 897, 422, 31], [601, 973, 170, 24], [132, 1060, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "book-actions",
+    "reach": "Browse annotations › the title row of a book",
+    "condition": "A window for one book: Open, Book information, its cover, its description and Book list",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:524",
+    "pictures": [
+     {"asset": "5f74ebefa980aba6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 488, 1072, 704], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[135, 522, 974, 58], [137, 595, 139, 24], [143, 684, 165, 41], [145, 789, 967, 38], [1102, 908, 10, 18], [1102, 1017, 10, 18], [145, 1118, 967, 34]]}
+    ]
+   },
+   {
+    "tag": "book-list",
+    "reach": "Browse annotations › Filters or the title row of a book › Book list",
+    "condition": "The books with marks as a list; a tap jumps to the marks of that book",
+    "builder": "frontend/ui/widget/bookmarkbrowser.lua:825",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "a7137462be397761", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 650, 1072, 380], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 699, 973, 42], [140, 816, 983, 45], [143, 865, 139, 24], [140, 935, 982, 45], [141, 984, 175, 24]]}
+    ]
+   },
+   {
+    "tag": "search-field",
+    "reach": "Library › Browse annotations",
+    "condition": "Search bookmarks accepts text and a Case sensitive option.",
+    "builder": "patches/FernMarks.lua:493–512",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "2085b56a074b2865", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#ffffff", "#31382f", "#f5f5f5"], "bands": [[46, 30, 1159, 58], [46, 103, 113, 24], [44, 176, 1176, 694], [62, 913, 1148, 36], [15, 995, 1234, 13], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "No books in the current source have marks.",
+    "pictures": [
+     {"asset": "35f752aa39e99f26", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[46, 30, 1159, 58], [46, 103, 113, 24], [605, 792, 54, 78], [499, 920, 264, 37], [414, 1009, 437, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lookup-sheet",
+  "name": "Dictionary",
+  "where": "book",
+  "builder": "patches/2-fern-reading-lookup.lua:168",
+  "trigger": "Selected word › Dictionary",
+  "measurements": "lookup-sheet",
+  "behavior": ["A canceled lookup closes quietly: no sheet opens. The wait itself is Lookup wait (dictionary-wait)."],
+  "states": [
+   {
+    "tag": "entry",
+    "condition": "The first entry in the sheet, then the source, Full entry and Wikipedia",
+    "reach": "Hold a word and choose Dictionary",
+    "builder": "patches/2-fern-reading-lookup.lua:160",
+    "pictures": [
+     {"asset": "b92e32e889ecfd4e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [130, 172, 1074, 693], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[178, 222, 974, 40], [166, 357, 959, 38], [164, 408, 302, 29], [165, 459, 849, 29], [244, 563, 315, 38], [173, 666, 977, 41], [241, 775, 909, 38]]}
+    ]
+   },
+   {
+    "tag": "several-results",
+    "condition": "The source row counts the results, such as “Dictionary · 1 of 3”, and opens the Results page",
+    "builder": "patches/2-fern-reading-lookup.lua:175",
+    "pictures": [
+     {"asset": "de43754932bc1fc6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [130, 172, 1074, 693], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[178, 222, 974, 40], [166, 357, 959, 38], [164, 408, 302, 29], [165, 459, 849, 29], [244, 563, 906, 38], [173, 666, 977, 41], [241, 775, 909, 38]]}
+    ]
+   },
+   {
+    "tag": "results-list",
+    "reach": "Selected word › Dictionary › the source row",
+    "condition": "A page named Results with one row for each result, the shown one checked",
+    "builder": "patches/2-fern-reading-lookup.lua:188",
+    "pictures": [
+     {"asset": "3a6033c6aad230b7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [130, 172, 1074, 489], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[178, 222, 974, 40], [173, 359, 513, 38], [171, 465, 472, 38], [173, 571, 602, 38]]}
+    ]
+   },
+   {
+    "tag": "no-entry",
+    "condition": "Dictionary actions and Wikipedia are offered when no entry matches.",
+    "builder": "patches/2-fern-reading-lookup.lua:178",
+    "pictures": [
+     {"asset": "ecce85bd332afe51", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [130, 172, 1074, 485], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[178, 225, 974, 50], [165, 357, 188, 29], [173, 458, 977, 41], [241, 567, 909, 38]]}
+    ]
+   },
+   {
+    "tag": "offline",
+    "reach": "Selected word › Dictionary with Wi-Fi off",
+    "condition": "The Wikipedia row says “Offline · Connect”.",
+    "builder": "patches/2-fern-reading-lookup.lua:180",
+    "pictures": [
+     {"asset": "04fd2e8288b6228f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [130, 172, 1074, 693], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[178, 222, 974, 40], [166, 357, 959, 38], [164, 408, 302, 29], [165, 459, 849, 29], [244, 563, 315, 38], [173, 666, 977, 41], [241, 775, 909, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dictionary-full",
+  "name": "Full entry",
+  "where": "both",
+  "builder": "patches/2-fern-reading-lookup.lua:648",
+  "trigger": "Hold a word and choose Dictionary › Full entry, or choose Dictionary for a selected passage. A lookup from the field or history can open an entry directly.",
+  "measurements": "dictionary",
+  "behavior": [
+   "The entry shows dictionary tabs and a Wikipedia tab when available. The Results button opens all available matches and offers a new lookup.",
+   "Use the back arrow when an entry opened from a sheet or another entry. The close button dismisses the lookup."
+  ],
+  "opens": {
+   "Results": ["dictionary-full/menu"],
+   "Look up another word": ["dictionary-full/look-up-field"],
+   "Find in definition": ["dictionary-full/no-match"],
+   "Translate": ["reader-translate/from-dictionary-window"],
+   "Wikipedia": ["reader-wikipedia/summary"],
+   "Find in book": ["find-bar"]
+  },
+  "states": [
+   {
+    "tag": "entry",
+    "reach": "Hold and drag to select a passage and choose Dictionary, or look up a word from More › Words & translation › Dictionary.",
+    "condition": "A matched word heads a sheet with source tabs, its definition and tools such as Highlight, Add to vocabulary builder and Find in book.",
+    "pictures": [
+     {"asset": "b6b4bd630e42542b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 701], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#7e552e", "#31382f"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [142, 496, 978, 43], [143, 552, 544, 34], [140, 608, 958, 34], [132, 707, 1007, 39], [132, 813, 261, 37]]}
+    ]
+   },
+   {
+    "tag": "back-to-word",
+    "reach": "Hold a word and choose Dictionary › Full entry",
+    "condition": "The header’s back arrow returns to Selected word.",
+    "builder": "patches/2-fern-reading-lookup.lua:465",
+    "pictures": [
+     {"asset": "be4b7f05068da8ce", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 701], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#7e552e"], "bands": [[147, 222, 968, 59], [219, 294, 149, 30], [132, 363, 1000, 99], [142, 496, 978, 43], [143, 552, 544, 34], [140, 608, 958, 34], [132, 707, 1007, 39], [132, 813, 261, 37]]}
+    ]
+   },
+   {
+    "tag": "no-result",
+    "reach": "Use Dictionary under More › Words & translation and look up a word the dictionaries do not contain.",
+    "condition": "The sheet says “No results” and offers Look up another word.",
+    "builder": "patches/2-fern-reading-lookup.lua:648",
+    "pictures": [
+     {"asset": "bb4d790223446343", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 1033], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#7e552e", "#252a24"], "bands": [[131, 235, 984, 45], [133, 294, 149, 30], [132, 363, 1000, 99], [593, 555, 78, 73], [506, 682, 251, 37], [329, 771, 607, 29], [132, 882, 1000, 96], [132, 1039, 1007, 39], [132, 1145, 261, 37]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Tap Results in a Dictionary entry",
+    "condition": "Results lists available entries and the Wikipedia tab. It shows the current choice, Look up another word and, when available, Show this dictionary first in this book.",
+    "builder": "patches/2-fern-reading-lookup.lua:509",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "50b21bb9b5d0f7fd", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 878], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#c7cabd"], "bands": [[147, 237, 968, 42], [141, 351, 975, 47], [143, 404, 100, 24], [142, 477, 387, 38], [143, 530, 99, 24], [141, 603, 268, 29], [143, 656, 213, 24], [141, 729, 169, 38], [143, 782, 99, 24], [144, 865, 459, 41], [146, 961, 722, 77]]}
+    ]
+   },
+   {
+    "tag": "preferred-notice",
+    "reach": "Open Results in a Dictionary entry and tap Show this dictionary first in this book.",
+    "condition": "“%1 is now the preferred dictionary for this document.”, or that it no longer is, for two seconds",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1926",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "850b4dc491ef1de3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 736], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#7e552e"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [142, 496, 978, 43], [143, 552, 544, 34], [140, 608, 958, 34], [132, 707, 1007, 39], [111, 756, 1042, 8], [136, 802, 932, 38], [133, 848, 262, 29]]}
+    ]
+   },
+   {
+    "tag": "look-up-field",
+    "reach": "Open Results in a Dictionary entry and tap Look up another word.",
+    "condition": "“Look up” starts with the current word. The available actions include Find in definition, Translate, Search Wikipedia and Search dictionary.",
+    "builder": "patches/2-fern-reading-lookup.lua:976",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "096ac194bba287ff", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[61, 120, 1075, 37], [60, 168, 1133, 741], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "no-match",
+    "reach": "Dictionary › Results › Look up another word › Find in definition, for text outside the entry",
+    "condition": "“No matches for '%1' were found.” for two seconds",
+    "builder": "frontend/ui/widget/dictquicklookup.lua:1802",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "e77ae0d0d6f5ae91", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [132, 363, 1000, 531], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#7e552e", "#31382f"], "bands": [[147, 378, 970, 84], [147, 496, 970, 43], [147, 552, 540, 34], [147, 608, 951, 34], [147, 707, 970, 39], [147, 786, 846, 93]]}
+    ]
+   },
+   {
+    "tag": "no-scanned-text",
+    "reach": "Dictionary or Translate on a selection in a scanned PDF without the files for its language",
+    "condition": "“No OCR results or no language data.” explains where to get the files. The picture is omitted because the folder path contains the upstream reader’s name.",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:1914–1921 and patches/1-fern-brand-text.lua:21–47",
+    "measurements": "message-box",
+    "missing": "The folder path in this notice contains the upstream reader’s name."
+   }
+  ]
+ },
+ {
+  "id": "dictionary-no-results",
+  "name": "No results found",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:1618",
+  "trigger": "A search in the dictionaries finds nothing while Dictionary presets are saved. Selected word › Dictionary leads here too, in place of its sheet.",
+  "measurements": "text-input",
+  "behavior": [
+   "Without presets Fern searches a second time, in fuzzy mode, by itself. If that finds nothing either, the sheet or the dictionary window says so and this question does not show."
+  ],
+  "opens": {
+   "Search with preset": ["dictionary-no-results/preset-list"],
+   "Fuzzy search": ["dictionary-full/entry", "lookup-sheet"]
+  },
+  "states": [
+   {
+    "tag": "preset-question",
+    "reach": "Save a Dictionary preset, then look up a word that no dictionary has",
+    "condition": "The word in a field with “Would you like to search with a preset?”: Cancel and Search with preset. Fuzzy search is on, as it is at first.",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1596",
+    "pictures": [
+     {"asset": "2b81413f30bf7510", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 303, 279, 43], [137, 436, 647, 36], [136, 499, 992, 98], [136, 626, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "fuzzy-question",
+    "reach": "Turn fuzzy search off and save a Dictionary preset, then look up a word that no dictionary has",
+    "condition": "The word in a field with “Would you like to use fuzzy search?”: Search with preset above Cancel and Fuzzy search",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1583",
+    "pictures": [
+     {"asset": "1ed005cf33cbdbd1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 187, 1072, 630], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 241, 279, 43], [137, 373, 585, 37], [136, 437, 992, 98], [136, 564, 992, 96], [136, 688, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "preset-list",
+    "reach": "Search with preset, here or in the Lookup field",
+    "condition": "A small window with one button for each saved preset",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1225",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "d0a57bfe4d603bb3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 660, 1072, 360], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[132, 709, 983, 55], [142, 836, 272, 38], [142, 942, 272, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dictionary-wait",
+  "name": "Lookup wait",
+  "where": "both",
+  "builder": "patches/2-fern-reading-lookup.lua:1246",
+  "trigger": "A dictionary or Wikipedia lookup takes a moment",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "searching",
+    "condition": "“Looking up” names the word and offers Cancel.",
+    "pictures": [
+     {"asset": "e2bc208ba9c9e925", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [223, 752, 817, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[272, 792, 722, 96]]}
+    ]
+   },
+   {
+    "tag": "wikipedia",
+    "condition": "“Searching Wikipedia for” names the word and offers Cancel.",
+    "pictures": [
+     {"asset": "6ddc9453a74a0b84", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[135, 746, 677, 42], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "wikipedia-article",
+    "reach": "Wikipedia › the full article",
+    "condition": "“Retrieving Wikipedia %2 article:”",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:421",
+    "pictures": [
+     {"asset": "ac4f4851eadacae6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[135, 746, 837, 42], [132, 846, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lookup-field",
+  "name": "Lookup field",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:1189",
+  "trigger": "Dictionaries & translation › Dictionary lookup or Wikipedia lookup, or a gesture set to either",
+  "measurements": "text-input",
+  "opens": {
+   "Search dictionary": ["dictionary-wait/searching", "dictionary-full/entry"],
+   "Search with preset": ["dictionary-no-results/preset-list"],
+   "Search Wikipedia": ["dictionary-wait/wikipedia", "reader-wikipedia/summary"]
+  },
+  "states": [
+   {
+    "tag": "dictionary",
+    "reach": "More › Words & translation › Dictionary",
+    "condition": "“Look up” has a field for a word or phrase and buttons for Search Wikipedia and Search dictionary.",
+    "builder": "patches/2-fern-reading-lookup.lua:1160–1173",
+    "pictures": [
+     {"asset": "626a25511fead32b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [62, 214, 1103, 37], [61, 262, 1132, 459], [61, 732, 1102, 36], [61, 778, 1083, 37], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [59, 1058, 1146, 34]]}
+    ]
+   },
+   {
+    "tag": "with-presets",
+    "reach": "Save a Dictionary preset, then Dictionaries & translation › Dictionary lookup",
+    "condition": "With saved presets, Look up also offers Search with preset.",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1159",
+    "pictures": [
+     {"asset": "131d910c8ed358fb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [61, 214, 1132, 601], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38]]}
+    ]
+   },
+   {
+    "tag": "wikipedia",
+    "reach": "Dictionaries & translation › Wikipedia lookup",
+    "condition": "“Look up” can search Wikipedia.",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:47",
+    "pictures": [
+     {"asset": "53ee0311bbef408a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [62, 214, 1103, 37], [61, 262, 1132, 459], [61, 732, 1102, 36], [61, 778, 1083, 37], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [60, 1056, 1145, 34]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lookup-history",
+  "name": "Lookup history",
+  "where": "both",
+  "builder": "patches/2-fern-reading-lookup.lua:1077",
+  "trigger": "More › Words & translation › Dictionary lookup history or Wikipedia history",
+  "measurements": "data-list",
+  "behavior": [
+   "The history is cleared in Dictionary settings and in Wikipedia settings (page-dictionary-history, page-wikipedia-history)."
+  ],
+  "opens": {"A word": ["dictionary-full/entry", "reader-wikipedia/summary"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "“Lookup history” pairs earlier words or article titles with their source and the time of lookup. Tap an entry to look it up again.",
+    "pictures": [
+     {"asset": "72131c0e69cafd81", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 461, 1072, 758], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[132, 510, 983, 55], [143, 624, 977, 50], [141, 677, 205, 29], [143, 746, 977, 50], [141, 799, 205, 29], [141, 868, 983, 82], [144, 990, 978, 50], [141, 1043, 349, 31], [141, 1112, 981, 82]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dictionary-download",
+  "name": "Dictionary download",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:1789",
+  "trigger": "Choose a dictionary to download",
+  "measurements": "message-box",
+  "opens": {"Download": ["dictionary-download/downloading"]},
+  "states": [
+   {
+    "tag": "question",
+    "condition": "Two questions in a row. First the name, languages, entries and license with Download; then, once the size is known, “Dictionary filesize is %1. Continue with download?”",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:1702",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "db1ccde69f88282b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [44, 173, 1176, 939], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[59, 188, 1146, 75], [59, 304, 1142, 49], [59, 357, 640, 31], [59, 426, 1142, 49], [59, 479, 643, 31], [96, 568, 1072, 529]]}
+    ]
+   },
+   {
+    "tag": "downloading",
+    "condition": "“Downloading…”, which cannot be stopped",
+    "pictures": [
+     {"asset": "4f15b2a372b840a1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [453, 786, 358, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[501, 825, 259, 38]]}
+    ]
+   },
+   {
+    "tag": "finished",
+    "condition": "“Dictionary downloaded”, or “Download failed:” or “Extraction failed:” with the reason",
+    "pictures": [
+     {"asset": "54c05e3a087255a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 42], [143, 896, 371, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dictionary-manage",
+  "name": "Manage dictionaries",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:995",
+  "trigger": "More › Words & translation › Dictionary settings › Manage dictionaries",
+  "measurements": "arrange-list",
+  "behavior": [
+   "There are no name fields and no questions: the list only turns dictionaries on or off and puts them in order."
+  ],
+  "states": [
+   {
+    "tag": "order",
+    "condition": "“Manage dictionaries” lists each installed dictionary with a check and controls for its order. Choose Cancel or Save.",
+    "builder": "patches/FernFileActions.lua:983",
+    "pictures": [
+     {"asset": "ad96200c6bf8509f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#c7cabd"], "bands": [[46, 48, 1166, 55], [59, 159, 1161, 88], [59, 286, 1161, 88], [59, 413, 1051, 88], [854, 1572, 381, 92]]}
+    ]
+   },
+   {
+    "tag": "book-priority",
+    "reach": "Dictionary settings › Set dictionary priority for this book in a book",
+    "condition": "Choose which dictionaries to use first for this book. Hold one to turn it off or back on.",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:829",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "159278ba18006329", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 483, 1072, 714], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[132, 532, 983, 42], [140, 658, 959, 38], [142, 704, 639, 29], [146, 799, 976, 34], [146, 905, 971, 40], [146, 1011, 977, 40], [144, 1114, 165, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-wikipedia",
+  "name": "Wikipedia",
+  "where": "both",
+  "builder": "patches/2-fern-reading-lookup.lua:648",
+  "trigger": "Dictionary › Wikipedia",
+  "measurements": "dictionary",
+  "opens": {
+   "The menu button": ["dictionary-full/menu"],
+   "Language ≡": ["reader-wikipedia/language-choices"],
+   "A result, behind the menu button": ["reader-wikipedia/summary"],
+   "Full article": ["dictionary-wait/wikipedia-article", "reader-wikipedia/full-article"],
+   "Another language, behind the menu button of a full article": ["dictionary-wait/wikipedia-article", "reader-wikipedia/full-article"],
+   "A picture": ["reader-wikipedia/pictures"],
+   "Save as EPUB": ["wikipedia-epub/question"],
+   "The pencil": ["dictionary-full/look-up-field"]
+  },
+  "states": [
+   {
+    "tag": "summary",
+    "condition": "Short articles",
+    "pictures": [
+     {"asset": "cee5d30191c5322d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 988], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [140, 488, 451, 34], [140, 547, 982, 43], [142, 603, 980, 43], [141, 659, 979, 43], [144, 715, 979, 43], [144, 771, 614, 43], [132, 833, 1000, 96], [132, 994, 1007, 39], [132, 1100, 261, 37]]}
+    ]
+   },
+   {
+    "tag": "full-article",
+    "reach": "Look up a word on Wikipedia and tap Full article",
+    "condition": "The article opens in a paged lookup sheet. Other languages and Save as EPUB are available when the article supports them.",
+    "pictures": [
+     {"asset": "786cc8b66103fd63", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 23, 1072, 1634], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#7e552e"], "bands": [[147, 57, 968, 59], [219, 129, 149, 30], [132, 198, 1000, 99], [140, 323, 451, 34], [140, 382, 982, 43], [142, 438, 980, 43], [141, 494, 979, 43], [144, 550, 979, 43], [144, 606, 614, 43], [140, 662, 982, 43], [142, 718, 980, 43], [141, 774, 979, 43]]}
+    ],
+    "builder": "patches/2-fern-reading-lookup.lua:648"
+   },
+   {
+    "tag": "pictures",
+    "condition": "Pictures of the article in the image viewer",
+    "measurements": "stock-view",
+    "reach": "Full article › tap an article picture",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "language-choices",
+    "reach": "In a Wikipedia summary, tap Language while more than one language is configured",
+    "condition": "Choose a language for the Wikipedia entry.",
+    "builder": "patches/2-fern-reading-lookup.lua:562",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "59129fd1e3643214", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 355], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#252a24"], "bands": [[147, 240, 968, 52], [144, 364, 972, 38], [142, 470, 134, 38]]}
+    ]
+   },
+   {
+    "tag": "no-results",
+    "reach": "Look up a word or open an article that Wikipedia does not have",
+    "condition": "Wikipedia has no article with this name.",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:427",
+    "pictures": [
+     {"asset": "86c695d049b5b7a9", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 1033], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#7e552e", "#252a24"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [593, 555, 78, 73], [506, 682, 251, 37], [281, 771, 700, 38], [132, 882, 1000, 96], [132, 1039, 1007, 39], [132, 1145, 261, 37]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "A lookup in Wikipedia while the server does not answer",
+    "condition": "The Wikipedia tab reports that Wikipedia did not answer and offers Retry.",
+    "builder": "patches/2-fern-reading-lookup.lua:648",
+    "pictures": [
+     {"asset": "0f2566cda6dccffb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 1033], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [593, 558, 78, 70], [312, 681, 639, 50], [428, 772, 405, 37], [132, 882, 1000, 96], [132, 1039, 1007, 39], [132, 1145, 261, 37]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "wikipedia-epub",
+  "name": "Save a Wikipedia article",
+  "where": "both",
+  "builder": "frontend/ui/wikipedia.lua:738",
+  "trigger": "Wikipedia › save as EPUB",
+  "measurements": "question",
+  "opens": {"The answer that saves": ["wikipedia-epub/running"], "A tap while it runs": ["long-task/stop-question"]},
+  "states": [
+   {
+    "tag": "question",
+    "reach": "Wikipedia › the full article › Save as EPUB",
+    "condition": "“Save as %1?”, then, while images are set to ask, “This article contains %1 images. Would you like to download and include them in the generated EPUB file?” and a question about higher quality images",
+    "builder": "frontend/ui/widget/dictquicklookup.lua:749",
+    "pictures": [
+     {"asset": "72e98c85a13caeb0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 23, 1072, 1634], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[147, 57, 968, 59], [219, 129, 149, 30], [132, 198, 1000, 99], [140, 323, 451, 34], [140, 382, 982, 43], [142, 438, 980, 43], [141, 494, 979, 43], [144, 550, 979, 43], [144, 606, 614, 43], [111, 662, 1042, 40], [136, 743, 691, 55], [132, 856, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "running",
+    "reach": "Save a Wikipedia article",
+    "condition": "“Retrieving Wikipedia article…”, “Retrieving image %1 / %2 …”, “Building EPUB…” and “Packing EPUB…”; a tap pauses with “Download paused”",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "image-questions",
+    "reach": "Save a Wikipedia article while an image cannot be loaded, or stop it while images load",
+    "condition": "“Downloading image %1 failed. Continue anyway?” with Stop and Continue, or “Download did not complete.” with Don’t create and Create",
+    "builder": "frontend/ui/wikipedia.lua:1629",
+    "pictures": [
+     {"asset": "a8e5fddf5e5e56b4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 504, 55], [144, 817, 500, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "finished",
+    "reach": "A Wikipedia article was saved",
+    "condition": "“Article saved to:” with the file, and “Would you like to read the downloaded article now?”",
+    "builder": "frontend/ui/widget/dictquicklookup.lua:756",
+    "pictures": [
+     {"asset": "3f9250fd8d502e84", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 588, 1072, 503], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[134, 630, 730, 55], [137, 696, 695, 42], [140, 819, 279, 29], [141, 865, 665, 38], [132, 961, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Save a Wikipedia article that cannot be loaded, or stop it",
+    "condition": "“Saving Wikipedia article failed or interrupted.”",
+    "builder": "frontend/ui/widget/dictquicklookup.lua:779",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "c230450ef728cc0e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 750, 796, 38], [132, 846, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-translate",
+  "name": "Translation",
+  "where": "both",
+  "builder": "frontend/ui/translator.lua:821",
+  "trigger": "Selection actions › Translate, translate the page, or the pencil of the dictionary window › Translate, in a book or on Home",
+  "measurements": "text-window",
+  "opens": {
+   "Save main translation to note, or Save all to note": ["note-edit/translation-added", "note-edit/editing"],
+   "Find": ["text-viewer/find"],
+   "The menu button": ["text-viewer/menu"]
+  },
+  "states": [
+   {
+    "tag": "text",
+    "reach": "Selection actions › Translate",
+    "condition": "The Translation sheet shows the original and the translated text with Copy and Save to note.",
+    "pictures": [
+     {"asset": "3764eded60ebefe9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 465], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[147, 222, 968, 59], [219, 293, 270, 31], [142, 378, 116, 27], [144, 457, 137, 41], [132, 525, 1000, 96]]}
+    ],
+    "builder": "patches/2-fern-reading-lookup.lua:1309"
+   },
+   {
+    "tag": "page",
+    "reach": "Dictionaries & translation in a book › Translate current page, or a gesture set to it",
+    "condition": "Translation of the page opens with Copy and without Save to note.",
+    "builder": "patches/2-fern-reading-lookup.lua:1379",
+    "pictures": [
+     {"asset": "825e939e1976a324", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 20, 1072, 1640], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#525849"], "bands": [[131, 54, 984, 63], [133, 125, 270, 31], [143, 210, 946, 35], [142, 253, 917, 35], [142, 296, 978, 35], [140, 339, 965, 35], [144, 414, 938, 45], [142, 468, 890, 45], [143, 522, 714, 45], [144, 576, 881, 45], [144, 630, 911, 45], [144, 684, 889, 45]]}
+    ]
+   },
+   {
+    "tag": "from-dictionary-window",
+    "reach": "Dictionary window › the pencil beside the word › Translate, in a book or on Home",
+    "condition": "Translation from Dictionary offers Copy. When there are alternate translations or definitions, Copy lets the reader choose Main translation or Everything.",
+    "builder": "patches/2-fern-reading-lookup.lua:1308",
+    "pictures": [
+     {"asset": "ba867224e0007452", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 884], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#7e552e", "#252a24"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [142, 496, 978, 43], [143, 552, 544, 34], [111, 607, 1042, 8], [131, 641, 984, 57], [133, 712, 270, 31], [142, 797, 116, 27], [144, 876, 137, 41], [132, 944, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "translate-wait",
+  "name": "Translation wait",
+  "where": "both",
+  "builder": "patches/2-fern-reading-lookup.lua:1384",
+  "trigger": "Translate was tapped",
+  "measurements": "message-box",
+  "behavior": ["A translation stopped with a tap closes without a word: Fern keeps “Translation interrupted.” away."],
+  "states": [
+   {
+    "tag": "requesting",
+    "condition": "“Translating…” appears while Fern waits for a response. Cancel stops the request.",
+    "pictures": [
+     {"asset": "920e3e9e72ed6ce7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [304, 752, 655, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[353, 792, 560, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "The translation sheet offers Retry when a request fails. When offline it offers to connect.",
+    "builder": "patches/2-fern-reading-lookup.lua:1318",
+    "pictures": [
+     {"asset": "f03939ca0ae25dba", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 549], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 222, 980, 61], [204, 293, 114, 31], [142, 378, 116, 27], [143, 460, 270, 29], [140, 516, 893, 38], [132, 607, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-find-in-book",
+  "name": "Find in book",
+  "where": "book",
+  "builder": "patches/FernFindInBook.lua:427, 619, 702, 800",
+  "trigger": "Book › Find in book",
+  "measurements": "find-passages",
+  "behavior": [
+   "Search a word or phrase to see ranked passages. Tap a passage to read there or hold it to filter by its chapter.",
+   "The three dots open search options, including Fulltext search and its last results."
+  ],
+  "opens": {
+   "Fulltext search": ["find-input"],
+   "Last fulltext search results": ["find-results"],
+   "Result navigation": ["find-bar"]
+  },
+  "states": [
+   {
+    "tag": "ranked-passages",
+    "condition": "The query matches several passages. Each shows the chapter, page and matching text.",
+    "pictures": [
+     {"asset": "74c888f8b16df8de", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#e9eee0", "#252a24"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [31, 270, 1188, 114], [47, 391, 1127, 64], [35, 456, 65, 20], [49, 516, 383, 58], [15, 580, 104, 19], [47, 602, 1145, 93], [22, 703, 618, 36], [49, 777, 37, 7], [40, 826, 392, 35]]}
+    ]
+   },
+   {
+    "tag": "page",
+    "condition": "The search field and ranked passages above the keyboard.",
+    "builder": "patches/kobo-menu-plan.lua:240",
+    "pictures": [
+     {"asset": "b0fbeeadaa421df9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e9eee0", "#cccccc"], "bands": [[39, 129, 1150, 84], [192, 240, 1022, 3], [31, 249, 1188, 157], [35, 426, 1139, 29], [49, 485, 37, 39], [15, 539, 657, 35], [47, 599, 1142, 45], [22, 655, 1170, 40], [49, 710, 591, 33], [40, 785, 57, 19], [52, 826, 620, 53], [51, 888, 1164, 40]]}
+    ]
+   },
+   {
+    "tag": "wide-keyboard",
+    "condition": "In landscape a taller keyboard leaves fewer passages visible.",
+    "pictures": [
+     {"asset": "d1d7980451befb9c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#cccccc", "#e9eee0"], "bands": [[39, 129, 1547, 84], [213, 240, 1398, 3], [31, 253, 1604, 131], [52, 407, 620, 56], [51, 469, 1499, 40], [15, 589, 1650, 3], [79, 640, 1523, 34], [77, 772, 1525, 47], [77, 906, 1518, 47], [110, 1040, 1463, 38], [111, 1177, 1454, 34], [825, 1214, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "no-matches",
+    "condition": "No matches. The search field remains available.",
+    "pictures": [
+     {"asset": "b8ab6852f89ae63d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#e9eee0", "#3a6452"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [31, 270, 1188, 114], [47, 391, 1127, 64], [35, 456, 65, 20], [15, 516, 444, 83], [47, 626, 931, 54], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19], [52, 1282, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "options",
+    "condition": "The overflow menu gives access to Fulltext search, earlier results and chapter filtering.",
+    "pictures": [
+     {"asset": "d5e2331872938a27", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 747, 1074, 913], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[136, 796, 981, 41], [138, 934, 251, 29], [138, 1040, 457, 29], [138, 1146, 196, 29], [134, 1252, 171, 29], [138, 1358, 452, 38], [136, 1466, 271, 36], [136, 1570, 471, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "find-input",
+  "name": "Fulltext search",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readersearch.lua:296",
+  "trigger": "Book › Find in book › … › Fulltext search",
+  "measurements": "message-box",
+  "opens": {
+   "An arrow": ["find-bar"],
+   "All": ["find-wait/searching", "find-results"],
+   "Hold the Regular expression check box": ["find-input/expression-help"],
+   "An arrow or All with a wrong expression": ["find-input/invalid"]
+  },
+  "states": [
+   {
+    "tag": "field",
+    "condition": "The checks sit on the right. All lists matches. The arrows step backward or forward and Enter searches forward.",
+    "measurements": "fulltext-field",
+    "pictures": [
+     {"asset": "8ec3c395b86073c0", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [63, 137, 1137, 731], "colors": ["#fffdf6", "#3a6452", "#000000", "#31382f"], "bands": [[114, 191, 646, 43], [103, 312, 1057, 98], [105, 445, 1036, 40], [104, 559, 1037, 47], [106, 652, 1035, 47], [104, 739, 1054, 96]]}
+    ],
+    "builder": "patches/FernFields.lua:120–145,1517–1527"
+   },
+   {
+    "condition": "Cancel, All and both arrows share the title row above the field.",
+    "measurements": "fulltext-field",
+    "builder": "patches/FernFields.lua:120–145,1517–1527",
+    "tag": "field-in-landscape",
+    "pictures": [
+     {"asset": "93a03c16d81b9a49", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [60, 12, 1560, 565], "colors": ["#090700", "#c9d0c7", "#ffffff", "#9bc5b3"], "bands": [[75, 27, 1530, 535]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "expression-help",
+    "reach": "Hold the Regular expression box in Fulltext search",
+    "condition": "What a regular expression can hold, in a message box",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:384",
+    "pictures": [
+     {"asset": "60b965ed520db381", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 83, 1072, 1514], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[136, 129, 973, 38], [135, 175, 864, 38], [134, 221, 986, 38], [135, 267, 963, 38], [134, 313, 871, 38], [134, 359, 291, 38], [134, 451, 884, 38], [136, 497, 947, 38], [136, 545, 128, 27], [136, 589, 817, 38], [134, 681, 981, 38], [135, 727, 827, 38]]}
+    ]
+   },
+   {
+    "tag": "invalid",
+    "reach": "Enter an invalid regular expression in Fulltext search, then tap an arrow or All",
+    "condition": "The error gives the reason and leaves the search field open.",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:279",
+    "pictures": [
+     {"asset": "cae1fb27bbe0d53b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 706, 1072, 266], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 896, 437, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "find-wait",
+  "name": "Fulltext search wait",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readersearch.lua:688",
+  "trigger": "Book › Find in book › … › Fulltext search, then run a search or step between matches",
+  "measurements": "notice",
+  "states": [
+   {
+    "tag": "searching",
+    "reach": "Book › Find in book › … › Fulltext search › All",
+    "condition": "“Searching… (tap to cancel)”",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "6072534620ac25a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [312, 752, 640, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[361, 792, 545, 96]]}
+    ]
+   },
+   {
+    "tag": "slow-expression",
+    "reach": "Find in book › step through results with a slow regular expression",
+    "condition": "An hourglass over the bar while a slow regular expression is looked for",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:534",
+    "measurements": "button-dialog",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "none",
+    "reach": "Run Fulltext search for text the book does not contain",
+    "condition": "“No results in the document”",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:704",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "3b6037702c121b35", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 478, 29], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "no-more-results",
+    "reach": "Find in book › an arrow beside the field, or a step, with no result on that side",
+    "condition": "“No results on following pages” or “No results on preceding pages”, as a short notice. The bar stays.",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:518",
+    "missing": "A render of this state in the current build is still needed."
+   },
+   {
+    "tag": "expression-error",
+    "reach": "Find in book › a regular expression that fails during the search",
+    "condition": "The reason why the expression failed during the search, as a short notice that stays until a tap",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:643",
+    "pictures": [
+     {"asset": "7b363d9309197426", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [364, 786, 536, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[412, 825, 437, 38]]}
+    ]
+   },
+   {
+    "tag": "too-many-hits",
+    "reach": "Find in book › a text that stands in the book thousands of times",
+    "condition": "“Too many hits” for four seconds, beside the results found so far",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:648",
+    "pictures": [
+     {"asset": "b34b6804f6c314d9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [462, 786, 340, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[506, 825, 246, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "find-results",
+  "name": "Fulltext search results",
+  "where": "book",
+  "builder": "patches/2-fern-reading-lists.lua:58–76,147–160",
+  "trigger": "Book › Find in book › … › Fulltext search › All, or Book › Find in book › … › Last fulltext search results after a search",
+  "measurements": "search-list",
+  "opens": {"The menu button": ["find-options/menu"], "Hold a result": ["find-options/held"], "A result": ["find-bar"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "The query appears below the title. Each row shows the match in context and its page number.",
+    "pictures": [
+     {"asset": "bd641da830824443", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#000000", "#c8c8c8"], "bands": [[43, 30, 1174, 49], [132, 107, 118, 29], [32, 231, 1199, 38], [32, 371, 1199, 38], [32, 511, 1200, 38], [32, 651, 1199, 38], [32, 791, 1199, 38], [32, 931, 1199, 38], [32, 1071, 1199, 38], [32, 1211, 1199, 38], [32, 1351, 1199, 38], [32, 1491, 1193, 38]]}
+    ]
+   },
+   {
+    "condition": "The query appears below the title. Each row shows the match in context and its page number.",
+    "tag": "results-in-landscape",
+    "pictures": [
+     {"asset": "92d44fdba5cb2a9b", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#090700", "#ffffff", "#373737"], "bands": [[15, 15, 1650, 1234]], "note": "Landscape in Night mode."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "find-options",
+  "name": "Fulltext search result options",
+  "where": "book",
+  "builder": "patches/2-fern-reading-lists.lua:60–76,176–208",
+  "trigger": "In Fulltext search results, tap the menu button or hold a result",
+  "measurements": "search-sheet",
+  "states": [
+   {
+    "tag": "menu",
+    "reach": "Fulltext search results › the menu button",
+    "condition": "The sheet offers All results, Results in current chapter, Current page and Go back to original page.",
+    "pictures": [
+     {"asset": "79354a090570c87e", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 1049, 1072, 581], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 1098, 973, 42], [140, 1231, 171, 29], [144, 1340, 452, 38], [142, 1451, 271, 36], [142, 1558, 465, 38]]}
+    ]
+   },
+   {
+    "reach": "Fulltext search results › the menu button",
+    "condition": "The sheet offers All results, Results in current chapter, Current page and Go back to original page.",
+    "tag": "menu-in-landscape",
+    "pictures": [
+     {"asset": "7a4fbf8980ab84f5", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [304, 633, 1072, 581], "colors": ["#090700", "#c9d0c7", "#3f4235", "#d6dbd5"], "bands": [[319, 648, 1042, 551]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "held",
+    "reach": "Fulltext search results › hold a result",
+    "condition": "A sheet shows the page number and each level of the chapter path on its own line.",
+    "builder": "patches/2-fern-reading-lists.lua:60–76",
+    "measurements": "search-sheet",
+    "pictures": [
+     {"asset": "58133a0c1d00cde0", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 1325, 1072, 305], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 1376, 973, 53], [144, 1501, 152, 27], [140, 1563, 144, 29]]}
+    ]
+   },
+   {
+    "reach": "Fulltext search results › hold a result",
+    "condition": "A sheet shows the page number and each level of the chapter path on its own line.",
+    "builder": "patches/2-fern-reading-lists.lua:60–76",
+    "measurements": "search-sheet",
+    "tag": "held-in-landscape",
+    "pictures": [
+     {"asset": "3d71f47716524129", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [304, 909, 1072, 305], "colors": ["#090700", "#c9d0c7", "#d6dbd5", "#73796b"], "bands": [[319, 924, 1042, 275]], "note": "Landscape in Night mode."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "find-bar",
+  "name": "Find in book bar",
+  "where": "book",
+  "builder": "patches/2-fern-reading-find.lua:170",
+  "trigger": "Choose a result, or step from the field",
+  "measurements": "find-bar",
+  "behavior": ["Holding Previous or Next goes to the first or the last match."],
+  "states": [
+   {
+    "tag": "stepping",
+    "condition": "Back to all results, Previous, Next, and the searched text. The count “N of M” shows only when the bar comes from the results list.",
+    "pictures": [
+     {"asset": "cfd44dd532bb67ac", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1352, 1074, 308], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#31382f", "#252a24"], "bands": [[143, 1401, 974, 41], [303, 1556, 626, 28]]}
+    ]
+   },
+   {
+    "tag": "from-the-field",
+    "reach": "Find in book › an arrow beside the field",
+    "condition": "The searched text in quotes without a count",
+    "builder": "patches/2-fern-reading-find.lua:147",
+    "pictures": [
+     {"asset": "a51c3bd4dd2dac44", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1352, 1074, 308], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#31382f", "#94938b"], "bands": [[143, 1401, 974, 54], [303, 1556, 626, 28]]}
+    ]
+   },
+   {
+    "tag": "first-match",
+    "reach": "Find in book results › a result",
+    "condition": "The first match of the list: Previous is disabled",
+    "builder": "patches/2-fern-reading-find.lua:249",
+    "pictures": [
+     {"asset": "8e5879fbee4738f8", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1352, 1074, 308], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#31382f", "#252a24"], "bands": [[143, 1401, 974, 41], [850, 1557, 79, 27]]}
+    ]
+   },
+   {
+    "tag": "last-match",
+    "reach": "Find in book results › a result",
+    "condition": "The last match of the list: Next is disabled",
+    "builder": "patches/2-fern-reading-find.lua:249",
+    "pictures": [
+     {"asset": "5d5df70a4985ac63", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1352, 1074, 308], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#31382f", "#252a24"], "bands": [[143, 1401, 974, 41], [303, 1556, 146, 28]]}
+    ]
+   },
+   {
+    "tag": "low-match",
+    "condition": "The match is low, so the bar moves up",
+    "pictures": [
+     {"asset": "ca3dfaacf81dd13e", "kind": "screenshot", "date": "2026-12-24", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1068, 1074, 308], "stored": [632, 840], "colors": ["#fffdf6", "#f6f6ee", "#31382f", "#94938b"], "bands": [[143, 1117, 974, 41], [303, 1272, 626, 28]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-highlights",
+  "name": "Highlights",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:397",
+  "trigger": "Settings › Reading › Highlights",
+  "measurements": "button-dialog",
+  "opens": {
+   "Highlight color": ["page-highlights/color-choices"],
+   "Note marker": ["page-highlights/note-marker-choices"],
+   "Opacity or line height": ["highlight-values/value"],
+   "Apply current style and color to all highlights": ["page-highlights/apply-question"],
+   "Write highlights into PDF": ["page-highlights-pdf/page"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The styles as choices, then color, opacity, line height, note marker, and applying the style to every highlight",
+    "measurements": "panel",
+    "missing": "A fixture of the current Highlights settings page is missing."
+   },
+   {
+    "tag": "color-choices",
+    "reach": "Settings › Reading › Highlights › Highlight color",
+    "condition": "A small window with one button for each color, above the panel",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:445",
+    "pictures": [
+     {"asset": "9b328be477d3dd92", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 278, 1072, 1123], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#c7cabd", "#31382f"], "bands": [[136, 327, 973, 55], [140, 452, 131, 40], [140, 561, 197, 46], [140, 670, 978, 40], [140, 779, 171, 40], [140, 888, 154, 40], [140, 997, 150, 46], [140, 1106, 143, 40], [140, 1215, 180, 46], [140, 1324, 149, 46]]}
+    ]
+   },
+   {
+    "tag": "note-marker-choices",
+    "reach": "Settings › Reading › Highlights › Note marker",
+    "condition": "The Note marker choice shows None, Underline, Side line and Side mark.",
+    "builder": "patches/FernMarks.lua:1378",
+    "pictures": [
+     {"asset": "6db9536328b232a4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 551, 1072, 578], "stored": [632, 840], "colors": ["#fdfdfd", "#f0f0f0", "#353535", "#c8c8c8"], "bands": [[136, 600, 973, 42], [144, 735, 90, 27], [143, 842, 170, 29], [142, 951, 976, 29], [142, 1060, 176, 29]]}
+    ]
+   },
+   {
+    "tag": "apply-question",
+    "reach": "Settings › Reading › Highlights › Apply current style and color to all highlights",
+    "condition": "“Are you sure you want to update all highlights?”, then a short notice with the count",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:583",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "c155ee63f657af7c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 608, 55], [144, 794, 956, 38], [142, 840, 89, 29], [132, 936, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-highlights-pdf",
+  "name": "Write highlights into PDF",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:608",
+  "trigger": "Settings › Reading › Highlights › Write highlights into PDF in a PDF",
+  "measurements": "panel",
+  "opens": {
+   "On": ["page-highlights-pdf/warning"],
+   "Write all highlights into PDF file, or Delete all highlights from PDF file": ["highlight-values/pdf-question"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "On and Off, a reminder when a book opens, and writing or deleting every highlight in the file",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "warning",
+    "reach": "Highlights › Write highlights into PDF › On, with metadata stored by hash or with a PDF that cannot be changed",
+    "condition": "A warning that changing the file breaks the link to metadata stored by hash, or a notice that the PDF cannot be written and the highlights stay in Fern",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:630",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "6793b0cf72694dd5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 612, 1072, 456], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[133, 658, 952, 38], [134, 704, 966, 38], [133, 750, 886, 38], [135, 796, 974, 38], [134, 842, 147, 29], [132, 938, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "reminder",
+    "reach": "Open a PDF with Show reminder on book opening on",
+    "condition": "“Write highlights into PDF: on” or off, as a short notice",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:344",
+    "measurements": "notice",
+    "pictures": [
+     {"asset": "979ef533444435d9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [329, 786, 605, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[374, 825, 513, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "highlight-values",
+  "name": "Highlight and long press values",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:469",
+  "trigger": "Settings › Reading › Highlights or Long press",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Number editors: “Gray highlight opacity”, “Gray selection opacity”, “Highlight line height” and “Highlight very-long-press interval”",
+    "builder": "patches/FernNavigation.lua:2573",
+    "pictures": [
+     {"asset": "2f0ab7e39142640d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 622, 900, 435], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[223, 671, 615, 55], [420, 793, 424, 104], [218, 927, 405, 96]]}
+    ]
+   },
+   {
+    "tag": "pdf-question",
+    "reach": "Highlights › Write highlights into PDF in a PDF › Write all highlights into PDF file or Delete all highlights from PDF file",
+    "condition": "“Are you sure you want to write all Fern highlights into PDF file?”, or the same question about deleting them",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:682",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "50d70264ecf33cbf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 743, 920, 55], [132, 856, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-long-press",
+  "name": "Long-press on text",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhighlight.lua:742",
+  "trigger": "Settings › Controls › Long-press on text in a book",
+  "measurements": "panel",
+  "opens": {
+   "Highlight dialog position": ["page-long-press/choices"],
+   "Highlight prompt": ["page-long-press/choices"],
+   "The very-long-press interval": ["highlight-values/value"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Dictionary on one word, what a long press does, dialog position, prompt, interval and scrolling at a corner",
+    "pictures": [
+     {"asset": "c46762d1907adcda", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 385, 1160, 47], [35, 456, 65, 20], [49, 492, 406, 63], [15, 580, 408, 101], [20, 703, 579, 43], [49, 777, 37, 7], [40, 813, 380, 35], [195, 920, 225, 35]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Settings › Controls › Long-press on text in a book",
+    "condition": "Two choice pages: the place of the dialog, and when a prompt shows",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:787",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   }
+  ]
+ },
+ {
+  "id": "page-bookmark-settings",
+  "name": "Bookmarks",
+  "where": "book",
+  "builder": "patches/FernMarks.lua:920",
+  "trigger": "Settings › Reading › Chapter & bookmark settings › Bookmarks",
+  "measurements": "panel",
+  "opens": {
+   "Max lines per bookmark, Bookmarks per page or Bookmark font size": ["page-bookmark-settings/values"],
+   "Show in items, or Sort by": ["page-bookmark-settings/choices"],
+   "The folder for the export": ["current-folder/folder"],
+   "The import row": ["marks-filter/import-notice"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Set the number of lines, bookmarks per page, font size and sort order. Choose how to export and import annotations.",
+    "pictures": [
+     {"asset": "66caf08725a6f3be", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 787, 48], [31, 334, 75, 24], [47, 386, 631, 46], [35, 456, 65, 20], [49, 493, 602, 62], [15, 580, 104, 19], [47, 600, 1156, 81], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 813, 1168, 40]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Settings › Reading › Chapter & bookmark settings › Bookmarks › Show in items or Sort by",
+    "condition": "Two choice pages; Sort by also has Reverse sorting",
+    "builder": "frontend/apps/reader/modules/readerbookmark.lua:202",
+    "missing": "A fixture of the current sort choices is missing."
+   },
+   {
+    "tag": "values",
+    "reach": "Settings › Reading › Chapter & bookmark settings › Bookmarks › Max lines per bookmark, Bookmarks per page or Bookmark font size",
+    "condition": "Number editors",
+    "builder": "frontend/apps/reader/modules/readerbookmark.lua:115",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "export-highlights",
+  "name": "Export highlights",
+  "where": "both",
+  "builder": "plugins/exporter.koplugin/main.lua:311",
+  "trigger": "Reading tools › Export highlights",
+  "measurements": "message-box",
+  "behavior": ["A hold on a filter row clears that filter."],
+  "opens": {
+   "An export row": ["export-highlights/running", "export-highlights/result", "export-highlights/nothing"],
+   "Choose formats and services": ["export-highlights/formats"],
+   "Markdown › a highlight style": ["export-forms/markdown-style"],
+   "Joplin, Nextcloud, Readwise or XMNote › the login rows": ["export-forms"],
+   "A service › Help": ["export-forms/service-help"],
+   "Filter by highlight style": ["export-highlights/style-filter"],
+   "Filter by highlight color": ["export-highlights/color-filter"],
+   "Set export filename": ["export-forms/file-name"],
+   "Choose export folder": ["current-folder/folder"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Formats and services",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "fb8f2e21f8d4aafc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 311, 1072, 1057], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 360, 481, 55], [141, 487, 977, 34], [142, 528, 445, 34], [144, 616, 966, 32], [144, 725, 966, 38], [144, 834, 966, 38], [144, 943, 966, 29], [144, 1052, 966, 36], [147, 1148, 648, 41], [132, 1238, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "formats",
+    "reach": "Export highlights › Choose formats and services",
+    "condition": "The formats and services, and the settings page of one",
+    "builder": "plugins/exporter.koplugin/main.lua:333",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "dea3406de32cf96c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 305, 1072, 1069], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 359, 973, 42], [147, 506, 148, 36], [140, 607, 970, 38], [147, 703, 134, 39], [147, 791, 249, 36], [147, 879, 282, 41], [144, 980, 966, 29], [144, 1089, 966, 29], [147, 1185, 135, 36], [141, 1288, 969, 27]]}
+    ]
+   },
+   {
+    "tag": "style-filter",
+    "reach": "Reading tools › Export highlights › Filter by highlight style",
+    "condition": "A small window with the highlight styles, more than one at a time",
+    "builder": "plugins/exporter.koplugin/main.lua:343",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "05b46d1ea6562a41", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 518, 1072, 643], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 572, 973, 55], [147, 719, 104, 36], [147, 807, 194, 41], [147, 895, 236, 36], [147, 983, 306, 41], [147, 1071, 168, 36]]}
+    ]
+   },
+   {
+    "tag": "color-filter",
+    "reach": "Reading tools › Export highlights › Filter by highlight color",
+    "condition": "A small window with the highlight colors, more than one at a time",
+    "builder": "plugins/exporter.koplugin/main.lua:369",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "79d72e37394d0657", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 298, 1072, 1083], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 352, 973, 55], [147, 499, 104, 36], [147, 587, 128, 36], [147, 675, 194, 41], [147, 763, 175, 36], [147, 851, 168, 36], [147, 939, 151, 36], [147, 1027, 147, 41], [147, 1115, 140, 36], [147, 1203, 177, 41], [147, 1291, 146, 41]]}
+    ]
+   },
+   {
+    "tag": "running",
+    "reach": "Reading tools › Export highlights › an export row",
+    "condition": "“Exporting may take several seconds…”, for one second",
+    "builder": "plugins/exporter.koplugin/main.lua:272",
+    "pictures": [
+     {"asset": "4e51cf1fab81d343", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [484, 786, 295, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[532, 826, 196, 37]]}
+    ]
+   },
+   {
+    "tag": "result",
+    "reach": "Reading tools › Export highlights › an export row",
+    "condition": "One line per format or service: “%1: Exported to %2.”, “%1: Exported successfully.” or “%1: Failed to export.”",
+    "builder": "plugins/exporter.koplugin/main.lua:267",
+    "pictures": [
+     {"asset": "6ef7104f88965cca", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 679, 1072, 321], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#525849"], "bands": [[136, 733, 973, 55], [143, 864, 910, 34], [143, 923, 832, 34]]}
+    ]
+   },
+   {
+    "tag": "nothing",
+    "reach": "Reading tools › Export highlights › an export row, without highlights that pass the filters",
+    "condition": "“No highlights to export”",
+    "builder": "plugins/exporter.koplugin/main.lua:224",
+    "pictures": [
+     {"asset": "464e1c41933d770d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [379, 786, 505, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[427, 825, 408, 38]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "condition": "A service failure identifies the affected service and offers Retry.",
+    "pictures": [
+     {"asset": "df5f8ecf0b0b3e76", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 548, 1072, 583], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[135, 597, 623, 55], [143, 724, 942, 34], [142, 765, 893, 32], [143, 806, 245, 34], [143, 865, 453, 34], [142, 924, 840, 26], [132, 1001, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "export-forms",
+  "name": "Export forms",
+  "where": "both",
+  "builder": "plugins/exporter.koplugin/main.lua:434",
+  "trigger": "Export highlights › file name or a service's login",
+  "measurements": "text-input",
+  "opens": {"Info in Set export filename": ["sleep-message-editor/codes"]},
+  "states": [
+   {
+    "tag": "file-name",
+    "reach": "Reading tools › Export highlights › Set export filename",
+    "condition": "Set filename patterns for one book or several. Info explains the fields and Default restores their patterns.",
+    "pictures": [
+     {"asset": "6503ced86675b316", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 134, 1072, 737], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 188, 447, 55], [138, 319, 185, 34], [136, 356, 992, 84], [139, 468, 232, 34], [154, 532, 304, 29], [136, 618, 992, 96], [137, 742, 990, 96]]}
+    ]
+   },
+   {
+    "tag": "joplin",
+    "reach": "Reading tools › Export highlights › Choose formats and services › Joplin",
+    "condition": "“Set Joplin IP and port number”, and “Set authorization token for Joplin”",
+    "builder": "plugins/exporter.koplugin/target/joplin.lua:174",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "nextcloud",
+    "reach": "Reading tools › Export highlights › Choose formats and services › Nextcloud",
+    "condition": "“Setup Nextcloud Notes plugin”: address and login fields",
+    "builder": "plugins/exporter.koplugin/target/nextcloud.lua:36",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "readwise",
+    "reach": "Reading tools › Export highlights › Choose formats and services › Readwise",
+    "condition": "“Set authorization token for Readwise”",
+    "builder": "plugins/exporter.koplugin/target/readwise.lua:27",
+    "pictures": [
+     {"asset": "36b4204c867dda45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 604, 1072, 471], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 658, 973, 42], [142, 790, 968, 29], [147, 886, 403, 41], [144, 987, 966, 38]]}
+    ]
+   },
+   {
+    "tag": "xmnote",
+    "reach": "Reading tools › Export highlights › Choose formats and services › XMNote",
+    "condition": "“Set XMNote IP”: address field",
+    "builder": "plugins/exporter.koplugin/target/xmnote.lua:34",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "service-help",
+    "reach": "Reading tools › Export highlights › Choose formats and services › Joplin, Nextcloud or XMNote › Help",
+    "condition": "A message box that explains how to set up the service",
+    "builder": "plugins/exporter.koplugin/target/joplin.lua:257",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "markdown-style",
+    "reach": "Reading tools › Export highlights › Choose formats and services › Markdown › a highlight style",
+    "condition": "“Formatting style for %1”: a window with one choice at a time",
+    "builder": "plugins/exporter.koplugin/target/markdown.lua:51",
+    "measurements": "radio-choice",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "page-dictionaries",
+  "name": "Words & translation",
+  "where": "both",
+  "builder": "patches/kobo-menu-plan.lua:152",
+  "trigger": "More › Words & translation",
+  "measurements": "panel",
+  "opens": {
+   "Dictionary lookup": ["lookup-field/dictionary"],
+   "Dictionary lookup history": ["lookup-history"],
+   "Vocabulary builder": ["vocabulary"],
+   "Wikipedia lookup": ["lookup-field/wikipedia"],
+   "Wikipedia history": ["lookup-history"],
+   "Translate current page": ["translate-wait", "reader-translate/page"]
+  },
+  "states": [
+   {
+    "tag": "on-home",
+    "reach": "More › Words & translation",
+    "condition": "Words & translation on Home.",
+    "pictures": [
+     {"asset": "b8a8a38504350c9c", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 393, 50], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 491, 382, 66], [22, 580, 91, 24], [49, 654, 37, 7], [39, 704, 1164, 42], [197, 813, 1006, 40]]}
+    ]
+   },
+   {
+    "tag": "in-book",
+    "reach": "More › Words & translation",
+    "condition": "Words & translation in an open book.",
+    "pictures": [
+     {"asset": "b5a9342bfb118633", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 395, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 491, 380, 64], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 623, 43], [49, 777, 37, 7], [39, 813, 1164, 40]]}
+    ]
+   },
+   {
+    "tag": "no-history",
+    "reach": "Dictionaries & translation before the first lookup",
+    "condition": "“Dictionary lookup history” and “Wikipedia history” are disabled: nothing was looked up yet",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:263",
+    "pictures": [
+     {"asset": "388a7081e96aecac", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#d2e0cb", "#e9eee0"], "bands": [[43, 31, 1135, 54], [40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 395, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 491, 380, 64], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 623, 43], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dictionary-settings",
+  "name": "Dictionary settings",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:292",
+  "trigger": "Optional features or Settings › Reading › Dictionary settings",
+  "measurements": "panel",
+  "opens": {
+   "Manage dictionaries": ["dictionary-manage/order"],
+   "Set dictionary priority for this book": ["dictionary-manage/book-priority"],
+   "Dictionary presets": ["page-dictionary-presets"],
+   "Download dictionaries": ["dictionary-settings/download-list"],
+   "Download dictionaries › a language › the menu button": ["dictionary-settings/download-list"],
+   "A dictionary to download": ["dictionary-download/question"],
+   "Hold Enable fuzzy search": ["default-question/fuzzy-search"],
+   "Dictionary lookup history": ["page-dictionary-history"],
+   "Font size": ["dictionary-settings/font-size"],
+   "Customize buttons": ["page-dictionary-buttons"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Manage dictionaries, presets, download, fuzzy search, history, window and text options, and Customize buttons",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "download-list",
+    "condition": "“Download a dictionary” lists matching dictionaries. Use All, the chosen language or Bilingual to filter the list.",
+    "pictures": [
+     {"asset": "0dfdc942b6e171e6", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#c7cabd"], "bands": [[46, 30, 1167, 57], [47, 101, 103, 31], [44, 173, 1176, 90], [56, 304, 1145, 49], [55, 357, 652, 31], [56, 426, 1145, 49], [55, 479, 644, 31], [56, 548, 1145, 49], [55, 601, 616, 31], [56, 670, 1145, 49], [55, 723, 647, 31], [54, 792, 1147, 49]]}
+    ],
+    "builder": "patches/2-fern-reading-lookup.lua:1198"
+   },
+   {
+    "tag": "font-size",
+    "reach": "Optional features or Settings › Reading › Dictionary settings › Font size",
+    "condition": "Number editor for the text size",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:417",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "page-dictionary-presets",
+  "name": "Dictionary presets",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:315",
+  "trigger": "Optional features or Settings › Reading › Dictionary settings › Dictionary presets",
+  "measurements": "panel",
+  "opens": {
+   "Create new preset from enabled dictionaries": ["preset-tools/name-field"],
+   "A preset": ["page-dictionary-presets/missing-dictionaries"],
+   "Hold a preset": ["preset-tools/held"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "“Create new preset from enabled dictionaries”, then the saved presets",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "missing-dictionaries",
+    "reach": "Load a preset that names a deleted dictionary",
+    "condition": "“Some dictionaries from this preset have been deleted or are no longer available:”",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:2009",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "9830fb7d3a064ecf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 635, 1072, 410], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 681, 993, 38], [134, 727, 410, 38], [134, 819, 357, 38], [132, 915, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-dictionary-history",
+  "name": "Dictionary lookup history",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:355",
+  "trigger": "Optional features or Settings › Reading › Dictionary settings › Dictionary lookup history",
+  "measurements": "panel",
+  "opens": {"Clean dictionary lookup history": ["page-dictionary-history/clear-question"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The switch that keeps the history, and Clean dictionary lookup history",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "clear-question",
+    "reach": "Optional features or Settings › Reading › Dictionary settings › Dictionary lookup history › Clean dictionary lookup history",
+    "condition": "“Clean dictionary lookup history?”",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:377",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "0d82412024abbac5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 595, 55], [140, 817, 654, 38], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-dictionary-buttons",
+  "name": "Customize buttons",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerdictionary.lua:434",
+  "trigger": "Optional features or Settings › Reading › Dictionary settings › Customize buttons",
+  "measurements": "panel",
+  "behavior": ["Test button layout opens the dictionary window with a sample entry, “Layout preview”."],
+  "opens": {
+   "Max buttons in row": ["page-dictionary-buttons/row-size"],
+   "Sort and toggle buttons": ["page-dictionary-buttons/order"],
+   "Hold Sort and toggle buttons": ["page-dictionary-buttons/reset-question"],
+   "Test button layout": ["dictionary-full/entry"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The buttons of the dictionary window, to turn on and put in order",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "row-size",
+    "reach": "Dictionary settings › Customize buttons › Max buttons in row",
+    "condition": "Number editor, “Max buttons in row %1”",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:623",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "e1d055431fac00da", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 584, 43], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+    ]
+   },
+   {
+    "tag": "order",
+    "reach": "Dictionary settings › Customize buttons › Sort and toggle buttons",
+    "condition": "“Sort and toggle buttons” as a list to arrange",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:699",
+    "measurements": "arrange-list",
+    "pictures": [
+     {"asset": "d25b8487c79e9947", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#7e552e", "#252a24"], "bands": [[46, 48, 1166, 55], [59, 159, 1161, 88], [59, 286, 1161, 88], [59, 413, 1161, 88], [59, 540, 1161, 88], [59, 667, 1161, 88], [59, 794, 1161, 88], [59, 921, 1051, 88], [854, 1572, 381, 92]]}
+    ]
+   },
+   {
+    "tag": "reset-question",
+    "reach": "Dictionary settings › Customize buttons › hold Sort and toggle buttons",
+    "condition": "“Would you like to reset the button layout?”",
+    "builder": "frontend/apps/reader/modules/readerdictionary.lua:717",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "fdb842124bcab335", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 668, 1072, 343], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[134, 710, 943, 55], [135, 776, 202, 55], [132, 881, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "wikipedia-settings",
+  "name": "Wikipedia settings",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerwikipedia.lua:137",
+  "trigger": "Optional features or Lookup & search › Wikipedia settings",
+  "measurements": "panel",
+  "opens": {
+   "Set Wikipedia languages": ["wikipedia-settings/languages-field"],
+   "The folder for saved articles": ["current-folder/folder"],
+   "Include images in EPUB, or Images quality in EPUB": ["wikipedia-settings/choices"],
+   "Wikipedia lookup history": ["page-wikipedia-history"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Languages, the folder for saved articles, pictures and lookup history",
+    "pictures": [
+     {"asset": "01d758d34596af6b", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 630, 48], [31, 334, 75, 24], [47, 385, 804, 47], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 104, 19], [47, 602, 1156, 78], [22, 703, 1181, 43], [49, 777, 37, 7], [39, 813, 1169, 40]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Optional features or Lookup & search › Wikipedia settings › Include images in EPUB or Images quality in EPUB",
+    "condition": "Two choice pages",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:234",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "languages-field",
+    "reach": "Wikipedia settings › Set Wikipedia languages",
+    "condition": "“Wikipedia languages”: text field for language codes in order",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:168",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "5638032e2962633f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 132, 1088, 754], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "languages-landscape",
+    "condition": "“Wikipedia languages” with the Kobo turned: the field at the left, the buttons at the right",
+    "reach": "Wikipedia settings › Set Wikipedia languages",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:168",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "fedafe4dbbf0ac30", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[15, 23, 1650, 569], [79, 640, 1523, 34], [77, 772, 1525, 47], [77, 906, 1518, 47], [110, 1040, 1463, 38], [92, 1176, 1473, 35], [825, 1214, 29, 3]]}
+    ]
+   },
+   {
+    "tag": "language-wrong",
+    "reach": "Wikipedia settings › Set Wikipedia languages › Save, with something other than letters or a hyphen",
+    "condition": "“%1 does not look like a valid Wikipedia language.” The field stays open.",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:150",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is still needed."
+   }
+  ]
+ },
+ {
+  "id": "page-wikipedia-history",
+  "name": "Wikipedia lookup history",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerwikipedia.lua:263",
+  "trigger": "Optional features or Lookup & search › Wikipedia settings › Wikipedia lookup history",
+  "measurements": "panel",
+  "opens": {"Clean Wikipedia history": ["page-wikipedia-history/clear-question"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The switch that keeps the history, and Clean Wikipedia history",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   },
+   {
+    "tag": "clear-question",
+    "reach": "Optional features or Lookup & search › Wikipedia settings › Wikipedia lookup history › Clean Wikipedia history",
+    "condition": "“Clean Wikipedia history?”",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:285",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "a5cb208b036b7d87", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 687, 55], [140, 817, 485, 29], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-translation-settings",
+  "name": "Translation settings",
+  "where": "book",
+  "builder": "frontend/ui/translator.lua:366",
+  "trigger": "Settings › Reading › Translation",
+  "measurements": "panel",
+  "opens": {
+   "Translate from": ["page-translation-settings/choices"],
+   "Translate to": ["page-translation-settings/choices"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Translation settings choose how Fern detects and translates the book’s language.",
+    "pictures": [
+     {"asset": "fe3ca23bff04ab6e", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 45, 35], [31, 334, 75, 24], [47, 385, 1161, 47], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Settings › Reading › Translation",
+    "condition": "Two long lists of languages",
+    "builder": "frontend/ui/translator.lua:415",
+    "missing": "The panel scene did not reach this lookup, search or annotation state."
+   }
+  ]
+ },
+ {
+  "id": "page-fulltext-settings",
+  "name": "Find in book settings",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:507–517 and patches/KoboMenuPanel.lua:2307",
+  "trigger": "Settings › Reading › Find in book settings",
+  "measurements": "panel",
+  "opens": {"A row with a number": ["page-fulltext-settings/values"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "All results on text selection, words in context, lines per result, results per page, and the zoom for fixed-layout documents",
+    "pictures": [
+     {"asset": "b800b0c5e2a53086", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 45], [31, 334, 75, 24], [47, 385, 542, 47], [35, 456, 65, 20], [49, 492, 705, 63], [15, 580, 104, 19], [47, 600, 559, 81], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "values",
+    "reach": "Settings › Reading › Find in book settings › a number",
+    "condition": "Number editors",
+    "builder": "frontend/apps/reader/modules/readersearch.lua:139",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "vocabulary",
+  "name": "Vocabulary builder",
+  "where": "both",
+  "builder": "plugins/vocabbuilder.koplugin/main.lua:1384",
+  "trigger": "Dictionaries & translation › Vocabulary builder",
+  "measurements": "stock-view",
+  "opens": {
+   "The menu button": ["vocabulary-dialogs/menu"],
+   "The button at the end of a word": ["vocabulary-dialogs/word"],
+   "Hold a word": ["vocabulary-dialogs/choose-book"],
+   "The search button": ["vocabulary-dialogs/search"],
+   "A swipe up": ["vocabulary-dialogs/book-filter"],
+   "A word": ["dictionary-full/entry"]
+  },
+  "states": [
+   {
+    "tag": "words",
+    "condition": "Words to review",
+    "pictures": [
+     {"asset": "d5cbd285a5dace0d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#252a24"], "bands": [[45, 30, 1168, 58], [118, 101, 115, 24], [55, 180, 1146, 50], [53, 233, 205, 29], [55, 302, 1146, 50], [53, 355, 205, 29], [55, 424, 1146, 50], [55, 477, 313, 24], [78, 547, 4, 4], [53, 554, 1148, 74], [55, 668, 1146, 82], [44, 1571, 290, 94]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "No word saved",
+    "pictures": [
+     {"asset": "9662e2b6974eeba7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[45, 48, 1168, 55], [593, 724, 78, 73], [437, 851, 389, 37], [298, 940, 665, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "vocabulary-dialogs",
+  "name": "Vocabulary builder dialogs",
+  "where": "both",
+  "builder": "plugins/vocabbuilder.koplugin/main.lua:1183",
+  "trigger": "A word, the search or the menu in Vocabulary builder",
+  "measurements": "stock-view",
+  "behavior": ["Two more short notices only confirm: Word copied to clipboard and Words reloaded."],
+  "opens": {
+   "Filter books": ["vocabulary-dialogs/book-filter"],
+   "Reset all progress, or Clean all words": ["vocabulary-dialogs/reset-question"],
+   "Cloud sync": ["cloud", "vocabulary-dialogs/cloud-account"],
+   "Search": ["vocabulary-dialogs/search"],
+   "Info in the search": ["vocabulary-dialogs/search-help"],
+   "Hold a book in Filter words from books": ["vocabulary-dialogs/held-book"],
+   "Change book title": ["vocabulary-dialogs/title-field"],
+   "The book in the window of a word": ["vocabulary-dialogs/choose-book"],
+   "Add virtual book": ["vocabulary-dialogs/title-field"]
+  },
+  "states": [
+   {
+    "tag": "word",
+    "reach": "Vocabulary builder › the button at the end of a word",
+    "condition": "One word with its book and buttons",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:630",
+    "pictures": [
+     {"asset": "aa233d064f9b6810", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 327, 1072, 1025], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[131, 361, 984, 57], [131, 432, 205, 29], [143, 517, 955, 38], [142, 563, 280, 38], [140, 632, 610, 31], [132, 692, 1000, 96], [144, 847, 208, 41], [144, 954, 969, 35], [146, 1058, 253, 42], [144, 1163, 330, 43], [145, 1270, 308, 38]]}
+    ]
+   },
+   {
+    "tag": "word-exists",
+    "reach": "Look up a word that is saved already, while Auto add new words is on, or add it by hand",
+    "condition": "“Vocabulary exists:” with the word, its book and its dates",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:2129",
+    "pictures": [
+     {"asset": "2fced9a398a96c4b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 538, 1072, 603], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[131, 572, 984, 57], [130, 643, 439, 31], [143, 728, 955, 38], [142, 774, 280, 38], [140, 843, 904, 24], [132, 903, 1000, 96], [132, 1017, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Vocabulary builder › the menu button",
+    "condition": "Vocabulary builder settings and actions.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:290",
+    "pictures": [
+     {"asset": "123f2fc824d34e55", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 259, 1072, 1162], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24", "#31382f"], "bands": [[130, 308, 985, 55], [146, 433, 428, 34], [146, 530, 367, 75], [146, 654, 590, 77], [144, 789, 969, 37], [145, 899, 968, 29], [143, 1005, 970, 38], [145, 1098, 390, 84], [144, 1232, 381, 43], [145, 1339, 378, 38]]}
+    ]
+   },
+   {
+    "tag": "cloud-account",
+    "reach": "Vocabulary builder › the menu button › Cloud sync",
+    "condition": "“Cloud storage: %1” with Delete, Edit and Sync now",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:254",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "21bfee4f936255a2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 518, 1072, 643], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[133, 552, 982, 57], [133, 623, 348, 29], [142, 708, 912, 38], [142, 754, 349, 38], [144, 847, 233, 42], [144, 944, 318, 84], [145, 1079, 401, 42]]}
+    ]
+   },
+   {
+    "tag": "search",
+    "reach": "Vocabulary builder › menu button › Search words",
+    "condition": "Search a word or part of one. The field offers Info, Cancel and Search.",
+    "builder": "patches/FernVocabulary.lua:311",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "81ccf2656001aadf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 341, 374, 43], [136, 462, 992, 98], [137, 589, 990, 96]]}
+    ]
+   },
+   {
+    "tag": "search-help",
+    "reach": "Vocabulary builder › Search words › Info",
+    "condition": "A message box about the two wildcards",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:1525",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "book-filter",
+    "reach": "Vocabulary builder › the menu button › Filter books, or swipe up",
+    "condition": "Choose which books to include.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:1767",
+    "measurements": "arrange-list",
+    "pictures": [
+     {"asset": "cce331c5c8f2de82", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 575, 1072, 529], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[132, 609, 983, 57], [133, 680, 314, 24], [146, 764, 309, 37], [146, 886, 441, 34], [146, 1008, 387, 37]]}
+    ]
+   },
+   {
+    "tag": "held-book",
+    "reach": "Vocabulary builder › Filter words from books › hold a book",
+    "condition": "Select books or change the book title.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:418",
+    "pictures": [
+     {"asset": "4a567f2e4efd1707", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 557, 1072, 566], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[131, 606, 984, 55], [146, 731, 430, 40], [145, 839, 338, 29], [146, 943, 383, 34], [144, 1047, 379, 42]]}
+    ]
+   },
+   {
+    "tag": "title-field",
+    "reach": "Hold a book in one of the two book lists, or choose Add virtual book",
+    "condition": "“Change book title to:” or “Enter book title:”. A title in use answers with a short notice.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:1797",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "choose-book",
+    "reach": "Vocabulary builder › hold a word, or tap the book in the window of a word",
+    "condition": "Move the word to another book or add a book.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:1234",
+    "measurements": "arrange-list",
+    "pictures": [
+     {"asset": "ddf22d4af6c401ab", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 514, 1072, 651], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#252a24"], "bands": [[132, 548, 983, 57], [133, 619, 115, 24], [140, 705, 976, 35], [144, 827, 371, 29], [144, 949, 317, 35], [148, 1071, 264, 30]]}
+    ]
+   },
+   {
+    "tag": "reset-question",
+    "reach": "Vocabulary builder › the menu button › Reset all progress or Clean all words",
+    "condition": "Reset progress for all words without deleting them.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:184",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "b675f3946ac3b2a9", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 407], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 774, 55], [144, 817, 708, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "remove-question",
+    "reach": "Dictionary window › Remove from vocabulary builder",
+    "condition": "Remove the word and its review history.",
+    "builder": "plugins/vocabbuilder.koplugin/main.lua:2012",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "d35eac0cac36ddcc", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 453], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 407, 42], [143, 794, 118, 29], [142, 840, 525, 38], [132, 936, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "japanese-support",
+  "name": "Japanese language support",
+  "where": "both",
+  "builder": "plugins/japanese.koplugin/main.lua:213",
+  "trigger": "Language, time & units › Language support",
+  "measurements": "panel",
+  "opens": {
+   "Text scan length": ["japanese-support/value"],
+   "Deinflector information": ["japanese-support/deinflector-information"]
+  },
+  "states": [
+   {
+    "tag": "pages",
+    "condition": "Language support pages",
+    "pictures": [
+     {"asset": "1080fded7e4fa20c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1130, 48], [31, 334, 75, 24], [47, 384, 1156, 48], [35, 456, 65, 20], [49, 491, 612, 64], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "value",
+    "condition": "“Text scan length”: number editor",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "deinflector-information",
+    "reach": "Language support › Japanese › Deinflector information",
+    "condition": "“Deinflector has %1 and %2 loaded.”: how many rules and variants",
+    "builder": "plugins/japanese.koplugin/deinflector.lua:423",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ }
+]

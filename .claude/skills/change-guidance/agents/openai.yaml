@@ -1,0 +1,5 @@
+interface:
+  display_name: "Change Guidance"
+  short_description: "Change rules for agents, find why one went wrong, try a wording"
+policy:
+  allow_implicit_invocation: true

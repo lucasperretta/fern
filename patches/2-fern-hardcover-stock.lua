@@ -153,9 +153,10 @@ if stockFunction(newImage, "/ui/widget/imageviewer.lua")
     end
 end
 
+local has_plugin, H = pcall(dofile, directory .. "FernPlugin.lua")
 userpatch.registerPatchPluginFunc("calibre", function(plugin)
     -- Resolve Calibre's own search module. Its name is shared by other plugins.
-    local launch = plugin and plugin.onCalibreSearch
+    local launch = has_plugin and H.get(plugin, "onCalibreSearch")
     local search = stockFunction(launch, "/calibre.koplugin/main.lua")
         and userpatch.getUpValue(launch, "CalibreSearch")
     local hold = type(search) == "table"

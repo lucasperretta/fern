@@ -199,16 +199,11 @@ check(sheet.frame_y == root_y, "More keeps the top edge")
 gesture(sheet, "tap", center(sheet, "text_tools"))
 paint("reader-sheet-text-tools", 0)
 check(sheet.frame_y == root_y, "Text tools keeps the top edge")
-gesture(sheet, "touch", center(sheet, "back"))
-paint("reader-sheet-back-pressed", 0)
 gesture(sheet, "hold", center(sheet, "13_hello_plugin"))
 check(log[#log] == "hello_hold", "unknown plugin hold reaches native hold_callback")
 gesture(sheet, "tap", center(sheet, "back"))
 gesture(sheet, "tap", center(sheet, "back"))
 check(#sheet.stack == 1 and sheet.frame_y == root_y, "Back returns to the root page in place")
--- Press feedback paints over the touched row (regional).
-gesture(sheet, "touch", center(sheet, "02_highlight"))
-paint("reader-sheet-passage-pressed", 0)
 gesture(sheet, "tap", center(sheet, "16_play_aligned"))
 check(log[#log - 1] == "aligned" and not top_sheet(), "Play narration runs the fork action, which closes the sheet")
 check(hl.highlight_dialog == nil, "highlight_dialog cleared")
@@ -357,16 +352,21 @@ check(apart(sheet, y0, y1), "mid-screen highlight: sheet clear of the highlight"
 gesture(sheet, "tap", center(sheet, "adjust"))
 paint("reader-sheet-highlight-mid-adjust", 5, 2)
 check(apart(sheet, y0, y1), "mid-screen highlight: Adjust selection clear of the highlight")
--- 5e. A pressed boundary button: the tint follows its rounded corners.
-local pressed = target(sheet, "End later")
-gesture(sheet, "touch", center(sheet, "End later"))
-paint("reader-sheet-pair-pressed", 5, 2)
-local function gray(x, y) return screen.bb:getPixel(x, y):getColor8().a end
-local px, py, pw, ph = pressed.screen.x, pressed.screen.y, pressed.screen.w, pressed.screen.h
-local paper = gray(px - 2, py - 2)
-check(gray(px + math.floor(pw / 2), py + math.floor(ph / 2) - 30) < paper - 8, "pressed pair button is tinted")
-check(gray(px, py) == paper and gray(px + pw - 1, py) == paper and gray(px, py + ph - 1) == paper
-    and gray(px + pw - 1, py + ph - 1) == paper, "press tint stays inside the rounded pair button")
+-- 5e. A touch on a boundary button leaves the sheet as it is.
+local function same(message)
+    local at_rest, box = screen.bb:copy(), target(sheet, "End later").screen
+    gesture(sheet, "touch", center(sheet, "End later"))
+    sheet:paintTo(screen.bb, 0, 0)
+    local changed = 0
+    for y = box.y, box.y + box.h - 1 do
+        for x = box.x, box.x + box.w - 1 do
+            if screen.bb:getPixel(x, y) ~= at_rest:getPixel(x, y) then changed = changed + 1 end
+        end
+    end
+    at_rest:free()
+    check(changed == 0, message)
+end
+same("a touched pair button draws no mark")
 closeAll()
 hl, sheet, y0, y1 = savedAt(3, 6)
 paint("reader-sheet-highlight-tall", 3, 6)
@@ -543,18 +543,8 @@ paint("reader-sheet-passage-color", 0)
 closeAll()
 hl, sheet = savedAt(5, 2)
 gesture(sheet, "tap", center(sheet, "adjust"))
-pressed = target(sheet, "End later")
 sheet:paintTo(screen.bb, 0, 0)
-gesture(sheet, "touch", center(sheet, "End later"))
-paint("reader-sheet-pair-pressed-color", 5, 2)
-local function rgb(x, y)
-    local c = screen.bb:getPixel(x, y):getColorRGB32()
-    return c.r * 65536 + c.g * 256 + c.b
-end
-px, py, pw, ph = pressed.screen.x, pressed.screen.y, pressed.screen.w, pressed.screen.h
-check(rgb(px + math.floor(pw / 2), py + math.floor(ph / 2) - 30) ~= rgb(px - 2, py - 2), "color: pressed pair button is tinted")
-check(rgb(px, py) == rgb(px - 2, py - 2) and rgb(px + pw - 1, py + ph - 1) == rgb(px - 2, py - 2),
-    "color: press tint stays inside the rounded pair button")
+same("color: a touched pair button draws no mark")
 closeAll()
 KOBO_COLOR = false
 step("checks failed " .. fails)

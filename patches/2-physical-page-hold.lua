@@ -10,6 +10,30 @@ local hold_microseconds = 550000
 local page_directions = { LPgBack = -1, RPgBack = -1, LPgFwd = 1, RPgFwd = 1 }
 local pending = {}
 
+-- Wake up on page-turn button press (Settings › Sleep & power › Sleep cover & wake) is on by default.
+-- Turning it off deletes KOReader's key, so a mark of our own keeps that choice: set it once only.
+if G_reader_settings:hasNot("fern_page_wake_initialized") then
+    if G_reader_settings:hasNot("pageturn_power") then G_reader_settings:makeTrue("pageturn_power") end
+    G_reader_settings:makeTrue("fern_page_wake_initialized")
+end
+
+-- KOReader reads a page button as the power button whenever input is held back, also awake: while a
+-- book opens or its layout changes, a page button would send the Kobo to sleep. So only while asleep.
+local readPower = Device.input.handlePowerManagementOnlyEv
+if readPower then
+    function Device.input:handlePowerManagementOnlyEv(event, ...)
+        if not Device.screen_saver_mode and page_directions[self.event_map[event.code]] then return end
+        return readPower(self, event, ...)
+    end
+end
+
+-- Act on button down, a switch Audiobook Read-Along's pagebuttons.lua also reads (on by default).
+-- On: a press goes on the moment the button goes down, and nothing happens on a hold.
+local function actsOnDown()
+    local saved = G_reader_settings:readSetting("audiobook_settings")
+    return not (type(saved) == "table" and saved.page_buttons_on_down == false)
+end
+
 local function activeView()
     if Device.screen_saver_mode then return end
     local covered_reader
@@ -71,6 +95,10 @@ function UIManager:handleInputEvent(event, ...)
         if not view then return handleInputEvent(self, event, ...) end
 
         pending[code] = { view = view, target = target, stock_event = event, rotation = Device.screen:getRotationMode() }
+        if actsOnDown() then
+            pending[code].done = true
+            return handleInputEvent(self, event, ...)
+        end
         return
     end
 
@@ -78,6 +106,8 @@ function UIManager:handleInputEvent(event, ...)
     if event.handler == "onKeyRelease" then
         pending[code] = nil
         if not activeFor(press) then return end
+        -- The page already turned on the press; stock does nothing on a release.
+        if press.done then return handleInputEvent(self, event, ...) end
         local down = press.stock_event._kobo_page_time
         local up = event._kobo_page_time
         -- A repaint can delay input dispatch beyond a UI timer's deadline.

@@ -1,7 +1,7 @@
 -- Bluetooth with fixture devices only. Stage the fork's main.lua, btui.lua
 -- and btnames.lua under KOBO_PATCHES/audiobook. For keyboard symbols, stage
 -- fonts as in scene-dialogs-shared.lua. Set KOBO_RENDER_ICONS to icons/.
--- The quick panel opens the real settings menu, including the stock fallback
+-- The Bluetooth popup (phase9/j.lua draws it) opens the real settings menu, including the stock fallback
 -- with the earlier patches. Capture the actual dialog constructors and callbacks.
 io.stdout:setvbuf("line")
 local function step(msg) print("KOBO_STEP " .. msg) end
@@ -197,14 +197,6 @@ function bt:startDiscovery() return true end
 function bt:stopDiscovery() end
 function bt:listAudioDevices() return devices end
 function bt:readAlongPulseRoutes() return { [devices[2].address] = true } end
-local function activate(popup, id)
-    for _, row in ipairs(popup.layout) do
-        for _, button in ipairs(row) do
-            if button.id == id then button.callback(); return end
-        end
-    end
-    error("Missing control " .. id)
-end
 local function run(suffix)
     local function shot(name, ...)
         underlay()
@@ -225,7 +217,7 @@ local function run(suffix)
         local ui = { audiobook = plugin, file_chooser = {}, document = reader and {} or nil,
             menu = { tab_item_table = { { items.audiobook, items.audiobook_bluetooth } } } }
         local popup = Popups.openBluetooth{ ui = ui, bluetoothUI = BtUI }
-        activate(popup, "Bluetooth settings")
+        popup:activate("settings")
         local window = shown[#shown]
         local menu = ui._kobo_panel or window[1]
         if ui._kobo_panel then window:onShow() end
@@ -262,33 +254,6 @@ local function run(suffix)
     BtUI._showBtSilentDialog(plugin)
     shot("silent", shown[#shown])
     bt.readAlongPulseRoutes = routes
-    local popup = Popups.openBluetooth{ audiobook = plugin, bluetoothUI = BtUI }
-    shot("quick", popup)
-    activate(popup, devices[1].address .. "-actions")
-    popup:rebuild()
-    shot("actions", popup)
-    local paint = popup.paintTo
-    for _, state in ipairs{ "rename", "reset" } do
-        if state == "reset" then BtUI.names.set(devices[1].address, "My headphones", devices[1].name) end
-        shown = {}
-        activate(popup, "Rename…")
-        assert(shown[1].modal and shown[1].title == "Rename device")
-        shot(state, popup, unpack(shown))
-        -- UIManager:close is inert here. Deliver the real close event
-        -- between captures so each starts with the Bluetooth popup back.
-        shown[1]:onCloseWidget()
-        assert(popup.paintTo == paint, "Bluetooth paint was not restored")
-    end
-    BtUI.names.reset(devices[1].address, devices[1].name)
-    popup.bt_device, popup.bt_scanning = nil, {}
-    popup:rebuild()
-    shot("quick-scan", popup)
-    popup.bt_scanning, popup.bt_discovered = nil, { devices[3] }
-    popup:rebuild()
-    shot("discovered", popup)
-    popup.bt_discovered, popup.bt_pairing = nil, devices[3]
-    popup:rebuild()
-    shot("pairing", popup)
 end
 for _, mode in ipairs(RENDER_MODES or { "day", "night", "gray" }) do
     KOBO_COLOR, screen.night_mode = mode ~= "gray", mode == "night"

@@ -211,15 +211,13 @@ UIManager:close(dial)
 screen.night_mode = false
 
 -- The primary fill (Theme.primaryFill): Edit with two quick speeds, so "Add
--- 1.15×" is the filled button, in Rose at Strong by day and at night with
--- "Keep palette hues" (Rose is one of the fills that step darker there).
+-- 1.15×" is the filled button, in Rose at Strong by day and at night (Rose is one of the fills that step darker there).
 do
     local Theme = package.loaded.kobo_theme
     if Theme and Theme.set and Theme.primaryFill then
         Theme.set("palette", "rose")
         local function edit(name, night)
             screen.night_mode = night
-            Theme.set("night_hues", night)
             dial = open{ store = store{ 1, 1.5 }, speed = 1.15, time_left_func = chapter_left }
             tapAt(dial, "edit")
             screen.bb:setInverse(night and 1 or 0)
@@ -231,7 +229,7 @@ do
             UIManager:close(dial)
         end
         edit("speed-dial-add-rose", false)
-        edit("speed-dial-add-rose-night-hues", true)
+        edit("speed-dial-add-rose-night", true)
         screen.night_mode = false
         Theme.reset()
     else

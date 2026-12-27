@@ -807,7 +807,7 @@
         },
         {
           "id": "book_3",
-          "label": "Select books",
+          "label": "Reading status",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         },
         {
@@ -837,6 +837,24 @@
           "id": "details_2",
           "label": "Description",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
+        },
+        {
+          "id": "details_3",
+          "label": "More in this series",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
+        }
+      ]
+    },
+    {
+      "host": "home",
+      "anchor": "context/series",
+      "preview": "book",
+      "destination": "More in this series",
+      "items": [
+        {
+          "id": "series_0",
+          "label": "The other books, in series order",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         }
       ]
     },
@@ -848,21 +866,31 @@
       "items": [
         {
           "id": "bookMore_0",
-          "label": "Reading status",
+          "label": "Select books",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         },
         {
           "id": "bookMore_1",
-          "label": "Highlights & bookmarks",
+          "label": "Browse bookmarks",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         },
         {
           "id": "bookMore_2",
-          "label": "Files & folders",
+          "label": "Export highlights",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         },
         {
           "id": "bookMore_3",
+          "label": "Remove download",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
+        },
+        {
+          "id": "bookMore_4",
+          "label": "Files & folders",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
+        },
+        {
+          "id": "bookMore_5",
           "label": "Cover & metadata",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         }
@@ -980,7 +1008,7 @@
       "items": [
         {
           "id": "downloading_0",
-          "label": "Cancel download…",
+          "label": "Cancel download",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         },
         {
@@ -992,28 +1020,16 @@
     },
     {
       "host": "home",
-      "anchor": "context/cancelJob",
-      "preview": "downloads",
-      "destination": "Cancel this download?",
-      "items": [
-        {
-          "id": "cancelJob_0",
-          "label": "Keep downloading",
-          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
-        },
-        {
-          "id": "cancelJob_1",
-          "label": "Cancel download",
-          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
-        }
-      ]
-    },
-    {
-      "host": "home",
       "anchor": "context/cloudDetails",
       "preview": "downloads",
       "destination": "Book details",
-      "items": []
+      "items": [
+        {
+          "id": "cloudDetails_0",
+          "label": "More in this series",
+          "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
+        }
+      ]
     },
     {
       "host": "home",
@@ -1157,7 +1173,7 @@
       "items": [
         {
           "id": "transfer_0",
-          "label": "Cancel download…",
+          "label": "Cancel download",
           "source": "patches/storyteller-home/StorytellerBookActions.lua:78"
         },
         {

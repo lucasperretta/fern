@@ -1,0 +1,114 @@
+[
+ {
+  "id": "theme",
+  "name": "Theme & colors",
+  "where": "both",
+  "builder": "patches/kobo-theme-menu.lua:662",
+  "trigger": "Settings › Theme & colors",
+  "measurements": "panel",
+  "behavior": [
+   "Light and Night select the active mode. Four columns of square swatches fit upright and six fit in landscape.",
+   "Choose a swatch to apply it. Add a color opens the editor. Hold a saved color to edit or remove it.",
+   "Set Light and Night separately gives each mode its own palette. Restore the default look offers Undo."
+  ],
+  "opens": {
+   "Add a color": ["theme-custom/field"],
+   "Intensity": ["theme-intensity"],
+   "Where colors apply": ["theme-scope"],
+   "Battery style": ["battery-style"],
+   "Number contrast": ["number-contrast"]
+  },
+  "states": [
+   {
+    "tag": "default-look",
+    "condition": "Light mode with the selected swatch checked and the controls below it.",
+    "pictures": [
+     {"asset": "ea6e51b121f23385", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1520], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#252a24"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 123], [194, 384, 999, 75], [247, 469, 901, 146], [278, 627, 846, 36], [257, 682, 891, 125], [270, 829, 846, 36], [257, 884, 891, 125], [260, 1031, 858, 36], [196, 1109, 1007, 41], [194, 1214, 1014, 43], [194, 1324, 1009, 40]]}
+    ]
+   },
+   {
+    "tag": "changed-look",
+    "condition": "The active palette changed. Restore the default look appears when the settings differ from the defaults.",
+    "pictures": [
+     {"asset": "46f9123d2f50a851", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#f6eacb", "#edd7a1", "#252a24"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [35, 240, 1179, 123], [49, 384, 1144, 67], [15, 457, 104, 19], [20, 480, 1128, 125], [49, 627, 1075, 36], [40, 671, 1108, 146], [266, 829, 850, 36], [257, 884, 891, 125], [260, 1031, 858, 36], [197, 1105, 1006, 41]]}
+    ]
+   },
+   {
+    "tag": "night-palette-on",
+    "reach": "Settings › Theme & colors in Night mode with a Night palette chosen",
+    "condition": "Night mode selected. The current swatch is checked.",
+    "builder": "patches/kobo-theme-menu.lua:206",
+    "pictures": [
+     {"asset": "fb4628fed9f2e1c6", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1520], "stored": [632, 840], "colors": ["#090700", "#1a1f11", "#26341f", "#d6dbd5"], "bands": [[15, 132, 1234, 1490]]}
+    ]
+   },
+   {
+    "tag": "number-contrast-disabled",
+    "condition": "With Icon only selected, the Number contrast row is hidden.",
+    "builder": "patches/kobo-theme-menu.lua:662",
+    "pictures": [
+     {"asset": "1ea7a9a46b630fab", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1413], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#252a24"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 123], [194, 384, 999, 75], [247, 469, 901, 146], [278, 627, 846, 36], [257, 682, 891, 125], [270, 829, 846, 36], [257, 884, 891, 125], [260, 1031, 858, 36], [196, 1109, 1007, 41], [194, 1214, 1014, 43], [194, 1324, 1009, 40]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "Six swatches fit across in landscape.",
+    "pictures": [
+     {"asset": "d2e7f13103f03813", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 117, 1680, 1104], "stored": [840, 632], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#252a24"], "bands": [[222, 161, 1364, 49], [213, 240, 1398, 123], [215, 384, 1375, 75], [257, 469, 1300, 146], [288, 627, 1234, 36], [267, 682, 1290, 125], [287, 829, 1239, 36], [217, 907, 1383, 41], [215, 1012, 1385, 43], [215, 1122, 658, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "theme-intensity",
+  "name": "Intensity",
+  "where": "both",
+  "builder": "patches/kobo-theme-menu.lua:570",
+  "trigger": "Settings › Theme & colors › Intensity",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "levels",
+    "condition": "Medium, Strong and Vivid. The selected intensity has a check.",
+    "pictures": [
+     {"asset": "b2d05cad19368132", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [194, 273, 672, 31], [195, 351, 134, 29], [192, 410, 640, 30], [759, 458, 193, 38], [193, 529, 258, 37], [195, 581, 1012, 37], [759, 636, 193, 38], [192, 707, 78, 29], [194, 766, 536, 30], [759, 814, 193, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "theme-scope",
+  "name": "Where colors apply",
+  "where": "both",
+  "builder": "patches/kobo-theme-menu.lua:599",
+  "trigger": "Settings › Theme & colors › Where colors apply",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Accent color on: a check for Row and rail icons, Selected tab mark, Check marks and radios, and Card labels. Soft surfaces: one switch, for the selected tab and the cards.",
+    "pictures": [
+     {"asset": "3b83cb128bcd936b", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1277], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#525849"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [196, 262, 1012, 72], [202, 371, 1006, 79], [197, 480, 1011, 72], [195, 589, 1013, 72], [195, 698, 1013, 79], [194, 807, 1014, 79], [198, 916, 1010, 79], [270, 999, 563, 30], [197, 1059, 1011, 79], [197, 1168, 1011, 79]]}
+    ]
+   }
+  ],
+  "behavior": ["Each checked row applies the palette to the named part of Fern."]
+ },
+ {
+  "id": "theme-custom",
+  "name": "Add a color",
+  "where": "both",
+  "builder": "patches/kobo-theme-menu.lua:264",
+  "trigger": "Settings › Theme & colors › Add a color",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "field",
+    "condition": "Name the color and set Hue, Strength and Lightness. Save adds it to the grid.",
+    "pictures": [
+     {"asset": "b751875dffa828c3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1520], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#3a6452"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 123], [160, 384, 1048, 873], [194, 1324, 1009, 40], [194, 1434, 1009, 37], [195, 1539, 1008, 36]]}
+    ]
+   }
+  ]
+ }
+]

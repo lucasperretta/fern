@@ -518,7 +518,8 @@ local function compose(g, look, fill_tone, rgb)
             local px = x + 0.5
             -- Color multiplied by its coverage, and the coverage.
             local r, gr, b, a = 0, 0, 0, 0
-            local filled = px < g.inset + fill_w
+            -- Without a fill there is no color: the column before the box can round to a trace above 0.
+            local filled = fill_w > 0 and px < g.inset + fill_w
                 and roundRect(px, py, g.inset, g.inset, fill_shape_w, g.fill_h, g.fill_r) or 0
             if filled > 0 then
                 a = paper and filled * (1 - paper(x, y)) or filled

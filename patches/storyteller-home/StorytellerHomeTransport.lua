@@ -11,14 +11,40 @@ local Transport = {}
 
 local CA_FILE = "data/ca-bundle.crt"
 local MAX_CATALOG_BYTES = 24 * 1024 * 1024
+local MAX_ACCOUNT_BYTES = 64 * 1024
 local MAX_COVER_BYTES = 4 * 1024 * 1024
 -- The original upload, fetched only for downloaded books (about 0.2 MB as WebP).
 local MAX_FULL_COVER_BYTES = 8 * 1024 * 1024
 -- Kobo's FAT32 user storage cannot hold a single file at or above 4 GiB.
 local MAX_BOOK_BYTES = 4 * 1024 * 1024 * 1024 - 1
 
+-- A worker's memory must not grow with the book. LuaJIT's collector does a fixed
+-- amount of work per allocation, whatever its size, and a worker carries Fern's
+-- whole Lua heap to mark. Strings made faster than that are never freed: reading
+-- a book in 128 KB strings to hash it kept the whole book in memory, and the
+-- 2 KB strings of the receive loop piled up to about twice Fern's heap. The
+-- loops below call a guard with the bytes they handled. Every GUARD_INTERVAL
+-- bytes it looks at the Lua heap and collects once the heap has grown by
+-- GUARD_GROWTH_KB, so the garbage stays under about 20 MB whatever the cause,
+-- and a loop that makes none pays for no collection.
+local GUARD_INTERVAL = 4 * 1024 * 1024
+local GUARD_GROWTH_KB = 16 * 1024
+
+local function memoryGuard()
+    local floor, pending = collectgarbage("count"), 0
+    return function(bytes)
+        pending = pending + bytes
+        if pending < GUARD_INTERVAL then return end
+        pending = 0
+        if collectgarbage("count") - floor >= GUARD_GROWTH_KB then
+            collectgarbage()
+            floor = collectgarbage("count")
+        end
+    end
+end
+
 local function readEndpoint(settings)
-    -- Missing or unusable credentials mean "signed out": the Sync popup then
+    -- Missing or unusable credentials mean "signed out": the window of Sync then
     -- offers the sign-in help instead of a retry.
     if type(settings) ~= "table" or type(settings.auth_token) ~= "string"
             or settings.auth_token == "" or settings.auth_token:find("[%s%c]") then
@@ -142,6 +168,13 @@ local transient = {
     ["temporary failure in name resolution"] = true,
 }
 
+-- Answers of a server, or the proxy before it, that is busy or restarting: the
+-- same request can succeed a moment later. Home's download queue tries such a
+-- download again as it does one that lost its connection. 520 to 524 are a proxy's
+-- own numbers for a server that did not answer it, or not properly.
+local short_fault = { [408] = true, [429] = true, [502] = true, [503] = true, [504] = true,
+    [520] = true, [521] = true, [522] = true, [523] = true, [524] = true }
+
 -- The low-level LuaSocket API exposes response headers before streaming the
 -- body. It also leaves redirects to the caller, so the bearer token stays on
 -- the configured host.
@@ -159,8 +192,11 @@ local function get(settings, path, accept, limits, sink, validators, download)
     -- line, a body over its size limit, or a complete but empty body is a server
     -- reply, never "offline".
     local reply_code, oversized
+    -- The disk or the time limit ended a download's body, not the network.
+    local stopped_here, timed_out
     local previous_http_timeout, previous_https_timeout = http.TIMEOUT, https.TIMEOUT
-    http.TIMEOUT, https.TIMEOUT = 15, 15
+    local wait = math.min(15, limits.seconds)
+    http.TIMEOUT, https.TIMEOUT = wait, wait
     local ok, status, result_headers, problem, problem_detail = pcall(function()
         connection = openConnection(endpoint)
         connection:sendrequestline("GET", endpoint.path .. path)
@@ -219,9 +255,12 @@ local function get(settings, path, accept, limits, sink, validators, download)
                 return nil, "body exceeded its size limit"
             end
             if socket.gettime() - started > limits.seconds then
+                timed_out = true
                 return nil, "body exceeded its time limit"
             end
-            return sink(chunk, total_bytes, bytes, headers)
+            local accepted, sink_error = sink(chunk, total_bytes, bytes, headers)
+            if not accepted then stopped_here = true end
+            return accepted, sink_error
         end)
         if total_bytes == 0 and not bytes then
             -- The body ended cleanly with nothing in it.
@@ -248,6 +287,10 @@ local function get(settings, path, accept, limits, sink, validators, download)
         -- interrupted body or the time limit.
         warn(path, settings, "network request failed:", status, elapsed)
         if download then
+            -- Home keeps a download that lost its connection ("offline", "retry")
+            -- in the download queue; one that could not be written is a failure.
+            if stopped_here then return nil, "Couldn’t download the book.", "error" end
+            if timed_out then return nil, "Couldn’t download the book.", "limit" end
             local cause = type(status) == "table" and status[1] or status
             local retry = total_bytes == 0 and not download.saw_partial and (not reply_code or reply_code == 200
                 or (reply_code == 206 and download.range))
@@ -269,7 +312,10 @@ local function get(settings, path, accept, limits, sink, validators, download)
         warn(path, settings, "server answered HTTP", status, elapsed)
     end
     if path ~= "/api/v2/books" and (status == 401 or status == 403) then
-        return nil, "Storyteller sign-in expired or this account lacks access.", "login"
+        -- An expired sign-in stops the whole download queue. A book this account
+        -- may not have (403) is that download's own failure.
+        return nil, "Storyteller sign-in expired or this account lacks access.",
+            download and status == 403 and "error" or "login"
     end
     if status == 401 then
         return nil, "Storyteller rejected the saved sign-in.", "login"
@@ -279,8 +325,10 @@ local function get(settings, path, accept, limits, sink, validators, download)
     if status ~= 200 and not (status == 304 and validators)
             and not (download and download.range and (status == 206 or status == 416)) then
         -- The server answered, so this is not a network failure: "offline" is kept for
-        -- requests that got no reply (Home retries those quietly, with no badge).
-        return nil, "Storyteller returned HTTP " .. tostring(status) .. ".", "error"
+        -- requests that got no reply (Home retries those quietly, with no badge). Only
+        -- a download's short server fault counts as a lost connection.
+        return nil, "Storyteller returned HTTP " .. tostring(status) .. ".",
+            download and short_fault[status] and "offline" or "error"
     end
     return status, result_headers
 end
@@ -306,6 +354,32 @@ function Transport.catalog(settings)
     return books
 end
 
+-- Whose sign-in this is, as the server says it: GET /api/v2/user answers with the
+-- account's id, a random UUID that stays the same when the account signs in again
+-- or is renamed. Returns a one-way fingerprint of that id and the server's address,
+-- so another account, the same name on another server and another address all
+-- differ. The answer also has the reader's name and email address: neither leaves
+-- this function, and nothing of the answer is logged. An id of another form is no
+-- proof, so there is no fingerprint.
+function Transport.identity(settings)
+    local parts = {}
+    local status, problem, failure = get(settings, "/api/v2/user", "application/json",
+        { bytes = MAX_ACCOUNT_BYTES, seconds = 10 }, function(chunk)
+            parts[#parts + 1] = chunk
+            return 1
+        end)
+    if status ~= 200 then return nil, problem, failure end
+    local ok, user = pcall(json.decode, table.concat(parts))
+    local id = ok and type(user) == "table" and user.id
+    if type(id) ~= "string" or #id ~= 36 or not id:match("^%x+%-%x+%-%x+%-%x+%-%x+$") then
+        logger.warn("Storyteller Home: the server named no usable account")
+        return nil, "Storyteller named no usable account.", "error"
+    end
+    local endpoint = readEndpoint(settings)
+    return require("ffi/sha2").sha256(table.concat({ "Fern Storyteller account", endpoint.host:lower(),
+        endpoint.port, endpoint.path, id:lower() }, "\0"))
+end
+
 local function newSha256()
     local ffi = require("ffi")
     ffi.cdef[[
@@ -325,8 +399,9 @@ local function newSha256()
     if crypto.EVP_DigestInit_ex(ctx, crypto.EVP_sha256(), nil) ~= 1 then
         error("could not start download digest")
     end
-    return function(chunk)
-        if chunk then return crypto.EVP_DigestUpdate(ctx, chunk, #chunk) == 1 end
+    -- chunk: a string, or a buffer with its length.
+    return function(chunk, length)
+        if chunk then return crypto.EVP_DigestUpdate(ctx, chunk, length or #chunk) == 1 end
         local result = ffi.new("unsigned char[32]")
         if crypto.EVP_DigestFinal_ex(ctx, result, nil) ~= 1 then return nil end
         return (ffi.string(result, 32):gsub(".", function(byte)
@@ -421,6 +496,11 @@ local function readResume(destination)
     end
 end
 
+-- Whether a download can go on from this partial.
+function Transport.canResume(destination)
+    return readResume(destination) ~= nil
+end
+
 local function saveResume(destination, data)
     if not (data.etag and data.hash and data.size) then return end
     local tmp = destination .. ".resume.tmp"
@@ -442,19 +522,52 @@ local function rangeMatches(metadata, headers, bytes)
         and validHash(headers["x-storyteller-hash"]) == metadata.hash
 end
 
+local HASH_CHUNK = 128 * 1024
+
+-- C's fread and ferror, which LuaJIT lets take a Lua file, with one buffer to
+-- reuse for the whole file. Nothing when this build lacks them.
+local function bufferReader()
+    local ok, ffi, fread, ferror = pcall(function()
+        local ffi = require("ffi")
+        require("ffi/posix_h")
+        return ffi, ffi.C.fread, ffi.C.ferror
+    end)
+    if ok then return ffi.new("uint8_t[?]", HASH_CHUNK), fread, ferror, ffi end
+end
+
 local function fileHash(path)
     local ok, digest = pcall(newSha256)
-    if not ok then digest = require("ffi/sha2").sha256() end
+    local buffer, fread, ferror, ffi = bufferReader()
+    if not ok then
+        -- KOReader's Lua digest takes strings only; the guard frees them.
+        local update = require("ffi/sha2").sha256()
+        digest = function(chunk, length)
+            if not chunk then return update() end
+            return update(length and ffi.string(chunk, length) or chunk)
+        end
+    end
     local file = io.open(path, "rb")
     if not file then return end
+    local guard = memoryGuard()
     local good = true
     while true do
-        local chunk, err = file:read(128 * 1024)
-        if not chunk then
-            if err then good = false end
-            break
+        if buffer then
+            -- No string per chunk: the digest reads the same buffer each time.
+            local count = tonumber(fread(buffer, 1, HASH_CHUNK, file))
+            if count > 0 and not digest(buffer, count) then good = false; break end
+            if count < HASH_CHUNK then
+                if ferror(file) ~= 0 then good = false end
+                break
+            end
+        else
+            local chunk, err = file:read(HASH_CHUNK)
+            if not chunk then
+                if err then good = false end
+                break
+            end
+            if not digest(chunk) then good = false; break end
         end
-        if not digest(chunk) then good = false; break end
+        guard(HASH_CHUNK)
     end
     local closed = file:close()
     if good and closed then return digest() end
@@ -500,12 +613,16 @@ local function bookFormat(path, format)
     return nil, "Storyteller returned an unsupported audiobook format."
 end
 
-local function receiveDownload(settings, accept, path, destination, resume, progress)
+local function receiveDownload(settings, accept, path, destination, resume, progress, received)
     local offset, writer, metadata, prepare_error, restart = 0
+    local guard = memoryGuard()
     local response, err, failure = get(settings, path, accept,
         { bytes = MAX_BOOK_BYTES, seconds = 30 * 60 }, function(chunk, bytes)
+            received()
             local written, write_error = writer:write(chunk)
             if not written then return nil, write_error end
+            -- LuaSocket hands over a new string per 2 KB.
+            guard(#chunk)
             if progress then progress(offset + bytes, metadata.size) end
             return 1
         end, nil, {
@@ -545,7 +662,9 @@ local function receiveDownload(settings, accept, path, destination, resume, prog
     return metadata
 end
 
-function Transport.download(settings, book, destination, report_progress)
+-- report_progress(bytes, total): also told the bytes of an earlier partial.
+-- report_accepted(): once, when the server sends the first data of this download.
+function Transport.download(settings, book, destination, report_progress, report_accepted)
     local uuid, format = book.uuid, book.format
     if type(uuid) ~= "string" or not uuid:match("^[%w%-]+$") or #uuid > 64
             or (format ~= "readaloud" and format ~= "ebook" and format ~= "audiobook") then
@@ -563,6 +682,11 @@ function Transport.download(settings, book, destination, report_progress)
             last_update = now
         end
     end
+    local function received()
+        local report = report_accepted
+        report_accepted = nil
+        if report then report() end
+    end
     local resume = readResume(destination)
     if not resume then discardDownload(destination) end
     local metadata, err, failure
@@ -572,7 +696,7 @@ function Transport.download(settings, book, destination, report_progress)
         if resume then progress(resume.offset, resume.size) end
         local retried = false
         while true do
-            metadata, err, failure = receiveDownload(settings, accept, path, destination, resume, progress)
+            metadata, err, failure = receiveDownload(settings, accept, path, destination, resume, progress, received)
             if failure == "restart" and resume then
                 discardDownload(destination)
                 resume, last_update = nil, nil
@@ -586,8 +710,16 @@ function Transport.download(settings, book, destination, report_progress)
         end
     end
     if not metadata then
-        if not readResume(destination) then discardDownload(destination) end
-        return nil, err or "Storyteller download failed."
+        local checkpoint = readResume(destination)
+        if not checkpoint then discardDownload(destination) end
+        -- The time limit loses nothing with a checkpoint: the next try goes on
+        -- from there. Without one it would start from zero, again and again.
+        if failure == "limit" then failure = checkpoint and "offline" or "error" end
+        -- The third value is get's failure kind: "offline" or "retry" when the
+        -- server never answered, the body broke off, the server had a short
+        -- fault, or the time limit left a checkpoint; "login" when the sign-in
+        -- expired.
+        return nil, err or "Storyteller download failed.", failure
     end
     if metadata.size and lfs.attributes(destination, "size") ~= metadata.size then
         if not readResume(destination) then discardDownload(destination) end

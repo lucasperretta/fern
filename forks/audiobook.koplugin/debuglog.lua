@@ -19,6 +19,9 @@ local function ensureDir(path)
     -- Best-effort mkdir for the parent of path.
     local dir = path:match("^(.*)/[^/]+$")
     if not dir or dir == "" then return end
+    -- Normally the plugin's own folder: no shell while a book opens.
+    local existing = io.open(dir, "r")
+    if existing then existing:close() return end
     os.execute('mkdir -p "' .. dir:gsub('"', '\\"') .. '" 2>/dev/null')
 end
 

@@ -4,7 +4,7 @@ The current package uses `fork-v1.5-fern.12-g8f5387e-dirty`. The build includes 
 
 ## 🔔 Bluetooth at launch
 
-Fern still requests Bluetooth power first. The dispatcher hides “Bluetooth is already enabled.” only for the first Bluetooth enable action in the Fern entry on Kobo Home. It keeps the action result, the remaining launch steps, feedback requested by a caller, errors and every other notice. The Fern tab, the NickelMenu entry and the one-shot open share this path. Run `tests/nickelmenu-launch-notice.py` to check the dispatcher.
+Fern still requests Bluetooth power first. The dispatcher hides “Bluetooth is already enabled.” only for the first Bluetooth enable action in the Fern entry on Kobo Home. It keeps the action result, the remaining launch steps, feedback requested by a caller, errors and every other notice. The Fern tab, the NickelMenu entry and the one-shot open share this path. `tests/radio/nickelmenu-fork.py` checks the dispatcher.
 
 The library in this package has SHA-256 `24dda9f28219c5921c5407a84cde637f7a0b28fe575376cb1febcc7d0ddcc5ce`. The previous package below remains the rollback for this change.
 
@@ -41,7 +41,7 @@ The Kobo Home bottom bar keeps NickelMenu's tab, labelled **Fern** with its own 
   - **Launch.** For a fresh flag, 8 seconds after the tab is built NickelMenu reloads the config and runs the `tap_item` item through the same `nm_menu_item_do` a tap uses, so the full Bluetooth and Wi-Fi launch chain runs unchanged and the 10-second repeat-tap guard starts as after a tap.
   - **When it does not launch.** At that moment, if the tab is gone, hidden or covered, a popup, a modal dialog or another window is up (the USB connection prompt, the low-battery dialog, first-boot setup), the screen was touched since the tab was built, the tap item already ran, or no `tap_item` matches a main item, nothing runs. The flag is already gone, so the user taps **Fern** as usual.
   - **Logs.** Every decision is logged with an `open_once:` prefix: `no flag at`, `flag ... deleted, <n> s old, running the tap item in 8000 ms`, `... not opening` with the reason, `running item`, and any failed `rename`, `stat` or `unlink`.
-  - **Defaults.** Without the option, nothing is read and nothing changes. Builds before `fern.8` ignore the option. The flag logic is plain C in `src/openonce.c`, with a host unit test in `test/open_once_test.c`, run by `tests/nickelmenu-open-once.py`.
+  - **Defaults.** Without the option, nothing is read and nothing changes. Builds before `fern.8` ignore the option. The flag logic is plain C in `src/openonce.c`, with a host unit test in `test/open_once_test.c`, run by `tests/radio/nickelmenu-fork.py`.
 
 ## 🛟 Keeping the menu reachable
 
@@ -87,7 +87,7 @@ Never leave a backup as a non-dot file inside `.adds/nm`: NickelMenu reads every
 
 ## ↩️ Rollback
 
-Copy the archived stock package `recovery/Kobo-readalong-recovery/packages/NickelMenu-fork-v1.5/Kobo.tgz` (SHA-256 `a0fb20abadcda1bed4b29d1bd351f5f08e64b249d1ad30393f955923079900b8`) to `.kobo/Kobo.tgz` and restart. Roll back the `.adds/` files with the batch tool's `rollback` (it undoes the whole batch, including any unrelated files it carried), or restore `options-ui` and the `koreader` entry by hand from the batch's preimage under `private/<batch>/preimage/files/`. The icons can stay; nothing references them once `options-ui` is restored. The stock build ignores a leftover `tap_item` line, and every build before `fern.8` ignores `open_once`; to undo only the one-shot open, reinstall the `fern.7` package or delete the `open_once` line.
+Copy the archived stock package `recovery/Kobo-readalong-recovery/packages/NickelMenu-fork-v1.5/Kobo.tgz` (SHA-256 `a0fb20abadcda1bed4b29d1bd351f5f08e64b249d1ad30393f955923079900b8`) to `.kobo/Kobo.tgz` and restart. Restore the `.adds/` files with the batch tool's `rollback` (it undoes the whole batch, including any unrelated files it carried), or restore `options-ui` and the `koreader` entry by hand from the batch's preimage under `private/<batch>/preimage/files/`. The icons can stay; nothing references them once `options-ui` is restored. The stock build ignores a leftover `tap_item` line, and every build before `fern.8` ignores `open_once`; to undo only the one-shot open, reinstall the `fern.7` package or delete the `open_once` line.
 
 ## 🧪 Device test
 
@@ -115,7 +115,7 @@ After restarting with the package and config installed:
 18. **Exit to Home.** Exit Fern to Kobo Home. Fern does not open again; the log has `open_once: no flag at`.
 19. **Stale flag.** Create the flag as in step 17, wait more than 15 minutes, then restart. Nothing opens, the flag is gone, and the log says `... s old (limit 900 s ...), not opening`.
 20. **Touch or USB.** With a fresh flag, restart and tap **My Books** as soon as Home appears: Fern does not open (`the screen was touched`). Repeat with a USB cable connected so the connection prompt shows: Fern does not open (`a modal dialog is open` or `another window is active`), and the flag is gone either way.
-21. **Fern's own restart.** Run the automatic restart step of the [Wi-Fi radio device test plan](wifi-radio.md#-device-test-plan): after Fern restarts the Kobo, Fern opens by itself once.
+21. **Fern's own restart.** Run the Wi-Fi restart step of the [Wi-Fi radio device test plan](wifi-radio.md#-device-test-plan): after Fern restarts the Kobo, Fern opens by itself once.
 
 Steps 3 to 8 come first, so a long-press failure is found before Fern takes over the screen in step 9. Report the result of each step. If step 3 fails, apply recovery 1 and send `logread | grep -i nickelmenu`; send the same log if any step leaves **Fern** dark. Send `logread | grep -i open_once` for steps 16 to 21. The patch logs `held for 600 ms`, `restoring the NickelMenu tab colors`, `MainNavButton::defaultColors not found`, `ignoring the tap that ended a long press`, `ignoring the tap that closed the NickelMenu popup`, `slid off` and `ignoring tap on the NickelMenu tab`.
 

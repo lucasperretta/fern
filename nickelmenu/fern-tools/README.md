@@ -1,18 +1,18 @@
 # 🧰 Fern tools for the long-press list
 
-Status: installed on the Kobo in the December 9 batches (`.adds/nm/tools` and `.adds/fern-tools/tools.sh`): the five core rows plus Fern safe mode, Clear Fern page cache and Save menu log. Save radio log replaced Save menu log in the December 10 batch (`.adds/nm/tools` and `.adds/fern-tools/tools.sh`). The [device checks](#-device-checks-before-relying-on-it) below are pending.
+Status: installed on the Kobo in the December 9 batches (`.adds/nm/tools` and `.adds/fern-tools/tools.sh`): the five core rows plus Fern safe mode, Clear Fern page cache and Save menu log. Save radio log replaced Save menu log in the December 10 batch (`.adds/nm/tools` and `.adds/fern-tools/tools.sh`). **Restart Kobo** and **Power off** on one tap are newer: tested on the Mac only, not installed yet. The [device checks](#-device-checks-before-relying-on-it) below are pending.
 
 Extra entries for the NickelMenu list that opens when you hold the **Fern** tab on Kobo Home. Target: Libra Colour, firmware 6.0.279225, NickelMenu fork-v1.5 (Qt6, Fern build).
 
 | File | Purpose | Install path |
 |---|---|---|
 | [tools](tools) | The menu entries, in NickelMenu syntax | `.adds/nm/tools` |
-| [tools.sh](tools.sh) | Helper for Device info, three optional tools and earlier two-tap configurations | `.adds/fern-tools/tools.sh` |
+| [tools.sh](tools.sh) | Helper for Device info and three optional tools | `.adds/fern-tools/tools.sh` |
 | [test-tools.py](test-tools.py) | Host checks for the menu entries and the helper on a throwaway fake device tree | not installed |
 
-The default `tools` and [local-ssh](../../ssh/local-ssh) files work with the installed Fern NickelMenu. Power actions take two taps, 1 to 10 seconds apart. SSH actions show a short result toast on success and a dialog on failure.
+The `tools` and [local-ssh](../../ssh/local-ssh) files work with the installed Fern NickelMenu. **Restart Kobo** and **Power off** act on the first tap (the maintainer's decision, 2026-12-25). SSH actions show a short result toast on success and a dialog on failure.
 
-After restarting with a Qt6 library that supports `power_confirm` and `fern_ssh`, check the installed version in `.adds/.nm.initialized`. Then replace `.adds/nm/tools` with [.tools-native-actions](.tools-native-actions) and `.adds/nm/local-ssh` with [.local-ssh-native-actions](../../ssh/.local-ssh-native-actions), keeping the active filenames. Keep backup copies outside `.adds/nm`. To roll back the library, restore the default files first. Native power confirmations and the reopened SSH list still need a device trial.
+**Prepared SSH rows.** [.local-ssh-native-actions](../../ssh/.local-ssh-native-actions) is an opt-in replacement for `.adds/nm/local-ssh`: after a tap the list opens again and shows the new state. It needs a Qt6 library that supports `fern_ssh`: after the restart with that library, check the installed version in `.adds/.nm.initialized`, then replace the file, keeping its active name. Keep backup copies outside `.adds/nm`. Before a rollback of the library, restore the default file. The reopened list still needs a device trial.
 
 ## ✅ Entries
 
@@ -23,8 +23,8 @@ Five core rows. With the three optional rows that are switched on and the three 
 | Device info | ≡ U+2261 | One dialog: Wi-Fi address, SSH state, battery, free storage, Fern base, firmware, menu build. Read-only. | `cmd_output` 5000 ms → `tools.sh info` | ✅ in firmware fonts | None |
 | Rescan library | ▥ U+25A5 | Kobo Home looks for books added over SSH or downloaded in Fern. No USB screen. | `nickel_misc:rescan_books`, then `dbg_toast` | ✅ | Low |
 | Wi-Fi and Bluetooth off | ⊘ U+2298 | Switches both radios off with Kobo's own controls, to save battery after reading. | `nickel_wifi:disable`, `chain_success:nickel_bluetooth:disable`, `dbg_toast` | ✅ | Low. Ends a running SSH session. |
-| Restart Kobo | ↻ U+21BB | Clean restart on the second tap. | `tools.sh confirm restart`, then `power:reboot` | ✅ | Low |
-| Power off | ◯ U+25EF | Clean power off on the second tap. | `tools.sh confirm poweroff`, then `power:shutdown` | ✅ | Low |
+| Restart Kobo | ↻ U+21BB | Clean restart, at once on one tap. | `power:reboot` | ✅ | Low |
+| Power off | ◯ U+25EF | Clean power off, at once on one tap. | `power:shutdown` | ✅ | Low |
 
 ## 🧩 Optional entries
 
@@ -47,7 +47,7 @@ The prepared [USB connect entry](../usb-recovery/README.md) has no symbol; if it
 
 When Fern says Wi-Fi isn't responding and the Kobo needs a restart, hold **Fern** and tap **≈ Save radio log** first, then restart. The MediaTek Wi-Fi and Bluetooth chip can wedge until a restart ([Wi-Fi radio notes](../../docs/wifi-radio.md)), and the only records that could date the cause live in RAM. A restart erases them.
 
-Fern saves this log by itself, in the background, the first time it records the radio fault: as it opens, at a wake or at a Wi-Fi tap ([radio log saved by itself](../../docs/wifi-radio.md#-radio-log-saved-by-itself)). The [automatic restart](../../docs/wifi-radio.md#-automatic-restart-at-opening) reuses that log. A second one saved by hand when you see the restart message adds what happened since.
+Fern saves this log by itself, in the background, the first time it records the radio fault: as it opens, at a wake or at a Wi-Fi tap ([radio log saved by itself](../../docs/wifi-radio.md#-radio-log-saved-by-itself)). The [Wi-Fi restart](../../docs/wifi-radio.md#-automatic-restart-at-opening) reuses that log. A second one saved by hand when you see the restart message adds what happened since.
 
 - **What it saves.** One text file, `.adds/fern-tools/radio-log-<date>-<time>.txt`, with three parts:
   - **Radio state:** the time saved, the uptime, Fern's two Wi-Fi fault markers in `/tmp` (present or absent, with the time each was written), whether `wlan0`, the `wlan_drv_gen4m` module and `hci0` are present.
@@ -69,7 +69,7 @@ Save radio log replaces the earlier **Save menu log** row, which saved only the 
 - **Storyteller quick actions.** Storyteller sync and downloads run inside Fern. Nothing works from Kobo Home without starting Fern.
 - **One-tap "Open Fern without patches".** Safe mode above covers it with the normal Fern tap. A dedicated launch entry would need a second copy of the launch chain.
 - **One-shot screenshot** (`nickel_screenshot:capture`). It would capture Kobo Home at the moment the list closes. Little use.
-- **Fern version in Device info.** No Fern version file exists on the Kobo. Device info shows the KOReader base from `.adds/koreader/git-rev`.
+- **Fern version in Device info.** Device info shows the KOReader version from `.adds/koreader/git-rev`.
 
 ## 📐 Order and row limit
 
@@ -84,6 +84,8 @@ To put USB connect above the tools, install its file under a name that sorts bef
 
 Rows are 80 px tall with an 11 px line gap on this screen class, so 12 rows need about 1,100 of the 1,680 px. The Home bar height was not measured, and whether the list scrolls when it is too tall is unknown.
 
+**Keep Restart Kobo and Power off out of the last two rows.** They act on one tap, and the list opens while the finger is still down on **Fern**, right below its last row. Today three rows lie under **Power off**, about 270 px, so the finger that opens the list, or a touch it delivers twice, is not on either row (worked out from the fork's code, not measured on a Kobo).
+
 ## 🔎 Evidence
 
 All checks ran on the Mac. None is a device result.
@@ -94,16 +96,16 @@ All checks ran on the Mac. None is a device result.
 - **Radio log symbol.** ≈ U+2248 reads as radio waves. The same reader found it in all six firmware faces it checks (DejaVu Sans, Serif and Sans Mono, upright and slanted) and not in Rakuten Serif, so it falls back to DejaVu like the other symbols. Passed over: ∿ and ⌇ (DejaVu Sans only), ≋ and ⌁ (not in DejaVu Serif), ⏦ (no firmware font).
 - **Symbols rejected.** No firmware font has ⏻ ⏼ ⏾ (power), ⎙, ⌛ or ᛒ. ⓘ exists only in the Japanese fonts. ⚙ ☾ ✈ ⚠ ⌫ ✕ ℹ are in DejaVu Sans but not DejaVu Serif, so they were passed over for symbols with the same coverage as ▤.
 - **Actions.** Every action used is enabled for Qt6 in `src/action.h`. Each symbol its code looks up is defined in the firmware's Nickel library: rescan (both kinds), power, Wi-Fi, the Qt6 Bluetooth path, settings, toast and dialog. The six Settings tables NickelMenu checks at run time have the layout it expects. The source has no firmware-version gate; it resolves symbols at run time.
-- **Parser.** NickelMenu's own `config.c`, `action.c` and `util.c` were compiled for the Mac with `-DNM_QT_MAJOR=6`. They parsed `tools` as shipped at the time (5 items), with every optional entry switched on (13 items), and together with the entries present at the time (9 rows; the installed list now has 11, see above), with no error. A later independent review parsed the installed files plus the USB connect entry as 12 rows in the order above, with `▤ Fern` matching exactly one row. A port of the chain loop confirmed both paths of the two-tap chain: first tap shows the reminder only, second tap runs the power action. With Save radio log, the same parser (built from the fork's `config.c`, `action.c`, `util.c` and `generator.c` with stub actions) read `koreader`, `local-ssh` and `tools` as 12 rows, with `≈ Save radio log` last and `▤ Fern` matching one row, before Save menu log was removed (11 rows now).
-- **Helper.** `python3 -B test-tools.py` passes under dash and bash in POSIX mode: Device info content and length, no serial number shown, fifteen confirmation cases (including two taps 20 ms apart across a second boundary, which never confirm), safe mode on and off, cache clearing limited to its folder, the removed `save-log` tool answering as unknown. For the radio log, with stand-ins for `dmesg`, `logread` and `date`: file name and contents, marker and interface reporting, logread lines filtered to radio lines, `/var/log/messages` read before logread (rotated copy first), the 8,000- and 2,000-line limits and 512-character lines, missing or failing `dmesg`, missing system log, readers that hang (stopped after 2 s, partial output kept, the run under 7 s), five newest files kept and nothing else deleted, unwritable storage, and nothing written outside `.adds/fern-tools`. `tests/run-host.sh` runs it as `fern-tools`.
+- **Parser.** NickelMenu's own `config.c`, `action.c` and `util.c` were compiled for the Mac with `-DNM_QT_MAJOR=6`. They parsed `tools` as shipped at the time (5 items), with every optional entry switched on (13 items), and together with the entries present at the time (9 rows; the installed list now has 11, see above), with no error. A later independent review parsed the installed files plus the USB connect entry as 12 rows in the order above, with `▤ Fern` matching exactly one row. With Save radio log, the same parser (built from the fork's `config.c`, `action.c`, `util.c` and `generator.c` with stub actions) read `koreader`, `local-ssh` and `tools` as 12 rows, with `≈ Save radio log` last and `▤ Fern` matching one row, before Save menu log was removed (11 rows now). On 2026-12-25 it read today's files as 11 rows, with one action each for **Restart Kobo** (`power:reboot`) and **Power off** (`power:shutdown`).
+- **Helper.** `python3 -B test-tools.py` passes. It reads the rows in `tools` as text, without running them: **Restart Kobo** and **Power off** each have one action and nothing else, and neither is in the last two rows. It runs the helper under dash and bash in POSIX mode: Device info content and length, no serial number shown, safe mode on and off, cache clearing limited to its folder, the removed `save-log` tool answering as unknown. For the radio log, with stand-ins for `dmesg`, `logread` and `date`: file name and contents, marker and interface reporting, logread lines filtered to radio lines, `/var/log/messages` read before logread (rotated copy first), the 8,000- and 2,000-line limits and 512-character lines, missing or failing `dmesg`, missing system log, readers that hang (stopped after 2 s, partial output kept, the run under 7 s), five newest files kept and nothing else deleted, unwritable storage, and nothing written outside `.adds/fern-tools`. `tests/run-host.sh` runs it as `nickelmenu/fern-tools/test-tools`.
 - **Safe mode.** KOReader v2026.07.1 `frontend/userpatch.lua` skips all user patches while `patches/.patches_disabled` exists.
 
 ## 🧪 Device checks before relying on it
 
 1. Hold **Fern**. Every new row shows its symbol and text, the list fits above the Home bar, and Save menu log is gone.
 2. **Device info** shows seven lines (eight in safe mode) with a plausible battery level and address.
-3. **Restart Kobo** and **Power off** each show a reminder on the first tap and run on a second tap within 1 to 10 seconds. With the new library and replacement configs, each opens a native Yes/No dialog. Try No, an outside tap and Yes.
-4. **Start SSH** and **Stop SSH** each report the result. With the new library and replacement configs, each also reopens the hold list once and shows the resulting On or Off state. With Wi-Fi off, check the failure reason.
+3. **One tap.** Hold **Fern**, keep the finger down a few seconds after the list opens, then lift: the list stays open and nothing runs. Hold again, slide the finger up over the rows without lifting it, then lift over **Device info**: nothing runs. Then one tap on **Restart Kobo** restarts the Kobo, and one tap on **Power off** powers it off, without a question or a reminder. After each, Kobo Home comes back, Fern opens with its settings and the last book's place, and SSH is off.
+4. **Start SSH** and **Stop SSH** each report the result. With the prepared SSH rows, each also reopens the hold list once and shows the resulting On or Off state. With Wi-Fi off, check the failure reason.
 5. **Wi-Fi and Bluetooth off**, then tap **Fern**: Wi-Fi connects and the headphones still work.
 6. **Rescan library** after adding a book over SSH: the book appears in My Books.
 7. **Fern safe mode**: tap it, open Fern (plain KOReader, no Fern menus), return to Home, tap it again, open Fern (Fern menus are back).

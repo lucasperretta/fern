@@ -13,11 +13,17 @@ for x in d['screens']:
  if loc==['Panel rail']:
   # Document the control once per host; the diagram displays it on the rail.
   host='Home' if x['host'].startswith('Home') else 'Reader'
-  sheets.append([host,'Panel rail','Exit KOReader',['Return to native Kobo Home','× dismisses this panel'], 'panel','','','Exit uses the native quit action.'])
+  sheets.append([host,'Panel rail','Exit',['Return to native Kobo Home','× dismisses this panel'], 'panel','','','Exit uses the native quit action.'])
   continue
  panel='panel' in x['host'];host='Home' if x['host'].startswith('Home') or (x['host']=='Context menus' and loc[0]=='Library') else 'Reader'
  if x['host']=='Context menus' and len(loc)>1:loc[0]='Selection or book actions' if host=='Home' else 'Reader actions'
- title=loc[-1]; rows=[r['label'] for r in x['rows']]
+ title=loc[-1]
+ rows=[r['label'] for r in x['rows']]
+ if 'Audiobook' in loc:
+  removed={'Hide progress bar during read-along','Hide control bar while playing',
+           'Run device benchmark','Check for updates'}
+  rows=['Lock Fern page margins' if row=='Lock KOReader page margins' else row
+        for row in rows if row not in removed]
  if not rows:continue
  note=next((r['note'] for r in x['rows'] if r.get('note') and 'Hold' in r['note']), '')
  sheets.append([host,' › '.join(loc),title,rows,'panel' if panel else 'popup','','',note])
@@ -36,7 +42,7 @@ for card in sheets:
     elif route=='Panel rail':
         card[3]=['Continue reading~Tides of Verdance','Recently opened','Collections & favorites'] if host=='Home' else ['Read aloud~Play','Chapters','Bookmarks & highlights']
         card[2]='Library' if host=='Home' else 'This book'
-        card[7]='Exit KOReader stays at the foot of the rail.'
+        card[7]='Exit stays at the foot of the rail.'
     elif route.startswith('Choose headphones'):
         state=route.split(' › ')[-1]
         screens={

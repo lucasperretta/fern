@@ -22,8 +22,8 @@ local _ = require("gettext")
 local Screen = Device.screen
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local has_hardcover, hardcoverCover = pcall(dofile, directory .. "FernHardcoverCover.lua")
-local Press = dofile(directory .. "KoboPressFeedback.lua")
-Press.zone = "popup" -- the theme's "Where colors apply" (the Home sheets extend this popup)
+-- The popups, the scroll bar and Opening read the theme where it is shared.
+if not package.loaded.kobo_theme then dofile(directory .. "KoboThemeLoad.lua") end
 local Popup = Focus:extend{ modal = true, covers_header = true }
 local Control = Input:extend{}
 
@@ -54,52 +54,15 @@ end
 function Control:init()
     self.dimen = rect(0, 0, self.width, self.height)
     self.ges_events.Activate = gesture("tap", self.dimen)
-    if self.slider then
-        self.ges_events.Slide = gesture("pan", self.dimen)
-        -- Pan release can be outside the thumb's original target.
-        self.ges_events.EndSlide = gesture("pan_release", self.owner.dimen)
-        self.ges_events.SwipeSlide = gesture("swipe", self.owner.dimen)
-    end
 end
 
-function Control:onActivate(_, ges)
+function Control:onActivate()
     self.owner.focus_id = self.id
-    if self.slider and ges then
-        self.slider((ges.pos.x - self.dimen.x) / self.width)
-    elseif self.callback then
+    if self.callback then
         -- A control shown as current (a filled status button) may have no
         -- action: the tap does nothing instead of failing.
         self.callback()
     end
-    return true
-end
-
-function Control:onSlide(_, ges)
-    if not self.sliding then
-        if ges.direction ~= "east" and ges.direction ~= "west" then return end
-        local relative = ges.relative
-        if relative and not rect(ges.pos.x - relative.x, ges.pos.y - relative.y, 1, 1):intersectWith(self.dimen) then
-            return
-        end
-        self.sliding = true
-    end
-    return true
-end
-
-function Control:onEndSlide(_, ges)
-    if not self.sliding then return end
-    self.sliding = nil
-    self.owner.focus_id = self.id
-    self.slider((ges.pos.x - self.dimen.x) / self.width)
-    return true
-end
-
-function Control:onSwipeSlide(_, ges)
-    if (ges.direction ~= "east" and ges.direction ~= "west")
-            or not ges.pos:intersectWith(self.dimen) then return end
-    self.sliding = nil
-    self.owner.focus_id = self.id
-    self.slider((ges.end_pos.x - self.dimen.x) / self.width)
     return true
 end
 
@@ -115,31 +78,7 @@ end
 
 function Control:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
-    self._button_painted = true
     self[1]:paintTo(bb, x, y)
-    if self.value then
-        local inset = self.owner:u(5)
-        local track = self.width - 2 * inset
-        local ymid = y + math.floor(self.height / 2)
-        local filled = round(track * self.value)
-        bb:paintRect(x + inset, ymid - 1, track, 3, BB.COLOR_DARK_GRAY)
-        if filled > 0 then bb:paintRect(x + inset, ymid - 2, filled, 5, BB.COLOR_BLACK) end
-        local size = self.owner:u(13)
-        bb:paintRoundedRect(x + inset + filled - math.floor(size / 2), ymid - math.floor(size / 2),
-            size, size, BB.COLOR_BLACK, math.floor(size / 2))
-    end
-    if Press.isDown(self.owner, self) then
-        local chip = self.chip
-        if chip then
-            -- × and Back press as the reader sheets' chip around the glyph;
-            -- the hit area stays the whole control.
-            local w, h = math.min(chip.w, self.width), math.min(chip.h, self.height)
-            Press.paintRounded(bb, x + math.floor((self.width - w) / 2), y + math.floor((self.height - h) / 2),
-                w, h, chip.r)
-        else
-            Press.paintFrame(bb, self[1], x, y)
-        end
-    end
 end
 
 function Popup:u(units)
@@ -223,11 +162,11 @@ end
 -- stock title bars and the stock Menu pager (2-fern-consistency-chrome.lua),
 -- and by any other area through package.loaded.kobo_popup:
 --
---   Popup.closeMetrics()        -> { name, file, glyph, inset, hit_w, hit_h, chip }
+--   Popup.closeMetrics()        -> { name, file, glyph, inset, hit_w, hit_h }
 --       glyph: the × size (19 units at base 500, the reader sheets' ×);
 --       inset: the glyph's center from the window's inner right edge;
 --       hit_w × hit_h: the target, never under 9 mm (the target is the
---       whole header height when that is taller); chip: the press shape.
+--       whole header height when that is taller).
 --   Popup.closeButton{ callback, show_parent, height, hold_callback }
 --       -> a stock IconButton drawing the Fern × at those metrics, flush
 --          right: put it as the last item of a title row that ends at the
@@ -294,7 +233,6 @@ function Popup.closeMetrics()
     return {
         name = "fern.close", file = Popup.GLYPHS["fern.close"],
         glyph = s500(19), inset = math.floor(hit / 2), hit_w = hit, hit_h = hit,
-        chip = { w = s500(19 + 10), h = s500(32), r = s500(5) },
     }
 end
 
@@ -598,7 +536,7 @@ function Popup:control(spec, width, style)
     -- is the secondary button (pair fill, pair line, small corners), a −/+ box
     -- the panel stepper (step fill, step line). The chosen half of a two-way
     -- switch stays filled ink: a switch shows its state by which half is
-    -- filled (CS4's recorded switch exception), never by the press tint.
+    -- filled (CS4's recorded switch exception).
     local fill, border
     if spec.pressed then
         fill, border = tokenGray("ink", BB.COLOR_BLACK), tokenGray("ink", BB.COLOR_BLACK)
@@ -615,21 +553,14 @@ function Popup:control(spec, width, style)
         -- × draws at the sheets' 19-unit size; other glyphs keep 18.
         child = self:icon(spec.icon, close and sheetUnits(self, 19) or 18)
     elseif spec.text then
-        local label = spec.id == "cancel-headphone-scan" and "×  " .. spec.text or spec.text
-        child = self:text(label, 16, width - 2 * self:u(5), false,
+        child = self:text(spec.text, 16, width - 2 * self:u(5), false,
             spec.pressed and BB.COLOR_WHITE or tokenGray("ink", BB.COLOR_BLACK))
     else
         child = HSpace:new{ width = 0 }
     end
-    -- × and Back share one press shape everywhere: the sheets' header chip,
-    -- glyph + 10 units wide, 32 tall, radius 5 at base 500, so it has the
-    -- same physical size here. Every × presses this way, the inline dismiss ×
-    -- on error rows included.
-    local chip = close and { w = self:u(sheetUnits(self, 19 + 10)), h = self:u(sheetUnits(self, 32)),
-        r = self:u(sheetUnits(self, 5)) } or nil
     return Control:new{
-        owner = self, width = width, height = height, chip = chip,
-        id = spec.id or spec.text or spec.icon, callback = spec.run, slider = spec.slider, value = spec.value,
+        owner = self, width = width, height = height,
+        id = spec.id or spec.text or spec.icon, callback = spec.run,
         border = border, focus_border = border_size,
         Frame:new{
             bordersize = border_size, radius = style == "plain" and 0 or self:u(sheetUnits(self, 5)),
@@ -644,11 +575,9 @@ function Popup:rule(width, color)
     return Line:new{ background = color or BB.COLOR_GRAY, dimen = rect(0, 0, width, math.max(1, self:u(0.5))) }
 end
 
--- The header rule is the sheets' (KoboActionSheet, Home sheets): one design
--- unit of head_line. In color it paints the token itself through the RGB
--- painter; without color, and at night unless "Keep palette hues" is on, it
--- paints the token's gray, as the Home sheets do. Never thinner or lighter
--- than the half-unit COLOR_GRAY rule it replaces.
+-- Like the sheets, draw one design unit of head_line. Use the RGB
+-- painter in both modes when color and the theme transform are available.
+-- Otherwise use the token's gray.
 local HeadLine = Line:extend{}
 function HeadLine:paintTo(bb, x, y)
     if self.rgb and bb.paintRectRGB32 and bb:getType() == BB.TYPE_BBRGB32 then
@@ -741,31 +670,6 @@ function Popup:action(label, icon, callback, show_arrow)
     self:add(button, { button }, 2)
 end
 
-function Popup:range(label, value, display, minimum, maximum, endpoints, set)
-    local square, gap = self:u(42), self:u(6)
-    local width = self.body_width - 2 * (square + gap)
-    local title = self:text(label, 16, self.body_width * 0.6, true)
-    local number = self:text(display, 16, self.body_width * 0.35)
-    local heading = Horizontal:new{ align = "center", title, HSpace:new{
-        width = self.body_width - title:getSize().w - number:getSize().w,
-    }, number }
-    local minus = self:control({ id = label .. "-minus", icon = "minus", run = function() set(value - 1) end }, square)
-    local plus = self:control({ id = label .. "-plus", icon = "plus", run = function() set(value + 1) end }, square)
-    local slider = self:control({
-        id = label, value = (value - minimum) / math.max(1, maximum - minimum),
-        slider = function(ratio) set(round(minimum + (maximum - minimum) * math.max(0, math.min(ratio, 1)))) end,
-        run = function() set(value == maximum and minimum or value + 1) end,
-    }, width, "plain")
-    local half = math.floor((self.body_width - gap) / 2)
-    local lower = self:control({ text = endpoints[1], run = function() set(minimum) end }, half)
-    local upper = self:control({ text = endpoints[2], run = function() set(maximum) end }, self.body_width - gap - half)
-    self:add(Vertical:new{ heading, VSpace:new{ width = gap },
-        Horizontal:new{ minus, HSpace:new{ width = gap }, slider, HSpace:new{ width = gap }, plus },
-        VSpace:new{ width = gap }, Horizontal:new{ lower, HSpace:new{ width = gap }, upper },
-    }, { minus, slider, plus }, 9)
-    self.layout[#self.layout + 1] = { lower, upper }
-end
-
 function Popup:init()
     local w, h = Screen:getWidth(), Screen:getHeight()
     self.dimen = rect(0, 0, w, h)
@@ -785,26 +689,9 @@ function Popup:init()
         self.key_events.Activate = {{ "Enter" }, { "Press" }}
     end
     self:rebuild()
-    Press.attach(self, self, function(popup, pos)
-        if not popup.visible or not pos then return end
-        if not popup.layout[1][1]._button_painted then return end
-        local crop = popup.scroll and popup.scroll:getCropRegion()
-        for y, row in ipairs(popup.layout) do
-            for _, control in ipairs(row) do
-                local bounds = control.dimen
-                if control._button_painted and control.callback and not control.slider and bounds:contains(pos) then
-                    if crop and y > 1 then bounds = bounds:intersect(crop) end
-                    if bounds.w > 0 and bounds.h > 0 and bounds:contains(pos) then
-                        return control, bounds:copy()
-                    end
-                end
-            end
-        end
-    end, true)
 end
 
 function Popup:rebuild()
-    Press.cancel(self)
     if self.before_rebuild then self:before_rebuild() end
     local old_offset = self.scroll and self.scroll:getScrolledOffset()
     local old_content = self[1]
@@ -1012,8 +899,8 @@ function Popup:handOff()
     return self:close()
 end
 
--- A close the reader did not ask for (the Sync popup's 0.7 s close after
--- success) never flashes: it takes "ui", like a hand-off.
+-- A close the reader did not ask for (the end of the audiobook plugin's timed
+-- Bluetooth notices) never flashes: it takes "ui", like a hand-off.
 function Popup:closeTimed()
     self.timed_close = true
     return self:close()
@@ -1045,7 +932,6 @@ Popup.overReader = overReader
 package.loaded.kobo_popup_rules = { overReader = overReader }
 
 function Popup:onCloseWidget()
-    Press.cancel(self)
     self.visible = false
     if self.queued_refresh then UIManager:unschedule(self.queued_refresh); self.queued_refresh = nil end
     if self.scroll then self.scroll:onCloseWidget() end

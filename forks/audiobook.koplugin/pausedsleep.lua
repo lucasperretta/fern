@@ -158,10 +158,18 @@ function tick()
         return
     end
     state.paused_since = state.paused_since or t
-    if outputConnected(plugin) == false then
-        state.disconnected_since = state.disconnected_since or t
-    else
-        state.disconnected_since = nil
+    local paused_limit, disconnected_limit = timeouts()
+    local deadline = state.paused_since + paused_limit
+    -- Save battery once a new disconnect cannot bring sleep forward.
+    -- Keep checking an earlier loss for a return. With the test hook
+    -- installed a session can start and shorten limits during this pause.
+    if state.test or type(rawget(_G, "FERN_TEST_SESSION")) == "function"
+            or state.disconnected_since or t + disconnected_limit < deadline then
+        if outputConnected(plugin) == false then
+            state.disconnected_since = state.disconnected_since or t
+        else
+            state.disconnected_since = nil
+        end
     end
     if state.fired_at then
         -- A request was sent and no Suspend came: send it again later.
@@ -172,8 +180,6 @@ function tick()
             return
         end
     end
-    local paused_limit, disconnected_limit = timeouts()
-    local deadline = state.paused_since + paused_limit
     if state.disconnected_since then
         deadline = math.min(deadline, state.disconnected_since + disconnected_limit)
     end

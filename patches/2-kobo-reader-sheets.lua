@@ -702,6 +702,12 @@ function M.wordMenuDefault(settings)
 end
 if not disabled() then pcall(M.wordMenuDefault, G_reader_settings) end
 
+-- An earlier option made every close of the dictionary go back to the Selected word
+-- sheet. Its saved value goes.
+if G_reader_settings and G_reader_settings:has("kobo_dict_close_to_sheet") then
+    G_reader_settings:delSetting("kobo_dict_close_to_sheet")
+end
+
 -- Record stock's single-word signal for the selection the release will show.
 local stock_hold_release = ReaderHighlight.onHoldRelease
 if stock_hold_release then
@@ -729,14 +735,8 @@ end
 -- takes the slot of stock's "Close", which only repeated ×, so the
 -- dictionary gains no button. The Back key does what "Back to word" does
 -- (U9: Back returns to where the reader came from); × and an outside tap
--- close to the page. The gallery option kobo_dict_close_to_sheet (Q17) makes every
--- close return to the sheet, as round 2's B7 did. The Selected word sheet comes back
--- only when nothing else opened meanwhile (Search, Wikipedia, a saved
--- highlight).
-function M.closeToSheet()
-    return G_reader_settings and G_reader_settings:isTrue("kobo_dict_close_to_sheet") or false
-end
-
+-- close to the page. The Selected word sheet comes back only when nothing
+-- else opened meanwhile (Search, Wikipedia, a saved highlight).
 function M.returnAfterLookup(hl, r)
     if not r or not r.callback then return r end
     local run = r.callback
@@ -781,7 +781,7 @@ if ok_dql and type(DictQuickLookup) == "table" and DictQuickLookup.onClose then
                     and #(DictQuickLookup.window_list or {}) == 0
                     and M._word_return.hl == self.highlight
             end
-            if self._fern_word_back and not M.closeToSheet() and type(pool) == "table" and pool.close then
+            if self._fern_word_back and type(pool) == "table" and pool.close then
                 local hold = pool.close.hold_callback
                 pool.close = {
                     id = "close", text = _("Back to word"),
@@ -802,7 +802,7 @@ if ok_dql and type(DictQuickLookup) == "table" and DictQuickLookup.onClose then
     local stock_keys = DictQuickLookup.onCloseWithKeys
     if stock_keys then
         DictQuickLookup.onCloseWithKeys = function(self, no_clear, ...)
-            if self._fern_word_back and not M.closeToSheet() and not disabled() then
+            if self._fern_word_back and not disabled() then
                 -- As the button: close without clearing, the word stays marked.
                 self._fern_back_requested = true
                 no_clear = true
@@ -821,7 +821,7 @@ if ok_dql and type(DictQuickLookup) == "table" and DictQuickLookup.onClose then
         local pending = M._word_return
         if pending and #(DictQuickLookup.window_list or {}) == 0 then
             M._word_return = nil
-            if back or M.closeToSheet() then M.reopenWordSheet(pending) end
+            if back then M.reopenWordSheet(pending) end
         end
         return result
     end

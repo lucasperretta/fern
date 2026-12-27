@@ -132,6 +132,7 @@ ICONS = {
     "spacing": '<path d="M3 5h11M3 12h11M3 19h11M19 3v18m-3-15 3-3 3 3m-6 12 3 3 3-3"/>',
     "margin": '<path d="M4 3v18m16-18v18M8 8h8m-8 4h8m-8 4h8"/>',
     "columns": '<path d="M3 4h18v16H3zM12 4v16"/>',
+    "crop": '<path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/>',
     "speed": '<path d="M4 18a9 9 0 1 1 16 0M12 14l5-6"/>',
     "download": '<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
     "trash": '<path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
@@ -161,13 +162,78 @@ ICONS = {
     # The Fern frond (docs/brand/fern-inactive.svg): the About Fern row and the header pill.
     "fern": '<path d="M7.5 22Q9.5 11 17 2.5M9.19 15.62Q6.47 14.41 4.6 12.09M9.19 15.62Q12.11 15.01 14.99 15.79M10.59 12.21Q8.36 10.95 6.94 8.8M10.59 12.21Q13.15 11.92 15.56 12.82M12.09 9.32Q10.39 8.16 9.41 6.36M12.09 9.32Q14.15 9.26 16.01 10.14M13.59 6.91Q12.38 5.95 11.74 4.55M13.59 6.91Q15.14 6.97 16.48 7.73M15.14 4.75Q14.42 4.1 14.07 3.19M15.14 4.75Q16.11 4.86 16.93 5.39"/>',
 }
+# Additional row paths from the chosen panel in the Fern design gallery (menus.html).
+GALLERY_ICONS = {
+    "actions": '<path d="m5 4 6 4-6 4zM14 8h6M5 14l6 3.5L5 21zM14 17.5h6"/>',
+    "align": '<path d="M4 6h16M4 10h10M4 14h16M4 18h8"/>',
+    "archive": '<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>',
+    "audioshelf": '<path d="M3 21h18M5 4v17M9 4v17M13 17V7l6-2v10"/><circle cx="11.6" cy="17" r="1.4"/><circle cx="17.6" cy="15" r="1.4"/>',
+    "bell": '<path d="M6 17v-6a6 6 0 0 1 12 0v6l2 1.500H4zM10 21.500h4"/>',
+    "bolt": '<path d="M13 2 4 14h7l-1 8 10-13h-8z"/>',
+    "bug": '<path d="M8 9h8v6a4 4 0 0 1-8 0zM9 9a3 3 0 0 1 6 0M4 12.5h4M16 12.5h4M5 6l3 3M19 6l-3 3M5 19l3-2.5M19 19l-3-2.5"/>',
+    "clean": '<path d="M4 20h16M6 16l9-9 4 4-9 9H8zM12 10l4 4"/>',
+    "computer": '<path d="M4 5h16v11H4zM2 20h20"/>',
+    "cup": '<path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10h1.5a2 2 0 0 1 0 4H17M8.5 3v2M13 3v2"/>',
+    "dim": '<circle cx="9" cy="12" r="3.4"/><path d="M9 4v1.6M9 18.4V20M1.4 12H3M3.6 6.6l1.1 1.1M3.6 17.4l1.1-1.1M18 6v11M14.8 13.8 18 17l3.2-3.2"/>',
+    "dots": '<path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/>',
+    "edit": '<path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/>',
+    "eye": '<path d="M2 12Q12-2 22 12 12 26 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/>',
+    "file": '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
+    "focus": '<path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M7 12h10"/>',
+    "font-size": '<path d="M2 6h12M8 6v13m-3 0h6m4-8h7m-3.5 0v8m-2 0h4"/>',
+    "footer": '<path d="M4 3h16v18H4zM4 16h16M8 18.5h4"/>',
+    "globe": '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18"/>',
+    "goto": '<path d="M5 3h9l5 5v13H5zM9 14h6M12 11l3 3-3 3"/>',
+    "group": '<path d="M8 4H4v16h4M12 7h8M12 12h5M12 17h8"/>',
+    "half": '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 3v18M12 8h7M12 12h9M12 16h7"/>',
+    "half-day": '<circle cx="7.6" cy="7.6" r="2.7"/><path d="M7.6 1.6v1.5M7.6 12.1v1.5M1.6 7.6h1.5M12.1 7.6h1.5M3.4 3.4l1 1M10.8 10.8l1 1M3.4 11.8l1-1M10.8 4.4l1-1"/><path d="M22 17.6a5.4 5.4 0 1 1-6.2-6.9 4.6 4.6 0 0 0 6.2 6.9z"/>',
+    "hard-drive": '<path d="M22 12H2M5.5 5.2 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.8A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.2zM6 16h.01M10 16h.01"/>',
+    "highlight": '<path d="m6 13 9-9 5 5-9 9H6zM3 21h18"/>',
+    "image": '<path d="M3 5h18v14H3zM3 17l6-6 5 5 3-3 4 4M15.5 9h.1"/>',
+    "keyboard": '<path d="M3 6h18v12H3zM7 10h.1M12 10h.1M17 10h.1M8 14h8"/>',
+    "lock": '<path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/>',
+    "map": '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
+    "mark-add": '<path d="M6 3h12v18l-6-4.6L6 21zM12 6.6v6M9 9.6h6"/>',
+    "minified": '<path d="M4 3h16v18H4zM11 14.5h6v3.5h-6z"/>',
+    "news": '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.500h7M7 16h4"/>',
+    "offset": '<path d="M4 7h13M14 4l3 3-3 3M20 17H7M10 14l-3 3 3 3"/>',
+    "patch": '<path d="M9 3 21 15l-6 6L3 9zM9 9l.01.01M12 12l.01.01M15 15l.01.01"/>',
+    "player": '<path d="M3 5h18v14H3zM10 9l5 3-5 3z"/>',
+    "plug": '<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/>',
+    "progress": '<path d="M12 3v9h9A9 9 0 1 1 12 3z"/><path d="M16 3.9A9 9 0 0 1 20.1 8H16z"/>',
+    "puzzle": '<path d="M10 6V5a2 2 0 0 1 4 0v1h5v5h-1a2 2 0 0 0 0 4h1v5H5v-5h1a2 2 0 0 0 0-4H5V6z"/>',
+    "qr": '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18.5 14h1.5M14 20h1.5"/>',
+    "readalong": '<path d="M12 6q-6-4-10-2v14q5-2 10 2 5-4 10-2V4q-5-2-10 2v14M5 10h4M5 13h3m7-5v7m3-5v3"/>',
+    "record": '<path d="M12 2a10 10 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0"/>',
+    "redraw": '<path d="M5 3h14v18H5zM12 7v2M12 15v2M8 12h2M14 12h2M9.2 9.2l1.2 1.2M13.6 13.6l1.2 1.2M14.8 9.2l-1.2 1.2M10.4 13.6l-1.2 1.2"/>',
+    "reflow": '<path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 15.5 12.5 18l2.5 2.5M4 18h4"/>',
+    "reopen": '<path d="M12 7v13M12 7C10 5.4 7.4 5 4 5v13c3.4 0 6 .4 8 2M12 7c2-1.6 4.6-2 8-2v5"/><path d="M15 16h6.4M18.8 13.4 21.4 16l-2.6 2.6"/>',
+    "repeat": '<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>',
+    "rotate": '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/>',
+    "rows": '<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16"/>',
+    "ruler": '<path d="M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3"/>',
+    "scroll": '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+    "server": '<path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.1M8 17h.1"/>',
+    "sheet": '<path d="M5 3h14v18H5z"/><path d="M8.5 6.5h7v11h-7z" stroke-dasharray="1.6 2"/>',
+    "shelf": '<path d="M3 18h18M5 15V4h4v11zm7 0V5h3v10zm5-10 3 9"/>',
+    "slider": '<path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/>',
+    "sunset": '<path d="M17 18a5 5 0 0 0-10 0M12 3v6M8.8 6 12 9.2 15.2 6M2 18h2M20 18h2M4.9 11l1.4 1.4M19.1 11l-1.4 1.4M4 22h16"/>',
+    "support": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.8"/><path d="m5.6 5.6 3.7 3.7M14.7 14.7l3.7 3.7M18.4 5.6l-3.7 3.7M9.3 14.7l-3.7 3.7"/>',
+    "terminal": '<path d="M3 5h18v14H3zM7 9l3 3-3 3M12 15h5"/>',
+    "thumbs": '<path d="M4 4h6v7H4zM14 4h6v7h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+    "time": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    "topbar": '<path d="M4 3h16v18H4zM4 8h16M7 5.5h3"/>',
+    "upload": '<path d="M12 16V3M6 9l6-6 6 6M4 16v5h16v-5"/>',
+    "zigzag": '<path d="M4 6h15L5 18h15M17 15l3 3-3 3"/>',
+    "zoom": '<path d="M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6M6 10h8m-4-4v8"/>',
+}
 # Ink for text-weight glyphs, evergreen for row and active rail glyphs.
 COLORS = {"ink": "#252a24", "green": "#3c6252", "muted": "#757b6f"}
 # Disabled rows draw their glyph in #999 from muted/<name>-off.svg (Home and reader sheets).
 DISABLED = "#999999"
 # Panel-only gallery tones for a few glyphs: row chevrons (.row .right) and the
 # rail's idle and active icons (.rail svg, .rail .active svg).
-RAIL = ["library", "setting", "gear", "ellipsis", "book", "type", "headphones", "exit"]
+RAIL = ["grid", "account", "library", "setting", "gear", "ellipsis", "book", "type", "headphones", "exit"]
 PARTIAL = {"soft": ("#51594c", ["arrow"]), "rail": ("#435845", RAIL), "rail-active": ("#243f32", RAIL)}
 
 
@@ -183,7 +249,10 @@ def write_icons():
         (target / color).mkdir(parents=True, exist_ok=True)
         for name, body in ICONS.items():
             (target / color / f"{name}.svg").write_text(svg(value, body))
-    for name, body in ICONS.items():
+    for color in ("ink", "green"):
+        for name, body in GALLERY_ICONS.items():
+            (target / color / f"{name}.svg").write_text(svg(COLORS[color], body))
+    for name, body in {**ICONS, **GALLERY_ICONS}.items():
         (target / "muted" / f"{name}-off.svg").write_text(svg(DISABLED, body))
     for tone, (value, names) in PARTIAL.items():
         (target / tone).mkdir(parents=True, exist_ok=True)
@@ -196,13 +265,22 @@ def write_icons():
         "(ink, green, muted) and their muted -off variants.\n"
         "soft/, rail/ and rail-active/ hold only the panel glyphs drawn in those gallery tones.\n"
         "fern.svg is the Fern frond (docs/brand/fern-inactive.svg), shown in About; not generated.\n"
+        "fern-tab-icon.png is docs/brand/fern-active.png, the browser tab icon of the HTTP inspector's page.\n"
+        "fern-usb-session.png is docs/brand/fern-inactive.svg drawn once in gray (#969696) on white, 1569 x 1920, 8-bit\n"
+        "grayscale: the size, format and gray of the picture that KoboUSBMS shows while it shares the storage.\n"
         "ink/menu.svg is Lucide \"menu\" (three lines), drawn by hand at the x.svg stroke for the\n"
         "stock title bars' left menu button (fern.menu); not generated.\n"
         "gear is Lucide \"settings\", added for the Settings rail tab (maintainer, 2026-12-13); it is\n"
         "not in panel.html.\n"
-        "fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the pressed\n"
-        "header pill and the About Fern logo; drawn by hand, not generated.\n")
-    print(f"wrote {len(ICONS) * len(COLORS)} icons and {len(ICONS)} disabled variants")
+        "crop is the Fern crop frame drawn for the Settings icon preview.\n"
+        "fern-solid (ink, green) is the solid frond (docs/brand/fern-active.svg) for the\n"
+        "About Fern logo; drawn by hand, not generated.\n"
+        "warning (ink) is the sign beside a setting that stopped working; drawn by hand, not generated.\n"
+        "sign-out, position-push, position-pull and done (ink) are of the Storyteller page's approved drawing; not generated.\n"
+        "The Fern design gallery (menus.html) supplies grid and account on the rail and these row glyphs\n"
+        "in ink and green, with disabled variants in muted/: " + ", ".join(sorted(GALLERY_ICONS)) + ".\n")
+    print(f"wrote {len(ICONS) * len(COLORS) + 2 * len(GALLERY_ICONS)} icons "
+          f"and {len(ICONS) + len(GALLERY_ICONS)} disabled variants")
 
 
 if __name__ == "__main__":

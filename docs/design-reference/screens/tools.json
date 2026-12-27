@@ -1,0 +1,1821 @@
+[
+ {
+  "id": "book-shortcuts",
+  "name": "Book shortcuts",
+  "where": "both",
+  "builder": "plugins/bookshortcuts.koplugin/main.lua:122",
+  "trigger": "More › Annotations & files › Book shortcuts",
+  "measurements": "panel",
+  "opens": {
+   "New shortcut": ["book-shortcuts/choose"],
+   "Folder action": ["book-shortcuts/folder-action"],
+   "Hold a shortcut": ["book-shortcuts/delete-question"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Its page in the panel",
+    "pictures": [
+     {"asset": "053aab028beafb0d", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#c3d5b9", "#e4ebdb"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 448, 40], [31, 334, 75, 24], [47, 388, 1156, 44], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]]}
+    ]
+   },
+   {
+    "tag": "folder-action",
+    "reach": "More › Annotations & files › Book shortcuts",
+    "condition": "Choices for what a folder shortcut opens",
+    "builder": "plugins/bookshortcuts.koplugin/main.lua:136",
+    "missing": "The panel scene did not reach this tool with the needed plugin registration."
+   },
+   {
+    "tag": "choose",
+    "condition": "File or folder list",
+    "measurements": "file-chooser",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "delete-question",
+    "reach": "Book shortcuts › hold a shortcut",
+    "condition": "“Do you want to delete this shortcut?” with Delete",
+    "builder": "plugins/bookshortcuts.koplugin/main.lua:188",
+    "measurements": "question",
+    "missing": "The test library has only books: no text file, notebook or shortcut."
+   }
+  ]
+ },
+ {
+  "id": "opds",
+  "name": "OPDS catalog",
+  "where": "both",
+  "builder": "plugins/opds.koplugin/opdsbrowser.lua:87",
+  "trigger": "Libraries & services › OPDS on Home, or a gesture or profile set to OPDS Catalog, on Home or in a book",
+  "measurements": "list",
+  "behavior": ["In a book there is no row for it: only a gesture or a profile opens it."],
+  "opens": {
+   "A catalog": ["opds/books"],
+   "The menu button": ["opds/menu"],
+   "Add catalog": ["opds-forms/catalog-form", "opds-forms/sub-catalog"],
+   "Search": ["opds-forms/search"],
+   "A filter": ["opds/filters"],
+   "Hold a catalog": ["opds/held"],
+   "Edit": ["opds-forms/catalog-form"],
+   "Delete": ["opds/delete-question"],
+   "Sync, or Force sync": ["opds-wait/synchronizing"],
+   "Set max number of files to sync, or Set file types to sync": ["opds-forms/sync-values"],
+   "A book": ["opds-book/choices"],
+   "Downloads": ["opds-downloads"]
+  },
+  "states": [
+   {
+    "tag": "catalogs",
+    "reach": "Libraries & services › OPDS",
+    "condition": "Saved catalogs",
+    "pictures": [
+     {"asset": "8c834cd0f2bd9839", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[47, 48, 1159, 55], [58, 210, 1140, 35], [56, 387, 1142, 40], [56, 549, 1142, 70]]}
+    ]
+   },
+   {
+    "tag": "books",
+    "reach": "Libraries & services › OPDS",
+    "condition": "A catalog's folders and books",
+    "pictures": [
+     {"asset": "675dc7614ef97980", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[52, 48, 1154, 55], [56, 190, 226, 77], [56, 366, 233, 77], [56, 542, 232, 77], [56, 718, 234, 77], [56, 894, 232, 77], [56, 1070, 233, 77], [56, 1246, 233, 77], [601, 1606, 150, 24]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Libraries & services › OPDS",
+    "condition": "The menu button: the menu of the catalog list, or of an open catalog with Add catalog, Search and its filters",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:98",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "1e8b157506cd95c7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 430, 1072, 819], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[137, 484, 972, 55], [148, 616, 271, 38], [145, 725, 355, 38], [145, 834, 459, 38], [145, 943, 624, 38], [145, 1052, 326, 38], [145, 1161, 426, 38]]}
+    ]
+   },
+   {
+    "tag": "filters",
+    "reach": "Open a catalog that offers filters › menu button › a filter",
+    "condition": "The Language filter lists each option with a count and checks the current choice.",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:220",
+    "pictures": [
+     {"asset": "c20d283afb282f06", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf"], "bands": [[46, 51, 1160, 52], [56, 191, 1150, 38], [54, 323, 1144, 38]]}
+    ]
+   },
+   {
+    "tag": "held",
+    "reach": "OPDS › hold a catalog",
+    "condition": "Force sync, Sync, Edit and Delete for a saved catalog",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1340",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "delete-question",
+    "reach": "OPDS › hold a catalog › Delete",
+    "condition": "“Delete OPDS catalog?”",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1371",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "opds-forms",
+  "name": "OPDS forms",
+  "where": "both",
+  "builder": "plugins/opds.koplugin/opdsbrowser.lua:299",
+  "trigger": "OPDS › add, edit or search a catalog",
+  "measurements": "text-input",
+  "states": [
+   {
+    "tag": "catalog-form",
+    "condition": "“Add OPDS catalog” or “Edit OPDS catalog”: name, address and login, with Use server filenames and Sync catalog",
+    "pictures": [
+     {"asset": "d8f85163bd2efe51", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 65, 1072, 874], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#888888"], "bands": [[145, 119, 327, 55], [139, 250, 628, 26], [136, 287, 487, 84], [139, 399, 817, 34], [641, 537, 318, 47], [136, 630, 408, 40], [136, 723, 265, 47], [136, 810, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "catalog-landscape",
+    "condition": "“Add OPDS catalog” with the Kobo turned: the fields and options in two columns, with the buttons at the right",
+    "missing": "A fixture of the current catalog form in landscape is missing."
+   },
+   {
+    "tag": "sub-catalog",
+    "reach": "OPDS › an open catalog › the menu button › Add catalog",
+    "condition": "“Add OPDS catalog”: name for a saved part of a catalog",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:343",
+    "missing": "A fixture of the current form for saving a sub-catalog is missing."
+   },
+   {
+    "tag": "search",
+    "reach": "OPDS › an open catalog › Search",
+    "condition": "Enter a word or name. Search uses it in the catalog address.",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:988",
+    "pictures": [
+     {"asset": "c9f984212e6baca3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#000000"], "bands": [[47, 48, 1159, 55], [58, 210, 1140, 35], [56, 249, 1142, 506], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "sync-values",
+    "reach": "OPDS › the menu button of the catalog list › Set max number of files to sync or Set file types to sync",
+    "condition": "A number editor for the most books per sync, and “File types to sync”: a text field",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1648",
+    "measurements": "number-editor",
+    "missing": "A fixture of the current sync value editors is missing."
+   }
+  ]
+ },
+ {
+  "id": "opds-book",
+  "name": "OPDS download choices",
+  "where": "both",
+  "builder": "plugins/opds.koplugin/opdsbrowser.lua:1197",
+  "trigger": "OPDS › a book",
+  "measurements": "question",
+  "behavior": ["A hold on a format puts the book on the download list and closes the window."],
+  "opens": {
+   "A format": ["opds-book/file-exists", "opds-wait/downloading", "opds-book/read-now-question"],
+   "A row that streams": ["opds-stream/page"],
+   "Stream from page": ["opds-stream/jump"],
+   "Choose folder": ["path-chooser/folders-only"],
+   "Change filename": ["opds-book/name-field"],
+   "Book cover": ["book-cover/cover"],
+   "Book information": ["opds-book/description"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "Formats, pages to stream, Choose folder, Change filename, Book cover and Book information, under the folder and the name",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "ab0e231d4bc02083", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 428, 1072, 824], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#c7cabd"], "bands": [[135, 482, 974, 42], [140, 613, 158, 26], [144, 697, 978, 38], [144, 810, 966, 32], [145, 920, 965, 37], [1098, 1032, 12, 22], [132, 1122, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "name-field",
+    "reach": "OPDS › a book › Change filename",
+    "condition": "“Enter filename” with Set filename",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1141",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "description",
+    "reach": "OPDS › a book › Book information",
+    "condition": "The book's text in a text window",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1187",
+    "measurements": "text-window",
+    "missing": "The test entry has a title, an author and a file type, but no description."
+   },
+   {
+    "tag": "file-exists",
+    "reach": "OPDS › a book › a format, or OPDS › Downloads › a book › Download, where the folder has a file of that name",
+    "condition": "“The file %1 already exists. Do you want to overwrite it?” with Overwrite",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1245",
+    "missing": "It needs a book that was already downloaded."
+   },
+   {
+    "tag": "read-now-question",
+    "reach": "OPDS › a book › a format, or OPDS › Downloads › a book › Download, once the file is there",
+    "condition": "“File saved to:” with the file and “Would you like to read the downloaded book now?”, with Read now. Read now closes OPDS and opens the book.",
+    "builder": "plugins/opds.koplugin/main.lua:119",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "opds-downloads",
+  "name": "OPDS download list",
+  "where": "both",
+  "builder": "plugins/opds.koplugin/opdsbrowser.lua:1439",
+  "trigger": "OPDS › Downloads",
+  "measurements": "text-window",
+  "behavior": [
+   "A single download asks first when the file exists (opds-book, state file-exists) and ends with the question in opds-book, state read-now-question. Download all overwrites without asking for each book and ends with the count alone."
+  ],
+  "opens": {
+   "The menu button": ["opds-downloads/menu"],
+   "A book": ["opds-downloads/item"],
+   "Download all, or Remove all": ["opds-downloads/questions"],
+   "Download": ["opds-book/file-exists", "opds-wait/downloading", "opds-book/read-now-question"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Books that wait to be downloaded",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "c32fcda5bc3bcbae", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e"], "bands": [[46, 48, 1160, 42], [56, 168, 190, 38], [55, 221, 217, 31], [644, 1572, 591, 92]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "OPDS › Downloads › the menu button",
+    "condition": "A small window: Download all and Remove all",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1464",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "item",
+    "reach": "OPDS › Downloads › a book",
+    "condition": "A text window with the folder, the file and the description: Remove, Download, Remove all and Download all",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1594",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "questions",
+    "reach": "OPDS › Downloads › Download all or Remove all",
+    "condition": "Download all confirms that existing files will be overwritten. Remove all asks before removing the queued items.",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1506",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "36103064be645add", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 572, 42], [144, 817, 564, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "downloading",
+    "reach": "OPDS › Downloads › Download all",
+    "condition": "“Downloading… (tap to cancel)”, then “%1 books downloaded”",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1606",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "duplicates",
+    "reach": "A sync of an OPDS catalog finds books that are on the Kobo",
+    "condition": "“Duplicate files”: a text window with the files that are on the Kobo already: Do nothing, Overwrite and Download copies",
+    "builder": "patches/2-fern-services.lua:209, 252 and patches/FernFields.lua:2251",
+    "pictures": [
+     {"asset": "5e984d26053b36d1", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [48, 26, 1168, 1627], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[91, 83, 1076, 46], [80, 229, 747, 43], [79, 285, 194, 43], [89, 1524, 1086, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "opds-stream",
+  "name": "Streamed pages",
+  "where": "both",
+  "builder": "plugins/opds.koplugin/opdspse.lua:152",
+  "trigger": "OPDS › a book that can be read from the server",
+  "measurements": "stock-view",
+  "opens": {"Stream": ["opds-stream/loading"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The image viewer shows one page at a time.",
+    "pictures": [
+     {"asset": "2e9c1e05709e5d7a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#000000"], "bands": [[127, 208, 359, 52], [126, 398, 930, 43], [128, 454, 1005, 42], [128, 509, 956, 43], [127, 564, 315, 34], [128, 675, 987, 43], [127, 731, 986, 43], [127, 786, 976, 43], [126, 898, 907, 42], [126, 953, 452, 39]], "note": "Sample pages supplied locally to the image viewer."}
+    ],
+    "builder": "plugins/opds.koplugin/opdspse.lua:151–159"
+   },
+   {
+    "tag": "failed-page",
+    "reach": "OPDS › a book › Stream, when a page can’t be loaded",
+    "condition": "A white page with a warning icon in the middle, in Light and Night mode. Going to another page works as before.",
+    "builder": "patches/2-fern-name.lua:85",
+    "pictures": [
+     {"asset": "9e19e001b0d1ca24", "kind": "render", "date": "2026-12-25", "note": "Simulated server that doesn’t answer", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[522, 730, 220, 190]]}
+    ]
+   },
+   {
+    "tag": "jump",
+    "reach": "OPDS › a book › Stream from page",
+    "condition": "“Enter page number” with Cancel and Stream",
+    "builder": "plugins/opds.koplugin/opdspse.lua:174",
+    "measurements": "text-input",
+    "missing": "It needs an OPDS catalog with books to download."
+   },
+   {
+    "tag": "loading",
+    "condition": "A page is being fetched",
+    "measurements": "message-box",
+    "missing": "It needs an OPDS catalog with books to download."
+   }
+  ]
+ },
+ {
+  "id": "opds-wait",
+  "name": "OPDS waits",
+  "where": "both",
+  "builder": "plugins/opds.koplugin/opdsbrowser.lua:1274",
+  "trigger": "A catalog is read or a book is downloaded",
+  "measurements": "message-box",
+  "states": [
+   {
+    "tag": "downloading",
+    "reach": "OPDS › a book › a format",
+    "condition": "The window shows the title of the book being downloaded. It also says whether the wait can stop.",
+    "pictures": [
+     {"asset": "b86d0fa706afdda1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 709, 920, 261], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#525849", "#252a24"], "bands": [[220, 757, 347, 47], [283, 826, 206, 27], [284, 895, 272, 34]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Open a catalog that does not answer as it should",
+    "condition": "A catalog that is offline opens “Cannot get catalog” and gives the server status.",
+    "builder": "patches/FernCatalogWindows.lua:163",
+    "pictures": [
+     {"asset": "fb2b26c4404570f9", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 761, 972, 55], [142, 896, 542, 38]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "not-saved",
+    "reach": "Open an OPDS catalog, open a book and choose a format whose download fails.",
+    "condition": "Could not save file names the file and offers Retry when possible.",
+    "builder": "patches/FernCatalogWindows.lua:163",
+    "pictures": [
+     {"asset": "1c006f59684f26b5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 657, 960, 366], "stored": [632, 840], "colors": ["#fefdf7", "#fdfef7", "#7f552f", "#fffef8"], "bands": [[196, 704, 444, 40], [268, 776, 182, 36], [266, 818, 682, 36], [188, 892, 888, 96]]}
+    ]
+   },
+   {
+    "tag": "synchronizing",
+    "reach": "OPDS › hold a catalog › Sync or Force sync",
+    "condition": "“Synchronizing lists…”",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1738",
+    "pictures": [
+     {"asset": "6a6c0867abca4544", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [172, 738, 920, 203], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#525849"], "bands": [[220, 786, 450, 47], [284, 866, 272, 34]]}
+    ]
+   },
+   {
+    "tag": "sync-downloading",
+    "reach": "OPDS › hold a catalog › Sync or Force sync, with new books",
+    "condition": "Downloading… shows the current book and whether the wait can stop.",
+    "builder": "patches/2-fern-services.lua:102",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "sync-result",
+    "reach": "OPDS › hold a catalog › Sync or Force sync",
+    "condition": "“%1 books downloaded”, “Up to date!” or “Please choose a folder for sync downloads first”",
+    "builder": "plugins/opds.koplugin/opdsbrowser.lua:1758",
+    "pictures": [
+     {"asset": "f3954c2c7c0ce375", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[135, 750, 191, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "calibre",
+  "name": "Calibre",
+  "where": "both",
+  "builder": "plugins/calibre.koplugin/main.lua:318",
+  "trigger": "Libraries & services › Calibre",
+  "measurements": "message-box",
+  "behavior": ["Enable searches in the reader answers with “This will take effect on next restart.”"],
+  "opens": {
+   "Connect": ["calibre/connecting"],
+   "The server address": ["calibre/address"],
+   "Set password": ["calibre/password"],
+   "Set inbox folder": ["path-chooser/folders-only", "calibre/folder-question"],
+   "About formats": ["calibre/formats-help"],
+   "Rescan disk for calibre libraries": ["calibre-search/no-metadata", "calibre-search/scan-result"],
+   "Enable searches in the reader": ["message-box"]
+  },
+  "states": [
+   {
+    "tag": "address",
+    "condition": "“Set custom calibre address”: address and port fields",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "password",
+    "condition": "“Set a password for calibre wireless server”",
+    "builder": "plugins/calibre.koplugin/wireless.lua:516",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "connecting",
+    "reach": "Libraries & services › Calibre › Connect",
+    "condition": "“Searching for a calibre server… (tap to cancel)”, then “Connecting to calibre server at %1” with the network name and “tap to cancel”",
+    "builder": "plugins/calibre.koplugin/wireless.lua:261",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "connect-failed",
+    "reach": "Libraries & services › Calibre › Connect, while no computer answers",
+    "condition": "“Couldn't discover a calibre instance on the local network” or “Cannot connect to calibre server at %1”",
+    "builder": "plugins/calibre.koplugin/wireless.lua:268",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "disconnected",
+    "reach": "The computer ends the connection, or nothing happens for a long time",
+    "condition": "“Disconnected by calibre” or “Disconnected from calibre (no activity)”, for two seconds",
+    "builder": "plugins/calibre.koplugin/wireless.lua:352",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "low-storage",
+    "reach": "Calibre sends a book the Kobo has no space for",
+    "condition": "“Insufficient disk space.” with Reconnect",
+    "builder": "plugins/calibre.koplugin/wireless.lua:695",
+    "measurements": "question",
+    "missing": "It needs a Calibre library or its wireless connection."
+   },
+   {
+    "tag": "result",
+    "reach": "Calibre sends or deletes a book",
+    "condition": "“Received file %1/%2: %3”, a book that could not be received, or a book that was deleted, for two seconds",
+    "builder": "plugins/calibre.koplugin/wireless.lua:669",
+    "missing": "It needs a Calibre library or its wireless connection."
+   },
+   {
+    "tag": "folder-question",
+    "reach": "Choose a folder that another Calibre driver used",
+    "condition": "“This folder is already initialized as a %1.” with Continue",
+    "builder": "plugins/calibre.koplugin/wireless.lua:206",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "formats-help",
+    "reach": "Libraries & services › Calibre › File formats › About formats",
+    "condition": "“Supported file formats” with the list",
+    "builder": "plugins/calibre.koplugin/main.lua:379",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "page",
+    "condition": "Connect or Disconnect, Search settings and Wireless settings, each a page of its own. Search settings leads to the list of Calibre libraries, Wireless settings to the server address, the inbox folder and the file formats.",
+    "builder": "plugins/calibre.koplugin/main.lua:82",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "calibre-search",
+  "name": "Calibre search",
+  "where": "both",
+  "builder": "plugins/calibre.koplugin/search.lua:193",
+  "trigger": "Libraries & services › find a book in the Calibre catalog",
+  "measurements": "message-box",
+  "opens": {
+   "A button that searches or browses": ["calibre-search/results", "calibre-search/no-metadata"],
+   "Scan": ["calibre-search/scan-result"],
+   "Hold a book": ["calibre-search/held-result"]
+  },
+  "states": [
+   {
+    "tag": "field",
+    "condition": "“Calibre metadata search” with buttons to browse series, tags, authors or titles, and to search books",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "results",
+    "condition": "A title group shows its title and author. Back returns to the previous list.",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "450cfcb825533064", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[52, 48, 1154, 55], [56, 188, 1142, 41]]}
+    ]
+   },
+   {
+    "tag": "no-metadata",
+    "reach": "Calibre search without a library or a result, or Rescan disk for calibre libraries",
+    "condition": "“No calibre libraries” or “No results in metadata”, or neither, with “Scanning libraries can take time.” and Scan",
+    "builder": "plugins/calibre.koplugin/search.lua:513",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "scan-result",
+    "reach": "Scan for Calibre libraries",
+    "condition": "“Found %1 calibre libraries with %2 books:” with their folders, or “No calibre libraries were found”",
+    "builder": "plugins/calibre.koplugin/search.lua:549",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "held-result",
+    "reach": "Calibre search › results › hold a book",
+    "condition": "Hold a result to see the cover and book details.",
+    "builder": "patches/2-fern-hardcover-stock.lua:157",
+    "pictures": [
+     {"asset": "17a48444973cdd90", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 571, 1072, 538], "stored": [632, 840], "colors": ["#fffdf6", "#d7d7d7", "#ffffff", "#31382f"], "bands": [[140, 615, 937, 450]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "news-downloader",
+  "name": "News downloader",
+  "where": "both",
+  "builder": "plugins/newsdownloader.koplugin/main.lua:1008",
+  "trigger": "Accounts › Catalogs & articles › News downloader.",
+  "measurements": "question",
+  "behavior": ["A changed feed says “Saving news feed list…” while the list opens again."],
+  "opens": {
+   "Sync news feeds": ["news-downloader/running"],
+   "Edit news feeds": ["news-downloader/feeds", "news-downloader/feeds-unreadable"],
+   "View file": ["news-downloader/configuration"],
+   "A feed": ["news-downloader/feed-options"],
+   "A value of a feed": ["news-downloader/feed-field", "news-downloader/yes-or-no"],
+   "Set download folder": ["path-chooser/folders-only"],
+   "Delete all downloaded items": ["news-downloader/delete-question"],
+   "About": ["news-downloader/about"]
+  },
+  "states": [
+   {
+    "tag": "feeds",
+    "reach": "Accounts › Catalogs & articles › News downloader › Edit news feeds",
+    "condition": "“RSS/Atom feeds”: saved feeds",
+    "measurements": "data-list",
+    "pictures": [
+     {"asset": "22d1b846a8402484", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[46, 48, 1160, 49], [62, 187, 1136, 42], [60, 323, 1138, 30]]}
+    ]
+   },
+   {
+    "tag": "feeds-unreadable",
+    "reach": "Accounts › Catalogs & articles › News downloader › Edit news feeds, while the file has an error",
+    "condition": "“Could not open feed list. Feeds configuration file is invalid.” with Close and View file",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:949",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "feed-options",
+    "reach": "Accounts › Catalogs & articles › News downloader › Edit news feeds › a feed",
+    "condition": "“Edit Feed”: one feed's values, and Delete feed",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:1023",
+    "measurements": "data-list",
+    "pictures": [
+     {"asset": "b52ae76e03a190e1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6"], "bands": [[52, 48, 1154, 42], [62, 170, 1136, 82], [62, 301, 1136, 83], [62, 432, 1136, 57], [127, 494, 66, 7]]}
+    ]
+   },
+   {
+    "tag": "feed-field",
+    "reach": "Accounts › Catalogs & articles › News downloader › Edit news feeds › a feed › a value",
+    "condition": "A text or number field: address, limit, maximum age, filter or block element, name or password. A wrong age shows the reason and the field stays open.",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:1083",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "running",
+    "condition": "Progress per article, with a way to stop",
+    "measurements": "message-box",
+    "missing": "It needs an account, a feed or an answer from a service."
+   },
+   {
+    "tag": "configuration",
+    "reach": "News downloader › Edit news feeds › View file when the list is invalid",
+    "condition": "The feed file opens with Reset, Save, Close and navigation above the keyboard.",
+    "builder": "patches/2-fern-maintenance.lua:107–145 and patches/FernFields.lua:1508–1533",
+    "measurements": "text-editor",
+    "pictures": [
+     {"asset": "bbed5b4b9cc432aa", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#ffffff", "#000000", "#f5f5f5"], "bands": [[47, 20, 463, 42], [15, 113, 1234, 6], [22, 129, 155, 56], [67, 197, 824, 43], [23, 255, 14, 38], [15, 758, 1234, 6], [836, 802, 392, 78], [37, 898, 505, 78], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47]]}
+    ]
+   },
+   {
+    "reach": "News downloader › Edit news feeds › View file when the list is invalid",
+    "condition": "With unsaved changes, Reset and Save are active.",
+    "builder": "patches/2-fern-maintenance.lua:107–145 and patches/FernFields.lua:1508–1533",
+    "measurements": "text-editor",
+    "tag": "edited-feed-file",
+    "pictures": [
+     {"asset": "77b92acee6d62a56", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#000000", "#090700", "#ffffff", "#9bc5b3"], "bands": [[15, 15, 1650, 88], [15, 104, 1650, 253], [15, 358, 1650, 231], [15, 592, 1650, 657]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "yes-or-no",
+    "reach": "A feed › one of its on or off rows",
+    "condition": "“Download full article?”, “Include images?” or “Enable CSS filter?” with Yes and No",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:1131",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "delete-question",
+    "reach": "Accounts › Catalogs & articles › News downloader › Settings › Delete all downloaded items",
+    "condition": "“Are you sure you want to delete all downloaded items?” with Cancel and Delete, then “All downloaded news feed items deleted.”",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:233",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "about",
+    "reach": "Accounts › Catalogs & articles › News downloader › About",
+    "condition": "A long message box about feeds and the download folder",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:253",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "page",
+    "condition": "Go to news folder, Sync news feeds, Edit news feeds, Settings and About. Settings holds the download folder, Never download images and Delete all downloaded items.",
+    "builder": "plugins/newsdownloader.koplugin/main.lua:186",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "wallabag",
+  "name": "Wallabag",
+  "where": "both",
+  "builder": "plugins/wallabag.koplugin/main.lua:1559",
+  "trigger": "Accounts › Catalogs & articles › Wallabag",
+  "measurements": "message-box",
+  "opens": {
+   "The row that synchronizes, or an upload row": ["wallabag/running", "wallabag/not-set-up"],
+   "Configure Wallabag server": ["wallabag/account"],
+   "Info in the account fields": ["wallabag/help"],
+   "Apply": ["wallabag/address-question"],
+   "A row with a value": ["wallabag/tags-and-limits"],
+   "A folder row": ["path-chooser/folders-only"],
+   "Help, or Info": ["wallabag/help"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The row that synchronizes or downloads, two upload rows, Go to download folder, Settings and Info. Settings leads to pages for the server, downloads, marking as read, local files, timeouts and history.",
+    "builder": "plugins/wallabag.koplugin/main.lua:206",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "5a28f0d94e624a20", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 806], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [198, 278, 653, 36], [196, 491, 611, 41], [196, 602, 448, 33], [197, 706, 1006, 40], [196, 812, 138, 39]]}
+    ]
+   },
+   {
+    "tag": "account",
+    "reach": "Accounts › Catalogs & articles › Wallabag › Settings › Configure Wallabag server",
+    "condition": "“Wallabag settings”: address, client and login fields, with Cancel, Info and Apply",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "5eab60f9961aa00b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[51, 31, 1127, 927], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "address-question",
+    "reach": "Wallabag settings › Apply, for an address without its beginning",
+    "condition": "“The server URL should start with http:// or http://.” with http:// and https://. The text names http:// twice.",
+    "builder": "plugins/wallabag.koplugin/main.lua:1608",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "tags-and-limits",
+    "reach": "Accounts › Catalogs & articles › Wallabag › Settings › a value row",
+    "condition": "Text fields for tags, and number fields for the count and the four times. A wrong time shows “Invalid input. Please enter a positive number greater than 0.”",
+    "builder": "plugins/wallabag.koplugin/main.lua:1518",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "help",
+    "reach": "Accounts › Catalogs & articles › Wallabag › Settings › Help or Info",
+    "condition": "Three message boxes: Help, Info about Wallabag, and Info in the account fields",
+    "builder": "plugins/wallabag.koplugin/main.lua:563",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "running",
+    "reach": "Accounts › Catalogs & articles › Wallabag › the row that synchronizes, or an upload row",
+    "condition": "“Connecting to Wallabag server…”, “Getting list of newest articles on Wallabag…”, “Received a list of %1 articles.”, “Downloaded article %1 of %2…”, “Adding %1 articles from queue…”, “Synchronizing remote archivals and deletions…” and “Syncing local article statuses…”",
+    "builder": "plugins/wallabag.koplugin/main.lua:988",
+    "missing": "It needs an account, a feed or an answer from a service."
+   },
+   {
+    "tag": "result",
+    "reach": "Accounts › Catalogs & articles › Wallabag › the row that synchronizes, or an upload row",
+    "condition": "“Sync finished:” with a line for each kind of change, how many statuses were sent, or how many articles were added from the queue",
+    "builder": "plugins/wallabag.koplugin/main.lua:1108",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "failed",
+    "reach": "Accounts › Catalogs & articles › Wallabag › the row that synchronizes, when the server, the login or a folder is wrong",
+    "condition": "“Could not login to Wallabag server.”, a list of articles that did not arrive, or a download or archive folder that is not valid",
+    "builder": "plugins/wallabag.koplugin/main.lua:669",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "not-set-up",
+    "reach": "Accounts › Catalogs & articles › Wallabag › the row that synchronizes, before the setup is done",
+    "condition": "“Please configure the server settings and set a download folder.” with Server and Folder; a star marks what is missing",
+    "builder": "plugins/wallabag.koplugin/main.lua:603",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "article-added",
+    "reach": "A web address in a book › Add to Wallabag",
+    "condition": "“Article added to Wallabag:”, “Article will be added to Wallabag in the next sync:” or “Error adding link to Wallabag:”, with the address",
+    "builder": "plugins/wallabag.koplugin/main.lua:1746",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "progress-sync",
+  "name": "Progress sync",
+  "where": "book",
+  "builder": "plugins/kosync.koplugin/main.lua:486",
+  "trigger": "Libraries & services › Progress sync in a book",
+  "measurements": "message-box",
+  "opens": {
+   "Custom sync server": ["progress-sync/server-field"],
+   "Device hostname": ["progress-sync/hostname-field"],
+   "Register / Login": ["progress-sync/account"],
+   "Register": ["progress-sync/registering", "progress-sync/account-result"],
+   "Login": ["progress-sync/signing-in", "progress-sync/account-result"],
+   "Automatically keep documents in sync": ["progress-sync/wifi-setting"],
+   "Periodically sync every # pages": ["progress-sync/interval"],
+   "Push progress from this device now": ["progress-sync/checking"],
+   "Pull progress from other devices now": ["progress-sync/checking", "progress-sync-question"]
+  },
+  "states": [
+   {
+    "tag": "server-field",
+    "reach": "Libraries & services › Progress sync › Custom sync server",
+    "condition": "“Custom progress sync server address”",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "hostname-field",
+    "reach": "Libraries & services › Progress sync › Device hostname",
+    "condition": "“Hostname for sync” with “Leave empty to use default”",
+    "builder": "plugins/kosync.koplugin/main.lua:229",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "account",
+    "reach": "Libraries & services › Progress sync › Register / Login",
+    "condition": "Enter a username and password. Login comes before Register. Show password reveals the draft.",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "aaa817f945aa784c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 158, 1072, 688], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#888888"], "bands": [[147, 215, 378, 52], [139, 345, 160, 24], [136, 380, 992, 84], [139, 492, 148, 26], [136, 630, 318, 47], [137, 717, 990, 96]]}
+    ]
+   },
+   {
+    "tag": "registering",
+    "condition": "“Registering. Please wait…”, for one second",
+    "builder": "plugins/kosync.koplugin/main.lua:546",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "signing-in",
+    "condition": "“Logging in. Please wait…”, for one second",
+    "builder": "plugins/kosync.koplugin/main.lua:523",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "account-result",
+    "reach": "Register or log in to Progress sync",
+    "condition": "“Registered to Fern server.”, “Logged in to Fern server.” or why it failed. With an invalid name or password, “Cannot register: %1” or “Cannot login: %1” shows at once for two seconds, over the form and without a wait.",
+    "builder": "plugins/kosync.koplugin/main.lua:628",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "interval",
+    "reach": "Libraries & services › Progress sync › Periodically sync every # pages",
+    "condition": "Number editor for how many page turns pass before the position is sent",
+    "builder": "plugins/kosync.koplugin/main.lua:300",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "checking",
+    "reach": "Progress sync › Push progress from this device now or Pull progress from other devices now",
+    "condition": "“Checking…” with Cancel in the row, then the answer in the same place",
+    "builder": "patches/2-fern-reading-sync.lua:504",
+    "measurements": "panel",
+    "missing": "A fixture of the current pending check is missing."
+   },
+   {
+    "tag": "results",
+    "reach": "Send or fetch the position without an account or a connection, or by a gesture",
+    "condition": "“Please register or login before using the progress synchronization feature.”, “Something went wrong when syncing progress…”, or an answer that a gesture asked for, for three seconds",
+    "builder": "plugins/kosync.koplugin/main.lua:141",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "wifi-setting",
+    "reach": "Progress sync › the automatic row while that setting still asks",
+    "condition": "A notice that Action when Wi-Fi is off must be Turn on first",
+    "builder": "plugins/kosync.koplugin/main.lua:1071",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "page",
+    "condition": "The server, the name of the Kobo, Register / Login, the automatic rows, the two manual rows, Sync behavior and Document matching method. The last two open choice pages.",
+    "builder": "plugins/kosync.koplugin/main.lua:207",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "progress-sync-question",
+  "name": "Progress sync question",
+  "where": "book",
+  "builder": "patches/FernCatalogWindows.lua:30",
+  "trigger": "The Progress sync server has another position",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "further-ahead",
+    "condition": "This Kobo and Other reader show both percentages.",
+    "pictures": [
+     {"asset": "0eb70581168e17b2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 585, 1072, 510], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 634, 470, 55], [140, 762, 982, 29], [142, 871, 980, 29], [132, 965, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "further-back",
+    "condition": "This Kobo and Other reader show both percentages.",
+    "missing": "It needs an account, a feed or an answer from a service."
+   }
+  ],
+  "behavior": [
+   "The comparison applies only while the same book, account, server and reading place remain current. A page turn invalidates it."
+  ]
+ },
+ {
+  "id": "text-editor",
+  "name": "Text editor",
+  "where": "both",
+  "builder": "plugins/texteditor.koplugin/main.lua:534",
+  "trigger": "More › Annotations & files › Text editor",
+  "measurements": "text-editor",
+  "behavior": ["A save answers with a short notice: File saved, File deleted, Lua syntax OK or why it failed."],
+  "opens": {
+   "The menu button": ["text-editor/menu"],
+   "QR": ["text-editor/qr"],
+   "Lua check": ["text-editor/code-check"],
+   "Find": ["text-editor/find"],
+   "The line number": ["text-editor/go-to-line"],
+   "Save": ["text-editor/not-saved", "text-editor/save-questions"],
+   "✕ after a change": ["text-field/close-question"]
+  },
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "The file name sits above the text. Save stays dim until the text changes.",
+    "pictures": [
+     {"asset": "a8990121a62de245", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#ffffff", "#000000", "#f5f5f5"], "bands": [[31, 23, 277, 29], [31, 60, 37, 4], [15, 113, 1234, 6], [22, 129, 1227, 223], [26, 365, 1062, 43], [26, 421, 1123, 43], [26, 477, 593, 43], [22, 589, 1132, 43], [24, 645, 1155, 43], [24, 701, 1132, 43], [15, 758, 1234, 6], [36, 802, 1192, 78]]}
+    ],
+    "reach": "More › Annotations & files › Text editor › Open file, then choose a text file",
+    "builder": "patches/2-fern-maintenance.lua:107–145 and patches/FernFields.lua:1508–1533",
+    "measurements": "text-editor"
+   },
+   {
+    "condition": "The file name shortens to one line. Save is active after an edit.",
+    "reach": "More › Annotations & files › Text editor › Open file, then choose a text file",
+    "builder": "patches/2-fern-maintenance.lua:107–145 and patches/FernFields.lua:1508–1533",
+    "measurements": "text-editor",
+    "tag": "long-file-name",
+    "pictures": [
+     {"asset": "45de852815b141c9", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#000000", "#090700", "#ffffff", "#9bc5b3"], "bands": [[15, 15, 1650, 88], [15, 104, 1650, 253], [15, 358, 1650, 231], [15, 592, 1650, 657]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Text editor › the menu button",
+    "condition": "A small window with the four screen directions",
+    "builder": "plugins/texteditor.koplugin/main.lua:700",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "qr",
+    "condition": "The text as a QR code",
+    "measurements": "qr-window",
+    "pictures": [
+     {"asset": "cb6bc184147c79d4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[34, 242, 1197, 1197]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "code-check",
+    "reach": "Text editor › a Lua file › Lua check",
+    "condition": "“Lua syntax check failed:” with the reason, or “Lua syntax OK” as a short notice",
+    "builder": "plugins/texteditor.koplugin/main.lua:511",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "find",
+    "reach": "Text editor › Find",
+    "condition": "“Enter text to search for” with Find first, Find next and Case sensitive",
+    "builder": "frontend/ui/widget/inputdialog.lua:964",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "go-to-line",
+    "reach": "Text editor › the line number",
+    "condition": "“Enter line number”",
+    "builder": "frontend/ui/widget/inputdialog.lua:1021",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "not-saved",
+    "reach": "Save a file that cannot be written",
+    "condition": "“Saving failed.” or the reason",
+    "builder": "frontend/ui/widget/inputdialog.lua:870",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "save-questions",
+    "reach": "Save a Lua file with an error, or a file without text",
+    "condition": "For a Lua file with an error: Do not save or Save anyway. For an empty text: Keep empty file or Delete file.",
+    "builder": "plugins/texteditor.koplugin/main.lua:605",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "font-size",
+    "reach": "Text editor › Settings › Text font size",
+    "condition": "“Text font size”: number editor",
+    "builder": "plugins/texteditor.koplugin/main.lua:136",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "text-editor-open",
+  "name": "Text editor files",
+  "where": "both",
+  "builder": "plugins/texteditor.koplugin/main.lua:391",
+  "trigger": "Text editor › open or make a file",
+  "measurements": "question",
+  "opens": {
+   "Text font size": ["text-editor/font-size"],
+   "Clean text editor history": ["text-editor-open/history-question"],
+   "New file": ["text-editor-open/name-field"],
+   "Choose folder": ["path-chooser/folders-only"],
+   "Open file": ["text-editor-open/choose"],
+   "Edit": ["text-editor-open/questions", "text-editor-open/refused"],
+   "A file of the history": ["text-editor/editing"],
+   "Hold a file of the history": ["text-editor-open/held-file"]
+  },
+  "states": [
+   {
+    "tag": "choose",
+    "reach": "Text editor › Open file, or New file › Choose folder",
+    "condition": "File or folder list",
+    "measurements": "file-chooser",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "name-field",
+    "reach": "Text editor › New file",
+    "condition": "“Enter filename” with Choose folder, Cancel and Edit",
+    "builder": "plugins/texteditor.koplugin/main.lua:343",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "questions",
+    "reach": "Text editor › a file that is large or gone",
+    "condition": "“This file does not exist:” with Create, or “This file is %2:” with Open for a large file. A read-only file opens without a question, and its Save button says so.",
+    "builder": "plugins/texteditor.koplugin/main.lua:408",
+    "missing": "The test library has only books: no text file, notebook or shortcut."
+   },
+   {
+    "tag": "refused",
+    "reach": "Text editor › a file that cannot be opened or made",
+    "condition": "“This file is not a regular file:” or “This file can not be created:” with the reason",
+    "builder": "plugins/texteditor.koplugin/main.lua:425",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "held-file",
+    "reach": "Text editor › hold a file of the history",
+    "condition": "The path, size and date of a file, or that it is gone, and a question to remove it from the history, with Remove",
+    "builder": "plugins/texteditor.koplugin/main.lua:279",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "history-question",
+    "reach": "Text editor › settings › Clean text editor history",
+    "condition": "“Clean text editor history?”",
+    "builder": "plugins/texteditor.koplugin/main.lua:217",
+    "pictures": [
+     {"asset": "d1f74d1d9a82405a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 695, 705, 55], [140, 823, 235, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "page",
+    "reach": "Reading tools › Text editor",
+    "condition": "Settings, New file, Open file and the files opened before. Settings holds the font size, the text direction, Show keyboard on start and Clean text editor history.",
+    "builder": "plugins/texteditor.koplugin/main.lua:238",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "notebook-file",
+  "name": "Notebook file",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagerbookinfo.lua:907",
+  "trigger": "Book details › Book information › Notebook file, or a gesture or profile set to Notebook file",
+  "measurements": "button-dialog",
+  "opens": {
+   "Choose": ["path-chooser/files"],
+   "View": ["text-viewer/text"],
+   "Edit, or Create": ["notebook-file/editing"]
+  },
+  "states": [
+   {
+    "tag": "choose",
+    "reach": "Book details › Book information › Notebook file",
+    "condition": "Notebook file gives the name and folder. Choose another file…, Create, View, Edit and the default options depend on the file and settings.",
+    "pictures": [
+     {"asset": "42e3c3576a107ce6", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 243, 1072, 1193], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[136, 297, 973, 42], [144, 429, 336, 38], [143, 493, 333, 29], [146, 579, 964, 42], [147, 1239, 304, 29]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "editing",
+    "reach": "A gesture set to Notebook file in a book, or Edit in its dialog",
+    "condition": "The notebook in the text editor. While the Text editor plugin is off, an existing notebook opens in the text window and nothing opens for a missing one.",
+    "builder": "frontend/apps/filemanager/filemanagerbookinfo.lua:902",
+    "measurements": "text-editor",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "profiles",
+  "name": "Profiles",
+  "where": "both",
+  "builder": "patches/FernExtensions.lua:470, 539",
+  "trigger": "More › Plugins & profiles › Profiles",
+  "measurements": "panel",
+  "opens": {
+   "New, Rename or Duplicate": ["profiles/name-field"],
+   "A profile": ["profiles/one-profile"],
+   "Auto-executing": ["profile-rules/page"],
+   "Hold a profile under Auto-executing": ["profile-rules/turn-off-question"],
+   "Auto-execute": ["profile-rules/page"],
+   "Show as QuickMenu": ["action-tools/quick-menu"],
+   "The actions of a profile": ["gesture-manager/actions"],
+   "Delete": ["profiles/questions"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Create a profile or open an existing one. Auto-executing profiles have their own list.",
+    "pictures": [
+     {"asset": "d77c671e8476bda8", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 298, 41], [31, 334, 75, 24], [47, 385, 744, 47], [35, 456, 65, 20], [49, 489, 1154, 66], [15, 580, 104, 19], [47, 601, 1156, 79], [22, 703, 1181, 43], [49, 777, 37, 7], [39, 827, 59, 17]]}
+    ]
+   },
+   {
+    "tag": "one-profile",
+    "reach": "Reading tools › Profiles › a profile",
+    "condition": "The page of one profile: Execute, Show as QuickMenu, Auto-execute, its switches, its actions, Rename, Duplicate and Delete",
+    "builder": "plugins/profiles.koplugin/main.lua:152",
+    "pictures": [
+     {"asset": "91a98c842eff9b39", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 352, 43], [31, 334, 75, 24], [47, 388, 557, 44], [35, 456, 65, 20], [49, 489, 1154, 66], [15, 580, 104, 19], [47, 601, 1161, 79], [22, 703, 1186, 38], [49, 777, 37, 7], [39, 813, 1164, 35]]}
+    ]
+   },
+   {
+    "tag": "name-field",
+    "reach": "Reading tools › Profiles › New, New with current book settings, Rename or Duplicate",
+    "condition": "“Enter profile name”",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "1598eedc9b99c9ea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [122, 327, 1019, 346], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#000000"], "bands": [[152, 362, 352, 47], [181, 472, 160, 56], [315, 604, 650, 33]]}
+    ]
+   },
+   {
+    "tag": "name-taken",
+    "reach": "Save a profile name that is in use",
+    "condition": "“Profile already exists: %1”. The field stays open.",
+    "builder": "plugins/profiles.koplugin/main.lua:333",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "questions",
+    "reach": "Reading tools › Profiles › a profile › Delete, or a profile that runs by itself with Ask to execute on",
+    "condition": "“Do you want to delete this profile?” with Delete, or “Do you want to execute profile?” with Execute",
+    "builder": "plugins/profiles.koplugin/main.lua:264",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "deef563d98d0e533", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#835529", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 352, 43], [31, 334, 75, 24], [47, 388, 557, 44], [35, 456, 65, 20], [49, 489, 1154, 66], [15, 580, 104, 19], [22, 601, 1186, 466], [52, 1133, 350, 39], [51, 1193, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "duplicate",
+    "condition": "Duplicate profile opens a field for the name of the copy.",
+    "pictures": [
+     {"asset": "8f7279b451662bfd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [122, 327, 1019, 346], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#000000"], "bands": [[152, 362, 384, 47], [181, 472, 266, 56], [315, 604, 613, 33]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "profile-rules",
+  "name": "Profile conditions",
+  "where": "both",
+  "builder": "plugins/profiles.koplugin/main.lua:618",
+  "trigger": "Profiles › a profile › automatic use",
+  "measurements": "number-editor",
+  "opens": {
+   "The delay": ["profile-rules/values"],
+   "The hours": ["profile-rules/time"],
+   "A condition with a text": ["profile-rules/text"],
+   "Info in a text field for a path": ["profile-rules/text-codes"],
+   "Show in the text field": ["profile-rules/text-shown"]
+  },
+  "states": [
+   {
+    "tag": "values",
+    "condition": "The delay before a profile runs, as a number editor",
+    "builder": "plugins/profiles.koplugin/main.lua:618",
+    "missing": "It needs a saved profile."
+   },
+   {
+    "tag": "time",
+    "condition": "“Set start time”, then “Set end time”: time pickers",
+    "builder": "plugins/profiles.koplugin/main.lua:669",
+    "pictures": [
+     {"asset": "6ad4144afd596df1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 587, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[136, 636, 368, 42], [135, 765, 958, 26], [135, 871, 958, 27], [132, 963, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "text",
+    "condition": "“Enter text contained in folder path”, in a book detail or in a file path, with Info, Current folder or Current book, Show, Cancel and Save",
+    "builder": "plugins/profiles.koplugin/main.lua:856",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "text-shown",
+    "reach": "Profiles › a profile › automatic use › a text field › Show",
+    "condition": "A message box with the folder path the text stands for",
+    "builder": "plugins/profiles.koplugin/main.lua:829",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "text-codes",
+    "reach": "Profiles › a profile › automatic use › a text field for a folder or file path › Info",
+    "condition": "A message box with the four codes a path can hold, such as %H%",
+    "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:603",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "turn-off-question",
+    "reach": "Profiles › Auto-executing › a kind › hold a profile",
+    "condition": "“Disable profile auto-executing?”",
+    "builder": "plugins/profiles.koplugin/main.lua:523",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "page",
+    "reach": "Profiles › a profile › Auto-execute, or Profiles › Auto-executing",
+    "condition": "The page of when a profile runs by itself: a question first, the delay, the hours and the events, some with choices or a text of their own",
+    "builder": "plugins/profiles.koplugin/main.lua:549",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "02d14d378420e72a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1223], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 43], [31, 334, 75, 24], [47, 387, 1161, 45], [35, 456, 65, 20], [49, 489, 1159, 66], [15, 580, 104, 19], [269, 601, 939, 33], [47, 635, 41, 45], [22, 703, 1186, 43], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "action-tools",
+  "name": "Action list tools",
+  "where": "both",
+  "builder": "frontend/dispatcher.lua:1446",
+  "trigger": "Gesture manager or Profiles › hold, or an action with a value",
+  "measurements": "number-editor",
+  "opens": {"The number of an action": ["number-entry"]},
+  "states": [
+   {
+    "tag": "value",
+    "reach": "Gesture manager or Profiles › an action with a value",
+    "condition": "Number editor for an action. For actions that add or subtract, a gesture can also use the distance of the finger.",
+    "builder": "frontend/dispatcher.lua:916",
+    "pictures": [
+     {"asset": "8086d96d57cb6220", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 564, 1072, 551], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 619, 628, 55], [456, 795, 351, 102], [136, 986, 992, 96]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "text",
+    "reach": "Gesture manager or Profiles › Rename QuickMenu actions › an action",
+    "condition": "Action name has one text field with Default, Cancel and Save.",
+    "builder": "frontend/dispatcher.lua:1323",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "9091180860208690", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54], [96, 287, 1072, 431], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+    ]
+   },
+   {
+    "tag": "quick-menu",
+    "condition": "A gesture's actions as a menu on the page",
+    "measurements": "button-dialog",
+    "missing": "A render of this state in the current build is pending."
+   },
+   {
+    "tag": "remove-question",
+    "reach": "Gesture manager › a gesture with several actions › Nothing",
+    "condition": "“%1 actions will be removed.”",
+    "builder": "frontend/dispatcher.lua:1035",
+    "measurements": "question",
+    "missing": "A render of this state in the current build is pending."
+   }
+  ]
+ },
+ {
+  "id": "doc-defaults",
+  "name": "Folder defaults editor",
+  "where": "both",
+  "builder": "plugins/docsettingtweak.koplugin/main.lua:42",
+  "trigger": "Documents › tweak document settings",
+  "measurements": "text-editor",
+  "behavior": [
+   "A save answers with a short notice: Defaults saved, Defaults invalid with the reason, Defaults empty or Missing defaults file."
+  ],
+  "opens": {"Closing it after a change": ["text-field/close-question"]},
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "“Directory Defaults: %1”: a text file with settings per folder, on the full screen",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "perception-expander",
+  "name": "Perception expander",
+  "where": "book",
+  "builder": "plugins/perceptionexpander.koplugin/main.lua:103",
+  "trigger": "Text › More text options › Formatting › Perception expander",
+  "measurements": "reader",
+  "opens": {"The settings row": ["perception-expander/settings"], "About": ["perception-expander/about"]},
+  "states": [
+   {
+    "tag": "lines",
+    "condition": "Two lines on the page",
+    "missing": "It needs a reading exercise that is running."
+   },
+   {
+    "tag": "settings",
+    "condition": "“Perception expander settings”: line thickness, margin, color intensity and pages until the margin grows, with Cancel and Apply",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "about",
+    "reach": "Text › More text options › Formatting › Perception expander › About",
+    "condition": "A message box that names a wiki page",
+    "builder": "plugins/perceptionexpander.koplugin/main.lua:182",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "plugin-manager",
+  "name": "Manage plugins",
+  "where": "both",
+  "builder": "patches/FernExtensions.lua:241, 565",
+  "trigger": "More › Plugins & profiles › Manage plugins",
+  "measurements": "panel",
+  "behavior": ["The first change asks for a restart of Fern."],
+  "opens": {"A switch": ["restart-question"], "Hold a plugin": ["plugin-actions/dialog"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Built-in plugins and User plugins have separate lists and counts.",
+    "pictures": [
+     {"asset": "a730d5df23c4bc5e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 386, 1156, 46], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "plugin-actions",
+  "name": "Plugin actions",
+  "where": "both",
+  "builder": "patches/FernExtensions.lua:163, 178",
+  "trigger": "More › Plugins & profiles › Manage plugins › hold a plugin",
+  "measurements": "window",
+  "opens": {
+   "A row that deletes": ["plugin-actions/questions"],
+   "Disable plugin, or Enable plugin": ["restart-question"]
+  },
+  "states": [
+   {
+    "tag": "dialog",
+    "condition": "Choose whether to disable the plugin or to disable it and delete its settings.",
+    "pictures": [
+     {"asset": "ba20d090c740dca4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 650, 1072, 379], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 686, 973, 60], [137, 759, 457, 34], [147, 847, 311, 42], [145, 952, 662, 43]]}
+    ]
+   },
+   {
+    "tag": "questions",
+    "reach": "Open Built-in plugins or User plugins in Manage plugins and hold a plugin › one of the rows that delete",
+    "condition": "Delete plugin settings? Cancel returns without deleting.",
+    "builder": "frontend/pluginloader.lua:397",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "367c25db11151db6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 626, 1072, 428], "stored": [632, 840], "colors": ["#fffdf6", "#835529", "#31382f", "#252a24"], "bands": [[111, 641, 1042, 4], [136, 686, 623, 55], [144, 817, 247, 38], [132, 913, 1000, 96], [111, 1035, 1042, 4]]}
+    ]
+   },
+   {
+    "tag": "delete-failed",
+    "reach": "Open Built-in plugins or User plugins in Manage plugins and hold a plugin › Delete plugin",
+    "condition": "“Failed to delete plugin:” with the reason",
+    "builder": "frontend/pluginloader.lua:438",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "patch-manager",
+  "name": "Manage patches",
+  "where": "both",
+  "builder": "patches/FernExtensions.lua:265, 565",
+  "trigger": "More › Plugins & profiles › Manage patches",
+  "measurements": "panel",
+  "behavior": [
+   "A changed switch asks for a restart. A hold on a user patch opens its file in the Text editor, or in a text window without that plugin."
+  ],
+  "opens": {
+   "A moment": ["patch-manager/one-start"],
+   "A user patch that failed": ["patch-manager/patch-error"],
+   "Hold a user patch": ["text-editor/editing", "text-viewer/text"],
+   "About patch management": ["patch-manager/about"],
+   "Patches executed: %1": ["patch-manager/executed"],
+   "A switch": ["restart-question"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Patches are grouped by when they run. The page counts executed patches.",
+    "measurements": "panel",
+    "pictures": [
+     {"asset": "5142fe64bc1b8731", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 664, 48], [31, 334, 75, 24], [47, 388, 551, 44], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 1188, 100], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17], [52, 893, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "one-start",
+    "reach": "Maintenance › Patch management › a moment, such as After setup",
+    "condition": "The user patches of one moment, such as After setup, as switches. A patch that failed has a warning sign.",
+    "builder": "frontend/ui/elements/patch_management.lua:52",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "patch-error",
+    "condition": "What went wrong in a patch",
+    "missing": "It needs a user patch that failed."
+   },
+   {
+    "tag": "about",
+    "reach": "Maintenance › Patch management › About patch management",
+    "condition": "A long message box about user patches",
+    "builder": "frontend/ui/elements/patch_management.lua:114",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "executed",
+    "reach": "Maintenance › Patch management › Patches executed: %1",
+    "condition": "The names of the user patches that ran, in a message box",
+    "builder": "frontend/ui/elements/patch_management.lua:138",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "developer-options",
+  "name": "Developer options",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanagermenu.lua:536",
+  "trigger": "Developer tools › Developer options",
+  "measurements": "panel",
+  "opens": {
+   "Clear caches": ["developer-options/clear-caches-question"],
+   "UI layout mirroring and text direction": ["developer-options/mirroring"],
+   "Dump the fontlist cache": ["developer-options/font-list-notice"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Debug switches",
+    "pictures": [
+     {"asset": "e7fa7049dba77332", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 429, 42], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 512, 41, 45], [22, 580, 1186, 59], [49, 654, 37, 7], [39, 704, 1169, 37], [271, 922, 937, 38], [268, 1029, 940, 33]]}
+    ]
+   },
+   {
+    "tag": "mirroring",
+    "reach": "Developer options › UI layout mirroring and text direction",
+    "condition": "Its rows",
+    "builder": "frontend/apps/filemanager/filemanagermenu.lua:758",
+    "pictures": [
+     {"asset": "7313ece12e57134b", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 512, 41, 45], [22, 580, 91, 24], [49, 654, 37, 7], [39, 704, 59, 17], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
+   },
+   {
+    "tag": "clear-caches-question",
+    "reach": "Developer options › Clear caches",
+    "condition": "“Clear the cache folder?”; after it the restart question",
+    "builder": "frontend/apps/filemanager/filemanagermenu.lua:541",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "ad70f291442410d4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 743, 635, 42], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+    ]
+   },
+   {
+    "tag": "font-list-notice",
+    "reach": "Developer options › the row that dumps the font list",
+    "condition": "“Fontlist data has been dumped in:” with the folder",
+    "builder": "frontend/fontlist.lua:248",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "advanced-settings",
+  "name": "Advanced settings editor",
+  "where": "Home",
+  "builder": "frontend/apps/filemanager/filemanagersetdefaults.lua:242",
+  "trigger": "On Home, open More › Support & diagnostics › Developer tools › Edit Fern defaults and accept the warning if it appears",
+  "measurements": "question",
+  "opens": {
+   "A value": ["advanced-settings/editing"],
+   "Closing it after a change": ["advanced-settings/restart-question"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Advanced settings lists the defaults. Changed entries are bold.",
+    "measurements": "search-list",
+    "pictures": [
+     {"asset": "17ee3a7f9aed3e29", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#000000"], "bands": [[45, 37, 1172, 55], [35, 169, 170, 28], [36, 272, 539, 28], [207, 303, 17, 3]]}
+    ],
+    "builder": "patches/2-fern-maintenance.lua:221–226"
+   },
+   {
+    "condition": "Advanced settings lists the defaults. Changed entries are bold.",
+    "measurements": "search-list",
+    "builder": "patches/2-fern-maintenance.lua:221–226",
+    "tag": "list-in-landscape",
+    "pictures": [
+     {"asset": "93a7bfe18ab0abb5", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#090700", "#ffffff", "#373737"], "bands": [[15, 15, 1650, 1234]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "editing",
+    "reach": "On Home, More › Support & diagnostics › Developer tools › Edit Fern defaults › a value",
+    "condition": "One value: a text field, true and false buttons, or a field for each part of a table. All have Default.",
+    "builder": "frontend/apps/filemanager/filemanagersetdefaults.lua:191",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "restart-question",
+    "reach": "On Home, More › Support & diagnostics › Developer tools › Edit Fern defaults › close it after a change",
+    "condition": "Save and restart applies changed defaults. Discard changes leaves them as they were.",
+    "builder": "frontend/apps/filemanager/filemanagersetdefaults.lua:316",
+    "pictures": [
+     {"asset": "cc979da249ca1ca5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 668, 1072, 343], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 710, 815, 55], [137, 776, 425, 55], [132, 881, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "warning",
+    "reach": "On Home, More › Support & diagnostics › Developer tools › Edit Fern defaults, the first time after a start",
+    "condition": "“Some changes will not work until the next restart.” with “Are you sure you want to continue?”",
+    "builder": "frontend/apps/filemanager/filemanagersetdefaults.lua:340",
+    "missing": "A fixture of the current first-open question is missing."
+   }
+  ]
+ },
+ {
+  "id": "system-statistics",
+  "name": "System statistics",
+  "where": "both",
+  "builder": "plugins/systemstat.koplugin/main.lua:296",
+  "trigger": "Developer tools › System statistics",
+  "measurements": "data-list",
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Counters, memory and storage",
+    "pictures": [
+     {"asset": "e13e10cf8c27b4dd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[46, 48, 1159, 55], [55, 182, 67, 23], [56, 260, 1152, 29], [52, 369, 1158, 38], [52, 478, 1158, 38], [54, 585, 142, 23], [53, 663, 1158, 38], [54, 772, 1157, 38], [55, 879, 116, 23], [56, 957, 1154, 38], [52, 1066, 1153, 29], [52, 1175, 1158, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "terminal",
+  "name": "Terminal emulator",
+  "where": "both",
+  "builder": "plugins/terminal.koplugin/main.lua:499",
+  "trigger": "More › Support & diagnostics › Developer tools › Terminal emulator",
+  "measurements": "message-box",
+  "opens": {
+   "About terminal emulator": ["terminal/about"],
+   "Font size, or Buffer size": ["terminal/values"],
+   "Shell executable": ["terminal/shell-field"],
+   "Open terminal session": ["terminal/open"],
+   "☰ in a session": ["terminal-aliases/listed"],
+   "✕ in a session": ["terminal/close-question"]
+  },
+  "states": [
+   {
+    "tag": "open",
+    "reach": "More › Support & diagnostics › Developer tools › Terminal emulator › Open terminal session (not running)",
+    "condition": "A running session with a row of terminal keys above the keyboard. The close button is in the header.",
+    "builder": "patches/2-fern-maintenance.lua:107–145 and patches/FernFields.lua:1508–1533",
+    "measurements": "text-editor",
+    "pictures": [
+     {"asset": "55b0c38e00b6956a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#ffffff", "#000000", "#f5f5f5"], "bands": [[46, 47, 1171, 47], [47, 189, 1169, 669], [36, 898, 1192, 78], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "reach": "More › Support & diagnostics › Developer tools › Terminal emulator › Open terminal session (not running)",
+    "condition": "The terminal keys stay above the keyboard in landscape.",
+    "builder": "patches/2-fern-maintenance.lua:107–145 and patches/FernFields.lua:1508–1533",
+    "measurements": "text-editor",
+    "tag": "session-in-landscape",
+    "pictures": [
+     {"asset": "d73dd61278d16f0e", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#000000", "#090700", "#ffffff", "#0a0a0a"], "bands": [[15, 15, 1650, 574], [15, 592, 1650, 657]], "note": "Landscape in Night mode."}
+    ]
+   },
+   {
+    "tag": "settings-page",
+    "condition": "Its page in the panel",
+    "measurements": "panel",
+    "missing": "A fixture of the current Terminal emulator settings page is missing."
+   },
+   {
+    "tag": "about",
+    "reach": "More › Support & diagnostics › Developer tools › Terminal emulator › About terminal emulator",
+    "condition": "A long message box",
+    "builder": "plugins/terminal.koplugin/main.lua:548",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "values",
+    "reach": "More › Support & diagnostics › Developer tools › Terminal emulator › Font size or Buffer size",
+    "condition": "“Terminal emulator font size” and “Terminal emulator buffer size (kB)”: number editors",
+    "builder": "plugins/terminal.koplugin/main.lua:584",
+    "measurements": "number-editor",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "shell-field",
+    "reach": "More › Support & diagnostics › Developer tools › Terminal emulator › Shell executable",
+    "condition": "“Shell to use” with Cancel, Default and Save",
+    "builder": "plugins/terminal.koplugin/main.lua:629",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "9f5fdd6cc971da77", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 341, 313, 43], [136, 462, 992, 98], [137, 589, 654, 96]]}
+    ]
+   },
+   {
+    "tag": "shell-wrong",
+    "reach": "Open a session or save a shell that cannot run",
+    "condition": "“Shell is not executable”",
+    "builder": "plugins/terminal.koplugin/main.lua:666",
+    "pictures": [
+     {"asset": "b0b3fdabde09f022", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 761, 974, 42], [142, 896, 390, 29]]}
+    ]
+   },
+   {
+    "tag": "close-question",
+    "reach": "Terminal › ✕",
+    "condition": "“You can close the terminal, but leave the shell open for further commands or quit it now.” with Close and Quit",
+    "builder": "plugins/terminal.koplugin/main.lua:437",
+    "measurements": "question",
+    "missing": "It needs an open terminal or a saved command."
+   }
+  ]
+ },
+ {
+  "id": "terminal-aliases",
+  "name": "Terminal aliases",
+  "where": "both",
+  "builder": "plugins/terminal.koplugin/aliases.lua:24",
+  "trigger": "Terminal emulator › aliases",
+  "measurements": "data-list",
+  "opens": {"A command, or Create a new alias": ["terminal-aliases/editing"], "Save": ["terminal-aliases/save-failed"]},
+  "states": [
+   {
+    "tag": "listed",
+    "reach": "Terminal › ☰",
+    "condition": "Saved commands, with Create a new alias",
+    "pictures": [
+     {"asset": "2c6de165b863fd44", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd"], "bands": [[44, 48, 1161, 42], [54, 184, 317, 29], [55, 281, 76, 25], [52, 326, 749, 31], [53, 400, 89, 25], [55, 445, 1003, 31]]}
+    ]
+   },
+   {
+    "tag": "editing",
+    "reach": "Terminal › ☰ › a command, or Create a new alias",
+    "condition": "“Edit alias”: name and command, with Cancel, Delete and Save",
+    "builder": "plugins/terminal.koplugin/aliases.lua:85",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "6400768b25c24c45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 196, 1072, 613], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#888888"], "bands": [[147, 250, 254, 43], [136, 381, 181, 26], [136, 418, 992, 84], [136, 530, 252, 26], [156, 594, 147, 38], [137, 680, 990, 96]]}
+    ]
+   },
+   {
+    "tag": "save-failed",
+    "reach": "Save a command when the file cannot be written",
+    "condition": "“Terminal emulator: error saving: %1”",
+    "builder": "plugins/terminal.koplugin/aliases.lua:70",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "http-inspector",
+  "name": "HTTP inspector",
+  "where": "both",
+  "builder": "plugins/httpinspector.koplugin/main.lua:142",
+  "trigger": "More › Support & diagnostics › HTTP inspector",
+  "measurements": "panel",
+  "opens": {"Start HTTP server": ["http-inspector/failed"], "Port": ["http-inspector/port-field"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Start, stop and port. The web page it serves shows the frond as its browser tab icon.",
+    "pictures": [
+     {"asset": "907018df80e96bff", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#c3d5b9", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 517, 40], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [271, 603, 170, 28], [47, 634, 41, 47], [22, 703, 91, 24], [49, 777, 37, 7]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Maintenance › HTTP inspector › Start HTTP server",
+    "condition": "“Failed to start HTTP inspector on port %1.” with the reason",
+    "builder": "plugins/httpinspector.koplugin/main.lua:111",
+    "measurements": "message-box",
+    "missing": "It shows only when the HTTP inspector can’t start."
+   },
+   {
+    "tag": "port-field",
+    "reach": "Maintenance › HTTP inspector › Port",
+    "condition": "“Set custom port”",
+    "builder": "plugins/httpinspector.koplugin/main.lua:197",
+    "measurements": "text-input",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "report-bug",
+  "name": "Report a bug",
+  "where": "both",
+  "builder": "frontend/ui/elements/common_info_menu_table.lua:73",
+  "trigger": "Help › Report a bug",
+  "measurements": "question",
+  "opens": {"Enable verbose logging, or Disable verbose logging": ["restart-question"]},
+  "states": [
+   {
+    "tag": "question",
+    "condition": "What to send, and Enable verbose logging or Disable verbose logging, which then asks for a restart",
+    "pictures": [
+     {"asset": "22ed33b8a9bd7744", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 591, 1072, 498], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 640, 352, 55], [144, 771, 774, 38], [142, 817, 377, 38], [142, 863, 752, 38], [132, 959, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "instructions",
+    "condition": "Where to find the log",
+    "pictures": [
+     {"asset": "22ed33b8a9bd7744", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 591, 1072, 498], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 640, 352, 55], [144, 771, 774, 38], [142, 817, 377, 38], [142, 863, 752, 38], [132, 959, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "external-keyboard",
+  "name": "External keyboard notices",
+  "where": "both",
+  "builder": "plugins/externalkeyboard.koplugin/main.lua:291",
+  "trigger": "Connect or remove a keyboard",
+  "measurements": "message-box",
+  "opens": {"Help": ["external-keyboard/help"]},
+  "states": [
+   {
+    "tag": "connected",
+    "reach": "Connect a keyboard",
+    "condition": "“Keyboard connected”, for one second",
+    "builder": "plugins/externalkeyboard.koplugin/main.lua:432",
+    "pictures": [
+     {"asset": "a9f140c7117c9052", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [404, 786, 455, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[452, 825, 356, 38]]}
+    ]
+   },
+   {
+    "tag": "removed",
+    "reach": "Remove a keyboard",
+    "condition": "“Keyboard disconnected”, for one second",
+    "pictures": [
+     {"asset": "5081859edbd343e3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [379, 786, 506, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[427, 825, 407, 38]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Connect a keyboard that cannot be opened",
+    "condition": "Could not open keyboard displays the reason and a close control.",
+    "builder": "plugins/externalkeyboard.koplugin/main.lua:391",
+    "pictures": [
+     {"asset": "cd39b4c4309f459e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 761, 972, 55], [143, 896, 202, 29]]}
+    ]
+   },
+   {
+    "tag": "help",
+    "reach": "External Keyboard › Help",
+    "condition": "“Note that in OTG mode the device will not be recognized as a USB drive by a computer.”",
+    "builder": "plugins/externalkeyboard.koplugin/main.lua:446",
+    "missing": "The plugin loads only where the USB port can change its role, which the computer that draws the pictures can’t."
+   },
+   {
+    "tag": "page",
+    "reach": "Optional features › External Keyboard",
+    "condition": "Two switches for the OTG mode and Help",
+    "builder": "plugins/externalkeyboard.koplugin/main.lua:184",
+    "measurements": "panel",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "folder-defaults",
+  "name": "Folder defaults",
+  "where": "both",
+  "builder": "patches/FernFileActions.lua:2214",
+  "trigger": "Settings › Document preferences › Folder defaults on Home, or Layout › Defaults › Folder defaults in a book",
+  "measurements": "text-editor",
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Edit defaults for new books stored in each named folder.",
+    "pictures": [
+     {"asset": "b9e3cd3ea55c49da", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[46, 35, 1160, 63], [46, 104, 320, 31], [22, 209, 1227, 447], [113, 669, 726, 43], [67, 727, 23, 38], [69, 781, 668, 43], [38, 904, 537, 78], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38]]}
+    ],
+    "builder": "patches/FernFileActions.lua:2214–2226"
+   },
+   {
+    "tag": "save",
+    "condition": "Save writes valid changes. Discard closes the editor without them. Cancel returns to the draft.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "dc1a61255c5d7029", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 539, 55], [140, 823, 923, 38], [132, 904, 999, 96]]}
+    ]
+   },
+   {
+    "tag": "invalid",
+    "condition": "A syntax error leaves the draft open and reports what prevented saving.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "e7826083d4ea67a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 343, 43], [142, 791, 774, 38], [140, 855, 490, 38], [132, 936, 1000, 96]]}
+    ]
+   }
+  ]
+ }
+]

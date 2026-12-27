@@ -1,6 +1,6 @@
 # 📸 Screenshots
 
-Home, Library settings, Opening, and both listening lock screen views are synthetic illustrations of Fern 0.3 at Kobo Libra Colour resolution. They use invented book covers and text. The narration, player, and Theme & colors captures show features on Fern 0.2. [Back to the README](../README.md).
+Home, the Home panel, the listening lock screen with playback controls, and Theme & colors are renders of Fern 0.3 at Kobo Libra Colour resolution. The bottom player, Locked controls, Opening, and the Player settings page in Audio are Kobo screenshots from December 27, 2026. The renders and the December 27 screenshots use invented books and covers. The narration highlight and minified player screenshots show Fern 0.2. [Back to the README](../README.md).
 
 ## 🏠 Home
 
@@ -8,11 +8,11 @@ Home, Library settings, Opening, and both listening lock screen views are synthe
 
 The current book appears above the shelves. Reading progress ribbons show **To read**, a percentage, or a finished-book seal.
 
-## 📚 Library settings
+## 📚 Home panel
 
-![Library settings open over Home with separate Home background and Shelf style controls](screenshots/home-library.png)
+![Home panel over the shelves with Show current book and Reading progress turned on](screenshots/home-library.png)
 
-Open **Settings → Library** to adjust the cover grid, Home background, shelves, and Reading progress.
+On the **Home** panel, use **Rows & columns** for the grid, **Covers & shelves** for the background and shelves, and **Reading progress** for the ribbons.
 
 ## 📖 Narration highlight
 
@@ -58,6 +58,6 @@ Choose how the player opens and whether to reserve space for it.
 
 ## 🎨 Theme & colors
 
-![Fern's Theme & colors settings](screenshots/theme-colors.png)
+![Theme & colors with twelve palette swatches and Sage selected](screenshots/theme-colors.png)
 
 Choose a palette and where Fern uses its colors.

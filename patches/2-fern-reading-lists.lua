@@ -1,22 +1,22 @@
 --[[
-Fern reading lists: contents, bookmarks and find results take the one Fern
-list row (2-fern-dialogs-lists.lua, `Lists.during`) with the reading
-callers' detail and current row (round 3, consistency first):
-- Contents: the page number as stock gives it; the current chapter marked by
-  the one ✓ (stock's collapsed_toc.current). Dot leaders follow stock's own
-  switch (Contents › ☰ › Dot leaders, "toc_items_with_dots", on while unset):
-  Fern never writes or reinterprets it, so the switch works both ways.
-- Bookmarks: the page as stock gives it; the row on the current page marked
-  by ✓ instead of bold.
-- Find results: the context line with the match in bold, the page trailing.
-  The subtitle is the query itself, without the "Query:" label (R17). The
-  context before the match keeps its last M.CONTEXT_WORDS words after "…",
-  so the match sits near the middle of the line and is never cut off at the
-  end (S22). The stored results keep stock's full context.
-The contents search keeps its query as the subtitle the same way.
+Fern reading lists: Find results take the one Fern list row
+(2-fern-dialogs-lists.lua, `Lists.during`), and Fern's navigation screens
+(FernNavigation.lua) take the place of stock's.
 
-Taps, holds, the pager, the title bar and refreshes stay stock's. Without
-2-fern-dialogs-lists.lua, or with kobo_reader_sheets_off set, every list is
+Find results: the context line with the match in bold, the page trailing.
+The subtitle is the query itself, without the "Query:" label (R17). The
+context before the match keeps its last M.CONTEXT_WORDS words after "…",
+so the match sits near the middle of the line and is never cut off at the
+end (S22). The stored results keep stock's full context. The list and its
+options keep stock's callbacks. A hold shows the chapter path.
+
+Navigation: Chapters, Go to page, Skim, Publisher page numbers, Book map,
+Page browser and the chapter title are installed over the stock methods, so
+the panel, page buttons and gestures reach them as before. The small stock
+questions and number windows around them are swapped as they are shown.
+Image viewer and Manual crop stay stock's, with Fern's title, buttons and bar.
+
+Without those files, or with kobo_reader_sheets_off set, every screen is
 stock's.
 ]]
 local logger = require("logger")
@@ -55,36 +55,24 @@ function M.run(opts, fields, stock, ...)
     end)
 end
 
--- Bookmarks: stock marks the current page's row bold; the Fern row marks it
--- with ✓ instead. The answer is kept on the row (stock deep-copies the rows
--- on every show), so a relayout keeps the same current row.
-function M.bookmarkCurrent(item)
-    if type(item) ~= "table" then return false end
-    if item._fern_current == nil then item._fern_current = item.bold == true end
-    item.bold = nil
-    return item._fern_current
-end
-
-M.OPTIONS = {
-    toc = {},
-    bookmarks = { current = M.bookmarkCurrent },
-    find = {},
-}
-
--- Contents: a search's query as the bare subtitle. Dot leaders are left to
--- stock (round 3 forced them off while the setting was unset, which stock
--- shows as on, so the switch could never bring them back: blocking R3-2).
-function M.tocFields(toc)
-    local fields = {}
-    if toc and type(toc.search_string) == "string" and toc.search_string ~= "" then
-        fields.subtitle = toc.search_string
-    end
-    return fields
-end
+M.OPTIONS = { find = { page = true } }
 
 function M.findFields(search)
     local query = search and search.last_search_text
-    return { subtitle = type(query) == "string" and query or "" }
+    local fields = { subtitle = type(query) == "string" and query or "" }
+    local nav = M.navigation
+    if nav and nav.window and search and search.ui and search.ui.toc then
+        fields.onMenuHold = function(_, item)
+            local title = require("ffi/util").template(require("gettext")("Page: %1"), item.mandatory)
+            local path = search.ui.toc:getFullTocTitleByPage(item.start)
+            local body = table.concat(path, "\n")
+            if not body:find("%S") then body = query and query:find("%S") and query or title end
+            nav.window{ title = title, place = "bottom", pad = true,
+                list = function(v, x, w) return v:paragraphs(body, x, w) end }
+            return true
+        end
+    end
+    return fields
 end
 
 -- Find results: the words of context kept before the match.
@@ -139,12 +127,6 @@ local function wrap(class, name, options, fields_of)
     M["stock_" .. name] = stock
 end
 
-local ok_toc, ReaderToc = pcall(require, "apps/reader/modules/readertoc")
-if ok_toc then wrap(ReaderToc, "onShowToc", M.OPTIONS.toc, M.tocFields) end
-
-local ok_bm, ReaderBookmark = pcall(require, "apps/reader/modules/readerbookmark")
-if ok_bm then wrap(ReaderBookmark, "onShowBookmark", M.OPTIONS.bookmarks) end
-
 -- Find results open at the first match from the current page on (QR14):
 -- the reader's next match is on the first list page, not the book's first.
 -- Results come in book order, so the scan stops at that match. Nothing after
@@ -178,6 +160,125 @@ if ok_rs then
         end
     end
 end
+
+-- ── Navigation ──────────────────────────────────────────────────────────
+local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local ok_nav, Nav = pcall(function() return package.loaded.fern_navigation or dofile(directory .. "FernNavigation.lua") end)
+if not ok_nav or type(Nav) ~= "table" then
+    logger.warn("Fern navigation: stock screens kept:", Nav)
+    Nav = nil
+end
+M.navigation = Nav
+
+-- The four native actions close the object returned by ButtonDialog:new.
+-- Give them the sheet itself, so filtering and returning to the original
+-- page still close exactly the window that owns the buttons.
+local function optionsSheet(o)
+    local buttons = o.buttons
+    if not (buttons and #buttons == 5 and #buttons[3] == 0) then return end
+    local rows = {}
+    for _, i in ipairs{ 1, 2, 4, 5 } do
+        local b = buttons[i][1]
+        if #buttons[i] ~= 1 or not (b.callback and (b.text or b.text_func)) then return end
+        rows[#rows + 1] = b
+    end
+    return Nav.View:new{ spec = { title = require("gettext")("Fulltext search"), place = "bottom",
+        list = function(view, x, w)
+            local entries = {}
+            for i, b in ipairs(rows) do
+                entries[i] = view:row({ id = "option"..i, text = b.text or b.text_func(),
+                    run = b.callback }, x, w)
+            end
+            return entries
+        end } }
+end
+
+local options = ok_rs and ReaderSearch.showAllResultsMenuDialog
+if Nav and Nav.withBars and type(options) == "function" then
+    function ReaderSearch:showAllResultsMenuDialog(...)
+        if disabled() or not lists() then return options(self, ...) end
+        return Nav.withBars({ buttondialog = optionsSheet }, options, self, ...)
+    end
+end
+
+-- Fern's screen in the place of class[name]. A fault while it is built
+-- leaves stock's.
+local function replace(path, name, run, wanted)
+    local ok, class = pcall(require, path)
+    local stock = ok and type(class) == "table" and class[name]
+    if not Nav or type(stock) ~= "function" then return end
+    M["stock_" .. name] = stock
+    class[name] = function(self, ...)
+        if disabled() or wanted and not wanted(self, ...) then return stock(self, ...) end
+        local shown, err = pcall(run, self, ...)
+        if shown then return true end
+        logger.warn("Fern navigation: stock kept for", name, err)
+        return stock(self, ...)
+    end
+end
+
+local MODULES = "apps/reader/modules/"
+local ok_toc, ReaderToc = pcall(require, MODULES .. "readertoc")
+if Nav and ok_toc then Nav.noteStart(ReaderToc, "toc_items") end
+replace(MODULES .. "readertoc", "onShowToc", function(self) Nav.chapters(self) end)
+replace(MODULES .. "readergoto", "onShowGotoDialog", function(self) Nav.goTo(self) end)
+replace(MODULES .. "readergoto", "onShowSkimtoDialog", function(self) Nav.skim(self) end)
+replace(MODULES .. "readerpagemap", "onShowPageList", function(self) Nav.pageNumbers(self) end)
+replace(MODULES .. "readerthumbnail", "onShowBookMap", function(self, overview) Nav.bookMap(self, overview) end)
+replace(MODULES .. "readerthumbnail", "onShowPageBrowser", function(self) Nav.pageBrowser(self) end)
+
+-- The chapter title: stock's dialog is built, not shown, and its buttons do
+-- the work.
+local ok_hand, ReaderHandMade = pcall(require, MODULES .. "readerhandmade")
+if Nav and ok_hand and type(ReaderHandMade.addOrEditPageTocItem) == "function" then
+    local UIManager = require("ui/uimanager")
+    local stock = ReaderHandMade.addOrEditPageTocItem
+    M.stock_addOrEditPageTocItem = stock
+    ReaderHandMade.addOrEditPageTocItem = function(self, pageno, when_updated, selected_text, no_dialog)
+        if disabled() then return stock(self, pageno, when_updated, selected_text, no_dialog) end
+        local show = UIManager.show
+        UIManager.show = function(um, widget, ...)
+            if type(widget) == "table" and widget.buttons and widget.input ~= nil then
+                UIManager.show = show
+                local ok, view = pcall(Nav.chapterTitle, widget, selected_text and selected_text.text)
+                if ok and view then
+                    widget.onShowKeyboard = function() end
+                    return
+                end
+            end
+            return show(um, widget, ...)
+        end
+        local ok, result = pcall(stock, self, pageno, when_updated, selected_text, no_dialog)
+        UIManager.show = show
+        if not ok then error(result, 0) end
+        return result
+    end
+end
+
+-- Image viewer and Manual crop: stock's screens with Fern's bars.
+local ok_iv, ImageViewer = pcall(require, "ui/widget/imageviewer")
+if Nav and ok_iv and type(ImageViewer) == "table" and type(ImageViewer.init) == "function" and type(ImageViewer.update) == "function" then
+    local init, update = ImageViewer.init, ImageViewer.update
+    ImageViewer.init = function(self, ...)
+        if disabled() then return init(self, ...) end
+        self._fern_bars = true
+        return Nav.imageViewer(self, init, ...)
+    end
+    ImageViewer.update = function(self, ...)
+        local result = update(self, ...)
+        if self._fern_bars then Nav.imageFrame(self) end
+        return result
+    end
+end
+local ok_rc, ReaderCropping = pcall(require, MODULES .. "readercropping")
+if Nav and ok_rc and type(ReaderCropping) == "table" and type(ReaderCropping.onPageCrop) == "function" then
+    local stock = ReaderCropping.onPageCrop
+    ReaderCropping.onPageCrop = function(self, ...)
+        if disabled() then return stock(self, ...) end
+        return Nav.crop(self, stock, ...)
+    end
+end
+if Nav then Nav.install() end
 
 package.loaded.fern_reading_lists = M
 return M

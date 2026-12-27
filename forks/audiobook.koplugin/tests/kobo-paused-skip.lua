@@ -1,53 +1,93 @@
--- Paused Back/Skip and play-from-here edges. First argument: plugin dir.
+-- run-host:
+-- covers: forks/audiobook.koplugin/main.lua forks/audiobook.koplugin/mediasync.lua
+-- covers: forks/audiobook.koplugin/utils.lua
+-- tier: read-along
+-- Back, Skip, the progress pill and a chapter pick while narration is paused.
 --  1. Paused Back/Skip moves the clock without a sync tick; Return to
 --     narration must land on the cue at the new mark, not the old one.
 --  2. A paused Back/Skip whose target is in another audio part of the same
 --     chapter switches parts without starting audio; Play then starts the
 --     new part at the target.
---  3. Play from here leaves the reader's browsing-away state alone until the
---     start actually goes ahead.
---  4. Any seek while paused inside one part (Back/Skip, scrubber, chapter
---     pick) reconciles the screen with the new mark at once: cue, highlight
+--  3. Any seek while paused inside one part (Back/Skip, progress pill,
+--     chapter pick) reconciles the screen with the new mark at once: cue, highlight
 --     and Return to narration follow the mark, not the pre-seek cue. Nothing
 --     navigates. Play then follows the mark unless the reader browsed away.
---  5. A paused Skip or chapter pick into another audio part shows the new
+--  4. A paused Skip or chapter pick into another audio part shows the new
 --     mark too: time, chapter title, highlight or Return. No audio starts.
---  6. Two paused jumps in a row, at least one into another audio part (two
+--  5. Two paused jumps in a row, at least one into another audio part (two
 --     chapter picks, Skip twice, Skip then Back) still leave the view behind
 --     the mark as one jump does: Play turns to the mark.
---  7. With page-follow off, Play after a paused jump off the page keeps
+--  6. With page-follow off, Play after a paused jump off the page keeps
 --     the view and Return to narration.
---  8. A paused jump refreshes the full-screen line view.
-local root = assert(arg[1]) .. "/"
+--  7. Next and previous chapter count a chapter once, also when its recording is in two parts.
+local T = dofile((os.getenv("FERN_TESTS") or (arg[0]:match(".*/") or "./") .. "../../../tests") .. "/support/fern.lua")
+local check = T.check
 local function noop() end
-local timers, shown = {}, {}
-local UI = {
-    scheduleIn = function(_, delay, fn) timers[#timers + 1] = {delay = delay, fn = fn} end,
-    nextTick = function(_, fn) fn() end, tickAfterNext = function(_, fn) fn() end,
-    setDirty = noop, unschedule = noop, close = noop, forceRePaint = noop,
-    show = function(_, w) shown[#shown + 1] = w.text end,
-}
+local k = T.koreader{ width = 100, height = 120 }
+local timers = {}
+local UI = k.ui.manager
+function UI:scheduleIn(_, fn) timers[#timers + 1] = fn end
+function UI:nextTick(fn) fn() end
+UI.tickAfterNext = UI.nextTick
 local function runTimers()
     local list = timers
     timers = {}
-    for _, t in ipairs(list) do pcall(t.fn) end
+    for _, fn in ipairs(list) do pcall(fn) end
 end
-package.loaded["ui/widget/container/widgetcontainer"] = {extend = function(_, t) return t end}
-package.loaded.device = {screen = {getWidth = function() return 100 end, getHeight = function() return 120 end}}
-package.loaded["ui/uimanager"] = UI
-package.loaded["ffi/blitbuffer"] = {}
-package.loaded["ui/geometry"] = {new = function(_, v) return v end}
-package.loaded["ui/time"] = {now = function() return 1 end, s = function(n) return n end}
-package.loaded["ui/widget/infomessage"] = {new = function(_, o) return o end}
-package.loaded["ui/event"] = {}
-package.loaded.logger = {warn = noop, dbg = noop, info = noop, err = noop}
-package.loaded.audiobook_gettext = function(x) return x end
-local Audiobook = dofile(root .. "main.lua")
-local MediaSync = dofile(root .. "mediasync.lua")
+T.module("ui/widget/infomessage", {})
+T.module("audiobook_gettext", function(s) return s end)
+package.loaded.logger.warn = function() end -- the plugin's log
+local Audiobook = dofile(T.plugin() .. "/main.lua")
+local MediaSync = dofile(T.plugin() .. "/mediasync.lua")
+
+-- The narration engine by the real one's rules (mediaengine.lua): a paused seek releases the stream and keeps
+-- the mark, and Play then starts a stream at _seek_offset. Paused at `position`, 300 s long.
+local function newEngine(path, position)
+    local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo", current_path = path, current_duration = 300,
+        is_playing = true, is_paused = true, _paused_position = position, _clock = position, _pulse_clock = {},
+        plays = 0, seeks = 0, setVolume = noop}
+    function engine:getPosition()
+        if not self.is_playing then
+            return math.max(0, tonumber(self._paused_position) or tonumber(self._seek_offset) or 0)
+        end
+        if self.is_paused and self._paused_position ~= nil then return self._paused_position end
+        return self._clock
+    end
+    function engine:getDuration() return self.current_duration end
+    function engine:load(p)
+        self.current_path, self.is_playing, self.is_paused, self._seek_offset, self._clock = p, false, false, 0, 0
+        return true
+    end
+    function engine:stop()
+        if self._pulse_clock or self._pulse_seek_paused then self._paused_position = nil end
+        self._pulse_clock, self._pulse_seek_paused, self.is_playing, self.is_paused = nil, nil, false, false
+    end
+    function engine:seek(s)
+        self.seeks, self._seek_offset = self.seeks + 1, s
+        if self.is_paused then
+            self._paused_position, self._pulse_clock, self._pulse_seek_paused = s, nil, true
+        else self._clock = s end
+        return true
+    end
+    function engine:play(on_complete, on_fail)
+        self.plays = self.plays + 1
+        self._on_complete, self._on_fail, self._clock = on_complete, on_fail, self._seek_offset or 0
+        self.is_playing, self.is_paused, self._pulse_seek_paused, self._paused_position = true, false, nil, nil
+        self._pulse_clock = {}
+        return true
+    end
+    function engine:pause() self.is_paused = true end
+    function engine:resume()
+        if not (self.is_playing and self.is_paused) then return end
+        if self._pulse_seek_paused then return self:play(self._on_complete, self._on_fail) end
+        self.is_paused, self._paused_position = false, nil
+    end
+    return engine
+end
 
 -- 1. Return to narration after a paused skip ---------------------------------
 do
-    local page, clock, painted = 3, 13, nil
+    local page, painted = 3, nil
     local pages = {a = 1, b = 1, c = 2, d = 3}
     local doc = {getCurrentPage = function() return page end, getCurrentPos = function() return page * 100 end}
     local app = setmetatable({ui = {rolling = {}, document = doc}, _init_ok = true,
@@ -55,8 +95,7 @@ do
         _hideReturnToReadAloudButton = noop, _showReturnToReadAloudButton = noop}, {__index = Audiobook})
     local hm = {highlightSentence = function(_, s) painted = s.fragment_id; return true end,
         _boxesMatchCurrentView = function() return true end, clearHighlights = noop}
-    local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo",
-        getPosition = function() return clock end, pause = noop, resume = noop}
+    local engine = newEngine(nil, 1)            -- paused Back: the clock is in cue a (page 1)
     local ms = MediaSync:new{plugin = app, media_engine = engine, highlight_manager = hm}
     app.media_sync = ms
     ms.overlay_mode = true
@@ -68,57 +107,28 @@ do
     ms._withAutoPageTurn = function(_, fn, ...) return fn(...) end
     ms._current_sentence_idx = 4           -- narration on cue d (page 3)
     ms.state = ms.STATE.PAUSED
-    clock = 1                              -- paused Back: the clock is now in cue a (page 1)
     page = 2                               -- the reader browses to page 2
     app._readaloud_browsing_away = true
-    assert(ms:returnToNarration())
+    check(ms:returnToNarration())
     runTimers()
-    assert(page == 1, "paused Return landed on page " .. page .. ", want the cue at the paused mark (page 1)")
-    assert(ms._current_sentence_idx == 1 and painted == "a", "paused Return must repaint the cue at the mark")
+    check(page == 1, "paused Return landed on page " .. page .. ", want the cue at the paused mark (page 1)")
+    check(ms._current_sentence_idx == 1 and painted == "a", "paused Return must repaint the cue at the mark")
     -- Playing: the sync tick owns the cue index; Return keeps using it.
-    ms.state, clock, page, ms._current_sentence_idx = ms.STATE.PLAYING, 1, 2, 3
-    assert(ms:returnToNarration())
-    assert(page == 2 and ms._current_sentence_idx == 3, "playing Return must keep the ticked cue")
+    engine.is_paused = false
+    ms.state, page, ms._current_sentence_idx = ms.STATE.PLAYING, 2, 3
+    check(ms:returnToNarration())
+    check(page == 2 and ms._current_sentence_idx == 3, "playing Return must keep the ticked cue")
     timers = {}
 end
 
 -- 2. Paused skip across audio parts ------------------------------------------
 do
-    local plays, seeks = 0, {}
-    local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo", current_path = "/a/part1.mp4",
-        current_duration = 300, _clock = 290}
-    function engine:getPosition()
-        if self.is_paused and self._paused_position then return self._paused_position end
-        return self._clock
-    end
-    function engine:getDuration() return 300 end
-    function engine:load(p)
-        self.current_path, self.is_playing, self.is_paused, self._seek_offset, self._clock = p, false, false, 0, 0
-        return true
-    end
-    function engine:stop()
-        if self._pulse_seek_paused then self._paused_position = nil end
-        self._pulse_seek_paused, self.is_playing, self.is_paused = nil, false, false
-    end
-    function engine:play(on_complete, on_fail)
-        plays = plays + 1
-        self._on_complete, self._on_fail = on_complete, on_fail
-        self._clock = self._seek_offset or 0
-        self.is_playing, self.is_paused, self._pulse_seek_paused = true, false, nil
-        return true
-    end
-    function engine:pause() self.is_paused = true end
-    function engine:resume()
-        if not (self.is_playing and self.is_paused) then return end
-        if self._pulse_seek_paused then return self:play(self._on_complete, self._on_fail) end
-        self.is_paused = false
-    end
-    function engine:seek(s) seeks[#seeks + 1] = s; self._clock = s end
-    engine.setVolume = noop
+    local engine = newEngine("/a/part1.mp4", 290)
     local t1 = {{start_time = 0, end_time = 300, text = "x", fragment_id = "a", text_doc = "c1.xhtml", audio_path = "/a/part1.mp4"}}
     local t2 = {{start_time = 0, end_time = 300, text = "y", fragment_id = "b", text_doc = "c1.xhtml", audio_path = "/a/part2.mp4"}}
     local app = setmetatable({ui = {rolling = {}, document = {}}, _init_ok = true,
         getSetting = function(_, _, fallback) return fallback end,
+        _smil_parser = {partReady = function() return true end},
         _smil_by_file = {["/a/part1.mp4"] = {timing = t1, chapters = {}}, ["/a/part2.mp4"] = {timing = t2, chapters = {}}},
         _smil_overlay_chapters = {
             {audio_path = "/a/part1.mp4", start_time = 0, text_doc = "c1.xhtml", title = "One"},
@@ -130,86 +140,33 @@ do
     app.media_sync = ms
     for _, name in ipairs{"showPlaybackBar", "_reserveMiniBarSpace", "_refreshPlaybackTimeUi", "_startSyncLoop",
             "_startPositionPoller", "_publishPlayState", "_cacheResolvedXPointer", "_followSentenceAcrossPages",
-            "_refreshPlaybackBarTitles", "_refreshLineView", "refreshCueForView", "_updateHighlightAtTime"} do
+            "_refreshPlaybackBarTitles", "refreshCueForView", "_updateHighlightAtTime"} do
         ms[name] = noop
     end
     ms.overlay_mode, ms.timing_data, ms._total_sentences = true, t1, 1
     ms.playlist_files = {{path = "/a/part1.mp4", name = "1"}, {path = "/a/part2.mp4", name = "2"}}
     ms.current_playlist_idx = 1
-    engine.is_playing, engine.is_paused = true, true
     ms.state = ms.STATE.PAUSED
     ms:skipForward(30)                     -- headphone / corner Skip: 290 + 30 → part 2 at 20 s
     runTimers()
-    assert(engine.current_path == "/a/part2.mp4", "the skip must switch to the next part")
-    assert(ms.state == ms.STATE.PAUSED and plays == 0, "a paused skip across parts must not start audio")
-    assert(engine:getPosition() == 20, "paused part must hold the target, got " .. tostring(engine:getPosition()))
-    assert(ms.timing_data == t2, "the new part's cues must be installed")
+    check(engine.current_path == "/a/part2.mp4", "the skip must switch to the next part")
+    check(ms.state == ms.STATE.PAUSED and engine.plays == 0, "a paused skip across parts must not start audio")
+    check(engine:getPosition() == 20, "paused part must hold the target, got " .. tostring(engine:getPosition()))
+    check(ms.timing_data == t2, "the new part's cues must be installed")
     ms:resume()
-    assert(ms.state == ms.STATE.PLAYING and plays == 1, "Play after the paused switch must start the new part")
-    assert(engine._clock == 20, "Play must start at the target, got " .. tostring(engine._clock))
-    -- Playing: a skip across parts still plays and seeks as before.
+    check(ms.state == ms.STATE.PLAYING and engine.plays == 1, "Play after the paused switch must start the new part")
+    check(engine._clock == 20, "Play must start at the target, got " .. tostring(engine._clock))
+    -- Playing: a skip across parts starts the part at the target (no
+    -- start at 0:00 and seek after the switch).
+    local seeks_before = engine.seeks
     ms:skipBack(30)                        -- 20 - 30 → part 1 at 290
     runTimers()
-    assert(engine.current_path == "/a/part1.mp4" and ms.state == ms.STATE.PLAYING and plays == 2)
-    assert(seeks[#seeks] == 290, "playing cross-part skip seeks after the switch")
+    check(engine.current_path == "/a/part1.mp4" and ms.state == ms.STATE.PLAYING and engine.plays == 2)
+    check(engine._clock == 290, "playing cross-part skip starts at the target, got " .. tostring(engine._clock))
+    check(engine.seeks == seeks_before, "no seek after the switch")
 end
 
--- 3. Play from here keeps browsing-away until the start goes ahead -------------
-do
-    local upvalues = {UIManager = UI, InfoMessage = {new = function(_, o) return o end},
-        PLUGIN_PATH = root}
-    for _, fn in ipairs({Audiobook.startAlignedAudioFromSelection, Audiobook._startSmilPlaybackFromSelection}) do
-        for i = 1, 60 do
-            local name = debug.getupvalue(fn, i)
-            if not name then break end
-            if upvalues[name] then debug.setupvalue(fn, i, upvalues[name]) end
-        end
-    end
-    local real_dofile = dofile
-    dofile = function(path)
-        if path:match("epubmediaoverlay%.lua$") then return {} end
-        return real_dofile(path)
-    end
-    local entry = {fragment_id = "f1", start_time = 5, text_doc = "c1.xhtml"}
-    local hides, started_away
-    local function setup()
-        hides, started_away = 0, nil
-        return setmetatable({
-            _init_ok = true, media_sync = {}, _readaloud_browsing_away = true,
-            ui = {document = {file = "/books/a.epub"}},
-            _smil_parser = {}, _smil_timing_data = {entry}, _smil_doc_path = "/books/a.epub",
-            _audioOutputReady = function() return true end,
-            _hasMediaOverlays = function() return true end,
-            _startReaderAudiobook = function(_, fn) fn() end,
-            _matchSmilEntryFromSelection = function() return entry end,
-            _hideReturnToReadAloudButton = function() hides = hides + 1 end,
-            _startSmilPlayback = function(self) started_away = self._readaloud_browsing_away end,
-        }, {__index = Audiobook})
-    end
-    -- Output not ready: nothing starts, the reader stays browsing away.
-    local self = setup()
-    self._audioOutputReady = function() return false end
-    self:startAlignedAudioFromSelection({text = "x"})
-    assert(self._readaloud_browsing_away == true and hides == 0, "no output: browsing-away must stay")
-    -- Route check pending or refused (picker open, Cancel).
-    self = setup()
-    self._startReaderAudiobook = noop
-    self:startAlignedAudioFromSelection({text = "x"})
-    assert(self._readaloud_browsing_away == true and hides == 0, "route refused: browsing-away must stay")
-    -- Double tap on a word without aligned narration.
-    self = setup()
-    self._matchSmilEntryFromSelection = noop
-    self:startAlignedAudioFromSelection({text = "x", tapped_word = true})
-    assert(self._readaloud_browsing_away == true and hides == 0, "no aligned word: browsing-away must stay")
-    -- The start goes ahead: cleared before the session starts.
-    self = setup()
-    self:startAlignedAudioFromSelection({text = "x"})
-    assert(started_away == false and self._readaloud_browsing_away == false and hides == 1,
-        "a started play-from-here must clear browsing-away first")
-    dofile = real_dofile
-end
-
--- Shared by 4 and 5: a page model where each cue lives on one page, a
+-- Shared by 3 to 7: a page model where each cue lives on one page, a
 -- highlighter that only paints cues on the visible page, and a bar that
 -- records what it was told to show.
 local function world(pageOf, first_page)
@@ -236,14 +193,14 @@ local function world(pageOf, first_page)
         ms._gotoSmilFragment = function(_, _, id) w.gotos[#w.gotos + 1] = id; w.page = pageOf(id); return true end
         ms._withAutoPageTurn = function(_, fn, ...) return fn(...) end
         for _, name in ipairs{"_startSyncLoop", "_startPositionPoller", "_cacheResolvedXPointer",
-                "_followSentenceAcrossPages", "_refreshLineView", "_reserveMiniBarSpace", "showPlaybackBar"} do
+                "_followSentenceAcrossPages", "_reserveMiniBarSpace", "showPlaybackBar"} do
             ms[name] = noop
         end
     end
     return w
 end
 
--- 4. Paused seeks inside one part --------------------------------------------
+-- 3. Paused seeks inside one part --------------------------------------------
 do
     -- One part, two chapters of 30 s: cues f1-f3 on page 10, f4-f6 on page 11;
     -- page 12 holds no cue of this part.
@@ -252,13 +209,9 @@ do
     local function setup(clock, page)
         timers = {}
         local w = world(pageOf, page)
-        local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo", current_path = path,
-            is_playing = true, is_paused = true, plays = 0}
+        local engine = newEngine(path, clock)
+        engine.current_duration = 60
         w.engine = engine
-        function engine:getPosition() return clock end
-        function engine:getDuration() return 60 end
-        function engine:seek(s) clock = s; return true end
-        function engine:resume() self.plays = self.plays + 1; self.is_paused = false; return true end
         local t = {}
         for i = 1, 6 do
             t[i] = {start_time = (i - 1) * 10, end_time = i * 10, text = "s" .. i, fragment_id = "f" .. i,
@@ -266,6 +219,7 @@ do
         end
         local app = setmetatable({ui = {rolling = {}, document = w.doc}, _init_ok = true,
             getSetting = function(_, _, fallback) return fallback end,
+            _smil_parser = {partReady = function() return true end},
             _smil_by_file = {[path] = {timing = t, chapters = {}}},
             _smil_overlay_chapters = {
                 {audio_path = path, start_time = 0, text_doc = "c1.xhtml", title = "One"},
@@ -286,90 +240,116 @@ do
         end
         return w, ms, app
     end
+    do
+        local w, sync = setup(25, 10)
+        sync._startPositionPoller = nil
+        local resolutions, fill, row = 0, nil, 1
+        function w.bar:updateProgress(pct) fill = pct end
+        function sync:_resolveOverlayChapter(...)
+            resolutions = resolutions + 1
+            return MediaSync._resolveOverlayChapter(self, ...)
+        end
+        sync._chapter_menu = { item_table = { current = 1 }, fern_current = function() return row end,
+            updateItems = noop }
+        sync.state, w.engine.is_paused = sync.STATE.PLAYING, false
+        sync:_startPositionPoller(sync._chain_generation)
+        row = 2
+        sync:pause()
+        T.eq(sync._chapter_menu.item_table.current, 2, "pause updates the open list")
+        check(w.title == "One" and w.time[1] == 25 and w.time[2] == 30 and fill == 83 and w.painted == "f3",
+            "the pause mark, title, progress pill and visible cue")
+        resolutions = 0
+        for _ = 1, 60 do runTimers() end
+        T.eq(resolutions, 0, "chapter lookups in one minute paused")
+        sync:seekToTime(15, true)
+        check(w.time[1] == 15 and w.time[2] == 30 and fill == 50 and w.painted == "f2", "paused seek")
+        sync:resume()
+        check(sync._position_timer and sync.state == sync.STATE.PLAYING, "resume starts the timer")
+    end
     local function turn(w, app, page) w.page = page; app:_handlePageTurnFollow(); runTimers() end
 
     -- Skip onto a cue on another page: Return shows, the old highlight goes, nothing navigates.
     local w, ms, app = setup(25, 10)             -- paused in f3 on page 10
     ms:skipForward(20)                           -- chapter One ends at 30 s: lands on 30 → f4, page 11
-    assert(ms._current_sentence_idx == 4, "the cue follows the paused mark, got " .. tostring(ms._current_sentence_idx))
-    assert(w.page == 10 and #w.gotos == 0, "a paused skip must not turn the page")
-    assert(w.hint == true and w.painted == nil and app._readaloud_browsing_away == true,
+    check(ms._current_sentence_idx == 4, "the cue follows the paused mark, got " .. tostring(ms._current_sentence_idx))
+    check(w.page == 10 and #w.gotos == 0, "a paused skip must not turn the page")
+    check(w.hint == true and w.painted == nil and app._readaloud_browsing_away == true,
         "the mark is on another page: Return shows and the stale highlight is cleared")
-    assert(w.engine.plays == 0 and ms.state == ms.STATE.PAUSED, "a paused skip must not start audio")
+    check(w.engine.plays == 0 and ms.state == ms.STATE.PAUSED, "a paused skip must not start audio")
     -- The reader turns to the narrated page: Return hides, the mark is highlighted.
     turn(w, app, 11)
-    assert(w.hint == false and w.painted == "f4" and app._readaloud_browsing_away == false,
+    check(w.hint == false and w.painted == "f4" and app._readaloud_browsing_away == false,
         "on the narrated page Return hides and the mark is highlighted")
     -- And back to the page the narration left: Return shows again.
     turn(w, app, 10)
-    assert(w.hint == true and w.painted == nil, "off the narrated page Return shows")
-    -- Skip back onto the visible page: Return hides at once.
+    check(w.hint == true and w.painted == nil, "off the narrated page Return shows")
+    -- Back onto the visible page: Return hides at once.
     ms:seekToTime(25)
-    assert(ms._current_sentence_idx == 3 and w.hint == false and w.painted == "f3" and #w.gotos == 0,
+    check(ms._current_sentence_idx == 3 and w.hint == false and w.painted == "f3" and #w.gotos == 0,
         "a paused skip back onto the visible page highlights the mark and hides Return")
 
     -- Skip within the visible page: the highlight moves to the mark.
     w, ms, app = setup(5, 10)
     ms:seekToTime(15)
-    assert(ms._current_sentence_idx == 2 and w.painted == "f2" and w.hint == false and w.hints == 0,
+    check(ms._current_sentence_idx == 2 and w.painted == "f2" and w.hint == false and w.hints == 0,
         "a paused skip on the same page moves the highlight and never shows Return")
 
-    -- Scrubber (chapter-local fraction) and chapter pick take the same path.
+    -- The progress pill (chapter-local fraction) and chapter pick take the same path.
     w, ms, app = setup(5, 10)
     ms:seekToOverlayChapter(2)                   -- chapter Two starts at 30 s → f4, page 11
-    assert(ms._current_sentence_idx == 4 and w.hint == true and w.painted == nil and #w.gotos == 0,
+    check(ms._current_sentence_idx == 4 and w.hint == true and w.painted == nil and #w.gotos == 0,
         "a paused chapter pick shows Return for the new mark")
-    assert(w.title == "Two", "the bar shows the picked chapter, got " .. tostring(w.title))
-    assert(w.time and w.time[1] == 0 and w.time[2] == 30, "the bar shows the chapter-local mark")
+    check(w.title == "Two", "the bar shows the picked chapter, got " .. tostring(w.title))
+    check(w.time and w.time[1] == 0 and w.time[2] == 30, "the bar shows the chapter-local mark")
     ms:seekToOverlayProgress(0.5)                -- half of chapter Two → 45 s → f5, page 11
-    assert(ms._current_sentence_idx == 5 and w.hint == true and w.time[1] == 15, "a paused scrub follows the mark")
+    check(ms._current_sentence_idx == 5 and w.hint == true and w.time[1] == 15, "a paused scrub follows the mark")
     turn(w, app, 11)
-    assert(w.hint == false and w.painted == "f5", "the scrubbed mark is highlighted on its page")
+    check(w.hint == false and w.painted == "f5", "the scrubbed mark is highlighted on its page")
 
     -- Play after a paused skip left the view behind: the page follows the mark,
     -- as it did before and as it does for a skip while playing.
     w, ms, app = setup(25, 10)
     ms:seekToTime(45)                            -- f5 on page 11
-    assert(w.hint == true and #w.gotos == 0)
+    check(w.hint == true and #w.gotos == 0)
     ms:resume()
     runTimers()
-    assert(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING)
-    assert(w.gotos[1] == "f5" and w.page == 11, "Play after a paused skip turns to the mark")
-    assert(w.hint == false and app._readaloud_browsing_away == false and w.painted == "f5",
+    check(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING)
+    check(w.gotos[1] == "f5" and w.page == 11, "Play after a paused skip turns to the mark")
+    check(w.hint == false and app._readaloud_browsing_away == false and w.painted == "f5",
         "following again: Return hides and the mark is highlighted")
 
     -- The reader had browsed away before the skip: Play keeps their page.
     w, ms, app = setup(25, 10)
     turn(w, app, 12)
-    assert(w.hint == true and app._readaloud_browsing_away == true)
+    check(w.hint == true and app._readaloud_browsing_away == true)
     ms:seekToTime(45)
-    assert(w.hint == true and ms._current_sentence_idx == 5)
+    check(w.hint == true and ms._current_sentence_idx == 5)
     ms:resume()
     runTimers()
-    assert(#w.gotos == 0 and w.page == 12 and w.hint == true, "Play must not pull a browsing reader to the mark")
+    check(#w.gotos == 0 and w.page == 12 and w.hint == true, "Play must not pull a browsing reader to the mark")
 
     -- A page turn after the skip is browsing too.
     w, ms, app = setup(25, 10)
     ms:seekToTime(45)
     turn(w, app, 12)
-    assert(w.hint == true)
+    check(w.hint == true)
     ms:resume()
     runTimers()
-    assert(#w.gotos == 0 and w.page == 12 and w.hint == true, "a page turn after the skip keeps the reader's page on Play")
+    check(#w.gotos == 0 and w.page == 12 and w.hint == true, "a page turn after the skip keeps the reader's page on Play")
 
     -- Return to narration after the skip: Play then stays quiet on the mark's page.
     w, ms, app = setup(25, 10)
     ms:seekToTime(45)
-    assert(ms:returnToNarration())
+    check(ms:returnToNarration())
     runTimers()
-    assert(w.page == 11 and w.hint == false and w.painted == "f5" and #w.gotos == 1)
+    check(w.page == 11 and w.hint == false and w.painted == "f5" and #w.gotos == 1)
     ms:resume()
     runTimers()
-    assert(#w.gotos == 1 and w.page == 11 and w.hint == false, "Play after Return needs no further navigation")
+    check(#w.gotos == 1 and w.page == 11 and w.hint == false, "Play after Return needs no further navigation")
     timers = {}
 end
 
--- 5. Paused Skip / chapter pick into another audio part: the new mark shows ----
+-- 4. Paused Skip / chapter pick into another audio part: the new mark shows ----
 do
     -- Part 1 holds chapter One (c1, page 10). Part 2 opens with the last
     -- 120 s of chapter One and then chapter Two (c2, from 120 s, page 11).
@@ -386,32 +366,13 @@ do
     local function setup(page)
         timers = {}
         local w = world(pageOf, page)
-        local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo", current_path = "/a/part1.mp4",
-            current_duration = 300, plays = 0}
+        local engine = newEngine("/a/part1.mp4", 50)
         w.engine = engine
-        function engine:getPosition()
-            if not self.is_playing then
-                return math.max(0, tonumber(self._paused_position) or tonumber(self._seek_offset) or 0)
-            end
-            if self.is_paused and self._paused_position ~= nil then return self._paused_position end
-            return self._clock or 0
-        end
-        function engine:getDuration() return 300 end
-        function engine:load(p)
-            self.current_path, self.is_playing, self.is_paused, self._seek_offset = p, false, false, 0
-            return true
-        end
-        function engine:stop()
-            if self._pulse_clock then self._pulse_clock = nil; self._paused_position = nil end
-            if self._pulse_seek_paused then self._paused_position = nil end
-            self._pulse_seek_paused, self.is_playing, self.is_paused = nil, false, false
-        end
-        function engine:play() self.plays = self.plays + 1; self.is_playing, self.is_paused = true, false; return true end
-        engine.setVolume = noop
         local t1 = cues("/a/part1.mp4", 30, function() return "c1.xhtml" end)
         local t2 = cues("/a/part2.mp4", 30, function(i) return i <= 12 and "c1.xhtml" or "c2.xhtml" end)
         local app = setmetatable({ui = {rolling = {}, document = w.doc}, _init_ok = true,
             getSetting = function(_, _, fallback) return fallback end,
+            _smil_parser = {partReady = function() return true end},
             _smil_by_file = {["/a/part1.mp4"] = {timing = t1, chapters = {}}, ["/a/part2.mp4"] = {timing = t2, chapters = {}}},
             _smil_overlay_chapters = {
                 {audio_path = "/a/part1.mp4", start_time = 0, text_doc = "c1.xhtml", title = "One"},
@@ -426,7 +387,6 @@ do
         ms:_buildSentenceIndex()
         ms.playlist_files = {{path = "/a/part1.mp4", name = "1"}, {path = "/a/part2.mp4", name = "2"}}
         ms.current_playlist_idx = 1
-        engine.is_playing, engine.is_paused, engine._pulse_clock, engine._paused_position = true, true, {}, 50
         ms.state = ms.STATE.PAUSED
         ms._current_sentence_idx, ms._highlighted_sentence_idx, w.painted = 6, 6, t1[6].fragment_id
         return w, ms, app, t2
@@ -436,21 +396,21 @@ do
     local w, ms, app, t2 = setup(10)
     ms:seekToOverlayChapter(3)                   -- chapter Two: part 2 at 120 s
     runTimers()
-    assert(w.engine.current_path == "/a/part2.mp4" and ms.state == ms.STATE.PAUSED and w.engine.plays == 0,
+    check(w.engine.current_path == "/a/part2.mp4" and ms.state == ms.STATE.PAUSED and w.engine.plays == 0,
         "the paused pick switches parts without starting audio")
-    assert(w.engine:getPosition() == 120, "the new part holds the mark")
-    assert(ms._position_timer == nil and ms._sync_timer == nil and #timers == 0, "nothing is left ticking while paused")
-    assert(ms._current_sentence_idx == 13, "the cue comes from the mark, got " .. tostring(ms._current_sentence_idx))
-    assert(w.time and w.time[1] == 0 and w.time[2] == 180, "the bar shows the new chapter's time, got "
+    check(w.engine:getPosition() == 120, "the new part holds the mark")
+    check(ms._position_timer == nil and ms._sync_timer == nil and #timers == 0, "nothing is left ticking while paused")
+    check(ms._current_sentence_idx == 13, "the cue comes from the mark, got " .. tostring(ms._current_sentence_idx))
+    check(w.time and w.time[1] == 0 and w.time[2] == 180, "the bar shows the new chapter's time, got "
         .. tostring(w.time and w.time[1]) .. " / " .. tostring(w.time and w.time[2]))
-    assert(w.title == "Two", "the bar shows the new chapter's title, got " .. tostring(w.title))
-    assert(w.page == 10 and #w.gotos == 0, "the paused pick must not turn the page")
-    assert(w.hint == true and w.painted == nil and app._readaloud_browsing_away == true,
+    check(w.title == "Two", "the bar shows the new chapter's title, got " .. tostring(w.title))
+    check(w.page == 10 and #w.gotos == 0, "the paused pick must not turn the page")
+    check(w.hint == true and w.painted == nil and app._readaloud_browsing_away == true,
         "the mark is on another page: Return shows")
     local turn = function(page) w.page = page; app:_handlePageTurnFollow(); runTimers() end
     turn(11)
-    assert(w.hint == false and w.painted == t2[13].fragment_id, "on the mark's page it is highlighted and Return hides")
-    assert(w.engine.plays == 0, "still no audio")
+    check(w.hint == false and w.painted == t2[13].fragment_id, "on the mark's page it is highlighted and Return hides")
+    check(w.engine.plays == 0, "still no audio")
 
     -- Skip into the next part of the same chapter, still on the visible page.
     w, ms, app, t2 = setup(10)
@@ -458,25 +418,24 @@ do
     ms._current_sentence_idx, ms._highlighted_sentence_idx, w.painted = 30, 30, "c1-1-30"
     ms:skipForward(30)                           -- 290 + 30 → part 2 at 20 s (cue 3, chapter One, page 10)
     runTimers()
-    assert(w.engine.current_path == "/a/part2.mp4" and w.engine.plays == 0 and w.engine:getPosition() == 20)
-    assert(ms._current_sentence_idx == 3 and w.painted == t2[3].fragment_id and w.hint == false and w.hints == 0,
+    check(w.engine.current_path == "/a/part2.mp4" and w.engine.plays == 0 and w.engine:getPosition() == 20)
+    check(ms._current_sentence_idx == 3 and w.painted == t2[3].fragment_id and w.hint == false and w.hints == 0,
         "the new part's mark is highlighted on the visible page, without Return")
-    assert(w.title == "One" and w.time[1] == 320 and w.time[2] == 420, "chapter time continues across the part, got "
+    check(w.title == "One" and w.time[1] == 320 and w.time[2] == 420, "chapter time continues across the part, got "
         .. tostring(w.time[1]) .. " / " .. tostring(w.time[2]))
 
     -- Play after a pick that left the view behind: audio starts at the mark and the page follows.
     w, ms, app, t2 = setup(10)
     ms:seekToOverlayChapter(3)
     runTimers()
-    function w.engine:resume() return self:play() end
     ms:resume()
     runTimers()
-    assert(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING and w.engine._seek_offset == 120)
-    assert(w.gotos[1] == t2[13].fragment_id and w.page == 11 and w.hint == false, "Play follows the new mark")
+    check(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING and w.engine._seek_offset == 120)
+    check(w.gotos[1] == t2[13].fragment_id and w.page == 11 and w.hint == false, "Play follows the new mark")
     timers = {}
 end
 
--- 6-8. Several paused jumps across three audio parts ---------------------------
+-- 5-8. Several paused jumps across three audio parts ---------------------------
 do
     -- Chapter One: part 1 (cues 1-28 on page 10, 29-30 on page 11) and the
     -- first 120 s of part 2 (cues 1-3 on page 12, 4-12 on page 13). Chapter
@@ -506,38 +465,8 @@ do
         local idx0 = math.floor(start_pos / 10) + 1
         local id0 = "p" .. start_part .. "-" .. idx0
         local w = world(pageOf, pages[id0])
-        local engine = {BACKENDS = {ANDROID = "android"}, backend = "kobo",
-            current_path = "/a/part" .. start_part .. ".mp4", current_duration = 300, plays = 0}
+        local engine = newEngine("/a/part" .. start_part .. ".mp4", start_pos)
         w.engine = engine
-        function engine:getPosition()
-            if not self.is_playing then
-                return math.max(0, tonumber(self._paused_position) or tonumber(self._seek_offset) or 0)
-            end
-            if self.is_paused and self._paused_position ~= nil then return self._paused_position end
-            return self._clock or 0
-        end
-        function engine:getDuration() return 300 end
-        function engine:load(p)
-            self.current_path, self.is_playing, self.is_paused, self._seek_offset = p, false, false, 0
-            return true
-        end
-        function engine:stop()
-            if self._pulse_clock then self._pulse_clock = nil; self._paused_position = nil end
-            if self._pulse_seek_paused then self._paused_position = nil end
-            self._pulse_seek_paused, self.is_playing, self.is_paused = nil, false, false
-        end
-        function engine:seek(s)
-            if self.is_paused then self._paused_position = s else self._clock = s end
-            return true
-        end
-        function engine:play()
-            self.plays = self.plays + 1
-            self._clock = self._paused_position or self._seek_offset or 0
-            self.is_playing, self.is_paused, self._pulse_seek_paused, self._paused_position = true, false, nil, nil
-            return true
-        end
-        function engine:resume() return self:play() end
-        engine.setVolume = noop
         local by_file = {}
         for i, t in ipairs(parts) do by_file["/a/part" .. i .. ".mp4"] = {timing = t, chapters = {}} end
         local app = setmetatable({ui = {rolling = {}, document = w.doc}, _init_ok = true,
@@ -545,7 +474,7 @@ do
                 if settings[key] ~= nil then return settings[key] end
                 return fallback
             end,
-            _smil_by_file = by_file,
+            _smil_parser = {partReady = function() return true end}, _smil_by_file = by_file,
             _smil_overlay_chapters = {
                 {audio_path = "/a/part1.mp4", start_time = 0, text_doc = "c1.xhtml", title = "One"},
                 {audio_path = "/a/part2.mp4", start_time = 0, text_doc = "c1.xhtml", title = "One"},
@@ -561,7 +490,6 @@ do
         ms.playlist_files = {{path = "/a/part1.mp4", name = "1"}, {path = "/a/part2.mp4", name = "2"},
             {path = "/a/part3.mp4", name = "3"}}
         ms.current_playlist_idx = start_part
-        engine.is_playing, engine.is_paused, engine._pulse_clock, engine._paused_position = true, true, {}, start_pos
         ms.state = ms.STATE.PAUSED
         ms._current_sentence_idx, ms._highlighted_sentence_idx, w.painted = idx0, idx0, id0
         return w, ms, app
@@ -569,52 +497,52 @@ do
     local function step(w, ms, fn, want_path, want_pos)
         fn()
         runTimers()
-        assert(w.engine.current_path == want_path and w.engine:getPosition() == want_pos,
+        check(w.engine.current_path == want_path and w.engine:getPosition() == want_pos,
             "the jump lands on " .. want_path .. " at " .. want_pos .. ", got "
             .. tostring(w.engine.current_path) .. " at " .. tostring(w.engine:getPosition()))
-        assert(ms.state == ms.STATE.PAUSED and w.engine.plays == 0, "a paused jump must not start audio")
-        assert(#w.gotos == 0, "a paused jump must not turn the page")
+        check(ms.state == ms.STATE.PAUSED and w.engine.plays == 0, "a paused jump must not start audio")
+        check(#w.gotos == 0, "a paused jump must not turn the page")
     end
     local function playFollows(w, ms, app, id, label)
-        assert(w.hint == true and app._readaloud_browsing_away == true, label .. ": Return shows before Play")
+        check(w.hint == true and app._readaloud_browsing_away == true, label .. ": Return shows before Play")
         ms:resume()
         runTimers()
-        assert(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING, label .. ": Play starts audio")
-        assert(w.gotos[#w.gotos] == id and w.page == pageOf(id),
+        check(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING, label .. ": Play starts audio")
+        check(w.gotos[#w.gotos] == id and w.page == pageOf(id),
             label .. ": Play turns to the mark " .. id .. ", got page " .. tostring(w.page))
-        assert(w.hint == false and app._readaloud_browsing_away == false and w.painted == id,
+        check(w.hint == false and app._readaloud_browsing_away == false and w.painted == id,
             label .. ": following again, Return hides and the mark is highlighted")
     end
 
-    -- 6a. Two chapter picks, each into another part.
+    -- 5a. Two chapter picks, each into another part.
     local w, ms, app = setup(1, 50)              -- p1-6 on page 10
     step(w, ms, function() ms:seekToOverlayChapter(3) end, "/a/part2.mp4", 120)
     step(w, ms, function() ms:seekToOverlayChapter(4) end, "/a/part3.mp4", 0)
     playFollows(w, ms, app, "p3-1", "two chapter picks")
 
-    -- 6b. Skip twice; the second one crosses into the next part.
+    -- 5b. Skip twice; the second one crosses into the next part.
     w, ms, app = setup(1, 250)                   -- p1-26 on page 10
     step(w, ms, function() ms:skipForward(30) end, "/a/part1.mp4", 280)   -- p1-29, page 11
     step(w, ms, function() ms:skipForward(30) end, "/a/part2.mp4", 10)    -- p2-2, page 12
     playFollows(w, ms, app, "p2-2", "Skip twice across a part")
 
-    -- 6c. Skip into the next part, then Back across it.
+    -- 5c. Skip into the next part, then Back across it.
     w, ms, app = setup(1, 265)                   -- p1-27 on page 10
     step(w, ms, function() ms:skipForward(30) end, "/a/part1.mp4", 295)   -- p1-30, page 11
     step(w, ms, function() ms:skipForward(30) end, "/a/part2.mp4", 25)    -- p2-3, page 12
     step(w, ms, function() ms:skipBack(30) end, "/a/part1.mp4", 295)      -- p1-30, page 11
     playFollows(w, ms, app, "p1-30", "Skip then Back across a part")
 
-    -- 6d. A page turn between the jumps is still browsing: Play keeps the page.
+    -- 5d. A page turn between the jumps is still browsing: Play keeps the page.
     w, ms, app = setup(1, 50)
     step(w, ms, function() ms:seekToOverlayChapter(3) end, "/a/part2.mp4", 120)
     w.page = 13; app:_handlePageTurnFollow(); runTimers()
     step(w, ms, function() ms:seekToOverlayChapter(4) end, "/a/part3.mp4", 0)
     ms:resume()
     runTimers()
-    assert(#w.gotos == 0 and w.page == 13 and w.hint == true, "a page turn between jumps keeps the reader's page")
+    check(#w.gotos == 0 and w.page == 13 and w.hint == true, "a page turn between jumps keeps the reader's page")
 
-    -- 7. Page-follow off: Play after a paused jump off the page keeps the
+    -- 6. Page-follow off: Play after a paused jump off the page keeps the
     -- view, and Return stays up because the view is still off the mark.
     for _, cross in ipairs{false, true} do
         w, ms, app = setup(1, 250, {media_follow_page_turn = false})
@@ -623,28 +551,33 @@ do
         else
             step(w, ms, function() ms:skipForward(30) end, "/a/part1.mp4", 280)
         end
-        assert(w.hint == true and app._readaloud_browsing_away == true)
+        check(w.hint == true and app._readaloud_browsing_away == true)
         ms:resume()
         runTimers()
-        assert(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING)
-        assert(#w.gotos == 0 and w.page == 10, "page-follow off: Play must not turn the page")
-        assert(w.hint == true and app._readaloud_browsing_away == true,
+        check(w.engine.plays == 1 and ms.state == ms.STATE.PLAYING)
+        check(#w.gotos == 0 and w.page == 10, "page-follow off: Play must not turn the page")
+        check(w.hint == true and app._readaloud_browsing_away == true,
             "page-follow off: Return stays while the view is off the mark")
     end
 
-    -- 8. Full-screen line view follows a paused jump, in one part and across parts.
-    w, ms, app = setup(1, 250)
-    local lines
-    ms._refreshLineView = MediaSync._refreshLineView
-    w.bar.lines_mode = true
-    w.bar.setLines = function(_, a, b, c) lines = {a, b, c} end
-    step(w, ms, function() ms:skipForward(30) end, "/a/part1.mp4", 280)
-    assert(lines and lines[2] == "p1-29" and lines[1] == "p1-28" and lines[3] == "p1-30",
-        "the paused line view shows the new mark, got " .. tostring(lines and lines[2]))
-    -- The cross-part start installs a new bar only through showPlaybackBar (stubbed): keep this one.
-    step(w, ms, function() ms:skipForward(30) end, "/a/part2.mp4", 10)
-    assert(lines[2] == "p2-2", "the paused line view follows a jump into another part, got " .. tostring(lines[2]))
+    -- 7. Next and previous chapter: One is in parts 1 and 2, Two in part 2, Three in part 3.
+    w, ms, app = setup(1, 50)
+    local list = {}
+    for _, u in ipairs(ms:_uniqueOverlayChapters()) do
+        list[#list + 1] = ("%s at %d, %d s"):format(u.ch.title, u.index, u.duration)
+    end
+    T.eq(table.concat(list, "; "), "One at 1, 420 s; Two at 3, 180 s; Three at 4, 300 s", "the chapters, each once")
+    local function next_() ms:nextChapter() end
+    local function prev() ms:prevChapter() end
+    step(w, ms, next_, "/a/part2.mp4", 120)     -- from part 1 past the rest of chapter One
+    step(w, ms, next_, "/a/part3.mp4", 0)
+    step(w, ms, next_, "/a/part3.mp4", 0)       -- the last chapter: stays
+    step(w, ms, prev, "/a/part2.mp4", 120)
+    step(w, ms, prev, "/a/part1.mp4", 0)        -- the start of chapter One, not of its second part
+    step(w, ms, prev, "/a/part1.mp4", 0)        -- the first chapter: stays
+    w, ms = setup(2, 50)                        -- chapter One, in its second part
+    step(w, ms, next_, "/a/part2.mp4", 120)
     timers = {}
 end
 
-print("Paused skips, scrubs and chapter picks show the new mark at once (cue, highlight, Return, time) without audio or page turns; Play follows unless the reader browsed away, even after several jumps across parts.")
+T.finish()

@@ -1,0 +1,70 @@
+diff --git a/cre.cpp b/cre.cpp
+index 6a6ac0001672df3f8653d55b964decfa637138f8..aa6a8f8b06a067fecae05280db836f26c61e764c 100644
+--- a/cre.cpp
++++ b/cre.cpp
+@@ -30,6 +30,10 @@ extern "C" {
+ #include "lvdocview.h"
+ #include "lvimg.h"
+ 
++#if defined(__ARM_NEON)
++#include <arm_neon.h>
++#endif
++
+ static void replaceColor( char * str, lUInt32 color ) {
+ 	// in line like "0 c #80000000",
+ 	// replace value of color
+@@ -3772,6 +3776,33 @@ static int clearSelection(lua_State *L) {
+ 	return 0;
+ }
+ 
++/* Swaps blue and red and inverts alpha in px_count pixels of four bytes. */
++static void convertColorBuffer(uint8_t * __restrict p, size_t px_count) {
++#if defined(__ARM_NEON)
++	// Eight pixels at a time, one register per channel
++	for (; px_count >= 8; px_count -= 8, p += 32) {
++		uint8x8x4_t px = vld4_u8(p);
++		const uint8x8_t b = px.val[0];
++		px.val[0] = px.val[2];
++		px.val[2] = b;
++		px.val[3] = vmvn_u8(px.val[3]);
++		vst4_u8(p, px);
++	}
++#endif
++	// The pixels left, and every pixel on other processors
++	while (px_count--) {
++		// Swap B <-> R
++		const uint8_t b = p[0];
++		p[0] = p[2];
++		p[2] = b;
++		// Invert A
++		p[3] ^= 0xFFu;
++
++		// Next pixel!
++		p+=4;
++	}
++}
++
+ static int drawCurrentPage(lua_State *L) {
+ 	CreDocument *doc = (CreDocument*) luaL_checkudata(L, 1, "credocument");
+ 	BlitBuffer *bb = (BlitBuffer*) lua_topointer(L, 2);
+@@ -3817,19 +3848,7 @@ static int drawCurrentPage(lua_State *L) {
+ 
+ 		/* CRe uses inverted alpha *and* BGRA pixel order, so, fix that up,
+ 		 * as we expect RGBA and straight alpha... */
+-		size_t px_count = w * h;
+-		uint8_t * __restrict p = bb->data;
+-		while (px_count--) {
+-			// Swap B <-> R
+-			const uint8_t b = p[0];
+-			p[0] = p[2];
+-			p[2] = b;
+-			// Invert A
+-			p[3] ^= 0xFFu;
+-
+-			// Next pixel!
+-			p+=4;
+-		}
++		convertColorBuffer(bb->data, w * h);
+ 	}
+ 	else {
+ 		/* Set DrawBuf to 8bpp */

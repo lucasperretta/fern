@@ -1,0 +1,2342 @@
+[
+ {
+  "id": "reader",
+  "name": "Book page",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerview.lua:185",
+  "trigger": "Open a book",
+  "measurements": "reader",
+  "book_page": true,
+  "states": [
+   {
+    "tag": "reflowable",
+    "condition": "An EPUB page",
+    "pictures": [
+     {"asset": "b760a98491f7003b", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[500, 176, 263, 50], [23, 346, 1217, 47], [25, 410, 1215, 47], [24, 474, 142, 47], [84, 561, 1156, 43], [23, 625, 1216, 47], [24, 685, 1139, 51], [85, 776, 1156, 47], [23, 840, 1217, 47], [23, 904, 689, 47], [84, 991, 1156, 47], [22, 1055, 1219, 47]]}
+    ]
+   },
+   {
+    "tag": "bookmarked",
+    "condition": "The page has a bookmark mark in its corner",
+    "pictures": [
+     {"asset": "3ab06751158d30dc", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#ffff33"], "bands": [[1232, 15, 17, 17], [500, 176, 263, 50], [23, 346, 1217, 47], [25, 410, 1215, 47], [24, 474, 142, 47], [84, 561, 1156, 43], [23, 625, 1216, 47], [24, 685, 1139, 51], [85, 776, 1156, 47], [23, 840, 1217, 47], [23, 904, 689, 47], [84, 991, 1156, 47]]}
+    ]
+   },
+   {
+    "tag": "fixed-layout",
+    "condition": "A PDF page",
+    "pictures": [
+     {"asset": "9538e444d7313bcb", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [487, 647], "colors": ["#ffffff", "#fefefe", "#fdfdfd", "#fcfcfc"], "bands": [[17, 16, 478, 64], [17, 183, 1195, 40], [17, 243, 931, 40], [17, 341, 1165, 37], [17, 401, 1209, 40], [16, 461, 570, 31], [18, 559, 1182, 41], [18, 619, 1202, 40], [16, 679, 183, 31], [17, 777, 1221, 41], [17, 837, 1178, 40], [17, 897, 221, 31]]}
+    ]
+   },
+   {
+    "tag": "scrolling",
+    "condition": "Pages follow each other without turns",
+    "pictures": [
+     {"asset": "8b14551bc0ffcd9c", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[395, 33, 472, 49], [24, 202, 1218, 47], [22, 266, 1218, 47], [24, 330, 626, 47], [85, 417, 1154, 47], [23, 481, 1218, 47], [23, 541, 593, 51], [84, 632, 1162, 47], [24, 696, 1217, 47], [25, 760, 383, 47], [84, 847, 1156, 47], [23, 911, 1217, 43]]}
+    ]
+   },
+   {
+    "tag": "overlap-mark",
+    "reach": "A paged file with overlap on",
+    "condition": "A mark shows where the last view ended",
+    "pictures": [
+     {"asset": "d25df13ed41d784f", "kind": "render", "date": "2026-12-23", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fefefe", "#fdfdfd", "#fcfcfc"], "bands": [[191, 505, 1254, 32], [191, 557, 1241, 42], [191, 619, 371, 33], [191, 722, 1276, 42], [191, 785, 1197, 42], [191, 847, 115, 33], [192, 950, 1189, 42], [190, 1012, 1288, 42], [262, 1075, 3, 5], [191, 1084, 114, 33], [191, 1178, 1267, 42], [370, 1240, 917, 9]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "condition": "Night mode is on",
+    "pictures": [
+     {"asset": "d8d4f32bce625ac5", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#ffffff"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "The Kobo is turned",
+    "pictures": [
+     {"asset": "40e5bdd590993e65", "kind": "render", "date": "2026-12-23", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#000000"], "bands": [[82, 46, 1575, 47], [23, 110, 1577, 47], [83, 197, 1572, 47], [24, 261, 975, 47], [84, 348, 1573, 43], [25, 412, 1631, 47], [23, 476, 437, 36], [85, 563, 1571, 47], [23, 627, 1537, 47], [84, 714, 1572, 47], [24, 777, 1607, 48], [84, 865, 1573, 47]]}
+    ]
+   },
+   {
+    "tag": "margin-page-numbers",
+    "reach": "Turn on Show stable page numbers in margin in a book that has them",
+    "condition": "Small page numbers in the margin, beside the lines where those pages begin. They come from the publisher or from a set number of characters per page.",
+    "builder": "frontend/apps/reader/modules/readerpagemap.lua:127",
+    "pictures": [
+     {"asset": "2b047dd6813b4e9c", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[22, 46, 1218, 47], [24, 110, 626, 47], [85, 197, 1154, 47], [23, 261, 1218, 47], [23, 325, 572, 47], [84, 412, 1162, 47], [24, 476, 1217, 47], [25, 540, 383, 47], [84, 624, 1165, 50], [23, 691, 1217, 43], [24, 755, 288, 36], [84, 842, 1156, 47]]}
+    ]
+   },
+   {
+    "tag": "alt-status-bar",
+    "reach": "Text › More text options › Page layout › Alt Status Bar in an EPUB",
+    "condition": "A status line at the top of the page, only in page view",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:1249",
+    "pictures": [
+     {"asset": "0d57d8900f5e5cc6", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[15, 15, 1234, 21], [15, 37, 1234, 7], [24, 88, 1118, 47], [85, 175, 1156, 47], [23, 239, 1217, 47], [23, 303, 689, 47], [84, 390, 1156, 47], [22, 454, 1219, 47], [23, 517, 828, 48], [84, 605, 1157, 36], [23, 669, 1218, 47], [25, 733, 953, 47]]}
+    ]
+   },
+   {
+    "tag": "two-columns",
+    "reach": "Text › More text options › Page layout › Two Columns in an EPUB",
+    "condition": "Two columns that count as one page, only in page view. The code allows them in portrait too.",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:1233",
+    "pictures": [
+     {"asset": "52b16588c0e18952", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[85, 46, 1156, 47], [24, 110, 1216, 47], [23, 174, 1218, 47], [24, 238, 1217, 47], [25, 302, 1214, 47], [22, 366, 991, 47], [84, 453, 1157, 47], [23, 517, 1218, 47], [23, 581, 1218, 47], [23, 645, 1217, 47], [23, 709, 1216, 47], [23, 772, 1217, 71]]}
+    ]
+   },
+   {
+    "tag": "saved-highlights",
+    "reach": "Open a page with a saved highlight",
+    "condition": "The passage is lightened, underlined, struck through or inverted, in the color of the highlight",
+    "builder": "frontend/apps/reader/modules/readerview.lua:240",
+    "pictures": [
+     {"asset": "d0158fa52d9ea030", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#ffff33"], "bands": [[22, 46, 1218, 47], [24, 110, 626, 47], [85, 197, 1154, 47], [23, 261, 1218, 47], [23, 325, 572, 47], [84, 412, 1162, 47], [151, 461, 1095, 4], [24, 476, 1217, 47], [22, 525, 922, 4], [25, 540, 383, 47], [84, 627, 1156, 47], [23, 691, 1219, 43]]}
+    ]
+   },
+   {
+    "tag": "note-marks",
+    "reach": "Choose a Note marker under Settings › Reading › Highlights, then open a page whose highlight has a note",
+    "condition": "An underline, a line at the side or a mark at the side of that highlight. None is chosen at first.",
+    "builder": "frontend/apps/reader/modules/readerview.lua:710",
+    "pictures": [
+     {"asset": "ede34b6302ab4afc", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#ffff33"], "bands": [[22, 46, 1218, 47], [24, 110, 626, 47], [85, 197, 1154, 47], [103, 246, 821, 3], [23, 261, 1218, 47], [23, 325, 572, 47], [84, 412, 1162, 47], [151, 461, 1095, 4], [24, 476, 1217, 47], [22, 525, 922, 4], [25, 540, 383, 47], [84, 627, 1156, 47]]},
+     {"asset": "0fb99c9bd585a6a2", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#ffff33"], "bands": [[22, 46, 1218, 47], [24, 110, 626, 47], [85, 197, 1154, 47], [23, 261, 1218, 47], [23, 325, 572, 47], [84, 412, 1162, 47], [151, 461, 1095, 4], [24, 476, 1217, 47], [22, 525, 922, 4], [25, 540, 383, 47], [84, 627, 1156, 47], [23, 691, 1219, 43]]},
+     {"asset": "49f4f0e8ee598ca1", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#ffff33"], "bands": [[22, 46, 1218, 47], [24, 110, 626, 47], [85, 197, 1154, 47], [23, 261, 1218, 47], [23, 325, 572, 47], [84, 412, 1162, 47], [151, 461, 1095, 4], [24, 476, 1217, 47], [22, 525, 922, 4], [25, 540, 383, 47], [84, 627, 1156, 47], [23, 691, 1219, 43]]}
+    ]
+   },
+   {
+    "tag": "tapped-link",
+    "reach": "Tap a link in a PDF",
+    "condition": "An outline around the link for a moment, then Fern follows it. A tap while the outline shows removes it and cancels the link. An EPUB follows a link without an outline.",
+    "builder": "frontend/apps/reader/modules/readerlink.lua:689",
+    "pictures": [
+     {"asset": "c5cab97e3f5c5a09", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fefefe", "#fdfdfd", "#fcfcfc"], "bands": [[173, 163, 353, 47], [173, 286, 881, 30], [173, 330, 687, 30], [173, 403, 860, 27], [173, 447, 892, 30], [172, 491, 421, 23], [174, 564, 872, 30], [174, 608, 887, 30], [172, 652, 135, 23], [173, 725, 901, 30], [173, 769, 869, 30], [173, 813, 163, 23]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "With Act on button down on, as it is at first, a page button turns the page as it goes down, and a hold does nothing. With it off, a short press turns the page on release and a hold goes to the first or last page. While a player is in front, the page buttons control the audio instead, unless Page buttons control audio is off."
+  ]
+ },
+ {
+  "id": "book-opening",
+  "name": "Opening",
+  "where": "both",
+  "builder": "patches/2-book-opening-hourglass.lua:233",
+  "trigger": "Open a book: from Home, the file browser, a list of books or Continue reading, as the previous, next or a random one, or as the last book when Fern starts",
+  "measurements": "opening",
+  "behavior": ["A book that is laid out again in place shows no card."],
+  "states": [
+   {
+    "tag": "with-progress",
+    "reach": "Tap a book",
+    "condition": "The book card with saved progress",
+    "pictures": [
+     {"asset": "964be1a1d0eafe13", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 697, 960, 286], "stored": [632, 840], "colors": ["#ffffff", "#6e3c3a", "#353535", "#000000"], "bands": [[202, 740, 860, 182], [364, 925, 294, 14]]}
+    ]
+   },
+   {
+    "tag": "without-progress",
+    "reach": "Tap a book",
+    "condition": "A book never opened",
+    "pictures": [
+     {"asset": "6883d401823ca1fc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 697, 960, 286], "stored": [632, 840], "colors": ["#ffffff", "#6e3c3a", "#e1e8e4", "#353535"], "bands": [[202, 740, 860, 182]]}
+    ]
+   },
+   {
+    "tag": "not-indexed",
+    "reach": "Tap a book",
+    "condition": "No cover or details yet",
+    "pictures": [
+     {"asset": "501c025976152a35", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 692, 960, 296], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#e1e8e4", "#353535"], "bands": [[198, 735, 864, 34], [196, 795, 725, 57], [197, 857, 844, 57]]}
+    ]
+   },
+   {
+    "tag": "no-cover",
+    "reach": "Tap a book without a cover",
+    "condition": "The title and the author are known, but there is no place for a cover: the text starts at the left edge. Once reading a cover has taken over 100 ms, books whose cover is not one of the two kept ready look like this too, until Fern restarts. The first show of a Storyteller cover does not count.",
+    "builder": "patches/2-book-opening-hourglass.lua:246",
+    "pictures": [
+     {"asset": "cd47a64e3b87e7a4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 697, 960, 286], "stored": [632, 840], "colors": ["#ffffff", "#e1e8e4", "#353535", "#000000"], "bands": [[198, 740, 864, 34], [196, 800, 610, 57], [196, 863, 228, 38]]}
+    ]
+   },
+   {
+    "tag": "long-title",
+    "reach": "Tap a book",
+    "condition": "Two lines",
+    "pictures": [
+     {"asset": "86aa6993c05a116a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 666, 960, 348], "stored": [632, 840], "colors": ["#ffffff", "#3f553e", "#000000", "#353535"], "bands": [[202, 709, 860, 182], [361, 895, 154, 35]]}
+    ]
+   },
+   {
+    "tag": "night-mode",
+    "reach": "Tap a book",
+    "condition": "Night mode is on",
+    "pictures": [
+     {"asset": "29849ccf8261db39", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 697, 960, 286], "stored": [632, 840], "colors": ["#000000", "#6e3c3a", "#1e171b", "#cacaca"], "bands": [[167, 712, 930, 256]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "reach": "Tap a book",
+    "condition": "The Kobo is turned",
+    "pictures": [
+     {"asset": "20df61763cd82e05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [360, 489, 960, 286], "stored": [840, 632], "colors": ["#ffffff", "#6e3c3a", "#e1e8e4", "#353535"], "bands": [[410, 532, 860, 182]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-loading",
+  "name": "Loading bar",
+  "where": "book",
+  "builder": "patches/FernLoadingBar.lua:155",
+  "trigger": "The open book is laid out again for more than two seconds, or its narration is prepared in the background",
+  "measurements": "loading-bar",
+  "behavior": ["When the work ends, the bar leaves the page."],
+  "states": [
+   {
+    "tag": "known-share",
+    "reach": "The book is laid out again, or another long wait in a book",
+    "condition": "A share of the work is done",
+    "pictures": [
+     {"asset": "d3101ef1a8e7e3a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#e5e5e5"], "bands": [[111, 347, 972, 29], [112, 421, 881, 38], [112, 495, 868, 38], [112, 569, 296, 29], [110, 717, 908, 38], [112, 791, 927, 38], [112, 865, 529, 38], [111, 939, 972, 29], [112, 1013, 881, 38], [112, 1087, 868, 38], [112, 1161, 296, 29], [110, 1309, 908, 38]]}
+    ]
+   },
+   {
+    "tag": "unknown-share",
+    "reach": "The book is laid out again, or another long wait in a book",
+    "condition": "A sliding part: the amount of work is not known",
+    "pictures": [
+     {"asset": "3fb7c47e03881aea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#e5e5e5"], "bands": [[111, 347, 972, 29], [112, 421, 881, 38], [112, 495, 868, 38], [112, 569, 296, 29], [110, 717, 908, 38], [112, 791, 927, 38], [112, 865, 529, 38], [111, 939, 972, 29], [112, 1013, 881, 38], [112, 1087, 868, 38], [112, 1161, 296, 29], [110, 1309, 908, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-chapters",
+  "name": "Chapters",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1125",
+  "trigger": "Book › Chapters",
+  "measurements": "list",
+  "opens": {"The menu button": ["reader-chapter-search/field"], "Hold a chapter": ["reader-chapters/held"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Contents with the current chapter",
+    "pictures": [
+     {"asset": "ff2b6274200f43a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#252a24", "#c7cabd"], "bands": [[47, 30, 1158, 64], [45, 103, 205, 29], [60, 195, 1145, 29], [112, 304, 1093, 29], [112, 410, 1099, 29], [112, 516, 1094, 29], [116, 622, 1089, 29], [64, 728, 1146, 38], [64, 837, 1147, 29], [104, 946, 1107, 29]]}
+    ]
+   },
+   {
+    "tag": "search-results",
+    "reach": "Book › Chapters › Search",
+    "condition": "Matching titles remain under their parent chapters. Tap Search in the header to close the field and show all chapters.",
+    "builder": "patches/FernNavigation.lua:1161",
+    "pictures": [
+     {"asset": "58f188565c4293ad", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fefdf7", "#ffffff", "#fcfdf5", "#fdfef7"], "bands": [[48, 30, 1158, 64], [44, 104, 206, 28], [44, 176, 1176, 96], [60, 322, 1150, 40], [112, 432, 1092, 38]]}
+    ]
+   },
+   {
+    "tag": "none",
+    "condition": "The page says “This book has no contents.” Book map and Go to page are still available.",
+    "pictures": [
+     {"asset": "0bf9daadff8397c8", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[47, 30, 1158, 58], [45, 103, 205, 29], [593, 804, 78, 6], [593, 828, 78, 6], [593, 852, 78, 6], [311, 919, 641, 38], [313, 1009, 638, 38]]}
+    ]
+   },
+   {
+    "tag": "held",
+    "reach": "Book › Chapters › hold a chapter",
+    "condition": "A notice shows the full chapter title.",
+    "builder": "patches/FernNavigation.lua:1158",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "8697d901f5f1caaf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [485, 786, 294, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[529, 825, 201, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-goto",
+  "name": "Go to page",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1327",
+  "trigger": "Book › Go to page, or a gesture set to Go to page",
+  "measurements": "text-input",
+  "opens": {"Skim": ["reader-skim"], "Hold Pin current page": ["reader-goto/remove-pin"]},
+  "states": [
+   {
+    "tag": "field",
+    "reach": "Book panel › Go to page",
+    "condition": "Page number or percentage",
+    "pictures": [
+     {"asset": "a48b948aa039643f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 1182], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[137, 285, 285, 53], [137, 356, 404, 31], [1017, 488, 101, 27], [132, 543, 1000, 6], [132, 569, 1000, 90], [284, 721, 697, 37], [280, 843, 702, 37], [281, 965, 700, 37], [247, 1087, 747, 37], [132, 1181, 491, 96], [132, 1301, 660, 96]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "In landscape, the number pad and the page controls sit side by side. The window has a Page and % switch.",
+    "reach": "Book panel › Go to page",
+    "pictures": [
+     {"asset": "6a0833c266f2ca97", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [160, 225, 1360, 814], "stored": [840, 632], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[201, 261, 285, 53], [201, 332, 404, 31], [703, 447, 693, 44], [196, 519, 622, 6], [196, 545, 1201, 90], [196, 657, 1200, 96], [914, 813, 495, 37], [196, 909, 852, 96]]}
+    ]
+   },
+   {
+    "tag": "remove-pin",
+    "reach": "Pin a page in Go to page, then tap Remove pinned page",
+    "condition": "The question shows the pinned location and offers Cancel and Remove.",
+    "builder": "patches/FernNavigation.lua:1445",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "69706740f77649c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 192, 1072, 1296], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 228, 285, 53], [137, 299, 404, 31], [1017, 431, 101, 27], [132, 486, 1000, 6], [132, 512, 1000, 90], [111, 637, 1042, 8], [136, 686, 600, 55], [144, 818, 441, 37], [132, 913, 1000, 96], [111, 1035, 1042, 32], [132, 1124, 1000, 96], [132, 1238, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "percent",
+    "condition": "Choose percentage mode to go to a fraction of the book.",
+    "pictures": [
+     {"asset": "d838bd5ece5cb1a4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 1182], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[137, 285, 285, 53], [137, 356, 404, 31], [145, 446, 972, 69], [132, 543, 1000, 6], [132, 569, 1000, 90], [284, 721, 697, 37], [280, 843, 702, 37], [281, 965, 700, 37], [247, 1087, 747, 37], [132, 1181, 491, 96], [132, 1301, 999, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-map",
+  "name": "Book map",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1713",
+  "trigger": "Book › Browse pages › Book map",
+  "measurements": "stock-view",
+  "opens": {
+   "The menu button": ["reader-map/menu"],
+   "About book map, or Available gestures": ["reader-map/help"],
+   "A place in the map": ["page-browser/thumbnails"]
+  },
+  "states": [
+   {
+    "tag": "map",
+    "condition": "The default map shows a bar for each chapter and fills the current chapter up to the current page.",
+    "pictures": [
+     {"asset": "43b2e8c3ccc32be7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#252a24"], "bands": [[51, 30, 1154, 59], [137, 103, 450, 31], [53, 178, 178, 24], [52, 236, 1153, 29], [52, 277, 135, 20], [52, 329, 1159, 29], [52, 370, 309, 20], [52, 422, 1160, 29], [52, 463, 328, 20], [56, 516, 1149, 28], [52, 556, 425, 20], [53, 612, 201, 31]]}
+    ]
+   },
+   {
+    "tag": "overview",
+    "reach": "Navigation tools › hold Book map",
+    "condition": "“Book map (overview)” puts ten book pages in each row. Longer books span several map pages. The overview has its own menu and help.",
+    "builder": "patches/FernNavigation.lua:1713",
+    "pictures": [
+     {"asset": "ecc11e6a66bd0d66", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[51, 30, 1154, 59], [137, 103, 450, 31], [44, 180, 1176, 104], [44, 310, 1176, 104], [44, 440, 1176, 104], [44, 570, 1176, 104], [44, 700, 1176, 104], [44, 830, 1176, 104], [44, 960, 1176, 104], [44, 1090, 1176, 104], [44, 1220, 1176, 104], [44, 1350, 1176, 104]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Book map › menu button",
+    "condition": "The menu has help, view choices and settings for the chapter levels and page slots.",
+    "builder": "patches/FernNavigation.lua:1794",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "0574c06ab88314a0", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 354, 1072, 972], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 403, 973, 55], [147, 521, 577, 44], [147, 609, 385, 36], [142, 819, 979, 40], [142, 898, 855, 88], [144, 1007, 980, 88], [147, 1143, 965, 43], [145, 1250, 967, 45]]}
+    ]
+   },
+   {
+    "tag": "help",
+    "reach": "Book map › the menu button › About book map or Available gestures",
+    "condition": "Two long message boxes: one about the map, one about its gestures",
+    "builder": "frontend/ui/widget/bookmapwidget.lua:1524",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "64f3f3c21591e91b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 609, 1072, 461], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[147, 658, 962, 55], [144, 783, 944, 38], [140, 847, 929, 38], [141, 893, 100, 29], [140, 957, 887, 38], [142, 1003, 140, 29]]}
+    ]
+   },
+   {
+    "tag": "flat",
+    "condition": "The flat map shows chapter bands with a pager.",
+    "pictures": [
+     {"asset": "e54ef4ea58b84357", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [44, 180, 1176, 1274], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f"], "bands": [[59, 195, 1146, 89], [59, 310, 1146, 3], [535, 350, 193, 21], [59, 411, 1146, 3], [59, 440, 1146, 104], [59, 570, 1146, 104], [59, 700, 1146, 3], [550, 740, 164, 21], [59, 801, 1146, 3], [59, 830, 1146, 3], [621, 871, 22, 22], [59, 931, 1146, 3]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-browser",
+  "name": "Page browser",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1950",
+  "trigger": "Book › Browse pages › Page browser",
+  "measurements": "stock-view",
+  "behavior": ["Without an Edit mode, a hold on a page sets or removes its bookmark at once."],
+  "opens": {
+   "The menu button": ["page-browser/menu"],
+   "The two help rows": ["page-browser/help"],
+   "Hold a page in an Edit mode": ["page-browser/held"],
+   "The row that starts or edits a chapter": ["reader-chapter-edit/entry"],
+   "Hold a place in the ribbon at the bottom": ["reader-map/map"]
+  },
+  "states": [
+   {
+    "tag": "thumbnails",
+    "condition": "Small pages",
+    "pictures": [
+     {"asset": "1cb021aff94e348d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#666666", "#c7cabd"], "bands": [[51, 30, 1154, 59], [137, 103, 262, 24], [195, 218, 873, 5], [195, 234, 873, 5], [195, 250, 873, 5], [195, 266, 873, 5], [195, 282, 873, 5], [195, 298, 873, 5], [195, 314, 873, 5], [195, 330, 873, 5], [195, 346, 873, 5], [195, 362, 873, 5]]}
+    ]
+   },
+   {
+    "tag": "pending",
+    "condition": "A missing thumbnail leaves its page position in the grid.",
+    "pictures": [
+     {"asset": "e182c3f1c10a57bb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#666666", "#c7cabd"], "bands": [[51, 30, 1154, 59], [137, 103, 262, 24], [195, 218, 873, 5], [195, 234, 873, 5], [195, 250, 873, 5], [195, 266, 873, 5], [195, 282, 873, 5], [195, 298, 873, 5], [195, 314, 873, 5], [195, 330, 873, 5], [195, 346, 873, 5], [195, 362, 873, 5]]}
+    ]
+   },
+   {
+    "tag": "menu",
+    "reach": "Page browser › menu button",
+    "condition": "The menu has help, preload and controls for the thumbnail grid and chapter ribbon.",
+    "builder": "patches/FernNavigation.lua:2083",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "e1b3decd73db8262", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 320, 1072, 1039], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 369, 973, 55], [142, 470, 982, 88], [144, 579, 980, 88], [147, 705, 325, 44], [147, 793, 613, 44], [147, 881, 422, 44], [142, 952, 855, 88], [147, 1078, 551, 44], [147, 1176, 965, 43], [145, 1283, 967, 45]]}
+    ]
+   },
+   {
+    "tag": "help",
+    "reach": "Page browser › the menu button › one of the two help rows",
+    "condition": "Two long message boxes: one about the page browser, one about its gestures",
+    "builder": "frontend/ui/widget/pagebrowserwidget.lua:1146",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "45f6b5fb1fa9e320", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 664, 1072, 351], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[147, 713, 962, 55], [142, 838, 940, 38], [141, 884, 280, 29], [144, 948, 690, 38]]}
+    ]
+   },
+   {
+    "tag": "held",
+    "reach": "Page browser › hold a page while an Edit mode in Custom layout features is on",
+    "condition": "A small window: Toggle page bookmark, and rows to start, edit or remove a chapter or a hidden part",
+    "builder": "frontend/ui/widget/pagebrowserwidget.lua:1782",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "9070f99e639e232b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 650, 1072, 380], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 686, 973, 56], [135, 757, 262, 24], [151, 841, 471, 46], [145, 956, 473, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-skim",
+  "name": "Skim",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1484",
+  "trigger": "Book › Browse pages › Skim document, or Go to page › Skim",
+  "measurements": "skim",
+  "opens": {"The current page": ["reader-goto/field"], "Hold the bookmark button": ["reader-marks"]},
+  "states": [
+   {
+    "tag": "centered",
+    "condition": "The window shows the current chapter and page, a position bar, page steps, and chapter and bookmark controls.",
+    "pictures": [
+     {"asset": "1c31c87a196ddd2b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 1088, 1072, 542], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 1122, 974, 58], [137, 1195, 310, 31], [160, 1274, 944, 64], [132, 1370, 998, 96], [134, 1500, 998, 96]]}
+    ]
+   },
+   {
+    "tag": "top-or-bottom",
+    "reach": "Skim dialog position changed",
+    "condition": "A narrow bar places navigation and the position control at the configured edge.",
+    "pictures": [
+     {"asset": "f199ec164a98b806", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#31382f"], "bands": [[15, 1462, 1234, 4], [64, 1494, 1136, 64], [36, 1582, 1068, 80]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-return",
+  "name": "Back to a page",
+  "where": "book",
+  "builder": "patches/2-fern-consistency-jump-undo.lua:19",
+  "trigger": "Jump from Chapters, a link, a mark, Go to page, Book map, Page browser, Skim or Browse annotations",
+  "measurements": "undo-bar",
+  "behavior": ["Find in book does not bring it: its own bar leads back."],
+  "states": [
+   {
+    "tag": "shown",
+    "reach": "Jump from Chapters, a link, a mark or Go to page",
+    "condition": "Only a button, “Back to p. %1”, without a sentence",
+    "pictures": [
+     {"asset": "a753d39cd7e2a0b9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [399, 895, 465, 169], "stored": [632, 840], "colors": ["#f5f5f5", "#ffffff", "#353535", "#888888"], "bands": [[489, 958, 289, 49]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-footnote",
+  "name": "Footnote",
+  "where": "book",
+  "builder": "patches/2-fern-reading-footnote.lua:145",
+  "trigger": "Tap a footnote link while footnotes open in a popup, as they do at first",
+  "measurements": "footnote",
+  "behavior": ["With that setting off the link goes to the note’s place in the book."],
+  "states": [
+   {
+    "tag": "shown",
+    "reach": "Tap a footnote link",
+    "condition": "The note over the page, with “Go to note” under it when the note can be opened at its place",
+    "builder": "patches/2-fern-reading-footnote.lua:166",
+    "pictures": [
+     {"asset": "3fc830cb583a89ae", "kind": "render", "date": "2026-12-25", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1219, 1074, 436], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#909090"], "bands": [[141, 1267, 976, 43], [132, 1390, 1000, 46], [131, 1449, 854, 45], [131, 1568, 984, 27]]}
+    ]
+   },
+   {
+    "tag": "without-go-to-note",
+    "reach": "Tap a footnote link whose note has no place to go to",
+    "condition": "The same sheet without the “Go to note” row",
+    "builder": "patches/2-fern-reading-footnote.lua:164",
+    "pictures": [
+     {"asset": "86e3ace70d257ab7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 1343, 1074, 312], "stored": [632, 840], "colors": ["#fdfdfd", "#ffffff", "#353535", "#000000"], "bands": [[141, 1391, 976, 43], [130, 1513, 1003, 38], [131, 1563, 247, 29]]}
+    ]
+   },
+   {
+    "tag": "low",
+    "reach": "Tap a footnote link",
+    "condition": "The link is low on the page, so the note stands at the top; here with “Go to note”",
+    "pictures": [
+     {"asset": "0ebbadab85781048", "kind": "render", "date": "2026-12-25", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 20, 1074, 585], "stored": [632, 840], "colors": ["#fffdf6", "#000000", "#31382f", "#909090"], "bands": [[141, 68, 976, 43], [134, 196, 999, 68], [133, 284, 999, 68], [130, 372, 837, 62], [131, 518, 984, 27]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-image",
+  "name": "Image viewer",
+  "where": "both",
+  "builder": "patches/FernNavigation.lua:2317",
+  "trigger": "Hold a picture in a book, or a panel in a comic or PDF with Allow panel zoom on",
+  "measurements": "stock-view",
+  "opens": {"A tap on the picture": ["reader-image/controls"]},
+  "states": [
+   {
+    "tag": "picture",
+    "reach": "Hold a picture in a book",
+    "condition": "The picture fills the viewer. A named picture can have a title and a close button.",
+    "pictures": [
+     {"asset": "1862aa2c12fea912", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#d9d9d9", "#4d4d4d"], "bands": [[44, 37, 1161, 36], [61, 536, 1142, 19], [130, 578, 1004, 19], [200, 619, 864, 20], [270, 661, 724, 20], [339, 703, 586, 19], [409, 745, 446, 19], [479, 787, 306, 19], [548, 828, 168, 20]]}
+    ],
+    "builder": "patches/FernNavigation.lua:2317"
+   },
+   {
+    "tag": "controls",
+    "reach": "Hold a picture in a book",
+    "condition": "Its buttons for zoom, rotation and close",
+    "pictures": [
+     {"asset": "374bb1ea73b48390", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [30, 1572, 1203, 92], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[116, 1587, 968, 62]]}
+    ]
+   },
+   {
+    "tag": "comic-panel",
+    "reach": "Hold a panel in a comic or PDF with Allow panel zoom on",
+    "condition": "The panel under the finger alone on the whole screen, without a title bar, turned when that fits better. The setting is on at first for CBZ and CBT files.",
+    "builder": "frontend/apps/reader/modules/readerhighlight.lua:1625",
+    "pictures": [
+     {"asset": "54a6801bb7d77acc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e4e4e4", "#535353", "#404040"], "bands": [[92, 643, 1080, 578]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reading-footer",
+  "name": "Reading footer",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:2252",
+  "trigger": "Under the page",
+  "measurements": "reader",
+  "book_page": true,
+  "states": [
+   {
+    "tag": "shown",
+    "condition": "One line at the foot of the page with the chosen indicators, here the time and the battery",
+    "behavior": [
+     "With Lock status bar off, a tap at the foot of the page turns it on or off, or moves to the next item when one shows at a time. The Toggle status bar gesture does the same. An item with nothing to show is passed over.",
+     "With no item to show it is hidden, and no empty strip stays. It returns when an item is turned on."
+    ],
+    "pictures": [
+     {"asset": "60f4a823fb22f54b", "kind": "render", "date": "2026-12-22", "note": "Off in a new install. Shows the time and the battery only.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1640, 1264, 40], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[502, 1655, 259, 10]]}
+    ]
+   },
+   {
+    "tag": "hidden",
+    "condition": "Off, as in a new install: the page ends with its text",
+    "behavior": [
+     "With Lock status bar off, a tap at the foot of the page turns it on or off, or moves to the next item when one shows at a time. The Toggle status bar gesture does the same. An item with nothing to show is passed over.",
+     "With no item to show it is hidden, and no empty strip stays. It returns when an item is turned on."
+    ],
+    "pictures": [
+     {"asset": "0199c3e8b415af73", "kind": "render", "date": "2026-12-22", "note": "Fourth page of the invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[85, 46, 1156, 47], [23, 110, 1217, 47], [23, 174, 689, 47], [84, 261, 1156, 47], [22, 325, 1219, 47], [23, 388, 828, 48], [84, 476, 1157, 36], [23, 540, 1218, 47], [25, 604, 953, 47], [84, 691, 1158, 47], [22, 755, 1218, 47], [24, 819, 626, 47]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-status",
+  "name": "Book status",
+  "where": "book",
+  "builder": "patches/2-fern-book-info.lua:103",
+  "trigger": "Book › Book details › Book status, or More actions at the end of a book",
+  "measurements": "stock-view",
+  "opens": {"The review": ["reader-status/review-field"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The book card shows reading progress. Below it are Reading, On hold and Finished, the reading statistics, a rating and the Review row.",
+    "pictures": [
+     {"asset": "27b6d9a837a61bf3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 321, 1072, 1038], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#7e552e", "#31382f"], "bands": [[132, 370, 983, 42], [140, 489, 976, 315], [132, 834, 1000, 90], [286, 976, 703, 36], [265, 1041, 786, 31], [398, 1131, 469, 55], [146, 1241, 967, 76]]}
+    ]
+   },
+   {
+    "tag": "review-field",
+    "condition": "Enter a review and choose Save review.",
+    "builder": "patches/2-fern-book-info.lua:80",
+    "measurements": "text-input",
+    "reach": "Book status › Review",
+    "pictures": [
+     {"asset": "e21a7e01624fec64", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [122, 199, 1019, 725], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[152, 234, 161, 36], [137, 302, 989, 4], [161, 328, 941, 351], [315, 736, 690, 33], [137, 800, 989, 5], [137, 834, 989, 75]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-end",
+  "name": "End of book",
+  "where": "book",
+  "builder": "patches/2-fern-book-info.lua:170",
+  "trigger": "Turn past the last page",
+  "measurements": "message-box",
+  "opens": {
+   "Book status": ["reader-status"],
+   "Open next file": ["reader-end/next-file"],
+   "Delete file": ["file-delete/confirm"]
+  },
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "A book card with a rating, Mark as finished or Mark as reading, Open next file, File browser and More actions. More actions contains Go to beginning, Book status and Delete file.",
+    "measurements": "button-dialog",
+    "pictures": [
+     {"asset": "5f2389d0ac35ae4d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 377, 1072, 925], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#e7d4b7", "#31382f"], "bands": [[130, 426, 985, 42], [140, 545, 691, 270], [132, 845, 1000, 96], [147, 1010, 966, 38], [144, 1116, 283, 32], [146, 1223, 967, 28]]}
+    ]
+   },
+   {
+    "tag": "next-file",
+    "reach": "Turn past the last page while End of book is set to open the next file",
+    "condition": "“Searching next file…”",
+    "builder": "frontend/apps/reader/modules/readerstatus.lua:130",
+    "pictures": [
+     {"asset": "f1e5f947c8b03c11", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [407, 786, 449, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[453, 825, 352, 38]]}
+    ]
+   },
+   {
+    "tag": "no-next-file",
+    "reach": "Open next file at the end of a book, or a gesture set to open the next or previous file, when there is none",
+    "condition": "“This is the last file in the folder. No next file to open.”, or “Could not open next file. Sort by date does not support this feature.”",
+    "builder": "frontend/apps/reader/modules/readerstatus.lua:189",
+    "pictures": [
+     {"asset": "970fb8f64f8d907d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[135, 761, 974, 42], [144, 896, 354, 38]]}
+    ]
+   },
+   {
+    "tag": "marked-finished",
+    "reach": "Set the end-of-book action to mark the book as finished, then turn past its last page",
+    "condition": "A notice says “You’ve reached the end” and confirms that the book is marked as finished.",
+    "builder": "patches/2-fern-book-info.lua:705",
+    "pictures": [
+     {"asset": "2942c33fe67bdf9b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 761, 975, 42], [140, 896, 556, 29]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reading-statistics",
+  "name": "Reading statistics",
+  "where": "both",
+  "builder": "patches/FernStatistics.lua:1129–1142",
+  "trigger": "Library › Reading statistics, or Reading tools in a book",
+  "measurements": "message-box",
+  "behavior": ["The Sleep screen has its own reading progress summary."],
+  "opens": {
+   "Current book": ["reading-statistics/this-book"],
+   "A book": ["reading-statistics/one-book"],
+   "Reading progress": ["reading-statistics/last-week", "reading-statistics/nothing-recent"],
+   "Estimated reading time left, or Estimated finish date": ["reading-statistics/time-left"],
+   "Days reading this book": ["statistics-periods/days-of-book"],
+   "Time spent reading today": ["statistics-day"],
+   "Time range": ["statistics-periods/listed"],
+   "Calendar view": ["statistics-calendar"],
+   "Today’s timeline": ["statistics-day"],
+   "Settings": ["reading-statistics-page"],
+   "Reset statistics": ["statistics-reset"]
+  },
+  "states": [
+   {
+    "tag": "this-book",
+    "reach": "Reading statistics › Current book, in a book",
+    "condition": "This book shows time, pages, an estimate of the time left, the last seven days and today’s figures.",
+    "measurements": "data-list",
+    "pictures": [
+     {"asset": "04c5c02fac5d4844", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fefdf7", "#fffef8", "#7f552f", "#fdfef7"], "bands": [[46, 48, 1166, 56], [44, 162, 1176, 90], [122, 296, 1052, 42], [64, 362, 1134, 30], [204, 398, 842, 26], [954, 486, 24, 22], [558, 522, 652, 178], [104, 718, 1058, 20], [428, 764, 410, 30], [58, 862, 1142, 36], [56, 970, 428, 36], [52, 1080, 1156, 38]]}
+    ]
+   },
+   {
+    "tag": "overall",
+    "condition": "All books shows total time, the number of books and days, the last seven days and the routes to Calendar view and Time range statistics.",
+    "measurements": "data-list",
+    "pictures": [
+     {"asset": "e408de94e2440671", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fefdf7", "#fffef8", "#7f552f", "#fdfef7"], "bands": [[46, 48, 1166, 56], [44, 162, 1176, 90], [122, 296, 926, 36], [166, 362, 892, 30], [54, 448, 1156, 214], [106, 680, 1056, 20], [428, 726, 410, 30], [58, 824, 1142, 36], [58, 932, 426, 36], [58, 1038, 1142, 36], [56, 1148, 1144, 36]]}
+    ]
+   },
+   {
+    "tag": "one-book",
+    "reach": "Reading statistics › the list of all books › a book",
+    "condition": "The numbers of one book, under its title",
+    "builder": "plugins/statistics.koplugin/main.lua:2318",
+    "measurements": "data-list",
+    "pictures": [
+     {"asset": "c03abad4679428d9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[47, 48, 1166, 55], [52, 178, 1157, 33], [52, 284, 1159, 35], [52, 390, 1157, 38], [52, 496, 1157, 38], [56, 602, 1145, 38], [52, 708, 1157, 38], [56, 814, 1155, 35], [56, 920, 1155, 35], [56, 1026, 1155, 38], [56, 1132, 1155, 38], [52, 1239, 1157, 37]]}
+    ]
+   },
+   {
+    "tag": "last-week",
+    "reach": "Reading statistics › Reading progress",
+    "condition": "Reading progress opens All books, with a bar for each of the last seven days. The Sleep screen can show the stock week summary with session and today’s figures.",
+    "builder": "patches/FernStatistics.lua:1609",
+    "measurements": "data-list",
+    "missing": "Reading progress opens the same All books view shown in overall."
+   },
+   {
+    "tag": "time-left",
+    "reach": "Current book › Estimated reading time left or Estimated finish date",
+    "condition": "A message box with the pages left and the time they may take",
+    "builder": "plugins/statistics.koplugin/main.lua:1593",
+    "pictures": [
+     {"asset": "4516acc9f129f3e3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [142, 526, 980, 628], "stored": [632, 840], "colors": ["#ffffff", "#fefefe", "#fdfdfd", "#000000"], "bands": [[264, 556, 750, 52], [268, 622, 116, 40], [264, 754, 758, 40], [166, 812, 874, 60], [266, 886, 376, 52], [264, 1018, 744, 52], [266, 1084, 618, 52]]}
+    ]
+   },
+   {
+    "tag": "nothing-recent",
+    "reach": "Reading statistics › Reading progress, after a week without reading",
+    "condition": "Reading progress still opens All books after a week without reading. An empty history opens the statistics page with “Nothing recorded yet”.",
+    "builder": "patches/FernStatistics.lua:1609",
+    "missing": "The current route uses the All books layout."
+   },
+   {
+    "tag": "database-question",
+    "reach": "Start Fern while the statistics file is damaged or gone",
+    "condition": "“Cannot open database in %1.” with Close and Create, then “A new empty database has been created.”",
+    "builder": "plugins/statistics.koplugin/main.lua:293",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "database-updated",
+    "reach": "Start Fern after an update changed the statistics file",
+    "condition": "“Statistics database updated.” for three seconds",
+    "builder": "plugins/statistics.koplugin/main.lua:354",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "database-converted",
+    "reach": "Start Fern with reading data and no statistics file, once",
+    "condition": "“New version of statistics plugin detected.” with a wait, then “Conversion complete.” with the number of books",
+    "builder": "plugins/statistics.koplugin/main.lua:382",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "page-book-details",
+  "name": "Book details",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:253",
+  "trigger": "Book › Book details",
+  "measurements": "panel",
+  "opens": {
+   "Book status": ["reader-status"],
+   "Book info": ["book-information"],
+   "Document settings": ["page-document-settings"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Book status, Book info and Document settings.",
+    "pictures": [
+     {"asset": "a59f359e9b43c2b8", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [45, 270, 419, 46], [31, 334, 75, 24], [47, 385, 379, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-navigation-tools",
+  "name": "Browse pages",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:244–252",
+  "trigger": "Book › Browse pages",
+  "measurements": "panel",
+  "opens": {
+   "Book map": ["reader-map/map"],
+   "Hold Book map": ["reader-map/overview"],
+   "Page browser": ["page-browser/thumbnails"],
+   "Skim book": ["reader-skim"],
+   "Hold a previous or next location row": ["location-history-clear/question"],
+   "Hold Hide non-linear fragments": ["rendering-questions/nonlinear-default"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Previous location and Next location are unavailable here. Book map, Page browser and Skim book are available.",
+    "pictures": [
+     {"asset": "1cbaf1af54f86e06", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[39, 145, 1150, 84], [192, 240, 1022, 3], [45, 270, 45, 35], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 493, 389, 62], [15, 580, 104, 19], [47, 600, 451, 80], [22, 703, 422, 35], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "after-a-jump",
+    "reach": "Book › Browse pages",
+    "condition": "After a jump, Previous location becomes available. Going back enables Next location.",
+    "builder": "frontend/apps/reader/modules/readerlink.lua:474",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   },
+   {
+    "tag": "extra-rows",
+    "reach": "Navigation tools in a PDF, or in an EPUB with non-linear parts",
+    "condition": "Bookmark browsing mode in a PDF or comic; Hide non-linear fragments in a book that has such parts, disabled in continuous view or with two columns",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:418",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   }
+  ]
+ },
+ {
+  "id": "page-numbers",
+  "name": "Page number tools",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1659",
+  "trigger": "Chapter & bookmark settings › page numbers",
+  "measurements": "question",
+  "opens": {"The answer that uses the numbers": ["rendering-questions/reload"]},
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "List of the publisher's page numbers",
+    "measurements": "list",
+    "pictures": [
+     {"asset": "a48e00e4515505de", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#c7cabd", "#252a24"], "bands": [[46, 30, 1159, 58], [45, 103, 579, 31], [56, 195, 1154, 38], [56, 304, 1155, 38], [56, 413, 1154, 38], [56, 522, 1155, 38], [56, 631, 1154, 38], [56, 740, 1155, 38], [56, 849, 1150, 38], [56, 958, 1155, 38], [56, 1067, 1154, 38], [56, 1176, 1155, 38]]}
+    ]
+   },
+   {
+    "tag": "questions",
+    "condition": "“Use publisher page numbers?”: the book will be reloaded",
+    "builder": "frontend/apps/reader/modules/readerpagemap.lua:494",
+    "pictures": [
+     {"asset": "33cc479d6b3e04cc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 686, 818, 55], [140, 817, 397, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "values",
+    "condition": "Number editors for the margin labels and characters per page",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "2ed98f1ab9724478", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 622, 900, 435], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[223, 671, 554, 55], [420, 793, 424, 104], [218, 927, 405, 96]]}
+    ]
+   },
+   {
+    "tag": "new-book-question",
+    "reach": "Open a new book that has publisher page numbers, while stable page numbers are neither used nor shown",
+    "condition": "“Publisher page numbers available…” with their range and “Do you want to use them?”. Only with Prompt when publisher page numbers available on, which is off at first.",
+    "builder": "frontend/apps/reader/modules/readerpagemap.lua:90",
+    "pictures": [
+     {"asset": "54b41934b549df21", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 591, 1072, 498], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 640, 708, 55], [144, 771, 604, 38], [144, 817, 393, 38], [142, 863, 621, 38], [132, 959, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "publisher-notice",
+    "reach": "Stable page numbers › Publisher page numbers source info, or open a new book with them while stable page numbers are used or shown and that prompt is on",
+    "condition": "The same words as a notice without a question: how many publisher page numbers there are and their source",
+    "builder": "frontend/apps/reader/modules/readerpagemap.lua:412",
+    "measurements": "message-box",
+    "missing": "A render of this state in the current build is still needed."
+   }
+  ]
+ },
+ {
+  "id": "reader-chapter-search",
+  "name": "Search chapters",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:1233–1254",
+  "trigger": "Chapters › Search",
+  "measurements": "text-input",
+  "behavior": ["Tap Search in the header to open the field. Tap it again to close the field and restore all chapters."],
+  "opens": {"Search": ["reader-chapters/search-results", "reader-chapter-search/none"]},
+  "states": [
+   {
+    "tag": "field",
+    "condition": "The search field and Search button above matching chapters",
+    "pictures": [
+     {"asset": "58f188565c4293ad", "kind": "render", "date": "2026-12-26", "note": "The search field contains a query. The keyboard is closed.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 294], "stored": [632, 840], "colors": ["#fefdf7", "#ffffff", "#fcfdf5", "#fffffd"], "bands": [[48, 30, 1158, 64], [44, 104, 206, 28], [44, 176, 1176, 88]]}
+    ],
+    "reach": "Book › Chapters › Search"
+   },
+   {
+    "tag": "none",
+    "reach": "Book › Chapters › Search for a word absent from the chapter titles",
+    "condition": "The Chapters page shows “No results in table of contents” below the search field.",
+    "builder": "patches/FernNavigation.lua:1228",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "d08590a2ef556fbc", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#252a24"], "bands": [[47, 30, 1158, 64], [45, 103, 205, 29], [44, 176, 1176, 96], [593, 895, 78, 78], [260, 1022, 743, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-chapter-edit",
+  "name": "Custom contents editor",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:2460",
+  "trigger": "Selection actions with a custom table of contents on",
+  "measurements": "text-input",
+  "behavior": ["A chapter that exists also has Remove, and Use selected text when text is selected."],
+  "opens": {"The clearing rows": ["reader-chapter-edit/questions"]},
+  "states": [
+   {
+    "tag": "entry",
+    "condition": "Edit the chapter title, use the selected text or remove the entry.",
+    "pictures": [
+     {"asset": "885683581528a78a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#7e552e", "#31382f"], "bands": [[96, 225, 1072, 554], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+    ],
+    "builder": "patches/FernNavigation.lua:2405–2460"
+   },
+   {
+    "tag": "questions",
+    "reach": "Custom layout features › Clear custom table of contents, Clear inactive marked pages or Clear all marked pages",
+    "condition": "“Clear your custom contents?” offers Cancel and Clear. Clearing hidden flows asks its own question.",
+    "builder": "patches/FernNavigation.lua:2495",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "a77ba1880045738b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 789, 55], [140, 817, 644, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "help",
+    "reach": "Custom layout features › About custom table of contents or About custom hidden flows",
+    "condition": "“Custom contents” explains where to add chapters, how to finish editing and the one-level limit. Custom hidden flows have their own help.",
+    "builder": "patches/FernNavigation.lua:2506",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "daa0d3f013786cd4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 449, 1072, 781], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#7e552e"], "bands": [[137, 505, 972, 40], [142, 638, 950, 38], [142, 684, 886, 38], [142, 748, 624, 38], [142, 812, 516, 38], [142, 858, 948, 38], [141, 904, 204, 38], [140, 968, 304, 38], [140, 1032, 936, 38], [142, 1096, 267, 38], [140, 1160, 860, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "footnote-values",
+  "name": "Footnote size",
+  "where": "book",
+  "builder": "patches/FernTextPage.lua:1398",
+  "trigger": "Layout › More text options › Page › Footnote size",
+  "measurements": "window",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Relative to the book. Adjust the size by steps or switch to a fixed size.",
+    "pictures": [
+     {"asset": "fe0a22ef787932c6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 499], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 639, 362, 42], [135, 767, 958, 27], [376, 871, 511, 26], [132, 959, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "fixed",
+    "condition": "Fixed size. Adjust the size by steps or switch back to a relative size.",
+    "pictures": [
+     {"asset": "f6b74f027035b406", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 499], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 639, 362, 42], [135, 767, 958, 27], [397, 871, 469, 26], [132, 959, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-external",
+  "name": "External link",
+  "where": "book",
+  "builder": "patches/2-fern-reading-lookup.lua:1419",
+  "trigger": "Follow a link that leaves the book",
+  "measurements": "button-dialog",
+  "opens": {"Show as QR code": ["reader-qr"], "Add to Wallabag": ["wallabag/article-added"]},
+  "states": [
+   {
+    "tag": "choices",
+    "condition": "The External link window shows the address. Copy and Show QR code are available, as are actions supplied by installed plugins.",
+    "pictures": [
+     {"asset": "61bfac52a62d7d85", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 599, 1072, 481], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[132, 633, 983, 57], [133, 704, 450, 31], [146, 786, 155, 42], [144, 892, 321, 39], [148, 1002, 352, 38]]}
+    ]
+   },
+   {
+    "tag": "other-file",
+    "reach": "Follow a link to another file on the Kobo",
+    "condition": "“Read this document?” shows the local path with Cancel and Read.",
+    "builder": "patches/2-fern-reading-lookup.lua:1437",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "1e9f5ce53b9eda57", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 577, 42], [141, 817, 366, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "invalid",
+    "reach": "Follow a link that Fern can neither open nor offer",
+    "condition": "“This link does not open” shows the address, with Close.",
+    "builder": "patches/2-fern-reading-lookup.lua:1438",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "3069b9a81087fffb", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 686, 710, 55], [143, 817, 433, 38], [132, 913, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-back-question",
+  "name": "Exit question on Back",
+  "where": "both",
+  "builder": "frontend/apps/reader/modules/readerback.lua:184",
+  "trigger": "A gesture set to Back, with Back to exit set to ask: in a book when no earlier location is left to go back to, or on Home",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "reach": "A gesture set to Back in a book, with no earlier location left and Back to exit set to ask",
+    "condition": "“Exit Fern?” says the reader will return to Kobo Home and offers Cancel and Exit.",
+    "pictures": [
+     {"asset": "b1677f627a68475c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 281, 42], [140, 817, 463, 29], [132, 913, 1000, 96]]}
+    ],
+    "builder": "patches/FernNavigation.lua:2494"
+   },
+   {
+    "tag": "on-home",
+    "reach": "A gesture set to Back on Home or in the file browser, with Back to exit set to ask and Back in file browser at its default",
+    "condition": "“Exit Fern?” with Exit, on Home",
+    "builder": "frontend/apps/filemanager/filemanager.lua:459",
+    "missing": "Not drawn apart from another state of this screen: the same question over a book page."
+   }
+  ]
+ },
+ {
+  "id": "reader-crop",
+  "name": "Manual crop",
+  "where": "book",
+  "builder": "patches/FernNavigation.lua:2335",
+  "trigger": "Page fit & reflow › manual page crop",
+  "measurements": "stock-view",
+  "states": [
+   {
+    "tag": "adjusting",
+    "condition": "A frame to drag over the page, with Cancel and Apply crop under it",
+    "pictures": [
+     {"asset": "25f081952cf0a9ba", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [30, 130, 1068, 1534], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#7e552e", "#000000"], "bands": [[150, 145, 933, 1189], [45, 1572, 1038, 77]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-zoom-values",
+  "name": "Zoom values",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerzooming.lua:685",
+  "trigger": "Page fit & reflow › zoom and overlap",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Number editors for the zoom factor and for the overlap",
+    "pictures": [
+     {"asset": "8fb87b426a08e452", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 564, 1072, 551], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 619, 438, 43], [448, 795, 368, 102], [136, 986, 487, 96]]}
+    ]
+   },
+   {
+    "tag": "notice",
+    "condition": "A notice, for five seconds, that this zoom mode works best with page view instead of continuous view",
+    "builder": "frontend/apps/reader/modules/readerzooming.lua:645",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "61eb55aeb6cd3b6c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [195, 786, 873, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[239, 825, 778, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-mode-indicator",
+  "name": "Reading mode icons",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerflipping.lua:95",
+  "trigger": "Page or bookmark browsing, or extending a selection",
+  "measurements": "reader",
+  "states": [
+   {
+    "tag": "icon",
+    "condition": "A small icon in the page corner",
+    "missing": "It needs page or bookmark browsing, or a selection that is being extended."
+   }
+  ]
+ },
+ {
+  "id": "reader-html",
+  "name": "View HTML",
+  "where": "book",
+  "builder": "frontend/ui/viewhtml.lua:182",
+  "trigger": "Text tools › View HTML",
+  "measurements": "text-window",
+  "opens": {"The style sheet buttons": ["reader-html/styles"], "Hold an element": ["reader-html/copy-choices"]},
+  "states": [
+   {
+    "tag": "markup",
+    "condition": "Selection HTML shows the markup, a button for each linked style sheet and a way to switch views.",
+    "pictures": [
+     {"asset": "5de618ee10085d75", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [48, 28, 1168, 1624], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[91, 82, 1076, 42], [82, 226, 415, 26], [122, 270, 375, 26], [122, 314, 1015, 34], [81, 358, 536, 34], [122, 402, 1015, 34], [81, 446, 576, 34], [82, 490, 195, 26], [88, 1275, 1088, 96], [88, 1399, 1088, 96]]}
+    ]
+   },
+   {
+    "tag": "styles",
+    "condition": "The style sheet of a file, or the rules that match the selection, each in a text window with Prettify; “Failed getting CSS content” when a style sheet cannot be read",
+    "builder": "frontend/ui/viewhtml.lua:416",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "copy-choices",
+    "reach": "View HTML › hold an element",
+    "condition": "“Copy to clipboard:” with a button for each selector, and two rows that show the matching rules",
+    "builder": "frontend/ui/viewhtml.lua:375",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "failed",
+    "reach": "View HTML for a selection whose source cannot be read",
+    "condition": "“Failed getting HTML for selection”",
+    "builder": "frontend/ui/viewhtml.lua:53",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "7ead87b5506124df", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 579, 38], [132, 846, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reader-qr",
+  "name": "QR code",
+  "where": "both",
+  "builder": "plugins/qrclipboard.koplugin/main.lua:47",
+  "trigger": "Text tools or Reading tools › QR code",
+  "measurements": "qr-window",
+  "states": [
+   {
+    "tag": "code",
+    "condition": "The text as a QR code",
+    "pictures": [
+     {"asset": "cb6bc184147c79d4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [34, 242, 1197, 1197], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[49, 257, 1167, 1167]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "autoturn",
+  "name": "Autoturn",
+  "where": "book",
+  "builder": "plugins/autoturn.koplugin/main.lua:140",
+  "trigger": "Navigation tools › Autoturn",
+  "measurements": "number-editor",
+  "opens": {"Set timeout": ["autoturn/started"]},
+  "states": [
+   {
+    "tag": "time",
+    "condition": "“Autoturn time” has minutes and seconds, Disable, Cancel and Set.",
+    "pictures": [
+     {"asset": "0dca8e702f762575", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 428, 1072, 823], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 477, 396, 42], [140, 610, 419, 38], [307, 692, 650, 29], [368, 763, 696, 104], [132, 897, 1000, 96], [132, 1009, 1000, 96], [132, 1121, 1000, 96]]}
+    ],
+    "builder": "patches/FernNavigation.lua:2604"
+   },
+   {
+    "tag": "distance",
+    "reach": "Navigation tools › hold Autoturn",
+    "condition": "“Scrolling distance”: number editor for how much of the page moves",
+    "builder": "plugins/autoturn.koplugin/main.lua:175",
+    "pictures": [
+     {"asset": "d398d882148ea9e1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 558, 900, 563], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[222, 607, 493, 55], [230, 740, 781, 38], [228, 786, 241, 38], [420, 857, 424, 104], [218, 991, 405, 96]]}
+    ]
+   },
+   {
+    "tag": "started",
+    "reach": "Set a time, change the distance while Autoturn is on, or open a book or wake the Kobo while it is on",
+    "condition": "“Autoturn is now active and will automatically turn the page every %1.”, or how much it scrolls, for three seconds",
+    "builder": "plugins/autoturn.koplugin/main.lua:79",
+    "measurements": "message-box",
+    "missing": "It needs automatic page turns that are running."
+   }
+  ]
+ },
+ {
+  "id": "location-history-clear",
+  "name": "Clear location history",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerlink.lua:477",
+  "trigger": "Hold the previous or next location row in Navigation tools",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“Clear location history?” on the previous location row, or “Clear forward location history?” on the next location row, with Clear",
+    "pictures": [
+     {"asset": "f02e394dcb307949", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 628, 55], [140, 817, 783, 29], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "empty",
+    "reach": "Go back to a previous location when none is left, with a swipe or with a gesture set to Back or to the previous location",
+    "condition": "“Location history is empty.”, as a short notice",
+    "builder": "frontend/apps/reader/modules/readerlink.lua:1055",
+    "measurements": "notice",
+    "pictures": [
+     {"asset": "dfe8ee7d1d4c58bf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [358, 786, 547, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[406, 825, 448, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reading-timer",
+  "name": "Reading timer",
+  "where": "both",
+  "builder": "plugins/readtimer.koplugin/main.lua",
+  "trigger": "More › Reading timer",
+  "measurements": "panel",
+  "opens": {
+   "Set alarm": ["reading-timer/alarm"],
+   "Set interval": ["reading-timer/interval"],
+   "Set alarm or Start timer in the picker": ["reading-timer/set"],
+   "Stop timer": ["reading-timer/stopped"],
+   "Hold the row of the timer": ["reading-timer/stopped"],
+   "Show on timer expiry": ["reading-timer/expiry-choices"],
+   "Expiry message text": ["reading-timer-end/message-field"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Its page in the panel",
+    "missing": "A fixture of the current panel page is missing. Alarm and Interval have their own pictures."
+   },
+   {
+    "tag": "expiry-choices",
+    "reach": "Reading tools › Read timer › Show on timer expiry",
+    "condition": "Choices for what shows when the timer rings",
+    "missing": "A fixture of the current timer expiry choices is missing."
+   },
+   {
+    "tag": "alarm",
+    "reach": "More › Reading timer › Set alarm",
+    "condition": "“Alarm”: time picker for a time of day, with Set alarm",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "5f4f86f895e4c688", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 482, 1072, 716], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[139, 530, 242, 46], [328, 657, 629, 29], [216, 730, 832, 104], [147, 894, 553, 36], [147, 982, 498, 36], [132, 1068, 1000, 96]]}
+    ],
+    "builder": "patches/2-fern-read-timer.lua:102"
+   },
+   {
+    "tag": "interval",
+    "reach": "More › Reading timer › Set interval",
+    "condition": "Choose or adjust the interval in minutes. Auto-reschedule and the two timer display options are below it.",
+    "builder": "patches/2-fern-read-timer.lua:102",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "e2d1136fc3415b90", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 416, 1072, 848], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#eff3e7"], "bands": [[139, 464, 292, 46], [132, 584, 998, 90], [381, 708, 502, 104], [147, 872, 352, 36], [147, 960, 553, 36], [147, 1048, 498, 36], [132, 1134, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "set",
+    "reach": "Set an alarm or an interval",
+    "condition": "“Timer set for %1:%2.” with the time from now, or “Timer will expire in %1.”, for five seconds",
+    "builder": "plugins/readtimer.koplugin/main.lua:459",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "5c29fbf614f5ccaf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [346, 786, 572, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[390, 825, 477, 38]]}
+    ]
+   },
+   {
+    "tag": "stopped",
+    "reach": "Reading tools › Read timer › Stop timer, or hold the row of the timer",
+    "condition": "“Timer stopped”",
+    "builder": "plugins/readtimer.koplugin/main.lua:521",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "b1992576c7513cd7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 750, 256, 38], [132, 846, 1000, 96]]}
+    ]
+   }
+  ],
+  "behavior": [
+   "Alarm sets a time of day. Interval starts a countdown. When the break question opens, Repeat starts the interval again and Done closes it."
+  ]
+ },
+ {
+  "id": "reading-timer-end",
+  "name": "Reading timer ended",
+  "where": "both",
+  "builder": "plugins/readtimer.koplugin/main.lua:77",
+  "trigger": "The reading timer runs out",
+  "measurements": "message-box",
+  "opens": {
+   "Info in the message field": ["sleep-message-editor/codes"],
+   "Show in the message field": ["reading-timer-end/message"]
+  },
+  "states": [
+   {
+    "tag": "question",
+    "reach": "An interval runs out, and the timer does not start again by itself",
+    "condition": "The reader’s own message or a stock one, with Done and Repeat",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "3dee70be8f375ccf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[135, 686, 463, 42], [140, 817, 604, 38], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "message",
+    "reach": "An alarm rings, or an interval that starts again by itself runs out",
+    "condition": "The same message without a question",
+    "builder": "plugins/readtimer.koplugin/main.lua:95",
+    "pictures": [
+     {"asset": "5efa8103908b9fc6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 751, 180, 37], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "short-notice",
+    "reach": "The timer runs out while Show on timer expiry is notification",
+    "condition": "The same message as a short notice, for five seconds",
+    "builder": "plugins/readtimer.koplugin/main.lua:66",
+    "pictures": [
+     {"asset": "5f06ad6a2f5cc945", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#fffdf6"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [82, 250, 1040, 46], [81, 309, 1047, 46], [82, 369, 1054, 45], [81, 427, 1081, 46], [81, 487, 346, 45], [81, 604, 1049, 46], [80, 664, 1075, 45], [81, 723, 1070, 45], [81, 781, 1047, 113]]}
+    ]
+   },
+   {
+    "tag": "message-field",
+    "reach": "Reading tools › Read timer › Expiry message text",
+    "condition": "“Expiry message text” with Cancel, Info, Show and Save",
+    "builder": "plugins/readtimer.koplugin/main.lua:530",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "934805249b0d8db5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reading-statistics-page",
+  "name": "Reading statistics page and its settings",
+  "where": "both",
+  "builder": "plugins/statistics.koplugin/main.lua:1049",
+  "trigger": "Library › Reading statistics on Home, or Reading tools › Reading statistics in a book",
+  "measurements": "number-editor",
+  "opens": {
+   "Settings › Read page duration limits": ["reading-statistics-page/values"],
+   "Settings › Books per calendar day": ["reading-statistics-page/books-per-day"],
+   "Settings › Daily timeline starts at": ["reading-statistics-page/day-start"],
+   "Settings › Cloud sync": ["cloud", "statistics-reset/cloud-account"],
+   "Reset statistics": ["statistics-reset"],
+   "Sync now": ["statistics-reset/saving-to-cloud"],
+   "Current book": ["reading-statistics/this-book"],
+   "Reading progress": ["reading-statistics/last-week", "reading-statistics/nothing-recent"],
+   "Time range": ["statistics-periods"],
+   "Calendar view": ["statistics-calendar"],
+   "Today’s timeline": ["statistics-day"]
+  },
+  "states": [
+   {
+    "tag": "pages",
+    "condition": "The page itself: Enabled, Settings, Reset statistics, Sync now, Current book, Reading progress, Time range, Calendar view and Today’s timeline. Behind Settings: the reading limits, the calendar options, the start of the day and Cloud sync. Behind Reset statistics: its own rows",
+    "measurements": "panel",
+    "missing": "A fixture of the current settings page is missing. The This book and All books pages have their own pictures."
+   },
+   {
+    "tag": "values",
+    "reach": "Reading statistics › Settings",
+    "condition": "“Read page duration limits”, two numbers in one window",
+    "builder": "plugins/statistics.koplugin/main.lua:1073",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "books-per-day",
+    "reach": "Reading statistics › Settings",
+    "condition": "Number editor, “Books per calendar day”",
+    "builder": "plugins/statistics.koplugin/main.lua:1154",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "day-start",
+    "reach": "Reading statistics › Settings",
+    "condition": "Set the time after midnight when a reading day starts. Midnight is valid.",
+    "builder": "patches/FernStatistics.lua:1647",
+    "pictures": [
+     {"asset": "7f448dec4cae1e26", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 533, 1072, 614], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[136, 588, 397, 55], [138, 719, 925, 37], [137, 766, 322, 37], [284, 856, 695, 102], [136, 1018, 992, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "statistics-periods",
+  "name": "Reading periods",
+  "where": "both",
+  "builder": "patches/FernStatistics.lua:1460",
+  "trigger": "More › Reading statistics › Books by week or another period",
+  "measurements": "list",
+  "behavior": [
+   "A tap on a book in the list of one period opens the numbers of that book (reading-statistics, state one-book)."
+  ],
+  "opens": {
+   "A row": ["statistics-periods/period"],
+   "A day, week or month": ["statistics-periods/books-in-period"],
+   "A book of a period": ["reading-statistics/one-book"],
+   "Hold a day or a book": ["statistics-periods/reset-question"]
+  },
+  "states": [
+   {
+    "tag": "listed",
+    "condition": "Time range statistics lists all books and ranges by day, week or month.",
+    "pictures": [
+     {"asset": "18aa0b270ee9e532", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[47, 48, 1166, 55], [52, 178, 1149, 29], [56, 284, 1145, 38], [56, 390, 1145, 38], [56, 496, 1145, 29], [56, 602, 1145, 38], [56, 708, 1145, 38], [56, 814, 1145, 38], [52, 920, 1149, 38]]}
+    ]
+   },
+   {
+    "tag": "period",
+    "reach": "Time range statistics › a row",
+    "condition": "A list by day, week or month with time and pages",
+    "builder": "plugins/statistics.koplugin/main.lua:1314",
+    "pictures": [
+     {"asset": "0c053f4051cabd5c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24", "#525849"], "bands": [[47, 48, 1166, 55], [54, 178, 1147, 38], [54, 284, 1147, 38], [56, 390, 1145, 38], [52, 496, 1149, 38], [53, 602, 1148, 38], [52, 708, 1149, 38], [56, 814, 1145, 38], [54, 920, 1147, 38], [54, 1026, 1147, 38], [56, 1132, 1145, 38], [52, 1238, 1149, 38]]}
+    ]
+   },
+   {
+    "tag": "books-in-period",
+    "reach": "Time range statistics › a row › a day, week or month",
+    "condition": "“Books read in %1”: the books of one day, week or month",
+    "builder": "plugins/statistics.koplugin/main.lua:1857",
+    "pictures": [
+     {"asset": "03a1873ddc3fe7a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#c7cabd"], "bands": [[47, 48, 1166, 42], [52, 178, 1149, 35], [56, 284, 1145, 35], [56, 390, 1145, 35], [52, 496, 1149, 38]]}
+    ]
+   },
+   {
+    "tag": "days-of-book",
+    "reach": "Current statistics or a book’s numbers › Days reading this book",
+    "condition": "“Days reading %1”: the days one book was read",
+    "builder": "plugins/statistics.koplugin/main.lua:1647",
+    "pictures": [
+     {"asset": "7704d5e58bb6c5af", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#c7cabd"], "bands": [[47, 48, 1166, 55], [56, 178, 1155, 38], [54, 284, 1157, 38], [54, 390, 1157, 38], [56, 496, 1155, 38]]}
+    ]
+   },
+   {
+    "tag": "reset-question",
+    "reach": "Hold a day or a book in one of these lists",
+    "condition": "Reset one day of reading statistics for a book.",
+    "builder": "plugins/statistics.koplugin/main.lua:2244",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "e00c9c0b9178c9ea", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 568, 1072, 544], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 617, 408, 55], [140, 748, 688, 38], [140, 840, 874, 38], [143, 886, 437, 38], [132, 982, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "weeks",
+    "condition": "Each week shows its Monday and Sunday dates, plus time and pages read.",
+    "pictures": [
+     {"asset": "6c94540c8f1f7676", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#252a24"], "bands": [[47, 48, 1166, 55], [56, 180, 1145, 33], [56, 285, 1145, 34], [56, 391, 1145, 34], [54, 498, 1147, 36]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "statistics-calendar",
+  "name": "Calendar view",
+  "where": "both",
+  "builder": "plugins/statistics.koplugin/calendarview.lua:1121",
+  "trigger": "Reading statistics › Calendar view",
+  "measurements": "stock-view",
+  "opens": {"A day": ["statistics-day"], "The month at the bottom": ["statistics-calendar/month-field"]},
+  "states": [
+   {
+    "tag": "month",
+    "condition": "Books read on each day",
+    "pictures": [
+     {"asset": "9a09ef22f1cab8c7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#c7cabd", "#252a24"], "bands": [[47, 48, 1166, 42], [91, 166, 1073, 24], [231, 233, 859, 25], [396, 299, 786, 47], [60, 389, 1048, 25], [58, 455, 1124, 47], [44, 526, 159, 146], [467, 1604, 246, 26]]}
+    ]
+   },
+   {
+    "tag": "month-field",
+    "reach": "Calendar view › the month at the bottom",
+    "condition": "“Go to month” with a year and month field and the calendar behind it.",
+    "builder": "patches/FernStatistics.lua:1237",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "5e22e91fe3e77c8f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#cccccc", "#000000"], "bands": [[47, 48, 1166, 42], [91, 166, 1073, 24], [231, 233, 859, 25], [44, 294, 1138, 416], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [82, 1595, 1097, 34], [620, 1632, 21, 3]]}
+    ]
+   },
+   {
+    "tag": "month-wrong",
+    "reach": "Calendar view › Enter month, with a text that is not a month",
+    "condition": "“Write the year and the month: 2026-11.” The field and keyboard stay open.",
+    "builder": "patches/FernStatistics.lua:1237",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "4cbbe2b05bc642fa", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#cccccc", "#000000"], "bands": [[47, 48, 1166, 42], [91, 166, 1073, 24], [231, 233, 859, 25], [44, 294, 1138, 416], [236, 786, 791, 108], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [82, 1595, 1097, 34], [620, 1632, 21, 3]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "statistics-day",
+  "name": "Daily timeline",
+  "where": "both",
+  "builder": "plugins/statistics.koplugin/calendarview.lua:845",
+  "trigger": "Calendar view › a day",
+  "measurements": "stock-view",
+  "opens": {"A book": ["reading-statistics/one-book"]},
+  "states": [
+   {
+    "tag": "day",
+    "reach": "Calendar view › a day, or Reading statistics › Today’s timeline",
+    "condition": "The books of the day, then the reading time hour by hour",
+    "pictures": [
+     {"asset": "1935e2da9af3bdb5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#7e552e", "#252a24"], "bands": [[47, 48, 1166, 55], [52, 152, 1160, 108], [47, 300, 109, 19], [47, 344, 94, 19], [45, 388, 96, 19], [45, 432, 96, 19], [45, 476, 96, 19], [46, 520, 95, 19], [46, 564, 95, 19], [45, 608, 96, 19], [46, 652, 95, 19], [46, 696, 95, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "statistics-reset",
+  "name": "Reset statistics",
+  "where": "both",
+  "builder": "plugins/statistics.koplugin/main.lua:2436",
+  "trigger": "Reading statistics › reset",
+  "measurements": "data-list",
+  "opens": {
+   "Reset statistics per book": ["statistics-reset/choose-book"],
+   "A book, or the current book": ["statistics-reset/question"],
+   "A row for short reading times": ["statistics-reset/short-books-question"],
+   "Delete or Edit in the cloud window": ["statistics-reset/cloud-account", "cloud"]
+  },
+  "states": [
+   {
+    "tag": "choose-book",
+    "reach": "Reading statistics › Reset statistics › Reset statistics per book",
+    "condition": "“Reset book statistics”: list of the books that can be reset",
+    "pictures": [
+     {"asset": "a27f531f45ce9344", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[46, 48, 1167, 42], [56, 178, 1145, 29], [56, 284, 1145, 35], [52, 390, 1149, 38]]}
+    ]
+   },
+   {
+    "tag": "question",
+    "reach": "Reading statistics › Reset statistics › Reset statistics for the current book, or per book › a book",
+    "condition": "“Do you want to reset statistics for book: %1” with Reset",
+    "builder": "plugins/statistics.koplugin/main.lua:2418",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "d214488855adca10", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 568, 1072, 544], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 617, 560, 42], [144, 748, 955, 38], [142, 840, 976, 38], [143, 886, 201, 38], [132, 982, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "saving-to-cloud",
+    "reach": "Reading statistics › Sync now, or a gesture set to it",
+    "condition": "“Syncing book statistics…”, for one second",
+    "builder": "plugins/statistics.koplugin/main.lua:3098",
+    "measurements": "message-box",
+    "missing": "It needs statistics of several books or a statistics server."
+   },
+   {
+    "tag": "short-books-question",
+    "reach": "Reading statistics › Reset statistics › a row for short reading times",
+    "condition": "“Permanently remove statistics for books read for less than %1 minutes?”",
+    "builder": "plugins/statistics.koplugin/main.lua:2503",
+    "measurements": "question",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "short-books-result",
+    "reach": "Reading statistics › Reset statistics › a row for short reading times › Remove",
+    "condition": "“Statistics for %1 books removed.” or “No statistics removed.”",
+    "builder": "plugins/statistics.koplugin/main.lua:2543",
+    "measurements": "message-box",
+    "missing": "No picture of this state has been made."
+   },
+   {
+    "tag": "cloud-account",
+    "reach": "Reading statistics › Settings › Cloud sync",
+    "condition": "“Cloud storage: %1” with Delete, Edit and Close, and “Delete server info?”",
+    "builder": "plugins/statistics.koplugin/main.lua:3088",
+    "measurements": "button-dialog",
+    "missing": "No picture of this state has been made."
+   }
+  ]
+ },
+ {
+  "id": "page-settings-reading",
+  "name": "Reading",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:505",
+  "trigger": "Book panel › Settings › Reading",
+  "measurements": "panel",
+  "opens": {
+   "Reading footer": ["page-footer-settings"],
+   "Alternate reading display": ["page-alt-status-bar"],
+   "Highlight settings": ["page-highlights"],
+   "Chapter & bookmark settings": ["page-chapters-bookmarks"],
+   "Translation": ["page-translation-settings"],
+   "Find in book settings": ["page-fulltext-settings"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Reading footer, Alternate reading display, Highlight settings, Chapter & bookmark settings and Translation appear in this book.",
+    "pictures": [
+     {"asset": "a8e0303ffb5bfdf7", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 384, 1156, 48], [35, 456, 65, 20], [49, 494, 1154, 61], [15, 580, 104, 19], [47, 602, 1156, 79], [20, 703, 1183, 38], [49, 777, 37, 7], [40, 813, 363, 40]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-chapters-bookmarks",
+  "name": "Chapter & bookmark settings",
+  "where": "book",
+  "builder": "patches/kobo-menu-plan.lua:562–577",
+  "trigger": "Settings › Reading › Chapter & bookmark settings",
+  "measurements": "panel",
+  "opens": {
+   "Chapter ticks": ["page-chapter-ticks"],
+   "ToC entries per page, or ToC entry font size": ["page-chapters-bookmarks/values"],
+   "Alternative table of contents": ["page-chapters-bookmarks/contents-question"],
+   "Skim dialog position": ["page-chapters-bookmarks/choices"],
+   "Custom layout features": ["page-custom-layout"],
+   "Stable page numbers": ["page-stable-pages"],
+   "Bookmarks": ["page-bookmark-settings"],
+   "Hold Hide non-linear fragments": ["rendering-questions/nonlinear-default"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Settings for the table of contents, chapter ticks, page numbers, bookmarks and Skim.",
+    "pictures": [
+     {"asset": "bc064d31d86fb2a1", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1437], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 48], [31, 334, 75, 24], [47, 386, 567, 46], [35, 456, 65, 20], [49, 493, 528, 62], [15, 580, 104, 19], [47, 600, 1161, 81], [20, 703, 1188, 39], [49, 777, 37, 7], [40, 814, 1168, 35]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Open Chapter & bookmark settings and choose where Skim appears.",
+    "condition": "Choose where Skim opens.",
+    "builder": "patches/kobo-menu-plan.lua:575",
+    "missing": "No picture of the position choices is available."
+   },
+   {
+    "tag": "values",
+    "reach": "Settings › Reading › Chapter & bookmark settings › ToC entries per page or ToC entry font size",
+    "condition": "Number editors",
+    "builder": "frontend/apps/reader/modules/readertoc.lua:1345",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   },
+   {
+    "tag": "contents-question",
+    "reach": "Settings › Reading › Chapter & bookmark settings › Alternative table of contents",
+    "condition": "“Do you want to use an alternative table of contents built from the document headings?”, or the question to go back to the original",
+    "builder": "frontend/apps/reader/modules/readertoc.lua:1201",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "8badb52fa174acf0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 663, 948, 55], [140, 794, 947, 38], [142, 840, 702, 38], [132, 936, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "rows-disabled",
+    "reach": "Open the page in a book without chapters, or with Custom table of contents on",
+    "condition": "The Chapter ticks row is disabled in a book without chapters, and the alternative contents row while a custom one is in use",
+    "builder": "frontend/apps/reader/modules/readertoc.lua:1292",
+    "missing": "A fixture with the current disabled rows is missing."
+   }
+  ]
+ },
+ {
+  "id": "page-custom-layout",
+  "name": "Custom layout features",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerhandmade.lua:152",
+  "trigger": "Settings › Reading › Chapter & bookmark settings › Custom layout features",
+  "measurements": "panel",
+  "opens": {
+   "About custom table of contents": ["reader-chapter-edit/help"],
+   "About custom hidden flows": ["reader-chapter-edit/help"],
+   "Clear custom table of contents": ["reader-chapter-edit/questions"],
+   "Clear inactive marked pages": ["reader-chapter-edit/questions"],
+   "Clear all marked pages": ["reader-chapter-edit/questions"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "About, edit and clear controls for a custom table of contents and custom hidden flows. The edit and clear controls are disabled here.",
+    "pictures": [
+     {"asset": "0350daa1dd835d4c", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#999999"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 790, 44], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 711, 101], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19], [52, 923, 32, 32]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-stable-pages",
+  "name": "Stable page numbers",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerpagemap.lua:416",
+  "trigger": "Settings › Reading › Chapter & bookmark settings › Stable page numbers",
+  "measurements": "panel",
+  "opens": {
+   "About stable page numbers": ["page-stable-pages/about"],
+   "Characters per page, or the margin labels": ["page-numbers/values"],
+   "The switch that uses the numbers": ["page-numbers/questions"],
+   "The list of page numbers": ["page-numbers/listed"],
+   "Default settings for new books": ["page-stable-pages-defaults"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "About, characters per page, use, show in the margin, the list, source information and defaults for new books",
+    "pictures": [
+     {"asset": "6ba8b72a050f4953", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 902], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 688, 48], [31, 334, 75, 24], [47, 386, 719, 46], [35, 456, 65, 20], [49, 493, 1159, 62], [15, 580, 104, 19], [47, 600, 1161, 81], [20, 703, 646, 43], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "about",
+    "reach": "Settings › Reading › Chapter & bookmark settings › Stable page numbers › About stable page numbers",
+    "condition": "A text window about stable page numbers",
+    "builder": "frontend/apps/reader/modules/readerpagemap.lua:443",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "7274baa5384c669f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 175, 1072, 1330], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[136, 221, 954, 38], [133, 267, 781, 38], [135, 313, 851, 38], [135, 359, 887, 38], [134, 451, 981, 38], [133, 497, 958, 38], [134, 543, 258, 29], [136, 589, 985, 38], [134, 635, 995, 38], [135, 681, 165, 38], [134, 727, 952, 38], [134, 773, 883, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-stable-pages-defaults",
+  "name": "Default settings for new books",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerpagemap.lua:565",
+  "trigger": "Settings › Reading › Chapter & bookmark settings › Stable page numbers › Default settings for new books",
+  "measurements": "panel",
+  "opens": {"Characters per page": ["page-numbers/values"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Characters per page, publisher page numbers and whether to use stable page numbers",
+    "pictures": [
+     {"asset": "977d8b5a4b232433", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 721, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 493, 1159, 62], [15, 580, 104, 19], [47, 600, 1161, 81], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 814, 683, 39]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-turns",
+  "name": "Page turns",
+  "where": "book",
+  "builder": "frontend/ui/elements/page_turns.lua:87",
+  "trigger": "Settings › Controls › Page turns in a book",
+  "measurements": "panel",
+  "opens": {
+   "Tap zones": ["page-turns/choices"],
+   "Backward / forward tap zone size": ["page-turns/zone-sizes"],
+   "Hold the inverted page turns row": ["default-question/page-turns"],
+   "Hold Invert document-related dialogs": ["default-question/inverted-dialogs"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Taps, swipes, tap zones, inverted page turns and inverted dialogs",
+    "pictures": [
+     {"asset": "8a9b77ac127fcfc1", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 385, 1161, 47], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 1188, 101], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 813, 1168, 40], [52, 893, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Controls › Page turns › Tap zones",
+    "condition": "The tap zones as choices, and the size of the zones",
+    "builder": "frontend/ui/elements/page_turns.lua:121",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   },
+   {
+    "tag": "zone-sizes",
+    "reach": "Controls › Page turns › Tap zones › Backward / forward tap zone size",
+    "condition": "“Tap zone width” or “Tap zone height”: two numbers, Backward and Forward, as a share of the screen. Not available with the default zones.",
+    "builder": "frontend/ui/elements/page_turns.lua:57",
+    "measurements": "number-editor",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ },
+ {
+  "id": "page-scrolling",
+  "name": "Scrolling",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerscrolling.lua:90",
+  "trigger": "Settings › Controls › Scrolling in a book",
+  "measurements": "panel",
+  "behavior": ["The page is only available in continuous view."],
+  "opens": {
+   "Activation delay": ["page-scrolling/activation-delay"],
+   "A way to scroll": ["paging-values/scroll-notice"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Three ways to scroll as choices, the activation delay and inertial scrolling",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   },
+   {
+    "tag": "activation-delay",
+    "reach": "Controls › Scrolling in a book › Activation delay",
+    "condition": "“Scroll activation delay”: number editor with a text about the delay",
+    "builder": "frontend/apps/reader/modules/readerscrolling.lua:156",
+    "measurements": "number-editor",
+    "missing": "A render of this state in the current build is still needed."
+   }
+  ]
+ },
+ {
+  "id": "paging-values",
+  "name": "Overlap and scrolling values",
+  "where": "book",
+  "builder": "frontend/ui/elements/page_overlap.lua:50",
+  "trigger": "Fixed-layout documents › page overlap, or Gestures › Scrolling",
+  "measurements": "number-editor",
+  "states": [
+   {
+    "tag": "values",
+    "reach": "Page overlap › Number of overlapped lines",
+    "condition": "“Number of overlapped lines”: number editor with a text about the overlap",
+    "missing": "The editor for overlapped lines needs a book that scrolls and has no fixed pages (frontend/ui/elements/page_overlap.lua:43), but the row Page overlap is only offered for fixed-layout documents."
+   },
+   {
+    "tag": "scroll-notice",
+    "reach": "Turn on continuous view in a fixed-layout document with a zoom mode that shows a part of the page",
+    "condition": "A notice, for five seconds, about which zoom modes work with continuous view",
+    "builder": "frontend/apps/reader/modules/readerview.lua:940",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "fe1b239f8498f37f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [195, 786, 873, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[239, 825, 778, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-links",
+  "name": "Links",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerlink.lua:514",
+  "trigger": "Settings › Controls › Links in a book",
+  "measurements": "panel",
+  "opens": {"Footnote popup settings": ["page-links/footnote-settings"], "The footnote text size": ["footnote-values"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Links collects taps and swipes that follow links or return to a previous location.",
+    "pictures": [
+     {"asset": "3d82df8b90e44f89", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 385, 1161, 47], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 1193, 101], [20, 703, 95, 24], [49, 777, 37, 7], [40, 813, 1168, 40]]}
+    ]
+   },
+   {
+    "tag": "footnote-settings",
+    "reach": "Settings › Controls › Links in a book",
+    "condition": "A page with the footnote switches and text size",
+    "builder": "frontend/apps/reader/modules/readerlink.lua:458",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   }
+  ]
+ },
+ {
+  "id": "page-footer-settings",
+  "name": "Reading footer",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1081",
+  "trigger": "Settings › Reading › Reading footer",
+  "measurements": "panel",
+  "opens": {
+   "Alt status bar": ["page-alt-status-bar/page"],
+   "Reading footer items": ["page-footer-items"],
+   "Reading footer appearance": ["page-footer-configure"],
+   "Status bar presets": ["page-footer-presets"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The reading footer has separate pages for its items and appearance.",
+    "behavior": [
+     "Presets don’t bring back the progress bar or the page count. The gesture for the chapter bar is no longer offered."
+    ],
+    "pictures": [
+     {"asset": "69b98ff7b308838d", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1158, 46], [31, 334, 75, 24], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 1188, 101], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 814, 1168, 39], [196, 919, 1012, 39]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-alt-status-bar",
+  "name": "Alternate reading display",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readercoptlistener.lua:372",
+  "trigger": "Settings › Reading › Alternate reading display in a reflowable book",
+  "measurements": "panel",
+  "opens": {
+   "Battery": ["page-alt-status-bar/battery"],
+   "About alt status bar": ["page-alt-status-bar/about"],
+   "Font size": ["page-alt-status-bar/font-size"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "The Alternate reading display choices turn the display on or off.",
+    "pictures": [
+     {"asset": "b29a219f5e57d41a", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 45], [31, 334, 75, 24], [47, 385, 269, 47], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "battery",
+    "reach": "Settings › Reading › Alternate reading display in a reflowable book",
+    "condition": "Two switches: “Battery icon” and “Battery percentage”",
+    "builder": "frontend/apps/reader/modules/readercoptlistener.lua:484",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   },
+   {
+    "tag": "about",
+    "reach": "Reading footer & indicators › Alt status bar › About alt status bar",
+    "condition": "A text window about this line",
+    "builder": "frontend/apps/reader/modules/readercoptlistener.lua:381",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "72a542546ebaf548", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 543, 1072, 594], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 589, 898, 34], [134, 635, 948, 38], [135, 681, 458, 38], [136, 773, 976, 38], [134, 819, 588, 29], [132, 911, 878, 38], [132, 1007, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "font-size",
+    "reach": "Reading footer & indicators › Alt status bar › Font size",
+    "condition": "“Size of top status bar”: number editor for the text size",
+    "builder": "frontend/apps/reader/modules/readercoptlistener.lua:534",
+    "measurements": "number-editor",
+    "pictures": [
+     {"asset": "176298bc4aad1766", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 564, 1072, 551], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 619, 577, 55], [472, 795, 319, 102], [136, 986, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-footer-items",
+  "name": "Reading footer items",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1445",
+  "trigger": "Settings › Reading › Reading footer › Reading footer items",
+  "measurements": "panel",
+  "opens": {"The custom text": ["footer-label"], "Change order": ["page-footer-configure/order"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "A switch for each item the reading footer can show. There is none for the page count.",
+    "behavior": [
+     "Turning on an item leaves a reading footer that is off as it is. It turns it on only if no item was on, a saved page count included."
+    ],
+    "pictures": [
+     {"asset": "69bcea28a534f5e8", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 454, 48], [31, 334, 75, 24], [47, 386, 1161, 46], [35, 456, 65, 20], [49, 489, 1159, 66], [15, 580, 104, 19], [47, 600, 1161, 81], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 815, 1168, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-footer-configure",
+  "name": "Reading footer appearance",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1480",
+  "trigger": "Settings › Reading › Reading footer › Reading footer appearance",
+  "measurements": "panel",
+  "opens": {
+   "Progress percentage format, Item symbols, Item separator or Alignment": ["page-footer-configure/choices"],
+   "Item font": ["page-footer-font/page"],
+   "Item max width": ["page-footer-width"],
+   "Height": ["footer-values"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Order, refresh, inactive items, format, font, symbols, separator, widths, alignment, height, bottom margin and battery threshold",
+    "pictures": [
+     {"asset": "396c322207dc1298", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1544], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 45], [31, 334, 75, 24], [47, 383, 1161, 49], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 1188, 43], [49, 777, 37, 7], [40, 813, 1163, 40]]}
+    ]
+   },
+   {
+    "tag": "choices",
+    "reach": "Settings › Reading › Reading footer › Reading footer appearance",
+    "condition": "Four choice pages",
+    "builder": "frontend/apps/reader/modules/readerfooter.lua:1565",
+    "missing": "The panel scene did not reach this state with the needed book or reading settings."
+   },
+   {
+    "tag": "order",
+    "reach": "Settings › Reading › Reading footer › Reading footer items › Change order",
+    "condition": "“Arrange items”: the items as a list to put in order. An item that is off is gray. The page count isn’t listed.",
+    "behavior": [],
+    "builder": "frontend/apps/reader/modules/readerfooter.lua:1506",
+    "measurements": "arrange-list",
+    "missing": "A render of this state in the current build is still needed."
+   }
+  ]
+ },
+ {
+  "id": "page-footer-font",
+  "name": "Item font",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1576",
+  "trigger": "Settings › Reading › Reading footer › Reading footer appearance › Item font",
+  "measurements": "panel",
+  "behavior": ["A hold on the row Item font asks nothing: the default typeface is back at once."],
+  "opens": {"Item font": ["page-footer-font/typefaces"]},
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Item font size, Item font and Items in bold",
+    "pictures": [
+     {"asset": "cefc7b2e43ede8d6", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 512, 41], [31, 334, 75, 24], [47, 386, 515, 46], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   },
+   {
+    "tag": "typefaces",
+    "reach": "Settings › Reading › Reading footer › Reading footer appearance › Item font › Item font",
+    "condition": "“Item font”: every typeface in its own face, the current one checked and the default one with a star, with Close and Set font. It stays open after Set font. A hold on a typeface shows the path of its file in a message box.",
+    "builder": "frontend/apps/reader/modules/readerfooter.lua:1616",
+    "measurements": "radio-choice",
+    "pictures": [
+     {"asset": "7e03af261a5ef3d1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [122, 172, 1019, 1336], "stored": [632, 840], "colors": ["#fffdf6", "#000000", "#7e552e", "#31382f"], "bands": [[173, 227, 255, 43], [148, 359, 976, 975], [162, 1379, 938, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-footer-width",
+  "name": "Item max width",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1675",
+  "trigger": "Settings › Reading › Reading footer › Reading footer appearance › Item max width",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "page",
+    "condition": "One row for each item whose width has a limit; each opens a number editor",
+    "pictures": [
+     {"asset": "e5eebcdb1e755404", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 616, 45], [31, 334, 75, 24], [47, 385, 564, 47], [35, 456, 65, 20], [49, 493, 611, 62], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-footer-presets",
+  "name": "Status bar presets",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1791",
+  "trigger": "Settings › Reading › Reading footer › Status bar presets",
+  "measurements": "panel",
+  "opens": {
+   "Create new preset from current settings": ["preset-tools/name-field"],
+   "Hold a preset": ["preset-tools/held"]
+  },
+  "states": [
+   {
+    "tag": "page",
+    "condition": "Create new preset from current settings, then the saved presets",
+    "builder": "frontend/ui/presets.lua:171",
+    "behavior": ["A preset saved with the bar or the page count brings back its other items without them."],
+    "pictures": [
+     {"asset": "b0881399faca9608", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 891, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "page-chapter-ticks",
+  "name": "Chapter ticks",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readertoc.lua:1280",
+  "trigger": "Settings › Reading › Chapter & bookmark settings › Chapter ticks",
+  "measurements": "panel",
+  "states": [
+   {
+    "tag": "page",
+    "condition": "One switch for each chapter level, Bind chapter navigation to ticks and Chapter titles from ticks only",
+    "behavior": [
+     "The ticks are the chapter marks on the progress bar of Skim. Chapter navigation follows them with Bind chapter navigation to ticks."
+    ],
+    "pictures": [
+     {"asset": "c3019c9a98e831f2", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "footer-values",
+  "name": "Reading footer values",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:1708",
+  "trigger": "Settings › Reading › Reading footer › Reading footer appearance › Height",
+  "measurements": "number-editor",
+  "opens": {"The number": ["number-entry"]},
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Items container height sets the height of the area for the reading footer items. Reset restores 14.",
+    "pictures": [
+     {"asset": "ab6e516177eaecc6", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 629, 55], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "footer-label",
+  "name": "Reading footer custom text",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerfooter.lua:706",
+  "trigger": "Reading footer settings › custom text",
+  "measurements": "text-input",
+  "behavior": [
+   "The window has two fields, Custom string and Number of repetitions, and an Info button that lists what the text can hold."
+  ],
+  "opens": {"Info": ["sleep-message-editor/codes"]},
+  "states": [
+   {
+    "tag": "editing",
+    "condition": "Text and how often it repeats",
+    "pictures": [
+     {"asset": "4c1caa167454bf5f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 196, 1072, 613], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 253, 541, 40], [138, 382, 229, 33], [136, 418, 992, 84], [139, 530, 359, 34], [156, 596, 10, 27], [137, 680, 990, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "open-file-question",
+  "name": "Open this file?",
+  "where": "both",
+  "builder": "frontend/apps/filemanager/filemanagerutil.lua:468",
+  "trigger": "Tap a book on Home, in the file browser, Recently opened, a collection or File search results while “Ask to open files” is on",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“Open this file?” with the file name and Open",
+    "pictures": [
+     {"asset": "8e5388ad84429002", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 393, 55], [140, 766, 312, 150], [132, 960, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "open-last-question",
+  "name": "Open the last book question",
+  "where": "both",
+  "builder": "patches/2-fern-book-info.lua:613",
+  "trigger": "Hold Continue reading or the previous book row",
+  "measurements": "question",
+  "states": [
+   {
+    "tag": "question",
+    "condition": "“Open the last book?” shows the book with Cancel and Open.",
+    "pictures": [
+     {"asset": "0c9fece319a63373", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 618, 1072, 444], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 667, 542, 55], [140, 782, 341, 108], [132, 932, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "previous-document",
+    "reach": "More › Library in a book › hold the previous book row",
+    "condition": "“Open the previous book?” shows the book with Cancel and Open.",
+    "builder": "patches/2-fern-book-info.lua:626",
+    "pictures": [
+     {"asset": "1884fbf289d7dd5f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 618, 1072, 444], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 667, 686, 55], [140, 782, 292, 108], [132, 932, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "failed",
+    "reach": "Continue reading, or a gesture set to Open last document, when the last book is gone",
+    "condition": "“Cannot open the last book” identifies the book or says that no book has been opened yet.",
+    "builder": "patches/2-fern-book-info.lua:627",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "5e7eef0007f792a9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 761, 972, 55], [144, 896, 441, 38]]}
+    ]
+   },
+   {
+    "tag": "no-neighbor-file",
+    "reach": "On Home, use a gesture set to Open next or previous file in last book folder",
+    "condition": "“Last book is the first file in the folder. No previous file to open.” or the notice for the last file",
+    "builder": "frontend/apps/filemanager/filemanager.lua:1716",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "3eec7a680c82ea1f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[135, 728, 974, 108], [144, 917, 428, 38]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "file-open-failed",
+  "name": "A book cannot open",
+  "where": "both",
+  "builder": "frontend/apps/reader/readerui.lua:620",
+  "trigger": "Open a file that is gone, unreadable or unsupported",
+  "measurements": "message-box",
+  "behavior": ["Fern asks nothing about a book that failed the last time; no such question is in the code."],
+  "opens": {"The button after a password": ["file-open-failed/password"]},
+  "states": [
+   {
+    "tag": "missing",
+    "condition": "“File '%1' does not exist.”",
+    "pictures": [
+     {"asset": "425927b0f69dc030", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 586, 38], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "unsupported",
+    "condition": "“File '%1' is not supported.”",
+    "builder": "frontend/apps/reader/readerui.lua:669",
+    "pictures": [
+     {"asset": "acd16b50a73483cd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 582, 38], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "no-reader",
+    "condition": "“No reader engine for this file or invalid file.”",
+    "builder": "frontend/apps/reader/readerui.lua:751",
+    "pictures": [
+     {"asset": "f86cff0f8bff949f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 753, 38], [132, 846, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "password",
+    "reach": "Open a file that is locked with a password",
+    "condition": "“Input document password” for a locked file, and “Password is incorrect, try again?” after a wrong one",
+    "builder": "frontend/apps/reader/readerui.lua:796",
+    "measurements": "text-input",
+    "pictures": [
+     {"asset": "9de25312afd87a54", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#000000", "#31382f"], "bands": [[147, 303, 726, 55], [136, 424, 992, 98], [136, 539, 318, 47], [136, 626, 992, 96]]}
+    ]
+   },
+   {
+    "tag": "broken-document",
+    "reach": "Open a reflowable book whose content cannot be read",
+    "condition": "“Failed recognizing or parsing this file: unsupported or invalid document.” and that Fern will exit",
+    "builder": "frontend/apps/reader/readerui.lua:914",
+    "pictures": [
+     {"asset": "e210581eb4eb5826", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 658, 1072, 364], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 704, 948, 38], [135, 750, 311, 29], [136, 796, 311, 29], [132, 892, 1000, 96]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "metadata-location-notices",
+  "name": "Book metadata notices",
+  "where": "both",
+  "builder": "frontend/ui/elements/common_settings_menu_table.lua:609",
+  "trigger": "Advanced › Documents › where book metadata is saved",
+  "measurements": "message-box",
+  "opens": {"Scan": ["metadata-location-notices/none-to-move", "metadata-location-notices/move-question"]},
+  "states": [
+   {
+    "tag": "warning",
+    "reach": "Choose a location for book metadata",
+    "condition": "What a location stored by hash costs, or that books with metadata stored by hash are left",
+    "pictures": [
+     {"asset": "dab1c06d543f77be", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 738, 973, 55], [144, 873, 907, 29], [144, 919, 960, 38]]}
+    ]
+   },
+   {
+    "tag": "help",
+    "reach": "Book metadata location › About book metadata location, or Save book metadata › Important info about this auto-save option",
+    "condition": "A long message box about the three locations, or about saving metadata at intervals",
+    "builder": "frontend/ui/elements/common_settings_menu_table.lua:634",
+    "pictures": [
+     {"asset": "db30756728da560b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 155, 1072, 1369], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#7e552e"], "bands": [[136, 209, 973, 42], [144, 344, 917, 38], [141, 390, 957, 38], [141, 436, 923, 29], [144, 500, 315, 29], [140, 564, 959, 38], [142, 610, 947, 38], [143, 656, 851, 38], [143, 702, 254, 29], [140, 766, 353, 38], [142, 830, 937, 38], [140, 876, 930, 38]]}
+    ]
+   },
+   {
+    "tag": "scan-question",
+    "reach": "Advanced › Documents › Move book metadata on Home",
+    "condition": "“Look for book metadata to move?” explains which folders Fern searches.",
+    "builder": "patches/2-fern-book-info.lua:642",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "6d5c5e8dcc9e13c5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 686, 930, 42], [144, 817, 849, 29], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "none-to-move",
+    "reach": "Advanced › Documents › Move book metadata on Home › Scan",
+    "condition": "“Nothing to move” says that each book’s metadata is where the reader chose.",
+    "builder": "patches/2-fern-book-info.lua:644",
+    "pictures": [
+     {"asset": "dbf2415354649b54", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 940, 38]]}
+    ]
+   },
+   {
+    "tag": "move-question",
+    "reach": "Advanced › Documents › Move book metadata on Home › Scan",
+    "condition": "“Move book metadata?” names the number of books and offers Cancel and Move.",
+    "builder": "patches/2-fern-book-info.lua:668",
+    "measurements": "question",
+    "pictures": [
+     {"asset": "c85368ab52dceb8a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 606, 42], [144, 817, 155, 29], [132, 913, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "hash-list",
+    "reach": "Advanced › Documents › the book metadata location › the row that counts hash-based metadata",
+    "condition": "“Metadata saved by hash” lists the books and explains how to move or remove their saved metadata.",
+    "builder": "patches/2-fern-book-info.lua:412",
+    "measurements": "text-window",
+    "pictures": [
+     {"asset": "18e8ae0d69748161", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#525849"], "bands": [[46, 30, 1167, 57], [47, 101, 121, 24], [53, 185, 1104, 34], [54, 226, 1146, 34], [55, 267, 579, 34], [52, 354, 243, 35], [55, 407, 590, 31], [55, 480, 1144, 38], [54, 526, 151, 29], [52, 579, 534, 31]]}
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rendering-questions",
+  "name": "Reload and upgrade questions",
+  "where": "book",
+  "builder": "frontend/apps/reader/modules/readerrolling.lua:321",
+  "trigger": "A text change needs the book to be loaded again, or an older book asks for newer rendering",
+  "measurements": "question",
+  "opens": {"Upgrade now": ["rendering-questions/upgrading"]},
+  "states": [
+   {
+    "tag": "reload",
+    "reach": "A change of style may need the book to be loaded again",
+    "condition": "Question about reloading the book",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:322",
+    "pictures": [
+     {"asset": "764b75628e704d83", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 588, 1072, 503], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 630, 712, 55], [137, 696, 304, 42], [142, 819, 946, 38], [141, 865, 950, 38], [132, 961, 1000, 96]]}
+    ]
+   },
+   {
+    "tag": "upgrade",
+    "reach": "Open a book that was first read with older rendering",
+    "condition": "A question that explains which bookmarks and highlights stay valid: Upgrade now, Not for this book and Not now. A tap outside does not close it.",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:1567",
+    "pictures": [
+     {"asset": "bd1558d96ee2041a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 458, 1072, 763], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#7e552e", "#31382f"], "bands": [[136, 500, 845, 55], [135, 566, 465, 42], [140, 689, 883, 38], [142, 735, 848, 38], [144, 781, 883, 38], [143, 827, 451, 29], [140, 919, 968, 38], [142, 965, 509, 38], [132, 1061, 999, 126]]}
+    ]
+   },
+   {
+    "tag": "upgrading",
+    "reach": "Upgrade now in the question about newer rendering",
+    "condition": "“Upgrading and reloading book…”",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:1594",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "0958e3a014836c43", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [299, 786, 666, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[346, 825, 568, 38]]}
+    ]
+   },
+   {
+    "tag": "nonlinear-default",
+    "reach": "Settings › Reading › Chapter & bookmark settings › hold Hide non-linear fragments in a book that has them",
+    "condition": "What the row does, and “Set default hide non-linear fragments to %1?”",
+    "builder": "frontend/apps/reader/modules/readerrolling.lua:432",
+    "missing": "A picture of this state with the current panel is missing."
+   }
+  ]
+ }
+]

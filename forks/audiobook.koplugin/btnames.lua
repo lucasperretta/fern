@@ -47,7 +47,7 @@ end
 
 --- Save a nickname typed for a device. Spaces are collapsed and trimmed; an empty
 -- name, or the device's own name, removes the nickname. Returns the name now shown,
--- or nil when settings are unavailable.
+-- or nil when saving fails.
 function BtNames.set(address, text, original)
     local settings, id = store(), key(address)
     if not (settings and id) then return nil end
@@ -59,15 +59,25 @@ function BtNames.set(address, text, original)
         for k, v in pairs(saved) do all[k] = v end
     end
     all[id] = name ~= "" and name or nil
-    if next(all) then
-        settings:saveSetting(BtNames.KEY, all)
-    elseif settings.delSetting then
-        -- No nickname left: no key either.
-        settings:delSetting(BtNames.KEY)
-    else
-        settings:saveSetting(BtNames.KEY, nil)
+    -- The settings writer returns the storage result separately from its
+    -- chainable settings object. Never let a rejected edit become a later save.
+    local function put(value)
+        if value == nil and settings.delSetting then return settings:delSetting(BtNames.KEY) end
+        return settings:saveSetting(BtNames.KEY, value)
     end
-    if settings.flush then settings:flush() end
+    local function write()
+        if put(next(all) and all or nil) == false then return false end
+        if settings.flush then
+            local result, stored = settings:flush()
+            if result == false or stored == false or (not result and stored) then return false end
+        end
+        return BtNames.nickname(address) == all[id]
+    end
+    local ok, written = pcall(write)
+    if not ok or not written then
+        pcall(put, saved)
+        return nil
+    end
     return BtNames.display(address, original)
 end
 

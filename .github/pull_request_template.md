@@ -6,15 +6,14 @@
 
 - [ ] KOReader user patch (`patches/`)
 - [ ] Patch to a KOReader file (`patches/koreader-*.patch`)
-- [ ] Audiobook plugin (`forks/audiobook.koplugin`)
+- [ ] Audiobook Read-Along (`forks/audiobook.koplugin`)
 - [ ] NickelMenu fork or launcher (`forks/NickelMenu`, `nickelmenu/`)
 - [ ] Renderer (`renderer/`, including `renderer/patches/`)
 - [ ] Docs or release tooling
 
 ## How it was checked
 
-- [ ] `tests/run-host.sh` passes (paste the summary line below)
-- [ ] `tests/run-host.sh --fork` passes, if the plugin changed
+- [ ] `tests/run-host.sh --all --fork` passes (paste the summary line below)
 - [ ] Rendered in the harness, if a menu or sheet changed
 - [ ] Tried on a real Kobo Libra Colour (say which firmware)
 

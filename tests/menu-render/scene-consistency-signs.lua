@@ -8,7 +8,7 @@
 --     is never inverted, so code that reads bb:getInverse() takes its day path).
 --   consistency-undo-*: the shared Undo over a reading page (bottom margin)
 --     and over Home (above the footer), color, gray and night, plus its
---     pressed button, its place above the corner narration player, and the
+--     place above the corner narration player, and the
 --     button-only form ("Back to p. 123", reading D8).
 --   consistency-outline-{popup,sheet}: the Screen popup with today's popup
 --     outline (what ships) and with the sheets' outline (gallery question
@@ -199,19 +199,6 @@ for _, m in ipairs(MODES) do
         bb:free()
     end
 end
--- The pressed Undo button (the popup press, rounded).
-do
-    mode({})
-    local bb = BB.new(W, H, BB.TYPE_BBRGB32); bb:fill(BB.COLOR_WHITE); page(bb, false)
-    local u = Undo.Bar:new{ message = "Note deleted", undo = function() end, above = H - 36 }
-    u._button_press = { target = u.button, down = true }
-    u:paintTo(bb, 0, 0)
-    local b = u:bounds()
-    local crop = BB.new(b.w, b.h, BB.TYPE_BBRGB32)
-    crop:blitFrom(bb, 0, 0, b.x, b.y, b.w, b.h)
-    emit("consistency-undo-pressed", crop)
-    crop:free(); bb:free()
-end
 -- Above the corner narration player (its pill in the lower right), and the
 -- button-only form. The player stand-in is a window with the pill's box.
 do
@@ -247,7 +234,7 @@ do
         Popup.OUTLINE = outline
         local bb = BB.new(W, H, BB.TYPE_BBRGB32); bb:fill(BB.COLOR_WHITE); page(bb, false)
         local popup = Popup:new{ title = "Screen", build = function(p)
-            -- The Screen popup's real row and words (KoboStatusPopups screenBody).
+            -- Sample rows with switches.
             p:row("Appearance", nil, { { text = "Light", width = 62, run = function() end },
                 { text = "Dark", width = 62, pressed = true, run = function() end } })
             p:row("Rotation lock", "Keeps the page upright", { { text = "Off", width = 54, pressed = true,
