@@ -64,6 +64,7 @@ do
     end
     for _, which in ipairs{ "menu", "Account", "Retry" } do
         local closed = visit(which)
+        jit.flush() -- Compiled traces can hold callbacks that capture the closed book.
         collectgarbage("collect")
         collectgarbage("collect")
         check(not next(closed), which .. " released the closed book")
