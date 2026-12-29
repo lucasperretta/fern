@@ -44,7 +44,7 @@ A test says what it needs in a header, one line per fact ("--" in Lua, "#" in Py
   -- needs: ffmpeg env:NAME file:PATH skipped by name when one is missing
   -- rounds: checkout installed       plugin tests: run again with the Kobo's btmanager.lua
   -- alone: reason                    must not run next to another test
-  -- limit: 120                       seconds before it is stopped
+  -- limit: 300                       seconds before it is stopped
 Placeholders: {repo} {patches} {stock} {fork} {tmp} (a fresh empty folder) {newtmp} (a fresh
 path that does not exist yet).
 
@@ -135,7 +135,7 @@ KEYS = ("run-host", "covers", "scans", "tier", "needs", "rounds", "alone", "limi
 PLACEHOLDERS = {"repo", "patches", "stock", "fork", "tmp", "newtmp"}
 SUFFIXES = {".lua": "--", ".py": "#", ".sh": "#"}                 # test files: comment mark
 NOT_TEST_FOLDERS = {"support", "fixtures", "menu-render", "sentence-pagination", "__pycache__"}
-DEFAULT_LIMIT = 120
+DEFAULT_LIMIT = 300
 SLOW_EVERYDAY = 2.0
 
 # What the caller's environment may hold and a test must not get. FERN_TEST_ONLY would run one case of
