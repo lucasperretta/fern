@@ -1001,12 +1001,13 @@ end
 -- Audio files live in different fields depending on the server's version and the item's type. The
 -- list of a library often leaves them out.
 local function audioFiles(media)
-    for _i, files in ipairs({ media.audioFiles or {}, media.tracks or {} }) do
-        if #files > 0 then return files end
-    end
+    if media.tracks and #media.tracks > 0 then return media.tracks end
     local files = {}
-    for _i, part in ipairs(media.parts or {}) do
-        for _j, file in ipairs(part.audioFiles or {}) do files[#files + 1] = file end
+    local parts = media.audioFiles and #media.audioFiles > 0 and {media} or media.parts
+    for _, part in ipairs(parts or {}) do
+        for _, file in ipairs(part.audioFiles or {}) do
+            if not file.exclude then files[#files + 1] = file end
+        end
     end
     return files
 end
@@ -1152,8 +1153,8 @@ function ABSBrowse._downloadItem(plugin, client, cache, item)
             paths[index] = dir .. "/" .. names[index]
             ok, err = move(part(index), paths[index])
             if not ok then return undo(index, T(_("Download failed for file %1."), index), err) end
-            -- ABS reports audio file durations in milliseconds; keep them (seconds) aligned with
-            -- the paths for global-position mapping across multi-file items.
+            -- Preserve the index for rollback and for chapter navigation.
+            -- Verified playlists use seconds in memory.
             table.insert(durations, af.duration and af.duration / 1000 or nil)
         end
         if exists(new) then
@@ -1224,6 +1225,32 @@ end
 -- ---------------------------------------------------------------------------
 -- Play cached item
 -- ---------------------------------------------------------------------------
+
+-- The server reports seconds. Earlier indexes may contain seconds or
+-- thousandths. Accept only a complete list with exactly one matching scale.
+local function resumeParts(item)
+    local paths, lengths, total = item.audio_files, item.audio_durations, tonumber(item.duration)
+    if not lengths or #lengths ~= #paths or not total or total <= 0 then return end
+    local sum = 0
+    for i = 1, #paths do
+        local d = lengths[i]
+        if type(d) ~= "number" or not (d > 0 and d < math.huge) then return end
+        sum = sum + d
+    end
+    local tolerance = math.min(total * 0.01, (#paths + 1) * 0.001)
+    local seconds = math.abs(sum - total) <= tolerance
+    local old = math.abs(sum * 1000 - total) <= tolerance
+    if seconds == old then return end
+    local durations, parts, start = {}, {}, 0
+    for i, path in ipairs(paths) do
+        if parts[path] then return end
+        durations[i] = lengths[i] * (old and 1000 or 1)
+        parts[path] = {start = start, duration = durations[i]}
+        start = start + durations[i]
+    end
+    return { first = paths[1], parts = parts, durations = durations, total = start,
+        signature = require("json").encode({paths, durations}) }
+end
 
 -- Play an item that is on the Kobo. The lists, and the panel page they came from, close.
 function ABSBrowse._playCachedItem(plugin, cache, item_id)
@@ -1296,7 +1323,7 @@ function ABSBrowse._playCachedItem(plugin, cache, item_id)
     local playlist = nil
     local audio_paths = cache:getAudioPaths(item_id)
     if audio_paths and #audio_paths > 1 then
-        playlist = {}
+        playlist = { abs_resume = resumeParts(item) }
         for _, p in ipairs(audio_paths) do
             table.insert(playlist, { name = p:gsub(".*/", ""), path = p })
         end

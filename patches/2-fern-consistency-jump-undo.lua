@@ -37,8 +37,15 @@ local function offerReturn(link, page, label)
             above = skim and skim.undoAbove(),
             undo = function()
                 if not isCurrent() then return end
-                link:onGoBackLink()
-                if skim then skim.wentBack() end
+                local nav = package.loaded.fern_navigation
+                if nav and nav.returnToLocation and link.compareLocationToCurrent then
+                    nav.returnToLocation(link, origin)
+                elseif link.compareLocationToCurrent and link:compareLocationToCurrent(origin) then
+                    link:popFromLocationStack()
+                else
+                    link:onGoBackLink()
+                end
+                if skim and not skim.closed then skim.wentBack() end
             end,
         }
     end)

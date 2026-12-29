@@ -44,6 +44,11 @@ local function label(win, text, x, y, w, h, size, opts)
     win:place(box, x, y+(h-box:getSize().h)/2)
 end
 
+local softMode, algorithmicMode = "hyph_soft_hyphens_only", "hyph_force_algorithmic"
+local function isHyphenationMode(key)
+    return key == softMode or key == algorithmicMode
+end
+
 -- Options whose effective values live on a reader module instead of in
 -- Configurable. Keep their storage keys and native update paths together.
 local function extraOptions(m)
@@ -71,6 +76,7 @@ local function extraOptions(m)
                         return t[key]
                     end,
                     function()
+                        if key == algorithmicMode and G_reader_settings:isTrue(softMode) then return false end
                         local v = G_reader_settings:readSetting(key)
                         if v == nil then return initial end
                         return v == true
@@ -85,8 +91,8 @@ local function extraOptions(m)
             flag("text_lang_embedded_langs",_("Embedded languages"),true,"setTextEmbeddedLangs")
             flag("hyphenation",_("Hyphenation"),true,"setTextHyphenation")
             flag("hyph_trust_soft_hyphens",_("Trust soft hyphens"),false,"setTrustSoftHyphens")
-            flag("hyph_soft_hyphens_only",_("Soft hyphens only"),false,"setTextHyphenationSoftHyphensOnly")
-            flag("hyph_force_algorithmic",_("Algorithmic hyphenation"),false,"setTextHyphenationForceAlgorithmic")
+            flag(softMode,_("Soft hyphens only"),false,"setTextHyphenationSoftHyphensOnly")
+            flag(algorithmicMode,_("Algorithmic hyphenation"),false,"setTextHyphenationForceAlgorithmic")
             flag("floating_punctuation",_("Hanging punctuation"),false)
         end
         if ui.typeset and ui.typeset.css ~= nil then
@@ -377,6 +383,17 @@ local function saveDefaults(m, entries, refresh)
             end
         end
     end
+    -- The effective default is one mode. Selecting a mode also clears
+    -- its counterpart, even if only one of the two rows was chosen.
+    if pending[softMode] ~= nil or pending[algorithmicMode] ~= nil then
+        local soft, algorithmic = pending[softMode], pending[algorithmicMode]
+        if soft == nil then soft = algorithmic ~= true and G_reader_settings:isTrue(softMode) end
+        if algorithmic == nil then
+            algorithmic = not soft and G_reader_settings:isTrue(algorithmicMode)
+                and not G_reader_settings:isTrue(softMode)
+        end
+        pending[softMode], pending[algorithmicMode] = soft, not soft and algorithmic
+    end
     for key,value in pairs(pending) do
         previous[key] = copy(G_reader_settings:readSetting(key))
         local saved=copy(value)
@@ -385,6 +402,8 @@ local function saveDefaults(m, entries, refresh)
     end
     refresh()
     offer(m,_("Settings saved for new books"),function()
+        local restoreMode = G_reader_settings:readSetting(softMode) == pending[softMode]
+            and G_reader_settings:readSetting(algorithmicMode) == pending[algorithmicMode]
         for key,value in pairs(pending) do
             local live=G_reader_settings:readSetting(key)
             local before=previous[key]
@@ -397,7 +416,7 @@ local function saveDefaults(m, entries, refresh)
                     if enabled and not value[id] then enableDefault(st,restored,id) end
                 end
             end
-            if not same(restored,live) then
+            if (not isHyphenationMode(key) or restoreMode) and not same(restored,live) then
                 if restored==nil then G_reader_settings:delSetting(key)
                 else G_reader_settings:saveSetting(key,restored) end
                 if key=="style_tweaks" then st.global_tweaks=restored or effective[key] end
@@ -555,6 +574,14 @@ local function pairSpec(m, vertical, owner)
     }
 end
 
+local function editorStep(m, key, step)
+    if key == "line_spacing" then return 1 end
+    -- EPUB Size takes half points in the editor and whole points on the row.
+    local fine = key == "font_size" and m.opts.font_fine_tune
+    local params = fine and fine.more_options_param
+    return params and params.value_step or step
+end
+
 local function stepper(win, m, key, x, y, width)
     local metrics = W.metrics("row")
     local controls = 2*(metrics.button+metrics.gap)
@@ -587,12 +614,8 @@ local function stepper(win, m, key, x, y, width)
             if row.closed then return end
             if id == "value" then
                 if not held and s.enabled() then
-                    -- The EPUB editor takes half points even from a whole
-                    -- number. The two buttons on Layout still step by one.
-                    local fine = key == "font_size" and m.opts.font_fine_tune
-                    local params = fine and fine.more_options_param
                     local editor = edit or setmetatable({
-                        label=names[key], step=key == "line_spacing" and 1 or params and params.value_step or s.step,
+                        label=names[key], step=editorStep(m,key,s.step),
                     }, {__index=s})
                     N.edit(editor,row)
                 end
@@ -846,14 +869,14 @@ local function fontSettings(m)
     return rows
 end
 
-local function language(m)
+local function language(m, include_disabled)
     local row = m.ctx.native("typography")
     local list = {}
     for _i, child in ipairs(row and row.sub_item_table or {}) do
         local sub = child.sub_item_table
         if sub and sub[1] and sub[1].checked_func and sub[1].text == _("Enable hyphenation") then
             for i, action in ipairs(sub) do
-                if i == 1 or sub[1].checked_func() then list[#list+1] = action end
+                if i == 1 or include_disabled or sub[1].checked_func() then list[#list+1] = action end
             end
         else list[#list+1] = child end
     end
@@ -925,7 +948,12 @@ local function numberRow(m,key)
             local delta = (direction=="+" and 1 or -1)*(size and s.step or 5)
             local nextValue = min(s.max,max(s.min,s.get()+delta))
             if s.get()~=nextValue then s.set(nextValue) end
-        end},callback=function(panel) if m.enabled(key) then N.edit(spec(panel)) end end}
+        end},callback=function(panel)
+            if not m.enabled(key) then return end
+            local s=spec(panel)
+            if size and not pdf then s.step=editorStep(m,key,s.step) end
+            N.edit(s)
+        end}
 end
 
 namedChoices = function(m,key,values)
@@ -979,6 +1007,7 @@ local function resetRow(m, entries)
                 end
                 local function apply(selection,field)
                     local zoom, rotation, spacing
+                    local modes = {}
                     -- DefineZoom reads all zoom settings together and can itself
                     -- rewrite the active mode. Deliver it once, with the final values.
                     -- Validate the whole selection before applying it. A parent
@@ -986,7 +1015,8 @@ local function resetRow(m, entries)
                     for _i,e in ipairs(selection) do
                         if not m.live() then return end
                         local key,v = e.key,copy(e[field])
-                        if e.extra then e.extra.apply(v)
+                        if isHyphenationMode(key) then modes[key] = v
+                        elseif e.extra then e.extra.apply(v)
                         elseif key == "vertical" then pairSpec(m,true,panel).set(v)
                         else
                             local opt = m.opts[key]
@@ -1002,6 +1032,16 @@ local function resetRow(m, entries)
                             else m.apply(key,v,arg,true) end
                         end
                     end
+                    if next(modes) and m.live() then
+                        local t, doc = m.ui.typography, m.ui.document
+                        local soft, algorithmic = modes[softMode], modes[algorithmicMode]
+                        if soft == nil then soft = t[softMode] end
+                        if algorithmic == nil then algorithmic = t[algorithmicMode] end
+                        t[softMode], t[algorithmicMode] = soft, not soft and algorithmic
+                        doc:setTextHyphenationSoftHyphensOnly(t[softMode])
+                        doc:setTextHyphenationForceAlgorithmic(t[algorithmicMode])
+                        m.ui:handleEvent(Event:new("UpdatePos"))
+                    end
                     if zoom and m.live() then m.ui:handleEvent(Event:new("DefineZoom")) end
                     -- DocLangUpdate sets its own word spacing.
                     if spacing then m.apply("word_spacing",spacing,nil,true) end
@@ -1012,17 +1052,20 @@ local function resetRow(m, entries)
                 if not m.live() then return end
                 local written, synced = {}, m.c.sync_t_b_page_margins
                 local mode, fit = m.c.zoom_mode_genus, m.c.zoom_mode_type
+                local soft, algorithmic = m.current(softMode), m.current(algorithmicMode)
                 for i,e in ipairs(batch) do written[i]=copy(read(e)) end
                 offer(m,_("Book settings reset"),function()
                     local restore={}
                     local restoreSync=m.c.sync_t_b_page_margins==synced
                     -- The zoom handler rewrites both parts of a single mode.
                     local restoreMode=m.c.zoom_mode_genus==mode and m.c.zoom_mode_type==fit
+                    local restoreHyphenation = m.current(softMode) == soft and m.current(algorithmicMode) == algorithmic
                     for i,e in ipairs(batch) do
                         local live=read(e)
                         local v=undoValue(e.value,written[i],live)
                         local zoomMode=e.key=="zoom_mode_genus" or e.key=="zoom_mode_type"
-                        if (not zoomMode or restoreMode) and not same(v,live) then
+                        if (not zoomMode or restoreMode) and (not isHyphenationMode(e.key) or restoreHyphenation)
+                                and not same(v,live) then
                             restore[#restore+1]={key=e.key,extra=e.extra,value=v}
                         end
                         if e.key=="vertical" and not same(live,written[i]) then restoreSync=false end
@@ -1074,6 +1117,16 @@ local function ownItem(m,e)
             end
             return {}
         end)
+    end
+    if isHyphenationMode(key) then
+        for _, action in ipairs(language(m, true)) do
+            if action.text == x.name and action.radio and type(action.callback) == "function" then
+                return {text=x.name,checked_func=x.get,callback=function()
+                    if m.live() then action.callback() end
+                end}
+            end
+        end
+        return
     end
     if x then
         return {text=x.name,checked_func=x.get,callback=function()

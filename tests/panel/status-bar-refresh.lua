@@ -1,11 +1,12 @@
 -- run-host:
 -- covers: patches/KoboBatteryIcon.lua patches/KoboPressFeedback.lua patches/KoboTheme.lua
 -- covers: patches/KoboThemeLoad.lua patches/kobo-status-bar.lua
+-- covers: patches/2-fern-home-progress.lua
 -- tier: everyday
 -- What the Kobo's display driver is asked for when the time or another mark in the status bar changes. The status
--- bar's own updates on Home in Light mode go out without dithering; color strength, area, waveform and number are those
--- of the updates KOReader makes of the same requests. Everything else goes out as KOReader makes it, the Bluetooth
--- mark's color refresh too. Here KOReader's own UI manager and its own Kobo framebuffer code run, and only the driver is
+-- bar's own updates on Home in Light mode go out without dithering. A clock or Bluetooth change can shrink to
+-- the changed ink. An update shared with ribbons keeps strong color and dithering in partial mode.
+-- Here KOReader's own UI manager and its own Kobo framebuffer code run, and only the driver is
 -- replaced. "stock" below: the same status bar without Fern's part, for the comparison.
 local T = dofile((arg[0]:match(".*/") or "./") .. "../support/fern.lua")
 local check, eq = T.check, T.eq
@@ -120,7 +121,9 @@ for _, case in ipairs({
     local sent = s.change(to)
     eq(#sent, count, name .. ": the number of updates")
     for i, one in ipairs(sent) do
-        eq(area(one), area(stock[i]), name .. ": the area")
+        local old = stock[i]
+        check(one.x >= old.x and one.y >= old.y and one.x + one.w <= old.x + old.w and one.y + one.h <= old.y + old.h,
+            name .. ": the update stays inside the old area")
         check(one.waveform == AUTO and one.full == PARTIAL, name .. ": the waveform, and no flash")
         eq(one.flags, STRONG, name .. ": strong color without dithering")
         eq(one.dither, 0, name .. ": no dithering method")
@@ -136,6 +139,62 @@ for _, case in ipairs({
     s.manager:setDirty(s.bar.window, "ui", require("ui/geometry"):new{ x = 96, y = 640, w = 64, h = 64 })
     local other = s.repaint()
     check(#other == 1 and other[1].flags == DITHER + STRONG and other[1].dither ~= 0, name .. ": another update is unchanged")
+end
+
+-- The last digit has a different right bearing but the same advance.
+do
+    local s = scene{ from = "10:20 AM", twelve = true }
+    local text = s.bar.widgets.TextWidget
+    local paint = text.paintTo
+    function text:paintTo(bb, x, y)
+        paint(self, bb, x, y)
+        if self.text == "10:21" then
+            local size = self:getSize()
+            bb:paintRect(x + size.w - 2, y + math.floor(size.h * 0.3), 2, math.floor(self.face.size * 0.5),
+                require("ffi/blitbuffer").COLOR_WHITE)
+        end
+    end
+    local origin = s.status.slots[CLOCK].label_x
+    local sent = s.change("10:21 AM")
+    text.paintTo = paint
+    eq(s.status.slots[CLOCK].label_x, origin, "the unchanged digits stay put")
+    local one = sent[1]
+    check(#sent == 1 and calm(one) and one.waveform == AUTO and one.full == PARTIAL,
+        "one partial clock update in strong color without dithering")
+    check(one.x >= 624 and one.w <= 32 and one.x + one.w >= 661, "only the changed stroke and driver alignment")
+end
+
+-- A failed optimization must still send the entire original clock rectangle, once.
+do
+    local function clock(stock) return scene{ from = "9:59 AM", twelve = true, stock = stock } end
+    local normal = clock(true).change("10:00 AM")
+    local trimmed = clock(false).change("10:00 AM")
+    check(trimmed[1].w < normal[1].w, "the test exercises a smaller clock rectangle")
+    for _, failure in ipairs({ "copy", "comparison", "send" }) do
+        local s = clock(false)
+        local screen = s.k.screen
+        local original, send = screen.refreshUIImp, screen.mech_refresh
+        local update = T.upvalue(s.bar.StatusBar.sendTurn, "calmUpdate")
+        local function fail() error("failed " .. failure) end
+        local copy = T.upvalue(update, "takeSquare")
+        if failure == "send" then
+            screen.mech_refresh = function(fb, ...)
+                if fb ~= screen then fail() end
+                return send(fb, ...)
+            end
+        elseif failure == "copy" then
+            T.upvalue(update, "takeSquare", fail)
+        else
+            T.upvalue(update, "takeSquare", function() return { getPixel = fail, free = function() end } end)
+        end
+        local ok, sent = pcall(s.change, "10:00 AM")
+        T.upvalue(update, "takeSquare", copy)
+        screen.mech_refresh = send
+        check(ok, failure .. " does not interrupt the minute change")
+        if ok then same(normal, sent, failure .. ": stock area and flags") end
+        s.k.ui.tick()
+        eq(screen.refreshUIImp, original, failure .. ": the screen gets its function back")
+    end
 end
 
 -- ── After an update without dithering, as a notice's ────────────────────
@@ -306,8 +365,21 @@ do
     check(not api.book_turn, "the next picture checks that the request is still running")
 end
 
--- The Bluetooth mark alone on a clear Home: Fern's color refresh.
-local function colorRefresh(stock, window_open, no_flashes, folder)
+-- KOReader maps the regional full request in phase9/d to this driver call.
+do
+    for _, case in ipairs({
+        { "notice", true, Geom:new{ x = 550, y = 770, w = 164, h = 105 }, "544,768 176x112", ffi.C.HWTCON_WAVEFORM_MODE_GCC16 },
+    }) do
+        local s = scene{ from = "19:42", dithered = case[2] }
+        local sent = s.repaint(function() s.manager:setDirty(s.bar.window, "full", case[3]) end)
+        check(#sent == 1 and sent[1].waveform == case[5] and sent[1].full == ffi.C.UPDATE_MODE_FULL,
+            case[1] .. ": one clearing update")
+        eq(area(sent[1]), case[4], case[1] .. ": only its aligned rectangle")
+    end
+end
+
+-- The Bluetooth mark alone on a clear Home and together with ribbons.
+local function colorRefresh(stock, window_open, no_flashes, folder, late, deferred)
     local s = scene{ from = "19:42", stock = stock }
     package.loaded.kobo_reader_chrome = { homePath = function() return "/library" end }
     package.loaded.userpatch = {} -- the covers' part of that patch isn't needed
@@ -320,15 +392,63 @@ local function colorRefresh(stock, window_open, no_flashes, folder)
             handleEvent = function() end })
         s.full()
     end
-    local sent = s.repaint(function() radios(s, "connected", "connected") end)
-    eq(#sent, 1, "the Bluetooth mark: one update")
-    eq(area(sent[1]), "320,0 112x128", "the Bluetooth mark: its area")
-    return sent
+    local function ribbon()
+        package.loaded.fern_home_progress.queueHomeColorRefresh(s.bar.window.file_chooser, s.bar.window,
+            function() return Geom:new{ x = 52, y = 152, w = 1160, h = 1330 } end)
+    end
+    if late then s.k.screen:refreshUI(320, 640, 320, 160, false) end -- stock drops the strong color flag
+    local function change(state)
+        local before = s.k.screen.bb:copy()
+        local function other()
+            local region = Geom:new{ x = 0, y = 1400, w = 300, h = 200 }
+            if deferred then s.manager:setDirty(s.bar.window, function() return "ui", region end)
+            else s.manager:setDirty(s.bar.window, "ui", region) end
+        end
+        local original = s.k.screen.refreshPartialImp
+        local sent = s.repaint(function()
+            local requests = { B = function() radios(s, "connected", state) end, R = ribbon, H = other }
+            for request in (late or "B"):gmatch(".") do requests[request]() end
+        end)
+        s.k.ui.tick()
+        eq(s.k.screen.refreshPartialImp, original, "the color refresh function is restored")
+        eq(#sent, 1, "the Bluetooth mark: one update")
+        local one = sent[1]
+        if late and #late == 3 then
+            eq(area(one), "0,0 1216x1600", "the third request extends the update")
+            check(byKOReader(one), late .. ": the larger update keeps strong color and dithering")
+            check(one.waveform == ffi.C.HWTCON_WAVEFORM_MODE_GLRC16 and one.full == ffi.C.UPDATE_MODE_FULL,
+                late .. ": a larger merge keeps Home's color waveform")
+        elseif late then
+            eq(area(one), "48,0 1168x1488", "the Bluetooth mark and the ribbons together")
+        elseif stock or window_open or no_flashes or folder then
+            eq(area(one), "320,0 112x128", "the Bluetooth mark: its area")
+        else
+            check(one.waveform == AUTO and one.full == PARTIAL and calm(one), state .. ": one partial update in strong color")
+            check(one.w <= 80 and one.h <= 80, state .. ": only the changed mark")
+            local after = s.k.screen.bb
+            before:blitFrom(after, one.x, one.y, one.x, one.y, one.w, one.h)
+            eq(ffi.C.memcmp(before.data, after.data, after.stride * after:getHeight()), 0, state .. ": no missed pixels")
+        end
+        before:free()
+        return sent
+    end
+    if not (stock or window_open or no_flashes or folder or late) then
+        change("off")
+        change("idle")
+    end
+    return change("connected")
 end
 do
-    local sent = colorRefresh()
-    check(sent[1].waveform == ffi.C.HWTCON_WAVEFORM_MODE_GLRC16 and byKOReader(sent[1]), "the Bluetooth mark alone: a color refresh")
-    same(sent, colorRefresh(true), "the Bluetooth mark alone")
+    colorRefresh()
+    for _, order in ipairs({ "RB", "BR" }) do
+        local one = colorRefresh(false, nil, nil, nil, order)[1]
+        check(one.waveform == AUTO and one.full == PARTIAL and byKOReader(one),
+            "the Bluetooth mark with ribbons " .. order .. ": one partial update with strong color and dithering")
+    end
+    for _, order in ipairs({ "BRH", "BHR", "RBH", "RHB", "HBR", "HRB" }) do
+        colorRefresh(false, nil, nil, nil, order, false)
+        colorRefresh(false, nil, nil, nil, order, true)
+    end
     -- Where it gets no color refresh, its update is an ordinary one.
     for where, options in pairs({ ["with a window open"] = { true }, ["black flashes avoided"] = { false, true },
             ["outside Home"] = { false, nil, "/elsewhere" } }) do

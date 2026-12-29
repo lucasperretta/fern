@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: assets/home-backgrounds/catalog.lua assets/home-backgrounds/shelf-wood.jpg
 -- covers: patches/2-clean-library-grid.lua patches/2-fern-library-folder.lua patches/2-kobo-home-sheets.lua
 -- covers: patches/FernCurrentBook.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
@@ -11,6 +12,7 @@
 -- covers: patches/storyteller-home/StorytellerHomeTransport.lua
 -- covers: assets/home-backgrounds/shelf-mono-ledge.png
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The books of an open Home folder view change: renamed, deleted, or read anew behind it. The sheet follows with
 -- one refresh of its own, also when it gets smaller, and Home flashes only once the folder closes. One background
@@ -37,7 +39,7 @@ end
 local function known(name) home.covers[path(name)], F.unfinished[path(name)] = nil, nil end -- its cover was read
 local function shows(name)
     local cached = F.view().cache[path(name)]
-    return F.item(path(name)) ~= nil and cached ~= nil and cached.bb ~= nil
+    return F.item(path(name)) ~= nil and cached ~= nil and cached.bb ~= nil and not cached.none
 end
 local function draw() F.sent = {}; F.asked(); home.paint() end
 local function second() F.sent = {}; F.asked(); k.ui.advance(1); home.paint() end
@@ -179,7 +181,7 @@ do -- A page without covers.
     known("book22b")
     change()
     check(F.view().page == 3 and F.item(path("book22b")), "the folder stays on its page")
-    one("UI", bounds, "a book renamed on a page without covers")
+    one("Full", bounds, "a book renamed on a page with a Hills cover")
     F.press("RPgFwd")
     home.paint()
 end

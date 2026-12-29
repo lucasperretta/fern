@@ -447,6 +447,32 @@ local shown, _read, kind = sleep(); wake()
 check(not shown and kind == "random_image", "a book kept off the Sleep screen stays off it")
 books[A]:delSetting("exclude_screensaver")
 
+-- A preview with no cover must not use up the next picture in the folder.
+do
+    local pictures = folder .. "/pictures"
+    run("mkdir " .. T.quote(pictures))
+    write(pictures .. "/1.png", "75 120 4 1")
+    write(pictures .. "/2.png", "75 120 4 2")
+    books[A]:saveSetting("summary", { status = "complete" })
+    prefs.screensaver_exclude_finished_books = true
+    prefs.screensaver_dir, prefs.screensaver_cycle_images_alphabetically = pictures, true
+    for _, initial in ipairs({ false, 1 }) do
+        prefs.screensaver_cycle_index = initial or nil
+        local bitmap, reason = Crop.source()
+        check(not bitmap and reason == "none", "the preview has no cover to display")
+        eq(prefs.screensaver_cycle_index, initial or nil, "one preview preserves the next picture")
+        sleep()
+        eq(SleepScreen.image_file, pictures .. (initial and "/2.png" or "/1.png"), "sleep shows the next picture")
+        wake()
+        prefs.screensaver_cycle_index = initial or nil
+        for _ = 1, 2 do Crop.source() end
+        eq(prefs.screensaver_cycle_index, initial or nil, "repeated previews preserve the index")
+    end
+    books[A]:delSetting("summary")
+    prefs.screensaver_exclude_finished_books, prefs.screensaver_dir = nil, nil
+    prefs.screensaver_cycle_images_alphabetically, prefs.screensaver_cycle_index = nil, nil
+end
+
 -- ── When pictures are made ──────────────────────────────────────────────
 fresh()
 count.fork = 0
@@ -528,6 +554,43 @@ for name, module in pairs({ storyteller_home_working = function() return true en
     package.loaded[name] = nil
     idle(40)
     check(lfs.attributes(kept(A)), name .. ": made afterwards")
+end
+
+-- A charging pass can have more files than LuaJIT can return from unpack.
+do
+    local third = HOME .. "/third.epub"
+    write(third, "75 120 4 3")
+    local attrs, listdir = lfs.attributes, lfs.dir
+    lfs.dir = function(path)
+        if path ~= HOME then return listdir(path) end
+        local i = 0
+        return function()
+            i = i + 1
+            if i == 1 then return "b.epub" end
+            if i == 2 then return "third.epub" end
+            if i <= 8100 then return "virtual-" .. i .. ".epub" end
+        end
+    end
+    lfs.attributes = function(path, field)
+        if path:match("/virtual%-%d+%.epub$") then
+            local data = { mode = "file", modification = 1, size = 4 }
+            if field then return data[field] end
+            return data
+        end
+        return attrs(path, field)
+    end
+    fresh()
+    touch(); idle(45)
+    check(read(kept(A)) and not read(kept(B)), "on battery only the current book is prepared")
+    charging = true
+    touch(); idle(45, 2)
+    charging = false
+    idle(45)
+    check(read(kept(B)) and read(kept(third)), "two charging workers use the same large list")
+    eq(#files(), 3, "unplugging stops the large pass")
+    lfs.attributes, lfs.dir = attrs, listdir
+    os.remove(third)
+    fresh()
 end
 
 -- ── Downloads, then the library ─────────────────────────────────────────

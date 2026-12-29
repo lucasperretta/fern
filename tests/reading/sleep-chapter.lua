@@ -1,6 +1,8 @@
 -- run-host:
 -- covers: patches/2-sleep-screen-chapter.lua patches/2-sleep-screen-crop.lua patches/FernSleepCovers.lua
 -- covers: patches/FernAiSides.lua
+-- covers: patches/FernMarks.lua patches/FernNavigation.lua
+-- covers: patches/FernNumber.lua patches/FernWindow.lua patches/KoboTheme.lua patches/KoboThemeLoad.lua
 -- tier: everyday
 -- The chapter page on the Sleep screen (2-sleep-screen-chapter.lua): the row in Wallpaper, the first page of the
 -- current chapter as the picture, the current page when there is none, a book that is never turned, and a sleep
@@ -307,6 +309,59 @@ ui = openBook(); ui.toc.toc_chapter_title_bind_to_ticks, ui.toc.toc_ticks_ignore
 fresh(); prepare()
 ui.go(17); shows("page 10", "nor do they end the chapter")
 check(not read(DIR .. "2.page"), "which is drawn once")
+
+-- Removing a plain bookmark through Bookmarks & highlights clears the
+-- corner in the chapter picture just as toggling it in the book does.
+do
+    T.module("ui/widget/textviewer", {})
+    T.module("apps/filemanager/filemanagerutil", {})
+    local Bookmark = require("apps/reader/modules/readerbookmark")
+    chapters = list(1, 10, 20, 30)
+    local ui = openBook()
+    local item = { page = "xp10", pageno = 10, datetime = "2026-12-01 10:00:00" }
+    ui.annotation = { annotations = { item } }
+    function ui.document:getXPointer() return "xp" .. ui:getCurrentPage() end
+    function ui.document:getPageFromXPointer(xp) return tonumber(xp:match("^xp(%d+)$")) end
+    ui.view.dogear.onSetDogearVisibility = function(self, visible) self.visible = visible end
+    ui.view.footer = { maybeUpdateFooter = function() end }
+    ui.bookmark = setmetatable({ ui = ui, view = ui.view, document = ui.document }, { __index = Bookmark })
+    ui.thumbnail.tile_cache = nil -- no Page browser thumbnails in this book
+    local events = 0
+    function ui:handleEvent(e)
+        if e.handler == "onAnnotationsModified" then
+            events = events + 1
+            eq(e.args[1].index_modified, -1, "the removed bookmark has a negative index")
+            ui.thumbnail:onAnnotationsModified(unpack(e.args))
+        end
+    end
+    local paint = ui.view.paintTo
+    function ui.view:paintTo(bb)
+        paint(self, bb)
+        -- Distinguish the painted corner without needing the actual SVG asset.
+        if self.dogear.visible then bb:paintRect(0, 0, 5, 5, BB.COLOR_BLACK) end
+    end
+    prefs[FLAG] = true
+    startFern()
+    local Marks = assert(T.patch("FernMarks"))
+    prepare()
+    local function corner()
+        SleepScreen:cleanup()
+        SleepScreen:setup()
+        local value = assert(SleepScreen.image):getPixel(2, 2):getColor8().a
+        wake()
+        return value
+    end
+    assert(corner() == 0, "the prepared chapter picture has the bookmark")
+    touch()
+    local timers = #UI._task_queue
+    Marks.removeHere(ui, { { item = item } })
+    eq(#UI._task_queue, timers, "removal reuses the pending idle check")
+    assert(#ui.annotation.annotations == 0, "stock removed the bookmark")
+    idle(40)
+    local after = corner()
+    eq(events, 1, "plain bookmark removal sends one annotation change")
+    eq(after, 50, "the prepared chapter image omits the removed bookmark")
+end
 
 -- ── The current page instead ────────────────────────────────────────────
 for what, case in pairs({ ["no chapter list"] = {}, ["a page before the first chapter"] = list(20, 30) }) do

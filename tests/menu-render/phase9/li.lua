@@ -107,12 +107,14 @@ for _, land in ipairs({ false, true }) do
             step(name.." "..d.x.." "..d.y.." "..d.w.." "..d.h)
             assert(d.w <= W and d.h <= (land and 1180 or 1553), name.." exceeds design bounds")
             if state[5] == spanish then
-                local values = { ["Apagado · 0%"] = true, ["100%"] = true }
-                for _, item in ipairs(win.items) do
-                    local box = item.widget
-                    if box and values[box.text] then
-                        assert(box:getAllLineCount() == 1, name.." wrapped "..box.text)
-                        values[box.text] = nil
+                local values = { ["0%"] = true, ["100%"] = true }
+                for _, track in pairs(win.tracks) do
+                    for _, item in ipairs(track.row.items) do
+                        local box = item.widget
+                        if box and values[box.text] then
+                            assert(box:getAllLineCount() == 1, name.." wrapped "..box.text)
+                            values[box.text] = nil
+                        end
                     end
                 end
                 assert(not next(values), name.." missing or scrolling percentage")

@@ -4,6 +4,7 @@
 -- covers: patches/FernHardcover.lua patches/KoboTheme.lua patches/storyteller-home/*.lua
 -- covers: assets/home-backgrounds/shelf-mono-ledge.png
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 --[[
 The memory cleanup and Home's page turns. Cover browser collects all garbage 0.2 s after every fifth page it builds;

@@ -4,6 +4,7 @@
 -- covers: patches/storyteller-keep-kobo-responsive-v2.patch patches/storyteller-suspend-sync.patch
 -- covers: patches/storyteller-session-fixes.patch patches/storyteller-auto-sync-default.patch
 -- covers: patches/storyteller-sign-in-landscape.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- Sync on Home and the Reading positions: a place that a closing book could not save goes to Storyteller, by the
 -- close's own rules, and nothing else does. The real Home controller and the real plugin (its open and close check
@@ -596,6 +597,64 @@ H.settings.storyteller_sync = account
 sync()
 eq(pageAt(uuid(1)), 12, "its own account gets the first place")
 
+-- A close without Wi-Fi leaves the first bookmark waiting. Reopening the same
+-- page before Sync must keep it waiting, including after a background comparison.
+do
+    local jobs = require("StorytellerBookmarkJob")
+    local savedStart = jobs.start
+    local temp, job_count = T.folder(), 0
+    local job_os = { remove = os.remove, tmpname = function()
+        job_count = job_count + 1
+        return temp .. "/opening-worker-" .. job_count
+    end }
+    local job_file = assert(package.searchpath("StorytellerBookmarkJob", package.path))
+    local realJob = setfenv(assert(loadfile(job_file)), setmetatable({
+        os = job_os,
+        require = function(name) return name == "ffi" and H.system or require(name) end,
+    }, { __index = _G }))()
+    jobs.start = realJob.start
+    network.quietWifi = { connectFor = function() error("Wi-Fi is already connected") end }
+
+    local function finishOpening(opened)
+        assert(opened.plugin.book_sync.compare_job, "ReaderReady started the linked comparison worker")
+        H.finish()
+        H.run(0.25)
+        assert(not opened.plugin.book_sync.compare_job and not opened.plugin.book_sync.dialog,
+            "an empty Storyteller bookmark completed without a choice")
+    end
+
+    for _, reopen in ipairs({ false, true }) do
+        start()
+        server.marks = {}
+        local opened = open(A, uuid(1))
+        finishOpening(opened)
+        H.connected = false
+        opened.read(30)
+        opened.close()
+        H.connected = true
+        assert(H.settings.storyteller_waiting[uuid(1)] == A, "the offline close registered a waiting bookmark")
+        assert(sidecars[A].storyteller_last_place.time and pageAt(uuid(1)) == nil, "only the sidecar holds page 30")
+        local pending_time = sidecars[A].storyteller_last_place.time
+
+        if reopen then
+            opened = open(A, uuid(1))
+            finishOpening(opened)
+            eq(opened.ui.document.page, 30, "reopening reads the locally saved page")
+            opened.close()
+            eq(sidecars[A].storyteller_last_place.time, pending_time, "reopening keeps the original close time")
+        end
+        eq(sync(), 3, "Sync reads the catalog and checks before writing")
+        eq(pageAt(uuid(1)), 30, "Sync sends the first bookmark at page 30")
+        eq(sidecars[A].last_xpointer, "/p30", "the local page survives Sync")
+        eq(server.marks[uuid(1)] and server.marks[uuid(1)].timestamp, pending_time, "the first close sets Last read")
+        sync()
+        eq(count("write"), 0, "the next Sync sends nothing twice")
+    end
+
+    network.quietWifi = nil
+    jobs.start = savedStart
+end
+
 -- One reader's place is never saved over another's bookmark, nor under another book link.
 start()
 readOffline(A, uuid(1), 30)
@@ -777,6 +836,133 @@ same(released, { "Sync" }, "the reader's Sync takes over the book connection")
 Home.stopWorkers()
 same(released, { "Sync", "Exit" }, "Exit asks the owner to end only its own connection")
 network.quietWifi = nil
+
+-- A failed identity check after renewal, then a download that proves the account
+-- on the next connection. A manual Sync joins that connection's catalog request.
+for _, scenario in ipairs{ "progress", "completion", "other account", "newer bookmark", "book opens",
+        "scan fails", "unnamed account", "cancel", "cancel before catalog", "cancel after open" } do
+    local renewed_account = scenario == "other account" and "reader-b" or "reader-a"
+    start({ sync_on_book_boundaries = false })
+    H.settings.storyteller_verified_accounts = nil
+    if scenario ~= "unnamed account" then
+        readOffline(A, uuid(1), 30)
+        assert(#queue == 1, "the engine queued the close under the first sign-in")
+    end
+    local first_token, next_token = H.settings.storyteller_sync.auth_token, "fixture-renewed"
+    local names = { [first_token] = "reader-a" }
+    local identity_calls = {}
+    local controller = H.start({
+        catalog = catalog,
+        identity = function(settings)
+            identity_calls[#identity_calls + 1] = settings.auth_token
+            return names[settings.auth_token]
+        end,
+        download = function(_, _, partial, progress, accepted)
+            if scenario == "unnamed account" then coroutine.yield() end
+            accepted()
+            progress(50, 102)
+            H.files[partial] = "EPUB"
+            return true, "epub"
+        end,
+    })
+    local home_view = controller.new({ path = "/Books", path_items = {}, ui = {}, refreshPath = noop },
+        function() return true end, noop)
+    H.run(0)
+    home_view:refresh(false)
+    finish()
+    assert(home_view.state.identity == "reader-a", "the old sign-in is verified")
+    local renewed = copy(H.settings.storyteller_sync)
+    renewed.auth_token = next_token
+    H.settings.storyteller_sync = renewed
+    home_view:refresh(false)
+    finish()
+    assert(#identity_calls == 2 and not home_view.state.identity and not home_view.state.identity_job
+        and #home_view.state.books == 2, "the catalog is cached but the renewed sign-in is unverified")
+
+    if scenario == "unnamed account" then
+        readOffline(A, uuid(1), 30)
+        assert(#queue == 1, "the engine queued the close under the current sign-in")
+    else
+        names[next_token] = renewed_account
+    end
+
+    H.connected = false
+    H.listener.onNetworkDisconnected({})
+    H.run(0)
+    H.connected = true
+    H.listener.onNetworkConnecting({})
+    H.listener.onNetworkConnected({})
+    H.now = H.now + 10
+    home_view:startDownload(uuid(2), home_view.state)
+    local _, _, transfer = home_view:resolveBook(uuid(2), home_view.state)
+    assert(transfer and transfer.asks_identity and not transfer.waiting, "the download owns the identity request")
+    H.run(0)
+    home_view:refresh(true)
+    local requests_before = count("write")
+    assert(home_view.state.catalog_job and H.workers[#H.workers].pid == home_view.state.catalog_job.pid)
+    local function cancel()
+        assert(home_view:cancelDownload(uuid(2), home_view.state, transfer))
+        assert(H.workers[transfer.pid].ended)
+    end
+    if scenario == "cancel before catalog" then cancel() end
+    H.finish()
+    eq(count("write"), requests_before, "nothing is sent before verification")
+
+    if scenario == "cancel" then
+        cancel()
+    elseif scenario == "cancel after open" then
+        controller.stopCatalog()
+        cancel()
+    elseif scenario ~= "cancel before catalog" then
+        assert(not home_view.state.identity_job and not home_view.state.identity, "the catalog finished before verification")
+        if scenario == "newer bookmark" then phone(uuid(1), 50) end
+        if scenario == "book opens" then controller.stopCatalog() end
+        local worker = H.workers[transfer.pid]
+        if scenario == "unnamed account" then
+            local stalled = coroutine.create(worker.task)
+            assert(coroutine.resume(stalled))
+            assert(coroutine.status(stalled) == "suspended", "the download has sent no data")
+            H.run(1)
+            finish()
+            eq(count("write") - requests_before, 1, "Sync saves before an unnamed download sends data")
+            assert(not home_view.state.identity, "the account still has no name")
+            assert(coroutine.resume(stalled))
+            assert(coroutine.status(stalled) == "dead")
+        else
+            worker.task()
+        end
+        local Sync = require("StorytellerBookSync")
+        local scan, scanned = Sync.waitingPlaces
+        if scenario == "scan fails" then
+            Sync.waitingPlaces = function()
+                scanned = true
+                check(home_view.state.downloads[uuid(2)], "the verified download is recorded before the scan")
+                error("fixture settings failure")
+            end
+        elseif scenario ~= "completion" and scenario ~= "unnamed account" then
+            H.run(1)
+            assert(not worker.ended and home_view.state.identity == renewed_account, "progress published the account")
+            finish() -- settle any save before completion can announce the same account again
+            if scenario == "progress" then eq(count("write") - requests_before, 1, "Sync resumes during the download") end
+        end
+        worker.ended = true
+        H.run(1)
+        Sync.waitingPlaces = scan
+        if scenario == "scan fails" then
+            check(scanned, "the pending Sync attempted a scan")
+            local record = home_view.state.downloads[uuid(2)]
+            check(record and H.files[record.path] and sidecars[record.path].storyteller_book_uuid == uuid(2),
+                "a failed scan leaves the downloaded book and its Book link in place")
+        end
+    end
+    finish()
+    local saved = scenario == "progress" or scenario == "completion" or scenario == "cancel"
+        or scenario == "cancel before catalog" or scenario == "unnamed account"
+    eq(#identity_calls, scenario == "cancel after open" and 2 or 3, scenario .. ": the renewal and reconnect each asked once")
+    eq(count("write") - requests_before, saved and 1 or 0, scenario .. ": only the original Sync can save once")
+    eq(#queue, saved and 0 or 1, scenario .. ": only a successful save clears the queue")
+    eq(pageAt(uuid(1)), saved and 30 or scenario == "newer bookmark" and 50 or 10, scenario .. ": server place")
+end
 
 -- Without Storyteller Sync, or with one that lacks this, Sync is as before.
 start()

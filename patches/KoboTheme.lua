@@ -1128,4 +1128,14 @@ end
 Theme.mix, Theme.rounded, Theme.level, Theme.triple = mix, rounded, level_by_id, triple
 
 package.loaded.kobo_theme = Theme
+-- Hills cover artwork stays positive in both modes, like a book's own picture.
+Theme.hills = {
+    { 0xE3C993, 0x39291C, 0xAE7547, 0x75452F },
+    { 0xBFD4CB, 0x162F2A, 0x779A8A, 0x33574F },
+    { 0xD7CEDF, 0x2C2438, 0x9788A6, 0x574965 },
+    { 0xE5BBA9, 0x381F1D, 0xBE7862, 0x7E423B },
+    { 0xBED2DF, 0x182B42, 0x7193AA, 0x354F6A },
+    { 0xD1D4A9, 0x242E18, 0x87925C, 0x4C5A34 },
+}
+
 return Theme

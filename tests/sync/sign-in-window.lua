@@ -6,6 +6,7 @@
 -- covers: patches/KoboPressFeedback.lua
 -- covers: patches/storyteller-home-sync.patch
 -- covers: patches/FernFields.lua patches/FernWindow.lua
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- Storyteller Sync's sign-in window. In landscape the code to scan, the text and Cancel fit the screen, also with a
 -- long server address and with larger text: the code gives way first, down to about 15 mm. In portrait the code is

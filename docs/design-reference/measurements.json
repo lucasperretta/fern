@@ -19,11 +19,11 @@
   ],
   "layers": [
    "Home or the book page → paper of the panel → rail, lines and header → the three blocks, from top to bottom.",
-   "In each block the shapes are painted first and the texts and icons on top. Fern block: card fill and border → tile fill and border → symbol → name and version → KOReader → link icon → address. Contributors: line → heading → maintainer → introduction → each credit (name, author, license) → small print. The two cards: right card → left card → their texts → last line.",
+   "In each block the shapes are painted first and the texts and icons on top. Fern block: card fill and border → tile fill and border → symbol → name and version → project credit → link icon → address. Contributors: line → heading → maintainer → introduction → each credit (name, author, license) → small print. The two cards: right card → left card → their texts → last line.",
    "No block overlaps another."
   ],
   "refresh": "Entering, leaving and changing category use a full refresh. Between pages only the region of the panel changes.",
-  "code": "patches/KoboAbout.lua:114–139, 153–252 · patches/KoboMenuPanel.lua:1672–1684, 1831–1867, 1955–1961"
+  "code": "patches/KoboAbout.lua:46–59, 114–139, 149–248 · patches/KoboMenuPanel.lua:1669–1684, 1771, 1928–1966"
  },
  "sleep-cover": {
   "sizes": [
@@ -90,20 +90,20 @@
  },
  "status-bar": {
   "sizes": [
-   "At the top, height 39 on base 420. On base 1264, normal icons 59, sign 41, serif bold clock 53 and suffix 37. Each control has its own horizontal region.",
+   "At the top, height 39 on base 420. On base 1264, normal icons 59, sign 41, serif bold clock 53 and suffix 37. Each control has its own horizontal region. In Light mode on Home with Color rendering on, the 12-hour clock aligns the digits by their full width so a change of minute keeps the other digits in place.",
    "The black square of the Home control while pressed: the width of the rail by the height of the bar, without the two lines."
   ],
   "layers": ["Surface → dividing line → clock, symbols and charge → indicators."],
-  "refresh": "ui, only on the region that changed. The Home control turns black with fast and back with ui. The turning sync icon asks for ui on its own square, 47 × 47 on base 1264. On Home in Light mode with Color rendering on, these updates are without dithering, but for the color refresh of the Bluetooth mark.",
-  "code": "patches/kobo-status-bar.lua:264–280, 356–363, 541–553, 834–921, 989–1023, 1081–1122, 1198–1214"
+  "refresh": "Only the affected areas refresh. In Light mode on Home with Color rendering on, the clock and Bluetooth mark can refresh just the changed pixels without dithering. A shared update keeps the covers dithered. The Home control uses fast on touch and ui on release. The turning sync icon refreshes its own 47 × 47 square.",
+  "code": "patches/kobo-status-bar.lua:56–176, 333–347, 426–507, 585–634, 838–850, 966–978, 1080–1106, 1165–1245 · patches/2-fern-home-progress.lua:301–333"
  },
  "home": {
   "sizes": [
    "Starting values of the cover grid in scaleBySize. Gap 8 adjusted to the free space, margins 16, 12 kept free beside the status bar and the Home footer. Cover factor 0.96."
   ],
   "layers": ["Background → shelves if they are on → books → ribbons → status bar and Home footer."],
-  "refresh": "After a book, Home asks for one full with its first paint. A pending cleanup of the covers asks for full after painting, if Home still shows.",
-  "code": "patches/2-clean-library-grid.lua:11–14, 907–915, 1221–1241, 1386–1398"
+  "refresh": "Home refreshes fully when you leave a book. In Light mode a late Reading progress ribbon or download badge can refresh together with the Bluetooth mark. The cover keeps its color and dithering.",
+  "code": "patches/2-clean-library-grid.lua:1261–1322, 1696–1718 · patches/FernHomeColors.lua:13–18, 259–287 · patches/2-fern-home-progress.lua:301–333 · patches/kobo-status-bar.lua:610–633"
  },
  "home-footer": {
   "sizes": [
@@ -123,8 +123,8 @@
    "Unit = row height / 43. Symbols 21, side areas 38 and 42. Middle field cfont 16, height at most scaleBySize(23)."
   ],
   "layers": ["Home → search controls → field → keyboard if asked for."],
-  "refresh": "The region of the keyboard was not measured.",
-  "code": "patches/storyteller-home/StorytellerHomeSearch.lua:149–175"
+  "refresh": "On Kobo Libra Colour the delayed refresh requires Light mode, Color rendering, hardware dithering, a compatible framebuffer and no scrolling. Avoid mandatory black flashes in UI (avoid_flashing_ui) must be off. Otherwise Fern uses ordinary drawing. When eligible, changed areas refresh first. One full refresh follows after 1.5 seconds without a change. A popup or loss of those conditions cancels it.",
+  "code": "patches/storyteller-home/StorytellerHomeSearch.lua:19–23, 126–138, 150–195, 221–272 · patches/FernHomeSearchRefresh.lua:19–50, 142–189, 241–264"
  },
  "position-sheet": {
   "sizes": [
@@ -184,8 +184,8 @@
  "reader": {
   "sizes": ["The page depends on format, margins and type. The status bar uses 39 on base 420, icons 59 on 1264."],
   "layers": ["Page → text and images → highlight where there is one → indicators and visible controls."],
-  "refresh": "During read-along a change of sentence doesn’t ask for full. Starting narration asks for one full, once the page is ready. Turning the page may ask for one.",
-  "code": "frontend/apps/reader/modules/readerview.lua:185 · patches/kobo-status-bar.lua:264–272"
+  "refresh": "Starting narration asks for a full refresh. With Surrounding text dimmed on a black-and-white page in Light mode, only changed letters need refresh, first black with DU and then the other changes with GL16. Night mode, color, another update or a window over the page can restore the usual partial refresh. A page turn can refresh the whole page.",
+  "code": "frontend/apps/reader/modules/readerview.lua:185 · patches/kobo-status-bar.lua:333–347 · forks/audiobook.koplugin/highlightmanager.lua:229–274, 286–317 · patches/koreader-v2026.07.1-daytime-narration.patch:24–61"
  },
  "external": {
   "sizes": ["No measurements of its own were checked."],
@@ -214,8 +214,8 @@
    "The stock information symbol is removed. It has an × when it is closed by hand, with a touch area of at least 9 mm, and none when it goes away by itself or its text ends in an ellipsis. Waits that can be stopped have Cancel."
   ],
   "layers": ["Surface behind → frame → message → scroll bar if needed → close if there is one."],
-  "refresh": "ui on the window on opening and closing. The caller chooses how long it stays.",
-  "code": "patches/2-fern-dialogs-shared.lua:22–27, 164–174, 212–235, 637–678, 740–753, 897–917 · patches/KoboPopup.lua:280–284"
+  "refresh": "The window opens and closes with ui. On Home in Light mode a timed notice can clear its own rectangle with a full refresh. This happens only when the notice closes by itself without another update over it and Avoid mandatory black flashes in UI is off.",
+  "code": "patches/2-fern-dialogs-shared.lua:22–27, 164–174, 212–235, 420–456, 542–556 · frontend/ui/widget/infomessage.lua:231–285 · patches/KoboPopup.lua:280–284"
  },
  "battery-indicator": {
   "sizes": [
@@ -226,13 +226,13 @@
   ],
   "layers": ["Status bar → body and terminal → fill in proportion to the charge → bolt → number."],
   "refresh": "ui, only on the region that changed.",
-  "code": "patches/kobo-status-bar.lua:553 · patches/KoboBatteryIcon.lua:70–85, 172–181, 188–225"
+  "code": "patches/kobo-status-bar.lua:647–655, 1047–1052, 1200–1208 · patches/KoboBatteryIcon.lua:70–85, 172–181, 188–225"
  },
  "question": {
   "sizes": [
    "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Inner margins 15 at the sides and 10 above and below. The width follows the text, which is 2/3 of the short side plus the room of the icon Fern removes. No title and no ×.",
-   "Text in KOReader’s message type. A checkbox, if any, stands below the text. Buttons in boxes 3 apart, radius 5, border 1 (base 500). Two in a row, or three. A label wider than its box gets smaller, then takes two lines.",
-   "Its buttons, a tap outside, Back and, where KOReader allows it, a page button close it."
+   "The text uses Fern’s message font. A checkbox, if any, stands below the text. Buttons in boxes 3 apart, radius 5, border 1 (base 500). Two in a row, or three. A label wider than its box gets smaller, then takes two lines.",
+   "Use a button in the dialog, tap outside or press Back to close it. Some dialogs also close when you press a page button."
   ],
   "layers": ["Screen behind → shadow → border and paper → text → checkboxes → buttons."],
   "refresh": "ui on opening and closing, on the window only.",
@@ -250,16 +250,15 @@
  },
  "text-input": {
   "sizes": [
-   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Width 80% of the short side, centered in the space the keyboard leaves. In landscape a title that would push the buttons under the keyboard stays on one line, in the largest size that fits.",
-   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it.",
-   "Field at 90% of the width, border 1 and radius 5 (base 500). Help text above and checkboxes below, if any. Buttons in boxes 3 apart, radius 5, border 1 (base 500).",
-   "In landscape every form that is too tall for the space above the keyboard puts its buttons beside the fields and takes up to the whole width: the title runs across, the fields stand at the left and what doesn’t fit goes on at the right, with the buttons last. With one field the left column keeps the usual width; with several fields both columns are equal. A text above a field stays with it. If that is still too tall, a filled field shows one line, then the help text gets smaller, then the other text, by up to four sizes, or six in a form with more than eight fields. A form stays in one column while the keyboard covers at most half of its bottom border. The large editor and notes that fill the free height never change."
+   "The frame normally starts at 1072 px wide. A wider request can increase it up to the screen width minus 64 px. The border is 4 px, the corner radius 28 px and the side padding 36 px.",
+   "In portrait the actions follow the fields and options. In landscape with the on-screen keyboard, a standard form uses a 1560 px frame and puts the main actions beside the title. Extra buttons can stay below the fields.",
+   "When space runs short, up to four fields can share a line. Fern can also scroll the text in a field, narrow gaps and reduce type. A review can use all the remaining height."
   ],
   "layers": [
-   "Screen behind → shadow → border and paper → title → text → fields → checkboxes → buttons. The keyboard is another window, at the bottom."
+   "Screen behind → paper and border → header, fields, options and actions → separate keyboard at the bottom."
   ],
-  "refresh": "ui on opening and on changes. On closing, KOReader asks for flashui.",
-  "code": "frontend/ui/widget/inputdialog.lua:177–181, 210–233, 522, 627–634 · patches/2-fern-dialogs-shared.lua:41–75, 151–178, 1240–1255, 1271–1300, 1317–1357, 1403–1406, 1410–1429, 1562–1629"
+  "refresh": "A standard form requests ui on its frame when it opens and closes. When a compact form rebuilds, ui covers the old and new areas, including the keyboard where visible.",
+  "code": "patches/2-fern-dialogs-shared.lua:1205–1223, 1308–1338, 1351–1385 · patches/FernFields.lua:1450–1462, 1709–1727, 1761–1779, 1873–1890, 2056–2119 · patches/FernWindow.lua:37–40 · frontend/ui/widget/inputdialog.lua:625–636"
  },
  "text-editor": {
   "sizes": [
@@ -271,14 +270,12 @@
  },
  "number-editor": {
   "sizes": [
-   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Width 60% of the short side with one number, 80% with two or, with a time and date, as its fields need, and more if the touch areas need it.",
-   "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The ×, where there is one, is 19 on base 500, with a touch area of 48, or 9 mm if that is larger.",
-   "Each number runs across: −, value, +. Boxes of 25 × 26 with radius 5, 5 from the value (base 500), and a touch area ≥9 mm on each side. If they don’t fit side by side, they are stacked. A tap on the value lets the reader type it.",
-   "Buttons in boxes 3 apart, radius 5, border 1 (base 500). “Reset to …” has a row of its own."
+   "The frame normally starts at 1072 px wide, with a 4 px border and a 28 px radius. A caller can ask for more space. The same rule covers one or two values, times and dates.",
+   "Each picker puts − and + on either side of the value. If the available width cannot fit the touch areas, the buttons stack above and below it. Tapping an editable number opens Enter number."
   ],
-  "layers": ["Screen behind → shadow → border and paper → title → text → − value + → buttons."],
-  "refresh": "ui on the window on opening, on a change of value and on closing.",
-  "code": "frontend/ui/widget/spinwidget.lua:59–65, 241–273, 296–346 · frontend/ui/widget/doublespinwidget.lua:61–67, 290–356 · frontend/ui/widget/datetimewidget.lua:109–119, 415–426, 505–512 · patches/2-fern-dialogs-shared.lua:1030–1052, 1068–1210"
+  "layers": ["Screen behind → paper and border → title and optional help → pickers → actions."],
+  "refresh": "The picker requests ui on its frame when it opens, changes or closes.",
+  "code": "patches/2-fern-dialogs-shared.lua:162–166, 824–843, 990–1056, 1109–1154 · patches/FernFields.lua:1450–1462 · patches/FernWindow.lua:37–40 · frontend/ui/widget/spinwidget.lua:296–299, 338–347 · frontend/ui/widget/doublespinwidget.lua:338–358 · frontend/ui/widget/datetimewidget.lua:501–514"
  },
  "radio-choice": {
   "sizes": [
@@ -312,7 +309,7 @@
  },
  "list": {
   "sizes": [
-   "KOReader’s list on the whole screen, without a frame, in Fern’s look.",
+   "The list fills the screen without a frame.",
    "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The × is 19 on base 500, with a touch area of 48, or 9 mm if that is larger. The ☰ menu, if any, stands at the left, the same size as the ×.",
    "Rows of equal height: 14 per page unless changed, and the type is fitted to that height. Row title in ink, detail at the right in gray without bold, ✓ on the current row, and a line of the same gray between rows.",
    "Pager “n / m”: count 14 and arrows 18 to 24 (base 500). It doesn’t show with a single page."
@@ -323,7 +320,7 @@
  },
  "window-list": {
   "sizes": [
-   "KOReader’s list in a centered window. Chapters, Playlist and the Audiobookshelf libraries: 80% of the width and 70% of the height. Audiobookshelf titles, their results and the downloaded ones: 85% and 75%. The window of a single title, on the server or downloaded: 85% and 50%. Results of a menu search: 90% each way.",
+   "The list opens in a centered window. Chapters, Playlist and the Audiobookshelf libraries: 80% of the width and 70% of the height. Audiobookshelf titles, their results and the downloaded ones: 85% and 75%. The window of a single title, on the server or downloaded: 85% and 50%. Results of a menu search: 90% each way.",
    "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The × is 19 on base 500, with a touch area of 48, or 9 mm if that is larger. The ☰ menu, if any, stands at the left, the same size as the ×.",
    "Rows of equal height: ≥9 mm in Chapters and Playlist, 10 per page in the results of a menu search, and the type is fitted to that height. Row title in ink, detail at the right in gray without bold, ✓ on the current row, and a line of the same gray between rows.",
    "Pager “n / m”: count 14 and arrows 18 to 24 (base 500). It doesn’t show with a single page."
@@ -334,7 +331,7 @@
  },
  "data-list": {
   "sizes": [
-   "KOReader’s list of pairs on the whole screen, without a frame.",
+   "The list of label and value pairs fills the screen without a frame.",
    "Title bold 20 at the left, 15 from the edge, in a header ≥54 tall (base 420) with a line under it. The × is 19 on base 500, with a touch area of 48, or 9 mm if that is larger.",
    "Rows of equal height with a margin of 10 in scaleBySize: the name at the left and the value at the right. The type starts at 20 and is fitted to the number of rows. A text that doesn’t fit opens in full when it is tapped.",
    "Pager “n / m”: count 14 and arrows 18 to 24 (base 500). It doesn’t show with a single page."
@@ -345,7 +342,7 @@
  },
  "arrange-list": {
   "sizes": [
-   "KOReader’s list for arranging or checking items, on the whole screen. Rows 40 tall in scaleBySize with the check mark at the left and a margin of 10. The row being moved is marked.",
+   "The list for arranging or checking items fills the screen. Rows 40 tall in scaleBySize with the check mark at the left and a margin of 10. The row being moved is marked.",
    "A foot of its own: buttons of 12% of the width and the page count in the middle 22%. It doesn’t use Fern’s pager."
   ],
   "layers": ["Paper → title → rows → foot with arrows, Cancel and accept."],
@@ -354,7 +351,7 @@
  },
  "file-chooser": {
   "sizes": [
-   "KOReader’s view of folders and books on the whole screen, without a frame. Title centered in the choosers and at the left in the lists of books, × at the right and ☰ or the house at the left.",
+   "The folder and book list fills the screen without a frame. Title centered in the choosers and at the left in the lists of books, × at the right and ☰ or the house at the left.",
    "With covers on, a grid of covers or of outlined names; as a list, rows with a symbol of 18 (base 500). The grid was not measured separately.",
    "Page count and arrows at the bottom if there is more than one page."
   ],
@@ -376,12 +373,12 @@
   "sizes": [
    "Pixels on the short side of 1264, scaled for other screens.",
    "Card 960 wide, or the screen less 32 on each side, centered. Inner margin 40, at the right 44. The frame of the popups: radius 8 on base 420, border 1.5 and shadow 2 on base 500.",
-   "Cover of 44 × 60 on base 420 at the left and 36 to the text. Without a cover, the text starts at the edge.",
+   "The cover occupies 44 × 60 on base 420, with a gap of 36 to the text. Hills uses the same space when artwork is unavailable.",
    "“Opening” 30 bold with a clock of 36, line of 30. At 14, the title serif bold 54 in lines of 62, up to two. At 8, the author 38 in a line of 44. At 26, a progress bar 14 tall, whose room is kept even when there is no progress."
   ],
   "layers": ["Home or book → shadow → paper → border → cover → Opening → title → author → clock → progress bar."],
   "refresh": "ui on opening and closing. The bar is painted in its own room.",
-  "code": "patches/2-book-opening-hourglass.lua:60–71, 246, 374 · patches/FernLoadingBar.lua:49, 66–72"
+  "code": "patches/2-book-opening-hourglass.lua:154–160, 179–188, 233–297 · patches/FernLoadingBar.lua:49, 66–72"
  },
  "undo-bar": {
   "sizes": [
@@ -484,7 +481,7 @@
  },
  "scroll-bar": {
   "sizes": [
-   "A rounded track in the tint of the theme and a rounded thumb in the accent color, both as wide as KOReader’s bar. The thumb is at least two bar widths long.",
+   "A rounded track in the tint of the theme and a rounded thumb in the accent color, both the width of the standard scroll bar. The thumb is at least two bar widths long.",
    "In popups, sheets, long messages and text windows it touches the inner edge of the frame. In lists it keeps a touch area of three widths.",
    "Gray if the screen shows no color, and at night unless the hues are kept."
   ],
@@ -503,7 +500,7 @@
  },
  "dictionary": {
   "sizes": [
-   "KOReader’s window with Fern’s common frame: the width of the screen less 80 in scaleBySize, and almost the whole width for a full Wikipedia article. The dictionary’s title with ☰ and ×, the word in bold of at least 22, the count of results and the pencil.",
+   "The window uses Fern’s standard frame. Its width is the screen width minus 80 in scaleBySize. A full Wikipedia article takes almost the whole width. The dictionary’s title with ☰ and ×, the word in bold of at least 22, the count of results and the pencil.",
    "Text of 20 unless changed, with the height fitted to whole lines. Buttons at the bottom in rows."
   ],
   "layers": ["Page with the word marked → shadow → border and paper → title → word → text → buttons."],
@@ -512,7 +509,7 @@
  },
  "skim": {
   "sizes": [
-   "KOReader’s dialog for moving through the book. In the center: 95% of the short side. At the top or bottom: from side to side, with buttons 32 tall and a bar of 36 in scaleBySize.",
+   "Skim lets you move through the book. In the center: 95% of the short side. At the top or bottom: from side to side, with buttons 32 tall and a bar of 36 in scaleBySize.",
    "Four or more buttons per row, equally wide. −10, −1, +1 and +10 use Fern’s step box, with radius 5 on base 500."
   ],
   "layers": ["Page → frame → buttons → progress bar."],
@@ -521,15 +518,16 @@
  },
  "keyboard": {
   "sizes": [
-   "KOReader’s keyboard at the bottom, from side to side. Each row is 64 in scaleBySize, or 48 with the compact keyboard. Square keys without borders on white, 2 apart. Function keys are gray. 123 or ABC changes the set of characters."
+   "Five rows. At 1264 × 1680 the English keyboard is 610 px high with a 120 × 118 px letter cell. In landscape it is 590 px high with a 140 × 114 px cell. Compact spacing reduces the row height to 88 or 85 px.",
+   "Each key face sits 5 px inside its cell. The corner radius is 18 px. Shift and Backspace each use one and a half cells."
   ],
-  "layers": ["Screen behind → background → keys → window of variants while a key is held."],
-  "refresh": "ui on the key or on the keyboard. flashui when the size changes.",
-  "code": "frontend/ui/widget/virtualkeyboard.lua:801–805, 859–870, 928–935 · patches/2-fern-dialogs-shared.lua:1357"
+  "layers": ["Field and form → keyboard background → rounded keys and labels → alternate characters."],
+  "refresh": "Typing updates the field without flashing a key. Changing layers redraws the keyboard. Hiding it clears the covered area. The popup refreshes separately.",
+  "code": "patches/FernKeyboardLook.lua:13–18, 225–287 · patches/FernKeyboardEnglish.lua:273–285, 344–382 · patches/FernKeyboardDisplay.lua:22–47"
  },
  "progress-window": {
   "sizes": [
-   "KOReader’s window, the screen less 80 in scaleBySize wide, for a bar 18 tall, margin 10, radius 7 and border 1.5. The title above it, if any."
+   "The window is the screen width minus 80 in scaleBySize. The bar is 18 tall, with a margin of 10, a radius of 7 and a border of 1.5. The title, if any, sits above the bar."
   ],
   "layers": ["Screen behind → frame → title → bar."],
   "refresh": "fast as it advances. ui on opening and closing.",
@@ -537,7 +535,7 @@
  },
  "qr-window": {
   "sizes": [
-   "KOReader’s window with the code in the center and a margin of 15 in scaleBySize. The caller asks for the size. Any tap closes it."
+   "The window centers the QR code with a margin of 15 in scaleBySize. Its size depends on where you opened it. Tap anywhere to close it."
   ],
   "layers": ["Screen behind → white frame → code."],
   "refresh": "ui on the window.",
@@ -545,7 +543,7 @@
  },
  "tweak-window": {
   "sizes": [
-   "KOReader’s own window for a style tweak, without Fern’s common frame. Title in bold, description, and the CSS code in a box with fixed-width type 16. Margin 10 in scaleBySize between blocks. Buttons with the stock separators."
+   "Style tweaks use a separate window without Fern’s standard frame. Title in bold, description, and the CSS code in a box with fixed-width type 16. Margin 10 in scaleBySize between blocks. Buttons with the stock separators."
   ],
   "layers": ["Panel → frame → title → description → code → buttons."],
   "refresh": "Refresh not measured.",
@@ -562,22 +560,19 @@
  },
  "stock-view": {
   "sizes": [
-   "A view or window of KOReader’s own, without Fern’s common frame. Its code was not measured. The bounds and ink bands of the picture are below, if there is one."
+   "This screen uses a stock view or window without Fern’s standard frame. Its code was not measured. The bounds and ink bands of the picture are below, if there is one."
   ],
-  "layers": ["That of KOReader. Its inner order was not checked."],
+  "layers": ["The drawing order inside this view was not checked."],
   "refresh": "Refresh not measured."
  },
  "wifi-scan": {
   "sizes": [
-   "Fern’s common frame: radius 8 and margins on base 420; border 1.5 and a shadow 2 down on base 500. Inner margin 15 at the sides and 10 above and below. Centered.",
-   "It doesn’t use the general width of the messages. The content is 358 (base 420) in all, 1077 px on the Kobo, and the window 1175 px with margins and borders.",
-   "From left to right, centered in height (base 420): Wi-Fi symbol 25 in a box of 39 with radius 8, margin 6 and border 1; gap 10; text; gap 10; Cancel with its ×. The text gets what the others leave: 358 less the box, the two gaps and Cancel.",
-   "Cancel is as wide as its label needs, at least 48 on base 500 or 9 mm if that is larger, with a border of 1 on base 500.",
-   "Cancel, a tap anywhere and any button stop the scan."
+   "The English window measures 857 × 176 px in this render. It has a 4 px border, 22 px corners and no shadow. The Wi-Fi symbol is 52 px wide with 26 px before the text.",
+   "Cancel is 220 px wide and at least 96 px tall. When the contents would exceed 1000 px or the message has several lines, Fern uses the regular window."
   ],
-  "layers": ["Screen behind → shadow → border and paper → box and Wi-Fi symbol → text → Cancel."],
-  "refresh": "ui on the window on opening and closing.",
-  "code": "patches/FernWifiScan.lua:310–319 · patches/2-fern-dialogs-shared.lua:41–49, 164–174, 648–659, 832–891 · patches/KoboPopup.lua:280–284"
+  "layers": ["Screen behind → paper and border → Wi-Fi symbol → “Scanning for networks…” → Cancel."],
+  "refresh": "The window requests ui on its own rectangle. Cancel and Back stop the scan.",
+  "code": "patches/FernWifiScan.lua:315–325 · patches/FernWindow.lua:37–40, 348–370, 426–451, 543–549"
  },
  "pinch-notice": {
   "sizes": [
@@ -630,12 +625,13 @@
  },
  "frontlight-popup": {
   "sizes": [
-   "Width 372 on base 420 of the short side. Each ruler starts 48 units inside its row.",
-   "The title uses size 18. The Brightness and Warmth labels use size 15. A scheduled Warmth change adds one row."
+   "On a 1264 × 1680 screen the frame is 1116 × 942 px, or 1116 × 1074 px with scheduled Warmth. The title is 18 and the row labels are 15 on base 420. Each percentage is 21 in a box 111 wide.",
+   "On base 420 the bar starts and ends 48 inside the row. It is 7 thick, and its accent fill shows the level. The end icons are 25 in touch areas of 44 × 44.",
+   "A 16 px divider band separates the two ruler update regions. A schedule adds a row at least 44 high below Warmth on base 420. The bottom row is at least 51 high."
   ],
   "layers": ["Screen behind → Frontlight frame → two rulers → Night mode and Advanced."],
-  "refresh": "A changed value updates its ruler. Show and close refresh the popup.",
-  "code": "patches/FernLightWindow.lua:83, 156–197, 286"
+  "refresh": "While dragging, Fern updates the ruler and percentage at most once every 450 ms and draws the latest pending value if the finger pauses. Lifting, tapping or editing a value finishes with one GL16 update of the affected ruler section without a flashing clear. The frame and divider are outside the update. When direct screen updates are unavailable or disabled, Fern uses a standard UI refresh for the section.",
+  "code": "patches/FernLightWindow.lua:17–29, 105–170, 191–277, 302–480, 569–573"
  },
  "fulltext-field": {
   "sizes": [
@@ -660,5 +656,189 @@
   "layers": ["Paper → title and separator → rows → pager when needed."],
   "refresh": "The list retains its position when an item changes.",
   "code": "patches/2-fern-dialogs-lists.lua:150–175,207–216 · patches/2-fern-reading-lists.lua:58–76 · patches/2-fern-maintenance.lua:221–226"
+ },
+ "radio-popup": {
+  "sizes": [
+   "On base 420 the window is 372 wide with a border of 2, radius 8 and inset 14. The header is at least 55 high. Its icon is 23, the bold title 18, the switch 44 × 25 and the × 18.",
+   "Network and device rows are at least 57 units high. Names use 15, or bold 16 for a connected row. Details use 13 and actions 14. Where the dots appear, their touch area is 44 units wide and spans the full row height.",
+   "Wi-Fi shows whole rows with a scroll bar 2 wide. Bluetooth scrolls only the device rows, with a bar 1.5 wide."
+  ],
+  "layers": ["Screen behind → paper and border → header with switch and × → message or list → actions and links."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the rectangle covering both the old and new window. The Bluetooth popup hides its list while a device dialog is open.",
+  "code": "patches/FernWindow.lua:22–30, 242–254, 348–356 · patches/FernWifiPopup.lua:395–416, 481–524, 571–637, 683–705 · patches/FernBluetoothPopup.lua:36–101, 429–489, 628–680, 723–730"
+ },
+ "wifi-scan-result": {
+  "sizes": [
+   "The scan result window is 960 px wide. Its border is 4 px, corner radius 28 px and inner margin 32 px. It has no shadow.",
+   "Title in Noto Serif bold 54, in a header at least 134 tall with a line under it. An icon, if any, is 52. The × stands only where no button closes the window, with a touch area of 96.",
+   "Text 38. Buttons are 96 tall, 18 apart, radius 18: the main action filled in the accent color, the others with an outline. A label too long for its button takes a second line."
+  ],
+  "layers": ["Screen behind → paper and border → title, text and buttons."],
+  "refresh": "ui on opening and closing, on the window only.",
+  "code": "patches/FernWifiPopup.lua:926–931 · patches/FernWindow.lua:37–41, 290–328"
+ },
+ "number-pad": {
+  "sizes": [
+   "The keypad opens directly. Its window is 1072 px wide in portrait and 1360 px in landscape. The border is 4 px and the corner radius is 28 px.",
+   "Keys are 108 px high with 14 px gaps. Three columns sit below the value in portrait and to its right in landscape. Size has a decimal key below the digits for half points."
+  ],
+  "layers": [
+   "Screen behind → paper and border → title → value and range → error or reset when present → keypad → Cancel and Set."
+  ],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/FernWindow.lua:37–40, 242–254, 318–320, 349–355 · patches/FernNumber.lua:147–177, 243–245, 283–355"
+ },
+ "number-pair": {
+  "sizes": [
+   "The 1072 px window divides the controls into equal halves. Each value is 172 px wide between two 96 × 104 px buttons. A reset appears below a changed value when there is a default.",
+   "Tap either value to open the keypad. Set there changes only the draft. Set in the outer window applies both values."
+  ],
+  "layers": [
+   "Screen behind → paper and border → title → labels, steppers and resets → Cancel and Set → keypad when open."
+  ],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/FernWindow.lua:37–40, 242–254, 318–320, 349–355 · patches/FernNumber.lua:147–241, 350–355"
+ },
+ "number-row": {
+  "sizes": [
+   "On base 568 the row is at least 48 high. Each step button is 44 wide with a face 38 high. The value is normally 62 wide. The label and value can make the row taller."
+  ],
+  "layers": ["Panel → row paper → label, step buttons and value."],
+  "refresh": "A step updates the row. Tapping an enabled value opens its editor over the row.",
+  "code": "patches/FernWindow.lua:18–36, 242–254 · patches/FernNumber.lua:73–133"
+ },
+ "navigation-number": {
+  "sizes": [
+   "The window is 900 px wide for one value or 1072 px for two. The − and + buttons are 96 × 104 px. Tapping a value opens the keypad over the draft."
+  ],
+  "layers": ["Screen behind → frame → title and optional help → steppers → actions → keypad when open."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/FernNavigation.lua:773–798, 834–848, 853–884, 908–912 · patches/FernNavigation.lua:387–423, 2386–2446, 2586–2596, 2617–2658 · patches/FernMarks.lua:1391–1396 · patches/FernNavigation.lua:1063–1065, 2718–2740 · patches/2-fern-reading-lists.lua:291"
+ },
+ "menu-search": {
+  "sizes": [
+   "The frame is 90% of the screen width, 1138 px in portrait or 1512 px in landscape. With the keyboard visible the top stays 8 px below the screen edge. Hiding the keyboard leaves room for more matches."
+  ],
+  "layers": ["Panel → paper and border → title and search field → matches → keyboard when shown."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions. The keyboard closes separately.",
+  "code": "patches/FernWindow.lua:37–40, 242–254, 318–320, 349–355 · patches/FernMenuSearch.lua:227–257, 380–438"
+ },
+ "account-input": {
+  "sizes": [
+   "The window is 1128 px wide in portrait and 1420 px in landscape. Fern positions the actions above the keyboard and leaves room for the status bar when space allows."
+  ],
+  "layers": ["Screen behind → paper and border → title, field and instructions → actions → keyboard."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions. The keyboard closes separately.",
+  "code": "patches/FernWindow.lua:37–40, 242–254, 318–320, 349–355 · patches/FernStorytellerAccount.lua:272, 533–569, 640–690, 942–1005"
+ },
+ "navigation-input": {
+  "sizes": [
+   "The window is 1072 px wide. With the keyboard open in landscape it widens to 1560 px and the actions move into the header. The border is 4 px and the radius is 28 px."
+  ],
+  "layers": ["Screen behind → paper and border → title and field → options and actions → keyboard."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions. The keyboard closes separately.",
+  "code": "patches/FernNavigation.lua:773–798, 834–848, 853–884, 908–912 · patches/FernNavigation.lua:2449–2480, 2504–2525 · patches/FernMarks.lua:493–545, 710–759"
+ },
+ "go-to-page": {
+  "sizes": [
+   "This navigation window is 1072 px wide in portrait, with the keypad below the destination. In landscape it is 1360 px wide. The page controls sit on the left and the keypad on the right, separated by 44 px."
+  ],
+  "layers": ["Book → paper and border → title and location → destination, keypad and pin controls → actions."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/FernNavigation.lua:773–798, 834–848, 853–884, 908–912 · patches/FernNavigation.lua:1367–1385, 1428–1518"
+ },
+ "chapter-search": {
+  "sizes": [
+   "Chapters fills the screen. Search adds a 96 px field and a button of the same height, with 18 px between them. The results or an empty message stay in the list."
+  ],
+  "layers": ["Paper → Chapters header → search field and button → chapter list or message → keyboard when open."],
+  "refresh": "The page requests ui when the field opens, closes or the results change. The keyboard has its own refresh.",
+  "code": "patches/FernNavigation.lua:675–692, 879–884, 1215–1231, 1267–1304"
+ },
+ "radio-input": {
+  "sizes": [
+   "On base 420 the frame is 372 wide in portrait and 505 in landscape, with a border of 2, radius 8 and inset 14. The header is at least 55 high in portrait and 42 in landscape.",
+   "The editor centers above the keyboard. In landscape the field sits in the right column with the actions below it. The main action is Connect for Wi-Fi and Save for Rename device."
+  ],
+  "layers": ["Screen behind → paper and border → header → field, options and any error → actions → keyboard."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions. The keyboard closes separately.",
+  "code": "patches/FernWindow.lua:18–30, 242–254, 318–320, 349–355 · patches/FernWifiPopup.lua:402–416, 758–828, 829–862 · patches/FernBluetoothPopup.lua:67–85, 178–287"
+ },
+ "device-actions": {
+  "sizes": [
+   "On base 420 the window is 372 wide with a border of 2, radius 8 and inset 14. The Bluetooth header is at least 55 high.",
+   "Choices use type 15 and rows at least 44 high. Holding a device in Bluetooth settings adds its address and a connection action. The question about forgetting a device replaces the list with an explanation, Cancel and Forget."
+  ],
+  "layers": ["Screen behind → paper and border → Bluetooth header → choices or confirmation → actions."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/FernWindow.lua:18–30, 242–254, 318–320, 349–355 · patches/FernBluetoothPopup.lua:67–85, 105–121, 326–365, 377–389, 406–425"
+ },
+ "book-map": {
+  "sizes": [
+   "Book map fills the screen with 44 px side margins. Chapter bars are 20 px high. Their lengths scale to the longest chapter and their fill follows the reading position. The chapter list can use two columns in landscape.",
+   "The flat view and overview use a single column of ten-page rows, each 130 px high with a 104 px band. The current chapter is filled. Its name goes in the longest segment when there is room."
+  ],
+  "layers": [
+   "Paper → title and current page → chapter bars or ten-page rows → chapter names and markers → pager when needed."
+  ],
+  "refresh": "The page requests ui when it opens, changes or closes. Leaving the navigation chain returns to the book with a full refresh.",
+  "code": "patches/2-fern-reading-lists.lua:237–238 · patches/FernNavigation.lua:675–693, 879–884, 908–912, 1745–1763 · patches/FernNavigation.lua:1765–1814, 1882–1989"
+ },
+ "page-browser": {
+  "sizes": [
+   "Page browser fills the screen. The grid defaults to three columns and three rows, or two rows in landscape. Each count can range from one to six. The gaps are 30 px across and 26 px down.",
+   "The bottom 123 px hold the separator and the book slider."
+  ],
+  "layers": ["Paper → heading → thumbnails and page labels → selection and bookmark marks → book slider."],
+  "refresh": "The page requests ui when it opens, changes or closes. Leaving the navigation chain returns to the book with a full refresh. A ready thumbnail requests ui over its own area.",
+  "code": "patches/2-fern-reading-lists.lua:237–238 · patches/FernNavigation.lua:675–693, 879–884, 908–912, 1745–1763 · patches/FernNavigation.lua:1996–2015, 2094–2114, 2172–2235"
+ },
+ "navigation-window": {
+  "sizes": [
+   "The navigation window is 1072 px wide with a 4 px border, 28 px radius and 36 px from each outer edge to the content. The header starts at 134 px high.",
+   "The menu lists choices below the title. Help and gesture windows have a back arrow. Long lists use a pager."
+  ],
+  "layers": ["Page behind → paper and border → title and controls → rows or help text → pager when needed."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/FernNavigation.lua:773–798, 834–848, 853–884, 908–912 · patches/FernNavigation.lua:1727–1743, 1821–1830, 1845–1878, 2071–2092, 2127–2163"
+ },
+ "library-search": {
+  "sizes": [
+   "Search spans the screen at the height of the status bar. A 118 px space between the text and × holds the keyboard button. The checkboxes are 44 px square.",
+   "The options and match count sit below the field. In landscape with the keyboard open, they move beside the covers."
+  ],
+  "layers": [
+   "Library background → matching covers or empty message → search strip, options and count → keyboard when open."
+  ],
+  "refresh": "Typing requests ui on the search strip. When only the count, options or pager change, Fern updates their areas. If the visible matches change, the grid requests full with covers or ui without them.",
+  "code": "patches/2-fern-collections.lua:59, 739–750, 1319–1325, 2623–2688, 2735–2763, 2821–2895 · patches/2-fern-recents.lua:241–246, 275–279"
+ },
+ "collection-field": {
+  "sizes": [
+   "In both orientations the window is 1072 px wide and centers above the keyboard. The field is 92 px high. Cancel and Save sit side by side below it in an 84 px row."
+  ],
+  "layers": ["Screen behind → frame → title → field → any error → Cancel and Save → keyboard when open."],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions. The keyboard opens and closes separately.",
+  "code": "patches/2-fern-collections.lua:59, 1807–1911, 3322–3326, 3362–3370, 3443–3447 · patches/FernWindow.lua:37–40, 242–254, 318–320, 349–355"
+ },
+ "reading-timer": {
+  "sizes": [
+   "The window is 1072 px wide. Alarm has separate controls for Hours and Minutes with 96 × 104 px buttons. Interval has three presets above one value in minutes with 112 × 104 px buttons.",
+   "Tap a value to open Fern’s keypad. Set on the keypad changes the draft. Set alarm or Start timer applies it."
+  ],
+  "layers": [
+   "Screen behind → frame and title → time controls → switches → Cancel and the main action → keypad when open."
+  ],
+  "refresh": "Opening and closing request ui over the window. A change refreshes the area covering the old and new positions.",
+  "code": "patches/2-fern-read-timer.lua:46–77, 102–166, 222–228 · patches/FernWindow.lua:37–40, 242–254, 318–320, 349–355 · patches/FernNumber.lua:147–177, 316–355"
+ },
+ "profile-number": {
+  "sizes": [
+   "The 1072 px window holds one Seconds row for the delay or separate Hour and Minute rows for a time. On base 568 each row is at least 48 high with 44-wide step buttons.",
+   "Tap the underlined value to open Fern’s keypad. Seconds includes a decimal key. Set on the keypad updates the draft. Set or Set time in the outer window saves it."
+  ],
+  "layers": ["Panel → frame and title → labeled rows with − and + → Cancel and the main action → keypad when open."],
+  "refresh": "A step requests ui on its row. Opening and closing a window requests ui on its frame.",
+  "code": "patches/FernExtensions.lua:311–347, 520–523 · patches/FernWindow.lua:32–40, 242–254, 318–320, 349–355 · patches/FernNumber.lua:73–133, 147–177, 316–355"
  }
 }

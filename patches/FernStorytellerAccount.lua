@@ -564,6 +564,7 @@ local function showWithKeyboard(win, field, spec, submit, resize)
     end
     win.onCloseDialog = win.onBack
     adjust()
+    windows().routeKeyboardGestures(field)
     UIManager:show(win)
     field:onShowKeyboard()
 end

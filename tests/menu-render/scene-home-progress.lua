@@ -182,14 +182,14 @@ local function header(g, label)
         :paintTo(screen.bb, g.left, 74)
     screen.bb:paintRect(0, 118, W, 2, BB.COLOR_GRAY)
 end
-local function checkMarks(name, box, bounds, progress, radius)
+local function checkMarks(name, box, bounds, progress, radius, lift)
     if not Progress.active() then
         expect(not box, name .. " drew a ribbon while off")
         return
     end
     local inset = box and bounds.x + bounds.w - box.x - box.w
-    expect(box and box.x >= bounds.x and box.y == bounds.y and inset >= 0 and inset <= (radius or 0)
-        and box.h <= bounds.h, name .. " ribbon must fit at the top right")
+    expect(box and box.x >= bounds.x and box.y == bounds.y - (lift or 0)
+        and inset >= 0 and inset <= (radius or 0) and box.h <= bounds.h, name .. " ribbon must fit at the top right")
     expect(box and box.text == Progress.label(progress) and (not not box.check) == progress.done,
         name .. " must show the percentage or finished seal")
 end
@@ -409,7 +409,8 @@ local function realHome()
     Progress.paint = function(bb, bounds, progress, options)
         local drawn = paint(bb, bounds, progress, options)
         last = { bounds = bounds, drawn = drawn, radius = options and options.radius,
-            square_bottom_right = options and options.square_bottom_right }
+            square_bottom_right = options and options.square_bottom_right,
+            rise = options and options.hardcover_rise }
         return drawn
     end
     local TOP, FOOT = 120, 110
@@ -441,9 +442,9 @@ local function realHome()
         local front, spine
         if binding then
             front = binding.front
-            binding.front = function(bb, x, y, w, h, dx, dy, radius)
-                spine = { x = x, y = y, w = w, h = h, dx = dx, dy = dy, radius = radius }
-                return front(bb, x, y, w, h, dx, dy, radius)
+            binding.front = function(bb, x, y, w, h, dx, dy, ...)
+                spine = { x = x, y = y, w = w, h = h, dx = dx, dy = dy }
+                return front(bb, x, y, w, h, dx, dy, ...)
             end
         end
         screen.bb:fill(BB.COLOR_WHITE)
@@ -492,15 +493,16 @@ local function realHome()
                 local b = last.bounds
                 expect(b.x >= x and b.x + b.w <= x + tw and b.y >= y and b.y + b.h <= y + th,
                     name .. " tile " .. i .. ": the marks' bounds are the tile's cover")
-                expect(last.radius == (current and 0 or screen:scaleBySize(opts.radius)), name .. " corner radius")
-                expect(last.square_bottom_right == (binding ~= nil and not current),
-                    name .. ": the ribbon follows the Hardcover corners")
+                expect(last.radius == nil and last.square_bottom_right == nil,
+                    name .. ": the Home tile passes no corner options to the ribbon")
                 if binding then
                     expect(spine and spine.x == b.x and spine.y == b.y and spine.w == b.w and spine.h == b.h
                         and spine.dx > 0 and spine.dy > 0, name .. ": the spine and ribbon use the same cover")
-                    if current then expect(spine and spine.radius == 0, name .. ": the current book spine is square") end
                 end
-                checkMarks(name .. " tile " .. i, d, b, level, last.radius)
+                local rise = spine and spine.dy
+                expect(last.rise == rise, name .. ": the ribbon uses the Hardcover rise")
+                local lift = rise and math.min(b.y, rise, math.floor(screen:scaleBySize(1000) * 3 / 2107 + 0.5))
+                checkMarks(name .. " tile " .. i, d, b, level, 0, lift)
             end
             item:free()
         end

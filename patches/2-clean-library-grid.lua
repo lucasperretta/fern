@@ -13,6 +13,15 @@ local default_side_margin = 16
 local default_crop_tolerance = 12
 local home_cover_scale = 0.96
 local patch_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
+local BackgroundColors, SearchRefresh
+if Device.model == "Kobo_monza" then
+    local ok, module = pcall(dofile, patch_dir .. "FernHomeColors.lua")
+    if ok then BackgroundColors = module end
+    if rawget(Screen, "update_data") then
+        ok, module = pcall(dofile, patch_dir .. "FernHomeSearchRefresh.lua")
+        if ok then SearchRefresh = module end
+    end
+end
 local has_binding, Hardcover = pcall(dofile, patch_dir .. "FernHardcover.lua")
 if not has_binding or type(Hardcover) ~= "table" or not (Hardcover.depth and Hardcover.front
         and Hardcover.back and Hardcover.ledge) then Hardcover = nil end
@@ -188,7 +197,7 @@ local function gridMenu(ui, bookinfo)
         if not home or not (changes_home or waiting_panel) then return end
         UIManager:unschedule(afterPause)
         waiting_panel, panel.end_wait, after_sleep = panel, endWait, afterPause
-        UIManager:scheduleIn(home.Search.APPLY_DELAY, afterPause) -- the same wait as Search on Home
+        UIManager:scheduleIn(home.Search.APPLY_DELAY, afterPause)
     end
 
     local function setting(orientation, waits, label, stock_label, icon, step, unit, minimum, maximum, default, value, save)
@@ -518,6 +527,7 @@ end
 local function clearBackground(chooser)
     local layer = chooser._library_background
     if not layer then return end
+    if layer.color_ledges then BackgroundColors.clear(layer) end
     if layer.image then layer.image:free() end
     if layer.boards then
         for _, board in ipairs(layer.boards) do board.image:free() end
@@ -664,12 +674,30 @@ function collector.install(UIManager)
         end
         return player and player.isNarrationStartPending and player:isNarrationStartPending(true)
     end
-    local function run()
+    local function idleHome()
         local window = collector.chooser and collector.chooser.ui
         -- Audiobook Read-Along's docked player covers only a strip of Home.
         local function docked(other) return other._plugin_chrome and other._minimized end
-        if not window or Device.screen_saver_mode or visibleWindow(docked) ~= window
-                or narrating(window.audiobook) then return end
+        return window and not Device.screen_saver_mode and visibleWindow(docked) == window
+            and not narrating(window.audiobook)
+    end
+    -- Prepare at most one missing cover per callback. Give input a turn
+    -- between books and abandon the rest on a touch, close or page change.
+    local function prepare()
+        local slot = collector.slot
+        if not slot or not idleHome() then return end
+        local ok, more = pcall(collector.prepare, collector.chooser, slot)
+        if ok and more and slot < collector.chooser.perpage then
+            collector.slot = slot + 1
+            UIManager:scheduleIn(0.05, prepare)
+        end
+    end
+    local function cancel()
+        if collector.slot then UIManager:unschedule(prepare) end
+        collector.slot, collector.missing = nil, nil
+    end
+    local function run()
+        if not idleHome() then return end
         local wait = collector.IDLE - time.to_s(time.now() - collector.touched)
         if wait > 0 and collector.builds < collector.LATEST then return UIManager:scheduleIn(wait, run) end
         collector.builds = 0
@@ -677,6 +705,7 @@ function collector.install(UIManager)
         collectgarbage()
     end
     function collector.stop()
+        cancel()
         UIManager:unschedule(run)
         collector.chooser = nil
     end
@@ -686,15 +715,24 @@ function collector.install(UIManager)
         debug.setupvalue(update, index, 0) -- stock's own count never gets to five on Home
     end
     function collector.painted(chooser)
-        if chooser ~= collector.chooser or collector.builds < collector.DUE or Device.screen_saver_mode then return end
+        if chooser ~= collector.chooser or Device.screen_saver_mode then return end
+        if collector.missing and not collector.slot then
+            collector.slot = 1
+            UIManager:scheduleIn(collector.IDLE, prepare)
+        end
+        if collector.builds < collector.DUE then return end
         UIManager:unschedule(run)
         UIManager:scheduleIn(collector.builds < collector.LATEST and collector.IDLE or 0, run)
     end
-    UIManager.event_hook:register("InputEvent", function() collector.touched = time.now() end)
+    UIManager.event_hook:register("InputEvent", function()
+        cancel()
+        collector.touched = time.now()
+    end)
 
     local FileManager = require("apps/filemanager/filemanager")
     local onSuspend = FileManager.onSuspend
     function FileManager:onSuspend(...)
+        cancel()
         UIManager:unschedule(run)
         if onSuspend then return onSuspend(self, ...) end
     end
@@ -737,6 +775,7 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
                 if audio and audio._playAudioFile then return audio end
             end)
             self._storyteller_home = controller
+            controller.search_refresh = SearchRefresh
             local search = self.ui._home_search_handoff
             if search then
                 controller.query, controller.search_open = search.query, search.open
@@ -843,6 +882,13 @@ local function setupStorytellerHome(BookInfoManager, CoverBrowser)
         end
     end
 
+    if SearchRefresh then
+        local suspend = FileManager.onSuspend
+        function FileManager:onSuspend(...)
+            SearchRefresh.cancel(self.file_chooser)
+            if suspend then return suspend(self, ...) end
+        end
+    end
     local closeWidget, setupLayout = FileManager.onCloseWidget, FileManager.setupLayout
     function FileManager:onCloseWidget(...)
         disposeChooser(self)
@@ -998,16 +1044,18 @@ local function homeLayer(chooser)
         end
     end
 
+    local use_panel_colors = BackgroundColors ~= nil and BackgroundColors.enabled(Screen, chooser)
     local look = table.concat({ shelf or "", shelf_ledge or "",
         table.concat(ledge_tone or {}, ","), wood or "", grain or "",
         geometry and geometry.top or "", chooser.nb_rows or 1, night and "night" or "day",
         night and Screen.isColorEnabled and Screen:isColorEnabled() and "color" or "" }, "/")
     local layer = chooser._library_background
-    if not layer or layer.key ~= key or layer.look ~= look or layer.w ~= width or layer.h ~= height
+    if not layer or layer.panel_colors ~= use_panel_colors or layer.key ~= key
+            or layer.look ~= look or layer.w ~= width or layer.h ~= height
             or layer.ledge_height ~= ledge_height or layer.ledge_inset ~= ledge_inset then
         clearBackground(chooser)
         layer = { key = key, look = look, w = width, h = height, ledge_height = ledge_height,
-            ledge_inset = ledge_inset, copy = copyBackground }
+            ledge_inset = ledge_inset, copy = copyBackground, panel_colors = use_panel_colors }
         chooser._library_background = layer
         local renderer = require("ui/renderimage")
         if shelf then
@@ -1036,6 +1084,7 @@ local function homeLayer(chooser)
                 if ledge_ok then layer.ledge = toned(ledge, ledge_tone) else logger.warn("Home shelf:", ledge) end
             end
         end
+        if use_panel_colors then BackgroundColors.prepare(layer) end
     end
     if layer.image or layer.ledge then return layer end
 end
@@ -1083,9 +1132,15 @@ local function paintLibraryBackground(chooser, bb, x, y)
                 local board = layer.boards and layer.boards[row - first + 1]
                 local source = board and board.image or layer.ledge
                 local binding = chooser._fern_hardcover or layer.night and Hardcover
-                if binding then
+                local geometry, tones = chooser._library_shelf_geometry, board and board.colors
+                -- The card shifts the ledges. Keep both arrangements across page turns.
+                local ledge_slot = first == 2 and -row or row
+                if layer.color_ledges and BackgroundColors.paintLedge(layer, ledge_slot, bb, x + ledge_inset, y + top,
+                        w, h, source, binding, geometry, tones) then
+                    -- The prepared ledge includes the background under its edges.
+                elseif binding then
                     binding.ledge(bb, x + ledge_inset, y + top, w, h, source,
-                        chooser._library_shelf_geometry, board and board.colors)
+                        geometry, tones)
                 else
                     bb:pmulalphablitFrom(source, x + ledge_inset, y + top, 0, 0, w, h)
                 end
@@ -1350,21 +1405,12 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         else
             selected = build(self, ...)
         end
-        if isHomeGrid(self) and self.ui then
+        -- Without the regional Search path, let Cover browser's UI refresh
+        -- do the work. A color "partial" here would become a full driver update.
+        if isHomeGrid(self) and self.ui and not (controller and controller.search_update)
+                and not (SearchRefresh and SearchRefresh.capturing(self)) then
             local refreshUI = require("ui/uimanager")
-            if controller and controller.search_update then
-                -- Search results never flash: one color partial refresh, the kind
-                -- Home's late updates use (2-fern-home-progress.lua), under the same
-                -- conditions. Otherwise the stock "ui" refresh of this build is the
-                -- only one.
-                if Device.model == "Kobo_monza" and Screen.hw_dithering and Screen.isColorEnabled
-                        and Screen:isColorEnabled() and Screen.waveform_color_reagl and not Screen.night_mode
-                        and not G_reader_settings:isTrue("avoid_flashing_ui")
-                        and refreshUI.avoidFlashOnNextRepaint and refreshUI:isWidgetShown(self.ui) then
-                    refreshUI:avoidFlashOnNextRepaint()
-                    refreshUI:setDirty(self.ui, "partial", nil, true)
-                end
-            elseif refreshUI:isWidgetShown(self.ui) then
+            if refreshUI:isWidgetShown(self.ui) then
                 refreshUI:setDirty(self.ui, "full")
             else
                 self._fern_arriving = true -- not on screen yet: its first paint asks (below)
@@ -1406,6 +1452,27 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
     end
     if FileChooser._updateItemsBuildUI == build then
         FileChooser._updateItemsBuildUI = mosaic._updateItemsBuildUI
+    end
+    if SearchRefresh then
+        local refreshUI = require("ui/uimanager")
+        local updateItems = FileChooser.updateItems
+        function FileChooser:updateItems(...)
+            if not self._storyteller_home then return updateItems(self, ...) end
+            local result = SearchRefresh.draw(self, updateItems, self, ...)
+            local late = self.items_update_action
+            if late then
+                -- Search can open without a grid build. Keep the stock deadline and
+                -- the action used for cancellation and later polls.
+                for _, task in ipairs(refreshUI._task_queue) do
+                    if task.action == late then
+                        self.items_update_action = function() return SearchRefresh.draw(self, late) end
+                        task.action = self.items_update_action
+                        break
+                    end
+                end
+            end
+            return result
+        end
     end
     if coverbrowser then
         local FileManager = require("apps/filemanager/filemanager")
@@ -1455,13 +1522,17 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             return events
         end
         local gotoPage = FileChooser.onGotoPage
+        local function turn(chooser, page, ...)
+            if SearchRefresh and page ~= chooser.page then SearchRefresh.resume(chooser) end
+            return gotoPage(chooser, page, ...)
+        end
         local held -- the chooser whose page waits to be drawn
         local function drawHeld()
             local chooser = held
             held = nil
             if chooser and chooser._fern_turn_pending then
                 chooser._fern_turn_pending = nil
-                if chooser._storyteller_home and isHomeGrid(chooser) then gotoPage(chooser, chooser.page) end
+                if chooser._storyteller_home and isHomeGrid(chooser) then turn(chooser, chooser.page) end
             end
         end
         local handle = UIManager.handleInputEvent
@@ -1494,9 +1565,10 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         end
         function FileChooser:onGotoPage(page, ...)
             if not (self._storyteller_home and morePresses() and isHomeGrid(self)) then
-                return gotoPage(self, page, ...)
+                return turn(self, page, ...)
             end
             if held and held ~= self then drawHeld() end
+            if SearchRefresh then SearchRefresh.resume(self) end
             self.prev_itemnumber = nil
             self.page = page
             if not self._fern_turn_pending then
@@ -1551,16 +1623,18 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
 
     -- Stock's tile asks for the book's record with its cover. When the finished
     -- cover is kept, hand it over instead of unpacking and scaling the saved one.
+    local building -- stock may ask for its text cover during this update
     local reading -- the local book whose tile is being built
     local getBookInfo = BookInfoManager.getBookInfo
     function BookInfoManager:getBookInfo(path, with_cover, ...)
         local want = with_cover and reading
         if not want or want.path ~= path then return getBookInfo(self, path, with_cover, ...) end
         reading = nil
-        want.stamp = coverRow(self, path)
+        want.stamp = want.key and coverRow(self, path)
         local entry = want.stamp and StorytellerTile.find(want.key, want.stamp)
         if entry then
             local info = getBookInfo(self, path, false, ...)
+            want.info = info
             if info then
                 -- Stock scales the cover it gets to these limits, and may free
                 -- it. The full size means no scaling, and a view frees nothing.
@@ -1571,7 +1645,17 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
             return info
         end
         local keep = want.stamp and want.keep and StorytellerTile.reserve()
-        local info = getBookInfo(self, path, with_cover, ...)
+        local ok, info = pcall(getBookInfo, self, path, with_cover, ...)
+        if not ok then
+            -- A bad compressed picture can throw before stock resets its query.
+            if self.get_stmt then self.get_stmt:clearbind():reset() end
+            info = getBookInfo(self, path, false, ...)
+        end
+        if info and info.has_cover and not info.cover_bb then
+            -- Change only the view stock builds, never a shared record.
+            info = setmetatable({ has_cover = false }, { __index = info })
+        end
+        want.info = info
         want.image = keep and info and info.cover_bb or nil
         return info
     end
@@ -1608,25 +1692,97 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
 
     local update = item.update
     local FakeCover = userpatch.getUpValue(update, "FakeCover")
+    local Hills
+    local function missingFace(tile, look, info, ahead)
+        Hills = Hills or dofile(patch_dir .. "FernHills.lua")
+        local menu, binding = tile.menu, tile.menu._fern_hardcover
+        local w, h, spine, dx, dy
+        if menu._fern_current_entry == tile.entry then
+            -- The card fits a 2:3 face inside its own margins.
+            h = tile.height - 2 * math.floor(tile.height * 0.09 + 0.5)
+            w = math.floor(tile.width * 0.4 + 0.5)
+            local dx, dy = 0, 0
+            if binding then dx, dy = binding.depth(w, h) end
+            h = math.min(h - dy, math.floor((w - dx) * 1.5))
+            w = math.floor(h * 2 / 3 + 0.5)
+        else
+            w, h = coverSize(tile.width, tile.height, isHomeGrid(menu) and home_cover_scale or 1)
+            if binding then
+                dx, dy = binding.depth(w, h)
+                spine, w, h = binding, w - dx, h - dy
+            end
+        end
+        return Hills.grid(tile.entry, info, w, h, look and StorytellerTile, look, spine, dx, dy, ahead)
+    end
+
+    -- Follow buildCurrentPage's indexing without changing item positions.
+    -- Read metadata only. Stock still checks the actual cover on the turn.
+    function collector.prepare(menu, slot)
+        local current = menu._fern_current_index
+        local index = menu.page * menu.perpage + slot - (current and menu.nb_cols or 0)
+        if current and index >= current then index = index + 1 end
+        local entry = menu.item_table[index]
+        if not entry then return end
+        if not entry.is_file then return true end
+        local book = entry.storyteller_cover_book or entry.storyteller_book
+        if book and menu._storyteller_home:coverFor(book) then return true end
+        local info
+        if not entry.storyteller_book or entry.storyteller_local then
+            info = BookInfoManager:getBookInfo(entry.path, false)
+            if not info or not info.cover_fetched or info.has_cover and not info.ignore_cover then return true end
+        end
+        local tile = { menu = menu, entry = entry, width = menu.item_width, height = menu.item_height }
+        local _, kept = missingFace(tile, coverLook(tile), info, true)
+        return kept
+    end
+
+    local function missing(tile, look, info)
+        local menu = tile.menu
+        if look and menu == collector.chooser then collector.missing = true end
+        local face, kept = missingFace(tile, look, info)
+        local image = ImageWidget:new{ image = face, image_disposable = not kept, _fern_hills = true }
+        image:_render()
+        menu._has_cover_images, tile._has_cover_image = true, true
+        return image
+    end
+
+    -- Let stock decide whether extraction is due, including for undersized
+    -- pictures. Replace only its text frame, before it lays out any text.
+    if FakeCover and FakeCover.new then
+        local new = FakeCover.new
+        function FakeCover:new(options)
+            if not building then return new(self, options) end
+            local image = missing(building.tile, building.look, building.info)
+            local size = image:getSize()
+            return require("ui/widget/container/framecontainer"):new{
+                width = size.w, height = size.h, margin = 0, padding = 0, bordersize = 0,
+                dim = options.file_deleted, image,
+            }
+        end
+    end
     function item:update(...)
         local controller = self.menu._storyteller_home
         self._storyteller_frame = nil
         self._fern_ribbon_rise = nil
         local current = self.menu._fern_current_entry == self.entry
         local look = StorytellerTile and controller and coverLook(self)
-        if not (look and StorytellerTile.update(self, controller, FakeCover, look)) then
-            local want = look and self.entry.is_file and self.do_cover_image and { path = self.filepath, menu = self.menu,
-                key = "local|" .. self.filepath .. "|" .. look,
+        if not (look and StorytellerTile.update(self, controller, missing, look)) then
+            local want = isLibraryGrid(self.menu) and self.entry.is_file and self.do_cover_image and {
+                path = self.filepath, menu = self.menu, tile = self, look = look,
+                key = look and "local|" .. self.filepath .. "|" .. look,
                 -- These two let stock show a saved cover that is too small for the tile.
                 keep = not self.entry.dim and not self.menu.no_refresh_covers }
-            reading = want
-            update(self, ...)
-            reading = nil
+            local previous = self._underline_container[1]
+            reading, building = want, want
+            local ok, err = pcall(update, self, ...)
+            reading, building = nil, nil
+            if not ok then error(err, 0) end
+            if previous and previous == self._underline_container[1] then return end
             if want then claimCover(self, want) end
             -- A late thumbnail can be the first successful index of a local
             -- book. Get the matching metadata now, never during paint.
             if current and self.filepath and self.bookinfo_found then
-                local info = BookInfoManager:getBookInfo(self.filepath, false)
+                local info = want and want.info or BookInfoManager:getBookInfo(self.filepath, false)
                 self._fern_current_info = info and { title = info.title, authors = info.authors,
                     ignore_meta = info.ignore_meta } or nil
             end
@@ -1638,6 +1794,9 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
         underline.linesize, underline.padding, underline.dimen.h = 0, 0, self.height
         local container = underline[1]
         local frame = self.is_directory and container or container[1]
+        if Hills and look and frame and frame[1] and not frame[1]._fern_hills then
+            StorytellerTile.forget(Hills.key(self.entry, look))
+        end
         if current then
             if frame and getmetatable(frame[1]) == ImageWidget then keepCurrentCover(frame[1]) end
             return
@@ -1673,7 +1832,7 @@ userpatch.registerPatchPluginFunc("coverbrowser", function(coverbrowser)
                 function cover:paintTo(bb, x, y)
                     binding.back(bb, x, y, w, h, dx, dy)
                     draw(self, bb, x, y)
-                    binding.front(bb, x, y, w, h, dx, dy)
+                    if not self._fern_hills then binding.front(bb, x, y, w, h, dx, dy) end
                     local layer = menu._library_background
                     if layer and layer.ledge and binding.contact then
                         binding.contact(bb, x, y + h, w, layer.ledge_height,

@@ -167,7 +167,7 @@ function View:field(id, o, x, y, w, h)
     if field and (field.w ~= iw or field.h ~= ih) then
         o = setmetatable({ text = field.input:getText() }, { __index = field.o })
         field.shown = field.input:isKeyboardVisible()
-        field.input:onCloseWidget()
+        W.closeInput(field.input)
         field = { shown = field.shown }
     end
     if not (field and field.input) then
@@ -179,7 +179,11 @@ function View:field(id, o, x, y, w, h)
                 if edited and self.inputs[id] and o.changed then o.changed(self.inputs[id].input:getText()) end
             end }
         self.inputs[id] = field
-        if field.shown then UI:nextTick(function() if not self.closed then self:keyboard(id) end end) end
+        if field.shown then
+            UI:nextTick(function()
+                if field.shown and self.inputs[id] == field then self:keyboard(id) end
+            end)
+        end
     end
     self:rect(x, y, w, h, "white", 18)
     self:rect(x, y, w, h, "edge", 18, 3)
@@ -688,7 +692,9 @@ local function composePage(self)
     else
         local columns = get(s.columns, self) and Nav.landscape() and 2 or 1
         local cw = columns == 2 and floor((w - 56) / 2) or w
-        local rows, none = s.list(self, x, cw)
+        local footer_top = bottom - 127
+        local room = min(covered or bottom, foot and footer_top or bottom) - y - 8
+        local rows, none = s.list(self, x, cw, room)
         local function split(room)
             local pages = Nav.paginate(rows, room)
             if columns == 1 then return pages end
@@ -702,7 +708,7 @@ local function composePage(self)
         local end_ = covered and min(bottom, covered) or bottom
         local pages = split(end_ - y - 8)
         if foot or #pages > 1 then
-            bottom = bottom - 127
+            bottom = footer_top
             end_ = covered and min(bottom, covered) or bottom
             pages = split(end_ - y - 8)
         end
@@ -884,11 +890,18 @@ end
 
 function View:onSetDimensions() self:refresh() end
 
+function View:onSuspend()
+    for _, field in pairs(self.inputs or {}) do
+        field.shown = false -- cancel a pending reopen after rotation
+        field.input:onCloseKeyboard()
+    end
+end
+
 function View:free()
     if self.closed then return end
     local inputs = self.inputs
     self.inputs = {}
-    for _, field in pairs(inputs or {}) do if field.input then field.input:onCloseWidget() end end
+    for _, field in pairs(inputs or {}) do if field.input then W.closeInput(field.input) end end
     Canvas.free(self)
 end
 
@@ -1005,7 +1018,7 @@ function View:onGesture(ev)
                     self.sliding = { id = c.id, at = at }
                     self:refresh("fast")
                 end
-            else self:slideTo(c, self.sliding and (ges == "hold_release" or ges == "pan_release") and self.sliding.at or at) end
+            else self:slideTo(c, at) end
             return true
         end
     end
@@ -1095,6 +1108,33 @@ function Nav.jump(ui, page, xpointer)
     ui.link:addCurrentLocationToStack()
     if xpointer then ui:handleEvent(Event:new("GotoXPointer", xpointer, xpointer))
     else ui:handleEvent(Event:new("GotoPage", page)) end
+end
+
+-- A return offered for one jump may only consume that jump's origin.
+function Nav.returnToLocation(link, origin)
+    local stack = link.location_stack
+    if not stack or stack[#stack] ~= origin then return false end
+    local same, current = link:compareLocationToCurrent(origin)
+    if not same then
+        link:onGoBackLink()
+        return true
+    end
+
+    link:popFromLocationStack()
+    local paging = link.ui.paging
+    -- ReaderLink matches PDFs by page number alone.
+    if paging and not util.tableEquals(origin, current) then
+        local saved, here = origin[1], current[1]
+        -- Closing Skim may already have restored the reading zoom.
+        if saved.zoom ~= here.zoom or saved.rotation ~= here.rotation
+            or (saved.visible_area == nil) ~= (here.visible_area == nil) then return true end
+        -- Like a pinned PDF position, recalculate before restoring the viewport.
+        -- A same-page restore otherwise emits PageUpdate after the restore.
+        if paging.current_page == origin[1].page then paging.current_page = 0 end
+        paging:onRestoreBookLocation(origin)
+        paging.visible_area = paging.view.visible_area
+    end
+    return true
 end
 
 -- ── Chapters ────────────────────────────────────────────────────────────
@@ -1237,7 +1277,7 @@ function Nav.chapters(toc)
             query = nil
             view.anchor, view.placed = nil, false
             if not asking then
-                view.inputs.chapters.input:onCloseWidget()
+                W.closeInput(view.inputs.chapters.input)
                 view.inputs.chapters, view.is_always_active = nil, nil
                 return view:refresh()
             end
@@ -1344,6 +1384,8 @@ function Nav.goTo(goto_module)
         if percent then
             local n = tonumber(typed)
             if n > 100 then return nil, T(_("This value should be %1 or less."), 100) end
+            -- Match ReaderPaging:onGotoPercent for Skim, including the order of operations.
+            if ui.paging then return max(1, floor(ui.paging.number_of_pages * n * 0.01)) end
             return max(1, min(doc:getPageCount(), floor(n / 100 * doc:getPageCount() + 0.5)))
         end
         return Nav.typedPage(ui, typed)
@@ -1494,7 +1536,8 @@ function Nav.skim(goto_module, start)
     local function remember()
         if not origin then
             ui.link:addCurrentLocationToStack()
-            origin = true
+            local stack = ui.link.location_stack
+            origin = stack and stack[#stack] or true
         end
     end
     local function go(to)
@@ -1510,9 +1553,7 @@ function Nav.skim(goto_module, start)
         view:refresh()
     end
     local function goBack()
-        if not origin then return end
-        ui.link:onGoBackLink()
-        view.wentBack()
+        if origin and Nav.returnToLocation(ui.link, origin) then view.wentBack() end
     end
     local function chapter(way)
         local to
@@ -1710,6 +1751,17 @@ function Nav.leaveThumbnails(ui)
     UI:setDirty(ui.dialog, "full")
 end
 
+-- Book map and Page browser can open each other repeatedly. Only a
+-- committed jump leaves the whole chain, with cleanup at its root.
+local function leaveForPage(view, ui, page)
+    while view and not view.closed do
+        local parent = view.spec.navigation_parent
+        view:close("jump")
+        view = parent
+    end
+    Nav.jump(ui, page)
+end
+
 function Nav.bookMap(thumbnail, overview, focus, parent)
     local ui = thumbnail.ui
     local doc, settings = ui.document, ui.doc_settings
@@ -1746,7 +1798,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
             end
         end
         if #list == 0 then list[1] = { name = Nav.bookTitle(ui), page = 1 } end
-        if list[1].page > 1 and not list[1].group then table.insert(list, 1, { name = _("Beginning"), page = 1, last = list[1].page - 1 }) end
+        if list[1].page > 1 then table.insert(list, 1, { name = _("Beginning"), page = 1, last = list[1].page - 1 }) end
         list[#list].last = count
         for _i, c in ipairs(list) do
             c.last = c.last or c.page
@@ -1758,10 +1810,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
     local function browse(page) return Nav.pageBrowser(thumbnail, page, view) end
     local function pick(page)
         if G_reader_settings:nilOrTrue(tap_key) then return browse(page) end
-        view.leaving = true
-        view:close("jump")
-        if parent then parent.leaving = true; parent:close("jump") end
-        Nav.jump(ui, page)
+        leaveForPage(view, ui, page)
     end
     local function changed()
         view.anchor, view.placed = nil, false
@@ -1836,7 +1885,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
         local tw = w - 16 - nw - 24
         local lines = v:lines(c.name, 38, tw, 3)
         local height = 9 + lines * lineHeight(38) + 6 + 20 + 12
-        return { id = c.page .. c.name, height = height, current = c.now, draw = function(y)
+        return { id = c.id, height = height, current = c.now, draw = function(y)
             local bg = c.now and "warning" or "paper"
             if c.now then v:rect(x - 8, y, w + 16, height, "warning") end
             v:place(v:box(c.name, 38, tw, { lines = lines, bg = bg }), x + 8, y + 9)
@@ -1854,7 +1903,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
                     v:rect(x + 8 + floor(bw * (p - c.page) / c.length), by, 2 + step, 20, "edge")
                 end
             end
-            v:target("line:" .. c.page .. c.name, x, y, w, height, function() pick(c.page) end, nil, function() browse(c.page) end)
+            v:target("line:" .. c.id, x, y, w, height, function() pick(c.page) end, nil, function() browse(c.page) end)
         end }
     end
     -- Ten pages in a row, one row after another. A chapter's name stands in
@@ -1875,7 +1924,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
         end
         local side = markers() > 0 and 110 or 0
         for r = 0, floor((count - 1) / 10) do
-            rows[#rows + 1] = { id = "ten:" .. r, height = 130, current = floor((here - 1) / 10) == r, draw = function(y)
+            rows[#rows + 1] = { id = "ten:" .. r, height = 130, current = floor(((focus or here) - 1) / 10) == r, draw = function(y)
                 y = y + 26
                 if side > 0 then
                     local box = v:box(Nav.pageLabel(ui, r * 10 + 1), 28, side - 16, { fg = "muted", lines = 1 })
@@ -1907,6 +1956,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
     end
 
     local spec = {
+        navigation_parent = parent,
         title = overview and _("Book map (overview)") or _("Book map"),
         subtitle = function() return Nav.bookTitle(ui) .. " · " .. T(_("Page %1 of %2"), Nav.pageLabel(ui, here), lastLabel(ui)) end,
         left = { id = "menu", icon = "menu", run = function() menu() end, hold = not overview and switchInitial or nil },
@@ -1915,10 +1965,18 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
         list = function(v, x, w)
             local list = chapters()
             if flat() then return flatRows(v, list, x, w) end
-            local rows, longest, heads = {}, 1, {}
-            for _i, c in ipairs(list) do longest = max(longest, c.length) end
+            local rows, longest, heads, seen = {}, 1, {}, {}
+            for i, c in ipairs(list) do
+                longest = max(longest, c.length)
+                -- A page and a numbered title can form the same key as another pair.
+                local key = c.page .. c.name
+                c.id = seen[key] and "row:" .. i or key
+                seen[key] = true
+            end
             for i, c in ipairs(list) do
                 rows[i] = lineRow(v, c, longest, x, w)
+                -- Only placement follows Page browser. The fill still tracks the reading page.
+                if focus then rows[i].current = c.page <= focus and focus <= c.last end
                 if c.group then
                     heads[c.group] = heads[c.group] or v:section(c.group, x, w, { top = 14 })
                     rows[i].group = heads[c.group]
@@ -1929,19 +1987,7 @@ function Nav.bookMap(thumbnail, overview, focus, parent)
         onClose = function() if not parent and not (view and view.quiet) then Nav.leaveThumbnails(ui) end end,
     }
     view = Nav.page(spec)
-    if focus then
-        for i = 1, view.pages do
-            view.page, view.moved = i, true
-            view:layout()
-            local found
-            for _i, c in ipairs(view.controls) do
-                local p = tonumber(c.id:match("^line:(%d+)") or c.id:match("^piece:(%d+)"))
-                if p and p > focus then found = true end
-            end
-            if found then break end
-        end
-        view:refresh()
-    end
+    focus = nil
     return view
 end
 
@@ -2005,10 +2051,7 @@ function Nav.pageBrowser(thumbnail, start, parent)
         waiting, failed = {}, {}
     end
     local function leave(jump)
-        view.leaving = true
-        view:close("jump")
-        if parent and not parent.closed then parent.leaving = true; parent:close("jump") end
-        Nav.jump(ui, jump)
+        leaveForPage(view, ui, jump)
     end
     local function show(page)
         chosen = max(1, min(count, page))
@@ -2183,10 +2226,11 @@ function Nav.pageBrowser(thumbnail, start, parent)
             v.controls[#v.controls].hold = function() Nav.bookMap(thumbnail, false, chosen, v) end
             return 123
         end,
-        onClose = function()
+        navigation_parent = parent,
+        onClose = function(reason)
             thumbnail:cancelPageThumbnailRequests(mine)
             if not parent then Nav.leaveThumbnails(ui)
-            elseif not parent.closed then parent:refresh() end
+            elseif reason ~= "jump" and not parent.closed then parent:refresh() end
         end }
     view.onPageForward = function() return move(1) end
     view.onPageBack = function() return move(-1) end

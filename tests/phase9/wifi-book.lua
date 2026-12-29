@@ -298,4 +298,28 @@ W.pass(1)
 open()
 eq(attempts, 2, "a new visit after ten minutes tries again")
 close()
+
+for _, auto in ipairs({ true, false }) do
+    reset()
+    open()
+    answer()
+    W.pass(1)
+    close()
+    W.pass(118)
+    A.settings.auto_sync_choice = auto
+    A.api.delay, A.api.books = 3, { { uuid = "next", title = "Next", authors = {} } }
+    A.open({}, "Next")
+    server.read_delay = 3
+    A.plugin:onReaderReady()
+    W.pass(4)
+    check(offs == 0 and A.plugin.book_sync.compare_job, "the previous deadline leaves the new bookmark read connected")
+    W.pass(3)
+    check(A.plugin.book_sync:comparedSession(), "the second book completes its first comparison")
+    eq(attempts, 1, "matching borrows Wi-Fi without starting it")
+    W.pass(118)
+    eq(offs, 0, "the last reply gets the usual two minutes")
+    W.pass(2)
+    eq(offs, 1, "the connection still ends once")
+    server.read_delay = 0
+end
 T.finish()

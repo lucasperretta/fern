@@ -69,6 +69,23 @@ workers[#workers].ended = true
 poll()
 finish()
 T.eq(#Q.identity_asked, 1, "the server is asked once for a sign-in")
+-- Sign out in the file browser has no Home controller to end the queue.
+-- A successful catalog reply can be waiting for its poll at that point.
+refusedQueue("reader-A", 1, 2)
+Q.view.refresh = nil
+Q.view:refresh(true)
+local catalog = workers[Q.state.catalog_job.pid]
+catalog.task()
+catalog.ended = true
+assert(H.value(catalog.output).books)
+Q.view:dispose()
+signIn(nil)
+poll()
+openHome()
+Q.view:useCurrentAccount()
+T.check(numbers() == "1,2" and record().refused and partialFiles(1) == 2,
+    "a late catalog success after Sign out preserves the kept queue and checkpoint")
+
 -- What the file holds.
 refusedQueue("reader-A", 1, 2, 3)
 T.check(record().account == "reader-A" and record().refused == true, "a refusal is saved with the queue")
@@ -93,6 +110,42 @@ local function signInAgain(token)
     openHome()
     Q.view.refresh = nil
 end
+-- The file browser has no Home controller when a retry result is waiting for its poll.
+for _, outcome in ipairs{ "failure", "completed", "completion without a reply" } do
+    refusedQueue("reader-A", 1, 2)
+    Q.answers[books[1].uuid] = outcome == "failure" and { "fixture terminal failure", "error" } or nil
+    tap(3) -- also retries the first book
+    local old = Q.state
+    local retry = workers[assert(handle(1).pid)]
+    assert(running(1) and not retry.ended)
+    retry.task()
+    assert(H.value(retry.output))
+    if outcome == "completion without a reply" then files[retry.output] = nil end
+    retry.ended = true
+    Q.view:dispose()
+    signIn(nil)
+    poll()
+    if outcome == "failure" then
+        T.eq(numbers(), "1,2,3", "a late failure leaves every book in the kept queue")
+        T.check(partialFiles(1) == 2 and sizes[partial(1)] == MB, "the checkpoint and partial stay")
+    else
+        local record = old.downloads[books[1].uuid]
+        T.check(record and files[record.path] == "EPUB" and H.sidecars[record.path].storyteller_book_uuid == books[1].uuid,
+            outcome .. " is recorded and linked after sign-out")
+        T.eq(numbers(), "2,3", "only the finished book leaves the kept queue")
+    end
+    Q.accounts["a9a100000001"] = "reader-A"
+    signInAgain("a9a100000001")
+    Q.found = {}
+    Q.view:refresh(false)
+    finishAll()
+    T.check(files["/Books/Book 1.epub"] == "EPUB" and localPath(2) and localPath(3),
+        outcome .. ": all three books are available")
+    T.eq(#Q.found, outcome == "failure" and 3 or 2, "finished books need no second download")
+    if outcome == "failure" then T.eq(Q.found[1], MB, "the first book resumes at the same checkpoint") end
+end
+
+refusedQueue("reader-A", 1, 2, 3)
 H.logged = {}
 signOutHere()
 T.check(numbers() == "1,2,3" and partialFiles(1) == 2, "after Logout the refused queue stays on storage")

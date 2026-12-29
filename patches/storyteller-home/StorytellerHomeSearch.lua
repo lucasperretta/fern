@@ -18,9 +18,9 @@ local Screen = Device.screen
 local directory = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local Search = {}
 
--- Results wait for a pause in typing: one search and one screen refresh per
--- pause, never one per letter.
-Search.APPLY_DELAY = 0.6 -- seconds
+-- Home waits through slower typing. Collections and Cover grid layout keep their own timing.
+Search.HOME_DELAY = 1.5 -- seconds
+Search.APPLY_DELAY = 0.6
 
 -- The books in the folders below Home are read in short steps while Search is
 -- open. Input and repaints come between two steps, and a letter puts the next
@@ -131,7 +131,8 @@ function Search.applyPending(row)
     row.pending = nil
     UIManager:unschedule(row.apply_query)
     if UIManager.tickAfterNext then
-        UIManager:tickAfterNext(row.apply_query)
+        local closing = UIManager:tickAfterNext(row.apply_query)
+        if row.home_search then row.closing = closing end
     else
         row.apply_query()
     end
@@ -140,13 +141,14 @@ end
 function Search.dispose(row)
     if row.disposed then return end
     row.disposed = true
+    if row.closing then UIManager:unschedule(row.closing) end
     UIManager:unschedule(row.apply_query)
     Search.hideKeyboard(row)
     if row.input.keyboard then row.input.keyboard:free() end
     row:free()
 end
 
-function Search.new(controller, width, height)
+function Search.new(controller, width, height, delay)
     local parent = controller.chooser.ui
     local unit = height / 43
     local icon_size = math.floor(21 * unit + 0.5)
@@ -214,14 +216,33 @@ function Search.new(controller, width, height)
     }
 
     row.apply_query = function()
-        row.pending = nil
-        if not row.disposed then controller:setQuery(input:getText()) end
+        if row.disposed then return end
+        row.pending, row.closing = nil, nil
+        controller:setQuery(input:getText())
+        if controller.search_refresh then controller.search_refresh.resume(controller.chooser) end
+    end
+    row.home_search = delay == Search.HOME_DELAY
+    if row.home_search then
+        -- The keyboard closes after 0.3 s. Restart the typing timer in case
+        -- the close is interrupted.
+        local addChars = input.addChars
+        function input:addChars(chars, ...)
+            if chars == "\n" and UIManager:unschedule(row.apply_query) then
+                UIManager:scheduleIn(delay, row.apply_query)
+            end
+            return addChars(self, chars, ...)
+        end
     end
     input.edit_callback = function(edited)
-        if not edited then return end
+        if not edited or row.disposed then return end
+        if row.closing then
+            UIManager:unschedule(row.closing)
+            row.closing = nil
+        end
         UIManager:unschedule(row.apply_query)
         row.pending = true
-        UIManager:scheduleIn(Search.APPLY_DELAY, row.apply_query)
+        if controller.search_refresh then controller.search_refresh.pause(controller.chooser) end
+        UIManager:scheduleIn(delay or Search.APPLY_DELAY, row.apply_query)
         if controller.folder_reading then controller.folder_reading.wait() end
     end
 

@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: assets/home-backgrounds/catalog.lua assets/home-backgrounds/shelf-wood.jpg
 -- covers: patches/2-clean-library-grid.lua patches/2-fern-library-folder.lua patches/2-kobo-home-sheets.lua
 -- covers: patches/FernCurrentBook.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
@@ -6,6 +7,7 @@
 -- covers: patches/KoboTheme.lua patches/KoboThemeLoad.lua patches/storyteller-home/StorytellerHomeTile.lua
 -- covers: assets/home-backgrounds/shelf-mono-ledge.png
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The Home folder view: a folder tapped on Home opens as a floating sheet with Home's cover grid scaled down.
 -- It opens with a tap and turns its pages with the page buttons through stock's own window manager, and so go
@@ -68,7 +70,7 @@ end
 
 do -- The page buttons turn the folder's pages.
     local grid, bounds = F.view(), F.panel():bounds()
-    F.ignored[F.SEA .. "/book22.epub"] = "Y" -- the only book of the last page shows no cover
+    F.ignored[F.SEA .. "/book22.epub"] = "Y" -- the only book of the last page shows Hills
     T.eq(grid.pages, 3, "25 things take three pages")
     for _, turn in ipairs({ { "RPgFwd", 2 }, { "RPgFwd", 3 }, { "RPgFwd", 1 }, { "RPgBack", 3 }, { "RPgBack", 2 }, { "RPgBack", 1 } }) do
         local key, page = turn[1], turn[2]
@@ -79,7 +81,7 @@ do -- The page buttons turn the folder's pages.
         home.paint()
         T.eq(grid.page, page, ("%s goes to page %d, round the ends too"):format(key, page))
         T.eq(#F.sent, 1, key .. " sends one refresh")
-        T.check(F.sent[1].mode == (page < 3 and "Full" or "UI") and F.sent[1].dither == (page < 3),
+        T.check(F.sent[1].mode == "Full" and F.sent[1].dither,
             key .. " takes the covers' refresh only for a page with covers")
         local asked, top = F.asked(), grid:gridRect().y
         T.eq(#asked, 1, key .. " asks for one refresh")
@@ -107,15 +109,29 @@ do -- A late cover, and Ignore cover from the book's sheet: that tile alone.
     alone(true, "a late cover")
     T.check(grid.cache[F.LATE].bb, "with the new cover")
 
+    local get = books.getBookInfo
+    function books:getBookInfo(path, with_cover)
+        local info = get(self, path, with_cover)
+        if info and path == F.LATE then info.title = "Hidden Depths" end
+        return info
+    end
     books:setBookInfoProperties(F.LATE, { ignore_cover = "Y" })
     T.eq(grid.cache[F.LATE], nil, "an ignored cover is dropped")
     F.draw()
-    alone(false, "a cover ignored")
-    T.check(grid.cache[F.LATE].none, "with the title in its place")
+    alone(true, "a Hills cover after Ignore cover")
+    T.check(grid.cache[F.LATE].none and F.written["Hidden Depths"], "with the title in its place")
+    F.written.Blate = nil
     books:setBookInfoProperties(F.LATE, { ignore_meta = "Y" })
     F.draw()
-    T.check(#F.sent == 0 and grid.cache[F.LATE].none, "other properties change nothing")
-    books:setBookInfoProperties(F.LATE, { ignore_cover = false, ignore_meta = false })
+    alone(true, "a Hills cover after Ignore metadata")
+    T.check(grid.cache[F.LATE].none and F.written.Blate, "the file name replaces the title on the same page")
+    F.written["Hidden Depths"] = nil
+    books:setBookInfoProperties(F.LATE, { ignore_meta = false })
+    F.draw()
+    alone(true, "a Hills cover after Unignore metadata")
+    T.check(F.written["Hidden Depths"], "the title returns on the same page")
+    books.getBookInfo = get
+    books:setBookInfoProperties(F.LATE, { ignore_cover = false })
     F.draw()
     alone(true, "Unignore cover")
     T.check(grid.cache[F.LATE].bb, "and the cover is back")
@@ -183,7 +199,7 @@ do -- Turned to landscape: covers stay square there, whatever an older version s
         if item.path == F.TIDES then book = radii[tile.x .. ":" .. tile.y] end
         if not item.is_file then folder = radii[tile.x .. ":" .. tile.y] end
     end
-    T.eq(book, 0, "a hidden cover's place is square")
+    T.check(not book and grid.cache[F.TIDES].none and grid.cache[F.TIDES].bb, "Hills replaces the hidden cover without a border")
     T.check(folder == grid.radius and folder > 0, "a folder keeps its rounded corners")
     F.ignored[F.TIDES] = nil
     F.panel():close()
@@ -241,7 +257,7 @@ do -- Home still reads covers when the folder opens: one job at a time.
 end
 
 do -- Night mode inverts the whole screen: a cover drawn as in Light mode looks like a photo negative.
-    -- A tile without a cover is drawn in Fern's own colors and stays as drawn.
+    -- Hills covers keep their colors too.
     local hardcover = k.settings.library_hardcover
     home.covers[F.LATE], F.extracting = false, nil
     for _, binding in ipairs({ false, true }) do
@@ -256,7 +272,7 @@ do -- Night mode inverts the whole screen: a cover drawn as in Light mode looks 
                 local list = {}
                 for y = area.y, area.y + area.h - 1, 3 do
                     for x = area.x, area.x + area.w - 1, 3 do
-                        local value = k.screen.bb:getPixel(x, y):getColor8().a
+                        local value = k.screen.bb:getPixel(x, y):getColorRGB32().r
                         list[#list + 1] = inverted and 255 - value or value
                     end
                 end
@@ -266,7 +282,9 @@ do -- Night mode inverts the whole screen: a cover drawn as in Light mode looks 
                 local face, seen = F.item(F.TIDES)._fern_bounds, {}
                 seen.cover = pixels({ x = face.x + math.floor(face.w / 4), y = face.y + math.floor(face.h / 4),
                     w = math.floor(face.w / 2), h = math.floor(face.h / 2) }, inverted)
-                seen.book = pixels(F.item(F.LATE)._fern_bounds)
+                local hills = F.item(F.LATE)._fern_bounds
+                seen.book = pixels({ x = hills.x + math.floor(hills.w / 3), y = hills.y + math.floor(hills.h / 3),
+                    w = math.floor(hills.w / 3), h = math.floor(hills.h / 3) }, inverted)
                 seen.folder = pixels(F.item(F.SEA .. "/Short pieces")._fern_bounds)
                 return seen
             end

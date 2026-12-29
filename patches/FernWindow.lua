@@ -630,6 +630,34 @@ local function window(self)
     return w, h
 end
 
+-- InputText frees its keyboard but leaves the window on UIManager's stack.
+function W.closeInput(input)
+    -- InputText calls this by name after 0.3 s, even if the editor closed.
+    if input.enter_callback then input.enter_callback = function() end end
+    input:onCloseKeyboard()
+    input:onCloseWidget()
+end
+
+-- Like Search on Home, let the modal keyboard pass uncovered gestures to
+-- its window. UIManager also visits active_widgets under other windows.
+function W.routeKeyboardGestures(field)
+    local keyboard, owner = field.keyboard, field.parent
+    if not keyboard then return end
+    keyboard.active_widgets = keyboard.active_widgets or {}
+    table.insert(keyboard.active_widgets, {
+        handleEvent = function(_, event)
+            local gesture = event.handler == "onGesture" and event.args[1]
+            if not gesture or not gesture.pos or gesture.pos.y >= Screen:getHeight() - keyboard.dimen.h then return end
+            local nextWidget = UI:topdown_widgets_iter()
+            local top = nextWidget()
+            while top and top.toast do top = nextWidget() end
+            if top == keyboard and nextWidget() == owner then
+                return owner:handleEvent(event)
+            end
+        end,
+    })
+end
+
 function W.frame(spec)
     local win = Canvas:new{ spec = spec, build = window, modal = true, covers_header = true,
         timeout = spec.timeout, tap_close = spec.tap_close }

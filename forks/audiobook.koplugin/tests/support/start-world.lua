@@ -820,12 +820,13 @@ function S.session(opts)
         start = function(_, _, _, on_progress, on_done)
             s:note("worker started")
             local worker = {}
+            local epub_fp = s.fingerprint or "10:10"
             function worker:cancel() self.cancelled = true; s:note("worker cancelled") end
             function worker:progress(i, n) on_progress(i, n) end
             function worker:finish()
                 s.asked_at = W.now()
                 on_done{timing = readTiming(), spine_hrefs = spine, spine_paths = spine_paths,
-                    chapter_titles = titles, epub_fp = "10:10"}
+                    chapter_titles = titles, epub_fp = epub_fp}
                 s:frame()
             end
             function worker:fail(why) on_done(nil, why) end

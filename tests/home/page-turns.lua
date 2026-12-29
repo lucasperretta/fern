@@ -9,6 +9,7 @@
 -- covers: patches/storyteller-home/StorytellerHomeTransport.lua
 -- covers: assets/home-backgrounds/shelf-mono-ledge.png
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- Page-button presses made while Home still draws a page are read together: they draw the final page once,
 -- with the last of them. Any other input (tap, hold, swipe) first gets the page drawn, so nothing reaches the

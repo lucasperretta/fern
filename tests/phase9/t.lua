@@ -62,6 +62,26 @@ for _, key in ipairs{"2", "3", ".", "5", "primary"} do
     pad:activate(key)
 end
 eq(c.font_size, 23.5)
+do
+    c.font_size = 24
+    local bookSettings = Text.rows(ctx)[6].sub_item_table_func()
+    local size
+    for _, row in ipairs(bookSettings) do
+        if row.menu_item_id == "text:font_size" then size = row; break end
+    end
+    assert(size, "This book’s settings includes Size")
+    size.callback()
+    pad = top()
+    check(pad:control("."), "This book’s settings offers a decimal key at a whole size")
+    for _, key in ipairs{"2", "4", ".", "5", "primary"} do pad:activate(key) end
+    eq(c.font_size, 24.5)
+    size.kobo_stepper.step("+")
+    eq(c.font_size, 25.5)
+    size.kobo_stepper.step("-")
+    eq(c.font_size, 24.5)
+    c.font_size = 23.5
+    page:refresh()
+end
 tap("line_spacing.value")
 pad = top()
 pad:activate("9")

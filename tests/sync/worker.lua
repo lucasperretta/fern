@@ -3,6 +3,7 @@
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-auto-sync-default.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- Storyteller Sync's workers as real child processes, in real time: the result comes back, one that hangs is killed
 -- and collected in time, and no result file stays. The other tests run the same workers on the scene's clock.

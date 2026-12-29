@@ -4,6 +4,7 @@
 -- covers: patches/storyteller-session-fixes.patch patches/storyteller-auto-sync-default.patch
 -- covers: patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- The rows that sync a reading position, in a book opened as KOReader opens it: its own plugin loader and
 -- registration, Storyteller Sync's and Progress sync's own main modules and menu entries. KOReader renames each

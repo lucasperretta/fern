@@ -149,6 +149,7 @@ return function(T)
         local lfs = require("libs/libkoreader-lfs")
         local attributes = lfs.attributes
         lfs.attributes = function(path, field)
+            if field == nil and A.ui and path == A.ui.document.file then return { size = sizes[path] } end
             if field == "size" then return sizes[path] end
             return attributes(path, field)
         end

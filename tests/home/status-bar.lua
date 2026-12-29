@@ -15,6 +15,7 @@
 -- covers: patches/FernBluetoothPopup.lua patches/FernConnectionActions.lua patches/FernLightWindow.lua
 -- covers: patches/FernNumber.lua patches/FernWindow.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The status bar at the top of Home: the place of each mark, what a tap on it opens, the search field over it,
 -- and its clock and battery, which are read once a minute while Home shows and not at all when it doesn't.

@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: assets/home-backgrounds/catalog.lua patches/2-clean-library-grid.lua patches/FernCurrentBook.lua
 -- covers: patches/FernHardcover.lua patches/KoboTheme.lua
 -- covers: patches/KoboThemeLoad.lua patches/storyteller-home/StorytellerBookActions.lua
@@ -6,14 +7,15 @@
 -- covers: patches/storyteller-home/StorytellerHomeSearch.lua patches/storyteller-home/StorytellerHomeTile.lua
 -- covers: patches/storyteller-home/StorytellerHomeTransport.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 --[[
 Search on Home: when results update and how the screen refreshes. Home, its Storyteller controller and the
 Search field are the real ones; only the input field and the keyboard are stand-ins.
   1. Results update once per pause in typing, never per letter. The enter key and closing the keyboard apply
      waiting text without the rest of the pause; closing Search drops it.
-  2. A result update sends one refresh, never a flashing one: the color partial refresh where Home's late
-     updates use it, else stock's "ui" one. The keyboard's own close refresh stays in its own frame.
+  2. Without the color framebuffer, Cover browser sends one "ui" refresh. The keyboard's own close refresh
+     stays in its own frame. The driver path is exercised in calm-search.lua.
   3. First paint, page turns, sort, Cloud, a catalog rebuild and closing Search each still send one full
      refresh, and the keyboard keeps its own.
   4. Home's window keeps its dithering flag while its page shows a cover, whatever Search does; a page with no
@@ -42,9 +44,9 @@ for kind, name in pairs{ full = "Full", partial = "Partial", ui = "UI", flashui 
         list[#list + 1] = { kind = kind, x = x, y = y, w = w, h = h, dither = dither or false }
     end
 end
--- The Kobo Libra Colour in color and Light mode, where late Home updates use the color partial refresh.
+-- The Kobo Libra Colour in Light mode, here without the color driver.
 local function libraColour()
-    k.device.model, screen.hw_dithering, screen.waveform_color_reagl = "Kobo_monza", true, 4
+    k.device.model, screen.hw_dithering = "Kobo_monza", true
     screen.night_mode, prefs.color_rendering, prefs.avoid_flashing_ui = false, nil, nil
 end
 libraColour()
@@ -143,7 +145,8 @@ function InputText:isKeyboardVisible() return self.keyboard:isVisible() end
 function InputText:getKeyboardDimen() return self.keyboard.dimen end
 function InputText:addChars(chars)
     if self.enter_callback and chars == "\n" then
-        ui:scheduleIn(0.3, function() self.enter_callback() end)
+        self.submit_action = function() self.enter_callback() end
+        ui:scheduleIn(0.3, self.submit_action)
         return
     end
     self.text = self.text .. chars
@@ -229,33 +232,33 @@ local function typeText(text, gap)
     end
 end
 reset()
-typeText("alph", 0.25)
+typeText("alph", 0.7)
 T.check(searches == 0 and #refreshes == 0 and shown() == 14,
-    "letters 0.25 s apart start no search and no refresh: " .. searches .. " searches, " .. kinds())
+    "letters 0.7 s apart start no search and no Home refresh: " .. searches .. " searches, " .. kinds())
 input:addChars("a")
-wait(0.5)
-T.check(searches == 0 and #refreshes == 0, "nothing 0.5 s after the last letter")
-wait(0.2)
+wait(1.4)
+T.check(searches == 0 and #refreshes == 0 and #field_refreshes == 5, "only the field updates until the pause ends")
+wait(0.1)
 T.check(searches == 1 and view.query == "alpha" and shown() == 7,
-    "one search 0.7 s after the last letter, with the whole text: " .. searches)
+    "one search 1.5 s after the last letter, with the whole text: " .. searches)
 
 -- ── 2. One refresh without a flash ──────────────────────────────────────
-T.check(#frames == 1 and kinds() == "partial", "the results send one partial refresh: " .. kinds())
-T.check(refreshes[1] and fullScreen(refreshes[1]) and refreshes[1].dither == true,
-    "the partial refresh covers Home and keeps color")
--- Stock promotes every sixth partial refresh to a flash; search results never count.
+T.check(#frames == 1 and kinds() == "ui", "Cover browser sends one UI refresh: " .. kinds())
+T.check(refreshes[1] and refreshes[1].dither == true, "Cover browser keeps the dithering hint")
+-- The stock partial-refresh counter leaves these UI refreshes alone.
 reset()
 for i = 1, 8 do
-    typeText(i % 2 == 1 and " " or "x", 0.7)
+    input.text = ""
+    typeText(i % 2 == 1 and "b" or "l", 1.5)
 end
 T.check(searches == 9 and #frames == 8, "eight more pauses make eight searches, one refresh each: " .. #frames)
-T.check(kinds() == string.rep("partial", 8, ","), "none of them is promoted to a flash: " .. kinds())
+T.check(kinds() == string.rep("ui", 8, ","), "none of them is promoted to a flash: " .. kinds())
 -- A rebuild that is not a search result update keeps its full refresh, also during Search.
 fullOnce("a page turn during Search", function() view:setQuery(""); settle(); reset(); grid:onNextPage() end)
 fullOnce("a sort change during Search", function() view:setSortMode("last_read") end)
 searches = 0
 
--- Where the color partial refresh is not used for late updates, the stock "ui" refresh is the only one.
+-- Cover browser also sends its UI refresh with these screen settings.
 for name, change in pairs{
     ["Night mode"] = function() screen.night_mode = true end,
     ["another device"] = function() k.device.model = "Kobo_other" end,
@@ -266,7 +269,7 @@ for name, change in pairs{
     view:setQuery("")
     reset()
     change()
-    typeText("b", 0.7)
+    typeText("b", 1.5)
     T.check(#frames == 1 and kinds() == "ui" and shown() == 7, name .. ": one stock ui refresh: " .. kinds())
     libraColour()
 end
@@ -276,25 +279,46 @@ searches = 0
 
 -- ── 1 and 2. The enter key and closing the keyboard ─────────────────────
 -- The keyboard's close keeps its own flashing refresh of its box; the results
--- follow in the next frame with their partial refresh, so nothing merges into
+-- follow in the next frame with their UI refresh, so nothing merges into
 -- a flash of the whole screen.
 local function closedThenResults(name)
     T.check(searches == 1 and shown() == 7, name .. " applies the waiting text once: " .. searches)
     T.check(#frames == 2 and kinds(frames[1]) == "flashui" and frames[1][1].h == 600,
         name .. ": the keyboard closes with its own refresh: " .. kinds(frames[1]))
-    T.check(kinds(frames[2]) == "partial", name .. ": then the results, without a flash: " .. kinds(frames[2]))
+    T.check(kinds(frames[2]) == "ui", name .. ": then the results, without a flash: " .. kinds(frames[2]))
     reset()
     wait(2)
     T.check(searches == 1 and #refreshes == 0, name .. ": no second search when the pause ends")
 end
 reset()
 input:addChars("b")
+wait(1.4)
 input:addChars("\n")
 wait(0.25)
-T.check(searches == 0 and input:isKeyboardVisible(), "the enter key waits its stock 0.3 s")
+T.check(searches == 0 and #refreshes == 0 and input:isKeyboardVisible(),
+    "the Search key stops the typing timer before the stock keyboard close")
 wait(0.1)
 T.check(not input:isKeyboardVisible(), "the enter key closes the keyboard")
 closedThenResults("the enter key")
+
+-- A dialog can interrupt the keyboard's delayed submit without closing it.
+input.text = ""
+view:setQuery("")
+searches = 0
+Search.showKeyboard(row)
+reset()
+input:addChars("b")
+wait(1.4)
+input:addChars("\n")
+assert(ui:unschedule(input.submit_action))
+wait(1.4)
+T.check(searches == 0 and #refreshes == 0 and input:isKeyboardVisible(),
+    "interrupted submit waits through a new typing pause")
+wait(0.2)
+T.check(searches == 1 and view.query == "b" and kinds() == "ui",
+    "an interrupted submit still applies the text once")
+input.keyboard:onClose()
+settle()
 
 input.text = ""
 view:setQuery("")
@@ -316,6 +340,22 @@ view:hideSearchKeyboard() -- a book's sheet opening
 settle()
 closedThenResults("hiding the keyboard")
 
+-- Reopening and editing before the close callback runs starts a fresh wait.
+Search.showKeyboard(row)
+reset()
+searches = 0
+input:addChars("e")
+input.keyboard:onClose()
+Search.showKeyboard(row)
+input:addChars("t")
+wait(1.3)
+T.eq(searches, 0, "an old close callback cannot shorten the new pause")
+wait(0.2)
+T.check(searches == 1 and view.query == "bet", "the latest edit reaches Home once")
+input.keyboard:onClose()
+settle()
+view:setQuery("b")
+
 -- Nothing waiting: closing the keyboard is only the keyboard's refresh.
 Search.showKeyboard(row)
 reset()
@@ -329,12 +369,66 @@ Search.showKeyboard(row)
 reset()
 input.text = ""
 input:addChars("b")
-wait(0.5)
+wait(1.3)
 input:addChars("e")
-wait(0.5)
+wait(1.3)
 T.check(searches == 0, "a letter before the pause ends starts the pause again")
 wait(0.2)
 T.check(searches == 1 and view.query == "be", "one search for both letters")
+
+T.eq(kinds(), "ui", "a changed query rebuilds the results even if the same books match")
+reset()
+searches = 0
+for i = 1, 2 do
+    input.text = input.text:sub(1, -2)
+    renderBox(input)
+    refreshField(input)
+    input.edit_callback(true)
+    wait(0.7)
+end
+T.check(searches == 0 and #refreshes == 0 and #field_refreshes == 2, "deleting also waits for the pause")
+wait(0.8)
+T.check(searches == 1 and #refreshes == 1 and view.query == "" and shown() == 14, "empty Search shows all books once")
+reset()
+input:addChars("a")
+wait(1.5)
+T.check(view.query == "a" and shown() == 14 and kinds() == "ui", "all books still match on the same page")
+grid:onNextPage()
+reset()
+input:addChars(" ")
+wait(1.5)
+T.check(grid.page == 1 and #refreshes == 1, "the same books on a different page still need a refresh")
+
+-- A query can remove just one book from the next page.
+home.files["/library/Zebra.epub"] = "file"
+view:setSortMode("title_asc")
+T.eq(shown(), 15, "an extra book on the second page")
+reset()
+input:addChars("pdf")
+wait(1.5)
+T.check(shown() == 14 and kinds() == "ui", "a change on the next page still rebuilds the results")
+grid:onNextPage()
+settle()
+T.eq(#home.tiles(), 2, "the page turn uses the new results")
+home.files["/library/Zebra.epub"] = nil
+view:setSortMode("last_read")
+input.text = "a"
+view:setQuery(input.text)
+
+-- The last Storyteller cover in a batch can arrive between two edits.
+reset()
+local book = {}
+view.cover_on_screen[book] = false
+function view:coverFor(candidate) if candidate == book then return "arrived" end end
+input:addChars(" ")
+view:updateVisibleCovers()
+wait(0.7)
+view:updateVisibleCovers()
+wait(0.7)
+T.eq(#refreshes, 0, "a changed cover waits, even when reported twice")
+wait(0.1)
+T.eq(kinds(), "ui", "the changed cover joins the results once, even for the same books")
+view.coverFor = nil
 
 -- ── 3. Closing Search ───────────────────────────────────────────────────
 -- Waiting text is dropped, and the grid returns with one full refresh, as before.
@@ -381,7 +475,7 @@ wait(0.25)
 T.check(#refreshes == 0 and #field_refreshes == 1, "a letter refreshes the field only, as before")
 dithered("Search open, a letter typed")
 typeText("lph", 0.1)
-wait(0.7)
+wait(1.5)
 T.check(view.query == "alph" and shown() == 7, "the results update")
 dithered("Search open with results")
 
@@ -389,12 +483,12 @@ dithered("Search open with results")
 -- it for a page it built without one. The result update keeps its refresh.
 reset()
 typeText("zzz", 0.1)
-wait(0.7)
-T.check(shown() == 0 and #frames == 1 and kinds() == "partial", "no results: one partial refresh: " .. kinds())
+wait(1.5)
+T.check(shown() == 0 and #frames == 1 and kinds() == "ui", "no results: one UI refresh: " .. kinds())
 T.check(window.dithered == false, "Search open with no results: no cover, not dithered: " .. tostring(window.dithered))
 T.check(homeRefresh() == false, "Search open with no results: a full refresh of Home is not dithered")
 input.text = ""
-typeText("b", 0.7)
+typeText("b", 1.5)
 T.check(shown() == 7, "results again")
 dithered("Search open, results after none")
 
@@ -420,7 +514,8 @@ for name, change in pairs{
     settle()
     dithered(name .. ", Search open")
     reset()
-    typeText("e", 0.7)
+    input.text = ""
+    typeText("l", 1.5)
     T.check(#frames == 1 and kinds() == "ui" and refreshes[1].dither == true,
         name .. ": the results keep their one stock ui refresh: " .. kinds())
     input.text = "b"
@@ -438,6 +533,35 @@ T.check(kinds() == "full" and #frames == 1 and refreshes[1].dither == true,
     "closing Search sends one full refresh, dithered: " .. kinds())
 T.check(shown() == 14 and not view.search, "every book again")
 dithered("Search closed")
+
+-- Fresh metadata must reach the actual hold handler even at the same slot.
+do
+    local path = "/library/Alpha 03.pdf"
+    local manager = require("bookinfomanager")
+    local getBookInfo = manager.getBookInfo
+    row, input = openSearch()
+    typeText("alpha", 0.1)
+    wait(1.5)
+    local slot = assert(home.tile(path)).entry.idx
+    function manager:getBookInfo(file, ...)
+        local info = getBookInfo(self, file, ...)
+        if file == path then info.title, info.series = "Alpha Remembers", "Morning Tales" end
+        return info
+    end
+    input:addChars(" ")
+    wait(1.5)
+    local tile = assert(home.tile(path))
+    T.eq(tile.entry.idx, slot, "the same book stays in its slot")
+    local hold, held = grid.onMenuHold
+    function grid:onMenuHold(entry) held = entry.storyteller_sort end
+    tile:onHoldSelect()
+    grid.onMenuHold = hold
+    T.check(held and held.title == "Alpha Remembers" and held.series == "Morning Tales",
+        "holding the same book passes its newly learned title and series")
+    manager.getBookInfo = getBookInfo
+    view:toggleSearch()
+    settle()
+end
 
 -- A late tile without a cover (stock covermenu.lua, its scheduled update):
 -- stock turns the flag off for the whole window, while the other covers show.

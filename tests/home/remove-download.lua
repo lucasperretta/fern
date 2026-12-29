@@ -2,6 +2,7 @@
 -- covers: patches/storyteller-home/StorytellerHome.lua patches/storyteller-home/StorytellerHomeModel.lua
 -- covers: patches/storyteller-home/StorytellerHomeSearch.lua patches/FernStorage.lua
 -- covers: patches/FernWindow.lua patches/KoboTheme.lua patches/KoboThemeLoad.lua
+-- covers: patches/storyteller*.patch
 -- tier: tools
 -- Remove download (StorytellerHome.lua) on KOReader's own DocSettings, ReadCollection, ReadHistory, LuaSettings
 -- and util, with the sidecar in each of KOReader's locations. The storage is a stand-in in memory that keeps
@@ -522,6 +523,98 @@ end
 
 local NOTE = ROOT .. "/fern/settings/fern-removed-downloads.json"
 local function offered(path) local book = view:downloadedBook(path); return book and book.uuid end
+
+local function syncRemoved(replaced)
+    library("hash")
+    package.path = T.use("build")("storyteller-sync") .. "/?.lua;" .. package.path
+    local saved_catalog, saved_api, saved_link, saved_socket, saved_sync =
+        Transport.catalog, mods.StorytellerApi, mods.StorytellerBookLink, mods.socket, mods.StorytellerBookSync
+    local function locator(progress)
+        return { href = "part.xhtml", locations = { totalProgression = progress } }
+    end
+    local position = { locator = locator(0.1), timestamp = (wall - 10) * 1000 }
+    local sent = 0
+    mods.StorytellerApi = {
+        getPosition = function() return true, position, 200 end,
+        updatePosition = function(_, _, _, id, place, stamp)
+            assert(id == uuid(1) and stamp > position.timestamp)
+            sent = sent + 1
+            position = { locator = place, timestamp = stamp }
+            return true, {}, 200
+        end,
+    }
+    local saved_device, saved_job = mods.device, mods.StorytellerBookmarkJob
+    mods.device, mods.StorytellerBookmarkJob = {}, {}
+    mods.StorytellerBookLink = {}
+    mods.socket = { gettime = function() return wall end }
+    local Sync = require("StorytellerBookSync")
+    local doc = DocSettings:open(SMALL)
+    assert(doc:readSetting("storyteller_book_uuid") == uuid(1), "the download has a Book link")
+    local xpointer = doc:readSetting("last_xpointer")
+    local plugin = { settings = settings.storyteller_sync, ui = { document = { file = SMALL },
+        doc_settings = doc, rolling = { xpointer = xpointer } } }
+    -- The close has a confirmed earlier bookmark and a new local place it could not send.
+    Sync:new(plugin):leavePlace({ account = Sync.accountOf(plugin.settings), uuid = uuid(1),
+        position = position.locator, remote = position }, locator(0.63))
+    doc:flush()
+    assert((settings.storyteller_waiting or {})[uuid(1)] == SMALL, "the close queued its position")
+    assert(#Sync.waitingPlaces(plugin.settings, noop) == 1, "the position is eligible before removal")
+    remove()
+    start()
+    assert(disk[NOTE] and not disk[SMALL] and not DocSettings:hasSidecarFile(SMALL),
+        "the note protects the hash sidecar, but stock cannot find it by path after restart")
+    Transport.catalog = function()
+        local raw = {}
+        for n, book in ipairs(books) do
+            raw[n] = { uuid = book.uuid, title = book.title, ebook = { fileSize = book.file_size } }
+        end
+        return raw
+    end
+    local function sync()
+        view.refresh = nil
+        view:refresh(true)
+        for _ = 1, 6 do
+            if #polls == 0 then break end
+            local pending = polls
+            polls = {}
+            for _, fn in ipairs(pending) do fn() end
+        end
+        assert(#polls == 0 and view:catalogStatus() == "ready", "Sync completed")
+    end
+    sync()
+    eq((settings.storyteller_waiting or {})[uuid(1)], SMALL, "Sync retains the waiting position while the book is away")
+    eq(sent, 0, "no position is written while the settings are inaccessible")
+    if replaced then
+        put(SMALL, epub(3))
+        start()
+        local other = DocSettings:open(SMALL)
+        other:saveSetting("storyteller_book_uuid", uuid(3))
+        other:flush()
+        assert(DocSettings:hasSidecarFile(SMALL))
+        sync()
+        eq((settings.storyteller_waiting or {})[uuid(1)], SMALL, "a replacement's sidecar cannot clear the waiting position")
+        eq(sent, 0, "the replacement sends nothing")
+        -- A new sign-in has no download record claiming the occupied path.
+        settings.storyteller_sync.auth_token = "two"
+        openHome()
+    end
+    download(1)
+    local path = view.state.downloads[uuid(1)].path
+    eq(path ~= SMALL, replaced, "only an occupied path needs another name")
+    eq(DocSettings:open(path):readSetting("last_xpointer"), xpointer, "the book keeps its local place")
+    assert(DocSettings:hasSidecarFile(path))
+    settings.storyteller_sync.auth_token = "one"
+    start()
+    sync()
+    sync()
+    eq(sent, 1, "Sync saves the waiting position once after downloading the book again")
+    eq(position.locator.locations.totalProgression, 0.63, "Storyteller has the newer place")
+    Transport.catalog, mods.StorytellerApi, mods.StorytellerBookLink, mods.socket, mods.StorytellerBookSync =
+        saved_catalog, saved_api, saved_link, saved_socket, saved_sync
+    mods.device, mods.StorytellerBookmarkJob = saved_device, saved_job
+end
+section("Sync with settings stored by content after Remove download", function() syncRemoved(false) end)
+section("Sync with another book at the removed download's path", function() syncRemoved(true) end)
 
 ---- A removal and the way back, with the sidecar in each location --------------------------------
 for _, location in ipairs{ "doc", "dir", "hash", "legacy" } do

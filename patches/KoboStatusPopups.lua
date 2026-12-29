@@ -166,10 +166,17 @@ end
 
 local wifi_radio_fault_text = _("Wi-Fi isn’t responding. Restart the Kobo to fix it.")
 
+local function currentWifiFailure()
+    if wifi_failure and wifi_failure.radio_fault and not Network.quietWifi:radioFault() then
+        wifi_failure = nil
+    end
+    return wifi_failure
+end
+
 local function failedWifi()
     -- A MediaTek radio that stopped taking power changes only recovers after a restart.
     local fault = Network.quietWifi and Network.quietWifi.radioFault and Network.quietWifi:radioFault()
-    wifi_failure = { text = fault and wifi_radio_fault_text
+    wifi_failure = { radio_fault = fault, text = fault and wifi_radio_fault_text
         or _("Couldn’t connect to Wi-Fi.") }
     update("wifi")
 end
@@ -378,8 +385,8 @@ end
 local function stopWifi(explicit_off)
     clearWifiAttempt()
     wifi_failure = nil
-    Network:disableWifi(function()
-        if Network:isWifiOn() then wifi_failure = { code = "off", keep = true, text = _("Couldn’t turn Wi-Fi off.") } end
+    Network:disableWifi(function(off)
+        if off == false or Network:isWifiOn() then wifi_failure = { code = "off", keep = true, text = _("Couldn’t turn Wi-Fi off.") } end
         update("wifi")
     end, explicit_off)
     update("wifi")
@@ -423,6 +430,8 @@ local function wifiDisconnect()
         else
             Network:releaseIP()
             Network.lease_ssid = nil
+            -- releaseIP discards a pending read. Drop its cached predecessor too.
+            if Network.quietWifi then Network.quietWifi.status_answer = nil end
             UIManager:broadcastEvent(Event:new("NetworkDisconnected"))
         end
     end
@@ -508,7 +517,15 @@ local function statusNetwork(popup)
         if Network:isConnected() then return { ssid = Network.lease_ssid } end
         return
     end
-    local network = Network:getCurrentNetwork()
+    local network
+    if quiet and quiet.statusNetwork then
+        network = quiet:statusNetwork(function() update("wifi") end)
+        if network == nil and quiet.status and Network:isConnected() and Network.lease_ssid then
+            return { ssid = Network.lease_ssid, pending = true }
+        end
+    else
+        network = Network:getCurrentNetwork()
+    end
     if popup then popup.last_network = network end
     return network
 end
@@ -517,15 +534,17 @@ function Popups.wifiRowValue()
     if wifi_attempt or Network.pending_connection then
         return T(_("%1 · %2"), _("Turning on…"), _("Cancel"))
     end
-    if wifi_failure then return wifi_failure.text end
+    if currentWifiFailure() then return wifi_failure.text end
     if Network:isWifiOn() and Network:isConnected() then
         local network = statusNetwork()
+        if network == false then return _("Not connected") end
         return network and network.ssid and T(_("Connected · %1"), util.fixUtf8(network.ssid, "�")) or _("Connected")
     end
     return Network:isWifiOn() and _("Not connected") or _("Off")
 end
 
 local function wifiBody(popup)
+    currentWifiFailure()
     local powered = Network:isWifiOn()
     local pending = Network.pending_connection or wifi_attempt
     local association = powered and not pending and statusNetwork(popup)
@@ -1121,7 +1140,7 @@ local function installNetworkList()
             wifi_failure = nil
             return scan(...)
         end,
-        failure = function() return wifi_failure end,
+        failure = currentWifiFailure,
         clear = function() wifi_failure = nil end,
     }
     list.installPrompts()

@@ -11,9 +11,8 @@ local icons = {}
 -- the ones they are made from, so turning back to one of them scales nothing.
 -- A kept bitmap is the exact one a turn makes: its key holds what shapes it
 -- (2-clean-library-grid.lua, coverLook) and its stamp changes with its source.
--- Only covers that decoded are kept, so a failed decode shows the stock
--- fallback that once and is tried again next time. Nothing is prepared ahead
--- of time. At most three pages' worth is kept: room is made before each cover
+-- Hills covers have separate keys. A failed picture is tried again next
+-- time, even while a Hills cover is kept. At most three pages' worth is kept: room is made before each cover
 -- is read, oldest page first, and when free memory is low only the page on
 -- screen is kept.
 local kept = {} -- key -> { bb, stamp, used, finish }
@@ -33,6 +32,8 @@ local function forget(key)
     kept[key] = nil
     if entry.used == page then retired[#retired + 1] = entry.bb else entry.bb:free() end
 end
+
+Tile.forget = forget
 
 -- Let go of earlier pages' covers, oldest first, until at most max are kept.
 -- False when the page on screen alone holds more.
@@ -66,10 +67,10 @@ function Tile.reserve()
 end
 
 -- The cover kept for this key, unless its source has changed since.
-function Tile.find(key, stamp)
+function Tile.find(key, stamp, ahead)
     local entry = kept[key]
     if entry and entry.stamp == stamp then
-        entry.used = page
+        if not ahead then entry.used = page end
         return entry
     end
     forget(key)
@@ -77,19 +78,20 @@ end
 
 -- Keep a finished cover. source is { key, stamp }; finish is what the grid
 -- needs to show the bitmap again. The caller must no longer free the bitmap.
-function Tile.keep(source, bb, finish)
+function Tile.keep(source, bb, finish, ahead)
     forget(source.key)
-    kept[source.key] = { bb = bb, stamp = source.stamp, used = page, finish = finish }
+    -- An unseen face is newer than the previous page but never pinned
+    -- like an on-screen tile. Closing Home can free it immediately.
+    kept[source.key] = { bb = bb, stamp = source.stamp, used = ahead and page - 0.5 or page, finish = finish }
 end
 
--- Decode one cover exactly as a tile always has. The second result is true
--- when the artwork decoded, false when the widget fell back to its stock
--- checkerboard (or when that can't be told).
+-- Stock substitutes a checkerboard when decoding fails. Discard it so
+-- the caller can try a local cover. Only keep a confirmed decode.
 local function decode(ImageWidget, file, w, h)
     local artwork = ImageWidget:new{ file = file, width = w, height = h, scale_factor = 0, file_do_cache = false }
     local found, RenderImage = pcall(require, "ui/renderimage")
     local checkerboard = found and type(RenderImage) == "table" and RenderImage.renderCheckerboard
-    local fell_back = not checkerboard
+    local fell_back = false
     if checkerboard then
         RenderImage.renderCheckerboard = function(...)
             fell_back = true
@@ -98,11 +100,11 @@ local function decode(ImageWidget, file, w, h)
     end
     local ok = pcall(artwork._render, artwork)
     if checkerboard then RenderImage.renderCheckerboard = checkerboard end
-    if not ok then
+    if not ok or fell_back then
         artwork:free()
         return
     end
-    return artwork, not fell_back
+    return artwork, checkerboard ~= nil
 end
 
 local function coverTarget(width, height)
@@ -153,7 +155,7 @@ end
 function Tile._kept() return kept, retired end
 
 -- look: what shapes the finished cover, or nil to keep nothing.
-function Tile.update(item, controller, FakeCover, look)
+function Tile.update(item, controller, missing, look)
     local book = item.entry.storyteller_cover_book or item.entry.storyteller_book
     if not book then return false end
     local target_w = coverTarget(item.width, item.height)
@@ -166,11 +168,7 @@ function Tile.update(item, controller, FakeCover, look)
         artwork._offset_x, artwork._offset_y = 0, 0
     end
     if not artwork and (item.entry.storyteller_cover_book or item.entry.storyteller_local) then return false end
-    artwork = artwork or FakeCover:new{
-        width = target_w, height = item.height, bordersize = 0,
-        filename = book.title, filename_add = book.author ~= "" and ("\n" .. book.author) or "",
-        initial_sizedec = 4,
-    }
+    if not artwork then artwork = missing(item, look) end
     local CenterContainer = require("ui/widget/container/centercontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
     local cover = artwork:getSize()
@@ -185,7 +183,7 @@ function Tile.update(item, controller, FakeCover, look)
     item._storyteller_frame = frame
     item.bookinfo_found = true
     item.is_directory = false
-    item.menu._has_cover_images = artwork.file ~= nil or item.menu._has_cover_images
+    item.menu._has_cover_images = true
     return true
 end
 

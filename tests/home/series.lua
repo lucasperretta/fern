@@ -112,6 +112,35 @@ T.eq(names(view:seriesBooks(uuid(1), "/Books/Tides of Verdance.epub", nil, { ins
     "Tides of Slate | A Harbor Between (server) | A Side Story | Tides of Glass | Tides of Ember",
     "a folder's books and a download in another folder, each once")
 
+-- The Book link still identifies the local volume without local series metadata.
+for _, info in ipairs({ { title = "Tides of Glass" }, false }) do
+    infos[linked.path] = info or nil
+    local volumes = view:seriesBooks(uuid(1), "/Books/Tides of Verdance.epub", nil, { linked })
+    T.eq(names(volumes), "Tides of Slate | A Harbor Between (server) | Tides of Glass | Tides of Ember",
+        "the catalog places the linked file once, in series order")
+    T.eq(volumes[3].path, linked.path, "a tap targets the file in the folder")
+end
+local recent = file("Another Tides of Glass", 7)
+recent.attr.access = 12
+linked.attr = { access = 4 }
+links[recent.path] = uuid(7)
+infos[linked.path] = nil
+for _, copies in ipairs({ { linked, recent }, { recent, linked } }) do
+    local volumes = view:seriesBooks(uuid(1), "/Books/Tides of Verdance.epub", nil, copies)
+    T.eq(#volumes, 4, "a volume with two linked copies appears once")
+    T.eq(volumes[3].path, recent.path, "the copy read last wins regardless of folder order")
+    T.eq(volumes[3].storyteller_cover_book, by_title["Tides of Glass"], "the local tile keeps the catalog artwork")
+end
+local unreadable = file("Unrelated", 8)
+links[unreadable.path] = uuid(8)
+H.open_sidecar = function(path)
+    if path == unreadable.path then error("settings file disappeared") end
+end
+local volumes = view:seriesBooks(uuid(1), "/Books/Tides of Verdance.epub", nil, { unreadable, linked })
+T.eq(volumes[3] and volumes[3].path, linked.path, "a failed settings read leaves the next linked volume available")
+H.open_sidecar = nil
+infos[linked.path] = { title = "Tides of Glass", series = "The Tidewater Letters", series_index = 3 }
+
 -- Held inside the Home folder view: a linked and a downloaded book are not in their own series.
 local ember = { text = "Tides of Ember.epub", path = "/Books/Far/Tides of Ember.epub", is_file = true }
 infos[ember.path] = { title = "Tides of Ember", series = "The Tidewater Letters", series_index = 10 }
@@ -124,10 +153,45 @@ T.eq(names(view:seriesBooks(nil, linked.path, nil, folder)),
     "Tides of Verdance | Tides of Slate | A Harbor Between (server) | A Side Story | Tides of Ember",
     "a book that names no series itself")
 
+do -- Book details with a large folder that could contain copies of catalog volumes.
+    local folder, reads, metadata = {}, 0, 0
+    for index = 1, 2000 do
+        local item = file("Volume " .. index, 8)
+        folder[index] = item
+        if index % 2 == 0 then links[item.path] = uuid(8) end
+    end
+    links[folder[2000].path] = uuid(7)
+    H.open_sidecar = function() reads = reads + 1 end
+    local get = bookinfomanager.getBookInfo
+    function bookinfomanager:getBookInfo(path)
+        metadata = metadata + 1
+        return get(self, path)
+    end
+    local start = os.clock()
+    local available = view:seriesBooks(uuid(1), "/Books/Tides of Verdance.epub", nil, folder, true)
+    print(("Book details: %d settings opens, %d metadata lookups, %.3f ms"):format(reads, metadata, 1000 * (os.clock() - start)))
+    T.check(available, "the catalog still makes the row available")
+    T.eq(reads, 0, "Book details opens no unrelated settings")
+    T.eq(metadata, 0, "known volumes make a folder metadata scan unnecessary")
+
+    reads, metadata, start = 0, 0, os.clock()
+    local picked = view:seriesBooks(uuid(1), "/Books/Tides of Verdance.epub", nil, folder)
+    print(("More in this series: %d settings opens, %d metadata lookups, %.3f ms"):format(reads, metadata, 1000 * (os.clock() - start)))
+    T.eq(picked[3].path, folder[2000].path, "opening the series finds the linked file without metadata")
+    T.eq(reads, 1000, "the tap checks for linked copies")
+    H.open_sidecar, bookinfomanager.getBookInfo = nil, get
+end
+
 -- Signed out: the books on the Kobo that name the series themselves.
 view.state = nil
 infos["/Books/Tides of Verdance.epub"] = { title = "Tides of Verdance", series = "The Tidewater Letters", series_index = 1 }
 infos["/Books/Tides of Slate.epub"] = { title = "Tides of Slate", series = "The Tidewater Letters", series_index = 2 }
 onHome()
 T.eq(names(view:seriesBooks(nil, "/Books/Tides of Verdance.epub")), "Tides of Slate", "signed out")
+infos["/Books/Tides of Slate.epub"], infos["/Books/Tides of Verdance.epub"] = nil, nil
+onHome()
+T.check(view:seriesBooks(nil, "/Books/Tides of Slate.epub", "the tidewater letters", { inside }, true),
+    "a local series can be found through folder metadata alone")
+T.check(not view:seriesBooks(nil, "/Books/Alone.epub", "Unrelated", { inside }, true),
+    "a known series with no other volume has no row")
 T.finish()

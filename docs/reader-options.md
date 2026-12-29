@@ -8,6 +8,8 @@ With the default gestures in a reflowable book, move two fingers apart or togeth
 
 ## ⚙️ Settings windows
 
+Under **Settings → Screen & light → Frontlight**, tap the left icon for 0% or the right icon for 100% on either ruler. Drag to adjust the light. Lift to see the new level if it changed. Tap the percentage to enter a value. [Brightness at 0%](display.md#-frontlight-on-the-libra-colour) turns off the light.
+
 Gesture overview lists each action under its gesture. Multiswipe recorder shows the directions before Save. In the Night mode warning, select an answer and tap Apply. Cancel leaves Auto warmth in control. Keep alive pauses automatic sleep while the question is open. Cancel leaves the previous choice in effect. Choose Turn off to resume automatic sleep. Coordinates only saves a changed pair. If another window changed the location, cancel and reopen it. The low and high battery alerts limit each other. In a book, **Show bottom menu** opens **Layout**. The native dialog remains available if the panel is off or cannot open.
 
 ### 📐 Where the bottom settings went
@@ -91,7 +93,7 @@ The pages for moving in a book and for its marks are Fern's own. [FernNavigation
 
 | Page | What it does |
 |---|---|
-| Chapters | A full page. The part you are in is open and the others closed. A tap on a part opens or closes it, a tap on its page number goes there, and a tap on a chapter goes to it. A held row shows the whole title. Parts opened stay open until the book closes. |
+| Chapters | A full page with chapter titles and plain page numbers. The part you are in is open and the others closed. A tap on a part opens or closes it, a tap on its page number goes there, and a tap on a chapter goes to it. A held row shows the whole title. Parts opened stay open until the book closes. |
 | Go to page | A number pad with Page and %, the pinned page and the limits of the book. **Go to page** waits for a page the book has. Printed page labels with letters have their own field. |
 | Skim | The chapter, the page and one bar, with steps of 1 and 10 pages, chapters and bookmarks. A tap on the title opens Go to page, and a hold goes back to where you started. With **Skim dialog position** set to the top or the bottom it is a thin bar without the title. The bar with the way back ("Back to p. 34") stands above the window, and Skim follows the book when you tap it. |
 | Publisher page numbers | The printed pages beside the pages on the screen. |
@@ -103,6 +105,7 @@ The pages for moving in a book and for its marks are Fern's own. [FernNavigation
 
 - **Moving.** Opening, closing or cancelling any of them moves nothing. Each jump adds the place you left to the location history first.
 - **Removing.** A mark or a note goes at once and the Undo bar brings the same one back. Several marks are asked about once, with the choice of deleting only the notes. In another book, Fern reads that book's settings file again right before the change, writes only the marks chosen, and puts everything back if one book cannot be written.
+- **Extend selection.** Close the choices to pick another end. Tap the start or choose **Stop selecting** to end selection and remove an unfinished start. If you reopen a book with a start still in it, Fern treats it as an ordinary highlight. Saving a note keeps the start. Only saving the longer range replaces a saved highlight.
 - **Drafts.** A note's text is a draft until **Save**. Cancel, Back and a tap outside keep it for that passage until Fern closes, also through Dictionary and Translate. **Discard draft** goes back to the saved note.
 - **KOReader's small windows.** The questions, number windows and notices of these tools show in Fern's frame, matched by KOReader's own text (`Nav.question`, `Nav.spinner`, `Nav.notices` and `Nav.help`). KOReader still does the work. A text that changes in a new KOReader version simply shows KOReader's window again: check those tables with each update.
 - **When KOReader's screens stay.** With the reader setting `kobo_reader_sheets_off`, without either Fern file, or after a fault while a page is built. Without [KoboUndo.lua](../patches/KoboUndo.lua) the marks keep KOReader's list with its questions.

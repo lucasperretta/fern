@@ -12,6 +12,7 @@ Every device path of the two scripts points into a small copy of the Kobo's fold
 the Kobo is a stand-in that notes its call, and waits are counted. Each script runs under /bin/sh and /bin/dash.
 """
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -279,6 +280,130 @@ def test_the_usb_picture_has_the_format_of_the_one_it_replaces():
         before = archive.extractfile(name).read()
     # Size, bit depth, color type and interlacing, from the PNG's first chunk.
     t.assertEqual((core.REPO / PICTURE).read_bytes()[:29], before[:29])
+
+
+SUPPLY = "sys/class/power_supply"
+OLD, NEW = "bd71827_bat", "battery"
+
+
+def minimal_busybox(device, fault):
+    """Restrict the commands in the copy step to the Kobo's small BusyBox option set."""
+    # Firmware 6 rejects conv=notrunc. With seek alone it truncates the output.
+    device.bin.add("dd", '''
+        [ "$1" = if=./usbms ] || exit 1
+        case "$*" in
+            "if=./usbms bs=248320 count=1"|"if=./usbms bs=248435 skip=1"|"if=./usbms bs=248439 skip=1") ;;
+            "if=./usbms bs=1 skip="*)
+                [ "$#" -eq 4 ] && [ "${4#count=}" -le 31 ] || exit 1 ;;
+            *) exit 1 ;;
+        esac
+    ''' + ("printf bad\n" if fault == "short write" else 'exec /bin/dd "$@"\n'))
+    for tool, allowed in (
+            ("mkdir", "-m 700 ./fern-usb"), ("chmod", "700 ./fern-usb/usbms"),
+            ("cut", f"-d, -f3,6 {device.root}/mnt/onboard/.kobo/version")):
+        action = 'exec ' + shutil.which(tool) + ' "$@"'
+        if tool == "mkdir" and fault == "no copy":
+            action = "exit 1"
+        device.bin.add(tool, f'''if [ "$PWD" = "{device.root}/mnt/usbms" ]; then
+            [ "$*" = "{allowed}" ] || exit 1
+            {action}
+        fi
+        exec {shutil.which(tool)} "$@"\n''')
+    sha = shutil.which("sha256sum") or "shasum -a 256"
+    device.bin.add("sha256sum", f'''case "$*" in
+        ./usbms|./fern-usb/usbms) exec {sha} "$@" ;;
+        *) exit 1 ;;
+    esac\n''')
+
+
+def usb_program(device, batteries, chargers, status="Charging", fault=None, result=0):
+    """Catch the actual bytes passed to env, before the host can try to run ARM code."""
+    script = opening(device, exits=(86, 0))
+    for name in batteries:
+        device.put(f"{SUPPLY}/{name}/status", status + "\n")
+        device.put(f"{SUPPLY}/{name}/capacity", "100\n")
+    for name in chargers:
+        device.put(f"{SUPPLY}/{name}/charger_type", "SDP\n")
+    archive = core.stock() / "data/KoboUSBMS.tar.gz"
+    t.assertEqual(core.release().sha256_file(archive), "1447fd7a5bfe41930bb23a57e411db08a6d132b0e346f1d4e88f29b9f670967b")
+    with tarfile.open(archive) as source:
+        stock = source.extractfile("./usbms").read()
+    original = stock + (b"changed" if fault == "other version" else b"")
+    (device.root / "original").write_bytes(original)
+    device.note("tar", f'''[ "$1 $2 $3" = "xzf ./data/KoboUSBMS.tar.gz -C" ] || exit 1
+        mkdir -p "$4/resources/img"
+        cp "{device.root}/original" "$4/usbms" && chmod 755 "$4/usbms"\n''', device.koreader)
+    minimal_busybox(device, fault)
+    device.note("env", f'''[ -x "$2" ] || exit 99
+        cp ./usbms "{device.root}/unchanged"
+        cp "$2" "{device.root}/selected"
+        if [ "$2" != ./usbms ]; then exit {result}; fi\n''')
+    done = device.run(script, PRODUCT="monzaKobo", NICKEL_HOME="/home")
+    t.assertEqual(done.returncode, 0, done.stderr)
+    t.assertEqual(len(device.events("reader")), 2, "Fern comes back")
+    t.assertEqual(device.events("poweroff", "reboot", "sleep"), [])
+    t.assertFalse((device.root / "mnt/usbms").exists())
+    t.assertEqual((device.root / "unchanged").read_bytes(), original)
+    return original, (device.root / "selected").read_bytes()
+
+
+def test_usb_release_launcher():
+    release = core.release()
+    with tempfile.TemporaryDirectory() as folder:
+        package = release.Package(Path(folder) / "package")
+        release.add_core(package, core.REPO, core.stock(), folder)
+        t.assertEqual((package.root / release.KOREADER / "koreader.sh").read_text(), built["koreader.sh"])
+        t.assertFalse(any("usbms" in path.lower() for path in package.files), "the archive stays stock")
+
+
+def test_usb_status_file():
+    # Read the path the MediaTek branch will use. The launcher must never infer
+    # a cable from the charge level or switch paths based on the reading.
+    for status in ("Charging", "Full", "Not charging", "Discharging"):
+        device = Kobo("/bin/sh")
+        stock, selected = usb_program(device, [NEW], [NEW], status=status)
+        start = stock.index(f"/{SUPPLY}/{OLD}/status\0".encode())
+        name = selected[start:].split(b"\0", 1)[0].decode()
+        t.assertEqual(device.read(name.lstrip("/")), status + "\n")
+
+
+def test_usb_paths():
+    def cases(kobo):
+        for batteries, chargers, battery, charger in (
+                ([OLD], [OLD], OLD, OLD), ([NEW], [NEW], NEW, NEW),
+                ([NEW, OLD], [NEW, OLD], OLD, OLD), ([], [], OLD, OLD),
+                ([NEW], [OLD], NEW, OLD), ([OLD], [NEW], OLD, NEW),
+                ([NEW], ["ac/device"], NEW, "ac/device"), ([OLD], ["ac/device"], OLD, "ac/device"),
+                ([NEW], [], OLD, OLD), ([], [NEW], OLD, OLD)):
+            device = kobo()
+            stock, selected = usb_program(device, batteries, chargers)
+            expected = bytearray(stock)
+            for leaf, node in (("status", battery), ("capacity", battery), ("charger_type", charger)):
+                start = stock.index(f"/{SUPPLY}/{OLD}/{leaf}\0".encode())
+                path = f"/{SUPPLY}/{node}/{leaf}\0".encode()
+                expected[start:start + len(path)] = path
+            t.assertTrue(selected == expected, (batteries, chargers))
+            program = "./usbms" if selected == stock else "./fern-usb/usbms"
+            t.assertEqual(device.events("env"), ["env LANGUAGE=C " + program])
+    kobos(cases)
+
+
+def test_usb_fallback():
+    def cases(kobo):
+        for fault in ("other version", "no copy", "short write", "another model", "an older reader"):
+            device = kobo(OTHERS.get(fault, LIBRA))
+            stock, selected = usb_program(device, [NEW], [NEW], fault=fault)
+            t.assertTrue(selected == stock, fault)
+            t.assertEqual(device.events("env"), ["env LANGUAGE=C ./usbms"])
+        for result in (126, 127, 86):
+            device = kobo()
+            stock, selected = usb_program(device, [NEW], [NEW], result=result)
+            expected = ["env LANGUAGE=C ./fern-usb/usbms"]
+            if result != 86:  # could not start, as opposed to the program's own refusal
+                expected.append("env LANGUAGE=C ./usbms")
+            t.assertEqual(device.events("env"), expected)
+            t.assertEqual(selected == stock, result != 86)
+    kobos(cases)
 
 
 def stays_in_home(device, done):

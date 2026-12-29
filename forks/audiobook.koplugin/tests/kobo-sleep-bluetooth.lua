@@ -142,6 +142,7 @@ check(radio.blocked and state.power_offs == 1 and state.hci0,
 state.off_fails = false
 radio = {}
 plugin:onFernPrepareBluetoothSleep(radio)
+check(radio.handled, "the Kobo still checks the adapter after the plugin answers")
 check(not radio.blocked and state.power_offs == 2 and not state.hci0, "off on the second try, and sleep may go on")
 plugin:onFernPrepareBluetoothSleep({})
 eq(state.power_offs, 2, "off already: not again")
@@ -221,6 +222,18 @@ advance(20)
 plugin:onResume()
 advance(20)
 check(state.power_ons == 0 and not state.powered, "turned off by hand: stays off")
+
+-- The next Home tap must see the reader's Off, not a pending wake.
+setup({paused=true})
+plugin:onSuspend()
+W.sleep()
+plugin:onResume()
+check(plugin._wake_route and bt._restore_request, "wake is waiting for a route")
+plugin:holdReadAlongBluetooth(true, "off")
+advance(20)
+check(plugin:bluetoothTurnedOffByUser() and not plugin._wake_route and not bt._restore_request,
+    "Off clears the wake token used by Home")
+eq(#state.commands, 0, "no late Connect after Off")
 
 -- The saved headset disconnected in Fern: the radio stays up with the
 -- reconnect held. Off for sleep, and back on at wake, still with no Connect.
@@ -525,6 +538,7 @@ for _, case in ipairs({
 }) do
     local name, query, minutes = unpack(case, 1, 3)
     setup({ paused = true })
+    bt.readAlongPulseSink = false -- exercise the generic query here
     bt.anyAudioDeviceConnected = query or nil
     if query == false then plugin.bt_manager = nil end
     Paused.start(plugin)
@@ -535,4 +549,77 @@ for _, case in ipairs({
     Paused.stop()
 end
 
+-- The pinned manager can report why the output list was empty.
+for _, case in ipairs({{"unavailable",900},{"failed",900},{"empty",300},{"recovers",900}}) do
+    setup({ paused = true })
+    -- The checkout manager lacks the installed diagnostic argument.
+    -- Model that argument only there. The installed round runs the real query.
+    if debug.getinfo(bt.readAlongPulseSink, "u").nparams == 3 then
+        function bt:readAlongPulseSink(_, _, capture)
+            capture.short_query = case[1] == "empty" and "ok" or "error"
+            if case[1] == "recovers" and state.recovered then capture.short_query = "ok"; return "output" end
+            state.recovered = true
+        end
+    end
+    local open = io.popen
+    function io.popen(cmd)
+        if not cmd:find("short sinks",1,true) then return open(cmd) end
+        if case[1] == "unavailable" then return nil end
+        if case[1] == "recovers" and state.recovered then return open(cmd) end
+        state.recovered = true
+        local row = case[1] == "empty" and "__EXIT:0" or "__EXIT:1"
+        return {close=function() end, lines=function() return function()
+            local line = row
+            row = nil
+            return line
+        end end}
+    end
+    Paused.start(plugin)
+    advance(case[2]-1)
+    eq(state.ui_suspends,0,case[1] .. ": no early sleep")
+    advance(1)
+    eq(state.ui_suspends,1,case[1] .. ": sleep on time")
+    Paused.stop()
+    io.popen = open
+end
+for _, off in ipairs({false,true}) do
+    setup({paused=true,auto=false,manual_off=off})
+    k.device.fern_dialog_bluetooth, state.powered = true,false
+    plugin:_takeUpBluetoothSleep()
+    advance(2)
+    eq(state.power_ons, off and 0 or 1, "the new window takes up dialog sleep unless Off was chosen")
+    check(not k.device.fern_dialog_bluetooth, "one window owns the restore")
+    k.device.fern_dialog_bluetooth=nil
+end
+-- A listed stereo output alone is no proof of a live or dead link.
+for _, case in ipairs({{"no answer",900},{"disconnected",300},{"connected",900}}) do
+    setup({ paused = true })
+    local open = io.popen
+    function io.popen(cmd)
+        if cmd:find("short sinks",1,true) then
+            local list = open(cmd)
+            local nextLine, last = list:lines(), "__EXIT:0"
+            function list:lines() return function()
+                local line = nextLine()
+                if line then return line end
+                line, last = last, nil
+                return line
+            end end
+            return list
+        end
+        if cmd:find('"Connected"',1,true) then
+            local text = case[1] == "no answer" and "Error\n__EXIT:1\n"
+                or "variant boolean " .. tostring(case[1]=="connected") .. "\n__EXIT:0\n"
+            return {read=function() return text end,close=function() end}
+        end
+        return open(cmd)
+    end
+    Paused.start(plugin)
+    advance(case[2]-1)
+    eq(state.ui_suspends,0,case[1] .. ": wait for the correct pause limit")
+    advance(1)
+    eq(state.ui_suspends,1,case[1] .. ": sleep on time")
+    Paused.stop()
+    io.popen = open
+end
 T.finish()

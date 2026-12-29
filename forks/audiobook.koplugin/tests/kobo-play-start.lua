@@ -398,6 +398,90 @@ W.case("a double tap during the cold load changes the sentence, not the load", f
     noErrors(s)
 end)
 
+-- Fern's wait stays on screen through the worker and through a new word.
+for _, stage in ipairs{"timing", "part"} do
+    for _, outcome in ipairs{"play", "early finish", "two taps", "cancel", "lost route",
+            "changed book", "sleep", "expired", "other part", "replaced EPUB"} do
+        local new_copy = outcome == "other part" or outcome == "replaced EPUB"
+        if stage == "part" or outcome ~= "other part" then
+            W.case("a new word during the first " .. stage .. ", " .. outcome, function()
+                local s = S.session{cached = stage == "part", missing = stage == "part" and {ONE, TWO} or nil}
+                local old, opens, closes = package.loaded.fern_wait, 0, 0
+                package.loaded.fern_wait = {show = function(wait, state)
+                    if state == "waiting" then opens = opens + 1; wait.window = {} end
+                    if state == "closed" then closes = closes + 1; wait.window = nil end
+                end}
+                local ok, err = pcall(function()
+                    s:doubleTap("a1")
+                    s:run(0.8)
+                    local wait = assert(s.app:narrationWait())
+                    local workers = stage == "part" and s.copies or s.workers
+                    local worker = assert(workers[1])
+                    eq(opens, 1, "first wait")
+                    if outcome == "two taps" then s:doubleTap("a2") end
+                    if stage == "timing" and outcome == "replaced EPUB" then
+                        s.fingerprint = "11:99"
+                        s.epub = {size = 11, modification = 99}
+                    end
+                    s:doubleTap(outcome == "other part" and "b14" or "a3")
+                    if outcome == "early finish" or outcome == "changed book" then
+                        if not worker.cancelled then worker:finish() end
+                        eq(#s.streams, 0, "old sentence cannot start before the new route check")
+                    end
+                    if outcome == "lost route" then s.app.bt_manager.readAlongPulseSink = function() return nil end end
+                    if outcome == "changed book" then s.app.ui.document = {file = "/other.epub"} end
+                    if stage == "part" and outcome == "replaced EPUB" then
+                        s.epub = {size = 11, modification = 99}
+                    end
+                    if outcome == "expired" then s.app._sleep_timer_end = os.time() end
+                    s:run(0.01)
+                    if new_copy then
+                        eq(#workers, 2, "one new worker")
+                        eq(worker.cancelled, true, "old worker ended")
+                        if stage == "timing" then worker:finish() end
+                        eq(#s.streams, 0, "old worker cannot start playback")
+                        local new_wait = assert(s.app:narrationWait())
+                        eq(new_wait ~= wait, true, "new wait for a new copy")
+                        wait.run("cancel")
+                        eq(s.app:narrationWait(), new_wait, "old Cancel cannot stop the new copy")
+                        workers[2]:finish()
+                    elseif outcome == "play" or outcome == "early finish" or outcome == "two taps"
+                            or outcome == "cancel" or outcome == "sleep" then
+                        eq(worker.cancelled, nil, "original worker retained")
+                        if outcome ~= "early finish" then
+                            eq(s.app:narrationWait(), wait, "same wait window")
+                            eq(opens, 1, "the clock still belongs to the first tap")
+                            eq(closes, 0, "no close while it waits")
+                            if outcome == "cancel" then wait.run("cancel")
+                            elseif outcome == "sleep" then s.app:onSuspend()
+                            else worker:finish() end
+                        end
+                    end
+                    if outcome == "cancel" or outcome == "sleep" or outcome == "lost route" or outcome == "expired" then
+                        eq(worker.cancelled, true, "interruption ends the work")
+                        if stage == "timing" then worker:finish() end
+                    end
+                    s:run(0.5)
+                    local plays = outcome == "play" or outcome == "early finish" or outcome == "two taps" or new_copy
+                    eq(#s.streams, plays and 1 or 0, "one start only when wanted")
+                    if plays then
+                        eq(s.streams[1].start, from(outcome == "other part" and "b14" or "a3"), "latest sentence")
+                    else
+                        eq(s:savedPosition(), "nothing", "no Reading position was written")
+                    end
+                    -- Playback may begin the next part behind the narration.
+                    eq(s:count(stage == "part" and "copying first:" or "worker started"),
+                        new_copy and 2 or 1, "foreground workers")
+                    eq(s.app._overlay_job, nil, "no foreground work left")
+                    if outcome ~= "sleep" then noErrors(s) end
+                end)
+                package.loaded.fern_wait = old
+                if not ok then error(err) end
+            end)
+        end
+    end
+end
+
 -- Preparing without saved timing reads the book too. A Play meanwhile must
 -- turn it into a start.
 W.case("Play while the book is still being prepared starts it when it is ready", function()
@@ -2365,6 +2449,28 @@ W.case("Play on a kept player shows the chapter and time of its start at once", 
     s:run(0.1)
     player(s, "a finished book")
     noErrors(s)
+end)
+
+W.case("page lookup checks each full chapter path once per lookup", function()
+    local s = S.session{book = S.book(nil, nil, true), page = 2}
+    local parser = {_spine_hrefs = s.spine, _spine_paths = s.spine_paths}
+    local cues = s.readTiming()
+    local check, calls = s.app._isSpineDoc, {}
+    s.app._isSpineDoc = function(self, p, n, path)
+        if path then calls[path] = (calls[path] or 0) + 1 end
+        return check(self, p, n, path)
+    end
+    cues[#cues + 1] = {audio_path = ONE, fragment_id = "no path"}
+    cues[#cues + 1] = {audio_path = ONE, text_doc = "no id"}
+    for _, page in ipairs{2, 5} do
+        s:turnTo(page)
+        local cue = s.app:_entryOnCurrentPage(parser, cues)
+        eq(cue.text_doc, s.spine_paths[page == 2 and 1 or 2], "current document")
+        eq(cue.fragment_id, "s5", "first sentence on this page")
+        for _, path in ipairs(s.spine_paths) do eq(calls[path], 1, path) end
+        eq(calls["no id"], nil, "skip ineligible cues")
+        calls = {}
+    end
 end)
 
 W.case("two chapter files with one name: every start plays its own chapter's", function()

@@ -10,6 +10,7 @@ local Network = require("ui/network/manager")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local datetime = require("datetime")
+local bit = require("bit")
 local ffi = require("ffi")
 local logger = require("logger")
 local _ = require("gettext")
@@ -37,8 +38,8 @@ end
 -- time also shifts sideways. So the status bar's own updates on Home in Light mode go out without dithering: the
 -- clock and every other mark.
 -- It keeps the color strength KOReader gives dithered updates, because without it the area turns visibly lighter
--- or darker. Area, waveform and the number of updates stay as they are. The Bluetooth mark's color refresh
--- (queueHomeColorRefresh) is not one of them.
+-- or darker. A Bluetooth update shared with ribbons keeps their dithering but uses the same partial UI update.
+-- KOReader sends a dithered "partial" as GLRC16 in full mode, which darkened the whole rectangle on film.
 -- Its former switch is gone, and a value saved for it goes at the next start.
 if G_reader_settings:readSetting("fern_clock_calm_trial") ~= nil then
     G_reader_settings:delSetting("fern_clock_calm_trial")
@@ -46,33 +47,66 @@ end
 local calm_updates = {} -- the status bar's own updates waiting in KOReader's queue: by their place, the repaint
 local calm_repaint -- stands for the next repaint, once an update waits for it
 local calm_ended -- KOReader's code did not do what this expects: its own refresh until the next start
-local calm_refresh, own_refresh -- Fern's function in place of KOReader's while one of them waits, and what was there
+local hooks = {} -- temporary replacements for KOReader’s UI and color refreshes
 local function place(x, y, w, h) return table.concat({ x, y, w, h }, ",") end
+
+local function takeSquare(bb, x, y, box, square)
+    square = square or Blitbuffer.new(box.w, box.h, bb:getType())
+    square:setInverse(bb:getInverse())
+    square:blitFrom(bb, 0, 0, x + box.x, y + box.y, box.w, box.h)
+    return square
+end
+
+-- Compare only a clock or Bluetooth rectangle, once the final picture is on the framebuffer.
+-- Work in screen coordinates before KOReader rounds out to 16 pixels and applies rotation.
+local function changedInk(before, bb, x, y, w, h)
+    local left, top, right, bottom = w, h, -1, -1
+    for row = 0, h - 1 do
+        for col = 0, w - 1 do
+            if before:getPixel(col, row) ~= bb:getPixel(x + col, y + row) then
+                left, right = math.min(left, col), math.max(right, col)
+                top, bottom = math.min(top, row), row
+            end
+        end
+    end
+    if right < 0 then return x, y, w, h end
+    return x + left, y + top, right - left + 1, bottom - top + 1
+end
 
 -- After a repaint: what was asked for since then still waits for its own. Without a repaint: nothing waits any more.
 local function endCalmUpdates(repaint)
     for at, waits_for in pairs(calm_updates) do
-        if not repaint or waits_for == repaint then calm_updates[at] = nil end
+        if not repaint or waits_for.repaint == repaint then
+            if waits_for.before then waits_for.before:free() end
+            calm_updates[at] = nil
+        end
     end
     if next(calm_updates) then return end
-    if calm_refresh and rawget(Screen, "refreshUIImp") == calm_refresh then
-        Screen.refreshUIImp, calm_refresh = own_refresh, nil
+    for method, hook in pairs(hooks) do
+        if rawget(Screen, method) == hook.send then
+            Screen[method], hooks[method] = hook.previous, nil
+        end
     end
 end
 
-local function takeRefresh()
-    local stock = Screen.refreshUIImp
-    own_refresh = rawget(Screen, "refreshUIImp")
-    calm_refresh = function(fb, x, y, w, h, dither)
+-- Home queues its usual dithered partial refresh. Only switch to AUTO here, after
+-- KOReader has merged rectangles. A larger update keeps Home's GLRC16 and strong color.
+local function takeRefresh(method)
+    local stock = Screen[method]
+    local ui = hooks.refreshUIImp and hooks.refreshUIImp.stock or Screen.refreshUIImp
+    local hook = { previous = rawget(Screen, method), stock = stock }
+    function hook.send(fb, x, y, w, h, dither)
         local at = place(x, y, w, h)
-        if not (dither and calm_updates[at]) then return stock(fb, x, y, w, h, dither) end
+        local update = calm_updates[at]
+        if not (dither and update and update.method == method) then return stock(fb, x, y, w, h, dither) end
         calm_updates[at] = nil
         -- KOReader ties the color strength to dithering and to its color waveforms. For this one update it
-        -- sees a screen that cannot dither, and a color waveform at the first question, which only decides the
-        -- color strength. The later ones decide Night mode and flashing and get the true answer.
+        -- sees a color waveform at the first question, which only decides the color strength.
+        -- The later ones decide Night mode and flashing and get the true answer.
         local asked = false
         local calm_fb = setmetatable({
-            device = setmetatable({ canHWDither = function() return false end }, { __index = fb.device }),
+            device = update.ribbons and fb.device
+                or setmetatable({ canHWDither = function() return false end }, { __index = fb.device }),
             _isKaleidoWaveFormMode = function(_, waveform)
                 if not asked then
                     asked = true
@@ -83,10 +117,19 @@ local function takeRefresh()
         }, { __index = fb, __newindex = fb })
         local data = fb.update_data
         local flags, marker = data.flags, fb.marker
-        local ok, err = pcall(stock, calm_fb, x, y, w, h, dither)
+        local ok, err = pcall(function()
+            -- Keep the original coordinates for stock if comparison or submission fails.
+            if update.before and x + w <= fb.bb:getWidth() and y + h <= fb.bb:getHeight() then
+                local left, top, width, height = changedInk(update.before, fb.bb, x, y, w, h)
+                return ui(calm_fb, left, top, width, height, dither)
+            end
+            return ui(calm_fb, x, y, w, h, dither)
+        end)
+        if update.before then update.before:free() end
         local sent = fb.marker ~= marker -- each update KOReader sends takes a new marker
-        local expected = ok and sent and data.flags == fb.CFA_PROCESSING_FLAG and data.dither_mode == 0
-            and data.update_mode == 0
+        local expected = ok and sent and data.update_mode == 0 and (update.ribbons
+            and bit.band(data.flags, fb.CFA_PROCESSING_FLAG) ~= 0 and data.dither_mode ~= 0
+            or not update.ribbons and data.flags == fb.CFA_PROCESSING_FLAG and data.dither_mode == 0)
         data.flags = flags -- the next update has the color strength it would have had
         if expected then return end
         calm_ended = true
@@ -94,18 +137,32 @@ local function takeRefresh()
         logger.warn("Status bar: KOReader's own refresh until restart:", ok and "an unexpected update" or err)
         if not sent then return stock(fb, x, y, w, h, dither) end
     end
-    Screen.refreshUIImp = calm_refresh
+    hooks[method], Screen[method] = hook, hook.send
 end
 
 -- Before each update the status bar asks for.
-local function calmUpdate(bar, region)
+local function calmUpdate(bar, region, trim, color)
     if bar.reader or Screen.night_mode then return end
     if calm_ended or Device.model ~= "Kobo_monza" or type(Screen.refreshUIImp) ~= "function"
             or type(Screen._isKaleidoWaveFormMode) ~= "function" or not Screen.update_data
             or (Screen.CFA_PROCESSING_FLAG or 0) == 0 or not Screen:isColorEnabled() then
         return
     end
-    if not calm_refresh then takeRefresh() end
+    local method = color and "refreshPartialImp" or "refreshUIImp"
+    if type(Screen[method]) ~= "function" then return end
+    local at = place(region.x, region.y, region.w, region.h)
+    local update = calm_updates[at] or {}
+    if trim and not update.before then
+        local ok, before = pcall(function()
+            if region.x >= 0 and region.y >= 0 and region.x + region.w <= Screen.bb:getWidth()
+                    and region.y + region.h <= Screen.bb:getHeight() then
+                return takeSquare(Screen.bb, 0, 0, region)
+            end
+        end)
+        if not ok or not before then return end
+        update.before = before
+    end
+    if not hooks[method] then takeRefresh(method) end
     -- KOReader calls this function in the repaint that sends the waiting updates, so the next tick comes after it.
     -- A task that was due earlier runs before that tick and can ask for an update of the repaint after this one.
     if not calm_repaint then
@@ -116,7 +173,8 @@ local function calmUpdate(bar, region)
             UIManager:nextTick(endCalmUpdates, repaint)
         end)
     end
-    calm_updates[place(region.x, region.y, region.w, region.h)] = calm_repaint
+    update.repaint, update.method, update.ribbons = calm_repaint, method, color == "ribbons"
+    calm_updates[at] = update
 end
 
 local StatusBar = InputContainer:extend{}
@@ -422,7 +480,10 @@ function StatusBar:layout(changed)
     local clock_center = middle - reference(5)
     local top, bottom = clock.refresh_ink.top, clock.refresh_ink.bottom
     if clock.period then
-        clock.label_x = clock_center + reference(34) - clock.label_ink.right
+        -- Home's tabular digits stay put when the last digit has a different right bearing.
+        local right = not self.reader and Device.model == "Kobo_monza" and not Screen.night_mode and Screen:isColorEnabled()
+            and clock.label:getSize().w or clock.label_ink.right
+        clock.label_x = clock_center + reference(34) - right
         clock.period_x = clock_center + reference(46)
         top = math.min(top, clock.period_y + clock.period_ink.top)
         bottom = math.max(bottom, clock.period_y + clock.period_ink.bottom)
@@ -557,10 +618,17 @@ function StatusBar:layout(changed)
         local is_bluetooth = changed and changed[BLUETOOTH] and #merged == 1
             and span.x == bluetooth.x and span.y == 0 and span.w == bluetooth.w and span.h == bluetooth.h
         if is_bluetooth and progress and progress.queueHomeColorRefresh
-                and progress.queueHomeColorRefresh(self.host.file_chooser, self.show_parent, function() return region end) then
+                and progress.queueHomeColorRefresh(self.host.file_chooser, self.show_parent, function() return region end,
+                    function(combined)
+                        if combined.h > region.h or combined.w > region.w then
+                            calmUpdate(self, combined, false, "ribbons")
+                        end
+                    end) then
+            -- During paint the old pixels may already be gone from the framebuffer.
+            calmUpdate(self, region, not changed.painting, "bluetooth")
             return
         end
-        calmUpdate(self, region)
+        calmUpdate(self, region, span == clock_redraw)
         UIManager:setDirty(self.show_parent, "ui", region)
     end
 end
@@ -778,8 +846,8 @@ function StatusBar:updateRadios(changed, states)
     slot.linked = linked
 end
 
-function StatusBar:refreshRadios(dirty)
-    local changed = {}
+function StatusBar:refreshRadios(dirty, painting)
+    local changed = { painting = painting }
     self:updateRadios(changed)
     if changed[WIFI] or changed[BLUETOOTH] then self:layout(dirty and changed) end
 end
@@ -857,13 +925,6 @@ end
 -- ── The turning sync sign ───────────────────────────────────────────────
 -- Only its small square is painted, straight on the screen: what lies under it, kept from the bar's last paint,
 -- and the next picture. Every other paint of the bar draws the picture that is up.
-local function takeSquare(bb, x, y, box, square)
-    square = square or Blitbuffer.new(box.w, box.h, bb:getType())
-    square:setInverse(bb:getInverse())
-    square:blitFrom(bb, 0, 0, x + box.x, y + box.y, box.w, box.h)
-    return square
-end
-
 local function pixelsAt(bb, x, y, box)
     local square = takeSquare(bb, x, y, box)
     local pixels = ffi.string(square.data, square.stride * box.h)
@@ -1126,7 +1187,7 @@ function StatusBar:paintTo(bb, x, y)
     elseif not self.suspended and self:syncBluetooth() then
         -- This paint may serve only part of the bar (a press, the battery):
         -- queue the refresh of every mark that changed or moved.
-        self:refreshRadios(true)
+        self:refreshRadios(true, true)
     end
     local notice_changed = {}
     if self:updateSign(notice_changed) then self:layout(notice_changed) end
@@ -1264,6 +1325,7 @@ end
 
 StatusBar.onNetworkConnected = StatusBar.onNetworkConnecting
 StatusBar.onNetworkDisconnected = StatusBar.onNetworkConnecting
+StatusBar.onFernWifiStatusChanged = StatusBar.onNetworkConnecting
 StatusBar.onFernBluetoothPowerChanged = StatusBar.onNetworkConnecting
 
 function StatusBar:onSuspend()

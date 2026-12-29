@@ -337,7 +337,8 @@ local function work(ui, task, report)
     local files = task.files
     if not files and task.next == 1 then
         files = library()
-        note(task.list, unpack(files))
+        -- A large library can exceed LuaJIT's limit on return values.
+        note(task.list, table.concat(files, "\n"))
     elseif not files then
         files = {}
         for file in io.lines(task.list) do files[#files + 1] = file end

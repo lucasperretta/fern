@@ -237,6 +237,81 @@ T.eq(read(part), nil, "a cancelled copy leaves no part")
 copy(long_parser, {part})
 T.eq(#(read(part) or ""), 64 * 1024 * 1024, "the next copy is whole")
 
+-- Only a large foreground copy in a small ZIP uses the archive reader.
+do
+    local old, loadlib = package.loaded["ffi/archiver"], ffi.loadlib
+    local unzip = io.popen
+    local size = long_parser._part_sizes[part]
+    local member = "a.mp4"
+    local reader, opens, pipes, mode = {}, 0, 0, nil
+    function reader:new() return self end
+    function reader:open() opens = opens + 1; self.archive, self.index = {left = size}, 0; return true end
+    function reader:seek() return {path = member} end
+    function reader:close() end
+    -- The library reports an unsupported method before it can read bytes.
+    package.loaded["ffi/archiver"] = {Reader = reader}
+    function reader:iterate()
+        local i = 0
+        return function()
+            i = i + 1
+            self.index = i
+            if i == 1 or i == 2 and mode == "duplicate" then
+                return {path = member, mode = "file", size = size}
+            end
+        end
+    end
+    ffi.loadlib = function()
+        return {
+            AE_IFREG = 32768,
+            archive_entry_pathname = function() return mode == "different header" and "b.mp4" or member end,
+            archive_entry_size = function() return size end,
+            archive_entry_filetype = function() return 32768 end,
+            archive_error_string = function()
+                return mode == "unsupported" and "Unsupported ZIP compression method (1: shrinking)" or "ZIP bad CRC"
+            end,
+            archive_read_data = function(stream, buffer, limit)
+                if mode == "unsupported" then return -25 end
+                if stream.left == 0 and mode == "bad CRC" then return -20 end
+                local count = math.min(stream.left, limit)
+                ffi.fill(buffer, count, 0)
+                stream.left = stream.left - count
+                return count
+            end,
+        }
+    end
+    io.popen = function(...) pipes = pipes + 1; return unzip(...) end
+    local function trial(label, state, expected_opens, expected_pipes, success, path, go_on)
+        os.remove(part)
+        mode, opens, pipes = state, 0, 0
+        local p = setmetatable({_epub_path = path or long}, {__index = long_parser})
+        T.eq(p:copyPart(part, false, go_on), success, label)
+        T.eq(opens, expected_opens, label .. ": archive opens")
+        T.eq(pipes, expected_pipes, label .. ": unzip calls")
+        T.eq(p:partReady(part), success, label .. ": part published")
+        T.eq(read(tmp), nil, label .. ": no temporary part")
+    end
+    trial("large foreground part", nil, 1, 0, true)
+    trial("duplicate name keeps unzip", "duplicate", 1, 1, true)
+    trial("opened header changed", "different header", 1, 1, true)
+    trial("unsupported compression keeps unzip", "unsupported", 1, 1, true)
+    trial("checksum failure stops publication", "bad CRC", 1, 0, false)
+    local checks = 0
+    trial("canceled after one chunk", nil, 1, 0, false, nil, function()
+        checks = checks + 1
+        return checks == 1
+    end)
+    -- Change only the directory entry count in the footer. The real unzip
+    -- still reads the archive. The direct reader must never open it.
+    local large_zip = home .. "/large-directory.epub"
+    local content = assert(read(long))
+    local footer = content:sub(-22)
+    assert(footer:sub(1, 4) == "PK\005\006")
+    write(large_zip, content:sub(1, -23) .. footer:sub(1, 8)
+        .. string.char(16, 39, 16, 39) .. footer:sub(13))
+    trial("large directory stays on unzip", nil, 0, 1, true, large_zip)
+    package.loaded["ffi/archiver"], ffi.loadlib, io.popen = old, loadlib, unzip
+end
+
 -- Canceled in the step it was started in, before its child has run at all.
 os.remove(part)
 local pids = {}

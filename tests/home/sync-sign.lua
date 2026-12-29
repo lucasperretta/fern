@@ -26,6 +26,7 @@
 -- covers: patches/FernBluetoothPopup.lua patches/FernConnectionActions.lua patches/FernLightWindow.lua
 -- covers: patches/FernNumber.lua patches/FernTextPage.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The sync icon beside the clock turns from the tap on Sync until its result: on the screen before the worker
 -- starts, one small update at a time, never over what lies on the status bar, and with nothing left behind it.

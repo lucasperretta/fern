@@ -2,7 +2,7 @@
 -- covers: patches/storyteller-auto-sync-default.patch patches/storyteller-book-sync.patch
 -- covers: patches/storyteller-keep-kobo-responsive-v2.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-sign-in-landscape.patch
--- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-home-sync.patch patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- "Sync on open and close" and "Automatically sync" together, and each alone: the plugin's own main module, check at
 -- open and close, sleep write and sync engine, against a server in memory. The workers here run only when a case says
@@ -181,9 +181,12 @@ local function signedIn(extra)
 end
 
 -- Open a book at `page`: init, then ReaderReady. The open check runs on the next tick.
-local function openBook(page, reloading)
+local function openBook(page, reloading, view_mode)
     local ui = newBook(page)
     ui.reloading = reloading
+    if view_mode then
+        ui.rolling, ui.view = {}, { view_mode = view_mode }
+    end
     local plugin = setmetatable({ ui = ui }, { __index = StorytellerSync })
     plugin:init()
     plugin:onReaderReady()
@@ -293,6 +296,98 @@ check(#server.writes == 1 and server.writes[1].page == 23, "Wi-Fi connecting sav
 send(plugin, "onNetworkConnected")
 k.ui.advance(1)
 check(pendingJobs() == 0, "Wi-Fi events within 3 s are merged")
+
+-- Page Mode still takes its initial page from the existing PageUpdate path.
+reset(signedIn())
+local paged = openBook(20, false, "page")
+check(paged.book_sync.auto_page == nil, "Page Mode keeps its original page accounting")
+
+-- Continuous view emits PosUpdate via ReaderRolling. It shares the page
+-- threshold and delay, even when a pan emits several updates on one page.
+do
+    local ffi = require("ffi")
+    local memory = ffi.new("uint32_t[3]")
+    -- Only the unrelated background rendering process uses this mapping.
+    T.module("ffi", setmetatable({ C = {
+        PROT_READ = 1, PROT_WRITE = 2, MAP_SHARED = 1, MAP_ANONYMOUS = 2,
+        mmap = function() return memory end, getpid = function() return 1 end,
+    } }, { __index = ffi }))
+    local Rolling = require("apps/reader/modules/readerrolling")
+    T.module("ffi", ffi)
+
+    local function openContinuous(settings)
+        reset(signedIn(settings))
+        phoneMoves(20)
+        local sync, reader = openBook(20, false, "scroll")
+        k.ui.advance(0)
+        local doc = reader.document
+        doc.info.doc_height = 100000
+        doc.gotoPos = function(self, pos) self.page = math.floor(pos / 1000) end
+        doc.getXPointer = noop
+        reader.dimen = { h = 1000 }
+        reader.keyselection = { isActive = function() return false end }
+        local rolling = setmetatable({
+            ui = reader, current_page = 20, current_pos = 20000, updateBatteryState = noop,
+            view = { view_mode = "scroll", footer = { getHeight = function() return 0 end },
+                dim_area = { clear = noop } },
+        }, { __index = Rolling })
+        local nativeEvent = reader.handleEvent
+        function reader:handleEvent(event)
+            nativeEvent(self, event)
+            send(rolling, event.handler, unpack(event.args))
+            send(sync, event.handler, unpack(event.args))
+        end
+        return rolling
+    end
+
+    local function scrollToThreshold(rolling)
+        rolling:onGotoViewRel(0.05) -- still on the opening page
+        for _ = 1, 4 do rolling:onGotoViewRel(1) end
+        for _ = 1, 8 do rolling:onGotoViewRel(0.05) end
+        k.ui.advance(11)
+        check(#server.writes == 0 and pendingJobs() == 0, "continuous: same-page pans do not reach the threshold")
+        rolling:onGotoViewRel(1)
+        k.ui.advance(9)
+        check(#server.writes == 0 and pendingJobs() == 0, "continuous: the periodic save waits after movement")
+    end
+
+    local rolling = openContinuous()
+    scrollToThreshold(rolling)
+    rolling:onGotoViewRel(0.05)
+    k.ui.advance(2)
+    runJobs()
+    check(#server.writes == 1 and server.writes[1].page == 25,
+        "continuous: the fifth page saves once and a same-page pan does not postpone it")
+
+    rolling = openContinuous()
+    scrollToThreshold(rolling)
+    net.connected = false
+    k.ui.advance(2)
+    runJobs()
+    check(#server.writes == 0 and pendingJobs() == 0, "continuous: offline sends no save")
+
+    rolling = openContinuous()
+    scrollToThreshold(rolling)
+    phoneMoves(70)
+    k.ui.advance(2)
+    runJobs()
+    check(#server.writes == 0 and pageOf(server.bookmark.locator) == 70,
+        "continuous: a competing position is preserved")
+
+    rolling = openContinuous({ sync_on_book_boundaries = false })
+    scrollToThreshold(rolling)
+    phoneMoves(70)
+    k.ui.advance(2)
+    runJobs()
+    check(#server.writes == 0 and pendingJobs() == 0 and pageOf(server.bookmark.locator) == 70,
+        "continuous: Automatically sync alone leaves the newer server position in place")
+
+    rolling = openContinuous({ auto_sync_choice = false })
+    scrollToThreshold(rolling)
+    k.ui.advance(2)
+    runJobs()
+    check(#server.writes == 0, "continuous: automatic saves stay off")
+end
 
 -- 3. An open check still in flight (a reload checks in the background): nothing
 -- automatic until it has finished.

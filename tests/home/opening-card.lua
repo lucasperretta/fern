@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/2-book-opening-hourglass.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
 -- covers: patches/KoboPopup.lua patches/KoboPressFeedback.lua patches/KoboTheme.lua patches/KoboThemeLoad.lua
 -- covers: patches/kobo-popup-icons/opening-clock.svg
@@ -128,19 +129,19 @@ end
 do -- What a book lacks.
     local O = flat()
     local card = O.open("/books/The Voyage of an Invented Sloop, Continued.epub")
-    check(#O.images == 0 and card.parts[1].widget.text == "Opening" and card.parts[1].x == 44, "a book nobody read yet has no cover; the text starts at the left")
-    check(card.parts[2].widget.text == "The Voyage of an Invented Sloop, Continued" and #card.parts == 2, "its file name is the title")
-    check(not card.dithered and card:slotRect().w == 960 - 4 - 44 - 44, "nothing to dither, and the reading progress has the full width")
+    check(#O.images == 1 and card.parts[2].widget.text == "Opening" and card.parts[2].x == 212, "a book nobody read yet has a Hills cover")
+    check(card.parts[3].widget.text == "The Voyage of an Invented Sloop, Continued" and #card.parts == 3, "its file name is the title")
+    check(card.dithered and card:slotRect().w == 960 - 4 - 44 - 212, "the Hills cover leaves the usual width for reading progress")
     eq(card.box.h, 4 + 40 + 30 + 14 + 62 * card.title_lines + 26 + 14 + 40 + 4, "the text sets the height")
     card = flat().open("/books/no author.epub")
     check(#card.parts == 3 and card.box.h == 4 + 40 + 181 + 40 + 4, "without an author that line goes, and the cover sets the height")
     O = flat()
     card = O.open("/books/no cover.epub")
-    check(#O.images == 0 and card.parts[3].widget.text == "M. Placeholder", "without a cover the author stays")
-    eq(flat().open("/books/empty title.epub").parts[2].widget.text, "empty title", "an empty title is none")
+    check(#O.images == 1 and card.parts[4].widget.text == "M. Placeholder", "without a cover the author stays")
+    eq(flat().open("/books/empty title.epub").parts[3].widget.text, "empty title", "an empty title is none")
     O = flat()
     card = O.open("/books/raises.epub")
-    check(card.name == "fern_opening_card" and card.parts[2].widget.text == "raises" and O.logged("book info failed"), "a database that fails is logged, and the card still shows")
+    check(card.name == "fern_opening_card" and card.parts[3].widget.text == "raises" and O.logged("book info failed"), "a database that fails is logged, and the card still shows")
 end
 
 do -- The color of Opening.

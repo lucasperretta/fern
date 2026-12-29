@@ -298,7 +298,7 @@ end
 -- Combine late Home updates before sending the color waveform. Resolve
 -- the regions after paint, when the ribbon and its tile have their bounds.
 local color_updates = {}
-function M.queueHomeColorRefresh(menu, parent, get_region)
+function M.queueHomeColorRefresh(menu, parent, get_region, status_update)
     local UIManager = uimanager()
     if not (Device.model == "Kobo_monza" and Screen.hw_dithering and Screen:isColorEnabled()
             and Screen.waveform_color_reagl and not Screen.night_mode
@@ -308,9 +308,10 @@ function M.queueHomeColorRefresh(menu, parent, get_region)
     local regions = color_updates[parent]
     if regions then
         regions[#regions + 1] = get_region
+        regions.status_update = status_update or regions.status_update
         return true
     end
-    color_updates[parent] = {get_region}
+    color_updates[parent] = {get_region, status_update = status_update}
     UIManager:setDirty(parent, function()
         local pending = color_updates[parent]
         color_updates[parent] = nil
@@ -324,6 +325,8 @@ function M.queueHomeColorRefresh(menu, parent, get_region)
             if UIManager:getTopmostVisibleWidget() ~= parent then
                 return "ui", region, parent.dithered
             end
+            -- Let the status bar recognize this rectangle after KOReader merges other updates.
+            if pending.status_update then pending.status_update(region) end
             UIManager:avoidFlashOnNextRepaint()
             return "partial", region, true
         end

@@ -23,6 +23,12 @@ KOReader
   release; the release package carries the patched copies. Fern keeps
   KOReader's license and credits.
 
+KoboUSBMS
+  https://github.com/koreader/KoboUSBMS/tree/d1d916655b1406780f12ba0c2442b6a901e75929
+  Copyright (C) 2020-2024 NiLuJe. GPL-3.0-or-later. See LICENSE in that tree.
+  KOReader supplies the program. Fern adjusts the power supply paths in a
+  temporary copy for USB storage. The release package contains no copy of it.
+
 Audiobook Read-Along (audiobook.koplugin)
   https://github.com/stradichenko/audiobook.koplugin
   Copyright (C) stradichenko and contributors. AGPL-3.0.

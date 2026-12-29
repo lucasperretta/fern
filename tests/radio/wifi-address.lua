@@ -84,6 +84,8 @@ local function open_fern(o)
             return 0
         end
     end }
+    -- A status read at launch is independent of the delayed renewal.
+    W.launch = W.quiet.status and 1 or 0
     return W, W.network, W.quiet
 end
 local function idle(W) return not W.quiet.address and not W.quiet.address_task end
@@ -97,16 +99,16 @@ end
 for _, case in ipairs({ { "connected" }, { "connected, no network named yet", unknown = true },
     { "only a link-local address", link_local = true } }) do
     local W, network, quiet = open_fern(case)
-    eq(#W.workers, 0, case[1] .. ": opening starts nothing")
+    eq((#W.workers - W.launch), 0, case[1] .. ": opening starts no renewal")
     W.pass(4.9)
-    eq(#W.workers, 0, case[1] .. ": nor do the first seconds")
+    eq((#W.workers - W.launch), 0, case[1] .. ": nor do the first seconds")
     W.pass(0.2)
     eq(W.count(ADOPT), 1, case[1] .. ": after 5 s the renewal starts")
     eq(network.pending_connection, false, case[1] .. ": nothing waits for it")
     check(network:isConnected(), case[1] .. ": the connection is up meanwhile")
     W.pass(7200)
     eq(W.count(ADOPT), 1, case[1] .. ": once")
-    check(idle(W) and #W.workers == 1, case[1] .. ": nothing is left")
+    check(idle(W) and (#W.workers - W.launch) == 1, case[1] .. ": nothing is left")
     eq(events(W), "NetworkConnected", case[1] .. ": nobody hears of it, and nothing shows")
     eq(network.lease_ssid, not case.unknown and "test" or nil, case[1] .. ": the network taken over")
     eq(quiet.generation, 0, case[1] .. ": nothing was canceled")
@@ -132,7 +134,7 @@ for _, case in ipairs({ { "it fails", status = 1 }, { "it never ends", takes = 1
     for key, value in pairs(W.k.settings) do eq(value, settings[key], case[1] .. ": the choice " .. key) end
     check(not quiet:radioFault() and not quiet.restarting and not W.exists(quiet.restart_guard_path) and W.count("reboot") == 0,
         case[1] .. ": no radio fault, and the loop guard hears nothing")
-    if case.takes then check((W.workers[1].stopped or 0) - began > 45 * 1000000, case[1] .. ": it has time enough first") end
+    if case.takes then check((W.workers[1 + W.launch].stopped or 0) - began > 45 * 1000000, case[1] .. ": it has time enough first") end
 end
 
 -- ── What ends it: before second 5, and while the worker runs ─────────────
@@ -155,7 +157,7 @@ for _, way in ipairs(ways) do
         W.backend.disconnectNetwork = nil
         network.disconnectNetwork = function() return true end
         W.pass(at)
-        local worker = W.workers[1]
+        local worker = W.workers[1 + W.launch]
         eq(worker ~= nil, at > 5, way[1] .. ": the worker runs")
         way[2](network)
         local label = ("%s after %.1f s"):format(way[1], at)
@@ -181,9 +183,9 @@ local function scan(W, busy_from)
 end
 for _, from in ipairs({ 3, 6 }) do -- before second 5, and while the worker runs
     local W = open_fern()
-    local worker = W.workers[1]
+    local worker = W.workers[1 + W.launch]
     local notice, answer = scan(W, from)
-    worker = W.workers[from > 5 and 1 or 2]
+    worker = W.workers[W.launch + (from > 5 and 1 or 2)]
     if from > 5 then check(worker.stopped, "a scan stops the worker") end
     W.pass(8)
     local before = W.count(ADOPT)
@@ -236,7 +238,7 @@ do -- it stays away: Fern looks every 5 s for a minute, then once a minute
     local before = looks
     W.pass(3600)
     check(looks - before >= 60 and looks - before <= 120, "after it: once a minute")
-    check(W.count(ADOPT) == 0 and #W.workers == 0 and events(W) == "NetworkConnected", "looking starts and shows nothing")
+    check(W.count(ADOPT) == 0 and (#W.workers - W.launch) == 0 and events(W) == "NetworkConnected", "looking starts and shows nothing")
     W.radio.connected = true
     W.pass(61)
     eq(W.count(ADOPT), 1, "back after an hour: the renewal starts")

@@ -169,17 +169,27 @@ function Actions.open(chooser, entry, controller)
     local page = "book"
     local reset_failed_path
     local popup
-    local thumbnail, cover_path, cover_file, cover_initialized, from_catalog
+    local thumbnail, cover_path, cover_file, cover_stamp, from_catalog
     local metadata_path, local_metadata, local_info
+    local fallback, fallback_key, missed_stamp
+    local function fileStamp(file)
+        local attr = file and lfs.attributes(file)
+        return attr and table.concat({ attr.size or "", attr.modification or "", attr.ino or "" }, ":")
+    end
     -- More in this series: its books, name, grid and page while the sheet is open.
     local series = { page = 1 }
     local function metadata(book, path)
-        if metadata_path ~= path then
+        local info = path and manager.coverbrowser and manager.coverbrowser:getBookInfo(path)
+        -- Each lookup returns a fresh row. Compare the fields used in the heading.
+        local metadata_changed = (not info) ~= (not local_info)
+            or info and (info.title ~= local_info.title or info.authors ~= local_info.authors)
+        local_info = info
+        if metadata_path ~= path or metadata_changed then
             metadata_path = path
-            local_info = path and manager.coverbrowser and manager.coverbrowser:getBookInfo(path)
             local_metadata = path and FileManagerBookInfo.getDocProps
                 and FileManagerBookInfo.getDocProps({ ui = manager }, path, nil, true)
         end
+        if local_info and local_info.ignore_meta then return entry.text end
         return nonempty(local_metadata and local_metadata.title) or nonempty(book and book.title)
                 or nonempty(local_info and local_info.title) or entry.text,
             nonempty(local_metadata and local_metadata.authors) or nonempty(book and book.author)
@@ -220,6 +230,8 @@ function Actions.open(chooser, entry, controller)
 
         local book, path, job = current()
         local title, author = metadata(book, path)
+        if title then title = require("util").fixUtf8(title, "") end
+        if author then author = require("util").fixUtf8(author, "") end
         p.title = title
         if not book then return end
         -- Only a book that is not on this device says where it is (R17 K2).
@@ -235,13 +247,29 @@ function Actions.open(chooser, entry, controller)
 
         local catalog_book = uuid and book or entry.storyteller_cover_book
         local file = catalog_book and controller:coverFor(catalog_book)
-        if not cover_initialized or cover_file ~= file or (cover_path ~= path and not from_catalog) then
+        -- A download can replace the file in place between two rebuilds.
+        local stamp = fileStamp(file)
+        local local_stamp = not thumbnail and fileStamp(path)
+        local indexed = local_info and local_info.has_cover and not local_info.ignore_cover
+        if cover_file ~= file or stamp ~= cover_stamp or (cover_path ~= path and not from_catalog)
+                or not thumbnail and (not fallback or indexed or missed_stamp ~= local_stamp) then
             if thumbnail then thumbnail:free() end
             thumbnail, from_catalog = coverThumbnail(p, path, file, local_info)
-            cover_file, cover_initialized = file, true
+            cover_file, cover_stamp, missed_stamp = file, stamp, local_stamp
         end
         cover_path = path
-        p.header_cover = thumbnail
+        -- Keep Hills only until the book changes or its picture arrives.
+        local lang = local_info and local_info.language or book.language
+        local key = not thumbnail and table.concat({ title or "", by or "", lang or "", path or "" }, "\0")
+        if key ~= fallback_key then
+            if fallback then fallback:free() end
+            fallback, fallback_key = nil, key
+            if key then
+                local hills = dofile(module_dir .. "/../FernHills.lua")
+                fallback = hills.slot(title, by, p:u(p.kobo_sheet and 31 or 44), p:u(p.kobo_sheet and 47 or 60), lang, path)
+            end
+        end
+        p.header_cover = thumbnail or fallback
     end
 
     local function navigate(next_page, focus)
@@ -330,14 +358,16 @@ function Actions.open(chooser, entry, controller)
         manager.selected_files[path] = true
         if not redrawn then chooser:updateItems(1, true) end
     end
-    -- The other books of this book's series, or nil when there are none. The
-    -- controller has them in memory: nothing is asked from the server.
-    local function findSeries(path, name)
-        series.items = nil
-        if not controller.seriesBooks then return end
+    local function folderBooks()
         local folder = manager._fern_folder
-        series.items, series.name = controller:seriesBooks(uuid, path, name, folder and folder.books and folder:books())
-        return series.items
+        return folder and folder.books and folder:books()
+    end
+    local function moreInSeries(p, path, name)
+        if not controller.seriesBooks or not controller:seriesBooks(uuid, path, name, folderBooks(), true) then return end
+        p:action(SERIES, glyph("library", "book"), function()
+            series.items, series.name = controller:seriesBooks(uuid, path, name, folderBooks())
+            if series.items then navigate(SERIES) else p:refresh() end
+        end)
     end
     -- A server cover, as Home shows it. The grid frees the image after scaling it.
     local function seriesCover(item)
@@ -425,7 +455,7 @@ function Actions.open(chooser, entry, controller)
                 native(p, filemanagerutil.genBookCoverButton(path, props, close), "book", path)
                 native(p, filemanagerutil.genBookDescriptionButton(path, props, close), "info", path)
             end
-            if findSeries(path, props and props.series) then opener(p, SERIES, glyph("library", "book")) end
+            moreInSeries(p, path, props and props.series)
         elseif page == MORE then
             p:action(_("Select books"), glyph("list-checks", "check"), function() selectBooks(p, path) end,
                 sheet and true or false)
@@ -528,7 +558,7 @@ function Actions.open(chooser, entry, controller)
                 p:row(book.title, book.author)
                 if book.series and book.series ~= "" then p:row(_("Series"), book.series) end
             end
-            if findSeries(nil, book.series) then opener(p, SERIES, glyph("library", "book")) end
+            moreInSeries(p, nil, book.series)
             back(p, PARENT[DETAILS], ROW[DETAILS])
         else
             if job and job.waiting then
@@ -584,6 +614,7 @@ function Actions.open(chooser, entry, controller)
         focus_id = original_path and _("Open book") or _("Download book"),
         closed = function()
             if thumbnail then thumbnail:free() end
+            if fallback then fallback:free() end
             if series.grid then series.grid:free() end
             if controller.book_popup == popup then
                 controller.book_popup, controller.book_changed = nil, nil
@@ -646,8 +677,13 @@ function Actions.open(chooser, entry, controller)
             local item = view.items[index]
             if item.storyteller_uuid == id and item.storyteller_book and not item.storyteller_local then
                 local _, path = controller:resolveBook(id, account)
+                local cached = view.cache[item.path]
+                if cached and cached.none and (path or controller:coverFor(item.storyteller_book)) then
+                    cached.bb:free()
+                    cached, view.cache[item.path] = nil, nil
+                end
                 if path then -- it is on the Kobo now
-                    view.cache[path], view.cache[item.path] = view.cache[item.path], nil
+                    view.cache[path], view.cache[item.path] = cached, nil
                     item.path, item.storyteller_local = path, true
                 end
                 if index >= first and index <= last then

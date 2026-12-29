@@ -43,6 +43,23 @@ local function away(L, opened, collections)
     return path
 end
 
+do
+    local L = lists{ before = function(scene)
+        scene.k.settings.library_home_background = "shelf-wood"
+        scene.k.screen.waveform_color = 1
+    end }
+    history(L, { file(L, 1), 100 })
+    L.manager().history:onShowHist()
+    L.paint()
+    local home = L.home.chooser()._library_background
+    local shelf = L.win().grid.proxy._library_background
+    local pixel = shelf.image:getPixel(0, 0):getColorRGB32()
+    local expected = home.image:getPixel(0, 0):getColorRGB32()
+    check(shelf.color_ledges and next(shelf.color_ledges) and pixel.r == 221 and pixel.g == 204 and pixel.b == 170
+        and pixel.r == expected.r and pixel.g == expected.g and pixel.b == expected.b,
+        "Recently opened uses the same prepared Wood background and shelves as Home")
+end
+
 do -- None, one, several; the star; the filters.
     local L = lists()
     local BookList, ReadCollection = require("ui/widget/booklist"), require("readcollection")
@@ -59,10 +76,13 @@ do -- None, one, several; the star; the filters.
     BookList.setBookInfoCacheProperty(file(L, 1), "been_opened", true)
     BookList.setBookInfoCacheProperty(file(L, 1), "status", "reading")
     history(L, { file(L, 3), 300 }, { file(L, 1), 200 }, { file(L, 2), 100 })
+    L.home.covers[file(L, 3)] = false
     L.manager().history:onShowHist()
     eq(L.shown() .. " / " .. L.texts(), "book03 | book01 | book02 / 3 books | Recently opened", "the last one read is first")
     L.paint()
     local win = L.win()
+    check(win:cover(win.view.items[1], 100, 150), "the shared shelf list shows Hills while a picture loads")
+    L.home.covers[file(L, 3)] = nil
     check(win:inCollections(win.view.items[1]) and not win:inCollections(win.view.items[2]), "a star marks a book of a collection")
     L.tap("filter")
     eq(L.rows(), "All 3 ✓ | New 2 | Reading 1 | On hold 0 | Finished 0 | Deleted 0 | Collection Any | Remove deleted files… (off)")

@@ -4,6 +4,7 @@
 -- covers: patches/storyteller-session-fixes.patch patches/storyteller-auto-sync-default.patch
 -- covers: patches/storyteller-sign-in-landscape.patch patches/storyteller-home-sync.patch
 -- covers: forks/audiobook.koplugin/lockscreen.lua
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: read-along
 -- The position sheet and Audiobook Read-Along's own listening lock screen (lockscreen.lua), in the plugin as it ships.
 -- 1. Open when the lock comes on: the unlock closes the sheet, as every sheet over the book. That puts the choice off,

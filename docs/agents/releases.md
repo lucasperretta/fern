@@ -7,6 +7,7 @@ Only the maintainer's coordinator releases and publishes, and only once the main
 - Use semantic versioning.
 - Before the tag, have the result reviewed (step 6 of [the review steps](../../.claude/skills/build-and-review/references/lead.md)).
 - Offer the maintainer a longer Wi-Fi, Bluetooth and sleep test first; it isn't required.
+- Before every release, open 24 books in a row on a test Kobo. Compare memory and opening time from first to last. Growth without a known harmless cause holds the release.
 - Each release gets a tag, a CHANGELOG entry and a GitHub release with the ZIP from `release/build-release.py` and its SHA256SUMS.
 - **Screenshots.** For every release, retake on the reference device each picture in the README and `docs/screenshots.md` *(public)* whose screen changed, and show them to the maintainer before publishing.
 - **Pictures in the release notes.** Before publishing, add two or three pictures of the most visible changes to the draft's notes on GitHub, not to `CHANGELOG.md`, linked from the tagged tree (`https://raw.githubusercontent.com/<owner>/<repo>/v<version>/<path>`).

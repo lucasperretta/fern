@@ -2,6 +2,8 @@
 -- covers: assets/home-backgrounds/catalog.lua patches/2-clean-library-grid.lua patches/FernCurrentBook.lua
 -- covers: patches/FernHardcover.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHills.lua patches/KoboTheme.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The cover grid on Home and in folders, on stock's own FileManager and Cover browser: size and place of
 -- every cover, cropping, late covers, page turns and the up arrow. Its settings are in grid-settings.lua.

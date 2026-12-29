@@ -83,7 +83,14 @@ function RW:lookupInput() return InputDialog end
 local language
 function RW:setLastSelectedLanguage(lang) language = lang end
 function RW:getWikiLanguages() return { "en", "es" }, "en" end
-function RW:lookupWikipedia(word, _sane, _boxes, full, lang, callback) asked[#asked + 1] = { word = word, full = full, lang = lang, callback = callback, wiki = true } end
+local defer_wifi, resume_wikipedia
+function RW:lookupWikipedia(word, sane, boxes, full, lang, callback)
+    if defer_wifi and not online then
+        resume_wikipedia = function() self:lookupWikipedia(word, sane, boxes, full, lang, callback) end
+        return
+    end
+    asked[#asked + 1] = { word = word, full = full, lang = lang, callback = callback, wiki = true }
+end
 T.module("apps/reader/modules/readerwikipedia", RW)
 
 local Theme = T.patch("KoboTheme")
@@ -131,7 +138,11 @@ local function tap(id, held)
     c:activate(id, held)
 end
 local function entry(dict, text) return { dict = dict, word = "harbor", definition = text or "a sheltered place." } end
-local function wiki(word, full) return { { dict = "Wikipedia EN", word = word, definition = "A harbor is sheltered water.", lang = "en", is_wiki_fullpage = full, lang_links = {} } } end
+local function wiki(word, full, lang)
+    lang = lang or "en"
+    return { { dict = "Wikipedia " .. lang:upper(), word = word, definition = "A harbor is sheltered water.",
+        lang = lang, is_wiki_fullpage = full, lang_links = {} } }
+end
 local function open(results)
     clear()
     asked = {}
@@ -168,6 +179,64 @@ check(window._fern.empty, "a dictionary without the word says so")
 eq(#asked, 2)
 tap("results"); tap("result2")
 eq(window.definition, "to give shelter.", "Results opens the chosen one")
+local article_title, article_lang = "Bahía de la Calma", "es"
+local function failFullArticle(connected)
+    online = true
+    window = open()
+    tap("tab3")
+    reply(wiki(article_title, false, article_lang))
+    tap("full")
+    online = connected
+    local failed = wiki(article_title, true, article_lang)
+    failed[1].definition = _("Failed to retrieve Wikipedia article.")
+    reply(failed)
+end
+-- Retry and Connect must repeat the exact article request, even when
+-- Dictionary started with a different word. Back still returns to the summary.
+for _i, connected in ipairs({ true, false }) do
+    failFullArticle(connected)
+    check(connected and window._fern.empty.retry or not connected and window._fern.empty.connect)
+    tap("act")
+    eq(asked[3].full, true, "repeat the full request")
+    eq(asked[3].word, article_title, "keep the exact title")
+    eq(asked[3].lang, article_lang, "keep the article language")
+    online = true
+    reply(wiki(article_title, true, article_lang))
+    tap("back")
+    check(not window.is_wiki_fullpage and not window._fern.empty, "Back returns to the summary")
+end
+-- Back while Wi-Fi is connecting must leave the summary open.
+failFullArticle(false)
+defer_wifi = true
+tap("act")
+check(resume_wikipedia, "Connect waits for Wi-Fi")
+eq(#asked, 2, "the retry has not reached Wikipedia yet")
+tap("back")
+online = true
+resume_wikipedia()
+defer_wifi, resume_wikipedia = nil, nil
+eq(#asked, 2, "Wi-Fi coming up after Back must not restart Full article")
+check(not window.is_wiki_fullpage and not window._fern.empty, "Back restores the summary")
+tap("full")
+reply(wiki(article_title, true, article_lang))
+check(window.is_wiki_fullpage, "a new Full article opens normally")
+
+-- A reply already on the way when Back is tapped must also be ignored.
+failFullArticle(false)
+tap("act")
+online = true
+tap("back")
+reply(wiki(article_title, true, article_lang))
+check(not window.is_wiki_fullpage and not window._fern.empty, "a late reply leaves the summary on screen")
+-- A direct article lookup has no summary to go back to.
+clear()
+asked = {}
+ui.wikipedia:showDict("Harbor", { { dict = "Wikipedia EN", word = "Harbor", lang = "en", is_wiki_fullpage = true,
+    definition = _("Failed to retrieve Wikipedia article.") } }, boxes)
+tap("act")
+eq(asked[1].full, true, "retry a direct article")
+reply(wiki("Harbor", true))
+check(not top()._fern.back_to, "Back never points at the failed request")
 -- A window that Wikipedia opened: the tapped dictionary is the one that shows.
 local function fromWikipedia()
     clear()
@@ -217,6 +286,13 @@ eq(language, "es", "stock remembers the language")
 tap("full")
 reply(wiki("Puerto"), 2)
 eq(window.lookupword, "Harbor", "an older answer does not replace a newer request")
+-- Connect before the first request has no Wikipedia result to repeat.
+online = false
+window = open{ entry("Oxford") }
+tap("tab3")
+tap("act")
+eq(asked[1].word, "harbor")
+check(not asked[1].full, "first Connect requests a summary")
 -- Offline: nothing is asked until Connect.
 online = false
 window = open()

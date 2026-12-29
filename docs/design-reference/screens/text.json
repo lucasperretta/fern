@@ -26,9 +26,12 @@
    {
     "tag": "reflowable-book",
     "condition": "Font, Size, Line spacing and Margins above the book scope strip.",
-    "builder": "patches/FernTextPage.lua:1249–1302",
+    "builder": "patches/FernTextPage.lua:1249–1302 · patches/2-fern-cue-layout.lua:8–49, 101–124",
     "pictures": [
      {"asset": "4b8614be95ccbbda", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 552], "colors": ["#fffdf6", "#252a24", "#8e9486", "#95ae9a"], "bands": [[70, 148, 1120, 55], [53, 259, 1147, 33], [52, 353, 974, 37], [99, 432, 1075, 25], [52, 595, 273, 23]]}
+    ],
+    "behavior": [
+     "When a narrated EPUB opens, Fern tries to keep each narration cue together on one page. Starting playback leaves the page breaks in place."
     ]
    },
    {
@@ -120,14 +123,14 @@
     "pictures": [
      {"asset": "3c369e9f82dd1a93", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 531, 1072, 618], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 580, 224, 55], [348, 710, 584, 38], [182, 775, 900, 104], [132, 1019, 491, 96]]}
     ],
-    "measurements": "number-editor"
+    "measurements": "number-pair"
    },
    {
     "tag": "choices",
     "reach": "Layout › More text options › Page › Link top and bottom margins",
     "condition": "Choose On or Off.",
     "builder": "patches/FernTextPage.lua:217,1165",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "missing": "The example cut off the title. No picture with the full title was available."
    }
   ]
  },
@@ -186,14 +189,16 @@
     "reach": "Layout › More text options › Page",
     "condition": "Four choice pages: Rotation, Two Columns, View Mode and Alt Status Bar",
     "builder": "patches/KoboMenuPanel.lua:648",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "pictures": [
+     {"asset": "f6dfc1df0d71ae79", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 48], [28, 335, 82, 23], [47, 389, 338, 43], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]]}
+    ]
    },
    {
     "tag": "columns-disabled",
     "reach": "Layout › More text options › Page",
     "condition": "Two Columns is disabled in continuous view",
     "builder": "frontend/ui/data/creoptions.lua:120",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "missing": "The sample book did not show these settings together with the indicated rows disabled."
    }
   ]
  },
@@ -219,14 +224,16 @@
     "reach": "Layout › More text options › Letters & words",
     "condition": "The few rows a PDF has, such as Word Gap, which is disabled while Reflow is off",
     "builder": "patches/kobo-menu-plan.lua:281",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "missing": "The sample book did not show these settings together with the indicated rows disabled."
    },
    {
     "tag": "choices",
     "reach": "Layout › More text options › Letters & words",
     "condition": "Choice pages: Word Spacing, Word Expansion, CJK width scaling when the book has such text, Font Weight, Font Hinting, Font Kerning, Embedded Style, Embedded Fonts, and Word Gap in a PDF",
     "builder": "patches/KoboMenuPanel.lua:648",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "pictures": [
+     {"asset": "82c5963de3e4e9c2", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 152, 1046, 384], "bounds": [0, 117, 1264, 872], "stored": [523, 192], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 202, 40], [28, 335, 82, 23], [47, 389, 251, 43], [35, 456, 65, 20], [49, 497, 1158, 58], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]], "backdrop": "page-layout/choices"}
+    ]
    },
    {
     "tag": "custom-value",
@@ -234,7 +241,9 @@
     "condition": "The choice page ends with “Custom value…”, which opens a number editor",
     "builder": "patches/KoboMenuPanel.lua:673",
     "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "1fe247b8cbf7d03c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [134, 482, 740, 466], "bounds": [96, 440, 1072, 799], "stored": [370, 233], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 495, 331, 55], [432, 671, 400, 102], [136, 862, 992, 96], [136, 986, 992, 96], [136, 1110, 487, 96]], "backdrop": "page-rendering/custom-value", "context": "example"}
+    ]
    },
    {
     "tag": "fonts-disabled",
@@ -273,7 +282,9 @@
     "condition": "“Monospace font scaling”: number editor that stays open while the page shows the new size",
     "builder": "frontend/apps/reader/modules/readerfont.lua:753",
     "measurements": "number-editor",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "e0b91e6f640e77e4", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 552, 1096, 576], "bounds": [96, 564, 1072, 551], "stored": [548, 288], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 619, 648, 55], [423, 795, 418, 102], [136, 986, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "page-font-settings/page"}
+    ]
    }
   ]
  },
@@ -294,7 +305,7 @@
     "tag": "page",
     "condition": "One row for each font family a book can ask for, with its typeface",
     "measurements": "panel",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "missing": "A symbol in the Emoji row was missing from the sample font."
    },
    {
     "tag": "choices",
@@ -302,7 +313,9 @@
     "condition": "The typefaces as choices, with the main font first",
     "builder": "frontend/apps/reader/modules/readerfont.lua:542",
     "measurements": "panel",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "pictures": [
+     {"asset": "fe66b48a36e45ecc", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 658, 48], [28, 335, 82, 23], [47, 386, 1160, 46], [35, 456, 65, 20], [49, 495, 394, 60], [15, 580, 104, 19], [272, 604, 167, 26], [47, 635, 41, 45], [22, 703, 533, 35], [49, 777, 37, 7]]}
+    ]
    },
    {
     "tag": "about",
@@ -310,7 +323,7 @@
     "condition": "A text window about font families",
     "builder": "frontend/apps/reader/modules/readerfont.lua:394 and patches/1-fern-brand-text.lua:21–47",
     "pictures": [
-     {"asset": "dc9e3855435b3daa", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 382, 1072, 916], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[134, 428, 963, 38], [134, 474, 940, 38], [133, 520, 190, 29], [136, 566, 986, 38], [133, 612, 444, 38], [132, 658, 931, 38], [134, 704, 458, 29], [132, 750, 953, 38], [134, 795, 911, 39], [135, 842, 349, 38], [132, 888, 671, 38], [134, 934, 985, 38]]}
+     {"asset": "dc9e3855435b3daa", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 382, 1072, 916], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[134, 428, 963, 38], [134, 474, 940, 38], [133, 520, 190, 29], [136, 566, 986, 38], [133, 612, 444, 38], [132, 658, 931, 38], [134, 704, 458, 29], [132, 750, 953, 38], [134, 795, 911, 39], [135, 842, 349, 38], [132, 888, 671, 38], [134, 934, 985, 38]], "context": "page-font-families/choices"}
     ]
    },
    {
@@ -319,7 +332,7 @@
     "condition": "“Font family font set for this book only.”, as a short notice before the page is laid out again",
     "builder": "frontend/apps/reader/modules/readerfont.lua:622",
     "pictures": [
-     {"asset": "1ba4ccc0d9456877", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [248, 786, 767, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[296, 825, 668, 38]]}
+     {"asset": "1ba4ccc0d9456877", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [248, 786, 767, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[296, 825, 668, 38]], "context": "page-font-families/choices"}
     ]
    }
   ]
@@ -371,7 +384,9 @@
     "reach": "Layout › More text options › Book style › Style tweaks",
     "condition": "The tweaks of one kind as switches; some kinds hold further pages",
     "builder": "frontend/apps/reader/modules/readerstyletweak.lua:519",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "pictures": [
+     {"asset": "31cac3211488e835", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 152, 1046, 608], "bounds": [0, 117, 1264, 872], "stored": [523, 304], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [28, 335, 82, 23], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 104, 19], [47, 600, 1156, 80], [22, 703, 1181, 43], [49, 777, 37, 7], [40, 826, 57, 19]], "backdrop": "page-layout/choices"}
+    ]
    }
   ]
  },
@@ -387,7 +402,9 @@
    {
     "tag": "message",
     "condition": "A window with the name of the tweak, what it does and its style rules, with Show in action list or Don’t show in action list, Close, and Use on all books or Don’t use on all books. A tap on the rules copies them.",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "4909515cb601d3f1", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [106, 504, 1052, 672], "bounds": [119, 516, 1026, 648], "stored": [526, 336], "colors": ["#ffffff", "#000000", "#aaaaaa"], "bands": [[160, 557, 783, 51], [163, 648, 937, 47], [163, 709, 875, 47], [159, 770, 487, 47], [156, 843, 952, 95], [439, 995, 386, 33], [327, 1095, 727, 33]], "backdrop": "reading-statistics/database-updated", "context": "page-style-tweaks/one-kind"}
+    ]
    },
    {
     "tag": "about",
@@ -396,7 +413,7 @@
     "builder": "frontend/apps/reader/modules/readerstyletweak.lua:497",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "d651788ab955259b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 474, 1072, 732], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 520, 954, 38], [134, 566, 896, 38], [132, 612, 881, 38], [135, 658, 255, 38], [134, 750, 915, 38], [135, 796, 762, 38], [132, 888, 928, 29], [133, 934, 992, 38], [134, 980, 339, 29], [132, 1076, 1000, 96]]}
+     {"asset": "d651788ab955259b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 474, 1072, 732], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 520, 954, 38], [134, 566, 896, 38], [132, 612, 881, 38], [135, 658, 255, 38], [134, 750, 915, 38], [135, 796, 762, 38], [132, 888, 928, 29], [133, 934, 992, 38], [134, 980, 339, 29], [132, 1076, 1000, 96]], "context": "page-style-tweaks/one-kind"}
     ]
    }
   ]
@@ -443,7 +460,7 @@
    "Closing the editor shows a short notice such as “Book tweak created, applying…” or “Book tweak not modified.”"
   ],
   "opens": {
-   "The CSS button": ["reader-styles/suggestions"],
+   "Suggestions": ["reader-styles/suggestions"],
    "Hold a style rule": ["reader-styles/suggestion-information"]
   },
   "states": [
@@ -451,30 +468,34 @@
     "tag": "editor",
     "condition": "The Book style tweak editor keeps the draft and has Suggestions, Find and Apply or Save.",
     "pictures": [
-     {"asset": "ce17d1f5e9836417", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fefefe", "#fefdf7", "#fdfdfd"], "bands": [[46, 46, 1172, 60], [42, 200, 456, 46], [36, 880, 1190, 96], [15, 1004, 1234, 4], [106, 1022, 1130, 32], [60, 1056, 1144, 34], [58, 1188, 1148, 48], [1230, 1314, 2, 4], [58, 1320, 1172, 50], [414, 1432, 6, 12], [410, 1448, 16, 4], [82, 1456, 1106, 38]]}
+     {"asset": "fd62e3ae7b09e964", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#282828"], "bands": [[47, 47, 1170, 58], [22, 188, 319, 44], [36, 945, 788, 96], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1590, 1081, 47]]}
     ]
    },
    {
     "tag": "suggestions",
-    "reach": "Book-specific tweak › the CSS button",
-    "condition": "Suggestions opens the available CSS choices above the keyboard.",
-    "builder": "frontend/apps/reader/modules/readerstyletweak.lua:1131",
+    "reach": "Book-specific tweak › Suggestions",
+    "condition": "Suggestions opens five rows over the keyboard. Hold a rule to see what it does.",
+    "builder": "patches/FernTextPage.lua:1399–1401 · frontend/apps/reader/modules/readerstyletweak.lua:1126–1135",
     "measurements": "button-dialog",
-    "missing": "The earlier image shows editor commands that have moved to More actions. A full-screen draw of Suggestions with the current footer is missing."
+    "pictures": [
+     {"asset": "d7499586742d5597", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [36, 1041, 593, 562], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[76, 1081, 380, 41], [76, 1192, 361, 38], [74, 1300, 505, 38], [76, 1409, 415, 37], [75, 1516, 428, 29]]}
+    ]
    },
    {
     "tag": "suggestion-information",
-    "reach": "Book-specific tweak › the CSS button › hold a style rule",
-    "condition": "What a style rule does, in a message box",
+    "reach": "Book-specific tweak › Suggestions › hold a style rule",
+    "condition": "A message explains the rule and gives examples.",
     "builder": "frontend/apps/reader/modules/readerstyletweak.lua:1127",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "088f44b06bd17783", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 594, 1072, 490], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 636, 975, 108], [142, 825, 695, 38], [142, 871, 319, 29], [143, 963, 826, 38], [142, 1009, 161, 29]]}
+    ]
    },
    {
     "tag": "more-actions",
     "condition": "More actions offers editing, navigation and keyboard commands.",
     "pictures": [
-     {"asset": "39a39ef937424c1a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 325, 1072, 1029], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 379, 973, 42], [136, 511, 125, 38], [136, 727, 250, 38], [134, 835, 168, 29]]}
+     {"asset": "387b6f462c873305", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 325, 1072, 1029], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 379, 973, 42], [136, 511, 125, 38], [136, 727, 250, 38], [134, 835, 168, 29]]}
     ]
    },
    {
@@ -482,7 +503,7 @@
     "condition": "Closing with a changed draft prompts for Discard changes or Save.",
     "measurements": "window",
     "pictures": [
-     {"asset": "3d0b6709cb722b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 393, 55], [132, 856, 1000, 96]]}
+     {"asset": "3d0b6709cb722b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 393, 55], [132, 856, 1000, 96]], "context": "reader-styles/editor"}
     ]
    },
    {
@@ -490,7 +511,7 @@
     "condition": "A disabled book style tweak leaves Save unavailable until there is a change.",
     "measurements": "text-editor",
     "pictures": [
-     {"asset": "23f2473b001d45ae", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fefdf7", "#fefefe", "#fdfdfd"], "bands": [[46, 46, 1172, 60], [22, 200, 456, 46], [36, 880, 994, 96], [15, 1004, 1234, 4], [106, 1022, 1130, 28], [60, 1056, 1144, 34], [58, 1188, 1148, 48], [1230, 1314, 2, 4], [58, 1320, 1172, 50], [414, 1432, 6, 12], [410, 1448, 16, 4], [82, 1456, 1106, 38]]}
+     {"asset": "a5d5ccf1b41b3b7e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#282828"], "bands": [[47, 47, 1170, 58], [22, 188, 319, 44], [36, 945, 788, 96], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1590, 1081, 47]]}
     ]
    }
   ]
@@ -525,7 +546,9 @@
     "reach": "Layout › More text options › Language & hyphenation › Typography rules",
     "condition": "A long list of languages as choices",
     "builder": "frontend/apps/reader/modules/readertypography.lua:278",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "pictures": [
+     {"asset": "ab6e99666517d7e9", "kind": "render", "date": "2026-12-28", "note": "The render shows the first page of languages.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 384, 40], [28, 335, 82, 23], [47, 390, 341, 42], [35, 456, 65, 20], [49, 495, 377, 60], [15, 580, 104, 19], [194, 602, 197, 29], [47, 635, 41, 45], [22, 703, 559, 43], [49, 777, 37, 7]]}
+    ]
    }
   ]
  },
@@ -543,7 +566,9 @@
     "condition": "“Would you like %1 to be used as the default (★) or fallback (�) language for typography rules?”",
     "builder": "frontend/apps/reader/modules/readertypography.lua:252",
     "measurements": "question",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "16afb131c5c8efd8", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 576, 1096, 528], "bounds": [96, 589, 1072, 502], "stored": [548, 264], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[133, 634, 958, 39], [134, 681, 816, 38], [136, 773, 942, 38], [134, 819, 858, 38], [134, 865, 463, 38], [132, 961, 999, 96]], "backdrop": "reading-statistics/database-updated", "context": "page-typography-rules/languages"}
+    ]
    },
    {
     "tag": "hyphenation-limits",
@@ -552,7 +577,7 @@
     "builder": "frontend/apps/reader/modules/readertypography.lua:365",
     "measurements": "number-editor",
     "pictures": [
-     {"asset": "996fcd999e75e65a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 357, 1072, 966], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 412, 532, 55], [138, 543, 807, 37], [136, 591, 975, 36], [138, 638, 171, 36], [138, 684, 602, 37], [323, 801, 636, 47], [206, 879, 851, 102], [136, 1070, 992, 96], [136, 1194, 487, 96]]}
+     {"asset": "996fcd999e75e65a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 357, 1072, 966], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 412, 532, 55], [138, 543, 807, 37], [136, 591, 975, 36], [138, 638, 171, 36], [138, 684, 602, 37], [323, 801, 636, 47], [206, 879, 851, 102], [136, 1070, 992, 96], [136, 1194, 487, 96]], "context": "page-typography-rules/page"}
     ]
    },
    {
@@ -560,22 +585,28 @@
     "reach": "Typography rules › About typography rules",
     "condition": "A long message box about the language rules",
     "builder": "frontend/apps/reader/modules/readertypography.lua:148",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "3c5b8ead3fa7e304", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 186, 1096, 1308], "bounds": [96, 198, 1072, 1284], "stored": [548, 654], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[134, 244, 962, 38], [135, 290, 966, 38], [134, 336, 396, 38], [136, 382, 898, 38], [133, 428, 948, 38], [134, 482, 72, 21], [132, 520, 925, 38], [133, 566, 310, 38], [136, 658, 868, 38], [134, 704, 802, 38], [133, 750, 855, 38], [134, 796, 303, 38]], "backdrop": "reading-statistics/database-updated", "context": "page-typography-rules/page"}
+    ]
    },
    {
     "tag": "used-languages",
     "reach": "Typography rules › hold About typography rules",
-    "condition": "A text window with the language tags and hyphenation dictionaries used since the start",
-    "builder": "frontend/apps/reader/modules/readertypography.lua:201",
+    "condition": "The window lists the language tags and hyphenation dictionaries used since Fern started.",
+    "builder": "frontend/apps/reader/modules/readertypography.lua:152–207",
     "measurements": "text-window",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "bb96207307b11e77", "kind": "render", "date": "2026-12-28", "note": "Fern shortens the title to fit. The language tags and counts are examples.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [48, 162, 1168, 1355], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[91, 216, 1076, 49], [81, 363, 436, 34], [81, 407, 721, 34], [81, 495, 334, 34], [81, 539, 535, 34]], "context": "page-typography-rules/page"}
+    ]
    },
    {
     "tag": "changed",
     "reach": "Typography rules › the language row › a language",
     "condition": "“Changed language for typography rules to %1.”, or to the book language, for two seconds",
     "builder": "frontend/apps/reader/modules/readertypography.lua:245",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "1e05886591beab28", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 766, 1096, 148], "bounds": [96, 779, 1072, 122], "stored": [548, 74], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[134, 825, 940, 38]], "backdrop": "reading-statistics/database-updated", "context": "page-typography-rules/languages"}
+    ]
    }
   ]
  },
@@ -583,7 +614,7 @@
   "id": "page-hyphenation",
   "name": "Hyphenation",
   "where": "book",
-  "builder": "patches/FernTextPage.lua:849–861,1169",
+  "builder": "patches/FernTextPage.lua:849–861,1169 · patches/2-fern-hyphenation.lua:7–56",
   "trigger": "Layout › More text options › Language & hyphenation",
   "measurements": "panel",
   "opens": {
@@ -601,6 +632,9 @@
      {"asset": "bd2d580a519f3eb0", "kind": "screenshot", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1452], "stored": [632, 840], "colors": ["#fffdf6", "#e1e9d8", "#e9efe0", "#252a24"], "bands": [[40, 145, 1149, 85], [192, 240, 1022, 3], [45, 270, 618, 48], [28, 335, 82, 23], [47, 386, 1156, 46], [35, 456, 65, 20], [49, 494, 1159, 61], [15, 580, 104, 19], [47, 601, 1161, 80], [22, 703, 958, 43], [49, 777, 37, 7], [40, 815, 1168, 38]]}
     ]
    }
+  ],
+  "behavior": [
+   "Turning on Algorithmic hyphenation turns off Soft hyphens only and vice versa. The same rule applies when saving a default."
   ]
  },
  {
@@ -618,7 +652,7 @@
     "condition": "Insert hyphens or spaces in the word to choose break positions. Remove clears the custom entry.",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "0aa44d4187075026", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 303, 299, 55], [136, 436, 973, 36], [136, 499, 992, 98], [137, 626, 990, 96]]}
+     {"asset": "4b4719afdb2c0902", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 282, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 336, 299, 55], [136, 469, 965, 36], [136, 532, 992, 98], [137, 659, 990, 96]], "context": "reader/reflowable", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -655,8 +689,9 @@
   "states": [
    {
     "tag": "page",
-    "condition": "In an EPUB: Render Mode, Zoom (dpi) and Image Scaling",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "condition": "In an EPUB, open Book style for the rendering mode and Images for zoom and scaling.",
+    "missing": "For an EPUB, the options are split between Book style and Images.",
+    "builder": "patches/FernTextPage.lua:1162–1169"
    },
    {
     "tag": "fixed-layout",
@@ -682,7 +717,9 @@
     "condition": "The choice page ends with “Custom value…”, which opens a number editor",
     "builder": "patches/KoboMenuPanel.lua:673",
     "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "565042454be84026", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 440, 1072, 799], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 495, 302, 55], [402, 671, 460, 102], [136, 862, 992, 96], [136, 986, 992, 96], [136, 1110, 487, 96]], "context": "page-rendering/choices"}
+    ]
    },
    {
     "tag": "night-row",
@@ -698,7 +735,7 @@
     "reach": "Layout › More text options › Images, or Layout › More page options › Image quality",
     "condition": "Saturation is disabled with Color rendering off, Dewatermark once White Threshold is changed, and Quality while Reflow is off",
     "builder": "frontend/ui/data/koptoptions.lua:557",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "missing": "The sample book did not show these settings together with the indicated rows disabled."
    }
   ]
  },
@@ -732,14 +769,16 @@
     "condition": "The choice page ends with “Custom value…”, which opens a number editor",
     "builder": "patches/KoboMenuPanel.lua:673",
     "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "74030c0f23e69e57", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [306, 482, 568, 466], "bounds": [96, 440, 1072, 799], "stored": [284, 233], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 495, 339, 43], [448, 671, 368, 102], [136, 862, 992, 96], [136, 986, 992, 96], [136, 1110, 487, 96]], "backdrop": "page-rendering/custom-value", "context": "page-fit/choices"}
+    ]
    },
    {
     "tag": "reflow-on",
     "reach": "Layout › Zoom in a fixed-layout book",
     "condition": "Reflow is on: the fit, zoom, direction and overlap rows are disabled and Alignment works. With Reflow off it is the other way around.",
     "builder": "frontend/ui/data/koptoptions.lua:163",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "missing": "The sample book did not show these settings together with the indicated rows disabled."
    }
   ]
  },
@@ -797,10 +836,12 @@
    },
    {
     "tag": "choices",
-    "reach": "Layout › Columns in a fixed-layout book",
-    "condition": "Choose a zoom mode. Split modes also offer the number of rows or columns, direction and overlap.",
-    "builder": "patches/FernTextPage.lua:738–770",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "reach": "Layout › Columns › Zoom mode in a fixed-layout book",
+    "condition": "Zoom to offers Page, Content, Columns, Rows and Manual. A check marks the current mode.",
+    "builder": "patches/FernTextPage.lua:738–771 · frontend/ui/data/koptoptions.lua:280–298",
+    "pictures": [
+     {"asset": "51fe8ac96de25eb3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [124, 152, 1140, 846], "bounds": [0, 117, 1264, 872], "stored": [570, 423], "colors": ["#fffdf6", "#f3e9d7", "#efe1cb", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 230, 48], [28, 335, 82, 23], [47, 389, 280, 43], [35, 456, 65, 20], [49, 495, 1158, 60], [15, 580, 104, 19], [195, 604, 84, 27], [47, 635, 41, 45], [22, 703, 294, 35], [49, 777, 37, 7]], "backdrop": "page-layout/choices"}
+    ]
    }
   ]
  },
@@ -832,7 +873,9 @@
     "reach": "Layout › More page options › Text & language in a fixed-layout book",
     "condition": "Choice pages: Document Language, Forced OCR, Writing Direction and Document Columns",
     "builder": "patches/KoboMenuPanel.lua:648",
-    "missing": "The panel scene did not reach this Layout state with the needed book format or settings."
+    "pictures": [
+     {"asset": "4e276fb64b0b3b6c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [124, 152, 1140, 800], "bounds": [0, 117, 1264, 872], "stored": [570, 400], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 40], [28, 335, 82, 23], [47, 389, 193, 43], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [40, 826, 57, 19]], "backdrop": "page-layout/choices"}
+    ]
    }
   ]
  },
@@ -892,7 +935,7 @@
     "reach": "Hold a choice on a Text page",
     "condition": "“Set default %1 to %2?” with Set as default: this value for new books too",
     "pictures": [
-     {"asset": "2ed1ea99aec16b1d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 896, 55], [132, 856, 1000, 96]]}
+     {"asset": "2ed1ea99aec16b1d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 896, 55], [132, 856, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -900,7 +943,9 @@
     "reach": "Text page › Custom value… › Set as default",
     "condition": "The same question with the number of the editor",
     "builder": "frontend/ui/widget/configdialog.lua:1344",
-    "missing": "Not drawn apart from another state of this screen: the same question with another text."
+    "pictures": [
+     {"asset": "2ed1ea99aec16b1d", "kind": "render", "date": "2026-12-26", "note": "The same question shows the value you entered.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 896, 55], [132, 856, 1000, 96]], "context": "example"}
+    ]
    }
   ]
  },
@@ -917,84 +962,108 @@
     "reach": "Typography rules › Hyphenation › hold Enable hyphenation",
     "condition": "Enable hyphenation: Disable or Enable, the default marked with a star",
     "builder": "frontend/apps/reader/modules/readertypography.lua:327",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "659fdd0eee32c180", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 534, 1096, 610], "bounds": [96, 547, 1072, 585], "stored": [548, 305], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[134, 589, 762, 55], [137, 655, 972, 55], [137, 721, 224, 42], [141, 838, 456, 24], [136, 937, 125, 29], [136, 1045, 986, 29]], "backdrop": "reading-statistics/database-updated", "context": "page-hyphenation/page"}
+    ]
    },
    {
     "tag": "trust-soft-hyphens",
     "reach": "Typography rules › Hyphenation › hold Trust soft hyphens",
     "condition": "The same question for Trust soft hyphens",
     "builder": "frontend/apps/reader/modules/readertypography.lua:416",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "e950cf4e91be1ed9", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 534, 1096, 610], "bounds": [96, 547, 1072, 585], "stored": [548, 305], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[134, 589, 762, 55], [137, 655, 972, 55], [135, 721, 307, 55], [141, 838, 461, 24], [136, 937, 986, 29], [136, 1045, 113, 29]], "backdrop": "reading-statistics/database-updated", "context": "page-hyphenation/page"}
+    ]
    },
    {
     "tag": "algorithmic-hyphenation",
     "reach": "Typography rules › Hyphenation › hold Algorithmic hyphenation",
     "condition": "The same question for Algorithmic hyphenation",
     "builder": "frontend/apps/reader/modules/readertypography.lua:474",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "fd82459cbfa65271", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 534, 1096, 610], "bounds": [96, 547, 1072, 585], "stored": [548, 305], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[134, 589, 762, 55], [137, 655, 972, 55], [135, 721, 674, 55], [141, 838, 461, 24], [136, 937, 986, 29], [136, 1045, 113, 29]], "backdrop": "reading-statistics/database-updated", "context": "page-hyphenation/page"}
+    ]
    },
    {
     "tag": "soft-hyphens-only",
     "reach": "Typography rules › Hyphenation › hold Soft hyphens only",
     "condition": "The same question for Soft hyphens only",
     "builder": "frontend/apps/reader/modules/readertypography.lua:512",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "b542d9196026cfae", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 534, 1096, 610], "bounds": [96, 547, 1072, 585], "stored": [548, 305], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[134, 589, 762, 55], [137, 655, 972, 55], [135, 721, 692, 55], [141, 838, 461, 24], [136, 937, 986, 29], [136, 1045, 113, 29]], "backdrop": "reading-statistics/database-updated", "context": "page-hyphenation/page"}
+    ]
    },
    {
     "tag": "hanging-punctuation",
     "reach": "Typography rules › hold Hanging punctuation",
     "condition": "The same question for Hanging punctuation",
     "builder": "frontend/apps/reader/modules/readertypography.lua:619",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "992aa705693ffa35", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 534, 1096, 610], "bounds": [96, 547, 1072, 585], "stored": [548, 305], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[134, 589, 762, 55], [137, 655, 972, 55], [137, 721, 224, 42], [141, 838, 461, 24], [136, 937, 986, 29], [136, 1045, 113, 29]], "backdrop": "reading-statistics/database-updated", "context": "page-typography-rules/page"}
+    ]
    },
    {
     "tag": "embedded-languages",
     "reach": "Typography rules › hold Respect embedded lang tags",
     "condition": "Respect or ignore embedded lang tags",
     "builder": "frontend/apps/reader/modules/readertypography.lua:294",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "5a63c566edefd3e6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 458, 1096, 762], "bounds": [96, 471, 1072, 737], "stored": [548, 381], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[134, 513, 779, 55], [135, 579, 974, 55], [137, 645, 224, 42], [143, 762, 918, 31], [141, 800, 879, 31], [143, 838, 409, 31], [141, 914, 572, 31], [134, 1015, 114, 36], [136, 1123, 986, 36]], "backdrop": "reading-statistics/database-updated", "context": "page-typography-rules/page"}
+    ]
    },
    {
     "tag": "inverted-dialogs",
     "reach": "Document settings or Page turns › hold Invert document-related dialogs",
     "condition": "Whether new books invert document-related dialogs",
     "builder": "frontend/apps/reader/modules/readermenu.lua:242",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "f65395e2a77053b7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 568, 1096, 544], "bounds": [96, 580, 1072, 519], "stored": [548, 272], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#31382f"], "bands": [[136, 622, 973, 121], [143, 805, 220, 24], [136, 905, 986, 28], [134, 1014, 103, 27]], "backdrop": "reading-statistics/database-updated", "context": "page-turns/page"}
+    ]
    },
    {
     "tag": "page-turns",
     "reach": "Controls › Page turns › hold the inverted page turns row",
     "condition": "Left to right or right to left for new books",
     "builder": "frontend/ui/elements/page_turns.lua:148",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "92d1782ce97389ac", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 588, 1096, 502], "bounds": [96, 601, 1072, 477], "stored": [548, 251], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#252a24"], "bands": [[136, 655, 973, 55], [143, 784, 220, 24], [136, 883, 986, 38], [136, 991, 204, 38]], "backdrop": "reading-statistics/database-updated", "context": "page-turns/page"}
+    ]
    },
    {
     "tag": "partial-rendering",
     "reach": "Advanced › Documents in a book › hold Enable partial renderings",
     "condition": "Enable or disable partial renderings, with a longer text in a smaller font",
     "builder": "frontend/apps/reader/modules/readerrolling.lua:481",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "b8df33defb5f1efe", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 398, 1096, 882], "bounds": [96, 411, 1072, 857], "stored": [548, 441], "colors": ["#fffdf6", "#e7d4b7", "#525849", "#31382f"], "bands": [[136, 465, 973, 55], [141, 594, 836, 31], [142, 632, 961, 31], [141, 670, 293, 31], [140, 708, 838, 31], [142, 746, 956, 31], [143, 784, 876, 31], [141, 822, 918, 31], [143, 860, 927, 31], [143, 898, 605, 31], [141, 974, 975, 31], [136, 1073, 125, 29]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "fuzzy-search",
     "reach": "Dictionary settings › hold Enable fuzzy search",
     "condition": "Disable or enable fuzzy search",
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:1937",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "d758cfc09ee95ebc", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 420, 1096, 838], "bounds": [96, 433, 1072, 813], "stored": [548, 419], "colors": ["#fffdf6", "#e7d4b7", "#252a24", "#525849"], "bands": [[134, 475, 762, 55], [137, 541, 972, 55], [137, 607, 224, 42], [143, 724, 949, 31], [142, 762, 945, 31], [142, 800, 845, 31], [141, 838, 938, 31], [142, 876, 333, 31], [141, 952, 456, 24], [136, 1051, 125, 29], [136, 1159, 986, 29]], "backdrop": "reading-statistics/database-updated", "context": "dictionary-settings/page"}
+    ]
    },
    {
     "tag": "font-history",
     "reach": "Font › Font settings › hold Sort fonts by recently selected",
     "condition": "“Do you want to clear the history of selected fonts?” with Clear",
     "builder": "frontend/apps/reader/modules/readerfont.lua:690",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "1b6ed39a04a2ff1b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 530, 1096, 620], "bounds": [96, 542, 1072, 595], "stored": [548, 310], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 584, 961, 55], [136, 650, 407, 42], [140, 773, 935, 38], [143, 819, 454, 38], [144, 865, 898, 38], [141, 911, 77, 29], [132, 1007, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "page-font-settings/page"}
+    ]
    },
    {
     "tag": "style-sheet",
     "reach": "Typography & styles › the style sheet row › hold a style sheet",
     "condition": "“Set default style to %1?” with the description of the style sheet",
     "builder": "frontend/apps/reader/modules/readertypeset.lua:464",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "da4c2cd69671d901", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 602, 1096, 476], "bounds": [96, 614, 1072, 452], "stored": [548, 238], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 686, 55], [140, 794, 977, 38], [142, 840, 273, 38], [132, 936, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "page-style-sheet/page"}
+    ]
    }
   ]
  },
@@ -1036,7 +1105,7 @@
     "condition": "“Would you like to generate an HTML document showing a text sample rendered with each available font?”",
     "builder": "frontend/apps/reader/modules/readerfont.lua:781",
     "pictures": [
-     {"asset": "35931817ed6a4e07", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 681, 1072, 318], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[133, 727, 989, 38], [134, 773, 853, 38], [132, 869, 1000, 96]]}
+     {"asset": "35931817ed6a4e07", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 681, 1072, 318], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[133, 727, 989, 38], [134, 773, 853, 38], [132, 869, 1000, 96]], "context": "page-font-settings/page"}
     ]
    },
    {
@@ -1044,7 +1113,7 @@
     "reach": "Agree to generate the font test document",
     "condition": "Where the document was made, and “Would you like to view it now?”",
     "pictures": [
-     {"asset": "4092cfd198cdac86", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 663, 843, 55], [144, 794, 381, 29], [141, 840, 628, 29], [132, 936, 1000, 96]]}
+     {"asset": "4092cfd198cdac86", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 663, 843, 55], [144, 794, 381, 29], [141, 840, 628, 29], [132, 936, 1000, 96]], "context": "page-font-settings/page"}
     ]
    },
    {
@@ -1070,7 +1139,7 @@
     "tag": "help",
     "reach": "Language, time & units › additional fallback fonts › About additional UI fallback fonts",
     "condition": "What the fonts are for, in a message box",
-    "missing": "A picture of this state with the current panel is missing."
+    "missing": "The message includes a real web address. The examples use invented addresses."
    },
    {
     "tag": "too-many",
@@ -1078,7 +1147,7 @@
     "condition": "“The number of allowed additional fallback fonts is limited to %1. Uncheck some of them if you want to add this one.”",
     "builder": "frontend/ui/elements/font_ui_fallbacks.lua:143",
     "pictures": [
-     {"asset": "f5132edff1c929b2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 635, 1072, 410], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 681, 881, 29], [135, 727, 207, 29], [135, 819, 895, 38], [132, 915, 1000, 96]]}
+     {"asset": "f5132edff1c929b2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 635, 1072, 410], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 681, 881, 29], [135, 727, 207, 29], [135, 819, 895, 38], [132, 915, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -1087,7 +1156,7 @@
   "id": "this-book-settings",
   "name": "This book’s settings",
   "where": "book",
-  "builder": "patches/FernTextPage.lua:939, 1079, 1120",
+  "builder": "patches/FernTextPage.lua:935–956, 1102–1156, 1202",
   "trigger": "Layout › More text options › This book’s settings",
   "measurements": "panel",
   "states": [
@@ -1098,6 +1167,10 @@
      {"asset": "6929375193095ddf", "kind": "render", "date": "2026-12-26", "note": "Real menu widgets in the panel scene.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#e9eee0", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [198, 278, 997, 40], [197, 385, 998, 40], [195, 493, 1000, 33], [196, 597, 327, 41], [187, 883, 1027, 86]]}
     ]
    }
+  ],
+  "opens": {"Tap the Size value": ["value-editor/book-size"]},
+  "behavior": [
+   "For an EPUB, the Size buttons change the value by one point. Tap the value to enter a half point with the decimal key."
   ]
  }
 ]

@@ -139,7 +139,7 @@ function M.quietly(text, callback)
 end
 
 -- A sheet row bound to a native button: same handler, hold and states.
-local function row(entry, overrides)
+local function row(entry, overrides, on_choose)
     local b, k = entry.button, entry.known or {}
     local r = {
         id = entry.key, icon = k.icon, arrow = k.arrow,
@@ -155,6 +155,17 @@ local function row(entry, overrides)
     -- a label (M.pluginLabel).
     if not r.text_func and (r.text == nil or r.text == "") then r.text = M.pluginLabel(b) end
     for key, value in pairs(overrides or {}) do r[key] = value end
+    if on_choose then
+        for _, key in ipairs{ "callback", "hold_callback" } do
+            local callback = r[key]
+            if callback then
+                r[key] = function(...)
+                    on_choose()
+                    return callback(...)
+                end
+            end
+        end
+    end
     return r
 end
 
@@ -204,7 +215,7 @@ local function isWord(hl)
 end
 
 -- The selection sheet model: { kind, page } where page is a sheet root page.
-function M.selectionModel(hl, index)
+function M.selectionModel(hl, index, on_choose)
     local list, by_key = M.collect(hl, index)
     local selected = hl.selected_text or {}
     local word = index == nil and isWord(hl)
@@ -218,7 +229,7 @@ function M.selectionModel(hl, index)
             return nil
         end
         used[key] = true
-        return row(entry, overrides)
+        return row(entry, overrides, on_choose)
     end
 
     -- Voice: original narration first when the book has it (or may have it),
@@ -267,8 +278,7 @@ function M.selectionModel(hl, index)
     tool(take("08_share_text"))
     for _i, entry in ipairs(list) do
         if not used[entry.key] then
-            used[entry.key] = true
-            tools[#tools + 1] = row(entry)
+            tool(take(entry.key))
         end
     end
     if #tools > 0 then
@@ -397,15 +407,29 @@ end
 -- ── Selection (stock onShowHighlightMenu) ───────────────────────────────
 function M.showSelection(hl, index)
     if not hl.selected_text then return end
-    local model = M.selectionModel(hl, index)
+    local start = hl.selected_text.extension_start
+    local annotations = package.loaded.fern_reading_annotations
+    local document = hl.ui.document
+    local model = M.selectionModel(hl, index, start and function() start = nil end)
     local page = model.page
     local sheet
     sheet = Sheet:new{
         name = "kobo_selection_sheet", title = page.title, icon = page.icon, rows = page.rows, kind = model.kind,
         quote = page.quote, quote_lines = page.quote_lines,
         anchor = function() return M.anchor(hl, index) end,
+        onBack = start and function(self)
+            if start then return self:onClose() end
+        end,
         tap_close_callback = function()
             if hl.hold_pos then hl:clear() end
+            if start and annotations and document and hl.ui.document == document then
+                -- Only an unsaved start left the list. A saved one can
+                -- move if a bookmark was added while the sheet was open.
+                local at = util.arrayContains(hl.ui.annotation.annotations, start)
+                if not at and start.is_tmp then at = annotations.restore(hl.ui, start) end
+                if at then hl.highlight_idx, hl.select_mode = at, true end
+                start = nil
+            end
         end,
         close_callback = function()
             if hl.highlight_dialog == sheet then hl.highlight_dialog = nil end
@@ -706,6 +730,24 @@ if not disabled() then pcall(M.wordMenuDefault, G_reader_settings) end
 -- sheet. Its saved value goes.
 if G_reader_settings and G_reader_settings:has("kobo_dict_close_to_sheet") then
     G_reader_settings:delSetting("kobo_dict_close_to_sheet")
+end
+
+-- The start of Extend selection is a slot in the ordered annotations.
+-- Bookmark actions can shift that slot while the selection is still open.
+if not ReaderHighlight.onAnnotationsModified then
+    function ReaderHighlight:onAnnotationsModified(items)
+        if not self.select_mode or disabled() then return end
+        local start, changed = self.highlight_idx, items.index_modified
+        if not start or not changed then return end
+        if changed > 0 and changed <= start then
+            self.highlight_idx = start + 1
+        elseif changed < 0 and -changed < start then
+            self.highlight_idx = start - 1
+        elseif changed == -start then
+            self.select_mode, self.highlight_idx = false, nil
+            UIManager:setDirty(self.dialog, "ui", self.view.flipping:getRefreshRegion())
+        end
+    end
 end
 
 -- Record stock's single-word signal for the selection the release will show.

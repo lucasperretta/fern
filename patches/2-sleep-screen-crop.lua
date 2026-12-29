@@ -720,7 +720,13 @@ end
 function Crop.source()
     if G_reader_settings:readSetting("screensaver_type") ~= "cover" then return nil, "off" end
     local probe = setmetatable({}, { __index = SleepScreen })
-    setup(probe)
+    -- When the cover is excluded or missing, stock setup picks a fallback
+    -- picture. Only sleep should advance that sequence.
+    local key = "screensaver_cycle_index"
+    local index = G_reader_settings:readSetting(key)
+    local ok, err = pcall(setup, probe)
+    if G_reader_settings:readSetting(key) ~= index then G_reader_settings:saveSetting(key, index) end
+    if not ok then error(err, 0) end
     if probe.screensaver_type == "cover" and probe.image then return probe.image end
     return nil, "none"
 end

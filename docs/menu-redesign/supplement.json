@@ -345,10 +345,10 @@
     "key": "frontlight",
     "path": [
       "Frontlight",
-      "Brightness, including Off at 0%"
+      "Brightness (0% turns off the light)"
     ],
     "source": "patches/FernLightWindow.lua",
-    "line": 261
+    "line": 403
   },
   {
     "key": "frontlight",
@@ -357,7 +357,7 @@
       "Warmth"
     ],
     "source": "patches/FernLightWindow.lua",
-    "line": 267
+    "line": 419
   },
   {
     "key": "frontlight",
@@ -366,7 +366,7 @@
       "Warmth schedule, when active"
     ],
     "source": "patches/FernLightWindow.lua",
-    "line": 170
+    "line": 171
   },
   {
     "key": "frontlight",
@@ -375,7 +375,7 @@
       "Night mode"
     ],
     "source": "patches/FernLightWindow.lua",
-    "line": 185
+    "line": 187
   },
   {
     "key": "frontlight",
@@ -384,7 +384,7 @@
       "Advanced"
     ],
     "source": "patches/FernLightWindow.lua",
-    "line": 186
+    "line": 203
   },
   {
     "key": "network_wifi",

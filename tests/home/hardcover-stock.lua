@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua patches/KoboTheme.lua
 -- covers: tests/support/stock-plugin.lua patches/FernPlugin.lua
 -- covers: patches/2-fern-hardcover-stock.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
 -- tier: everyday
@@ -125,23 +126,30 @@ for _, class in ipairs({ GridItem, ListItem }) do
     row:free()
 end
 has_cover = false
-local without = item(ListItem, "history")
-check(getmetatable(picture(without, ListItem)) ~= ImageWidget, "a book without a cover has none to bind")
-without:free()
+for _, class in ipairs({ ListItem, GridItem }) do
+    local without = item(class, "history")
+    check(getmetatable(picture(without, class)) == ImageWidget, "a book without artwork has a Hills cover")
+    without:free()
+end
 has_cover = true
 
 do -- Book status, and the Sleep screen that uses the same widget.
     local function group(readonly)
         local face = W.Font:getFace("cfont")
         return setmetatable({ readonly = readonly, small_font_face = face, medium_font_face = face, large_font_face = face, summary = {}, total_pages = 100, generateRateGroup = function() return W.class{}:new{ dimen = { w = 1, h = 1 } } end,
-            ui = { doc_props = {}, getCurrentPage = function() return 20 end, bookinfo = { getCoverImage = function() return cover(90, 180) end } },
+            ui = { doc_props = {}, getCurrentPage = function() return 20 end, bookinfo = { getCoverImage = function() return has_cover and cover(90, 180) or nil end } },
         }, { __index = BookStatus }):genBookInfoGroup()
     end
     local details, sleep = group(false), group(true)
     bound(details[1][2], "Book status")
-    plain(sleep[1][2], "the Sleep screen")
+    bound(sleep[1][2], "a real picture on the Sleep screen")
     details:free()
     sleep:free()
+    has_cover = false
+    sleep = group(true)
+    check(getmetatable(sleep[1][2]) ~= ImageWidget, "no Hills on the Sleep screen")
+    sleep:free()
+    has_cover = true
 end
 
 do -- A Calibre result, with and without Fern's shadow around the notice.

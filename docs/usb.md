@@ -6,7 +6,21 @@ Connect a data cable and tap **Connect** at Kobo Home. The reader mounts at `/Vo
 
 On the Mac, an exported disk can be present without a mounted volume: check both. If the human answers that they are back at Kobo Home, recheck the cable and mount state and bring up the Connect prompt once more (over SSH if needed, using the cable-state checks below). The cable can stay attached after eject. Menu files are under `.adds/nm/` and the SSH payload is under `.adds/local-ssh/`; their sources are in `nickelmenu/` and `ssh/`.
 
-Exporting USB storage drops an active SSH session; see [local SSH](local-ssh.md) for reconnecting. KOReader's own USB mode failed on v2026.07.1 with this firmware, so transfers always use the Connect prompt at Kobo Home. That mode is KoboUSBMS, a separate program that KOReader unpacks into memory; the picture it shows while it shares the storage is Fern's frond. [The Fern name patch for `koreader.sh`](../patches/koreader-v2026.07.1-fern-brand.patch) copies `patches/kobo-menu-icons/fern-usb-session.png` over the unpacked picture, in the USB branch only. If the copy fails, sharing starts with the unpacked one. The program's own texts stay. Tests: `tests/radio/kobo-home.py`, and `tests/panel/logo-scan.py`, which looks inside the archive. The versioned software is cataloged in [recovery and upgrades](recovery-upgrade.md).
+For transfers, use **Connect** at Kobo Home. Exporting storage drops an active SSH session. See [local SSH](local-ssh.md) for reconnecting.
+
+## 🔌 Start USB storage
+
+Fern's **Start USB storage** uses KoboUSBMS, a separate program that KOReader unpacks into memory. This method failed on v2026.07.1 with firmware 6. [The Fern name patch for `koreader.sh`](../patches/koreader-v2026.07.1-fern-brand.patch) copies Fern's frond (`patches/kobo-menu-icons/fern-usb-session.png`) over the unpacked picture for this session only. If the copy fails, sharing starts with the unpacked one. The program keeps its own text and the large USB sign. The versioned software is cataloged in [recovery and upgrades](recovery-upgrade.md).
+
+On the Kobo Libra Colour, firmware 6 can expose `battery` in place of `bd71827_bat` under `/sys/class/power_supply/`. Fern's Lua battery patch cannot help [KoboUSBMS](https://github.com/koreader/KoboUSBMS/tree/d1d916655b1406780f12ba0c2442b6a901e75929). It starts after the reader closes. If it cannot open the old status file, it can wait 60 seconds for a cable already attached. A USB controller in use is a separate reason to refuse sharing.
+
+The last hunk of the [start script patch](../patches/koreader-v2026.07.1-fern-brand.patch) follows [upstream's path order](https://github.com/koreader/KoboUSBMS/pull/15). It requires a readable pair of `status` and `capacity` files, old name first. It checks `charger_type` separately under the old name, the new name and `ac/device`. Without a charger file it keeps the stock program so the new battery path alone cannot enable sharing with a wall charger. This applies to **Start USB storage**, **Share** and automatic sharing.
+
+The script checks the unpacked program's SHA-256 and changes up to three path strings in a temporary copy. It checks the whole result against the expected SHA-256 for those paths. An unknown version, a failed copy or a copy that cannot start leaves the original in charge. If KoboUSBMS refuses to share or times out before it unmounts storage, Fern opens again without a second attempt. If storage may already have been unmounted, KOReader's shutdown safeguard applies. Never start a second export or interrupt a possible write.
+
+The release package carries only the script change. For KOReader v2026.07.1 kobov5, `data/KoboUSBMS.tar.gz` has SHA-256 `1447fd7a5bfe41930bb23a57e411db08a6d132b0e346f1d4e88f29b9f670967b`. Run `tests/run-host.sh --only radio/kobo-home panel/logo-scan` to check the selected bytes and frond. Host tests cannot establish a mount or safe eject. Keep using **Connect** at Kobo Home until a device test confirms both and the return to Fern.
+
+A stock KOReader update can replace the start script. Check for the upstream fix before carrying this hunk forward. To undo only this change, remove the last hunk and rebuild with the same inputs, or restore the previous Fern start script from the matching backup. The installed archive never changes.
 
 ## 🧰 Manifest batch transfer tool
 

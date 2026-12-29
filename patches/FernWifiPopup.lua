@@ -346,7 +346,7 @@ function M:view()
     -- A confirmed open connection can share its name with a saved
     -- protected network. Only the live profile owns Connected.
     local open = self.open_link
-    if open and (open.ssid ~= ssid or open.id ~= active.id or
+    if open and not (active and active.pending) and (open.ssid ~= ssid or open.id ~= active.id or
             open.bssid and open.bssid ~= "any" and open.bssid ~= active.bssid) then
         self.open_link = nil
     end
@@ -849,7 +849,7 @@ function M:password(item, draft, error_code)
     local handle = editor.handleEvent
     function editor:handleEvent(event)
         -- Close the keyboard before its input field frees it.
-        if event.handler == "CloseWidget" then return self:onCloseWidget() end
+        if event.handler == "onCloseWidget" then return self:onCloseWidget() end
         return handle(self,event)
     end
     function editor:free()
@@ -868,6 +868,7 @@ function M:password(item, draft, error_code)
     editor.onCloseDialog = editor.onBack
     adjust()
     model.child = editor
+    W.routeKeyboardGestures(field)
     UI:show(editor)
     field:onShowKeyboard()
     return editor

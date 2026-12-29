@@ -68,7 +68,7 @@ end
 
 local function clean(s)
     if type(s) ~= "string" then return end
-    s = s:gsub("%s+", " "):match("^%s*(.-)%s*$")
+    s = require("util").fixUtf8(s, ""):gsub("%s+", " "):match("^%s*(.-)%s*$")
     if s ~= "" then return s end
 end
 
@@ -557,7 +557,7 @@ function M.paint(item, bb, x, y)
     blit(bb, cover.bitmap, cx, cy, 0, 0, cw, ch)
     if Screen.night_mode then bb:invertRect(cx, cy, cw, ch) end
     if frame.dim then bb:lightenRect(cx, cy, cw, ch) end
-    if hardcover then hardcover.front(bb, cx, cy, cw, ch, dx, dy, 0) end
+    if hardcover then hardcover.front(bb, cx, cy, cw, ch, dx, dy) end
 
     -- Gesture ranges hold the original geometry by reference. The grid
     -- also uses the frame for the selection mark and the download badge.

@@ -2,6 +2,7 @@
 -- covers: assets/home-backgrounds/* patches/2-clean-library-grid.lua patches/FernCurrentBook.lua
 -- covers: patches/FernHardcover.lua patches/KoboTheme.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- Home background and Show shelves: the choices, one shared crop behind status bar, covers and Home footer,
 -- the place of every ledge in every grid, Hardcover on its ledge, and shelves that follow the palette.

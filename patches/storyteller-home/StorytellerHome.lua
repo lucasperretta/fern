@@ -138,6 +138,10 @@ local function clearJob(job, discard_partial)
     os.remove(job.output .. ".new")
     os.remove(job.output .. ".progress")
     os.remove(job.output .. ".progress.new")
+    if job.is_download then
+        os.remove(job.output .. ".identity-checked")
+        os.remove(job.output .. ".identity-checked.new")
+    end
     if job.partial and (discard_partial or not job.is_download) then
         os.remove(job.partial)
         os.remove(job.partial .. ".resume")
@@ -412,6 +416,7 @@ function Home:searchSnapshot()
 end
 
 function Home:dispose()
+    if self.search_refresh then self.search_refresh.cancel(self.chooser) end
     if self.sync_popup then self.sync_popup:close() end
     if self.sort_sheet then self.sort_sheet:close() end
     -- Folder actions / selection Actions (plus_dialog) and the footer More sheet.
@@ -571,7 +576,7 @@ watchNetworkEvent("onResume", false, true)
 function Home:attachSearch(chooser, width, height)
     if not self.search_open or chooser ~= self.chooser then return end
     if not self.search then
-        local field = Search.new(self, width, height)
+        local field = Search.new(self, width, height, Search.HOME_DELAY)
         self.search = field
         local show_keyboard = self.show_search_keyboard ~= false
         self.show_search_keyboard = nil
@@ -597,6 +602,7 @@ function Home:toggleSearch()
     local old = self.search
     self.search_open = not self.search_open
     if not self.search_open then
+        if self.search_refresh then self.search_refresh.cancel(self.chooser) end
         self.search, self.query = nil, ""
         self:forgetFolders()
     end
@@ -655,13 +661,19 @@ function Home:showSortMenu()
 end
 
 function Home:setQuery(query)
-    if not self.search or query == self.query and not self.folders_moved then return end
+    if not self.search then return end
+    local covers = self.search.covers_changed
+    if query == self.query and not self.folders_moved and not covers then return end
     local reset = query ~= self.query
     self.query, self.folders_moved = query, nil
     -- The grid patch reads this to repaint search results without a flash.
     self.search_update = true
     self:rebuild(reset)
     self.search_update = nil
+    if covers then
+        self.search.covers_changed = nil
+        if self.book_popup then self.book_popup:refreshSoon() end
+    end
 end
 
 local function readIdentity(item, bookinfo)
@@ -722,7 +734,7 @@ function Home:readFolders()
         if self.query == "" or not self:folderResultsMoved() then return end
         self.folders_moved = true
         -- Text that waits for the pause in typing brings these results along.
-        if not self.search.pending then self:setQuery(self.query) end
+        if not (self.search.pending or self.search.closing) then self:setQuery(self.query) end
     end)
 end
 
@@ -1021,12 +1033,13 @@ end
 -- list, its order and its page stay as they are. A book that Storyteller has in
 -- several series counts for its first one only.
 -- uuid: the book's Storyteller id, if known. path: its file, if it is here.
-function Home:seriesBooks(uuid, path, name, folder_items)
+-- An availability check uses known volumes and only looks up folder metadata
+-- if it still needs to find one. Linked copies are resolved when the row is tapped.
+function Home:seriesBooks(uuid, path, name, folder_items, availability_only)
     local listed, state = self.listed, self.state
     if not listed then return end
-    -- Only while Search is open: nothing is read for this.
     local folder_books = self.folder_books or {}
-    if folder_books[1] then self:linkFolderBooks(listed.matched) end
+    if not availability_only and folder_books[1] then self:linkFolderBooks(listed.matched) end
     local own
     for _, items in ipairs(path and { listed.items, folder_books } or {}) do
         for _, item in ipairs(items) do
@@ -1105,13 +1118,19 @@ function Home:seriesBooks(uuid, path, name, folder_items)
             here[id] = true
         end
     end
-    for _, item in ipairs(folder_items or {}) do
-        local info = item.is_file and listed.bookinfo and listed.bookinfo:getBookInfo(item.path, false)
-        if info and addFile(item, info) then
-            local linked = readIdentity(item)
-            if linked then here[linked] = true end
+    local function addFolderBooks()
+        for _, item in ipairs(folder_items or {}) do
+            if item.is_file and listed.bookinfo and item.path ~= path and not paths[item.path] then
+                local ok, info = pcall(listed.bookinfo.getBookInfo, listed.bookinfo, item.path, false)
+                if ok and info and addFile(item, info) then
+                    if availability_only then return true end
+                    local read, linked = pcall(readIdentity, item)
+                    if read and linked then here[linked] = true end
+                end
+            end
         end
     end
+    if not availability_only then addFolderBooks() end
     if state then
         for id, matched in pairs(listed.matched) do
             if lfs.attributes(matched, "mode") == "file" then here[id] = true end
@@ -1129,6 +1148,37 @@ function Home:seriesBooks(uuid, path, name, folder_items)
                 end
             end
         end
+        if not availability_only and folder_items and folder_items[1] then
+            local missing = {}
+            for _, book in ipairs(state.books) do
+                if not here[book.uuid] and place({}, book) then missing[book.uuid] = book end
+            end
+            if next(missing) then
+                -- A linked file can stand for a volume even without local series metadata.
+                local linked_files = {}
+                for _, item in ipairs(folder_items) do
+                    if item.is_file and item.path ~= path and not paths[item.path] then
+                        -- A settings file can disappear while DocSettings is opening it.
+                        local ok, id = pcall(readIdentity, item)
+                        local attr = ok and missing[id] and lfs.attributes(item.path)
+                        if attr and attr.mode == "file" then
+                            linked_files[#linked_files + 1] = { path = item.path, text = item.text,
+                                attr = item.attr or attr, storyteller_uuid = id,
+                                storyteller_cover_book = item.storyteller_cover_book or missing[id] }
+                        end
+                    end
+                end
+                for id, item in pairs(lastReadCopies(linked_files)) do
+                    local ok, info
+                    if listed.bookinfo then
+                        ok, info = pcall(listed.bookinfo.getBookInfo, listed.bookinfo, item.path, false)
+                    end
+                    -- Open and hold this entry by its local path, as with other folder copies.
+                    item.storyteller_uuid = nil
+                    if addFile(item, ok and info or {}, missing[id]) then here[id] = true end
+                end
+            end
+        end
         for _, book in ipairs(state.books) do
             local member, index = place({}, book)
             if member and not here[book.uuid] then
@@ -1136,6 +1186,7 @@ function Home:seriesBooks(uuid, path, name, folder_items)
             end
         end
     end
+    if availability_only then return found[1] ~= nil or addFolderBooks() end
     if #found == 0 then return end
     Model.sort(found, "series")
     local entries = {}
@@ -1164,6 +1215,10 @@ function Home:updateVisibleCovers()
     if not self.visible() then return end
     for book, known in pairs(self.cover_on_screen) do
         if (self:coverFor(book) or false) ~= known then
+            if self.search and (self.search.pending or self.search.closing) then
+                self.search.covers_changed = true
+                return
+            end
             self:rebuild(false)
             if self.book_popup then self.book_popup:refreshSoon() end
             return
@@ -1344,6 +1399,15 @@ local startCovers, startFullCovers
 local function continueCovers()
     local current = accountState()
     if current and (current.covers_waiting or current.full_covers_waiting) then startFullCovers(current) end
+end
+
+-- Account also calls this outside Home, where no controller can stop the batch.
+package.loaded.storyteller_home_stop_old_covers = function()
+    local job = coverWorker()
+    if not job or job.state == accountState() then return end
+    job.state[job.kind == "covers_job" and "covers_waiting" or "full_covers_waiting"] = true
+    stopJob(job, false)
+    continueCovers()
 end
 
 function startFullCovers(state)
@@ -1621,7 +1685,9 @@ local function savePositions(state, open_uuid, open_path, finished)
     local ok, BookSync = pcall(require, "StorytellerBookSync")
     if not ok or type(BookSync) ~= "table" or not BookSync.waitingPlaces then return end
     local view = state.view
-    local places = BookSync.waitingPlaces(G_reader_settings:readSetting("storyteller_sync"), function(uuid)
+    local places = BookSync.waitingPlaces(G_reader_settings:readSetting("storyteller_sync"), function(uuid, path)
+        local note = removedBooks()[uuid]
+        if removed_unreadable or note and note.path == path then return nil, true end
         local download = state.downloads[uuid]
         return view and view.local_books and view.local_books[uuid] or type(download) == "table" and download.path
     end, open_uuid, open_path)
@@ -1765,12 +1831,12 @@ function Home:refresh(manual, reconnect, on_request, retry)
         if receipt.requested then askRefusedAgain(state) end
         dropOldCovers(state)
         pruneFullCovers(state)
-        startCovers(state, receipt.requested)
         -- The server accepts the sign-in: a download queue it stopped goes on.
         -- Only when this request was sent after that stop: an older one may
         -- have been answered before the sign-in expired.
         acceptSignIn(state, refusal)
         if accountState() ~= state then return end
+        startCovers(state, receipt.requested)
         if stopped and state.sign_in_expired == stopped then
             state.sign_in_expired = nil
             continueQueue()
@@ -1781,7 +1847,11 @@ function Home:refresh(manual, reconnect, on_request, retry)
         askIdentity(state, false, true)
         if receipt.requested then
             -- Let a check already in flight settle before choosing the places.
-            if state.identity_job then state.save_after_identity = true else savePositions(state) end
+            if not state.identity and checkingIdentity(state) then
+                state.save_after_identity = true
+            else
+                savePositions(state)
+            end
         end
     end)
     if started then
@@ -2639,6 +2709,14 @@ local function restoreRemoved(uuid, path)
         if access then lfs.touch(real, access, modified) end
     end
     require("ui/widget/booklist").resetBookInfoCache(path)
+    -- A different book can now own the old path and its sidecar.
+    if path ~= record.path then
+        local waiting = G_reader_settings:readSetting("storyteller_waiting")
+        if waiting and waiting[uuid] == record.path then
+            waiting[uuid] = path
+            G_reader_settings:saveSetting("storyteller_waiting", waiting)
+        end
+    end
     removedBooks()[uuid] = nil
     if not saveRemovedBooks() then
         removedBooks()[uuid] = record
@@ -3221,7 +3299,9 @@ end
 -- The server accepted a request that was sent after this refusal: a catalog
 -- refresh, or a download that receives data. A sign-out then ends the queue again.
 function acceptSignIn(state, refusal)
-    if not refusal or state.refused ~= refusal then return end
+    -- Sign out in the file browser can leave a reply waiting for its poll
+    -- before Home has put the refused queue aside.
+    if not refusal or state.refused ~= refusal or accountState() ~= state then return end
     state.refused, state.sign_in_notice = nil, nil
     if hasQueue(state) then saveQueue(state) end
     local view = currentView(state)
@@ -3434,6 +3514,20 @@ local function learnIdentity(state, account)
     if item or hasQueue(state) then saveQueue(state, item ~= nil) end
 end
 
+-- The first report from the worker settles the check. A later download
+-- result must not repeat the save, even if the first save has already ended.
+local function resumePositionSave(state, entry)
+    if entry then
+        if not entry.asks_identity then return end
+        entry.asks_identity = nil
+    end
+    if not state.save_after_identity then return end
+    state.save_after_identity = nil
+    if accountState() == state and not pcall(savePositions, state) then
+        logger.warn("Storyteller Home: could not start saving waiting positions")
+    end
+end
+
 -- A kept queue may be this account's: ask the server, in a worker, so nobody
 -- waits. A download asks by itself (launchDownload). Only on connected Wi-Fi, and
 -- once for a connection or a catalog refresh. An answer that arrives after another
@@ -3455,10 +3549,7 @@ function askIdentity(state, own, contact)
     end, nil, function(result)
         learnIdentity(state, result and result.account)
         if state.identity and (state.kept_queue or accountState() == state) then continueQueue() end
-        if state.save_after_identity then
-            state.save_after_identity = nil
-            if accountState() == state then savePositions(state) end
-        end
+        resumePositionSave(state)
     end)
 end
 
@@ -3536,6 +3627,9 @@ local function publishOnce(entry, publish)
                 if view and record and lfs.attributes(record.path, "mode") == "file" then view:rebuild(false) end
             end)
         end
+        -- Let the download finish recording the book and restoring its
+        -- settings before the independent Sync reads any waiting positions.
+        resumePositionSave(entry.state, entry)
         if not ok then error(err, 0) end
     end
 end
@@ -3567,11 +3661,17 @@ local function launchDownload(entry, again)
             return
         end
         local downloaded = readJSON(path .. ".progress")
-        if not downloaded then return end
+        if not downloaded then
+            if entry.asks_identity and lfs.attributes(path .. ".identity-checked", "mode") == "file" then
+                resumePositionSave(state, entry)
+            end
+            return
+        end
         if downloaded.account and not state.identity then
             learnIdentity(state, downloaded.account)
             settleKept(state)
         end
+        resumePositionSave(state, entry)
         if downloaded.accepted then acceptSignIn(state, refusal) end
         local value = downloaded.label
         local job = state[key]
@@ -3594,7 +3694,12 @@ local function launchDownload(entry, again)
             -- No answer, or an error here, changes nothing for the download.
             local asked, named = pcall(Transport.identity, state.settings)
             account = asked and named or nil
-            if account then report() end
+            if account then
+                report()
+            else
+                -- Sync can save places from this sign-in even without a name.
+                writeWhole(path .. ".identity-checked", "checked")
+            end
         end
         local updated = 0
         local ok, extension, failure = Transport.download(state.settings, book, partial, function(bytes, total)
@@ -3624,6 +3729,14 @@ local function launchDownload(entry, again)
             connection = failure == "offline" or failure == "retry",
             sign_in = failure == "login" or failure == "signed_out" }
     end, progress, publishOnce(entry, function(result)
+        -- A worker that was stopped just after it moved the file has no result.
+        local done = result and result.path and result or not result and finishedDownload(uuid) or nil
+        if not done and accountState() ~= state then
+            -- Queue cleanup will keep or discard it according to the sign-in
+            -- that ended. A late failure must not change that decision.
+            entry.waiting = true
+            return
+        end
         local view = currentView(state)
         learnIdentity(state, result and result.account)
         if result and result.accepted then acceptSignIn(state, refusal) end
@@ -3658,8 +3771,6 @@ local function launchDownload(entry, again)
             noticeExpiredSignIn(state)
             return
         end
-        -- A worker that was stopped just after it moved the file has no result.
-        local done = result and result.path and result or not result and finishedDownload(uuid) or nil
         if not done then
             -- Any other failure leaves the queue and is not tried again by itself.
             -- No result: the worker crashed or the kernel killed it. The partial
@@ -3681,8 +3792,10 @@ local function launchDownload(entry, again)
         queueChanged(state, 1)
         if view then view:rebuild(false) end
         notifyBook(state, uuid)
-        if accountState() == state then showSign("download", book.title) end
-        startFullCovers(state)
+        if accountState() == state then
+            showSign("download", book.title)
+            startFullCovers(state)
+        end
     end), entry)
     if started then
         notifyBook(state, uuid)
@@ -3716,7 +3829,9 @@ function continueQueue(retry, again)
 end
 
 function Home:cancelDownload(uuid, account, expected)
-    local _, _, job = self:resolveBook(uuid, account)
+    -- Sync can drop the edition while its Cancel download row is still open.
+    if not account or account ~= self.state or account ~= accountState() then return end
+    local job = account[downloadKey(uuid)]
     if not job or job ~= expected then return end
     newRun()
     if job.waiting then
@@ -3727,6 +3842,16 @@ function Home:cancelDownload(uuid, account, expected)
         removePartial(job.partial)
     elseif stopJob(job, true, true) then
         leaveQueue(job)
+        -- Cancel download did not cancel Sync. Release the interrupted
+        -- check for the catalog reply, or take it over if it already arrived.
+        local catalog = account.catalog_job
+        if job.asks_identity and (account.save_after_identity or catalog and catalog.receipt.requested) then
+            account.identity_asked = nil
+            if account.save_after_identity then
+                askIdentity(account, false, true)
+                if not checkingIdentity(account) then resumePositionSave(account) end
+            end
+        end
     else
         -- The worker won the race: its normal poll committed the verified file.
         return

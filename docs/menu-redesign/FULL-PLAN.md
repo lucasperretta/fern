@@ -859,7 +859,7 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Home panel → Settings → Screen & light → Frontlight
 
-- Brightness, including Off at 0%
+- Brightness (0% turns off the light)
 - Warmth
 - Warmth schedule, when active
 - Night mode
@@ -2799,7 +2799,7 @@ Each path below is a screen or submenu. The bullets are its controls. Repeated d
 
 ### Reader panel → Settings → Screen & light → Frontlight
 
-- Brightness, including Off at 0%
+- Brightness (0% turns off the light)
 - Warmth
 - Warmth schedule, when active
 - Night mode

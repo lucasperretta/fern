@@ -1,7 +1,9 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: tests/support/stock-plugin.lua patches/FernPlugin.lua
 -- covers: patches/2-fern-book-info.lua patches/FernStatistics.lua
 -- covers: patches/FernWindow.lua patches/KoboTheme.lua patches/FernHardcoverCover.lua
+-- covers: patches/FernHardcover.lua
 -- tier: everyday
 -- Book status, the end of a book, its information and Reading statistics over stock's own classes:
 -- 1. a status, a rating and a review are saved when they are chosen, and closing or Cancel saves nothing;
@@ -99,9 +101,16 @@ local function icons(name)
     return n
 end
 
+local function hasHills()
+    for _, part in ipairs(canvas().items) do
+        local widget = part.widget
+        if widget and (widget.image or widget[1] and widget[1].image) then return true end
+    end
+end
 -- 1. Book status.
 local closed = 0
 status:onShowBookStatus(function() closed = closed + 1 end)
+check(hasHills(), "Book status shows Hills")
 tap("close")
 eq(summary.status, "reading", "× changes nothing")
 eq(flushed, 0, "and writes nothing")
@@ -158,6 +167,7 @@ k.screen:setRotationMode(0)
 local function ending() clear(); ran = {}; status:onEndOfBook(); return top() end
 summary.status = "reading"
 ending()
+check(hasHills(), "the final page shows Hills")
 eq(count(), 1)
 UIManager:_checkTasks()
 eq(canvas():control("next_file").enabled, false, "the last file of a folder has no next one")
@@ -775,6 +785,7 @@ eq(displayed, 1, "a cover nobody looked for yet is still looked for")
 local info_of = { cover_fetched = "Y" }
 package.loaded.bookinfomanager = { getBookInfo = function() return info_of end }
 clear(); show()
+check(hasHills(), "Book information shows Hills")
 check(find("cover"))
 local told
 for _i, item in ipairs(canvas().items) do told = told or item.widget and item.widget.text == _("No cover image available.") end

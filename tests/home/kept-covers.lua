@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/storyteller-home/StorytellerHomeTile.lua
 -- tier: everyday
 --[[
@@ -10,7 +11,7 @@ cover before it is kept, is in finished-covers.lua; here the cover is kept as it
     already shown decodes nothing.
   - At most three pages are kept, room is made before each decode (also in jumps), and free memory is checked
     before each decode.
-  - A failed decode shows the stock fallback, is not kept, and is decoded again next time. A changed file, the
+  - A failed decode asks for a Hills cover, is not kept, and is decoded again next time. A changed file, the
     scaler setting and a new size each make a new decode. Closing Home frees what no tile shows, and never a
     bitmap a tile on screen shows.
 ]]
@@ -95,10 +96,10 @@ local controller = {
 }
 local menu = { perpage = PER, page = 1, page_num = PAGES, item_width = W, item_height = H,
     item_table = table_items, _storyteller_home = controller }
-local FakeCover = { new = function(_, o)
-    o.getSize = function(self) return { w = self.width, h = self.height } end
-    return o
-end }
+local function missing(tile)
+    return { filename = tile.entry.storyteller_book.title,
+        getSize = function() return { w = W, h = H } end }
+end
 
 -- The pixels and placement a stock decode gives (without kept covers).
 local function stockArtwork(file)
@@ -127,7 +128,7 @@ on_decode = watchPeak
 -- A tile as the grid builds it: what shapes the cover is in its key, and a decoded cover is handed over.
 local function updateTile(tile)
     local legacy = G_reader_settings:isTrue("legacy_image_scaling") and "legacy" or ""
-    if not Tile.update(tile, controller, FakeCover, W .. "|" .. H .. "|" .. legacy) then return false end
+    if not Tile.update(tile, controller, missing, W .. "|" .. H .. "|" .. legacy) then return false end
     local art = tile._storyteller_frame[1]
     if art._fern_source then
         Tile.keep(art._fern_source, art._bb, {})
@@ -242,16 +243,12 @@ T.check(decodedCount() == 4, "with memory still low, nothing more is kept: " .. 
 free_bytes = 512 * 1048576
 on_decode = watchPeak
 
--- A failed decode shows the stock fallback for that draw and is never kept.
+-- A failed decode asks for a Hills cover for that draw and is never kept.
 local failing = books[PER + 1].cover
 fail_next[failing] = true
 buildPage(2)
 local fallback = tiles[1]._storyteller_frame[1]
-fail_next[failing] = true
-local reference = stockArtwork(failing)
-T.check(fallback.file == failing and fallback._bb and fallback._bb:getType() == BB.TYPE_BB8
-    and pixels(fallback) == pixels(reference), "a failed decode shows the stock fallback, as before")
-reference:free()
+T.eq(fallback.filename, books[PER + 1].title, "a damaged picture uses the same title as a missing one")
 for key in pairs(decoded) do
     T.check(not key:find(failing, 1, true), "a failed decode is not kept")
 end

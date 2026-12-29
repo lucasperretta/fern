@@ -118,6 +118,7 @@ def load(changed=None):
             key = i + "/" + state["tag"]
             need(re.fullmatch(r"[a-z0-9-]+", state["tag"]) and key not in keys, f"{key}: a state tag is lowercase and used once")
             keys.add(key)
+            need(state.get("where", screen["where"]) in WHERE, f"{key}: where must be one of {WHERE}")
             need(bool(state.get("pictures")) != bool(state.get("missing")),
                  f"{key}: give either pictures, or missing with the reason")
             need("outdated" not in state or state.get("pictures"), f"{key}: only a state with a picture can be outdated")
@@ -133,6 +134,25 @@ def load(changed=None):
         for label, targets in screen.get("opens", {}).items():
             for target in targets:
                 need(target in keys, f"{screen['id']}: “{label}” opens {target}, which doesn't exist")
+    # A context uses the first picture of a specific state at the same screen size.
+    states = {s["id"] + "/" + t["tag"]: t for s in data["screens"] for t in s["states"]}
+    for key, state in states.items():
+        for picture in state.get("pictures", []):
+            context = picture.get("context")
+            if context and context != "example":
+                target = states.get(context, {}).get("pictures")
+                need(context != key and target and not target[0].get("context") and target[0]["frame"] == picture["frame"],
+                     f"{key}: context needs another state with a complete picture of the same size: {context}")
+            # Forms may have a keyboard and a wait window outside their main border.
+            if "windows" in picture:
+                need(context and context != "example" and picture["windows"], f"{key}: windows need a background")
+                width, height = picture["frame"]
+                for x, y, w, h in picture["windows"]:
+                    need(x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= width and y + h <= height,
+                         f"{key}: a window leaves the picture")
+            if "keyboardTop" in picture:
+                need(context and context != "example" and 0 < picture["keyboardTop"] < picture["frame"][1],
+                     f"{key}: give the top of the keyboard within the screen")
     for name, address in data["backdrops"].items():
         shown = [t for s in data["screens"] for t in s["states"] if s["id"] + "/" + t["tag"] == address]
         need(shown and shown[0].get("pictures"), f"reference.json: the backdrop {name} is taken from {address}, which has no picture")
@@ -271,8 +291,6 @@ def single(args):
         for screen in data["screens"]:
             for item in [screen, *screen["states"]]:
                 item.pop("builder", None)
-                if "missing" in item:
-                    item["missing"] = True
         page = compose(data, pictures)
     inside = "{\n" + ",\n".join(f'"{name}":"{base64.b64encode(pictures[name]).decode()}"' for name in sorted(used(load()))) + "\n}"
     for old, new in [LOADS, (json.dumps(FOLDER.name + "/").join(PICTURES), inside.join(PICTURES))]:
@@ -591,6 +609,19 @@ def check_browser(program, address):
             wrong = tab.evaluate("wrong")
             problems += [f"{width} px: {x}" for x in wrong]
             context.close()
+        # The Inspector must explain missing pictures even in the smaller single file.
+        single_file = copy.with_name("single.html")
+        single(argparse.Namespace(file=single_file, design=True))
+        tab = browser.new_context(offline=True).new_page()
+        tab.goto(single_file.as_uri() + "#" + address)
+        reasons = {s["id"] + "/" + t["tag"]: t["missing"] for s in load()["screens"]
+                   for t in s["states"] if "missing" in t}
+        problems += tab.evaluate('''reasons => Object.entries(reasons).flatMap(([key, reason]) => {
+            history.pushState({}, '', '#' + key);
+            render();
+            return $('.inspector').textContent.includes(reason) ? [] : [key + ' lacks a reason in the single file'];
+        })''', reasons)
+        tab.context.close()
         # A picture that isn't there must say so.
         for path in copy.with_name(FOLDER.name).iterdir():
             path.unlink()
@@ -614,6 +645,7 @@ BROWSER = """async()=>{
   for(const h of ['#'+from,'#'+groups[records[byId.get(id)].g][0]+'/'+to]){go(h);n++;
    if(records[current]?.id!==id||state(current)?.tag!==tag)wrong.push(h+' opens something else')}
   if(from!==to)continue;
+  if(state(current).missing&&!$('.inspector').textContent.includes(state(current).missing))wrong.push(to+' has no reason for its missing picture');
   for(let k=0;k<state(current).pics.length;k++){
    if(k)go('#'+to+'~'+k);
    const box=$('.viewport canvas');

@@ -14,6 +14,7 @@
 -- covers: patches/FernBluetoothPopup.lua patches/FernConnectionActions.lua patches/FernLightWindow.lua
 -- covers: patches/FernNumber.lua patches/FernWindow.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- Sync in the Home footer: quiet while the catalog can be reached, a window that says what is wrong when it
 -- can't, and the Sync badge, which shows only a problem that needs the user.

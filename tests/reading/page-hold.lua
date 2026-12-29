@@ -208,6 +208,28 @@ turned = {}
 press(FORWARD); release(FORWARD, 80000)
 got("onKeyPress:RPgFwd onKeyRelease:RPgFwd", "on down: a press whose release never came leaves nothing behind")
 
+-- A release during sleep never reaches UIManager. Closing the book must
+-- free the reader and document before another press of the same button.
+local weak = setmetatable({}, { __mode = "v" })
+local function closeAfterSleep()
+    local book = { name = "ReaderUI", document = {} }
+    weak[1], weak[2] = book, book.document
+    show(book)
+    press(FORWARD)
+    Device.screen_saver_mode = true
+    eq(Input:handlePowerManagementOnlyEv{ code = FORWARD, value = 0 }, "PowerRelease", "wake still works")
+    Device.screen_saver_mode = false
+    book.document = nil
+    show(home)
+end
+closeAfterSleep()
+collectgarbage()
+collectgarbage()
+eq(weak[1], nil, "the interrupted press lets go of the reader")
+eq(weak[2], nil, "the interrupted press lets go of the document")
+got("onKeyPress:RPgFwd", "the interrupted press turned one page")
+show(reader)
+
 -- The setting counts at the press, without a restart.
 onDown(false)
 press(FORWARD); onDown(true); release(FORWARD, 80000)

@@ -1,7 +1,9 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: assets/home-backgrounds/catalog.lua patches/2-clean-library-grid.lua patches/FernCurrentBook.lua
 -- covers: patches/FernHardcover.lua patches/KoboTheme.lua patches/storyteller-home/*.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 --[[
 The finished covers Home keeps: a page shown before scales, decodes and unpacks nothing, and its picture is byte for

@@ -3,75 +3,81 @@
   "id": "wifi-popup",
   "name": "Wi-Fi popup",
   "where": "both",
-  "builder": "patches/FernWifiPopup.lua:328, 630",
+  "builder": "patches/kobo-status-popups.lua:17–28 · patches/KoboStatusPopups.lua:443–476, 504–542, 598–603 · patches/FernWifiPopup.lua:330–387, 571–692",
   "trigger": "Tap the Wi-Fi icon in the status bar",
-  "measurements": "status-window",
+  "measurements": "radio-popup",
   "behavior": [
-   "Choose network… while Wi-Fi is off offers to turn Wi-Fi on and browse. With Wi-Fi on, Scan opens Nearby networks.",
-   "A saved network’s menu offers Connect or Disconnect, Edit… and Forget network… as available.",
-   "The popup shows progress while Wi-Fi turns on, scans or connects. Cancel is offered when that operation can stop."
+   "On Home and in a book, the first tap with Wi-Fi off normally starts a silent search. A saved network can join without opening a window. A list or a failure opens over the current window if you are still on the same screen.",
+   "Tap a saved network to connect. The dots offer Edit…, Forget network… and Cancel. Only the active saved network also offers Disconnect. Disconnect clears the old network name. A status check already running at launch also updates the open popup."
   ],
   "opens": {
    "Scan": ["wifi-popup/searching", "wifi-networks/listed"],
-   "A saved network": ["wifi-popup/connecting"],
+   "A saved network": ["wifi-popup/reconnecting"],
    "The dots beside a network": ["wifi-popup/more-actions"],
-   "Choose network…": ["wifi-networks/listed"],
+   "Choose network…": ["wifi-popup/turning-on", "wifi-networks/listed"],
    "Network settings": ["page-connections"]
   },
   "states": [
    {
     "tag": "connected",
-    "condition": "The connected network is checked, with Disconnect and More actions.",
+    "condition": "A check marks the active network. While Fern checks again, an open network can keep its check even if a saved network has the same name.",
     "pictures": [
-     {"asset": "b88d1f3d805c0e28", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[130, 443, 957, 75], [135, 629, 959, 60], [216, 692, 184, 29], [130, 825, 964, 38], [156, 865, 3, 3], [130, 997, 964, 38], [156, 1037, 3, 3], [131, 1180, 1005, 50]]}
-    ]
+     {"asset": "b88d1f3d805c0e28", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[130, 443, 957, 75], [135, 629, 959, 60], [216, 692, 184, 29], [130, 825, 964, 38], [156, 865, 3, 3], [130, 997, 964, 38], [156, 1037, 3, 3], [131, 1180, 1005, 50]], "context": "example"}
+    ],
+    "builder": "patches/KoboStatusPopups.lua:510–528 · patches/FernWifiPopup.lua:330–359, 377–385"
    },
    {
     "tag": "off",
-    "condition": "Wi-Fi is off. Choose network… opens the turn-on question, and Network settings is available.",
+    "condition": "“Wi-Fi is off” and “Turn it on to join a saved network.” Choose network… and Network settings remain available.",
     "pictures": [
-     {"asset": "275a858aae1f8d05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 544, 1120, 592], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[130, 595, 957, 75], [126, 788, 266, 39], [127, 872, 717, 45], [129, 1029, 1007, 50]]}
-    ]
+     {"asset": "275a858aae1f8d05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 544, 1120, 592], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[130, 595, 957, 75], [126, 788, 266, 39], [127, 872, 717, 45], [129, 1029, 1007, 50]], "context": "example"}
+    ],
+    "builder": "patches/FernWifiPopup.lua:455–478, 587–588"
    },
    {
     "tag": "not-connected",
-    "condition": "On, without a network: “Not connected” with Connect, then the saved networks",
+    "condition": "“Not connected” appears above the saved networks once Fern confirms the connection ended, even if the old address remains.",
     "pictures": [
-     {"asset": "87869e3eac5f7e4a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 316, 1120, 1048], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[130, 367, 957, 75], [130, 571, 1005, 34], [130, 730, 964, 38], [156, 770, 3, 3], [130, 902, 964, 38], [156, 942, 3, 3], [130, 1074, 964, 38], [156, 1114, 3, 3], [131, 1257, 1005, 50]]}
-    ]
+     {"asset": "87869e3eac5f7e4a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 316, 1120, 1048], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[130, 367, 957, 75], [130, 571, 1005, 34], [130, 730, 964, 38], [156, 770, 3, 3], [130, 902, 964, 38], [156, 942, 3, 3], [130, 1074, 964, 38], [156, 1114, 3, 3], [131, 1257, 1005, 50]], "context": "example"}
+    ],
+    "builder": "patches/KoboStatusPopups.lua:510–528 · patches/FernWifiPopup.lua:330–359, 377–385"
    },
    {
     "tag": "connecting",
-    "condition": "The name of the network and “Connecting…” with Cancel. It then reads “Signing in…” after a typed password, and “Getting an address…”. A saved network that comes back shows “Reconnecting…”.",
+    "condition": "The network name and “Connecting…” with Cancel while Fern joins a new network.",
     "pictures": [
-     {"asset": "9be96bbc195e5f01", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [129, 763, 271, 44], [120, 906, 1024, 138], [131, 1138, 445, 50]]}
+     {"asset": "9be96bbc195e5f01", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [129, 763, 271, 44], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
+    ],
+    "builder": "patches/FernWifiPopup.lua:193–210",
+    "behavior": [
+     "With a typed password the wait reads “Signing in…”. It changes to “Getting an address…” when the network accepts the connection."
     ]
    },
    {
     "tag": "turning-on",
     "reach": "Switch Wi-Fi on in the popup",
-    "condition": "“Turning on Wi-Fi…” with Cancel",
-    "builder": "patches/FernWifiPopup.lua:206",
+    "condition": "“Turning on Wi-Fi…” appears with Cancel. The switch remembers On even if no network joins.",
+    "builder": "patches/FernWifiPopup.lua:180–188, 206–209 · patches/KoboStatusPopups.lua:476–490",
     "pictures": [
-     {"asset": "d8d500aa0de4ede1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 465, 1120, 749], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 516, 957, 75], [127, 709, 457, 51], [120, 875, 1024, 138], [131, 1107, 445, 50]]}
+     {"asset": "d8d500aa0de4ede1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 465, 1120, 749], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 516, 957, 75], [127, 709, 457, 51], [120, 875, 1024, 138], [131, 1107, 445, 50]], "context": "example"}
     ]
    },
    {
     "tag": "searching",
     "reach": "Wi-Fi popup › Scan",
-    "condition": "“Searching for networks…” with Cancel",
-    "builder": "patches/FernWifiPopup.lua:207",
+    "condition": "“Searching for networks…” appears with Cancel. The × closes the popup and lets the search continue. Cancel stops it.",
+    "builder": "patches/FernWifiPopup.lua:147–177, 206–209, 639–646",
     "pictures": [
-     {"asset": "3d2a6fc1e0009309", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 465, 1120, 749], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 516, 957, 75], [128, 709, 635, 51], [120, 875, 1024, 138], [131, 1107, 445, 50]]}
+     {"asset": "3d2a6fc1e0009309", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 465, 1120, 749], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 516, 957, 75], [128, 709, 635, 51], [120, 875, 1024, 138], [131, 1107, 445, 50]], "context": "example"}
     ]
    },
    {
     "tag": "disconnecting",
     "reach": "Wi-Fi popup › Disconnect",
     "condition": "“Disconnecting…” without Cancel",
-    "builder": "patches/FernWifiPopup.lua:529",
+    "builder": "patches/FernWifiPopup.lua:526–533",
     "pictures": [
-     {"asset": "6ca9bf2d9ba68bc9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 544, 1120, 592], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 595, 957, 75], [131, 788, 260, 39], [130, 873, 331, 44], [131, 1029, 445, 50]]}
+     {"asset": "6ca9bf2d9ba68bc9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 544, 1120, 592], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 595, 957, 75], [131, 788, 260, 39], [130, 873, 331, 44], [131, 1029, 445, 50]], "context": "example"}
     ]
    },
    {
@@ -80,7 +86,7 @@
     "condition": "“No saved networks” with Scan",
     "builder": "patches/FernWifiPopup.lua:601",
     "pictures": [
-     {"asset": "68e8fa9faf2809a1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 575, 1120, 530], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 626, 957, 75], [131, 819, 481, 39], [131, 998, 1005, 50]]}
+     {"asset": "68e8fa9faf2809a1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 575, 1120, 530], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 626, 957, 75], [131, 819, 481, 39], [131, 998, 1005, 50]], "context": "example"}
     ]
    },
    {
@@ -88,16 +94,16 @@
     "reach": "Save more networks than fit",
     "condition": "The list scrolls by whole rows, with a scroll bar at its right. A long name takes two lines.",
     "pictures": [
-     {"asset": "75b862fb15215436", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 113, 1120, 1453], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[130, 164, 957, 75], [130, 309, 1029, 358], [130, 737, 964, 99], [130, 932, 964, 49], [130, 1104, 964, 49], [130, 1276, 964, 49], [131, 1459, 1005, 50]]}
+     {"asset": "75b862fb15215436", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 113, 1120, 1453], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[130, 164, 957, 75], [130, 309, 1029, 358], [130, 737, 964, 99], [130, 932, 964, 49], [130, 1104, 964, 49], [130, 1276, 964, 49], [131, 1459, 1005, 50]], "context": "example"}
     ]
    },
    {
     "tag": "more-actions",
     "reach": "Wi-Fi popup › the dots beside the connected network",
-    "condition": "The saved network has its own list of actions.",
-    "builder": "patches/FernWifiPopup.lua:595",
+    "condition": "Disconnect, Edit…, Forget network… and Cancel for the active saved network.",
+    "builder": "patches/FernWifiPopup.lua:589–599",
     "pictures": [
-     {"asset": "eb274f304bcfcfe1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 421, 1120, 838], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#3a6452"], "bands": [[130, 487, 957, 43], [159, 531, 3, 3], [129, 676, 310, 33], [131, 824, 190, 42], [134, 979, 439, 46], [129, 1136, 135, 32]]}
+     {"asset": "eb274f304bcfcfe1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 421, 1120, 838], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#3a6452"], "bands": [[130, 487, 957, 43], [159, 531, 3, 3], [129, 676, 310, 33], [131, 824, 190, 42], [134, 979, 439, 46], [129, 1136, 135, 32]], "context": "example"}
     ]
    },
    {
@@ -105,67 +111,117 @@
     "reach": "More actions › Forget network…, or the same row in the password window",
     "condition": "“Forget %1?” with “The saved password will be deleted from this Kobo.”, Cancel and Forget",
     "pictures": [
-     {"asset": "505ba961607ffab9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 566, 1059, 547], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[150, 593, 688, 114], [151, 781, 894, 47], [151, 837, 215, 37], [150, 927, 962, 138]]}
-    ]
+     {"asset": "505ba961607ffab9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 566, 1059, 547], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[150, 593, 688, 114], [151, 781, 894, 47], [151, 837, 215, 37], [150, 927, 962, 138]], "context": "example"}
+    ],
+    "builder": "patches/FernWifiPopup.lua:303–315 · patches/FernConnectionActions.lua:26–31",
+    "measurements": "status-window"
    },
    {
     "tag": "forget-failed",
     "reach": "Forget a network and let it fail",
     "condition": "“Couldn’t forget it. Check that it is still saved.”, with Dismiss and Retry",
     "pictures": [
-     {"asset": "d9d737dca8ea99af", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [129, 762, 916, 45], [120, 906, 1024, 138], [131, 1138, 445, 50]]}
-    ]
+     {"asset": "d9d737dca8ea99af", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [129, 762, 916, 45], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
+    ],
+    "builder": "patches/FernWifiPopup.lua:555"
    },
    {
     "tag": "failed",
     "reach": "Connect in the Wi-Fi popup and let the connection fail",
     "condition": "The name of the network and “Couldn’t connect. Check the signal and password.”, with Dismiss and Retry",
-    "builder": "patches/FernWifiPopup.lua:546",
+    "builder": "patches/FernWifiPopup.lua:548",
     "pictures": [
-     {"asset": "46da5747c73ada04", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 407, 1120, 865], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 458, 957, 75], [131, 651, 260, 39], [129, 735, 811, 45], [130, 789, 210, 45], [120, 933, 1024, 138], [131, 1165, 445, 50]]}
+     {"asset": "46da5747c73ada04", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 407, 1120, 865], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 458, 957, 75], [131, 651, 260, 39], [129, 735, 811, 45], [130, 789, 210, 45], [120, 933, 1024, 138], [131, 1165, 445, 50]], "context": "example"}
     ]
    },
    {
     "tag": "disconnect-failed",
     "reach": "Wi-Fi popup › Disconnect, and let it fail",
     "condition": "“Couldn’t disconnect.” and “Still connected. Try again.” with Dismiss, above the list",
-    "builder": "patches/FernWifiPopup.lua:556",
+    "builder": "patches/FernWifiPopup.lua:558",
     "pictures": [
-     {"asset": "d5ec0a7e6de194fa", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 209, 1120, 1261], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 260, 957, 75], [129, 453, 511, 40], [128, 537, 536, 45], [130, 678, 157, 32], [135, 812, 959, 60], [216, 875, 184, 29], [130, 1008, 964, 38], [156, 1048, 3, 3], [130, 1180, 964, 38], [156, 1220, 3, 3], [131, 1363, 1005, 50]]}
+     {"asset": "d5ec0a7e6de194fa", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 209, 1120, 1261], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 260, 957, 75], [129, 453, 511, 40], [128, 537, 536, 45], [130, 678, 157, 32], [135, 812, 959, 60], [216, 875, 184, 29], [130, 1008, 964, 38], [156, 1048, 3, 3], [130, 1180, 964, 38], [156, 1220, 3, 3], [131, 1363, 1005, 50]], "context": "example"}
     ]
    },
    {
     "tag": "failed-while-off",
     "reach": "Turn Wi-Fi on and let the radio fail",
-    "condition": "“Couldn’t turn on Wi-Fi.” and “Check that the radio is available.”, with Dismiss and Retry",
-    "builder": "patches/FernWifiPopup.lua:550",
+    "condition": "The switch stays off. “Couldn’t turn on Wi-Fi.” and “Check that the radio is available.” appear with Dismiss and Retry.",
+    "builder": "patches/FernWifiPopup.lua:330–343, 552, 571–577",
     "pictures": [
-     {"asset": "f85447631051ef98", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [129, 678, 564, 40], [129, 762, 678, 34], [120, 906, 1024, 138], [131, 1138, 445, 50]]}
+     {"asset": "558c83355b59de3c", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [129, 678, 564, 40], [129, 762, 678, 34], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
     ]
    },
    {
     "tag": "radio-stuck",
-    "condition": "“Wi-Fi isn’t responding.” and “Restart the Kobo to fix it.”",
+    "condition": "“Wi-Fi isn’t responding.” and “Restart the Kobo to fix it.” appear without Retry. The advice clears when the radio recovers.",
     "pictures": [
-     {"asset": "2883900c45e88968", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 544, 1120, 592], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[130, 595, 957, 75], [126, 788, 559, 51], [130, 872, 517, 34], [131, 1029, 445, 50]]}
-    ]
+     {"asset": "2883900c45e88968", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 544, 1120, 592], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[130, 595, 957, 75], [126, 788, 559, 51], [130, 872, 517, 34], [131, 1029, 445, 50]], "context": "example"}
+    ],
+    "builder": "patches/FernWifiPopup.lua:335, 551, 647 · patches/KoboStatusPopups.lua:166–181, 1135–1142"
    },
    {
     "tag": "no-address",
     "reach": "Open the Wi-Fi popup after association, before the local network is ready",
     "condition": "The name of the network and “No network address. Check the router.”, with Dismiss and Retry",
-    "builder": "patches/FernWifiPopup.lua:380",
+    "builder": "patches/FernWifiPopup.lua:354–359, 553",
     "pictures": [
-     {"asset": "9fc32e4288290708", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [130, 762, 801, 34], [120, 906, 1024, 138], [131, 1138, 445, 50]]}
+     {"asset": "9fc32e4288290708", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [130, 762, 801, 34], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
     ]
    },
    {
     "tag": "off-failed",
     "reach": "Switch Wi-Fi off in the popup",
-    "condition": "“Couldn’t turn off Wi-Fi.” with Dismiss, above the list. “Still connected. Try again.” shows while the network still works.",
-    "builder": "patches/FernWifiPopup.lua:557",
+    "condition": "“Couldn’t turn off Wi-Fi.” appears with Dismiss even if the switch has moved to Off. The hint reads “Still connected. Try again.” while connected and “Try again.” otherwise.",
+    "builder": "patches/KoboStatusPopups.lua:385–397 · patches/FernWifiPopup.lua:559, 579–588",
     "pictures": [
-     {"asset": "75478fdbe6469b7e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 209, 1120, 1261], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 260, 957, 75], [129, 453, 569, 40], [128, 537, 536, 45], [130, 678, 157, 32], [135, 812, 959, 60], [216, 875, 184, 29], [130, 1008, 964, 38], [156, 1048, 3, 3], [130, 1180, 964, 38], [156, 1220, 3, 3], [131, 1363, 1005, 50]]}
+     {"asset": "75478fdbe6469b7e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 209, 1120, 1261], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 260, 957, 75], [129, 453, 569, 40], [128, 537, 536, 45], [130, 678, 157, 32], [135, 812, 959, 60], [216, 875, 184, 29], [130, 1008, 964, 38], [156, 1048, 3, 3], [130, 1180, 964, 38], [156, 1220, 3, 3], [131, 1363, 1005, 50]], "context": "example"},
+     {"asset": "c9ca610fe66bba18", "kind": "render", "date": "2026-12-28", "note": "The network has disconnected.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 133, 1120, 1414], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[130, 184, 957, 75], [129, 377, 569, 40], [127, 462, 203, 44], [130, 602, 157, 32], [130, 754, 1005, 34], [130, 913, 964, 38], [156, 953, 3, 3], [130, 1085, 964, 38], [156, 1125, 3, 3], [130, 1257, 964, 38], [156, 1297, 3, 3], [131, 1440, 1005, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "reconnecting",
+    "condition": "The saved network name and “Reconnecting…” with Cancel.",
+    "builder": "patches/FernWifiPopup.lua:206–209",
+    "reach": "Tap a saved network.",
+    "pictures": [
+     {"asset": "452c8d29450b6b2e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [130, 763, 317, 44], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "getting-address",
+    "condition": "The network name and “Getting an address…” with Cancel.",
+    "builder": "patches/FernWifiPopup.lua:229–231",
+    "reach": "Join a network and wait for its address.",
+    "pictures": [
+     {"asset": "c3d10c409368438e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [129, 762, 432, 45], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "more-saved",
+    "condition": "Edit…, Forget network… and Cancel.",
+    "builder": "patches/FernWifiPopup.lua:589–599",
+    "reach": "Tap the dots beside an inactive saved network.",
+    "pictures": [
+     {"asset": "cbeef82062a266f0", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 497, 1120, 685], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#3a6452"], "bands": [[130, 563, 957, 43], [159, 607, 3, 3], [131, 747, 190, 42], [134, 902, 439, 46], [129, 1059, 135, 32]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "signing-in",
+    "condition": "The network name and “Signing in…” appear with Cancel.",
+    "builder": "patches/FernWifiPopup.lua:193–209",
+    "reach": "Enter a password and tap Connect.",
+    "pictures": [
+     {"asset": "8448ea87fa79b2ec", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [128, 763, 243, 44], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "which",
+    "condition": "“Which network?” lists the choices above Cancel.",
+    "builder": "patches/FernWifiPopup.lua:317–326, 363–364, 574 · patches/FernConnectionActions.lua:7–24",
+    "reach": "An action was requested without naming a network.",
+    "pictures": [
+     {"asset": "05a055cb9e725546", "kind": "render", "date": "2026-12-28", "note": "The renderer requested this choice directly. A tap on a named row already identifies the network.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[130, 458, 957, 47], [130, 657, 250, 34], [130, 829, 187, 34], [130, 1001, 214, 34], [129, 1164, 135, 32]], "context": "example"}
     ]
    }
   ]
@@ -174,12 +230,14 @@
   "id": "bluetooth-popup",
   "name": "Bluetooth popup",
   "where": "both",
-  "builder": "patches/FernBluetoothPopup.lua:679",
+  "builder": "patches/KoboStatusPopups.lua:943–994 · patches/FernBluetoothPopup.lua:429–489, 493–680",
   "trigger": "Tap the Bluetooth icon in the status bar",
-  "measurements": "status-window",
+  "measurements": "radio-popup",
   "behavior": [
-   "The current device shows its audio state. Connect, Disconnect or Retry is offered when it applies.",
-   "Pair new device… scans. The paired device’s menu offers Rename… and Forget device…."
+   "On Home, the first tap after you turned Bluetooth off can start it directly. Tap again to see progress or a failure. In a book the icon opens the popup.",
+   "Tap a paired device to connect. The current audio output comes first. Tap its name or the dots for device actions. Devices with the same name also show their addresses.",
+   "Pair new device… starts a search. Cancel stops the search. The results offer Paired devices and Scan again.",
+   "A dialog left open during sleep does not prevent Bluetooth from reconnecting. Turning Bluetooth off during wake cancels the attempt."
   ],
   "opens": {
    "Bluetooth settings": ["bluetooth-settings"],
@@ -191,161 +249,166 @@
   "states": [
    {
     "tag": "connected",
-    "condition": "“Ready for audiobook audio” with Disconnect and More beside it",
+    "condition": "“Ready for audio” with Disconnect and the dots for device actions.",
     "pictures": [
      {"asset": "ca5a117bc6925ce7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[144, 443, 943, 75], [135, 629, 959, 60], [217, 692, 274, 38], [132, 820, 962, 54], [132, 992, 962, 51], [136, 1180, 980, 50]]}
-    ]
+    ],
+    "builder": "patches/FernBluetoothPopup.lua:443–451"
    },
    {
     "tag": "off",
     "condition": "The header switch is off. The window says “Bluetooth is off” and offers Bluetooth settings.",
     "pictures": [
-     {"asset": "13db54331a955a48", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 551, 1120, 577], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[144, 602, 943, 75], [131, 795, 392, 39], [127, 879, 631, 34], [131, 1021, 467, 50]]}
+     {"asset": "13db54331a955a48", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 551, 1120, 577], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[144, 602, 943, 75], [131, 795, 392, 39], [127, 879, 631, 34], [131, 1021, 467, 50]], "context": "example"}
     ],
     "reach": "Open the Bluetooth popup with the radio off.",
-    "builder": "patches/FernBluetoothPopup.lua:493"
+    "builder": "patches/FernBluetoothPopup.lua:546–549 · forks/audiobook.koplugin/main.lua:218–244, 6861–6867",
+    "behavior": ["Turning Bluetooth off during wake stops the automatic reconnection. Bluetooth stays off."]
    },
    {
     "tag": "turning-on",
     "condition": "“Turning on Bluetooth…” shows with Cancel while the radio starts.",
     "pictures": [
-     {"asset": "f59cafbefddf09bd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 473, 1120, 734], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[144, 524, 943, 75], [127, 717, 588, 51], [120, 868, 1024, 138], [131, 1100, 467, 50]]}
+     {"asset": "f59cafbefddf09bd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 473, 1120, 734], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[144, 524, 943, 75], [127, 717, 588, 51], [120, 868, 1024, 138], [131, 1100, 467, 50]], "context": "example"}
     ],
     "reach": "Turn on Bluetooth from its popup.",
-    "builder": "patches/FernBluetoothPopup.lua:493"
+    "builder": "patches/FernBluetoothPopup.lua:538–544"
    },
    {
     "tag": "none-paired",
-    "condition": "“No paired devices”. The line is absent while the failure of a new device shows.",
+    "condition": "“No paired devices” and “Put your headphones in pairing mode.” appear above “Pair new device…”.",
     "pictures": [
-     {"asset": "dcd4c521f46b2978", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 442, 51], [130, 770, 811, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
-    ]
+     {"asset": "dcd4c521f46b2978", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 442, 51], [130, 770, 811, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
+    ],
+    "builder": "patches/FernBluetoothPopup.lua:618–622"
    },
    {
     "tag": "listed",
     "condition": "Paired devices with a menu beside each. The active one shows Disconnect.",
     "pictures": [
-     {"asset": "ed832045158e3e56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 312, 1120, 1055], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 363, 943, 75], [218, 541, 237, 37], [216, 602, 323, 47], [135, 656, 959, 40], [217, 718, 294, 49], [217, 781, 274, 38], [132, 882, 962, 88], [132, 1072, 962, 51], [136, 1260, 980, 50]]}
+     {"asset": "ed832045158e3e56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 312, 1120, 1055], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 363, 943, 75], [218, 541, 237, 37], [216, 602, 323, 47], [135, 656, 959, 40], [217, 718, 294, 49], [217, 781, 274, 38], [132, 882, 962, 88], [132, 1072, 962, 51], [136, 1260, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "connected-no-sound",
-    "condition": "A connection without audio offers Retry.",
-    "builder": "patches/KoboStatusPopups.lua:1053",
+    "condition": "“Connected · No audio” offers Retry beside the device and Disconnect below the list.",
+    "builder": "patches/FernBluetoothPopup.lua:448–450, 484–487",
     "pictures": [
-     {"asset": "51aae47ae28ec94c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 326, 1120, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[144, 377, 943, 75], [135, 563, 959, 92], [132, 754, 962, 54], [132, 926, 962, 51], [130, 1087, 231, 32], [136, 1246, 980, 50]]}
+     {"asset": "51aae47ae28ec94c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 326, 1120, 1027], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[144, 377, 943, 75], [135, 563, 959, 92], [132, 754, 962, 54], [132, 926, 962, 51], [130, 1087, 231, 32], [136, 1246, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "long-list",
     "condition": "The paired list scrolls when it exceeds the available height.",
     "pictures": [
-     {"asset": "62ea9c309d52889a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 63, 1120, 1553], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[144, 114, 943, 75], [132, 259, 1016, 1174], [136, 1509, 980, 50]]}
+     {"asset": "62ea9c309d52889a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 63, 1120, 1553], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[144, 114, 943, 75], [132, 259, 1016, 1174], [136, 1509, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "unavailable",
-    "condition": "Only one row: “Bluetooth adapter”, “Unavailable” and Retry",
+    "condition": "“Adapter unavailable” and “Check that Bluetooth is available.” with Dismiss and Retry. The switch and Bluetooth settings are absent.",
     "pictures": [
-     {"asset": "2fb61ea3fc363a3d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 518, 1120, 643], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 576, 943, 61], [126, 762, 516, 51], [129, 846, 695, 34], [120, 975, 1024, 138]]}
-    ]
+     {"asset": "2fb61ea3fc363a3d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 518, 1120, 643], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 576, 943, 61], [126, 762, 516, 51], [129, 846, 695, 34], [120, 975, 1024, 138]], "context": "example"}
+    ],
+    "builder": "patches/FernBluetoothPopup.lua:523–528"
    },
    {
     "tag": "failed",
-    "condition": "“Couldn’t search.” offers Dismiss and Retry.",
-    "builder": "patches/FernBluetoothPopup.lua:493",
+    "condition": "“Couldn’t search.” and “Check that the device is in pairing mode.” with Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:603–605",
     "pictures": [
-     {"asset": "21ca7d5632c2acf0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [129, 686, 402, 40], [129, 770, 853, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
+     {"asset": "21ca7d5632c2acf0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [129, 686, 402, 40], [129, 770, 853, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
     ],
     "reach": "Tap Pair new device… and let the scan fail."
    },
    {
     "tag": "device-failed",
     "reach": "Connect a saved device that is switched off",
-    "condition": "The reason stands under the name of the saved device in place of “Not connected”. The button says Connect, not Retry.",
-    "builder": "patches/KoboStatusPopups.lua:1041",
+    "condition": "The device name and “Couldn’t connect. Check the device is on and nearby.” with Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:591–601",
     "pictures": [
-     {"asset": "611660c48067befe", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 415, 1120, 850], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 466, 943, 75], [131, 659, 313, 51], [129, 743, 931, 34], [130, 797, 150, 45], [120, 926, 1024, 138], [136, 1158, 980, 50]]}
+     {"asset": "611660c48067befe", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 415, 1120, 850], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 466, 943, 75], [131, 659, 313, 51], [129, 743, 931, 34], [130, 797, 150, 45], [120, 926, 1024, 138], [136, 1158, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "device-failed-connected",
     "reach": "Try to connect a saved device from the Bluetooth popup and let the request fail.",
-    "condition": "The device name and connection help appear with Dismiss and Retry.",
-    "builder": "patches/FernBluetoothPopup.lua:493",
+    "condition": "The popup shows the device name, “Couldn’t connect. Check the device is on and nearby.”, Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:591–601",
     "pictures": [
-     {"asset": "611660c48067befe", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 415, 1120, 850], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 466, 943, 75], [131, 659, 313, 51], [129, 743, 931, 34], [130, 797, 150, 45], [120, 926, 1024, 138], [136, 1158, 980, 50]]}
+     {"asset": "611660c48067befe", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 415, 1120, 850], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 466, 943, 75], [131, 659, 313, 51], [129, 743, 931, 34], [130, 797, 150, 45], [120, 926, 1024, 138], [136, 1158, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "new-device-failed",
     "reach": "Bluetooth popup › Pair new device… › a device that refuses",
-    "condition": "The device is not in the list above: a row of its own with the name, the reason and an X, without Connect or Retry",
-    "builder": "patches/KoboStatusPopups.lua:1117",
+    "condition": "The device name and “Couldn’t pair. Check that pairing mode is on.” with Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:591–601",
     "pictures": [
-     {"asset": "93d7979545c0b7a9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 342, 39], [129, 770, 927, 45], [120, 899, 1024, 138], [136, 1131, 980, 50]]}
+     {"asset": "93d7979545c0b7a9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 342, 39], [129, 770, 927, 45], [120, 899, 1024, 138], [136, 1131, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "reconnecting",
     "reach": "Open the Bluetooth popup while Fern is reconnecting a saved device.",
-    "condition": "The device name and “Reconnecting…” show with Cancel.",
-    "builder": "patches/FernBluetoothPopup.lua:583",
+    "condition": "An automatic attempt shows the device name and “Reconnecting…” with Cancel.",
+    "builder": "patches/FernBluetoothPopup.lua:573–588 · forks/audiobook.koplugin/main.lua:218–244, 6861–6867",
     "pictures": [
-     {"asset": "b685b8c43eee9568", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [130, 771, 317, 44], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
-    ]
+     {"asset": "b685b8c43eee9568", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [130, 771, 317, 44], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
+    ],
+    "behavior": ["Turning Bluetooth off during wake stops the automatic reconnection. Bluetooth stays off."]
    },
    {
     "tag": "waiting-for-audio",
     "reach": "Connect a saved device in the Bluetooth popup",
-    "condition": "“Waiting for audio…” with Cancel, also while Fern reconnects a device by itself",
-    "builder": "patches/KoboStatusPopups.lua:1041",
+    "condition": "After a manual connection request goes out, “Waiting for audio…” appears with Cancel. An automatic attempt keeps “Reconnecting…”.",
+    "builder": "patches/FernBluetoothPopup.lua:573–581",
     "pictures": [
-     {"asset": "e3bb7519995f45f2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [127, 770, 398, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
+     {"asset": "e3bb7519995f45f2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [127, 770, 398, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
     ]
    },
    {
     "tag": "audio-unconfirmed",
-    "condition": "“Connected · Audio not confirmed yet” with Disconnect: narration plays, and Fern cannot tell where the sound goes",
-    "builder": "patches/KoboStatusPopups.lua:1044",
+    "condition": "“Audio not confirmed yet” with Disconnect. The device has a connection but Fern cannot confirm the audio output.",
+    "builder": "patches/FernBluetoothPopup.lua:446–450",
     "pictures": [
-     {"asset": "e7217a3240dcaaea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[144, 443, 943, 75], [135, 629, 959, 60], [213, 692, 429, 38], [132, 820, 962, 54], [132, 992, 962, 51], [136, 1180, 980, 50]]}
+     {"asset": "e7217a3240dcaaea", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[144, 443, 943, 75], [135, 629, 959, 60], [213, 692, 429, 38], [132, 820, 962, 54], [132, 992, 962, 51], [136, 1180, 980, 50]], "context": "example"}
     ]
    },
    {
     "tag": "pairing",
     "reach": "Choose a new device to pair",
     "condition": "“Pairing…” with Cancel while the device is still outside the saved list",
-    "builder": "patches/KoboStatusPopups.lua:1083",
+    "builder": "patches/FernBluetoothPopup.lua:573–588",
     "pictures": [
-     {"asset": "a702b191b88e30ef", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 342, 39], [130, 771, 179, 44], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
+     {"asset": "a702b191b88e30ef", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 342, 39], [130, 771, 179, 44], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
     ]
    },
    {
     "tag": "scanning",
     "reach": "Bluetooth popup › Pair new device…",
-    "condition": "“Pair new device” with “Scanning…” and Cancel",
-    "builder": "patches/KoboStatusPopups.lua:1092",
+    "condition": "“Searching for devices…” and “Put the device in pairing mode.” with Cancel.",
+    "builder": "patches/FernBluetoothPopup.lua:565–571",
     "pictures": [
-     {"asset": "83de9f49fbd3ef14", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[144, 493, 943, 75], [128, 686, 580, 51], [130, 770, 653, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
+     {"asset": "83de9f49fbd3ef14", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#3a6452"], "bands": [[144, 493, 943, 75], [128, 686, 580, 51], [130, 770, 653, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
     ]
    },
    {
     "tag": "found",
     "reach": "Bluetooth popup › Pair new device…",
-    "condition": "One row for each new device, with Pair",
-    "builder": "patches/KoboStatusPopups.lua:1101",
+    "condition": "“New devices” lists each result with Pair. Paired devices and Scan again appear below.",
+    "builder": "patches/FernBluetoothPopup.lua:437–451, 614–616, 663–665",
     "pictures": [
-     {"asset": "f3914ac39b5d7884", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 499, 1120, 681], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 550, 943, 75], [131, 740, 307, 39], [132, 885, 981, 51], [130, 1081, 742, 42]]}
+     {"asset": "f3914ac39b5d7884", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 499, 1120, 681], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 550, 943, 75], [131, 740, 307, 39], [132, 885, 981, 51], [130, 1081, 742, 42]], "context": "example"}
     ]
    },
    {
     "tag": "none-found",
     "reach": "Bluetooth popup › Pair new device…",
-    "condition": "“No new audio devices found”",
-    "builder": "patches/KoboStatusPopups.lua:1099",
+    "condition": "“No new devices found” and “Check that the device is in pairing mode.” with Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:603–605",
     "pictures": [
-     {"asset": "0c3bfa9d39405ec5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 549, 39], [129, 770, 853, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]]}
+     {"asset": "0c3bfa9d39405ec5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [131, 686, 549, 39], [129, 770, 853, 45], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
     ]
    },
    {
@@ -354,35 +417,93 @@
     "condition": "Rename…, Forget device… and Cancel appear in the device’s own dialog.",
     "builder": "patches/FernBluetoothPopup.lua:309",
     "pictures": [
-     {"asset": "6307d7ef14af51d1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 529, 1120, 622], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[138, 587, 955, 64], [126, 765, 286, 49], [144, 899, 15, 5], [129, 906, 393, 45], [123, 1038, 133, 34]]}
-    ]
+     {"asset": "6307d7ef14af51d1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 529, 1120, 622], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[138, 587, 955, 64], [126, 765, 286, 49], [144, 899, 15, 5], [129, 906, 393, 45], [123, 1038, 133, 34]], "context": "example"}
+    ],
+    "measurements": "device-actions"
    },
    {
     "tag": "actions-connected",
     "reach": "Bluetooth popup › More beside a device",
-    "condition": "More reveals Disconnect, Rename… when supported and Forget device… if paired.",
-    "builder": "patches/KoboStatusPopups.lua:1056",
+    "condition": "Disconnect, Rename…, Forget device… for a paired device, and Cancel.",
+    "builder": "patches/FernBluetoothPopup.lua:309–323",
     "pictures": [
-     {"asset": "720928ad1d1bca79", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 463, 1120, 754], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[138, 521, 955, 61], [137, 697, 304, 55], [126, 831, 286, 49], [144, 965, 15, 5], [129, 972, 393, 45], [123, 1104, 133, 34]]}
-    ]
+     {"asset": "720928ad1d1bca79", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 463, 1120, 754], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[138, 521, 955, 61], [137, 697, 304, 55], [126, 831, 286, 49], [144, 965, 15, 5], [129, 972, 393, 45], [123, 1104, 133, 34]], "context": "example"}
+    ],
+    "measurements": "device-actions"
    },
    {
     "tag": "forget-question",
     "reach": "Bluetooth popup › More beside a paired device › Forget device…",
-    "condition": "“Forget %1?” with “Pair again to use this device.” takes the place of everything else in the popup",
-    "builder": "patches/KoboStatusPopups.lua:1021",
+    "condition": "“Forget %1?” and “Its pairing is deleted from this Kobo. Pair again to use this device.” with Cancel and Forget.",
+    "builder": "patches/FernBluetoothPopup.lua:105–157 · patches/FernConnectionActions.lua:26–31",
     "pictures": [
-     {"asset": "4e3c193dc77f3d56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 543, 1120, 594], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 601, 943, 64], [128, 786, 991, 45], [127, 840, 374, 34], [120, 951, 1024, 138]]}
-    ]
+     {"asset": "4e3c193dc77f3d56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 543, 1120, 594], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 601, 943, 64], [128, 786, 991, 45], [127, 840, 374, 34], [120, 951, 1024, 138]], "context": "example"}
+    ],
+    "measurements": "device-actions"
    },
    {
     "tag": "forget-failed",
     "reach": "Bluetooth popup › More beside a paired device › Forget device…",
-    "condition": "“Couldn’t forget this device.”",
-    "builder": "patches/KoboStatusPopups.lua:760",
+    "condition": "The device name and “Couldn’t forget it. Check that it is still saved.” with Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:556–563",
     "pictures": [
-     {"asset": "04a1585ebe768d6c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [129, 770, 916, 45], [120, 899, 1024, 138], [136, 1131, 980, 50]]}
+     {"asset": "04a1585ebe768d6c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [129, 770, 916, 45], [120, 899, 1024, 138], [136, 1131, 980, 50]], "context": "example"}
     ]
+   },
+   {
+    "tag": "playing",
+    "condition": "“Playing” appears under the current device name while audio plays.",
+    "builder": "patches/FernBluetoothPopup.lua:443–450",
+    "reach": "Tap Bluetooth during playback.",
+    "pictures": [
+     {"asset": "e6af510fa3e9554c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 392, 1120, 895], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#c7cabd"], "bands": [[144, 443, 943, 75], [135, 629, 959, 60], [217, 692, 122, 38], [132, 820, 962, 54], [132, 992, 962, 51], [136, 1180, 980, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "connecting",
+    "condition": "“Connecting…” and Cancel under the device name.",
+    "builder": "patches/FernBluetoothPopup.lua:573–588",
+    "reach": "Tap a paired device.",
+    "pictures": [
+     {"asset": "35af38221043c000", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 493, 943, 75], [126, 686, 308, 39], [129, 771, 271, 44], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "on-failed",
+    "condition": "“Couldn’t turn on Bluetooth.” and “Check that the radio is available.” with Dismiss and Retry.",
+    "builder": "patches/FernBluetoothPopup.lua:546–549",
+    "reach": "Turn on Bluetooth when the radio cannot start.",
+    "pictures": [
+     {"asset": "fedb7ff51d3c8e5e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 442, 1120, 796], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 493, 943, 75], [129, 686, 695, 40], [129, 770, 678, 34], [120, 899, 1024, 138], [131, 1131, 467, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "disconnect-failed",
+    "condition": "“Couldn’t disconnect.” with Dismiss above the device list.",
+    "builder": "patches/FernBluetoothPopup.lua:607–614",
+    "reach": "Choose Disconnect when the link cannot close.",
+    "pictures": [
+     {"asset": "e87af69041141899", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 227, 1120, 1225], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 278, 943, 75], [129, 471, 511, 40], [128, 555, 536, 45], [130, 670, 157, 32], [135, 794, 959, 60], [217, 857, 274, 38], [132, 985, 962, 54], [132, 1157, 962, 51], [136, 1345, 980, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "off-failed",
+    "condition": "“Couldn’t turn off Bluetooth.” with Dismiss. The hint reads “Still connected. Try again.” when a device remains connected.",
+    "builder": "patches/FernBluetoothPopup.lua:607–614",
+    "reach": "Turn Bluetooth off when the radio cannot stop.",
+    "pictures": [
+     {"asset": "818fb66bf632ed6d", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 227, 1120, 1225], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[144, 278, 943, 75], [129, 471, 700, 40], [128, 555, 536, 45], [130, 670, 157, 32], [135, 794, 959, 60], [217, 857, 274, 38], [132, 985, 962, 54], [132, 1157, 962, 51], [136, 1345, 980, 50]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "which",
+    "condition": "“Which device?” lists the choices above Cancel.",
+    "builder": "patches/FernBluetoothPopup.lua:367–389 · patches/FernConnectionActions.lua:7–24",
+    "reach": "An action was requested without naming a device.",
+    "pictures": [
+     {"asset": "9dbc88433e590f34", "kind": "render", "date": "2026-12-28", "note": "The renderer requested this choice directly. A tap on a named row already identifies the device.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 463, 1120, 754], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[138, 521, 955, 61], [121, 708, 254, 34], [124, 840, 257, 45], [124, 972, 256, 34], [123, 1104, 133, 34]], "context": "example"}
+    ],
+    "measurements": "device-actions"
    }
   ]
  },
@@ -408,11 +529,11 @@
   "states": [
    {
     "tag": "saved-devices",
-    "reach": "In a book, look up a typed word, then choose Play aligned audiobook from here while no audio device is ready",
+    "reach": "Open Choose a device without a sentence waiting to play.",
     "condition": "“Connect a device…” above the known devices. No sentence waits, so connecting returns to the page and nothing plays.",
-    "builder": "forks/audiobook.koplugin/headphonedialog.lua:602",
+    "builder": "forks/audiobook.koplugin/headphonedialog.lua:599–611",
     "pictures": [
-     {"asset": "e5324d4b79a5a90c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 427, 1038, 826], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#272727", "#31382f"], "bands": [[169, 484, 917, 49], [167, 622, 600, 35], [169, 716, 914, 64], [241, 784, 157, 24], [169, 856, 914, 64], [242, 924, 90, 24], [169, 996, 914, 64], [239, 1064, 239, 31], [479, 1161, 308, 29]]}
+     {"asset": "ae567cc41f61134c", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 427, 1038, 826], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#272727"], "bands": [[169, 484, 917, 49], [167, 622, 307, 27], [169, 716, 914, 64], [241, 784, 157, 24], [169, 856, 914, 64], [242, 924, 90, 24], [169, 996, 914, 64], [239, 1064, 239, 31], [479, 1161, 308, 29]], "context": "example"}
     ]
    },
    {
@@ -421,7 +542,7 @@
     "condition": "“Select a device to play this sentence.” above the known devices, each with Connected, Paired or Available to pair. Playback starts once one is connected. This is the ordinary form.",
     "builder": "forks/audiobook.koplugin/headphonedialog.lua:601",
     "pictures": [
-     {"asset": "e5324d4b79a5a90c", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented devices.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 427, 1038, 826], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#272727", "#31382f"], "bands": [[169, 484, 917, 49], [167, 622, 600, 35], [169, 716, 914, 64], [241, 784, 157, 24], [169, 856, 914, 64], [242, 924, 90, 24], [169, 996, 914, 64], [239, 1064, 239, 31], [479, 1161, 308, 29]]}
+     {"asset": "e5324d4b79a5a90c", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented devices.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 427, 1038, 826], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#272727", "#31382f"], "bands": [[169, 484, 917, 49], [167, 622, 600, 35], [169, 716, 914, 64], [241, 784, 157, 24], [169, 856, 914, 64], [242, 924, 90, 24], [169, 996, 914, 64], [239, 1064, 239, 31], [479, 1161, 308, 29]], "context": "example"}
     ]
    },
    {
@@ -429,7 +550,7 @@
     "reach": "Start or resume narration, or play an audio file on Home, while no headphones or speaker are ready",
     "condition": "“No devices found” with “Put the device in pairing mode and scan again.”",
     "pictures": [
-     {"asset": "af98dbd58ff386b0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 560, 1038, 560], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#272727"], "bands": [[169, 617, 917, 49], [167, 755, 600, 35], [177, 865, 410, 61], [242, 929, 694, 31], [479, 1028, 308, 29]]}
+     {"asset": "af98dbd58ff386b0", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 560, 1038, 560], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#272727"], "bands": [[169, 617, 917, 49], [167, 755, 600, 35], [177, 865, 410, 61], [242, 929, 694, 31], [479, 1028, 308, 29]], "context": "example"}
     ]
    },
    {
@@ -437,15 +558,17 @@
     "reach": "Start or resume narration, or play an audio file on Home, while no headphones or speaker are ready",
     "condition": "“Searching for devices” while a scan runs, with Back",
     "pictures": [
-     {"asset": "3d923cc69124db5b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 636, 1038, 407], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#272727"], "bands": [[169, 693, 917, 63], [169, 825, 262, 41], [165, 905, 934, 106]]}
+     {"asset": "3d923cc69124db5b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 636, 1038, 407], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#272727"], "bands": [[169, 693, 917, 63], [169, 825, 262, 41], [165, 905, 934, 106]], "context": "example"}
     ]
    },
    {
     "tag": "several-pages",
     "reach": "Start or resume narration, or play an audio file on Home, while no headphones or speaker are ready",
-    "condition": "More devices than one page holds: “n / m” with an arrow on each side",
-    "missing": "The page controls appeared, but an inherited device name was in a second language. The English fixture stopped at a name-wrapping assertion.",
-    "builder": "forks/audiobook.koplugin/headphonedialog.lua:541"
+    "condition": "When the list fills a page, arrows flank the page count above Scan for devices.",
+    "builder": "forks/audiobook.koplugin/headphonedialog.lua:541–558, 599–611",
+    "pictures": [
+     {"asset": "d24df048eeab77f0", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 168, 1038, 1344], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#272727", "#31382f"], "bands": [[169, 225, 917, 49], [167, 363, 600, 35], [169, 457, 914, 64], [241, 525, 157, 24], [169, 597, 914, 64], [242, 665, 90, 24], [169, 737, 914, 64], [239, 805, 239, 31], [169, 877, 914, 64], [242, 945, 90, 24], [169, 1017, 914, 64], [242, 1085, 90, 24]], "context": "example"}
+    ]
    },
    {
     "tag": "pairing",
@@ -453,7 +576,7 @@
     "condition": "“Pairing device” with the name of the device, “Pairing…” and Cancel",
     "builder": "forks/audiobook.koplugin/headphonedialog.lua:562",
     "pictures": [
-     {"asset": "722f52e6de97d102", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 598, 1038, 484], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#272727"], "bands": [[169, 655, 917, 63], [177, 797, 341, 61], [242, 862, 126, 30], [165, 944, 934, 106]]}
+     {"asset": "722f52e6de97d102", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 598, 1038, 484], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#272727"], "bands": [[169, 655, 917, 63], [177, 797, 341, 61], [242, 862, 126, 30], [165, 944, 934, 106]], "context": "example"}
     ]
    },
    {
@@ -462,7 +585,7 @@
     "condition": "“Connecting to device” while the stereo audio is checked, with Cancel",
     "builder": "forks/audiobook.koplugin/headphonedialog.lua:566",
     "pictures": [
-     {"asset": "28aa09f2c6e61003", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 598, 1038, 484], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#272727", "#31382f"], "bands": [[169, 655, 917, 63], [169, 797, 349, 60], [241, 861, 587, 31], [165, 944, 934, 106]]}
+     {"asset": "28aa09f2c6e61003", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 598, 1038, 484], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#272727", "#31382f"], "bands": [[169, 655, 917, 63], [169, 797, 349, 60], [241, 861, 587, 31], [165, 944, 934, 106]], "context": "example"}
     ]
    },
    {
@@ -471,7 +594,7 @@
     "condition": "Pairing did not finish. Retry or choose another device.",
     "builder": "forks/audiobook.koplugin/headphonedialog.lua:572",
     "pictures": [
-     {"asset": "d45b1810b68cb64e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 545, 1038, 590], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#272727"], "bands": [[169, 602, 917, 63], [169, 740, 612, 35], [169, 850, 305, 60], [242, 914, 691, 31], [165, 997, 934, 106]]}
+     {"asset": "d45b1810b68cb64e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 545, 1038, 590], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#272727"], "bands": [[169, 602, 917, 63], [169, 740, 612, 35], [169, 850, 305, 60], [242, 914, 691, 31], [165, 997, 934, 106]], "context": "example"}
     ]
    },
    {
@@ -480,7 +603,7 @@
     "condition": "Fern could not confirm stereo audio. Retry or choose another device.",
     "builder": "forks/audiobook.koplugin/headphonedialog.lua:572",
     "pictures": [
-     {"asset": "c7cc17fd204269ff", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 545, 1038, 590], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#272727"], "bands": [[169, 602, 917, 49], [169, 740, 874, 27], [169, 850, 393, 60], [241, 914, 509, 31], [165, 997, 934, 106]]}
+     {"asset": "c7cc17fd204269ff", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 545, 1038, 590], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#272727"], "bands": [[169, 602, 917, 49], [169, 740, 874, 27], [169, 850, 393, 60], [241, 914, 509, 31], [165, 997, 934, 106]], "context": "example"}
     ]
    },
    {
@@ -488,15 +611,17 @@
     "reach": "Start or resume narration, or play an audio file on Home, while no headphones or speaker are ready",
     "condition": "“Bluetooth unavailable”: it could not be turned on. The only button is Close.",
     "pictures": [
-     {"asset": "c6310af950b2b147", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented devices.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 610, 1038, 459], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#272727"], "bands": [[169, 667, 917, 49], [169, 805, 855, 27], [169, 857, 203, 27], [165, 931, 934, 106]]}
+     {"asset": "c6310af950b2b147", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented devices.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 610, 1038, 459], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#272727"], "bands": [[169, 667, 917, 49], [169, 805, 855, 27], [169, 857, 203, 27], [165, 931, 934, 106]], "context": "example"}
     ]
    },
    {
     "tag": "scan-failed",
     "reach": "Scan for devices and let the search fail",
-    "condition": "The scan failure replaces the prompt above the device list",
-    "builder": "forks/audiobook.koplugin/headphonedialog.lua:541",
-    "missing": "The chooser first kept its normal prompt. The corrected fixture stopped at a name-wrapping assertion before it reached the scan result."
+    "condition": "“Could not scan for devices. Try again.” replaces the prompt above the list.",
+    "builder": "forks/audiobook.koplugin/headphonedialog.lua:599–609 · forks/audiobook.koplugin/headphonepicker.lua:217–232 · forks/audiobook.koplugin/btui.lua:1313",
+    "pictures": [
+     {"asset": "09bc0af99a632bc7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [113, 427, 1038, 826], "stored": [632, 840], "colors": ["#fffdf6", "#eff3e7", "#31382f", "#272727"], "bands": [[169, 484, 917, 49], [167, 622, 616, 35], [169, 716, 914, 64], [241, 784, 157, 24], [169, 856, 914, 64], [242, 924, 90, 24], [169, 996, 914, 64], [239, 1064, 239, 31], [479, 1161, 308, 29]], "context": "example"}
+    ]
    }
   ]
  },
@@ -508,11 +633,10 @@
   "trigger": "Settings › Connections or Network settings in the Wi-Fi popup",
   "measurements": "panel",
   "opens": {
-   "Wi-Fi connection": ["wifi-scan", "wifi-disconnected"],
-   "Choose network…": ["wifi-scan"],
+   "Wi-Fi": ["page-wifi-behavior"],
    "Bluetooth settings": ["bluetooth-settings"],
-   "SSH access": ["ssh-status"],
-   "Wi-Fi behavior": ["page-wifi-behavior"]
+   "Device & USB": ["page-device-usb"],
+   "SSH": ["ssh-status"]
   },
   "states": [
    {
@@ -525,38 +649,59 @@
    },
    {
     "tag": "wifi-pending",
-    "reach": "Settings › Connections or Network settings in the Wi-Fi popup",
+    "reach": "Settings › Connections › Wi-Fi",
     "condition": "“Turning on… · Cancel” in the Wi-Fi row",
-    "builder": "patches/KoboStatusPopups.lua:551",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "builder": "patches/KoboStatusPopups.lua:476–490, 531–542",
+    "behavior": ["Starting a search here keeps Wi-Fi on even if no network joins."],
+    "pictures": [
+     {"asset": "fd6ad4d526e84509", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [226, 24, 926, 304], "bounds": [0, 117, 1264, 1116], "stored": [463, 152], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 48], [192, 240, 1022, 3], [195, 280, 1013, 35], [195, 388, 373, 29], [195, 495, 1008, 37], [195, 602, 1008, 37], [195, 708, 1013, 33], [195, 815, 1013, 38], [195, 923, 289, 29], [198, 1029, 1010, 38], [195, 1136, 1013, 33]], "backdrop": "page-connections/wifi-connected"}
+    ]
    },
    {
     "tag": "wifi-connected",
-    "reach": "Settings › Connections or Network settings in the Wi-Fi popup",
+    "reach": "Settings › Connections › Wi-Fi",
     "condition": "“Connected · %1” with the network’s name, or “Connected” without one, in the Wi-Fi row",
-    "builder": "patches/KoboStatusPopups.lua:551",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "builder": "patches/KoboStatusPopups.lua:531–542",
+    "behavior": ["A confirmed loss replaces the network name with “Not connected” while Wi-Fi stays on."],
+    "pictures": [
+     {"asset": "193b1623ddb6c7c9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 48], [192, 240, 1022, 3], [195, 280, 1013, 33], [195, 388, 373, 29], [195, 495, 1008, 37], [195, 602, 1008, 37], [195, 708, 1013, 33], [195, 815, 1013, 38], [195, 923, 289, 29], [198, 1029, 1010, 38], [195, 1136, 1013, 33]]}
+    ]
    },
    {
     "tag": "wifi-off",
-    "reach": "Settings › Connections or Network settings in the Wi-Fi popup",
+    "reach": "Settings › Connections › Wi-Fi",
     "condition": "“Off” in the Wi-Fi row",
-    "builder": "patches/KoboStatusPopups.lua:551",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "builder": "patches/KoboStatusPopups.lua:531–542",
+    "pictures": [
+     {"asset": "bcced637ffffd2b0", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [226, 20, 988, 302], "bounds": [0, 117, 1264, 1116], "stored": [494, 151], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 48], [192, 240, 1022, 3], [195, 280, 1013, 33], [195, 388, 373, 29], [195, 495, 1008, 37], [195, 602, 1008, 37], [195, 708, 1013, 33], [195, 815, 1013, 38], [195, 923, 289, 29], [198, 1029, 1010, 38], [195, 1136, 1013, 33]], "backdrop": "page-connections/wifi-connected"}
+    ]
    },
    {
     "tag": "wifi-failed",
-    "reach": "Settings › Connections or Network settings in the Wi-Fi popup",
-    "condition": "The failure in the Wi-Fi row, such as “Couldn’t connect to Wi-Fi.” or “Wi-Fi isn’t responding. Restart the Kobo to fix it.”",
-    "builder": "patches/KoboStatusPopups.lua:551",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "reach": "Settings › Connections › Wi-Fi",
+    "condition": "The row shows a connection error or “Couldn’t turn Wi-Fi off.” Restart advice disappears when the radio recovers.",
+    "builder": "patches/KoboStatusPopups.lua:166–181, 385–397, 531–542",
+    "pictures": [
+     {"asset": "5c3aac44c710f99c", "kind": "render", "date": "2026-12-28", "note": "The panel shortens the connection error to fit the row.", "frame": [1264, 1680], "crop": [226, 24, 926, 298], "bounds": [0, 117, 1264, 1116], "stored": [463, 149], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 48], [192, 240, 1022, 3], [195, 280, 1013, 33], [195, 388, 373, 29], [195, 495, 1008, 37], [195, 602, 1008, 37], [195, 708, 1013, 33], [195, 815, 1013, 38], [195, 923, 289, 29], [198, 1029, 1010, 38], [195, 1136, 1013, 33]], "backdrop": "page-connections/wifi-connected"}
+    ]
    },
    {
     "tag": "ssh-on",
     "reach": "Start SSH, then open Connections",
-    "condition": "SSH access is checked and shows the address, or only the check without one",
-    "builder": "patches/2-local-ssh.lua:450",
-    "missing": "The render setup has no SSH."
+    "condition": "A check beside SSH shows that it is running. The address appears when available.",
+    "builder": "patches/2-local-ssh.lua:444–451 · patches/KoboMenuPanel.lua:2374, 2750",
+    "pictures": [
+     {"asset": "d419e990ea398ba2", "kind": "render", "date": "2026-12-28", "note": "The example uses an address reserved for documentation.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1156, 42], [35, 333, 65, 20], [49, 383, 526, 49], [15, 457, 104, 19], [47, 492, 1156, 66], [20, 580, 483, 56], [49, 654, 37, 7], [40, 703, 1168, 38], [52, 827, 32, 32]]}
+    ]
+   },
+   {
+    "tag": "wifi-not-connected",
+    "condition": "Wi-Fi stays on and the row reads “Not connected”. A lost connection can show this before the old address clears.",
+    "builder": "patches/KoboStatusPopups.lua:510–542",
+    "reach": "Settings › Connections › Wi-Fi",
+    "pictures": [
+     {"asset": "c355e535a01c8f47", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [226, 24, 926, 298], "bounds": [0, 117, 1264, 1116], "stored": [463, 149], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 48], [192, 240, 1022, 3], [195, 280, 1013, 33], [195, 388, 373, 29], [195, 495, 1008, 37], [195, 602, 1008, 37], [195, 708, 1013, 33], [195, 815, 1013, 38], [195, 923, 289, 29], [198, 1029, 1010, 38], [195, 1136, 1013, 33]], "backdrop": "page-connections/wifi-connected"}
+    ]
    }
   ]
  },
@@ -585,6 +730,9 @@
     "condition": "In this order: Turn Bluetooth off, the switch Auto-enable for read-along, Scan for devices…, the devices with Connected, Paired or New at their right, Headset media buttons, Disconnect alert and the switch Background Bluetooth wake trial",
     "pictures": [
      {"asset": "a50394bd6695fa4c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 117, 1264, 1009], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 3], [198, 278, 380, 34], [204, 383, 1004, 42], [196, 491, 367, 38], [196, 598, 1012, 41], [196, 705, 1012, 41], [204, 815, 1004, 33], [198, 917, 1005, 43], [196, 1025, 1012, 42]], "note": "Two sample devices, one connected and one paired."}
+    ],
+    "behavior": [
+     "Background Bluetooth wake trial starts off. If the Kobo slept with only a dialog open, Bluetooth can come back on wake unless you turned it off."
     ]
    },
    {
@@ -610,20 +758,27 @@
     "reach": "Bluetooth popup › Bluetooth settings, or Settings › Connections",
     "condition": "The scan row reads “Scanning for devices…” with Cancel at its right",
     "builder": "forks/audiobook.koplugin/btui.lua:413",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "pictures": [
+     {"asset": "459383670f332a8f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 3], [198, 278, 380, 34], [204, 383, 1004, 42], [196, 491, 1015, 41], [196, 598, 1012, 41], [196, 705, 1012, 41], [196, 812, 1012, 39], [204, 922, 1004, 33], [198, 1024, 1005, 43], [196, 1132, 1012, 42]]}
+    ]
    },
    {
     "tag": "alert-time",
     "reach": "Bluetooth popup › Bluetooth settings, or Settings › Connections",
-    "condition": "Choices for the disconnect alert",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "condition": "Disconnect alert offers Off, 15 s, 30 s and 60 s. The check marks the current interval.",
+    "pictures": [
+     {"asset": "e689285ecb7fa6b1", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1264, 1094], "bounds": [0, 117, 1264, 806], "stored": [632, 547], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 3], [197, 278, 126, 37], [197, 385, 138, 37], [197, 492, 1010, 37], [197, 599, 138, 37]], "backdrop": "bluetooth-settings/scanning"}
+    ],
+    "builder": "forks/audiobook.koplugin/btui.lua:89–110"
    },
    {
     "tag": "no-devices",
     "reach": "Bluetooth popup › Bluetooth settings, or Settings › Connections",
     "condition": "“No devices found” appears with Bluetooth on and no devices listed",
     "builder": "forks/audiobook.koplugin/btui.lua:461",
-    "missing": "The panel scene lacks this Wi-Fi or Bluetooth condition."
+    "pictures": [
+     {"asset": "72c65870e9e686d2", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 482, 1264, 764], "bounds": [0, 117, 1264, 902], "stored": [632, 382], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 3], [198, 278, 380, 34], [204, 383, 1004, 42], [196, 491, 367, 38], [204, 708, 1004, 33], [198, 810, 1005, 43], [196, 918, 1012, 42]], "backdrop": "bluetooth-settings/scanning"}
+    ]
    },
    {
     "tag": "removed",
@@ -632,16 +787,18 @@
     "builder": "patches/FernBluetoothPopup.lua:114",
     "measurements": "status-window",
     "pictures": [
-     {"asset": "e6f827d551091307", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented devices.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#4b6355"], "bands": [[155, 655, 486, 59], [151, 809, 265, 36], [150, 899, 963, 138]]}
+     {"asset": "e6f827d551091307", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented devices.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#4b6355"], "bands": [[155, 655, 486, 59], [151, 809, 265, 36], [150, 899, 963, 138]], "context": "bluetooth-settings/no-devices"}
     ]
    },
    {
     "tag": "remove-failed",
     "reach": "Bluetooth settings › hold a paired device › Forget device… › Forget, and let it fail",
-    "condition": "“Couldn’t forget it. Check that it is still saved.”, with Dismiss and Retry",
-    "builder": "patches/FernBluetoothPopup.lua:135",
+    "condition": "If Fern cannot forget a device, it offers Dismiss and Retry. Without the Bluetooth popup, the error appears in its own window.",
+    "builder": "patches/FernBluetoothPopup.lua:121–155",
     "measurements": "status-window",
-    "missing": "A fixture of a saved Bluetooth device that Fern cannot remove is missing."
+    "pictures": [
+     {"asset": "56db85ddd5ed6dff", "kind": "render", "date": "2026-12-28", "note": "The renderer opened the fallback window without the Bluetooth popup.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[150, 655, 355, 46], [153, 809, 954, 47], [150, 899, 962, 138]], "context": "bluetooth-settings/on", "example": true}
+    ]
    }
   ]
  },
@@ -649,34 +806,35 @@
   "id": "wifi-networks",
   "name": "Nearby networks",
   "where": "both",
-  "builder": "patches/FernWifiPopup.lua:191, 328, 924",
+  "builder": "patches/FernWifiPopup.lua:193–209, 287–300, 330–382, 455–478, 601–625",
   "trigger": "Scan in the Wi-Fi popup, Choose network…, or a finished search when no saved network joins",
-  "measurements": "status-window",
+  "measurements": "radio-popup",
   "behavior": [
-   "A tap on Join, or on the name, joins the network. A new one with a password opens the password window.",
+   "Tap Join or the network name. Fern asks for a password if one is needed and none is saved. An open network that shares a saved protected network’s name connects without using its password.",
    "Opened by the first tap on the Wi-Fi icon and closed without joining a network, it turns Wi-Fi off again."
   ],
   "opens": {
-   "A new network": ["wifi-add/password"],
-   "A saved network": ["wifi-popup/connecting"],
+   "A network that needs a password": ["wifi-add/password"],
+   "A saved network": ["wifi-popup/reconnecting"],
+   "A new open network": ["wifi-popup/connecting"],
    "Saved networks": ["wifi-popup/connected"],
    "A network with WEP encryption": ["wifi-networks/wep-refused"]
   },
   "states": [
    {
     "tag": "listed",
-    "condition": "“Nearby networks”, strongest first. Each says “Open” or “Password”, with its signal, and offers Join. Saved networks and Scan again stand at the foot.",
+    "condition": "“Nearby networks” lists security and signal strength. A network can show “Open”, “Password” or “WEP”. Join appears beside available networks, with Saved networks and Scan again below.",
     "pictures": [
-     {"asset": "741af0dc02ae8cbe", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 403, 1120, 874], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 454, 957, 75], [131, 647, 433, 51], [130, 793, 1005, 97], [130, 965, 1005, 97], [128, 1178, 1007, 42]]}
+     {"asset": "741af0dc02ae8cbe", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 403, 1120, 874], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 454, 957, 75], [131, 647, 433, 51], [130, 793, 1005, 97], [130, 965, 1005, 97], [128, 1178, 1007, 42]], "context": "example"}
     ]
    },
    {
     "tag": "wep-refused",
     "reach": "Tap a network with WEP encryption",
     "condition": "“WEP isn’t supported. Choose another network.”, with Dismiss and Choose network…",
-    "builder": "patches/FernWifiPopup.lua:552",
+    "builder": "patches/FernWifiPopup.lua:554, 649–655",
     "pictures": [
-     {"asset": "64c149b01e1abe57", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [127, 762, 979, 45], [120, 906, 1024, 138], [131, 1138, 445, 50]]}
+     {"asset": "64c149b01e1abe57", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [127, 762, 979, 45], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
     ]
    },
    {
@@ -684,16 +842,16 @@
     "reach": "Wi-Fi popup › Scan where no network is in reach",
     "condition": "“No networks found” and “Move closer to the router.”, with Dismiss and Retry",
     "pictures": [
-     {"asset": "d3ad25f7d7020c6f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 637, 960, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[192, 686, 530, 42], [197, 817, 753, 38], [188, 913, 888, 96]]}
+     {"asset": "51cf490a224dd7f6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 484, 39], [130, 762, 532, 34], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
     ]
    },
    {
     "tag": "search-failed",
     "reach": "Wi-Fi popup › Scan, and let the search fail",
     "condition": "“Couldn’t search.” and “Move closer to the router.”, with Dismiss and Retry",
-    "builder": "patches/FernWifiPopup.lua:547",
+    "builder": "patches/FernWifiPopup.lua:549",
     "pictures": [
-     {"asset": "fec1efdbd01e7edf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 637, 960, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[193, 686, 761, 42], [197, 817, 753, 38], [188, 913, 888, 96]]}
+     {"asset": "9cce568c162cfe66", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 485, 957, 75], [129, 678, 402, 40], [130, 762, 532, 34], [120, 906, 1024, 138], [131, 1138, 445, 50]], "context": "example"}
     ]
    }
   ]
@@ -702,60 +860,65 @@
   "id": "wifi-add",
   "name": "Wi-Fi password",
   "where": "both",
-  "builder": "patches/FernWifiPopup.lua:749",
+  "builder": "patches/FernWifiPopup.lua:205–209, 287–300, 733–875",
   "trigger": "Wi-Fi popup › Nearby networks › Join, or a saved network’s menu › Edit…",
-  "measurements": "text-input",
-  "opens": {"Connect": ["wifi-popup/connecting"], "Forget network…": ["wifi-popup/forget"]},
+  "measurements": "radio-input",
+  "opens": {"Connect": ["wifi-popup/signing-in"], "Forget network…": ["wifi-popup/forget"]},
   "states": [
    {
     "tag": "password",
     "condition": "The draft is masked, including the last character typed. Show password starts off whenever the window opens.",
-    "builder": "patches/FernWifiPopup.lua:749",
+    "builder": "patches/FernWifiPopup.lua:733–875",
     "pictures": [
-     {"asset": "58f9ef821664aa7a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 141, 1264, 1539], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#3a6452", "#000000"], "bands": [[72, 156, 1120, 707], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "47feac3040ad7dfa", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 174, 1120, 722], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#31382f"], "bands": [[124, 240, 969, 43], [153, 284, 3, 3], [124, 372, 207, 34], [120, 438, 1018, 101], [122, 567, 1006, 75], [120, 710, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "edit-saved",
     "condition": "The saved password is masked when Edit… opens. Show password reveals it without changing the draft.",
-    "builder": "patches/FernWifiPopup.lua:749",
+    "builder": "patches/FernWifiPopup.lua:733–875",
     "pictures": [
-     {"asset": "98488e63b11e03c1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 65, 1264, 1615], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#3a6452", "#000000"], "bands": [[72, 80, 1120, 860], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "1c9715e87bdd77b4", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 97, 1120, 875], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#31382f"], "bands": [[124, 163, 969, 43], [153, 207, 3, 3], [124, 295, 207, 34], [120, 361, 1018, 101], [122, 490, 1006, 75], [124, 654, 365, 42], [120, 786, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "refused",
     "reach": "Connect with a password that the network refuses",
     "condition": "“Wrong password. Check the letters and try again.” above the field, which keeps what was typed",
-    "builder": "patches/FernWifiPopup.lua:749",
+    "builder": "patches/FernWifiPopup.lua:733–875",
     "pictures": [
-     {"asset": "26e1dbd75321d318", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 114, 1264, 1566], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#3a6452", "#000000"], "bands": [[72, 129, 1120, 761], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "607fe8655715e025", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 147, 1120, 776], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#31382f"], "bands": [[124, 213, 969, 43], [153, 257, 3, 3], [120, 345, 962, 45], [205, 399, 7, 6], [122, 408, 134, 36], [120, 465, 1018, 101], [122, 594, 1006, 75], [120, 737, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "empty-password",
-    "reach": "Nearby networks › a new network with a lock › Connect without a password",
+    "reach": "Nearby networks › Join beside a network marked Password › Connect with the password field empty",
     "condition": "“Enter a password.” takes the place of Password. The window stays open.",
-    "builder": "patches/FernWifiPopup.lua:749",
+    "builder": "patches/FernWifiPopup.lua:733–875",
     "pictures": [
-     {"asset": "485a6e88fb401c3f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 141, 1264, 1539], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#3a6452", "#000000"], "bands": [[72, 156, 1120, 707], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "4880e5e63c14224f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 174, 1120, 722], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#31382f"], "bands": [[124, 240, 969, 43], [153, 284, 3, 3], [124, 372, 393, 45], [120, 438, 1018, 101], [122, 567, 1006, 75], [120, 710, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "password-visible",
-    "condition": "With Show password on, the current draft is visible. Turning the switch off masks the same draft.",
+    "condition": "Show password reveals the draft. Turn it off to mask the same text.",
     "reach": "Wi-Fi popup › Nearby networks › Join › Show password",
-    "missing": "The toggle first stayed off in the fixture. The second run lacked the editor’s parent window and stopped before drawing.",
-    "builder": "patches/FernWifiPopup.lua:749"
+    "builder": "patches/FernWifiPopup.lua:733–875",
+    "pictures": [
+     {"asset": "354ec82b074c7176", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 174, 1120, 722], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#ffffff", "#31382f"], "bands": [[124, 240, 969, 43], [153, 284, 3, 3], [124, 372, 207, 34], [120, 438, 1018, 101], [122, 567, 1006, 75], [120, 710, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
+    ]
    }
   ],
-  "behavior": ["Cancel leaves the saved password alone. Connect saves the draft after a successful connection."]
+  "behavior": [
+   "Cancel leaves the saved password alone. Connect saves the draft after a successful connection.",
+   "Connect sits above the keyboard. The action key repeats it. If the Kobo wakes here, Fern can also reconnect Bluetooth."
+  ]
  },
  {
   "id": "wifi-scan",
   "name": "Scanning for networks",
   "where": "both",
-  "builder": "patches/FernWifiScan.lua:310",
+  "builder": "patches/KoboStatusPopups.lua:335 · patches/FernWifiScan.lua:315–325",
   "trigger": "A search that starts outside the Wi-Fi popup: a gesture that turns Wi-Fi on, a row in Settings › Connections, or a task that needs the network, such as Download book with Wi-Fi off. Scan in the Wi-Fi popup shows the wait there.",
   "measurements": "message-box",
   "behavior": [
@@ -770,27 +933,27 @@
     "condition": "“Scanning for networks…” with the Wi-Fi icon and Cancel. This is the usual window while Fern connects; it closes when a network is joined.",
     "measurements": "wifi-scan",
     "pictures": [
-     {"asset": "97022c0dbda55191", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [203, 752, 857, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[252, 792, 762, 96]]}
+     {"asset": "97022c0dbda55191", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [203, 752, 857, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[252, 792, 762, 96]], "context": "page-connections/wifi-not-connected"}
     ]
    },
    {
     "tag": "failed",
     "reach": "Start a scan that fails or takes too long",
     "condition": "“Couldn’t scan for networks.” with “Wi-Fi is on. Wait a moment, then tap Retry.”, Close and Retry. In the Wi-Fi popup the failure shows there.",
-    "builder": "patches/FernWifiPopup.lua:927",
-    "measurements": "window",
+    "builder": "patches/FernWifiPopup.lua:926–931 · patches/KoboStatusPopups.lua:302–315, 531–542",
+    "measurements": "wifi-scan-result",
     "pictures": [
-     {"asset": "fec1efdbd01e7edf", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 637, 960, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[193, 686, 761, 42], [197, 817, 753, 38], [188, 913, 888, 96]]}
+     {"asset": "fec1efdbd01e7edf", "kind": "render", "date": "2026-12-26", "note": "When you scan from Settings, the Wi-Fi connection row also shows the scan result.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 637, 960, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[193, 686, 761, 42], [197, 817, 753, 38], [188, 913, 888, 96]], "context": "page-connections/wifi-not-connected", "example": true}
     ]
    },
    {
     "tag": "no-networks",
     "reach": "Search where no network is in reach",
-    "condition": "“No networks found” with the same advice, Close and Retry",
-    "builder": "patches/FernWifiPopup.lua:548",
-    "measurements": "window",
+    "condition": "“No networks found” offers Close and Retry. With Wi-Fi on, Fern says “Wi-Fi is on. Wait a moment, then tap Retry.”",
+    "builder": "patches/FernWifiPopup.lua:926–931 · patches/KoboStatusPopups.lua:302–315, 531–542",
+    "measurements": "wifi-scan-result",
     "pictures": [
-     {"asset": "d3ad25f7d7020c6f", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 637, 960, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[192, 686, 530, 42], [197, 817, 753, 38], [188, 913, 888, 96]]}
+     {"asset": "d3ad25f7d7020c6f", "kind": "render", "date": "2026-12-26", "note": "When you scan from Settings, the Wi-Fi connection row also shows the scan result.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [152, 637, 960, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[192, 686, 530, 42], [197, 817, 753, 38], [188, 913, 888, 96]], "context": "page-connections/wifi-not-connected", "example": true}
     ]
    }
   ]
@@ -809,7 +972,7 @@
     "condition": "“Connecting to Wi-Fi…” with Cancel. Where Fern’s own scan is available, the scan window (wifi-scan) takes its place.",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "968543386c079c5c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [230, 752, 804, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[279, 792, 709, 96]]}
+     {"asset": "968543386c079c5c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [230, 752, 804, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[279, 792, 709, 96]], "context": "example"}
     ]
    },
    {
@@ -818,7 +981,7 @@
     "condition": "“Waiting for network connectivity…”",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "ad39be3b395fbb74", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [283, 786, 698, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[328, 825, 602, 38]]}
+     {"asset": "ad39be3b395fbb74", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [283, 786, 698, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[328, 825, 602, 38]], "context": "example"}
     ]
    },
    {
@@ -827,7 +990,7 @@
     "condition": "“Error connecting to the network”",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "833fb00a1761808e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 565, 38], [132, 846, 1000, 96]]}
+     {"asset": "833fb00a1761808e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 565, 38], [132, 846, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -836,7 +999,7 @@
     "condition": "“A previous connection attempt is still ongoing, this one will be ignored!”",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "a7c6886341fae45b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 681, 1072, 318], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 727, 973, 38], [133, 773, 268, 38], [132, 869, 1000, 96]]}
+     {"asset": "a7c6886341fae45b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 681, 1072, 318], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 727, 973, 38], [133, 773, 268, 38], [132, 869, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -845,7 +1008,7 @@
     "condition": "“You can now retry the action that required network access”, for three seconds",
     "builder": "frontend/ui/network/manager.lua:122",
     "pictures": [
-     {"asset": "e8a47a91f9fb2c96", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 756, 1072, 168], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 802, 905, 38], [134, 856, 110, 21]]}
+     {"asset": "e8a47a91f9fb2c96", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 756, 1072, 168], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 802, 905, 38], [134, 856, 110, 21]], "context": "example"}
     ]
    }
   ]
@@ -854,7 +1017,7 @@
   "id": "wifi-signing-in",
   "name": "Authenticating…",
   "where": "both",
-  "builder": "patches/koreader-v2026.07.1-quiet-wake.patch:639",
+  "builder": "patches/koreader-v2026.07.1-quiet-wake.patch:632–648",
   "trigger": "A network is joined in the foreground from the standard list, which shows only where Fern can’t read the Wi-Fi radio itself. The Wi-Fi popup shows “Signing in…” instead.",
   "measurements": "message-box",
   "behavior": ["While the sign-in runs, the same message changes to the step the Wi-Fi radio reports."],
@@ -863,7 +1026,7 @@
     "tag": "authenticating",
     "condition": "“Authenticating…”",
     "pictures": [
-     {"asset": "8448ea87fa79b2ec", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 434, 1120, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#3a6452", "#252a24"], "bands": [[130, 485, 957, 75], [131, 678, 260, 39], [128, 763, 243, 44], [120, 906, 1024, 138], [131, 1138, 445, 50]]}
+     {"asset": "f89d918860e5e3f6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [440, 786, 383, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[484, 825, 288, 38]], "context": "example"}
     ]
    }
   ]
@@ -883,7 +1046,7 @@
     "reach": "Join a network from the standard network list.",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "d964f03c3f737e61", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [385, 786, 494, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[431, 825, 397, 38]]}
+     {"asset": "d964f03c3f737e61", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [385, 786, 494, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[431, 825, 397, 38]], "context": "example"}
     ]
    },
    {
@@ -892,22 +1055,24 @@
     "condition": "“Connected.” for three seconds, after a network was joined from the list",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "280927ca3379cf55", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [486, 786, 292, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[532, 825, 195, 29]]}
+     {"asset": "280927ca3379cf55", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [486, 786, 292, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[532, 825, 195, 29]], "context": "example"}
     ]
    },
    {
     "tag": "disconnecting",
     "reach": "The standard network list › disconnect on the connected network, or another network while one is connected",
     "condition": "“Disconnecting…” while the Kobo leaves a network. When it changes networks, this comes first.",
-    "builder": "patches/2-fern-dialogs-shared.lua:463",
-    "missing": "This is the same native toast as wifi-list-notice/connected with a different word."
+    "builder": "frontend/ui/widget/networksetting.lua:254 · patches/2-fern-dialogs-shared.lua:463",
+    "pictures": [
+     {"asset": "3754b8a9174124de", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [444, 786, 374, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[493, 826, 275, 37]], "context": "example"}
+    ]
    },
    {
     "tag": "failed",
     "condition": "The network refused the password or did not answer: the reason shows for three seconds",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "d2d7314355978890", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [393, 786, 477, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[441, 825, 379, 29]]}
+     {"asset": "d2d7314355978890", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [393, 786, 477, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[441, 825, 379, 29]], "context": "example"}
     ]
    },
    {
@@ -915,7 +1080,7 @@
     "condition": "The network's security is not supported",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "e75e305157530952", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 881, 38], [132, 846, 1000, 96]]}
+     {"asset": "e75e305157530952", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 881, 38], [132, 846, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -934,7 +1099,7 @@
     "reach": "Something needs the network while Wi-Fi is off",
     "condition": "“Turn on Wi-Fi?” with “This needs a network.”, Cancel and Turn on",
     "pictures": [
-     {"asset": "c7cfe76d048ffca8", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#d2e0cb"], "bands": [[150, 621, 557, 114], [151, 809, 477, 37], [150, 899, 962, 138]]}
+     {"asset": "c7cfe76d048ffca8", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#d2e0cb"], "bands": [[150, 621, 557, 114], [151, 809, 477, 37], [150, 899, 962, 138]], "context": "example"}
     ]
    },
    {
@@ -942,7 +1107,7 @@
     "reach": "The work that needed the network is done, with that action set to ask",
     "condition": "“Turn off Wi-Fi?” with “The connection will end.”, Cancel and Turn off",
     "pictures": [
-     {"asset": "ea86a1ee4577abdb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[150, 621, 564, 114], [151, 809, 529, 37], [150, 899, 962, 138]]}
+     {"asset": "ea86a1ee4577abdb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 594, 1059, 491], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[150, 621, 564, 114], [151, 809, 529, 37], [150, 899, 962, 138]], "context": "example"}
     ]
    },
    {
@@ -951,7 +1116,7 @@
     "measurements": "question",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "93157df9a1f19d2a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [426, 786, 412, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[470, 826, 317, 37]]}
+     {"asset": "93157df9a1f19d2a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [426, 786, 412, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[470, 826, 317, 37]], "context": "example"}
     ]
    },
    {
@@ -961,7 +1126,7 @@
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "c9fc84916e358df2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [221, 786, 822, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[265, 825, 727, 38]]}
+     {"asset": "c9fc84916e358df2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [221, 786, 822, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[265, 825, 727, 38]], "context": "example"}
     ]
    },
    {
@@ -972,6 +1137,16 @@
     "measurements": "message-box",
     "pictures": [
      {"asset": "5de4e40d004bf67d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#000000", "#d2e0cb", "#fffdf6"], "bands": [[43, 31, 1135, 54], [80, 133, 1075, 45], [81, 192, 1070, 45], [82, 250, 1040, 46], [81, 309, 1047, 46], [82, 369, 1054, 45], [81, 427, 1081, 46], [81, 487, 346, 45], [81, 604, 1049, 46], [80, 664, 1075, 45], [81, 723, 1070, 45], [81, 781, 1047, 113]]}
+    ]
+   },
+   {
+    "tag": "off-failed",
+    "condition": "“Couldn’t turn Wi-Fi off.” appears for one second if the Kobo reports that Wi-Fi did not turn off.",
+    "builder": "patches/koreader-v2026.07.1-radio-recovery.patch:491–528",
+    "reach": "Use a gesture or profile to turn Wi-Fi off.",
+    "measurements": "message-box",
+    "pictures": [
+     {"asset": "18b67ba9db754d79", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [387, 786, 490, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[433, 825, 393, 29]], "context": "example"}
     ]
    }
   ]
@@ -993,7 +1168,7 @@
     "condition": "“Wi-Fi is on” and “Not connected”, with Dismiss, Turn Wi-Fi off and Connect",
     "builder": "patches/FernWifiPopup.lua:967",
     "pictures": [
-     {"asset": "518408dda5796d73", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 586, 1059, 507], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#d2e0cb"], "bands": [[150, 613, 436, 114], [155, 801, 316, 36], [150, 891, 963, 154]]}
+     {"asset": "518408dda5796d73", "kind": "render", "date": "2026-12-26", "note": "On an empty page, with invented networks.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 586, 1059, 507], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#d2e0cb"], "bands": [[150, 613, 436, 114], [155, 801, 316, 36], [150, 891, 963, 154]], "context": "page-connections/wifi-connected"}
     ]
    }
   ]
@@ -1003,23 +1178,23 @@
   "name": "Wi-Fi restart notice",
   "where": "both",
   "builder": "patches/koreader-v2026.07.1-wifi-auto-restart.patch:221",
-  "trigger": "Fern finds a stuck radio when it starts",
+  "trigger": "Wi-Fi stops responding as Fern starts or the Kobo wakes.",
   "measurements": "message-box",
   "states": [
    {
     "tag": "restarting",
-    "condition": "“Wi-Fi isn’t responding. Restarting the Kobo…”, then the Kobo restarts by itself to free the radio",
-    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "condition": "“Wi-Fi isn’t responding. Restarting the Kobo…” appears while Fern saves a radio log. Input, pending or active playback, recovery, a failed save or a long delay can stop the restart.",
+    "builder": "patches/koreader-v2026.07.1-wifi-auto-restart.patch:154–223 · patches/koreader-v2026.07.1-radio-recovery.patch:94–207, 224–278, 531–570, 621–654",
     "pictures": [
-     {"asset": "32bdbd24225baa5e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [193, 786, 878, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[238, 825, 782, 38]]}
+     {"asset": "32bdbd24225baa5e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [193, 786, 878, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[238, 825, 782, 38]], "context": "example"}
     ]
    },
    {
     "tag": "radio-stuck",
-    "condition": "“Wi-Fi isn’t responding. Restart the Kobo to fix it.”",
-    "builder": "patches/2-fern-dialogs-shared.lua:463",
+    "condition": "“Wi-Fi isn’t responding. Restart the Kobo to fix it.” can appear if Fern cannot restart automatically. It stays hidden if Wi-Fi recovers or the restart is already under way.",
+    "builder": "patches/koreader-v2026.07.1-radio-recovery.patch:104–135, 179–207, 224–278",
     "pictures": [
-     {"asset": "521bc0934862fd12", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[134, 761, 975, 55], [144, 896, 436, 29]]}
+     {"asset": "521bc0934862fd12", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[134, 761, 975, 55], [144, 896, 436, 29]], "context": "example"}
     ]
    }
   ]
@@ -1029,14 +1204,14 @@
   "name": "Network info",
   "where": "both",
   "builder": "patches/FernWifiPopup.lua:894",
-  "trigger": "Settings › Connections › Wi-Fi behavior › Network info",
+  "trigger": "Settings › Connections › Wi-Fi › Network info",
   "measurements": "window",
   "states": [
    {
     "tag": "connected",
     "condition": "Network, IPv4, Default gateway, MAC and Gateway ping, a row each",
     "pictures": [
-     {"asset": "63a63d311dffc1ab", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 434, 1072, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 488, 973, 42], [135, 632, 995, 29], [133, 766, 997, 27], [135, 896, 988, 38], [135, 1030, 995, 27], [134, 1160, 996, 38]]}
+     {"asset": "63a63d311dffc1ab", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 434, 1072, 811], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 488, 973, 42], [135, 632, 995, 29], [133, 766, 997, 27], [135, 896, 988, 38], [135, 1030, 995, 27], [134, 1160, 996, 38]], "context": "page-connections/wifi-connected"}
     ]
    },
    {
@@ -1044,7 +1219,7 @@
     "reach": "Open Network info while the router doesn’t answer",
     "condition": "A row without a value says “Unavailable”, and a line below says what to check",
     "pictures": [
-     {"asset": "4f644991f0b08b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 370, 1072, 939], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[136, 424, 973, 42], [135, 568, 995, 29], [133, 700, 997, 29], [135, 832, 995, 38], [135, 966, 995, 27], [134, 1096, 996, 38], [135, 1224, 652, 45]]}
+     {"asset": "4f644991f0b08b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 370, 1072, 939], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[136, 424, 973, 42], [135, 568, 995, 29], [133, 700, 997, 29], [135, 832, 995, 38], [135, 966, 995, 27], [134, 1096, 996, 38], [135, 1224, 652, 45]], "context": "page-connections/wifi-connected"}
     ]
    },
    {
@@ -1052,7 +1227,7 @@
     "condition": "“Could not retrieve network info” and “Check that Wi-Fi is on.”",
     "builder": "patches/FernWifiPopup.lua:897",
     "pictures": [
-     {"asset": "b58cbcfc1f8a2cc6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[135, 728, 974, 108], [142, 917, 384, 29]]}
+     {"asset": "b58cbcfc1f8a2cc6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[135, 728, 974, 108], [142, 917, 384, 29]], "context": "page-wifi-behavior/page"}
     ]
    }
   ]
@@ -1072,16 +1247,16 @@
     "condition": "“Enter proxy address”: address field",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "638553793416a4fb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 298, 1264, 1382], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[80, 313, 1088, 405], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35]]}
+     {"asset": "eeccb5fa4cefb690", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#000000", "#31382f"], "bands": [[147, 373, 564, 55], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "page-wifi-behavior/page", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "tip",
-    "reach": "Settings › Connections › Wi-Fi behavior › HTTP proxy, before an address was saved",
+    "reach": "Settings › Connections › Wi-Fi › HTTP proxy, before an address was saved",
     "condition": "“Tip: Long press on this menu entry to configure HTTP proxy.”",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "74e861884fd60ad9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 738, 974, 55], [144, 873, 865, 38], [143, 927, 102, 30]]}
+     {"asset": "74e861884fd60ad9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 738, 974, 55], [144, 873, 865, 38], [143, 927, 102, 30]], "context": "page-wifi-behavior/page"}
     ]
    },
    {
@@ -1090,7 +1265,7 @@
     "condition": "“Invalid proxy address”. The field stays open.",
     "builder": "frontend/ui/network/manager.lua:959",
     "pictures": [
-     {"asset": "4ebba360e28cb9ab", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 750, 373, 38], [132, 846, 1000, 96]]}
+     {"asset": "4ebba360e28cb9ab", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 750, 373, 38], [132, 846, 1000, 96]], "context": "page-wifi-behavior/page"}
     ]
    }
   ]
@@ -1099,26 +1274,29 @@
   "id": "page-wifi-behavior",
   "name": "Wi-Fi",
   "where": "both",
-  "builder": "patches/kobo-menu-plan.lua:76",
+  "builder": "patches/kobo-menu-plan.lua:77–87 · patches/KoboMenuPanel.lua:2627–2637",
   "trigger": "Settings › Connections › Wi-Fi",
   "measurements": "panel",
   "opens": {
    "A row with a value": ["page-wifi-behavior/choices"],
    "Network info": ["network-info"],
    "HTTP proxy": ["network-proxy/tip"],
-   "Hold HTTP proxy": ["network-proxy/editing"]
+   "Hold HTTP proxy": ["network-proxy/editing"],
+   "Choose network…": ["wifi-scan"],
+   "Wi-Fi connection": ["wifi-scan", "wifi-disconnected"]
   },
   "states": [
    {
     "tag": "page",
-    "condition": "The Wi-Fi page contains the switch and choices for automatic Wi-Fi behavior.",
+    "condition": "Wi-Fi connection shows the switch and status. Below Choose network… are settings for automatic connections and power saving.",
     "pictures": [
-     {"asset": "dcb589e1e6100354", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 64], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 45], [35, 333, 65, 20], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 495, 1156, 63], [20, 580, 1188, 54], [49, 654, 37, 7], [40, 703, 1168, 43], [195, 816, 289, 29]]}
-    ]
+     {"asset": "bcced637ffffd2b0", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [226, 20, 988, 302], "bounds": [0, 117, 1264, 1116], "stored": [494, 151], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[201, 161, 988, 48], [192, 240, 1022, 3], [195, 280, 1013, 33], [195, 388, 373, 29], [195, 495, 1008, 37], [195, 602, 1008, 37], [195, 708, 1013, 33], [195, 815, 1013, 38], [195, 923, 289, 29], [198, 1029, 1010, 38], [195, 1136, 1013, 33]], "backdrop": "page-connections/wifi-connected"}
+    ],
+    "builder": "patches/kobo-menu-plan.lua:77–87 · patches/KoboMenuPanel.lua:2627–2637, 2726–2739 · frontend/ui/network/manager.lua:888–1117"
    },
    {
     "tag": "choices",
-    "condition": "Its choice pages",
+    "condition": "Action when Wi-Fi is off offers Turn on and Prompt. A check marks the current choice.",
     "pictures": [
      {"asset": "40ceffd4858fc1c8", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 349, 47], [35, 333, 65, 20], [49, 385, 1158, 47], [15, 457, 104, 19], [47, 511, 41, 47], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
     ]
@@ -1129,17 +1307,19 @@
   "id": "bluetooth-rename",
   "name": "Rename device",
   "where": "both",
-  "builder": "patches/FernBluetoothPopup.lua:160",
-  "trigger": "Bluetooth popup › More beside a device › Rename…",
-  "measurements": "popup",
+  "builder": "patches/FernBluetoothPopup.lua:160–307, 406–425",
+  "trigger": "Choose Rename… from the dots beside a device in the Bluetooth popup or after holding a device in Bluetooth settings.",
+  "measurements": "radio-input",
   "behavior": ["A first tap outside only hides the keyboard, and the window moves to the middle."],
   "states": [
    {
     "tag": "editing",
-    "condition": "The device name appears above the name field, with Cancel and Save.",
+    "condition": "Rename device opens with the name already in the field. Only Fern uses the new name.",
     "reach": "Tap More actions for a device in the Bluetooth popup, then Rename…",
-    "builder": "patches/FernBluetoothPopup.lua:160",
-    "missing": "The fixtures drew the nickname editor or stopped at a name-wrapping assertion before the editor opened with a new device."
+    "builder": "patches/FernBluetoothPopup.lua:160–236, 320",
+    "pictures": [
+     {"asset": "e3912d632d4741fc", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 156, 1120, 757], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#3a6452", "#31382f"], "bands": [[144, 214, 943, 61], [130, 355, 202, 37], [127, 418, 560, 38], [126, 468, 1012, 136], [130, 641, 479, 42], [120, 727, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "has-nickname",
@@ -1147,24 +1327,26 @@
     "reach": "Open Rename… for a device with a saved nickname.",
     "builder": "patches/FernBluetoothPopup.lua:160",
     "pictures": [
-     {"asset": "0b2f74af7745b6ca", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 124, 1264, 1556], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#3a6452", "#000000"], "bands": [[72, 139, 1120, 742], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "361db4226e9db4c4", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 156, 1120, 757], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#3a6452", "#31382f"], "bands": [[144, 214, 943, 61], [130, 355, 426, 49], [127, 418, 560, 38], [126, 468, 1012, 136], [130, 641, 479, 42], [120, 727, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "from-settings",
     "reach": "Bluetooth settings › hold a device › Rename…",
-    "condition": "The present name, “This name appears only in Fern.”, a field with the keyboard, Reset to original name, Cancel and Save",
-    "builder": "patches/FernBluetoothPopup.lua:160",
-    "measurements": "status-window",
-    "missing": "Only the editor opened from a device’s popup was drawn. The Bluetooth settings caller was not reached."
+    "condition": "Hold a device and choose Rename… for the same editor as in the Bluetooth popup.",
+    "builder": "patches/FernBluetoothPopup.lua:160–236, 320, 406–425",
+    "pictures": [
+     {"asset": "e3912d632d4741fc", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 156, 1120, 757], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#3a6452", "#31382f"], "bands": [[144, 214, 943, 61], [130, 355, 202, 37], [127, 418, 560, 38], [126, 468, 1012, 136], [130, 641, 479, 42], [120, 727, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "save-failed",
     "reach": "Save a name from there and let the save fail",
-    "condition": "“Couldn’t save this name.” and “Check the name and try again.” below the field, which keeps the name",
-    "builder": "patches/FernBluetoothPopup.lua:160",
-    "measurements": "status-window",
-    "missing": "The first picture lacked the keyboard. The retry drew its inherited non-English sample name, so it was set aside."
+    "condition": "“Couldn’t save this name.” and “Check the name and try again.” appear under the field. The editor stays open.",
+    "builder": "patches/FernBluetoothPopup.lua:160–175, 216–253",
+    "pictures": [
+     {"asset": "1455c888c3012b22", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 91, 1120, 888], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#3a6452", "#31382f"], "bands": [[144, 149, 943, 61], [130, 290, 426, 49], [127, 353, 560, 38], [126, 403, 1012, 136], [129, 563, 592, 38], [128, 629, 534, 38], [130, 707, 479, 42], [120, 793, 1024, 138]], "context": "home/covers-ready", "keyboardTop": 1070}
+    ]
    }
   ]
  },
@@ -1174,7 +1356,7 @@
   "where": "both",
   "builder": "patches/FernBluetoothPopup.lua:406",
   "trigger": "Hold a device in Bluetooth settings",
-  "measurements": "status-window",
+  "measurements": "device-actions",
   "opens": {
    "Rename…": ["bluetooth-rename/from-settings"],
    "Forget device…": ["bluetooth-hold/forget"],
@@ -1185,16 +1367,16 @@
     "tag": "dialog",
     "condition": "The name and address of the device, Connect or Disconnect, then Rename…, Forget device… for a paired device, and Cancel",
     "pictures": [
-     {"asset": "cd6f65a914122b52", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 384, 1120, 911], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[138, 442, 955, 61], [120, 587, 309, 27], [120, 689, 1024, 138], [126, 909, 286, 49], [144, 1043, 15, 5], [129, 1050, 393, 45], [123, 1182, 133, 34]]}
+     {"asset": "cd6f65a914122b52", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 384, 1120, 911], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[138, 442, 955, 61], [120, 587, 309, 27], [120, 689, 1024, 138], [126, 909, 286, 49], [144, 1043, 15, 5], [129, 1050, 393, 45], [123, 1182, 133, 34]], "context": "bluetooth-settings/on", "example": true}
     ]
    },
    {
     "tag": "forget",
     "reach": "Hold a device › Forget device…",
     "condition": "“Forget %1?” with “Its pairing is deleted from this Kobo. Pair again to use this device.”, Cancel and Forget",
-    "builder": "patches/FernBluetoothPopup.lua:144",
+    "builder": "patches/FernBluetoothPopup.lua:105–157 · patches/FernConnectionActions.lua:26–31",
     "pictures": [
-     {"asset": "4e3c193dc77f3d56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 543, 1120, 594], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 601, 943, 64], [128, 786, 991, 45], [127, 840, 374, 34], [120, 951, 1024, 138]]}
+     {"asset": "4e3c193dc77f3d56", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 543, 1120, 594], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[144, 601, 943, 64], [128, 786, 991, 45], [127, 840, 374, 34], [120, 951, 1024, 138]], "context": "bluetooth-settings/on", "example": true}
     ]
    }
   ]
@@ -1213,7 +1395,7 @@
     "condition": "“Could not scan for devices. Try again.” or “Could not turn Bluetooth on. Check Bluetooth on Kobo Home.”",
     "builder": "forks/audiobook.koplugin/btui.lua:1316",
     "pictures": [
-     {"asset": "f1cc00e5ba71aba2", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 711, 953, 114], [153, 899, 810, 47]]}
+     {"asset": "f1cc00e5ba71aba2", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 711, 953, 114], [153, 899, 810, 47]], "context": "bluetooth-settings/on"}
     ]
    }
   ]
@@ -1232,7 +1414,7 @@
     "condition": "“Turning Bluetooth on…”. Turning it off shows no wait.",
     "builder": "forks/audiobook.koplugin/btui.lua:360",
     "pictures": [
-     {"asset": "fcffefd3fdc1f0f4", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#d2e0cb", "#252a24"], "bands": [[150, 711, 953, 114], [151, 899, 503, 47]]}
+     {"asset": "fcffefd3fdc1f0f4", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#d2e0cb", "#252a24"], "bands": [[150, 711, 953, 114], [151, 899, 503, 47]], "context": "example"}
     ]
    },
    {
@@ -1241,7 +1423,7 @@
     "condition": "“Could not turn Bluetooth on. Check Bluetooth on Kobo Home.”",
     "builder": "forks/audiobook.koplugin/btui.lua:348",
     "pictures": [
-     {"asset": "8c73deb88d78af3c", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 656, 1059, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 683, 953, 114], [153, 871, 774, 37], [155, 927, 563, 37]]}
+     {"asset": "8c73deb88d78af3c", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 656, 1059, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 683, 953, 114], [153, 871, 774, 37], [155, 927, 563, 37]], "context": "example"}
     ]
    },
    {
@@ -1250,7 +1432,7 @@
     "condition": "“Could not turn Bluetooth off.”",
     "builder": "forks/audiobook.koplugin/btui.lua:324",
     "pictures": [
-     {"asset": "6bcb3b2e7ba6891b", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#d2e0cb", "#252a24"], "bands": [[150, 711, 953, 114], [153, 899, 627, 37]]}
+     {"asset": "6bcb3b2e7ba6891b", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#d2e0cb", "#252a24"], "bands": [[150, 711, 953, 114], [153, 899, 627, 37]], "context": "example"}
     ]
    },
    {
@@ -1259,7 +1441,7 @@
     "condition": "“Connecting to %1…” with “Verifying audio…”",
     "builder": "forks/audiobook.koplugin/btui.lua:742",
     "pictures": [
-     {"asset": "e6d8c11c375992d0", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 656, 1059, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 683, 953, 114], [153, 871, 635, 47], [150, 927, 365, 47]]}
+     {"asset": "e6d8c11c375992d0", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 656, 1059, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 683, 953, 114], [153, 871, 635, 47], [150, 927, 365, 47]], "context": "example"}
     ]
    },
    {
@@ -1268,7 +1450,7 @@
     "condition": "“Disconnected from %1.”, or “Could not disconnect from %1. Try again.”",
     "builder": "forks/audiobook.koplugin/btui.lua:696",
     "pictures": [
-     {"asset": "36d51e9e93d197b8", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#d2e0cb", "#252a24"], "bands": [[150, 711, 953, 114], [155, 899, 717, 47]]}
+     {"asset": "36d51e9e93d197b8", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 684, 1059, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#d2e0cb", "#252a24"], "bands": [[150, 711, 953, 114], [155, 899, 717, 47]], "context": "example"}
     ]
    },
    {
@@ -1277,7 +1459,7 @@
     "condition": "The connection failed, with help: “Stereo audio unavailable. Try Bluetooth again.”, “Headphones unavailable for audio.” with what to do, or “Could not request a Bluetooth connection. Try again.”",
     "builder": "forks/audiobook.koplugin/btui.lua:797",
     "pictures": [
-     {"asset": "a3bfee8a10a6d2cf", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 656, 1059, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 683, 953, 114], [152, 871, 859, 47], [235, 928, 4, 5], [152, 937, 129, 37]]}
+     {"asset": "a3bfee8a10a6d2cf", "kind": "render", "date": "2026-12-26", "note": "Simulated Bluetooth on an empty page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 656, 1059, 367], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#d2e0cb"], "bands": [[150, 683, 953, 114], [152, 871, 859, 47], [235, 928, 4, 5], [152, 937, 129, 37]], "context": "example"}
     ]
    }
   ]
@@ -1286,7 +1468,7 @@
   "id": "bluetooth-error",
   "name": "Bluetooth error messages",
   "where": "both",
-  "builder": "patches/KoboStatusPopups.lua:930",
+  "builder": "patches/KoboStatusPopups.lua:800–816",
   "trigger": "A Bluetooth power request from the popup fails after the popup closes",
   "measurements": "message-box",
   "states": [
@@ -1296,7 +1478,7 @@
     "condition": "“Couldn’t turn Bluetooth on. Check Bluetooth on Kobo Home.” The Home shortcut saves the failure for the next tap instead.",
     "builder": "patches/KoboStatusPopups.lua:31",
     "pictures": [
-     {"asset": "945e01107d389f8e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 761, 972, 42], [142, 896, 574, 29]]}
+     {"asset": "945e01107d389f8e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 761, 972, 42], [142, 896, 574, 29]], "context": "example"}
     ]
    }
   ]
@@ -1320,41 +1502,55 @@
    {
     "tag": "off",
     "condition": "“Off” in SSH status: Start SSH works and Stop SSH is disabled",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "04a1ed2d238e7b95", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 375, 42], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 496, 1168, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]]}
+    ]
    },
    {
     "tag": "starting",
     "condition": "“Starting…” in SSH status: Start SSH is disabled and Stop SSH works. Also while SSH starts again by itself.",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "08fa0361335961b3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [186, 270, 1042, 272], "bounds": [0, 117, 1264, 806], "stored": [521, 136], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 41, 41], [35, 333, 65, 20], [49, 389, 369, 43], [15, 457, 104, 19], [47, 496, 1165, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "on",
     "condition": "SSH status shows the address; Start SSH is disabled and Stop SSH works",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "ab374aba367d7e5d", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [186, 270, 1042, 266], "bounds": [0, 117, 1264, 806], "stored": [521, 133], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 41, 41], [35, 333, 65, 20], [49, 389, 369, 43], [15, 457, 104, 19], [47, 496, 1165, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "no-address",
     "condition": "“No address”: on, but without a network address",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "8236151c1bea36be", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [186, 376, 1042, 160], "bounds": [0, 117, 1264, 806], "stored": [521, 80], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 375, 42], [35, 333, 65, 20], [49, 389, 369, 43], [15, 457, 104, 19], [47, 496, 1166, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "not-started",
     "condition": "“Not started”: the last start failed",
     "builder": "patches/2-local-ssh.lua:351",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "388c27abeac318c9", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [1034, 484, 194, 52], "bounds": [0, 117, 1264, 806], "stored": [97, 26], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 375, 42], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 496, 1164, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "no-wifi",
     "condition": "“No Wi-Fi”: the start gave up waiting for the network",
     "builder": "patches/2-local-ssh.lua:380",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "102f77c2d101569c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [226, 20, 1002, 516], "bounds": [0, 117, 1264, 806], "stored": [501, 258], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 375, 42], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 496, 1165, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "resume-pending",
     "reach": "Wake the Kobo after it slept with SSH on, then open Connections",
     "condition": "“Resume pending”: SSH was on before sleep and starts again by itself",
     "builder": "patches/2-local-ssh.lua:468",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "a21d98fb4ff19ae3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [186, 376, 1042, 166], "bounds": [0, 117, 1264, 806], "stored": [521, 83], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 375, 42], [35, 333, 65, 20], [49, 389, 369, 43], [15, 457, 104, 19], [47, 496, 1164, 62], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    }
   ]
  },
@@ -1382,7 +1578,9 @@
     "reach": "Start SSH from a gesture when Wi-Fi cannot start",
     "condition": "“Connect the Kobo to Wi-Fi, then start SSH again.”",
     "builder": "patches/2-local-ssh.lua:386",
-    "missing": "The render setup has no SSH."
+    "pictures": [
+     {"asset": "ee87a85434170bd6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [122, 736, 874, 66], "bounds": [96, 704, 1072, 272], "stored": [437, 33], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 750, 848, 38], [132, 846, 1000, 96]], "backdrop": "cloud-choose-service/account-notices", "context": "ssh-status/off"}
+    ]
    },
    {
     "tag": "no-address",

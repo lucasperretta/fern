@@ -103,8 +103,28 @@ end
 local function outputConnected(plugin)
     local bt = plugin.bt_manager
     if not (bt and bt.anyAudioDeviceConnected) then return nil end
+    -- The installed manager can distinguish an empty list from a
+    -- failed output query. Its ordinary playback check collapses both.
+    if bt.readAlongPulseSink and bt.supportsAutoReadAlongBluetooth then
+        local supported, native = pcall(bt.supportsAutoReadAlongBluetooth, bt)
+        if not supported then return nil end
+        if native then
+            local capture = {}
+            -- Keep the manager's sink selection and one query per link.
+            -- Only this read needs a third outcome when BlueZ is silent.
+            local reader = setmetatable({}, { __index = bt })
+            function reader:isConnected(address, ms)
+                local live = plugin:_pausedLink(address, ms)
+                if live == nil then capture.unknown = true end
+                return live
+            end
+            local ok, sink = pcall(bt.readAlongPulseSink, reader, nil, false, capture)
+            if not ok or capture.short_query == "error" or not sink and capture.unknown then return nil end
+            return sink ~= nil
+        end
+    end
     local ok, up = pcall(bt.anyAudioDeviceConnected, bt)
-    if not ok then return nil end
+    if not ok or up == nil then return nil end
     return up and true or false
 end
 

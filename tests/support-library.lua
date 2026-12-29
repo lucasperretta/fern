@@ -529,7 +529,7 @@ local function builds()
             end
             eq(table.concat(wrong, " "), "", name .. " names its files from the folder the release applies it in")
         end
-        eq(count, 15, "the release's entries read")
+        eq(count, 17, "the release's entries read")
         local pins = {} -- of the files the builds use: the release has the two others as well
         for file, sum in release:match("\nSYNC_STOCK = (%b{})"):gmatch('"([^"]+%.lua)": "(%x+)"') do pins[#pins + 1] = file .. " " .. sum end
         table.sort(pins)
@@ -565,7 +565,7 @@ local function builds()
             end
             build(name, files); print(name, #files); T.check(true)
         end; T.finish()]])
-    check(out:find("koreader\t17\n", 1, true) and out:find("storyteller-sync\t", 1, true) and out:find("\n" .. done(2), 1, true), "every file that ships: " .. out)
+    check(out:find("koreader\t20\n", 1, true) and out:find("storyteller-sync\t", 1, true) and out:find("\n" .. done(2), 1, true), "every file that ships: " .. out)
 
     -- Storyteller Sync comes from its pinned source with all of its patches, or not at all.
     local BUILD = [[local ok, result = pcall(T.use("build"), "storyteller-sync", %s)

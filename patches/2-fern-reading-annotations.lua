@@ -222,20 +222,72 @@ if ok_rb then
     replace(ReaderBookmark, "editHighlightedText", function(self, index, done)
         Marks.text(self.ui, annotationAt(self, index), { done = done })
     end, annotationAt)
-    replace(ReaderBookmark, "setBookmarkNote", function(self, index, is_new, handed, done)
-        local item = annotationAt(self, index)
-        Marks.note(self.ui, item, { is_new = is_new, handed = handed, done = done, cancelled = is_new and function()
+    local function noteItem(self, index, is_new, handed, done, commit)
+        return commit and index or annotationAt(self, index)
+    end
+    replace(ReaderBookmark, "setBookmarkNote", function(self, index, is_new, handed, done, commit)
+        local item = noteItem(self, index, is_new, handed, done, commit)
+        Marks.note(self.ui, item, { is_new = is_new, handed = handed, done = done, commit = commit, cancelled = is_new and function()
             -- "Add note" on a new passage, given up: its highlight goes too.
             -- The draft stays for the same passage.
             local now = indexOf(self.ui.annotation.annotations, item)
             if now then self:removeItemByIndex(now) end
             UIManager:setDirty(self.ui.dialog, "ui")
         end or nil })
-    end, annotationAt)
+    end, noteItem)
 end
 
 local ok_rh, ReaderHighlight = pcall(require, "apps/reader/modules/readerhighlight")
 if ok_rh then
+    local start, tap = ReaderHighlight.startSelection, ReaderHighlight.onTap
+    if Marks and Marks.select_message and type(start) == "function" and type(tap) == "function"
+            and type(ReaderHighlight.onTapSelectModeIcon) == "function"
+            and type(ReaderHighlight.getHighlightVisibleBoxes) == "function" then
+        function ReaderHighlight:startSelection(index)
+            start(self, index)
+            self._fern_selection = { item = self.ui.annotation.annotations[self.highlight_idx] }
+        end
+
+        local function stop(self, selection)
+            if not self.select_mode or self._fern_selection ~= selection or not self.ui.document then return end
+            self.select_mode, self._fern_selection = false, nil
+            local item = selection.item
+            local list, index = self.ui.annotation.annotations, self.highlight_idx
+            if list[index] ~= item then index = indexOf(list, item) end
+            if index and item and item.is_tmp then
+                if not item.note then return self:deleteHighlight(index) end
+                item.is_tmp = nil
+            end
+            UIManager:setDirty(self.dialog, "ui", self.view.flipping:getRefreshRegion())
+        end
+
+        replace(ReaderHighlight, "onTapSelectModeIcon", function(self)
+            local selection = self._fern_selection
+            UIManager:show(require("ui/widget/confirmbox"):new{
+                text = _(Marks.select_message), icon = "texture-box",
+                ok_text = _("Exit select mode"), cancel_text = _("Close"),
+                ok_callback = function() stop(self, selection) end,
+            })
+        end, function(self) return self.select_mode and self._fern_selection end)
+
+        function ReaderHighlight:onTap(arg, ges)
+            local selection = self._fern_selection
+            if not (self.select_mode and selection and ges) or self.hold_pos or disabled() then
+                return tap(self, arg, ges)
+            end
+            -- Use the same inclusive edges as ReaderHighlight:onTap.
+            local boxes = self:getHighlightVisibleBoxes(self.highlight_idx)
+            local pos = boxes and self.view:screenToPageTransform(ges.pos)
+            if not pos then return end
+            for _, box in ipairs(boxes) do
+                if box.x <= pos.x and pos.x <= box.x + box.w and box.y <= pos.y and pos.y <= box.y + box.h then
+                    stop(self, selection)
+                    return true
+                end
+            end
+        end
+    end
+
     -- Read full note on the Saved note sheet (2-kobo-reader-sheets.lua).
     replace(ReaderHighlight, "showHighlightNoteOrDialog", function(self, index) Marks.fullNote(self.ui, index) end, function(self, index)
         local item = self.ui.annotation.annotations[index]

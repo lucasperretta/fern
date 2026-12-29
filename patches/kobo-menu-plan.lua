@@ -656,7 +656,6 @@ return {
             ["More › Support & diagnostics › Developer tools"] = { "system_statistics", "terminal" },
         },
         excluded = {
-            "toc_items_with_dots",
             "filemanager_display_mode",
             "quickstart_guide",
             "version",

@@ -3129,12 +3129,6 @@
   ],
   "excluded": [
     {
-      "host": "reader",
-      "id": "toc_items_with_dots",
-      "reason": "Chapters shows page numbers without dots.",
-      "source": "frontend/ui/elements/reader_menu_order.lua:38"
-    },
-    {
       "host": "both",
       "id": "filemanager_display_mode",
       "reason": "Fern always uses the cover grid",

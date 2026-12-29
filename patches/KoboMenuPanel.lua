@@ -986,9 +986,11 @@ function Card:buildParts()
     local cover_h = box_h - 2 * u(9)
     local cover_w = math.floor(cover_h * 0.65)
     local x = pad
-    if card.cover then
-        local hardcover = has_hardcover and hardcoverCover(card.cover, cover_w, cover_h)
-        local image = hardcover or ImageWidget:new{ image = card.cover, image_disposable = false,
+    if card.cover or card.file then
+        local cover = card.cover or dofile(directory .. "FernHills.lua").slot(card.title, card.author,
+            cover_w, cover_h, card.language, card.file)
+        local hardcover = has_hardcover and hardcoverCover(cover, cover_w, cover_h)
+        local image = hardcover or ImageWidget:new{ image = cover, image_disposable = not card.cover,
             width = cover_w, height = cover_h, scale_factor = 0 }
         self.parts[#self.parts + 1] = { widget = image, x = x, y = self.inset_top + math.floor((box_h - cover_h) / 2),
             framed = not hardcover, w = cover_w, h = cover_h }
@@ -1096,7 +1098,7 @@ function Card:refreshState()
     self:free()
     self:buildParts()
     if not self._painted then return end
-    UIManager:setDirty(self.panel.show_parent, "ui", self.dimen, card.cover and true or nil)
+    UIManager:setDirty(self.panel.show_parent, "ui", self.dimen, (card.cover or card.file) and true or nil)
 end
 
 -- The first and last rows of a widget that hold ink (its visible top and
@@ -1881,7 +1883,7 @@ function Panel:updateItems(target_page, target_item_id)
     local covers = false
     for i = 1, #list do
         local card = list[i].kobo_card
-        if card and card.cover then covers = true end
+        if card and (card.cover or card.file) then covers = true end
     end
     local before, row_only = self.signatures, self.refresh_row
     self.signatures, self.refresh_row = signatures, nil

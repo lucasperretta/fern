@@ -11,7 +11,7 @@
 --     second, is handled before that last look: no restart, the message instead (11.5 Y14). KOReader runs every
 --     due task before it polls input, so the last look waits for a poll of its own, through a message queue.
 --   * Without input the restart goes on, also while the radio log is still being saved.
---   * At startup the 30 s since Fern opened count again at the last look (Y16); after a wake they don't.
+--   * At startup the 30 s since Fern opened count again at the last look (Y16), as they do after a wake.
 --   * With KOReader's debug mode on, which stops with an error when a task that was never set is scheduled or
 --     removed, the restart runs just the same.
 local T = dofile((arg[0]:match(".*/") or "./") .. "../support/fern.lua")
@@ -58,7 +58,17 @@ local function restart(o)
         if o.tap then inputs[1] = k.clock + PAINT / 2 * 1000000 end
         takes(PAINT)
     end
-    function manager.handleInputEvent() W.note("tap") end
+    function manager.handleInputEvent()
+        W.note("tap")
+        if o.power then W.quiet:cancel() end
+    end
+    function W.command(line)
+        if o.sync and line == "sync" then
+            inputs[1] = k.clock + 10000
+            takes(0.05)
+        end
+        return 0
+    end
     function manager.flushSettings() takes(0.005) end
     G_reader_settings.flush = function() takes(0.005) end
     function k.device.input.waitEvent(_, _, deadline)
@@ -94,6 +104,11 @@ local function restart(o)
             return queue
         end
     end
+    if o.starting then
+        manager:scheduleIn(0.5, function()
+            T.module("apps/reader/readerui", { instance = { audiobook = { _audiobook_pending_start = {} } } })
+        end)
+    end
     if o.tap_at then inputs[1] = k.clock + o.tap_at * 1000000 end
     for _ = 1, 500 do
         if idle or W.count("reboot") > 0 then break end
@@ -108,7 +123,23 @@ local function at(W, row)
     return 0
 end
 
+for _, wake in ipairs({false, true}) do
+    for _, offset in ipairs({-1, 0, 1}) do
+        local W = session{ getenv = { FERN_HOME_LAUNCH = "1" } }
+        local q = W.quiet
+        q.restart_wake, q.woke_at, q.opened_at = wake, W.k.clock, W.k.clock
+        W.k.clock = W.k.clock + 30000000 + offset
+        eq(q:restartBlocker() ~= nil, offset > 0, "restart window at 30 seconds plus " .. offset .. " microseconds")
+    end
+end
 for _, case in ipairs({
+    { "tap during sync at launch", at = 12, sync = true },
+    { "tap during sync after wake", at = 12, wake = true, sync = true },
+    { "Power during sync", at = 12, wake = true, sync = true, power = true },
+    { "at launch, a tap while the notice paints", at = 12, tap = true },
+    { "at launch, a tap while saving the radio log", at = 12, log = "saving", tap_at = 1.5 },
+    { "at launch, Play starts while saving the radio log", at = 12, starting = true },
+    { "at wake, Play starts while saving the radio log", at = 12, starting = true, wake = true },
     { "after a wake, a tap while the notice paints", wake = true, at = 12, tap = true },
     { "after a wake, a tap while another task runs past the last look's second", wake = true, at = 12,
         slow = { at = 1.9, takes = 0.45 }, tap_at = 2.075 },
@@ -118,18 +149,24 @@ for _, case in ipairs({
         slow = { at = 1.9, takes = 0.45 }, reboots = true },
     { "after a wake, nobody touches the Kobo", wake = true, at = 25, reboots = true },
     { "after a wake, nobody touches the Kobo while the radio log is saved", wake = true, at = 25, log = "saving", reboots = true },
+    { "the radio log takes the wake past 30 seconds", wake = true, at = 28, log = "saving" },
+    { "the radio log takes launch past 30 seconds", at = 28, log = "saving" },
     { "at startup, after 10 s", at = 10, reboots = true },
     { "debug mode, the radio log is saved already", at = 10, debug = true, reboots = true },
     { "debug mode, while the radio log is saved", at = 10, log = "saving", debug = true, reboots = true },
     { "debug mode, the restart saves the radio log", at = 10, log = "none", tool = true, debug = true, reboots = true },
-    { "debug mode, no radio log and no Fern tools", at = 10, log = "none", debug = true, reboots = true },
-    { "29.5 s after the wake: the input check stands for the 30 s", wake = true, at = 29.5, reboots = true },
+    { "debug mode, no radio log and no Fern tools", at = 10, log = "none", debug = true },
+    { "29.5 s after the wake: the final check is late", wake = true, at = 29.5 },
 }) do
     local W, name = restart(case), case[1]
     check(at(W, RESTARTING) > 0, name .. ": the notice shows")
     eq(W.count("reboot"), case.reboots and 1 or 0, name .. ": restarts")
     eq(W.exists(GUARD), case.reboots == true, name .. ": the guard")
-    eq(W.count(MESSAGE), case.reboots and 0 or 1, name .. ": the message")
+    if case.sync then
+        eq(W.count("tap"),1,name .. ": input reached Fern")
+        check(not W.exists(W.quiet.open_once_path),name .. ": removed one-shot flag")
+    end
+    eq(W.count(MESSAGE), (case.reboots or case.power) and 0 or 1, name .. ": the message")
     if case.reboots then check(at(W, "reboot") > at(W, RESTARTING), name .. ": the restart comes after the notice") end
     if case.tap or case.tap_at then
         check(at(W, "tap") > 0 and at(W, "tap") < at(W, MESSAGE), name .. ": the tap first, then the message")

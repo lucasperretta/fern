@@ -11,14 +11,14 @@
     "tag": "message",
     "condition": "Text without an icon that closes by itself or at a tap. Only a message with its own icon or picture, such as a warning, keeps it.",
     "pictures": [
-     {"asset": "f1ea3bf31ece7378", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 42], [142, 896, 811, 38]]}
+     {"asset": "f1ea3bf31ece7378", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 42], [142, 896, 811, 38]], "context": "example"}
     ]
    },
    {
     "tag": "with-close",
     "condition": "An X at the right of the text: the message stays until it is closed. Every message without a time limit has it.",
     "pictures": [
-     {"asset": "9f321f52d8a94ced", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 728, 972, 67], [136, 806, 177, 30], [140, 917, 644, 38]], "note": "Fern drew this screen with sample data."}
+     {"asset": "9f321f52d8a94ced", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 686, 1072, 307], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 728, 972, 67], [136, 806, 177, 30], [140, 917, 644, 38]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -27,7 +27,7 @@
     "condition": "A sentence that ends in “…” while something runs: no X",
     "builder": "patches/2-fern-dialogs-shared.lua:854",
     "pictures": [
-     {"asset": "1045332ca9fd81c3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [321, 786, 622, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[369, 825, 523, 38]], "note": "Fern drew this screen with sample data."}
+     {"asset": "1045332ca9fd81c3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [321, 786, 622, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[369, 825, 523, 38]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -36,7 +36,7 @@
     "condition": "A Cancel button sits beside the wait message.",
     "builder": "patches/2-fern-dialogs-shared.lua:865",
     "pictures": [
-     {"asset": "4db54451529abcbf", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [148, 752, 967, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[197, 792, 872, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "4db54451529abcbf", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [148, 752, 967, 176], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[197, 792, 872, 96]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -45,7 +45,7 @@
     "condition": "When text needs more than one page, the arrows and the page count appear below it.",
     "builder": "patches/2-fern-dialogs-shared.lua:212",
     "pictures": [
-     {"asset": "75b2c0e551cb133f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 20, 1072, 1640], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[136, 74, 973, 55], [140, 209, 866, 38], [140, 255, 954, 38], [142, 301, 902, 38], [141, 347, 970, 38], [141, 393, 970, 38], [143, 439, 793, 38], [142, 485, 977, 38], [140, 577, 866, 38], [140, 623, 954, 38], [142, 669, 902, 38], [141, 715, 970, 38]], "note": "Fern drew this screen with sample data."}
+     {"asset": "75b2c0e551cb133f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 20, 1072, 1640], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#575b55"], "bands": [[136, 74, 973, 55], [140, 209, 866, 38], [140, 255, 954, 38], [142, 301, 902, 38], [141, 347, 970, 38], [141, 393, 970, 38], [143, 439, 793, 38], [142, 485, 977, 38], [140, 577, 866, 38], [140, 623, 954, 38], [142, 669, 902, 38], [141, 715, 970, 38]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    }
   ]
@@ -62,14 +62,14 @@
     "tag": "two-answers",
     "condition": "One question, two buttons",
     "pictures": [
-     {"asset": "cfbd0ea9b086eeb6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 679, 55], [140, 817, 266, 38], [132, 913, 1000, 96]]}
+     {"asset": "cfbd0ea9b086eeb6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 679, 55], [140, 817, 266, 38], [132, 913, 1000, 96]], "context": "example"}
     ]
    },
    {
     "tag": "three-answers",
     "condition": "Each available answer is named. When dismissal is allowed, Back follows the same path as Cancel.",
     "pictures": [
-     {"asset": "325bdc13cdcd1498", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 442, 55], [140, 766, 922, 150], [132, 960, 999, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "325bdc13cdcd1498", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 442, 55], [140, 766, 922, 150], [132, 960, 999, 96]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -77,7 +77,7 @@
     "condition": "A column of buttons under a title at the left. An X stands beside the title when no button says Cancel, Close or Back.",
     "measurements": "button-dialog",
     "pictures": [
-     {"asset": "25f693347b3252de", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 433, 1072, 813], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[135, 487, 974, 55], [138, 616, 166, 41], [138, 723, 382, 38], [140, 831, 159, 42], [138, 939, 216, 36], [139, 1047, 184, 38]], "note": "Fern drew this screen with sample data."}
+     {"asset": "25f693347b3252de", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 433, 1072, 813], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[135, 487, 974, 55], [138, 616, 166, 41], [138, 723, 382, 38], [140, 831, 159, 42], [138, 939, 216, 36], [139, 1047, 184, 38]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -87,7 +87,7 @@
     "builder": "patches/2-fern-dialogs-shared.lua:244",
     "measurements": "button-dialog",
     "pictures": [
-     {"asset": "258015669c9dd814", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 271, 1072, 1137], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#c7cabd"], "bands": [[136, 328, 973, 39], [136, 459, 131, 27], [136, 567, 138, 27], [136, 674, 986, 28], [136, 783, 139, 27], [136, 891, 137, 27], [136, 999, 138, 27], [136, 1107, 138, 27], [136, 1215, 138, 27], [601, 1324, 159, 24]], "note": "Fern drew this screen with sample data."}
+     {"asset": "258015669c9dd814", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 271, 1072, 1137], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#c7cabd"], "bands": [[136, 328, 973, 39], [136, 459, 131, 27], [136, 567, 138, 27], [136, 674, 986, 28], [136, 783, 139, 27], [136, 891, 137, 27], [136, 999, 138, 27], [136, 1107, 138, 27], [136, 1215, 138, 27], [601, 1324, 159, 24]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -95,14 +95,14 @@
     "condition": "A destructive answer requires an explicit tap. Back, a page button and a tap outside follow Cancel when dismissal is allowed.",
     "builder": "patches/FernWindow.lua:360, 618, 625",
     "pictures": [
-     {"asset": "3d0b6709cb722b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 393, 55], [132, 856, 1000, 96]]}
+     {"asset": "3d0b6709cb722b05", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 393, 55], [132, 856, 1000, 96]], "context": "example"}
     ]
    },
    {
     "tag": "long-labels",
     "condition": "A longer question and answer labels wrap inside the window.",
     "pictures": [
-     {"asset": "be862d1708e62f14", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 630, 1072, 419], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 672, 926, 55], [135, 738, 984, 55], [132, 843, 999, 172]], "note": "Fern drew this screen with sample data."}
+     {"asset": "be862d1708e62f14", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 630, 1072, 419], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 672, 926, 55], [135, 738, 984, 55], [132, 843, 999, 172]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    }
   ]
@@ -123,7 +123,7 @@
     "condition": "One line appears close to the bottom. A second notice or the Undo bar moves it up.",
     "builder": "patches/2-fern-dialogs-shared.lua:984",
     "pictures": [
-     {"asset": "f6e9844f57e39c03", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [407, 1429, 450, 99], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#a7a6a1"], "bands": [[426, 1462, 415, 43]], "note": "Fern drew this screen with sample data."}
+     {"asset": "f6e9844f57e39c03", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [407, 1429, 450, 99], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#a7a6a1"], "bands": [[426, 1462, 415, 43]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    }
   ]
@@ -142,7 +142,7 @@
     "condition": "A message that changes while the work goes on; a tap pauses it",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "eaf90d8bfd2f2735", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [315, 778, 638, 125], "bounds": [315, 778, 638, 125], "stored": [319, 62], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[330, 793, 608, 95]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "eaf90d8bfd2f2735", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [315, 778, 638, 125], "bounds": [315, 778, 638, 125], "stored": [319, 62], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[330, 793, 608, 95]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
@@ -151,7 +151,7 @@
     "condition": "“Paused”, or the task’s own words such as “Download paused”: Abort and Continue",
     "builder": "frontend/ui/trapper.lua:158",
     "pictures": [
-     {"asset": "9849f7421f884a54", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 743, 196, 42], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "9849f7421f884a54", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 743, 196, 42], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
@@ -160,7 +160,7 @@
     "condition": "A question of the task with two answers of its own, such as Don’t refresh and Refresh",
     "builder": "frontend/ui/trapper.lua:286",
     "pictures": [
-     {"asset": "b729490722014788", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 635, 1072, 409], "bounds": [96, 635, 1072, 409], "stored": [536, 204], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 677, 910, 55], [137, 743, 950, 55], [137, 809, 292, 42], [132, 914, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "b729490722014788", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 635, 1072, 409], "bounds": [96, 635, 1072, 409], "stored": [536, 204], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 677, 910, 55], [137, 743, 950, 55], [137, 809, 292, 42], [132, 914, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    }
   ]
@@ -174,7 +174,7 @@
   "measurements": "text-input",
   "behavior": [
    "Other fields keep nothing: Audiobookshelf’s Server URL opens with the saved address. A password is never kept.",
-   "In the large editor Reset answers with “Text reset” or “Resetting failed.”, and Save with “Saved” or “Saving failed.”; a tool can put its own words there."
+   "In the large editor Reset answers with “Text reset” or “Resetting failed.”, and Save with “Saved” or “Not saved”; a tool can put its own words there."
   ],
   "opens": {
    "Hold the field": ["text-field/clipboard"],
@@ -188,27 +188,31 @@
     "tag": "empty",
     "condition": "With its hint",
     "pictures": [
-     {"asset": "7dcda42b9412a02f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+     {"asset": "bc61a37d0b7239bd", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#000000"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [82, 250, 1040, 46], [80, 309, 1088, 459], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [81, 1018, 346, 45], [83, 1122, 1099, 34], [78, 1237, 1107, 52]], "context": "example"}
     ]
    },
    {
     "tag": "filled",
     "condition": "With text and the keyboard",
     "pictures": [
-     {"asset": "5dc3b60f8ae9de95", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+     {"asset": "9d25c6d0a65bf49f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#000000"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [82, 250, 1040, 46], [80, 309, 1088, 459], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [81, 1018, 346, 45], [83, 1122, 1099, 34], [78, 1237, 1107, 52]], "context": "example"}
     ]
    },
    {
     "tag": "draft-kept",
     "reach": "Type in one of these fields, choose Cancel and open it again",
     "condition": "The text typed before Cancel is back in the same field, until it is saved or Fern restarts. Only notes, Find in book, Bookmark search, file search, Rename and New folder keep it; a second tap outside counts as Cancel.",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "0c8d3469c629e28b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#000000"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 577], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [81, 1018, 346, 45], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41]], "context": "example"}
+    ]
    },
    {
     "tag": "close-question",
     "condition": "“You have unsaved changes.” with Cancel, Discard and Save, in the large editor",
     "measurements": "question",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "325216a53807d9ab", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 12, 1264, 1044], "bounds": [96, 637, 1072, 406], "stored": [632, 522], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 539, 55], [140, 817, 482, 38], [132, 913, 999, 96]], "backdrop": "wallabag/tags-and-limits"}
+    ]
    },
    {
     "tag": "clipboard",
@@ -217,7 +221,7 @@
     "builder": "frontend/ui/widget/inputtext.lua:272",
     "measurements": "text-window",
     "pictures": [
-     {"asset": "a8b38e53f2752f79", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#f5f5f5"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [15, 192, 1234, 1264], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "cf2732668295b96d", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#e0e0e0", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [78, 192, 1107, 1264], [101, 1472, 1067, 41], [67, 1557, 1160, 108]], "context": "example"}
     ]
    },
    {
@@ -226,7 +230,9 @@
     "condition": "“Set cursor to start of selection, then long-press in text box.”, and after that hold “Set cursor to end of selection, then long-press in text box.”, as short notices",
     "builder": "frontend/ui/widget/inputtext.lua:341",
     "measurements": "notice",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "49bf03f70924b1bc", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 1358, 1262, 194], "bounds": [24, 1429, 1216, 99], "stored": [631, 97], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[41, 1462, 1179, 43]], "backdrop": "mark-undo/bookmark-removed", "context": "example"}
+    ]
    },
    {
     "tag": "selection",
@@ -235,7 +241,7 @@
     "builder": "frontend/ui/widget/inputtext.lua:384",
     "measurements": "text-window",
     "pictures": [
-     {"asset": "1ab7f937bdaf959c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#31382f"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [15, 250, 1234, 931], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "e6e55e5ad1442645", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#e0e0e0", "#000000"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [82, 250, 1040, 46], [80, 309, 1102, 872], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]], "context": "example"}
     ]
    },
    {
@@ -244,14 +250,18 @@
     "condition": "A small window with New and one row for each saved snippet. A tap on a snippet puts it in the field; a hold opens it for editing. Opened from the fields of a snippet’s own form, the window has only the saved snippets: no New, and a hold does nothing. While none is saved, the pin is disabled there.",
     "builder": "frontend/ui/widget/inputtext.lua:454",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "b4fbe88b53b231c9", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 12, 1264, 1014], "bounds": [96, 667, 1072, 346], "stored": [632, 507], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[142, 710, 147, 30], [214, 818, 316, 38], [210, 926, 233, 38]], "backdrop": "wallabag/tags-and-limits"}
+    ]
    },
    {
     "tag": "snippet-form",
     "reach": "Hold a text field › the pin › New, or hold a snippet",
     "condition": "“Clipboard snippet”: the text and an optional name, with Cancel, Remove and Save. New starts with what was copied, and its Remove is disabled. Save needs a text: without one it does nothing and the form stays. Remove and Save lead back to the snippets.",
     "builder": "frontend/ui/widget/inputtext.lua:466",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "46c484565c7926da", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 12, 1264, 1004], "bounds": [96, 196, 1072, 613], "stored": [632, 502], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[148, 250, 494, 55], [137, 383, 63, 24], [136, 418, 992, 84], [139, 530, 254, 34], [156, 594, 88, 29], [137, 680, 990, 96]], "backdrop": "wallabag/tags-and-limits"}
+    ]
    }
   ]
  },
@@ -259,8 +269,8 @@
   "id": "number-entry",
   "name": "Enter number",
   "where": "both",
-  "builder": "frontend/ui/widget/numberpickerwidget.lua:132",
-  "trigger": "Tap the number in any number editor",
+  "builder": "frontend/ui/widget/numberpickerwidget.lua:125–135, 217–220",
+  "trigger": "Tap an editable value in a standard number, date or time picker.",
   "measurements": "text-input",
   "opens": {"The button that sets the number": ["number-entry/out-of-range"]},
   "states": [
@@ -268,7 +278,7 @@
     "tag": "field",
     "condition": "“Enter number” with the allowed range",
     "pictures": [
-     {"asset": "bfc7d04ed20e7938", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 317, 1072, 1046], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[136, 366, 390, 42], [147, 514, 971, 62], [132, 595, 1000, 6], [284, 765, 697, 37], [280, 887, 702, 37], [281, 1009, 700, 37], [247, 1131, 745, 37], [132, 1233, 1000, 96]]}
+     {"asset": "bfc7d04ed20e7938", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 317, 1072, 1046], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#31382f"], "bands": [[136, 366, 390, 42], [147, 514, 971, 62], [132, 595, 1000, 6], [284, 765, 697, 37], [280, 887, 702, 37], [281, 1009, 700, 37], [247, 1131, 745, 37], [132, 1233, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -276,7 +286,9 @@
     "condition": "“This value should be %1 or more.”, “This value should be %1 or less.” or “Invalid value. Please enter a valid value.”, for two seconds",
     "builder": "frontend/ui/widget/numberpickerwidget.lua:199",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "729781f40ac4c7c1", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [298, 774, 668, 132], "bounds": [311, 786, 642, 108], "stored": [334, 66], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[355, 825, 547, 29]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    }
   ]
  },
@@ -284,10 +296,9 @@
   "id": "value-editor",
   "name": "Custom value editor",
   "where": "both",
-  "builder": "patches/FernWindow.lua:22 and patches/FernNavigation.lua:2342",
-  "trigger": "Tap the name or digits of a supported panel value, or choose Custom value…",
-  "measurements": "number-editor",
-  "opens": {"The number": ["number-entry"], "Set as default": ["set-as-default/from-value-editor"]},
+  "builder": "patches/FernNumber.lua:73–133, 147–177, 316–355",
+  "trigger": "Tap the number on a supported row in the panel.",
+  "measurements": "number-pad",
   "states": [
    {
     "tag": "one-value",
@@ -295,36 +306,51 @@
     "pictures": [
      {"asset": "05dd0f73d165a5e2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 198, 1072, 1284], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[136, 247, 107, 42], [147, 395, 970, 61], [132, 476, 1000, 6], [284, 762, 697, 37], [280, 884, 702, 37], [281, 1006, 700, 37], [247, 1128, 745, 37], [629, 1281, 6, 7], [132, 1352, 491, 96]]}
     ],
-    "builder": "patches/FernTextPage.lua:586–598",
-    "reach": "Layout › Size › tap the number"
+    "builder": "patches/FernTextPage.lua:577–598, 611–624 · patches/FernNumber.lua:316–355",
+    "reach": "Layout › Size › tap the number",
+    "where": "book"
+   },
+   {
+    "tag": "book-size",
+    "condition": "The decimal key below the digits lets you enter a half point for EPUB Size. Set becomes available for a valid change.",
+    "reach": "Layout › More text options › This book’s settings › tap the Size value",
+    "builder": "patches/FernTextPage.lua:577–583, 935–956 · patches/FernNumber.lua:147–175, 316–355",
+    "pictures": [
+     {"asset": "51755e7e9373cd90", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 198, 1072, 1284], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[136, 247, 107, 42], [147, 395, 970, 61], [132, 476, 1000, 6], [132, 610, 1000, 96], [284, 762, 697, 37], [280, 884, 702, 37], [281, 1006, 700, 37], [247, 1128, 745, 37], [629, 1281, 6, 7], [132, 1352, 491, 96]]}
+    ],
+    "where": "book"
    },
    {
     "condition": "Type a size in whole or half points and choose Set. The range appears beside the number.",
-    "builder": "patches/FernTextPage.lua:586–598",
+    "builder": "patches/FernTextPage.lua:577–598, 611–624 · patches/FernNumber.lua:316–355",
     "reach": "Layout › Size › tap the number",
     "tag": "size-in-landscape",
     "pictures": [
      {"asset": "94e8a535cc5baf2f", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [160, 170, 1360, 924], "colors": ["#090700", "#3f4235", "#c9d0c7", "#d6dbd5"], "bands": [[175, 185, 1330, 894]], "note": "Landscape in Night mode."}
-    ]
+    ],
+    "where": "book"
    },
    {
     "tag": "two-values",
     "condition": "The margin editor has separate values and reset controls. Set applies the pair.",
     "pictures": [
      {"asset": "fe683bffef2908ff", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 531, 1072, 618], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 580, 224, 55], [348, 710, 584, 38], [182, 775, 900, 104], [140, 899, 984, 96], [132, 1019, 491, 96]]}
-    ]
+    ],
+    "measurements": "number-pair",
+    "where": "book"
    },
    {
     "tag": "row-stepper",
     "condition": "The minus and plus buttons step the value. Tapping the number of a supported row opens its editor.",
     "pictures": [
-     {"asset": "ebe0379b742d9144", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 764, 1072, 152], "stored": [632, 840], "colors": ["#fefdf7", "#ffffff", "#fefff8", "#fffffd"], "bands": [[124, 818, 980, 42]]}
-    ]
+     {"asset": "ebe0379b742d9144", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 764, 1072, 152], "stored": [632, 840], "colors": ["#fefdf7", "#ffffff", "#fefff8", "#fffffd"], "bands": [[124, 818, 980, 42]], "context": "example"}
+    ],
+    "measurements": "number-row",
+    "builder": "patches/FernNumber.lua:73–133",
+    "behavior": ["A step takes effect at once. Tap an enabled number to edit it."]
    }
   ],
-  "behavior": [
-   "On supported rows, the number and the label open the same editor. Set applies the draft. Native PDF font fine-tuning, Speed and the fallback Surrounding text row keep their split controls."
-  ]
+  "behavior": ["Cancel discards the draft. Set applies a valid change."]
  },
  {
   "id": "text-viewer",
@@ -367,7 +393,7 @@
     "builder": "frontend/ui/widget/textviewer.lua:672",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "208e96b40dd7af2d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#000000", "#31382f"], "bands": [[15, 26, 1234, 982], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "2b86701e75147526", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 273, 1072, 524], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 327, 123, 43], [136, 448, 992, 98], [136, 581, 291, 40], [137, 668, 990, 96]], "context": "text-viewer/text", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -376,7 +402,9 @@
     "condition": "“This file is %2:” with “Are you sure you want to open it?”",
     "builder": "frontend/ui/widget/textviewer.lua:945",
     "measurements": "question",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "c202921e1ac1da8a", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 602, 1096, 476], "bounds": [96, 614, 1072, 452], "stored": [548, 238], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 550, 55], [144, 793, 158, 27], [142, 855, 714, 38], [132, 936, 1000, 96]], "backdrop": "browse-annotations/reading-books", "context": "example"}
+    ]
    },
    {
     "tag": "font-size",
@@ -384,7 +412,9 @@
     "condition": "“Font size”: number editor that stays open while the text changes",
     "builder": "frontend/ui/widget/textviewer.lua:852",
     "measurements": "number-editor",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "4e2fb81db343217f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 490, 1096, 700], "bounds": [96, 502, 1072, 675], "stored": [548, 350], "colors": ["#fffdf6", "#31382f", "#919191", "#000000"], "bands": [[147, 557, 241, 43], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "text-viewer/text"}
+    ]
    },
    {
     "tag": "remove-pinned-page",
@@ -392,7 +422,9 @@
     "condition": "“Remove pinned page?”: Remove pinned pages of all files, Remove pinned pages of deleted files, Cancel and Remove. Remove is disabled while this file has no pinned page.",
     "builder": "frontend/ui/widget/textviewer.lua:314",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "c2dafa73f968d1d6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 574, 1096, 532], "bounds": [96, 586, 1072, 508], "stored": [548, 266], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 635, 600, 55], [136, 763, 565, 38], [136, 871, 657, 38], [132, 964, 491, 96]], "backdrop": "reading-statistics/database-updated", "context": "text-viewer/text"}
+    ]
    }
   ]
  },
@@ -424,7 +456,7 @@
     "condition": "The list’s sorting options",
     "measurements": "button-dialog",
     "pictures": [
-     {"asset": "bf6cbc14cd6e240c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 485, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 539, 973, 55], [142, 673, 183, 27], [142, 782, 185, 27], [142, 889, 343, 35], [142, 998, 343, 35], [144, 1107, 311, 29]], "note": "Fern drew this window on a plain background with sample data."}
+     {"asset": "bf6cbc14cd6e240c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 485, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 539, 973, 55], [142, 673, 183, 27], [142, 782, 185, 27], [142, 889, 343, 35], [142, 998, 343, 35], [144, 1107, 311, 29]], "note": "Fern drew this window on a plain background with sample data.", "context": "arrange-list/listed"}
     ]
    },
    {
@@ -454,7 +486,7 @@
     "reach": "Tap the page count in the Home footer",
     "condition": "“Enter text, letter or page number” with the hint “(a - z) or (1 - %1)”: Search, Go to letter, Cancel and Go to page",
     "pictures": [
-     {"asset": "7f0a47c0da4141bc", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [80, 192, 1088, 588], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38]], "note": "Fern drew this screen with sample data."}
+     {"asset": "dd6bd1af77f67109", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 257, 1072, 555], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 311, 920, 55], [136, 432, 992, 98], [136, 559, 992, 96], [136, 683, 992, 96]], "context": "example", "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -463,7 +495,7 @@
     "condition": "“Enter page number” with the hint “(1 - %1)” and Go to page, in lists that have no letters to go to",
     "builder": "frontend/ui/widget/keyvaluepage.lua:418",
     "pictures": [
-     {"asset": "9691fdd7c31d4719", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 341, 534, 55], [136, 462, 992, 98], [136, 589, 992, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "a875de9aab550a2b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 373, 534, 55], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "example", "note": "Fern drew this form with sample data."}
     ]
    }
   ]
@@ -486,7 +518,9 @@
     "tag": "name-field",
     "condition": "“Enter preset name” with Create, or “Enter new preset name” with Rename",
     "measurements": "text-input",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "c96aa7e90da1fb20", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 376, 509, 52], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "example", "note": "Fern drew this form with sample data."}
+    ]
    },
    {
     "tag": "name-refused",
@@ -494,21 +528,27 @@
     "condition": "“Invalid preset name. Please choose a different name.” or “A preset named '%1' already exists. Please choose a different name.”, for two seconds. The field stays open.",
     "builder": "frontend/ui/presets.lua:141",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "7d25932aa5088c2a", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 766, 1096, 148], "bounds": [96, 779, 1072, 122], "stored": [548, 74], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[134, 825, 932, 38]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "held",
     "reach": "Hold a preset in Status bar presets or Dictionary presets",
     "condition": "“What would you like to do with preset '%1'?”: Delete, Rename, Cancel and Update",
     "builder": "frontend/ui/presets.lua:204",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "0a2c5f53e0fc9b9f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 582, 1096, 514], "bounds": [96, 595, 1072, 489], "stored": [548, 257], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 649, 973, 55], [139, 778, 577, 41], [138, 885, 216, 36], [139, 993, 184, 38]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "held-questions",
     "reach": "Hold a preset › Update or Delete",
     "condition": "“Are you sure you want to overwrite preset '%1' with current settings?” or “Are you sure you want to delete preset '%1'?”",
     "builder": "frontend/ui/presets.lua:209",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "92522bbb99a81c60", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 622, 1096, 434], "bounds": [96, 635, 1072, 409], "stored": [548, 217], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[134, 677, 983, 55], [135, 743, 810, 55], [136, 809, 241, 55], [132, 914, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    }
   ]
  },
@@ -516,34 +556,92 @@
   "id": "keyboard",
   "name": "On-screen keyboard",
   "where": "both",
-  "builder": "frontend/ui/widget/virtualkeyboard.lua:848",
-  "trigger": "Every text field",
+  "builder": "patches/FernKeyboardEnglish.lua:273–285, 312–410",
+  "trigger": "Focus a text field with the English layout selected.",
   "measurements": "keyboard",
   "behavior": [
-   "It has no title on the screen.",
-   "Holding a key opens its alternate letters using the keyboard’s frame and colors. The held key has a darker fill. Sliding to a letter and releasing selects it."
+   "The number row stays above the letters and both symbol pages. The bottom right key follows the action of the field.",
+   "Hold a letter and slide to an alternate character. Release to enter it. Hold Space and slide to move the cursor.",
+   "Taps above the keyboard reach the form. Closing the form closes its keyboard. Other languages keep their own layouts."
   ],
-  "opens": {"Hold a key": ["keyboard/key-popup"], "The globe key": ["system-keyboard"]},
+  "opens": {
+   "Hold a letter": ["keyboard/key-popup"],
+   "Hold 123 or ABC in English, or hold the globe where shown": ["system-keyboard"],
+   "Tap the Search key": ["home-search/keyboard-hidden"],
+   "Enter a Wi-Fi password": ["wifi-add/password"]
+  },
   "states": [
    {
     "tag": "letters",
-    "condition": "The letters",
+    "condition": "Separate lowercase keys, a number row and a wide spacebar. The lower left key hides the keyboard.",
     "pictures": [
-     {"asset": "39fa5fc38d32a9a2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1001, 1264, 679], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#000000"], "bands": [[59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "58eed74a9847f393", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1070, 1264, 610], "stored": [632, 840], "colors": ["#e0e0e0", "#ffffff", "#3a6452", "#282828"], "bands": [[83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
+    ]
+   },
+   {
+    "tag": "shift",
+    "condition": "Tap Shift for one uppercase letter. The arrow fills in.",
+    "pictures": [
+     {"asset": "c54d9c5397385916", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 1070, 1264, 610], "bounds": [0, 1070, 1264, 610], "stored": [632, 305], "colors": ["#e0e0e0", "#ffffff", "#3a6452", "#282828"], "bands": [[83, 1122, 1099, 34], [74, 1238, 1111, 47], [135, 1356, 990, 48], [103, 1474, 1065, 39], [67, 1557, 1160, 108]], "backdrop": "home-search/empty-field"}
+    ]
+   },
+   {
+    "tag": "caps",
+    "condition": "Hold Shift or tap it twice quickly to keep typing capitals. A line appears below the arrow.",
+    "pictures": [
+     {"asset": "abc1bdeca81b3e74", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 1070, 1264, 610], "bounds": [0, 1070, 1264, 610], "stored": [632, 305], "colors": ["#e0e0e0", "#ffffff", "#3a6452", "#282828"], "bands": [[83, 1122, 1099, 34], [74, 1238, 1111, 47], [135, 1356, 990, 48], [103, 1471, 1065, 45], [67, 1557, 1160, 108]], "backdrop": "home-search/empty-field"}
     ]
    },
    {
     "tag": "symbols",
-    "condition": "Numbers and symbols",
+    "condition": "Tap 123 for punctuation, symbols and cursor arrows. Tap ABC to return to letters.",
     "pictures": [
-     {"asset": "5da68636bfbe6a5d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1004, 1264, 676], "stored": [632, 840], "colors": ["#ffffff", "#fefefe", "#f6f6f6", "#fdfdfd"], "bands": [[612, 1028, 624, 6], [724, 1036, 22, 4], [66, 1058, 1134, 42], [60, 1186, 1170, 52], [214, 1296, 372, 4], [58, 1308, 1180, 60], [82, 1454, 1106, 48], [424, 1572, 2, 4], [424, 1588, 2, 4], [54, 1594, 1124, 34], [620, 1632, 20, 4]], "note": "Fern drew this screen with sample data."}
+     {"asset": "29eeec34fa96237a", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 1070, 1264, 610], "bounds": [0, 1070, 1264, 610], "stored": [632, 305], "colors": ["#e0e0e0", "#ffffff", "#3a6452", "#282828"], "bands": [[83, 1122, 1099, 34], [85, 1235, 1094, 50], [136, 1354, 978, 53], [89, 1474, 1079, 45], [67, 1557, 1160, 108]], "backdrop": "home-search/empty-field"}
+    ]
+   },
+   {
+    "tag": "more-symbols",
+    "condition": "Tap #+= on the symbols page for the second set. The arrows move the cursor.",
+    "pictures": [
+     {"asset": "37a3f2abd474871e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 1070, 1264, 610], "bounds": [0, 1070, 1264, 610], "stored": [632, 305], "colors": ["#e0e0e0", "#ffffff", "#3a6452", "#282828"], "bands": [[83, 1122, 1099, 34], [79, 1236, 1105, 53], [138, 1355, 980, 39], [92, 1474, 1076, 40], [67, 1557, 1160, 108]], "backdrop": "home-search/empty-field"}
     ]
    },
    {
     "tag": "key-popup",
     "condition": "Hold a letter to see alternate characters in a popup that matches the keyboard.",
     "pictures": [
-     {"asset": "17a162513d52435a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 996, 1264, 684], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#000000"], "bands": [[15, 1011, 1190, 539], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "21efcc3c50ea4264", "kind": "render", "date": "2026-12-28", "note": "Fern drew the popup and keyboard over the Search picture with the empty field.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 986, 1264, 694], "stored": [632, 840], "colors": ["#e0e0e0", "#ffffff", "#282828", "#3a6452"], "bands": [[36, 1001, 1192, 422], [103, 1474, 1065, 39], [67, 1557, 1160, 108]], "context": "keyboard/shift", "windows": [[144, 976, 376, 457]]}
+    ],
+    "reach": "Open Search on Home, tap Shift and hold E.",
+    "builder": "patches/FernKeyboardLook.lua:394–461"
+   },
+   {
+    "tag": "hidden",
+    "condition": "Tap the lower left key to hide the keyboard. The Search field and results stay on Home.",
+    "builder": "patches/FernKeyboardEnglish.lua:197–224",
+    "pictures": [
+     {"asset": "4ba8447bddc278af", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#476962", "#bfd4cb", "#aa8866"], "bands": [[28, 32, 1197, 50], [36, 169, 1192, 419], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
+    ]
+   },
+   {
+    "tag": "password",
+    "condition": "The field masks the draft. The action key follows the form, here Connect.",
+    "pictures": [
+     {"asset": "47feac3040ad7dfa", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1070, 1264, 610], "stored": [632, 840], "colors": ["#e0e0e0", "#ffffff", "#3a6452", "#282828"], "bands": [[83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]], "context": "home/covers-ready", "windows": [[72, 174, 1120, 722]], "keyboardTop": 1070}
+    ]
+   },
+   {
+    "tag": "night",
+    "condition": "In Night mode the action key follows the palette. Here it confirms a Storyteller address.",
+    "pictures": [
+     {"asset": "8c10b03d964ce4a9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1070, 1264, 610], "stored": [632, 840], "colors": ["#1f1f1f", "#000000", "#8c74b5", "#d7d7d7"], "bands": [[15, 1085, 1234, 580]]}
+    ]
+   },
+   {
+    "tag": "landscape",
+    "condition": "In landscape the keyboard leaves the field and its actions visible. Return starts another line in this note.",
+    "pictures": [
+     {"asset": "d9ccbe98d87b6f15", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 674, 1680, 590], "stored": [840, 632], "colors": ["#e0e0e0", "#ffffff", "#282828"], "bands": [[201, 724, 1279, 34], [196, 835, 1287, 52], [267, 947, 1135, 54], [224, 1062, 1237, 41], [185, 1176, 1253, 47]]}
     ]
    }
   ]
@@ -560,7 +658,7 @@
     "tag": "in-lists",
     "condition": "A scroll bar at the right of the Bluetooth popup shows how much of a long device list is visible.",
     "pictures": [
-     {"asset": "62ea9c309d52889a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 63, 1120, 1553], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[144, 114, 943, 75], [132, 259, 1016, 1174], [136, 1509, 980, 50]], "note": "Fern drew this window on a plain background with sample data."}
+     {"asset": "62ea9c309d52889a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 63, 1120, 1553], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[144, 114, 943, 75], [132, 259, 1016, 1174], [136, 1509, 980, 50]], "note": "Fern drew this window on a plain background with sample data.", "context": "example"}
     ],
     "reach": "Open the Bluetooth popup with more saved devices than fit."
    }
@@ -579,7 +677,7 @@
     "tag": "choices",
     "condition": "“Screenshot saved to:” with the file: Delete, Set as book cover in a book, View and Set as wallpaper",
     "pictures": [
-     {"asset": "7701dbd21fa70382", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 493, 1072, 693], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 547, 973, 42], [142, 677, 350, 30], [138, 771, 155, 37], [138, 883, 361, 38], [138, 988, 381, 35], [139, 1095, 184, 38]], "note": "Fern drew this screen with sample data."}
+     {"asset": "7701dbd21fa70382", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 493, 1072, 693], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 547, 973, 42], [142, 677, 350, 30], [138, 771, 155, 37], [138, 883, 361, 38], [138, 988, 381, 35], [139, 1095, 184, 38]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    }
   ]

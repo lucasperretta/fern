@@ -219,7 +219,17 @@ end
 
 local MODULES = "apps/reader/modules/"
 local ok_toc, ReaderToc = pcall(require, MODULES .. "readertoc")
-if Nav and ok_toc then Nav.noteStart(ReaderToc, "toc_items") end
+if Nav and ok_toc then
+    Nav.noteStart(ReaderToc, "toc_items")
+    local register = ReaderToc.addToMainMenu
+    if type(register) == "function" then
+        function ReaderToc:addToMainMenu(items)
+            register(self, items)
+            -- Fern's Chapters uses plain page numbers.
+            items.toc_items_with_dots = nil
+        end
+    end
+end
 replace(MODULES .. "readertoc", "onShowToc", function(self) Nav.chapters(self) end)
 replace(MODULES .. "readergoto", "onShowGotoDialog", function(self) Nav.goTo(self) end)
 replace(MODULES .. "readergoto", "onShowSkimtoDialog", function(self) Nav.skim(self) end)

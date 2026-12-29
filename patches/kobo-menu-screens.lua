@@ -140,10 +140,12 @@ local function lastBookCard(ui, native)
     if not (item and path) then return item end
     if lfs.attributes(path, "mode") ~= "file" then return item end
     local info = bookInfo(path)
-    local title = info and info.title or path:match("([^/]+)%.[^./]+$") or path
+    local meta = info and not info.ignore_meta and info or nil
+    local title = meta and meta.title or path:match("([^/]+)%.[^./]+$") or path
     return setmetatable({
         kobo_card = {
-            label = _("Continue reading"), title = title, detail = info and info.authors or nil,
+            label = _("Continue reading"), title = title, detail = meta and meta.authors,
+            file = path, author = meta and meta.authors, language = meta and meta.language,
             cover = info and info.has_cover and info.cover_bb or nil,
         },
     }, { __index = item })
@@ -170,6 +172,7 @@ local function narration(ui)
     if info and info.has_cover then cover = info.cover_bb end
     local card = setmetatable({
         label = _("Original narration"), title = props.display_title or props.title, cover = cover,
+        file = ui.document and ui.document.file, author = props.authors, language = props.language,
     }, { __index = function(_card, key)
         local current, job = state()
         if key == "action" then

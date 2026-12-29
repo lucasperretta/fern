@@ -5,6 +5,7 @@
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-auto-sync-default.patch
 -- covers: patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- The position sheet, with the Storyteller Sync that ships and stock KOReader's own InputContainer, Geom,
 -- GestureRange, Event and Key, so taps and keys arrive the way the reader sends them.

@@ -76,6 +76,9 @@ NICKELMENU_LIB_SHA256 = "24dda9f28219c5921c5407a84cde637f7a0b28fe575376cb1febcc7
 
 # Stock KOReader v2026.07.1 (kobov5) files the core patches modify, with their hashes.
 CORE_STOCK = {
+    "frontend/apps/reader/modules/readerannotation.lua": "bc33dc66bc63b92ecf9537fdd0f1b3dc41d50f30c945e2fd0dddc357bbf4d1f9",
+    "frontend/apps/reader/modules/readerbookmark.lua": "755c3f91901f370c44c21546784ddc1c8efb043e9ce7aa4a6a95b82c898d91ec",
+    "frontend/apps/reader/modules/readerhighlight.lua": "a2e45bcaf245db2e6c001801223d9d3f36d9dd7deb3597b124a9602361968554",
     "frontend/apps/filemanager/filemanager.lua": "24c4deeba26888b820b064769607168732384a99d7e88b740bb136c68ac09f65",
     "frontend/apps/reader/modules/readerview.lua": "73906107233da0e2e39bd2a56a99abd113e524e2e415b598b03583617fe172e1",
     "plugins/readtimer.koplugin/main.lua": "10c617eba473550d4ce03b2125ed12141cda8cf43253e72a5063d8ad6d04f5a5",
@@ -110,6 +113,8 @@ CORE_PATCHES = [
     ("patches/koreader-v2026.07.1-monza-bt-handoff.patch", ""),
     ("patches/koreader-v2026.07.1-reading-timer.patch", KOREADER),
     ("patches/koreader-v2026.07.1-home-rotation.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-radio-recovery.patch", KOREADER),
+    ("patches/koreader-v2026.07.1-extend-highlight.patch", KOREADER),
 ]
 
 # Storyteller Sync 1.2.0 at the pinned commit.
@@ -129,7 +134,7 @@ SYNC_STOCK = {
 SYNC_PATCHES = ["patches/storyteller-book-sync.patch", "patches/storyteller-keep-kobo-responsive-v2.patch",
                 "patches/storyteller-suspend-sync.patch", "patches/storyteller-session-fixes.patch",
                 "patches/storyteller-auto-sync-default.patch", "patches/storyteller-sign-in-landscape.patch",
-                "patches/storyteller-home-sync.patch"]
+                "patches/storyteller-home-sync.patch", "patches/storyteller-continuous-sync.patch"]
 
 # Nothing matching these may be in the package, wherever it came from.
 NEVER_SHIP = [

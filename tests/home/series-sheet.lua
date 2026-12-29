@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/2-kobo-home-sheets.lua patches/storyteller-home/StorytellerBookActions.lua
 -- covers: patches/FernHardcover.lua patches/FernHardcoverCover.lua patches/FernScrollBar.lua
 -- covers: patches/KoboPopup.lua patches/KoboPressFeedback.lua patches/KoboTheme.lua
@@ -18,8 +19,11 @@ local S, B = T.use("sheets"), T.use("book-sheet")
 local top, labels, row, tap, back = S.top, S.labels, S.row, S.tap, S.back
 local controller, SERIES = B.controller, "The Tidewater Letters"
 local series
-function controller.seriesBooks(_, _uuid, _path, name)
+local resolutions = 0
+function controller.seriesBooks(_, _uuid, _path, name, _folder_items, availability_only)
     check(name == nil or name == SERIES, "the book's own series is asked for")
+    if availability_only then return series ~= nil end
+    resolutions = resolutions + 1
     return series, series and SERIES
 end
 
@@ -32,7 +36,9 @@ do -- The row, and one row per book without the Home folder view.
     tap("Book details")
     eq(labels(), "Book information | Book cover | Book description | More in this series", "it is the last row of Book details")
     check(row("More in this series").icon == "library" and row("More in this series").arrow, "with its glyph and an arrow")
+    eq(resolutions, 0, "Book details does not resolve the volumes")
     tap("More in this series")
+    eq(resolutions, 1, "the row resolves the volumes when tapped")
     eq(sheet.title, SERIES, "the page is named after the series")
     eq(labels(), "Tides of Slate | Tides of Ember", "with its other books")
     back()

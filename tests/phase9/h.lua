@@ -47,6 +47,24 @@ local function type_(L, text) -- in the window for a name, then Save
     L.k.ui.tick()
 end
 
+do
+    local L = lists{ before = function(scene)
+        scene.k.settings.library_home_background = "shelf-wood"
+        scene.k.screen.waveform_color = 1
+    end }
+    require("readcollection"):addItem(file(L, 1), "favorites")
+    L.manager().collections:onShowCollList()
+    L.tap("Favorites")
+    L.paint()
+    local home = L.home.chooser()._library_background
+    local shelf = L.win().grid.proxy._library_background
+    local pixel = shelf.image:getPixel(0, 0):getColorRGB32()
+    local expected = home.image:getPixel(0, 0):getColorRGB32()
+    check(shelf.color_ledges and next(shelf.color_ledges) and pixel.r == 221 and pixel.g == 204 and pixel.b == 170
+        and pixel.r == expected.r and pixel.g == expected.g and pixel.b == expected.b,
+        "Collections & favorites uses the same prepared Wood background and shelves as Home")
+end
+
 do -- The list: names, counts, marks, both sorts, manual order, a new collection.
     local L = lists()
     local collections, ReadCollection = L.manager().collections, require("readcollection")
@@ -393,6 +411,12 @@ end
 do -- Search: results stay on the screen, and Save as collection is the only thing that keeps them.
     local L = lists()
     local ReadCollection = require("readcollection")
+    local Field = require("ui/widget/inputtext")
+    function Field:addChars(chars)
+        if chars == "\n" then
+            L.k.ui.manager:scheduleIn(0.3, function() self.enter_callback() end)
+        end
+    end
     L.props[file(L, 3)] = { title = "Harbor lights", authors = "Ada Example" }
     L.props[file(L, 2)] = { title = "The harbor’s lights – a walk", authors = "Ada Example" }
     make("Sea", file(L, 1), file(L, 2), file(L, 3))
@@ -404,6 +428,24 @@ do -- Search: results stay on the screen, and Save as collection is the only thi
     check(finder.row and finder.row.input:isKeyboardVisible(), "with the keyboard")
     L.k.ui.tick()
     check(L.win():control("keyboard"), "and a button that hides it")
+    local input = finder.row.input
+    input:setText("Harbor")
+    L.k.ui.advance(0.35)
+    input:addChars("\n")
+    L.k.ui.advance(0.26)
+    eq(finder.text, "Harbor", "Enter keeps the original typing deadline in Collections")
+    check(input:isKeyboardVisible(), "Enter has its ordinary keyboard delay in Collections")
+    L.k.ui.advance(0.05)
+    check(not input:isKeyboardVisible(), "Enter closes the keyboard at its ordinary deadline")
+    input:onShowKeyboard()
+    input:setText("Harbor li")
+    input:onCloseKeyboard()
+    input:onShowKeyboard()
+    input:setText("Harbor lig")
+    L.k.ui.tick()
+    eq(finder.text, "Harbor lig", "closing the keyboard keeps the scheduled apply in Collections")
+    input:setText("")
+    L.k.ui.advance(0.61)
     L.win():setQuery(finder, "HARBOR LI")
     eq(L.shown(), "book03", "book information counts, in any case")
     L.tap("case")

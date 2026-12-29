@@ -3,28 +3,29 @@
   "id": "status-bar",
   "name": "Status bar",
   "where": "both",
-  "builder": "patches/kobo-status-bar.lua:1081",
+  "builder": "patches/kobo-status-bar.lua:456–510, 636–705, 1165–1280",
   "trigger": "Always on Home. In a book it shows above the open panel.",
   "measurements": "status-bar",
   "behavior": [
    "With 12-hour clock on, AM or PM follows the time in smaller type.",
    "In a book, the Home control, a house with a door, closes the book and goes to Home, after a tap or a long press. Search closes the book too, then opens Search on Home.",
-   "The panel in a book, Home after a book and Home at a wake show the Wi-Fi and Bluetooth marks as last seen. A mark that changed meanwhile corrects itself a moment later."
+   "The panel in a book, Home after a book and Home at a wake show the Wi-Fi and Bluetooth marks as last seen. A mark that changed meanwhile corrects itself a moment later.",
+   "In Light mode on Home with Color rendering on, the 12-hour clock keeps the hour in place when only the minutes change. The Bluetooth icon can share a screen refresh with Reading progress."
   ],
   "states": [
    {
     "tag": "on-home",
     "reach": "Always on Home",
-    "condition": "Battery, Wi-Fi, Bluetooth, clock, Screen, rotation and Search",
+    "condition": "Battery indicator, Wi-Fi, Bluetooth, clock, Frontlight, rotation and Search",
     "pictures": [
-     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[51, 31, 1127, 54]]}
     ]
    },
    {
     "tag": "above-panel",
     "reach": "Open the panel on Home",
     "condition": "On Home, above the open panel: the same controls in the same places, on the color of the panel’s rail, with a line below",
-    "builder": "patches/kobo-status-bar.lua:1132",
+    "builder": "patches/kobo-status-bar.lua:1216–1227",
     "pictures": [
      {"asset": "26559e5b698b9606", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59e", "#dfc69c", "#ddc69e", "#dfc5a0"], "bands": [[50, 30, 1128, 56]]}
     ]
@@ -33,7 +34,7 @@
     "tag": "above-panel-in-book",
     "reach": "Open the panel in a book",
     "condition": "The Home control, a house with a door, stands at the far left, in front of the battery. Battery, Wi-Fi and Bluetooth sit further right than on Home. The line of the rail runs up through the bar.",
-    "builder": "patches/kobo-status-bar.lua:638",
+    "builder": "patches/kobo-status-bar.lua:456–474, 1216–1227",
     "pictures": [
      {"asset": "995bb34971ff9444", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59e", "#ddc69e", "#dfc5a0", "#e0c69f"], "bands": [[42, 30, 1136, 56]]}
     ]
@@ -42,27 +43,29 @@
     "tag": "home-pressed",
     "reach": "Open the panel in a book, then touch the Home control",
     "condition": "The square of the Home control turns black with a white house at the touch, up to the lines beside and below it. In Night mode it is the other way round.",
-    "builder": "patches/kobo-status-bar.lua:989",
+    "builder": "patches/kobo-status-bar.lua:1073–1163",
     "behavior": [
      "After a tap or a long press the mark stays until Home shows. A long press goes to Home while the finger is still down.",
      "A swipe, a finger that slides off the control or a second finger that lands after it takes the mark away, and the book stays open."
     ],
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "b97af99d0540e0d9", "kind": "render", "date": "2026-12-28", "note": "The Home control while the Book panel is open.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59f", "#000000", "#2a9644", "#ffffff"], "bands": [[15, 15, 1163, 87]]}
+    ]
    },
    {
     "tag": "radios-off",
     "condition": "Wi-Fi and Bluetooth are off: both icons are crossed out",
-    "builder": "patches/kobo-status-bar.lua:123",
+    "builder": "patches/kobo-status-bar.lua:181–183, 838–847",
     "pictures": [
      {"asset": "699acc26d3f69255", "kind": "render", "date": "2026-12-26", "note": "The status bar shows both radios off.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59f", "#000000", "#2a9644"], "bands": [[51, 31, 1127, 54]]}
     ]
    },
    {
     "tag": "radio-working",
-    "condition": "The paler Wi-Fi or Bluetooth icon: a radio is joining or connecting, or it is on without a network or device",
-    "builder": "patches/kobo-status-bar.lua:123",
+    "condition": "A pale icon means the radio is connecting or has no connection. The Wi-Fi mark can show its last state until Fern confirms that the connection ended.",
+    "builder": "patches/kobo-status-bar.lua:181–183, 838–847, 1328 · patches/KoboStatusPopups.lua:1067–1088",
     "pictures": [
-     {"asset": "a8f3bd2bdd632d7e", "kind": "render", "date": "2026-12-22", "note": "The Wi-Fi icon is the paler one.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [487, 647], "colors": [], "bands": [[51, 31, 1127, 54]]}
+     {"asset": "71f3869651e1de7a", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[51, 31, 1127, 54]]}
     ]
    },
    {
@@ -78,7 +81,7 @@
     "tag": "rotation-locked",
     "reach": "Tap the rotation icon until it is locked",
     "condition": "The rotation arrow with a closed lock inside: the page keeps its orientation",
-    "builder": "patches/kobo-status-bar.lua:1111",
+    "builder": "patches/kobo-status-bar.lua:1195–1198",
     "pictures": [
      {"asset": "ebeebb23b9e26b59", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
     ]
@@ -87,15 +90,15 @@
     "tag": "rotation-automatic",
     "reach": "Tap the rotation icon until it is automatic",
     "condition": "The rotation arrow with a small tilted reader inside: the page turns with the Kobo",
-    "builder": "patches/kobo-status-bar.lua:1111",
+    "builder": "patches/kobo-status-bar.lua:1195–1198",
     "pictures": [
-     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1127, 54]]}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[51, 31, 1127, 54]]}
     ]
    },
    {
     "tag": "night-mode",
     "condition": "Night mode is on: a moon takes the place of the sun",
-    "builder": "patches/kobo-status-bar.lua:1110",
+    "builder": "patches/kobo-status-bar.lua:1194–1198",
     "pictures": [
      {"asset": "6132da610a5af74d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 117], "colors": ["#26341f", "#ffffff"], "bands": [[15, 15, 1234, 87]]}
     ]
@@ -104,14 +107,14 @@
     "tag": "landscape",
     "condition": "The Kobo is turned",
     "pictures": [
-     {"asset": "25c01b30293a83eb", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[51, 31, 1543, 54]]}
+     {"asset": "7633395d53c4bbe8", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 117], "stored": [840, 632], "colors": ["#ddccaa", "#000000"], "bands": [[51, 31, 1543, 54]]}
     ]
    },
    {
     "tag": "plain-battery",
     "reach": "Remove the battery drawing file, then start Fern",
     "condition": "The percentage as plain text in place of the battery indicator",
-    "builder": "patches/kobo-status-bar.lua:967",
+    "builder": "patches/kobo-status-bar.lua:1047–1052",
     "pictures": [
      {"asset": "3296a9d788c15988", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#d2e0cb", "#000000"], "bands": [[75, 32, 1103, 52]]}
     ]
@@ -161,43 +164,66 @@
   "id": "screen-popup",
   "name": "Frontlight",
   "where": "both",
-  "builder": "patches/KoboStatusPopups.lua:142 and patches/FernLightWindow.lua:83, 156, 286",
-  "trigger": "Tap the Frontlight icon in the status bar or choose Settings › Screen & light › Frontlight",
+  "builder": "patches/kobo-bottom-panel.lua:70–77 · patches/KoboMenuPanel.lua:2646–2656 · patches/KoboStatusPopups.lua:142–161 · patches/FernLightWindow.lua:31–99, 105–277, 310–516, 519–596",
+  "trigger": "Tap Frontlight in the status bar, Home › More › Screen settings, Settings › Screen & light › Frontlight or the assigned Frontlight gesture.",
   "measurements": "frontlight-popup",
-  "opens": {"Advanced screen settings": ["page-screen"]},
+  "opens": {"Advanced": ["page-screen"], "Scheduled Warmth": ["auto-warmth"]},
   "states": [
    {
     "tag": "light-on",
     "condition": "The two rulers show the current Brightness and Warmth.",
+    "behavior": ["Tap the large sun for full Brightness or the small sun to turn the light off."],
     "pictures": [
-     {"asset": "894b7430d62914de", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 369, 1120, 942], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#3a6452"], "bands": [[130, 427, 960, 64], [130, 611, 1005, 50], [163, 715, 937, 69], [126, 894, 1009, 46], [167, 998, 925, 69], [135, 1197, 987, 62]]}
+     {"asset": "c76262b46dd15ae3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 369, 1116, 942], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#3a6452"], "bands": [[130, 427, 960, 64], [130, 606, 1005, 50], [129, 711, 1006, 67], [126, 894, 1009, 46], [133, 998, 994, 68], [135, 1197, 987, 62]], "context": "example"}
     ]
    },
    {
     "tag": "light-off",
-    "condition": "The Brightness ruler shows Off and Warmth stays visible.",
+    "condition": "Brightness shows 0%. The light is off and Warmth still works.",
     "pictures": [
-     {"asset": "db4ced79fde6bf0d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 369, 1120, 942], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#3a6452"], "bands": [[130, 427, 960, 64], [130, 608, 1005, 53], [163, 715, 937, 69], [126, 894, 1009, 46], [167, 998, 925, 69], [135, 1197, 987, 62]]}
+     {"asset": "a45e34ae94cc0520", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 369, 1116, 942], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#3a6452"], "bands": [[130, 427, 960, 64], [130, 606, 1005, 50], [129, 711, 1006, 67], [126, 894, 1009, 46], [133, 998, 994, 68], [135, 1197, 987, 62]], "context": "example"}
     ]
    },
    {
     "tag": "night-mode",
-    "condition": "Dark is chosen",
+    "condition": "A moon and “Night mode · On” appear beside Advanced.",
     "pictures": [
-     {"asset": "93f90446283f87e5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 369, 1120, 942], "stored": [632, 840], "colors": ["#000209", "#cec7d0", "#383542", "#c59bad"], "bands": [[87, 384, 1090, 912]]}
+     {"asset": "d207e942a4f315a5", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 369, 1116, 942], "stored": [632, 840], "colors": ["#090700", "#3f4235", "#c9d0c7", "#9bc5b3"], "bands": [[89, 384, 1086, 912]]}
     ]
    },
    {
     "tag": "scheduled-warmth",
     "condition": "A schedule adds the next Warmth change below the Warmth ruler.",
     "pictures": [
-     {"asset": "e06e7095f57cd792", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 303, 1120, 1074], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#252a24"], "bands": [[130, 361, 960, 64], [130, 545, 1005, 50], [163, 649, 937, 69], [126, 828, 1009, 46], [167, 932, 925, 69], [127, 1110, 1009, 34], [135, 1263, 987, 62]]}
+     {"asset": "1a1d50ee78b79d9c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 303, 1116, 1074], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#3a6452"], "bands": [[130, 361, 960, 64], [130, 542, 1005, 50], [129, 647, 1006, 67], [126, 826, 1009, 46], [133, 930, 994, 68], [127, 1110, 1009, 34], [135, 1263, 987, 62]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "maximum",
+    "condition": "Both bars are full and both percentages read 100%.",
+    "builder": "patches/FernLightWindow.lua:105–126, 147–160",
+    "reach": "Tap the large sun and the flame.",
+    "pictures": [
+     {"asset": "3aefa9a51f3280d7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 369, 1116, 942], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[130, 427, 960, 64], [130, 606, 1005, 50], [129, 711, 1006, 67], [126, 894, 1009, 46], [133, 998, 994, 68], [135, 1197, 987, 62]], "context": "example"}
+    ]
+   },
+   {
+    "tag": "dragging",
+    "condition": "The Brightness bar and percentage show the latest sample at 70%. Lifting at 80% sets the final value.",
+    "builder": "patches/FernLightWindow.lua:310–480, 485–516",
+    "reach": "Drag the Brightness ruler to the right, then lift your finger.",
+    "pictures": [
+     {"asset": "2999fc7bc4f625af", "kind": "render", "date": "2026-12-28", "note": "During the drag, the bar and percentage show the sampled 70%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 369, 1116, 942], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[130, 427, 960, 64], [130, 606, 1005, 50], [129, 711, 1006, 67], [126, 894, 1009, 46], [133, 998, 994, 68], [135, 1197, 987, 62]], "context": "example"},
+     {"asset": "2c6a2f19d81a914a", "kind": "render", "date": "2026-12-28", "note": "After lifting, the bar and percentage show the final 80%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [74, 369, 1116, 942], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#c7cabd"], "bands": [[130, 427, 960, 64], [130, 606, 1005, 50], [129, 711, 1006, 67], [126, 894, 1009, 46], [133, 998, 994, 68], [135, 1197, 987, 62]], "context": "example"}
     ]
    }
   ],
   "behavior": [
-   "Brightness and Warmth have their own rulers. Set Brightness to Off to turn off the light. The first step up restores the last Brightness.",
-   "Night mode toggles the display. Advanced opens related settings."
+   "Tap the ruler or drag it. Brightness changes in steps of 1% and Warmth in steps of 10%. Tap the percentage to enter a value.",
+   "The light follows the drag. The bar and percentage track the sampled level and settle at the final value when you lift your finger.",
+   "The left icon sets 0% and the right icon sets 100%. An icon at the current limit does nothing. At zero, Brightness reads “0%” once and Warmth still works.",
+   "At 0% Brightness the light stays off on wake. The light toggle restores the last level above zero. The large sun sets 100% even from zero.",
+   "Night mode switches the display. Advanced opens Screen & light. Tap the next scheduled Warmth change to open Auto warmth and night mode."
   ]
  },
  {
@@ -255,7 +281,7 @@
   "id": "status-sign",
   "name": "Status sign",
   "where": "both",
-  "builder": "patches/kobo-status-bar.lua:765",
+  "builder": "patches/kobo-status-bar.lua:188–205, 856–895, 1209–1215",
   "trigger": "A background event, or a Sync the reader asked for, while the status bar shows",
   "measurements": "status-bar",
   "behavior": [
@@ -266,10 +292,10 @@
     "tag": "syncing",
     "reach": "Choose Sync on Home or Sync now in a book.",
     "condition": "The sync icon turns beside the clock while a manual Sync or Sync now is running.",
-    "builder": "patches/kobo-status-bar.lua:180–216",
+    "builder": "patches/kobo-status-bar.lua:192–194, 942–1036",
     "behavior": [
-     "Four pictures make the turn, 45° apart, one every 0.4 seconds. A picture is left out while a finger goes down, while another part of the screen changes, and while a window lies over the icon.",
-     "Another sign that shows for a few seconds takes its place for that time. A lasting one, such as USB, waits behind it, and a tap on the turning icon opens that one’s question. Otherwise the tap does nothing."
+     "The sync icon rotates in four steps of 45°, one every 0.4 seconds. Fern can skip a step during a touch, a screen update or while a window covers the icon.",
+     "A brief status sign replaces it temporarily. A lasting sign such as USB stays behind it. Tap the turning icon to open that sign’s question."
     ],
     "pictures": [
      {"asset": "d2045497c963de0a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#dfc59e", "#e0c49e", "#ddc69e", "#e0c69f"], "bands": [[42, 30, 1136, 56]]}
@@ -314,9 +340,11 @@
    {
     "tag": "usb-ready",
     "reach": "Connect USB with sharing and confirmation enabled",
-    "condition": "The USB icon stays until the cable is out or the prompt is answered. A temporary sign takes precedence.",
+    "condition": "The USB icon stays while the cable is connected, even after Cancel. A temporary sign takes precedence. Tap the USB icon to open “Share storage via USB?”.",
     "builder": "patches/2-fern-system-notices.lua:27",
-    "missing": "It needs a background event. The notices drawn alone don’t show the status sign."
+    "pictures": [
+     {"asset": "0215fe3b19c86edb", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#e9eee0", "#000000", "#b0c4b0"], "bands": [[43, 31, 1135, 54]]}
+    ]
    },
    {
     "tag": "night-mode",
@@ -330,7 +358,9 @@
     "reach": "A catalog request needs a new login",
     "condition": "The sync warning icon; a tap shows the sign-in details",
     "builder": "patches/storyteller-home/StorytellerHome.lua:461",
-    "missing": "It needs a background event. The notices drawn alone don’t show the status sign."
+    "pictures": [
+     {"asset": "274d497b39154728", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 117], "stored": [632, 840], "colors": ["#e7d6b8", "#e6d5b7", "#e5d4b6", "#e4d3b5"], "bands": [[51, 31, 1127, 54]]}
+    ]
    },
    {
     "tag": "failed",
@@ -347,7 +377,7 @@
   "id": "status-detail",
   "name": "Status sign details",
   "where": "both",
-  "builder": "patches/kobo-status-bar.lua:623",
+  "builder": "patches/kobo-status-bar.lua:704–727",
   "trigger": "Tap a sign that has more to say",
   "measurements": "window",
   "states": [
@@ -355,7 +385,7 @@
     "tag": "message",
     "condition": "The full text with Close. A failed Sync shows a warning triangle and the title Storyteller.",
     "pictures": [
-     {"asset": "eef923850a71abdd", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 370, 55], [140, 794, 914, 38], [143, 841, 288, 28], [132, 936, 1000, 96]]}
+     {"asset": "eef923850a71abdd", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 370, 55], [140, 794, 914, 38], [143, 841, 288, 28], [132, 936, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -382,7 +412,7 @@
    {
     "tag": "page",
     "condition": "Schedule and options",
-    "missing": "A fixture of the current schedule options is missing."
+    "missing": "The example cut off the title. No picture with the full title was available."
    },
    {
     "tag": "about",
@@ -391,7 +421,7 @@
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "4d71c30530b92276", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 336, 1072, 1008], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 382, 962, 38], [135, 428, 825, 38], [132, 520, 574, 38], [135, 612, 578, 38], [135, 658, 639, 29], [135, 704, 537, 38], [134, 796, 898, 38], [133, 842, 854, 38], [132, 888, 892, 38], [134, 935, 226, 28], [132, 1026, 968, 38], [135, 1072, 906, 38]]}
+     {"asset": "4d71c30530b92276", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 336, 1072, 1008], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[134, 382, 962, 38], [135, 428, 825, 38], [132, 520, 574, 38], [135, 612, 578, 38], [135, 658, 639, 29], [135, 704, 537, 38], [134, 796, 898, 38], [133, 842, 854, 38], [132, 888, 892, 38], [134, 935, 226, 28], [132, 1026, 968, 38], [135, 1072, 906, 38]], "context": "example"}
     ]
    },
    {
@@ -399,23 +429,27 @@
     "reach": "Automatic lighting › Auto warmth and night mode › Location settings",
     "condition": "Rows for the place the sun times are worked out for",
     "builder": "plugins/autowarmth.koplugin/main.lua:656",
-    "missing": "A fixture of the current location settings page is missing."
+    "pictures": [
+     {"asset": "feebd09409241441", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [184, 152, 1044, 390], "bounds": [0, 117, 1264, 806], "stored": [522, 195], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 570, 50], [35, 333, 65, 20], [49, 385, 608, 47], [15, 457, 104, 19], [47, 492, 453, 66], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "activate",
     "reach": "Automatic lighting › Auto warmth and night mode › Activate",
     "condition": "Choices for when the schedule works",
     "builder": "plugins/autowarmth.koplugin/main.lua:625",
-    "missing": "A fixture of the current activation choices is missing."
+    "pictures": [
+     {"asset": "bce76fecd721e714", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 152, 1048, 500], "bounds": [0, 117, 1264, 806], "stored": [524, 250], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 385, 1159, 47], [15, 457, 104, 19], [47, 492, 1161, 66], [20, 580, 1188, 59], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "time",
     "reach": "Automatic lighting › Auto warmth and night mode › Fixed schedule settings › a row",
-    "condition": "“Set time”: time picker with Set time and Invalidate",
-    "builder": "plugins/autowarmth.koplugin/main.lua:938",
+    "condition": "“Set time” is the title. The actions are Invalidate, Cancel and Set.",
+    "builder": "plugins/autowarmth.koplugin/main.lua:938–946 · patches/2-fern-setting-windows.lua:356–361",
     "measurements": "number-editor",
     "pictures": [
-     {"asset": "1581b0a5be65d027", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 676], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 557, 221, 43], [389, 697, 506, 29], [284, 764, 695, 102], [136, 925, 992, 96], [136, 1049, 992, 96]]}
+     {"asset": "1581b0a5be65d027", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 676], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 557, 221, 43], [389, 697, 506, 29], [284, 764, 695, 102], [136, 925, 992, 96], [136, 1049, 992, 96]], "context": "example"}
     ]
    },
    {
@@ -424,7 +458,9 @@
     "condition": "“Enter percentage of warmth.”: number editor for one step, with a Night mode check box while the schedule also controls Night mode",
     "builder": "plugins/autowarmth.koplugin/main.lua:1051",
     "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "b9a66edc1c986615", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 476, 1096, 726], "bounds": [96, 489, 1072, 701], "stored": [548, 363], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[147, 544, 299, 43], [139, 675, 477, 37], [423, 795, 418, 102], [124, 978, 317, 51], [136, 1061, 992, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "night-mode-step",
@@ -442,7 +478,9 @@
     "condition": "“This time is before the previous time. Adjust the previous time?” or “This time is after the subsequent time. Adjust the subsequent time?”",
     "builder": "plugins/autowarmth.koplugin/main.lua:957",
     "measurements": "question",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "4c8d06d31b891c83", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 624, 1096, 432], "bounds": [96, 637, 1072, 406], "stored": [548, 216], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 686, 711, 55], [140, 817, 655, 38], [132, 913, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "frontlight-offset",
@@ -450,7 +488,9 @@
     "condition": "“Offset for frontlight off”: number editor in minutes, with Disable",
     "builder": "plugins/autowarmth.koplugin/main.lua:712",
     "measurements": "number-editor",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "4e89d2023e3e3649", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 406, 1096, 868], "bounds": [96, 418, 1072, 844], "stored": [548, 434], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[148, 473, 641, 55], [136, 604, 657, 37], [157, 651, 357, 28], [157, 698, 310, 28], [399, 818, 466, 102], [136, 1009, 992, 96], [136, 1133, 992, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "sun-times",
@@ -458,7 +498,9 @@
     "condition": "A message box with the times of the sun or of the schedule",
     "builder": "plugins/autowarmth.koplugin/main.lua:1284",
     "measurements": "message-box",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "26706187fd12b502", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 446, 1096, 786], "bounds": [96, 459, 1072, 761], "stored": [548, 393], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[144, 501, 553, 34], [140, 613, 456, 43], [142, 670, 458, 39], [142, 781, 493, 40], [142, 895, 456, 38], [140, 949, 456, 43], [132, 1090, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "help",
@@ -466,7 +508,9 @@
     "condition": "A message box about the row: what Frontlight off during day does, or that a tap goes through warmth only, warmth and Night mode, and Night mode only",
     "builder": "plugins/autowarmth.koplugin/main.lua:753",
     "measurements": "message-box",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "912438408b789f0a", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 484, 1096, 712], "bounds": [96, 497, 1072, 686], "stored": [548, 356], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[132, 543, 958, 38], [134, 589, 976, 38], [135, 635, 234, 38], [132, 727, 943, 38], [133, 773, 786, 38], [132, 819, 713, 38], [136, 911, 959, 38], [134, 957, 345, 38], [132, 1053, 1000, 96]], "backdrop": "cloud-choose-service/account-notices", "context": "example"}
+    ]
    }
   ]
  },
@@ -484,30 +528,34 @@
     "builder": "plugins/autowarmth.koplugin/main.lua:807",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "a0d10063a4abda6f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 341, 409, 43], [136, 462, 992, 98], [136, 589, 992, 96]]}
+     {"asset": "98efe683a37cb5f9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 373, 409, 43], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "auto-warmth/location", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
     "tag": "coordinates",
     "condition": "Two numbers",
     "pictures": [
-     {"asset": "4bddbffaa9e64097", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 196, 1072, 613], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[148, 250, 334, 43], [139, 381, 126, 26], [136, 418, 992, 84], [139, 530, 158, 34], [153, 595, 79, 28], [136, 680, 992, 96]]}
-    ]
+     {"asset": "4b95da7ea8a1dcfa", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 228, 1072, 613], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[148, 282, 334, 43], [139, 413, 126, 26], [136, 450, 992, 84], [139, 562, 158, 34], [153, 627, 79, 28], [136, 712, 992, 96]], "context": "auto-warmth/location", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
+    ],
+    "measurements": "text-input",
+    "builder": "patches/2-fern-setting-windows.lua:192–261"
    },
    {
     "tag": "altitude",
     "condition": "Number editor",
     "builder": "plugins/autowarmth.koplugin/main.lua:880",
     "pictures": [
-     {"asset": "577a4217ad5ce0c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[145, 557, 225, 43], [389, 733, 486, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+     {"asset": "577a4217ad5ce0c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[145, 557, 225, 43], [389, 733, 486, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "context": "auto-warmth/location"}
     ]
    },
    {
     "tag": "action-name",
     "condition": "Type the name to show for the automatic lighting action.",
     "pictures": [
-     {"asset": "9f108250f02ab0dc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[145, 341, 348, 43], [136, 462, 992, 98], [137, 589, 990, 96]]}
-    ]
+     {"asset": "a6ce4b0a930c6069", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[145, 373, 348, 43], [136, 494, 992, 98], [137, 621, 990, 96]], "context": "auto-warmth/location", "keyboardTop": 1070}
+    ],
+    "measurements": "text-input",
+    "builder": "patches/2-fern-setting-windows.lua:316–322"
    }
   ]
  },
@@ -581,77 +629,77 @@
     "tag": "on-battery",
     "condition": "On battery. With enough history, Fern estimates the time left and shows the change since the last charge.",
     "pictures": [
-     {"asset": "6610bfefce761640", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [125, 644, 563, 47], [126, 747, 299, 100], [123, 906, 364, 47], [123, 971, 825, 47], [127, 1113, 992, 50]]}
+     {"asset": "6610bfefce761640", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [125, 644, 563, 47], [126, 747, 299, 100], [123, 906, 364, 47], [123, 971, 825, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "low",
     "condition": "Below 15%: Low battery",
     "pictures": [
-     {"asset": "94f08aa166d5ac45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#252a24"], "bands": [[120, 471, 1014, 114], [125, 644, 563, 47], [127, 747, 462, 100], [123, 906, 361, 47], [123, 971, 742, 47], [127, 1113, 992, 50]]}
+     {"asset": "94f08aa166d5ac45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#252a24"], "bands": [[120, 471, 1014, 114], [125, 644, 563, 47], [127, 747, 462, 100], [123, 906, 361, 47], [123, 971, 742, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "zero",
     "condition": "0%: a real reading, without an estimate",
     "pictures": [
-     {"asset": "e5cf3366543f3a40", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#272727"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [125, 747, 192, 100], [125, 906, 256, 47], [123, 971, 825, 47], [127, 1113, 992, 50]]}
+     {"asset": "e5cf3366543f3a40", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#272727"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [125, 747, 192, 100], [125, 906, 256, 47], [123, 971, 825, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "zero-charging",
     "condition": "0% while charging, before any gain: only the charge and Charging",
     "pictures": [
-     {"asset": "130743e7a41df95c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 477, 1120, 726], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#272727"], "bands": [[120, 504, 1014, 114], [123, 677, 154, 47], [125, 780, 192, 100], [123, 939, 196, 47], [127, 1081, 992, 50]]}
+     {"asset": "130743e7a41df95c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 477, 1120, 726], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#272727"], "bands": [[120, 504, 1014, 114], [123, 677, 154, 47], [125, 780, 192, 100], [123, 939, 196, 47], [127, 1081, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "charging",
     "condition": "Estimated time for charging, and the gain so far. Without a sure gain, only the charge and Charging.",
     "pictures": [
-     {"asset": "2c76c9efdaec0cd1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [125, 644, 607, 47], [126, 747, 288, 99], [123, 906, 326, 47], [125, 971, 814, 47], [127, 1113, 992, 50]]}
+     {"asset": "2c76c9efdaec0cd1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [125, 644, 607, 47], [126, 747, 288, 99], [123, 906, 326, 47], [125, 971, 814, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "not-charging",
     "condition": "A cable without an active charge: On the cable · Not charging",
     "pictures": [
-     {"asset": "0ecacfc72bd17a73", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [125, 747, 270, 100], [123, 906, 599, 47], [125, 971, 811, 47], [127, 1113, 992, 50]]}
+     {"asset": "0ecacfc72bd17a73", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [125, 747, 270, 100], [123, 906, 599, 47], [125, 971, 811, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "charged",
     "condition": "100%: Charged · On the cable",
     "pictures": [
-     {"asset": "19e0196dee672c9f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [128, 747, 345, 100], [123, 906, 500, 47], [125, 971, 811, 47], [127, 1113, 992, 50]]}
+     {"asset": "19e0196dee672c9f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [128, 747, 345, 100], [123, 906, 500, 47], [125, 971, 811, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "little-use",
     "condition": "Not enough use yet to work out the time left",
     "pictures": [
-     {"asset": "21f29df6ef1745e7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 412, 1120, 856], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#525849"], "bands": [[120, 439, 1014, 114], [123, 612, 154, 47], [124, 715, 271, 100], [123, 874, 234, 47], [123, 939, 744, 47], [125, 1004, 984, 47], [127, 1146, 992, 50]]}
+     {"asset": "21f29df6ef1745e7", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 412, 1120, 856], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#525849"], "bands": [[120, 439, 1014, 114], [123, 612, 154, 47], [124, 715, 271, 100], [123, 874, 234, 47], [123, 939, 744, 47], [125, 1004, 984, 47], [127, 1146, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "no-use",
     "condition": "No use recorded yet",
     "pictures": [
-     {"asset": "f74ceb0cd2ec3e5a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 416, 1120, 847], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 443, 1014, 114], [123, 616, 154, 47], [125, 719, 270, 100], [123, 878, 234, 47], [125, 943, 882, 47], [124, 999, 417, 47], [127, 1141, 992, 50]]}
+     {"asset": "f74ceb0cd2ec3e5a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 416, 1120, 847], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#e7d4b7"], "bands": [[120, 443, 1014, 114], [123, 616, 154, 47], [125, 719, 270, 100], [123, 878, 234, 47], [125, 943, 882, 47], [124, 999, 417, 47], [127, 1141, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "unknown",
     "condition": "The Kobo reports no level: ?",
     "pictures": [
-     {"asset": "6e105aafcfa7c356", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#252a24"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [121, 747, 61, 66], [136, 825, 24, 23], [123, 906, 418, 47], [121, 971, 685, 47], [127, 1113, 992, 50]]}
+     {"asset": "6e105aafcfa7c356", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 444, 1120, 791], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#e7d4b7", "#252a24"], "bands": [[120, 471, 1014, 114], [123, 644, 154, 47], [121, 747, 61, 66], [136, 825, 24, 23], [123, 906, 418, 47], [121, 971, 685, 47], [127, 1113, 992, 50]], "context": "example"}
     ]
    },
    {
     "tag": "statistics-off",
     "condition": "The Battery statistics plugin is off: the charge, and no row below",
     "pictures": [
-     {"asset": "2e3fc331a445c381", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 496, 1120, 688], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#525849"], "bands": [[120, 523, 1014, 114], [123, 696, 154, 47], [125, 799, 270, 100], [123, 958, 350, 36], [121, 1023, 1018, 47], [122, 1079, 287, 36]]}
+     {"asset": "2e3fc331a445c381", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 496, 1120, 688], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#272727", "#525849"], "bands": [[120, 523, 1014, 114], [123, 696, 154, 47], [125, 799, 270, 100], [123, 958, 350, 36], [121, 1023, 1018, 47], [122, 1079, 287, 36]], "context": "example"}
     ]
    }
   ]
@@ -670,28 +718,28 @@
     "tag": "listed",
     "condition": "Time and use awake and sleeping, the time left and the last charge",
     "pictures": [
-     {"asset": "ba38023085ea2eb9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 279, 1120, 1122], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 315, 995, 73], [267, 390, 225, 41], [122, 501, 343, 41], [489, 601, 645, 41], [120, 707, 1015, 31], [124, 813, 1012, 31], [124, 919, 1012, 31], [120, 1025, 1015, 31], [124, 1125, 1011, 41], [127, 1270, 992, 59]]}
+     {"asset": "ba38023085ea2eb9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 279, 1120, 1122], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 315, 995, 73], [267, 390, 225, 41], [122, 501, 343, 41], [489, 601, 645, 41], [120, 707, 1015, 31], [124, 813, 1012, 31], [124, 919, 1012, 31], [120, 1025, 1015, 31], [124, 1125, 1011, 41], [127, 1270, 992, 59]], "context": "example"}
     ]
    },
    {
     "tag": "little-history",
     "condition": "Too little use: the rates and the time left show a dash",
     "pictures": [
-     {"asset": "b4a83a1a04e2bb7e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 210, 1120, 1260], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 246, 995, 73], [267, 321, 225, 41], [122, 432, 343, 41], [489, 532, 645, 41], [120, 638, 1015, 31], [124, 744, 1012, 31], [124, 850, 1012, 31], [120, 956, 1016, 31], [124, 1078, 863, 41], [124, 1194, 1011, 41], [127, 1339, 992, 59]]}
+     {"asset": "b4a83a1a04e2bb7e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 210, 1120, 1260], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 246, 995, 73], [267, 321, 225, 41], [122, 432, 343, 41], [489, 532, 645, 41], [120, 638, 1015, 31], [124, 744, 1012, 31], [124, 850, 1012, 31], [120, 956, 1016, 31], [124, 1078, 863, 41], [124, 1194, 1011, 41], [127, 1339, 992, 59]], "context": "example"}
     ]
    },
    {
     "tag": "no-history",
     "condition": "No use recorded since the last charge: no table and nothing to clear",
     "pictures": [
-     {"asset": "2145904972cf3e6a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 672, 1120, 335], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[133, 708, 995, 73], [267, 783, 225, 41], [124, 892, 731, 41]]}
+     {"asset": "2145904972cf3e6a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 672, 1120, 335], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[133, 708, 995, 73], [267, 783, 225, 41], [124, 892, 731, 41]], "context": "example"}
     ]
    },
    {
     "tag": "no-level",
     "condition": "The Kobo reports no level: the time left shows a dash",
     "pictures": [
-     {"asset": "6e198ad4d798d1ad", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 212, 1120, 1255], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 248, 995, 71], [122, 429, 343, 41], [489, 529, 645, 41], [120, 635, 1015, 31], [124, 741, 1012, 31], [124, 847, 1012, 31], [120, 953, 1016, 31], [120, 1075, 603, 41], [124, 1191, 1011, 41], [127, 1336, 992, 59]]}
+     {"asset": "6e198ad4d798d1ad", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 212, 1120, 1255], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[133, 248, 995, 71], [122, 429, 343, 41], [489, 529, 645, 41], [120, 635, 1015, 31], [124, 741, 1012, 31], [124, 847, 1012, 31], [120, 953, 1016, 31], [120, 1075, 603, 41], [124, 1191, 1011, 41], [127, 1336, 992, 59]], "context": "example"}
     ]
    }
   ]
@@ -708,7 +756,7 @@
     "tag": "question",
     "condition": "Clear battery history?",
     "pictures": [
-     {"asset": "6bf4d9fbea381d00", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 538, 1059, 603], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 565, 787, 114], [155, 753, 846, 36], [153, 809, 915, 47], [151, 865, 722, 47], [311, 955, 801, 138]]}
+     {"asset": "6bf4d9fbea381d00", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [102, 538, 1059, 603], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[150, 565, 787, 114], [155, 753, 846, 36], [153, 809, 915, 47], [151, 865, 722, 47], [311, 955, 801, 138]], "context": "example"}
     ]
    }
   ]
@@ -726,7 +774,7 @@
     "reach": "Unplug the Kobo and let the charge fall to the alarm level or 5 %, whichever is lower",
     "condition": "“Battery %1 %” and “Charge the Kobo soon.” once, until the charge rises above that level",
     "pictures": [
-     {"asset": "82b30aa4e55c8b51", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 763, 973, 53], [142, 896, 400, 38]]}
+     {"asset": "82b30aa4e55c8b51", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 763, 973, 53], [142, 896, 400, 38]], "context": "example"}
     ]
    }
   ]
@@ -750,7 +798,7 @@
     "condition": "“High battery level: %1 %” with Remind me later and Dismiss, only while the Kobo charges. The upper limit is 100% at first, so it shows only after the limit is lowered.",
     "builder": "patches/2-fern-system-notices.lua:180",
     "pictures": [
-     {"asset": "4d38169cb25473b5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 651, 55], [143, 817, 739, 38], [132, 913, 1000, 96]]}
+     {"asset": "4d38169cb25473b5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 651, 55], [143, 817, 739, 38], [132, 913, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -759,7 +807,7 @@
     "condition": "“High memory usage: %1 MB” with Not now and Restart Fern; it does not depend on the charge",
     "builder": "patches/2-fern-system-notices.lua:185",
     "pictures": [
-     {"asset": "a8ada040caa468a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 776, 55], [144, 817, 409, 38], [132, 913, 1000, 96]]}
+     {"asset": "a8ada040caa468a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 776, 55], [144, 817, 409, 38], [132, 913, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -768,7 +816,7 @@
     "condition": "“High memory usage!” and “Fern is restarting…”",
     "builder": "patches/2-fern-system-notices.lua:203",
     "pictures": [
-     {"asset": "e2c836671fadef97", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 897, 326, 37]]}
+     {"asset": "e2c836671fadef97", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 897, 326, 37]], "context": "example"}
     ]
    }
   ]
@@ -820,7 +868,7 @@
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "fb55436c9557740f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 750, 357, 29], [132, 846, 1000, 96]]}
+     {"asset": "fb55436c9557740f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 750, 357, 29], [132, 846, 1000, 96]], "context": "page-language/time-and-units"}
     ]
    }
   ]
@@ -838,7 +886,7 @@
     "condition": "“Synchronizing time. This may take several seconds.”",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "7005f99779dee336", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 540, 38]]}
+     {"asset": "7005f99779dee336", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 540, 38]], "context": "page-language/time-and-units"}
     ]
    },
    {
@@ -846,7 +894,7 @@
     "condition": "“New time is %1.” or “Time synchronized.”, for three seconds",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "bc3fdad08912914a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [195, 786, 874, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[243, 826, 775, 28]]}
+     {"asset": "bc3fdad08912914a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [195, 786, 874, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[243, 826, 775, 28]], "context": "page-language/time-and-units"}
     ]
    },
    {
@@ -854,7 +902,7 @@
     "condition": "“Failed to retrieve time from server. Please check your network configuration.”, for three seconds",
     "builder": "patches/2-fern-dialogs-shared.lua:463",
     "pictures": [
-     {"asset": "59fcdbd6113d9c8c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 756, 1072, 168], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 802, 932, 38], [135, 848, 400, 38]]}
+     {"asset": "59fcdbd6113d9c8c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 756, 1072, 168], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 802, 932, 38], [135, 848, 400, 38]], "context": "page-language/time-and-units"}
     ]
    }
   ]

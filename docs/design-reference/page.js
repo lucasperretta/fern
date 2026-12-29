@@ -119,13 +119,14 @@ function listed(i,q){
  return filter==='all'?[]:found
 }
 const pictured=i=>['render','screenshot'].includes(records[i].states[records[i].first].seen);
-const stateName=t=>t.tag.replaceAll('-',' ').replace(/\bwi ?fi\b/g,'Wi-Fi').replace(/\b(ai|pdf|usb|ssh|ftp|qr|epub|url|html|opds|ocr)\b/g,w=>w.toUpperCase()).replace(/^./,c=>c.toUpperCase());
+const stateName=t=>t.title||t.tag.replaceAll('-',' ').replace(/\bwi ?fi\b/g,'Wi-Fi').replace(/\b(ai|pdf|usb|ssh|ftp|qr|epub|url|html|opds|ocr)\b/g,w=>w.toUpperCase()).replace(/^./,c=>c.toUpperCase());
 const chip=(i,j,on=false)=>{const t=records[i].states[j];return '<a href="'+route(i,j)+'" '+(on?'aria-current="true"':'')+' title="'+esc(t.condition)+'">'+(t.outdated?'◷ ':'')+esc(stateName(t))+'</a>'};
+const sampleContext=p=>p.context==='example'||p.example?'<span class="sample-context">The background is an example.</span>':'';
 function tile(i,found){
  const s=records[i],t=state(i),p=photo(i),j=pick(i);
  if(!p)return '<div class="cell">'+link(route(i,j),screens[i][1],'tile',screens[i][1]+' <small class="credit">No picture</small>')+'</div>';
  const rest=(filter==='all'&&!input.value?[]:found).filter(n=>n!==j&&s.states[n].pics.length),chips=rest.map(n=>chip(i,n)).join('');
- return '<div class="cell">'+link(route(i,j),screens[i][1],'tile','<div class="stage mat" data-id="'+i+'"></div><div class="split caption">'+marker(filter==='all'&&!input.value?s.outdated:t.outdated)+screens[i][1]+icon('arrow')+'</div>'+(j!==s.first||filter!=='all'?'<small class="credit tag">'+esc(stateName(t))+'</small>':'')+'<small class="credit">'+esc(label(p)+' · '+p.date)+(s.states.length>1&&filter==='all'&&!rest.length?' · '+s.states.length+' states':'')+'</small>')+
+ return '<div class="cell">'+link(route(i,j),screens[i][1],'tile','<div class="stage mat" data-id="'+i+'"></div><div class="split caption">'+marker(filter==='all'&&!input.value?s.outdated:t.outdated)+screens[i][1]+icon('arrow')+'</div>'+(j!==s.first||filter!=='all'?'<small class="credit tag">'+esc(stateName(t))+'</small>':'')+'<small class="credit">'+esc(label(p)+' · '+p.date)+(s.states.length>1&&filter==='all'&&!rest.length?' · '+s.states.length+' states':'')+'</small>'+sampleContext(p))+
  (rest.length>5?'<details class="rest"><summary>'+rest.length+' more states</summary><div class="states">'+chips+'</div></details>':chips?'<div class="states rest">'+chips+'</div>':'')+'</div>'
 }
 function missing(i,ids){
@@ -144,11 +145,27 @@ const beside=typeof assets==='string';
 function decodeAsset(id){
  const image=new Image();image.src=beside?assets+id+'.webp':'data:image/webp;base64,'+assets[id];return image.decode().then(()=>image,()=>{throw id})
 }
+// The storage backdrop completes a cropped render. In context, a separate
+// picture can show the actual panel or list that opened the window.
+async function layers(p){
+ const back=D.backdrops[p.backdrop];
+ const [image,base]=await Promise.all([decodeAsset(p.asset),back&&(bgCache[back]??=decodeAsset(back))]);
+ return ctx=>{
+  if(base)ctx.drawImage(base,0,0,...p.frame);
+  ctx.drawImage(image,...p.crop)
+ }
+}
+function behind(p){
+ if(!p.context||p.context==='example')return;
+ const [i,j]=locate('#'+p.context);
+ return records[i].states[j].pics[0]
+}
 async function paint(canvas,i){
  const p=photo(i),full=contextual,apply=sim,ticket=canvas.ticket=(canvas.ticket||0)+1;
- const [x,y,w,h]=p.crop,[W,H]=p.frame,[fx,fy,fw,fh]=full?[0,0,W,H]:p.bounds;
- let src,back,lost;
- try{src=await decodeAsset(p.asset);back=D.backdrops[p.backdrop]?await(bgCache[p.backdrop]??=decodeAsset(D.backdrops[p.backdrop])):null}catch(id){lost=id}
+ const w=p.crop[2],[W,H]=p.frame,[fx,fy,fw,fh]=full?[0,0,W,H]:p.bounds;
+ const parent=full&&behind(p);
+ let draw,background,lost;
+ try{[draw,background]=await Promise.all([layers(p),parent&&layers(parent)])}catch(id){lost=id}
  if(ticket!==canvas.ticket)return;
  if(lost){canvas.replaceWith(absent(beside?'Can’t open '+assets+lost+'.webp beside this page.':'Can’t open this picture.'));return}
  const factor=canvas.closest('.mat')?Math.min(1,380/Math.max(fw,fh)):Math.min(1,p.stored[0]/w*1.15);
@@ -156,8 +173,15 @@ async function paint(canvas,i){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';
  ctx.fillStyle=p.fill||'white';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.scale(canvas.width/fw,canvas.height/fh);ctx.translate(-fx,-fy);
- if(back)ctx.drawImage(back,0,0,W,H);
- ctx.drawImage(src,x,y,w,h);
+ if(background){
+  background(ctx);
+  ctx.save();ctx.beginPath();
+  for(const rect of p.windows||[p.bounds])ctx.roundRect(...rect,28);
+  if(p.keyboardTop)ctx.rect(0,p.keyboardTop,W,H-p.keyboardTop);
+  ctx.clip()
+ }
+ draw(ctx);
+ if(background)ctx.restore();
  canvas.style.filter='';
  if(apply&&beside&&location.protocol==='file:')filterKobo(canvas,ctx);
  else if(apply)ctx.putImageData(simulateKobo(ctx.getImageData(0,0,canvas.width,canvas.height)),0,0);
@@ -183,17 +207,17 @@ function selector(i){
  const states=s.states.map((a,j)=>a.pics.length?chip(i,j,j===selected):'').join('');
  if(!p)return '<div class="states" aria-label="States">'+states+'</div><p class="lead">'+(pictured(i)?esc(stateName(t))+' · No picture for this state.':(selected===s.first?'':esc(stateName(t))+' · ')+'No picture for this screen.')+'</p>';
  const pages=t.pics.length>1?t.pics.map((a,j)=>'<a href="'+route(i,selected,j)+'" '+(j===variant?'aria-current="true"':'')+'>'+(a.sheet?'Part '+(j+1):t.pics.some(b=>b.kind!==a.kind)?label(a):'Page '+(j+1))+'</a>').join(''):'';
- return '<div class="states" aria-label="States">'+states+'</div><div class="sourcebar">'+(pages?'<div class="states">'+pages+'</div>':'')+'<span>'+esc(label(p)+' · '+p.date)+(old?' · ◷ Outdated':'')+'</span>'+simButton()+'</div>'+[old,p&&!old&&s.book_page&&p.kind==='render'?'Lines and pages may break differently on a Kobo.':''].filter(Boolean).map(x=>'<p class="warning">'+esc(x)+'</p>').join('')
+ return '<div class="states" aria-label="States">'+states+'</div><div class="sourcebar">'+(pages?'<div class="states">'+pages+'</div>':'')+'<span>'+esc(label(p)+' · '+p.date)+(old?' · ◷ Outdated':'')+'</span>'+simButton()+'</div>'+sampleContext(p)+[old,p.caption,p&&!old&&s.book_page&&p.kind==='render'?'Lines and pages may break differently on a Kobo.':''].filter(Boolean).map(x=>'<p class="warning">'+esc(x)+'</p>').join('')
 }
 function info(i){
  const s=records[i],t=state(i),p=photo(i),m=D.measurements[t.measurements||s.measurements],behavior=t.behavior||s.behavior;
  const block=(h,x)=>x?'<section><h3>'+h+'</h3>'+x+'</section>':'',para=x=>x?[x].flat().map(y=>'<p>'+esc(y)+'</p>').join(''):'',code=x=>x?'<code>'+esc(x)+'</code>':'';
  const links=Object.entries(s.opens||{}).map(([name,paths])=>paths.filter(a=>Object.hasOwn(D.routes,a)).map(a=>'<a href="#'+encodeURI(a)+'">'+icon('right')+esc(name)+' → '+esc(records[byId.get(D.routes[a].split('/')[0])].name)+'</a>').join('')).join('');
  const bounds=p&&(p.sheet?'Cut from a test sheet of '+p.sheet.size.join(' × ')+' px, from y '+p.sheet.y+'.':p.bounds[2]===p.frame[0]&&p.bounds[3]===p.frame[1]?'It takes the whole picture.':'The bounds of the screen itself, without the status bar, the page behind it or the shadow.');
- return block('How to open it',para(s.trigger)+para({Home:'On Home.',book:'In a book.',both:'On Home and in a book.'}[s.where]))+
+ return block('How to open it',para(s.trigger)+para({Home:'On Home.',book:'In a book.',both:'On Home and in a book.'}[t.where||s.where]))+
  block('This state',para(t.reach===s.trigger?'':t.reach)+para(t.condition))+
  block('Opens',links)+
- block('Picture',p?para(p.note):beside?para(t.missing):'')+
+ block('Picture',p?para(p.note)+(contextual&&behind(p)?'<a href="#'+p.context+'">'+icon('right')+'Background · '+esc(records[locate('#'+p.context)[0]].name)+'</a>':''):para(t.missing))+
  (p?block('Measured in the picture',para('Isolated · x '+p.bounds[0]+', y '+p.bounds[1]+' · '+p.bounds.slice(2).join(' × ')+' px.')+para(bounds)+para('Whole picture '+p.frame.join(' × ')+' px.')+'<div class="samples">'+p.colors.map(c=>'<span><i style="background:'+c+'"></i>'+c+'</span>').join('')+'</div>'):'')+
  (p?.bands.length?'<details><summary>Ink bands · px</summary><p>From the top, up to 12 dark bands of 3 px or more. Luminance &lt;135, without the outer frame. Each row gives x, y, width, height and the gap above.</p><pre>'+p.bands.map(([x,y,w,h],n)=>[x,y,w,h,n?y-p.bands[n-1][1]-p.bands[n-1][3]:'–'].map(v=>String(v).padStart(5)).join('')).join('\n')+'</pre></details>':'')+
  (behavior?.length?block('Behavior',behavior.map(para).join('')):'')+

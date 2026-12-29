@@ -2,6 +2,7 @@
 -- covers: assets/home-backgrounds/* patches/2-clean-library-grid.lua patches/FernCurrentBook.lua
 -- covers: patches/FernHardcover.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- Cover grid layout: its rows and number pickers, its page in the panel, and how
 -- Landscape follows Portrait. Also List settings, which takes over stock's rows for lists.

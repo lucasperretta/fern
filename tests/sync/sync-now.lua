@@ -3,6 +3,7 @@
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-auto-sync-default.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- Storyteller Sync's checks behind Sync now: its question once Wi-Fi is back, the check in a worker while the reader
 -- stays usable, cancelling it, and the quiet check when KOReader reloads the open book by itself, also

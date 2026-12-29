@@ -107,7 +107,7 @@ Tests: `tests/kobo-airpods-in-use.lua` (parser on the advertisement lines heard 
 
 ## 💤 Sleep after pause
 
-On the listening lock screen, Fern sleeps after 15 minutes paused or five minutes paused without an audio connection, whichever comes first. To save battery, `pausedsleep.lua` skips the route check for a new disconnect once ten minutes have passed. An earlier disconnect still needs a check for a return, even at its deadline. Play resets both timers. The separate watch for the headphone buttons continues. The fork's `kobo-paused-sleep.lua` checks the deadlines and counts route queries.
+On the listening lock screen, Fern sleeps after 15 minutes paused or five minutes paused without an audio connection, whichever comes first. To save battery, `pausedsleep.lua` skips the route check for a new disconnect once ten minutes have passed. An earlier disconnect still needs a check for a return, even at its deadline. An inconclusive output check keeps the 15-minute limit. Turning Bluetooth off during wake cancels the pending reconnect. A dialog that was open before the reader started can still restore Bluetooth on wake. Play resets both timers. The separate watch for the headphone buttons continues. The fork's `kobo-paused-sleep.lua` checks the deadlines and counts route queries.
 
 ## 🔊 Stereo route query
 

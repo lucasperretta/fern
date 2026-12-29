@@ -107,7 +107,7 @@ local function library(books, options)
     end
     function L.find(text)
         L.type(text)
-        L.k.ui.advance(1)
+        L.k.ui.advance(1.5)
         return L.names()
     end
     -- Every result, also on later pages, by title or file name.
@@ -363,6 +363,7 @@ do -- 4. When the folders are read.
     check(#L.read_for > before, "for a tenth of a second")
 
     -- The pause in typing ends before the folders do: first what is known, then the rest at once.
+    L.cost = 10000 -- keep the scan running beyond the longer pause
     L.type("tale 20")
     local shown
     local sent = refreshes(L, function()
@@ -397,7 +398,7 @@ do -- 4. When the folders are read.
     L.home.paint()
     L.type("tale 3 ")
     L.type("tale 3")
-    sent = refreshes(L, function() L.k.ui.advance(0.5) end)
+    sent = refreshes(L, function() L.k.ui.advance(1.4) end)
     check(sent == "" and not L.controller().folder_reading, "late results don't show between two letters: " .. sent)
     sent = refreshes(L, function() L.k.ui.advance(0.2) end)
     check(L.names():find("New.epub", 1, true) and sent ~= "" and not sent:find("Full"), "but at the end of the pause: " .. sent)
@@ -464,8 +465,8 @@ do -- 5. The list follows the storage, and goes with Search.
     for _, text in ipairs{ "moor", "watermill" } do L.find(text); L.home.paint() end
     eq(reads("Land/m3.epub"), 0, "from then on it isn't read again")
 
-    -- A rotation keeps Search and its results.
-    L.find("moor")
+    -- A rotation applies even the text still waiting for its pause.
+    L.type("moor")
     L.k.ui.advance(1)
     L.home.rotate(true)
     eq(L.names(), "Land/Moor.epub", "the results are there at once after a rotation")

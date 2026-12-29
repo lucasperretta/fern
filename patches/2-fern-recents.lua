@@ -14,14 +14,36 @@ ribbons, download badges and book sheet.
 
 Delete this file to get the stock list back.
 ]]
+local History = require("apps/filemanager/filemanagerhistory")
+local ReadHistory = require("readhistory")
+local ffiUtil = require("ffi/util")
+
+-- KOReader timestamps the first entry before saving the book. It may be
+-- gone by then, and a link may no longer lead to the book we opened.
+local init, update = History.init, ReadHistory.updateLastBookTime
+if type(init) == "function" and type(update) == "function" then
+    function History:init(...)
+        local doc = self.ui.document
+        if doc and doc.file then self._fern_open_file = ffiUtil.realpath(doc.file) end
+        return init(self, ...)
+    end
+
+    function ReadHistory:updateLastBookTime(no_flush)
+        local Reader = package.loaded["apps/reader/readerui"]
+        local reader = Reader and Reader.instance
+        local history = reader and reader.document and reader.history
+        local first = self.hist[1]
+        if history and first and first.file and first.file == history._fern_open_file then
+            return update(self, no_flush)
+        end
+    end
+end
+
 local M = package.loaded.fern_shelf_list
 if not M then return end
 
 local DocSettings = require("docsettings")
-local History = require("apps/filemanager/filemanagerhistory")
 local ReadCollection = require("readcollection")
-local ReadHistory = require("readhistory")
-local ffiUtil = require("ffi/util")
 local util = require("util")
 local _ = require("gettext")
 local T = ffiUtil.template

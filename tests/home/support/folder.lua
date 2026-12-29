@@ -26,10 +26,13 @@ return function(T)
 
     home.covers[F.LATE] = false
     local getBookInfo = books.getBookInfo
+    local ignored_metadata = {}
     function books:getBookInfo(path, with_cover)
         local info = getBookInfo(self, path, with_cover)
         if F.unfinished[path] then return { in_progress = 1LL } end -- the database counts in 64 bits
-        if info then info.ignore_cover, info.in_progress = F.ignored[path], 0LL end
+        if info then
+            info.ignore_cover, info.ignore_meta, info.in_progress = F.ignored[path], ignored_metadata[path], 0LL
+        end
         return info
     end
     function books:extractInBackground(list)
@@ -43,6 +46,7 @@ return function(T)
     function books:isExtractingInBackground() return F.extracting ~= nil end
     function books:setBookInfoProperties(path, properties)
         if properties.ignore_cover ~= nil then F.ignored[path] = properties.ignore_cover or nil end
+        if properties.ignore_meta ~= nil then ignored_metadata[path] = properties.ignore_meta or nil end
     end
 
     for _, mode in ipairs({ "UI", "Partial", "FlashUI", "FlashPartial", "Full", "NoMergeUI", "NoMergePartial" }) do

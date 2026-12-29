@@ -14,6 +14,7 @@
 -- covers: patches/FernBluetoothPopup.lua patches/FernConnectionActions.lua patches/FernLightWindow.lua
 -- covers: patches/FernNumber.lua patches/FernWindow.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The title row of a folder above Home: its name, after the folders that lead to it, Home and Add beside it, the
 -- same height as always. The first Home of a launch gets one full refresh. Collections keep stock's look.

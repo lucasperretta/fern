@@ -3,6 +3,7 @@
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-auto-sync-default.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- "Sync on open and close" of Storyteller Sync: the check when a book opens, each answer to the choice between the
 -- two positions (Keep Kobo, Use Storyteller, Decide later), and the write when the book closes.

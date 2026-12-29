@@ -219,6 +219,8 @@ function M.showOnSheet(dict, pending, word, results, boxes, link, dict_close_cal
         -- clears the word (and "Back to word" returns to the Selected word sheet).
         Sheets._word_return = { hl = hl, selected = hl.selected_text, before = pending.before }
         UIManager:close(sheet)
+        -- These results are already on the sheet. Reading them is not lookup time.
+        dict._lookup_start_time = nil
         stock_show(dict, word, results, boxes, link, dict_close_callback)
         local window = dict.dict_window
         if i > 1 and window and window.changeDictionary then pcall(window.changeDictionary, window, i) end
@@ -440,7 +442,7 @@ function F.arrive(request, results)
     if request.kind == "wiki" then
         clean(results, true)
         if request.full then
-            f.back_to = f.back_to or f.tab == "wiki" and f.wiki and { f.wiki, f.wiki_index or 1 } or nil
+            f.back_to = f.back_to or f.tab == "wiki" and not f.empty and f.wiki and { f.wiki, f.wiki_index or 1 } or nil
         else
             f.back_to = nil
         end
@@ -470,6 +472,10 @@ function F.back(self)
     local f = self._fern
     if self.in_definition_search then return self:endFindInDefinition() end
     if f.back_to and f.tab == "wiki" then
+        -- Back leaves the article, including retries still waiting for Wi-Fi.
+        if f.request and f.request.kind == "wiki" and f.request.full then
+            f.request = nil
+        end
         local results, index = f.back_to[1], f.back_to[2]
         f.old = f.old or {}
         table.insert(f.old, f.wiki)
@@ -668,8 +674,13 @@ function F.draw(self, c)
     y = y + P.tabs(c, x, y, inner, tabs, at, function(i) F.pick(self, tabs[i]) end) + 22
     if empty then
         y = y + P.empty(c, x, y, inner, P.landscape() and 330 or 390, empty) + 8
-        local button = empty.connect and { _("Connect"), "wifi", function() F.wikipedia(self, {}) end, true }
-            or empty.retry and { _("Retry"), "refresh", function() F.wikipedia(self, {}) end, true }
+        local function retry()
+            -- Before the first lookup the offline tab still holds a dictionary entry.
+            if f.state == "offline" then return F.wikipedia(self, {}) end
+            F.wikipedia(self, { word = result.word, lang = result.lang, full = result.is_wiki_fullpage })
+        end
+        local button = empty.connect and { _("Connect"), "wifi", retry, true }
+            or empty.retry and { _("Retry"), "refresh", retry, true }
             or empty.again and { _("Look up another word"), "book", function() self:lookupInputWord(self.word) end }
         if button then y = y + P.button(c, "act", x, y, inner, button[1], button[3], { icon = button[2], main = button[4] }) + 24 end
     else

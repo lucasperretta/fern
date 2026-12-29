@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/2-book-opening-hourglass.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
 -- covers: patches/KoboPopup.lua patches/KoboPressFeedback.lua patches/KoboTheme.lua patches/KoboThemeLoad.lua
 -- covers: patches/kobo-popup-icons/opening-clock.svg
@@ -35,8 +36,8 @@ do -- One refresh, and the reader.
     check(last.widget == nil and mode == "ui" and area.y == 697 and area.h == 286 + 5, "what is below draws its area again")
     O = start()
     card = O.open("/books/no cover.epub")
-    eq(asksForDithering(O, card), false, "a card without a cover asks for a plain refresh")
-    check(not O.k.screen_refreshes[1].dither, "and the screen gets that")
+    eq(asksForDithering(O, card), true, "a Hills cover asks for dithering")
+    check(O.k.screen_refreshes[1].dither, "and the screen gets that")
 end
 
 do -- A question still open, such as Restore or Discard, stays under the card.
@@ -106,12 +107,12 @@ do -- The time covers take.
     local images = #O.images
     O.logs = {}
     local card = O.open("/books/no author.epub")
-    check(O.info.decodes == 3 and O.info.plain == 1 and #O.images == images, "the next book has a card without a cover")
+    check(O.info.decodes == 3 and O.info.plain == 1 and #O.images == images + 1, "a Hills cover stands in for the skipped picture")
     eq(O.info.asked, 0, "and nothing decodes one on the way")
-    check(card.parts[2].widget.text == "The Glass Orchard" and O.logged("cover skipped"), "with its title")
+    check(card.parts[3].widget.text == "The Glass Orchard" and O.logged("cover skipped"), "with its title")
     O.UI.tick()
     open(BOOK)
-    eq(#O.images, images + 1, "a cover kept still shows")
+    eq(#O.images, images + 2, "a cover kept still shows")
 end
 
 do -- The reading progress.

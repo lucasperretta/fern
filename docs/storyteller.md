@@ -64,7 +64,7 @@ Read-along EPUBs are large because they contain the audio. Check free space befo
 
 In a book, **Accounts → Storyteller** has the sync settings. **Automatically sync** and **Sync every # pages** are on the same page on Home; the other rows act on the open book.
 
-- **Sync on open and close** (on by default). Opening a book compares the Kobo's place with the server's; closing it sends yours.
+- **Sync on open and close** (on by default). Opening a book compares the Kobo's place with the server's; closing it sends yours. A book without a match opens at once, and Fern looks for its match while you read.
 - If the two differ when you open a book, the position sheet near the bottom of the page says which one is ahead and by how much. Tap where to read from (**Stay at …**, **Jump ahead to …** or **Go back to …**), or **Decide later**. Nothing moves until you choose.
   - When both are at about the same percentage, or Fern can't tell which way the Storyteller place lies, the sheet shows both places and the buttons read **Keep Kobo** and **Use Storyteller**.
   - If a place has no usable percentage, the older **Choose a reading position** box appears instead, with the same three choices.

@@ -139,6 +139,9 @@ end
 --- A window that opens during a sleep sleeps too, so its wake turns Bluetooth back on, and nothing before it.
 function Audiobook:_takeUpBluetoothSleep()
     bluetooth_window = self
+    Device.fernBluetoothOffByUser = self.bluetoothTurnedOffByUser
+    local dialog = Device.fern_dialog_bluetooth
+    Device.fern_dialog_bluetooth = nil
     self.bt_manager.powerGivenUp = function() self:bluetoothGivenUp() end
     local before = bluetooth_asleep
     if before then
@@ -152,6 +155,9 @@ function Audiobook:_takeUpBluetoothSleep()
         end
     elseif bluetooth_restore and bluetooth_restore.action == bluetooth_action then
         self:_restoreBluetoothAfterSleep(bluetooth_restore.how)
+    elseif dialog and not self:bluetoothTurnedOffByUser() then
+        -- The early driver write can fail or return before BlueZ is ready.
+        self:_restoreBluetoothAfterSleep("native")
     end
 end
 
@@ -221,7 +227,10 @@ function Audiobook:holdReadAlongBluetooth(hold, origin)
     -- Off ends every wish before it. But a scan that Forget device ends was not given up.
     -- A Disconnect too comes after an On that is still open: the next sleep must not end that hold for the On.
     if hold then bluetooth_turning_on = nil end
-    if hold and bluetooth_hold_origin == "off" then bluetooth_kept_on = false
+    if hold and bluetooth_hold_origin == "off" then
+        bluetooth_kept_on = false
+        -- Cancel also drops the callback that clears this wake on Home.
+        self._wake_route, self._wake_readalong = nil, nil
     elseif self._bt_scan then self:keepBluetoothOn() end
     if hold then
         if self._audiobook_start_notice and self._audiobook_start_notice.fern then
@@ -256,6 +265,15 @@ local function askBlueZ(ms, question)
     local answer = pipe and pipe:read("*a") or ""
     if pipe then pipe:close() end
     return answer
+end
+
+--- The sleep decision needs the difference between a lost link and a failed query.
+function Audiobook:_pausedLink(address, ms)
+    if not address:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") then return end
+    local path = "/org/bluez/hci0/dev_" .. address:gsub(":", "_")
+    local reply = askBlueZ(ms, path .. ' org.freedesktop.DBus.Properties.Get string:"org.bluez.Device1" string:"Connected"')
+    if reply:find("boolean true", 1, true) then return true end
+    if reply:find("boolean false", 1, true) then return false end
 end
 
 --- On already? No answer counts as on. After a Play that was canceled early the adapter is there, but off.
@@ -2304,13 +2322,27 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
     if self._bt_closed or self._bt_suspended then return end
     self._selection_start = nil -- also on a second Play during the copy
     local previous = self._audiobook_start_notice
+    local retained
     if previous then
         if not previous.fern then return end
         if not (replace or new_media) then
             previous.fern.show(previous, "again")
             return
         end
-        previous.run("cancel")
+        local job = self._overlay_job
+        if replace and not new_media and job and not job.prepare_only
+                and job.document == (self.ui and self.ui.document) and job.doc_path == self:_openDocPath()
+                and (not job.epub_fp or job.parser.sameFingerprint(
+                    job.epub_fp, job.parser:_epubFingerprint(job.doc_path))) then
+            -- Keep the work and its Cancel control while the new word checks
+            -- the route. A completion in that gap cannot start the old word.
+            cancelPausedMark(self)
+            retained = previous
+            job.retargeting = true
+            job.on_state_changed = nil
+        else
+            previous.run("cancel")
+        end
     end
     self._audiobook_pending_start = nil
     -- A start after wake is the reader's own choice: the wake check no longer ends the session.
@@ -2350,8 +2382,9 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
     end
     local document = self.ui and self.ui.document
     local action = self:currentReadAlongBluetoothAction()
+    local route_request = {}
     local function valid(notice)
-        if self._audiobook_start_notice ~= notice then return false end
+        if self._audiobook_start_notice ~= notice or notice.route_request ~= route_request then return false end
         if self._bt_closed or self._bt_suspended or (self.ui and self.ui.document) ~= document
                 or action ~= self:currentReadAlongBluetoothAction() then
             self:_closeAudiobookStartNotice()
@@ -2413,19 +2446,14 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
     -- Re-positioning inside a live session (playing or paused) only re-probes
     -- the route: no "Loading audiobook…" box. A quiet token still guards
     -- re-entry and validity until the probe runs.
-    local notice
     -- Loading different media (a plain audio file) is a real load and keeps the notice.
     local wait = fernModule("Wait")
     local quiet = not new_media and self:_readerSessionActive(document)
-    if wait then
-        local preparing = self._overlay_job
-        if preparing and preparing.preparation then
-            wait.show(preparing.preparation, "closed")
-            preparing.preparation = nil
-        end
-        notice = { kind = "start", quiet = quiet, fern = wait, document = document, panel = panel,
-            player = function() return livePlayer(self) end,
-            restart = function() self:_startReaderAudiobook(start, resume_after_connect, nil, new_media, panel, replace) end }
+    local time = wait and require("ui/time")
+    local began = time and time.now()
+    local function fernNotice()
+        local notice = { kind = "start", quiet = quiet, fern = wait, document = document, panel = panel,
+            player = function() return livePlayer(self) end }
         self._audiobook_start_notice = notice
         notice.run = function(id)
             if self._audiobook_start_notice ~= notice or id ~= "cancel" then return end
@@ -2437,14 +2465,25 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
         end
         -- A prepared start completes on the first tick, before paint.
         -- Only a real wait needs Cancel. Its clock runs from Play.
-        local time = require("ui/time")
-        local began = time.now()
         notice.reveal = function()
             if quiet or notice.window or self._audiobook_start_notice ~= notice then return end
-            if panel and panel.visible then return self:_refreshNarrationCard() end
+            if notice.panel and notice.panel.visible then return self:_refreshNarrationCard() end
             notice.elapsed = time.to_s(time.now() - began)
             wait.show(notice, "waiting", notice.run)
         end
+        return notice
+    end
+    local notice
+    if retained then
+        notice = retained
+        notice.panel = panel
+    elseif wait then
+        local preparing = self._overlay_job
+        if preparing and preparing.preparation then
+            wait.show(preparing.preparation, "closed")
+            preparing.preparation = nil
+        end
+        notice = fernNotice()
     elseif quiet then
         notice = { quiet = true }
         self._audiobook_start_notice = notice
@@ -2473,7 +2512,7 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
                 if not wait and self._playback_failure_shown then return end
                 UIManager:show(InfoMessage:new{ text = _("Could not start the audiobook."), timeout = 4 })
             elseif self._audiobook_start_notice == notice and not (wait and self._overlay_job
-                    and not self._overlay_job.prepare_only) then
+                    and not self._overlay_job.prepare_only and not self._overlay_job.retargeting) then
                 self:_closeAudiobookStartNotice()
             end
         elseif bt:isPowered() and not bt._readalong_power then -- one under way may still end in a late off: join it
@@ -2498,19 +2537,33 @@ function Audiobook:_startReaderAudiobook(start, resume_after_connect, required_a
             -- and let it paint before the first power-on step.
             if notice.quiet and not wait then
                 notice = showNotice(_("Loading audiobook…"))
+                notice.route_request = route_request
                 return guarded(powerOn)
             end
             powerOn()
         end
     end
-    if wait then
+    local function bindRoute(request)
+        request.route_request = route_request
+        if not wait then return end
+        request.restart = function() self:_startReaderAudiobook(start, resume_after_connect, nil, new_media, panel, replace) end
         -- Reuse the ordinary Play route without another tick. A manual
         -- device change supersedes the address used before the copy.
-        notice.afterWait = function(continue)
-            if self._audiobook_start_notice ~= notice then return end
+        request.afterWait = function(continue)
+            if self._audiobook_start_notice ~= request or request.route_request ~= route_request then return end
             action, required_address = self:currentReadAlongBluetoothAction(), nil
             resume = continue
             route()
+        end
+    end
+    bindRoute(notice)
+    if retained then
+        -- Once the new sentence needs a different copy, the old window's
+        -- Cancel belongs to the old work. The new wait gets its own control.
+        notice.replace_wait = function()
+            self:_closeAudiobookStartNotice()
+            notice = fernNotice()
+            bindRoute(notice)
         end
     end
     -- A failing route step must not leave the (possibly invisible) start token
@@ -2554,6 +2607,9 @@ function Audiobook:_closeAudiobookStartNotice()
     if notice then
         self._selection_start = nil
         self._audiobook_start_notice = nil
+        if self._overlay_job and self._overlay_job.retargeting then
+            self:_cancelOverlayLoad("canceled")
+        end
         if notice.fern then
             notice.fern.show(notice, "closed")
             if notice.panel then self:_refreshNarrationCard() end
@@ -2932,10 +2988,13 @@ function Audiobook:_entryOnCurrentPage(parser, timing_data)
     local frag_idx = cur_xp and tonumber(cur_xp:match("DocFragment%[(%d+)%]"))
     local base = frag_idx and (parser._spine_hrefs or {})[frag_idx]
     if not base then return nil end
-    local list = {}
+    -- The answer belongs to this page lookup, including negative matches.
+    local list, matches = {}, {}
     for _, e in ipairs(timing_data) do
-        if e.audio_path and e.fragment_id and self:_isSpineDoc(parser, frag_idx, e.text_doc) then
-            list[#list + 1] = e
+        local path = e.text_doc
+        if e.audio_path and e.fragment_id and path then
+            if matches[path] == nil then matches[path] = self:_isSpineDoc(parser, frag_idx, path) end
+            if matches[path] then list[#list + 1] = e end
         end
     end
     if #list == 0 then return nil end
@@ -3100,14 +3159,20 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
     end
 
     local job = self._overlay_job
-    if job and job.doc_path == doc_path then
+    if job and job.loader and job.doc_path == doc_path then
         -- Already loading this book. Play during a quiet arm upgrades it.
-        if opts.replace_selection or (job.prepare_only and not opts.prepare_only) then
+        if opts.replace_selection or ((job.prepare_only or job.retargeting) and not opts.prepare_only) then
             endPreparation(job)
             job.prepare_only = false
             job.resume = resume
             job.on_state_changed = opts.on_state_changed
+            if job.retargeting then self._audiobook_start_notice.replace_wait = nil end
+            job.retargeting = nil
             self:_refreshNarrationCard()
+            if job.deliver then
+                job.deliver()
+                return true
+            end
         end
         if not opts.prepare_only then self:_sayStillLoading(opts) end
         return true
@@ -3124,6 +3189,8 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
     job = {
         doc_path = doc_path,
         document = self.ui and self.ui.document,
+        parser = parser,
+        epub_fp = parser._epubFingerprint and parser:_epubFingerprint(doc_path),
         prepare_only = opts.prepare_only and true or false,
         resume = resume,
         on_state_changed = opts.on_state_changed,
@@ -3131,6 +3198,16 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
     }
     self:_showLoadingPlayer(job)
 
+    local function onComplete(done)
+        return function(result, err)
+            if self._overlay_job ~= job then return end
+            if job.retargeting then
+                job.deliver = function() done(result, err) end
+            else
+                done(result, err)
+            end
+        end
+    end
     job.loader = OverlayLoader.start(parser, doc_path, plugin_dir,
         function(cur, total)
             if self._overlay_job ~= job then return end
@@ -3146,8 +3223,7 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
             -- above already names the book.
             self:_setLoadingLine(T(_("Loading %1 / %2"), cur, total))
         end,
-        function(result, err)
-            if self._overlay_job ~= job then return end
+        onComplete(function(result, err)
             self._overlay_job = nil
             endPreparation(job)
             self:_payPageRefresh()
@@ -3208,7 +3284,7 @@ function Audiobook:_loadOverlayInBackground(doc_path, parser, opts, resume)
                 if job.on_state_changed then job.on_state_changed() end
             end
             if request and not request.afterWait and not self._overlay_job then self:_closeAudiobookStartNotice() end
-        end)
+        end))
     if not job.loader then
         self:_dropLoadingPlayer(job)
         return false
@@ -3372,10 +3448,20 @@ end
 --- A missing one is taken out here and now, and the caller goes on as if it
 --- had always been there. No jump is kept waiting, so none can be lost.
 --- Only a book's first start passes `again`: it waits behind the loading line
---- with Cancel, and `again` starts it. Any newer request ends that wait.
+--- with Cancel, and `again` starts it. Another sentence can keep the same copy.
 function Audiobook:_takePart(path, on_state_changed, again)
     local parser = self._smil_parser
-    if self._overlay_job and self._overlay_job.part then self:_cancelOverlayLoad("a newer request") end
+    local job = self._overlay_job
+    if job and job.part then
+        if job.retargeting and again and job.part == path and job.parser == parser then
+            job.again, job.on_state_changed = again, on_state_changed
+            self._audiobook_start_notice.replace_wait = nil
+            job.retargeting = nil
+            if job.deliver then job.deliver() end
+            return false
+        end
+        self:_cancelOverlayLoad("a newer request")
+    end
     if parser:partReady(path) then
         self:_setLoadingLine(nil)
         return true
@@ -3409,13 +3495,19 @@ function Audiobook:_takePart(path, on_state_changed, again)
 end
 
 function Audiobook:_waitForFirstPart(path, on_state_changed, again)
+    local notice = self._audiobook_start_notice
+    if notice and notice.replace_wait then notice.replace_wait() end
     local parser = self._smil_parser
-    local job = { doc_path = self._smil_doc_path, part = path, on_state_changed = on_state_changed, shown_bar = true }
+    local job = { doc_path = self._smil_doc_path, document = self.ui and self.ui.document,
+        part = path, parser = parser, again = again, on_state_changed = on_state_changed, shown_bar = true }
     self._overlay_job = job
-    local document = self.ui and self.ui.document
     local function copied()
         if self._overlay_job ~= job then return end
-        if self._bt_closed or self._bt_suspended or (self.ui and self.ui.document) ~= document then
+        if job.retargeting then
+            job.deliver = copied
+            return
+        end
+        if self._bt_closed or self._bt_suspended or (self.ui and self.ui.document) ~= job.document then
             return self:_cancelOverlayLoad("book changed")
         end
         self._overlay_job = nil
@@ -3425,10 +3517,10 @@ function Audiobook:_waitForFirstPart(path, on_state_changed, again)
         local request = self._audiobook_start_notice
         if ok and self:_startExpired() then return end
         if ok and request and request.afterWait then
-            ok, err = pcall(request.afterWait, again)
+            ok, err = pcall(request.afterWait, job.again)
             if ok then return end
         elseif ok then
-            ok, err = pcall(again)
+            ok, err = pcall(job.again)
         end
         if ok then
             if not self._overlay_job then
@@ -3439,7 +3531,7 @@ function Audiobook:_waitForFirstPart(path, on_state_changed, again)
         end
         logger.warn("Audiobook: no start with the audio part:", err)
         self:_dropLoadingPlayer(job)
-        self:_showOverlayLoadUnavailable(on_state_changed)
+        self:_showOverlayLoadUnavailable(job.on_state_changed)
     end
     if not self:_startPartCopy(parser, { path }, false, copied) then
         parser:copyPart(path) -- no child process here
@@ -4109,13 +4201,15 @@ function Audiobook:_startAudioFile(file_path, playlist_files, start_position, ab
             else
                 complete = false
             end
-            self._abs_playlist_durations = durs
+            -- Book time uses the verified lengths. Leave chapter jumps as before.
+            local book = playlist_files.abs_resume
+            self._abs_playlist_durations = book and book.durations or durs
             self.media_sync._playlist_durations = durs
             -- ABS metadata chapters are global book times; per-file parser
             -- output would be local.  Flag them as global only when the
             -- fallback above actually attached the ABS table.
             self.media_sync._chapters_global = (chapters == abs_item_metadata.chapters)
-            total_duration = (complete and sum > 0 and sum)
+            total_duration = book and book.total or (complete and sum > 0 and sum)
                 or abs_item_metadata.duration
                 or total_duration
         end
@@ -4206,8 +4300,31 @@ function Audiobook:_getSavedPosition(file_path)
     return nil, nil
 end
 
+-- The original per-file record stays authoritative. A manual pull writes
+-- file one, so it must supersede a previous part just like From start.
+local function rememberAbsPart(self, path, key, positions, playlist)
+    local book = playlist and playlist.abs_resume
+    local hints = self:getSetting("abs_resume_parts", {})
+    local changed = false
+    for owner, hint in pairs(hints) do
+        if hint.first == path or hint.path == path or not positions[hint.file_key] then
+            hints[owner], changed = nil, true
+        end
+    end
+    local part = book and book.parts[path]
+    local sample = positions[key]
+    if part and book.key and part.start > 0 and sample and sample.position >= 0 and sample.position < part.duration then
+        local first = positions[self:_getAudioPositionKey(book.first)]
+        hints[book.key] = { first = book.first, path = path, file_key = key, signature = book.signature,
+            position = sample.position, timestamp = sample.timestamp,
+            first_pos = first and first.position, first_time = first and first.timestamp }
+        changed = true
+    end
+    if changed then self:setSetting("abs_resume_parts", hints, true) end
+end
+
 --- @param no_flush boolean|nil  the caller writes the settings file
-function Audiobook:_savePosition(file_path, position, no_flush)
+function Audiobook:_savePosition(file_path, position, no_flush, playlist)
     if not file_path or not position then return end
     local positions = self:getSetting("audio_positions", {})
     local key = self:_getAudioPositionKey(file_path)
@@ -4229,6 +4346,7 @@ function Audiobook:_savePosition(file_path, position, no_flush)
         end
         if oldest_key then positions[oldest_key] = nil end
     end
+    rememberAbsPart(self, file_path, key, positions, playlist)
     self:setSetting("audio_positions", positions, no_flush)
 end
 
@@ -4237,6 +4355,7 @@ function Audiobook:_clearPosition(file_path)
     local positions = self:getSetting("audio_positions", {})
     local key = self:_getAudioPositionKey(file_path)
     positions[key] = nil
+    rememberAbsPart(self, file_path, key, positions)
     self:setSetting("audio_positions", positions)
 end
 
@@ -5105,6 +5224,9 @@ function Audiobook:_startSmilPlaybackFromSelection(doc_path, selected_text, allo
     end
     if parser and timing_data and (self._smil_doc_path ~= doc_path
         or (cur_fp and self._smil_epub_fp and not sameEpubFp(self._smil_epub_fp, cur_fp))) then
+        if self._overlay_job and self._overlay_job.part and self._overlay_job.retargeting then
+            self:_cancelOverlayLoad("a newer request")
+        end
         -- Cached data belongs to a different book or a replaced EPUB.
         logger.warn("Audiobook: SMIL cache stale for", doc_path, "; reloading")
         parser = nil
@@ -5657,7 +5779,7 @@ function Audiobook:stopReadAlong(opts)
             -- MediaSync:stop() writes the file, once for this position and the
             -- aligned one. Audiobookshelf can hold up the stop: not then.
             write_position = not self.media_sync._abs_item_id
-            self:_savePosition(path, pos, write_position)
+            self:_savePosition(path, pos, write_position, self.media_sync.playlist_files)
 
             -- The aligned position is saved by MediaSync:stop() through
             -- _saveCurrentAlignedProgress(), which also records the current
@@ -6696,6 +6818,7 @@ end
 -- the charging state changes. This check runs before it arms kernel sleep.
 function Audiobook:onFernPrepareBluetoothSleep(radio)
     if not (self._bt_suspended and self._init_ok) then return end
+    radio.handled = true
     if not finishWakeWrite("sleep") then radio.blocked = true end
     if not bluetoothAdapterPresent() then return end
     self:_powerOffBluetoothForSleep()
@@ -8069,9 +8192,8 @@ Handles resume prompt and delegates to _doPlayAudioFile with ABS metadata.
 @param metadata table  {title, author, narrator, duration, chapters, cover_path}
 --]]
 --- Map a global book position onto a multi-file playlist.
--- Prefers ABS chapters when they map 1:1 to the part files, then stored
--- per-file durations; returns the first file at offset 0 when neither can
--- resolve the position.
+-- A chapter can span multiple files. Only use the earlier chapter-count
+-- rule if the file lengths cannot be verified.
 -- @return start_file_path, local_offset_seconds
 function Audiobook:_resolveAbsPlaylistStart(playlist_files, global_pos, metadata, cache_item)
     if not playlist_files or not playlist_files[1] then
@@ -8081,8 +8203,9 @@ function Audiobook:_resolveAbsPlaylistStart(playlist_files, global_pos, metadata
     local function file(i) return playlist_files[i] and playlist_files[i].path or first end
     local n = #playlist_files
 
+    local book = playlist_files.abs_resume
     local chapters = metadata and metadata.chapters
-    if chapters and #chapters == n then
+    if not book and chapters and #chapters == n then
         for i = #chapters, 1, -1 do
             local ch = chapters[i]
             local st = ch.start_time or 0
@@ -8093,7 +8216,7 @@ function Audiobook:_resolveAbsPlaylistStart(playlist_files, global_pos, metadata
         return first, 0
     end
 
-    local durs = cache_item and cache_item.audio_durations
+    local durs = book and book.durations or cache_item and cache_item.audio_durations
     if durs and #durs == n and durs[1] then
         local before = 0
         for i = 1, n do
@@ -8121,6 +8244,9 @@ end
 -- is active or the durations are unknown.
 function Audiobook:_absGlobalPlaybackPos(local_pos)
     local ms = self.media_sync
+    local book = ms and ms.playlist_files and ms.playlist_files.abs_resume
+    local part = book and ms.media_engine and book.parts[ms.media_engine.current_path]
+    if part then return part.start + (local_pos or 0) end
     if not (ms and ms.playlist_files and ms.current_playlist_idx
             and ms.current_playlist_idx > 1) then
         return local_pos
@@ -8156,6 +8282,7 @@ function Audiobook:_playAbsItem(item_id, audio_path, metadata, playlist_files)
         saved_time = local_time
     end
 
+    local remote_pos, local_part
     -- If we have ABS sync, also check remote position
     if self._abs_sync then
         local ABSClient
@@ -8168,7 +8295,7 @@ function Audiobook:_playAbsItem(item_id, audio_path, metadata, playlist_files)
             local token = self:getSetting("abs_api_token", "")
             if server_url ~= "" and token ~= "" then
                 local client = ABSClient:new{ server_url = server_url, token = token }
-                local remote_pos, err = self._abs_sync:getRemotePosition(client, item_id)
+                remote_pos = self._abs_sync:getRemotePosition(client, item_id)
                 if remote_pos and remote_pos > 30 then
                     -- Use remote position if it's newer (we don't have timestamps for local_pos here,
                     -- so prefer remote when it's significantly ahead)
@@ -8181,11 +8308,28 @@ function Audiobook:_playAbsItem(item_id, audio_path, metadata, playlist_files)
         end
     end
 
+    -- Only fill a gap after the original local and server decision.
+    local book = playlist_files and playlist_files.abs_resume
+    if book and self._abs_sync then
+        local server, user = self._abs_sync:_account()
+        book.key = server ~= "" and require("json").encode({server, user, item_id}) or nil
+        local hint = book.key and not remote_pos and self:getSetting("abs_resume_parts", {})[book.key]
+        local part = hint and book.parts[hint.path]
+        if part and hint.signature == book.signature and hint.first_pos == local_pos and hint.first_time == local_time then
+            local at, when = self:_getSavedPosition(hint.path)
+            if at and at == hint.position and when == hint.timestamp and require("util").fileExists(hint.path) then
+                saved_pos, saved_time, local_part = part.start + at, when, hint
+            end
+        end
+    end
+
     if saved_pos and saved_pos > 30 then
         -- Multi-file item: map the global position onto the part that
         -- contains it before prompting.
         local start_file, start_offset = audio_path, saved_pos
-        if playlist_files and #playlist_files > 1 then
+        if local_part then
+            start_file, start_offset = local_part.path, local_part.position
+        elseif playlist_files and #playlist_files > 1 then
             local cache_item = nil
             pcall(function()
                 local ABSCache = dofile(self.path .. "/abscache.lua")
@@ -8284,7 +8428,7 @@ function Audiobook:_startAbsSyncTimer()
                 end)
                 if ok_pos and ok_path and pos and path
                         and (not currentMark(self, self.media_sync) or self.media_sync.media_engine:heardFrom()) then
-                    self:_savePosition(path, pos)
+                    self:_savePosition(path, pos, false, self.media_sync.playlist_files)
                     self._abs_sync:recordProgress(
                         self.media_sync._abs_item_id,
                         path, self:_absGlobalPlaybackPos(pos),

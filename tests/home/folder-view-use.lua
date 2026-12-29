@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: assets/home-backgrounds/catalog.lua assets/home-backgrounds/shelf-wood.jpg
 -- covers: patches/2-clean-library-grid.lua patches/2-fern-library-folder.lua patches/2-kobo-home-sheets.lua
 -- covers: patches/FernCurrentBook.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
@@ -6,6 +7,7 @@
 -- covers: patches/KoboTheme.lua patches/KoboThemeLoad.lua patches/storyteller-home/StorytellerHomeTile.lua
 -- covers: assets/home-backgrounds/shelf-mono-ledge.png
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- What a touch in the Home folder view does: swipes and both halves of the pager turn its pages, round the ends
 -- too, a tap opens or selects a book, a hold asks for its sheet, and a folder inside opens as the file browser.

@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/FernHardcover.lua patches/FernHardcoverCover.lua patches/FernStorytellerAccount.lua
 -- covers: patches/KoboAbout.lua patches/KoboPressFeedback.lua patches/KoboSettingsGlyphs.lua
 -- covers: patches/KoboTheme.lua patches/KoboThemeLoad.lua patches/kobo-menu-plan.lua
@@ -504,6 +505,12 @@ do
     local flat = row.parts[1]
     check(flat.framed and flat.widget.image == source and flat.w == part.w and flat.h == part.h,
         "the panel keeps the original flat cover and frame with Hardcover off")
+    for _, name in ipairs({ "Continue reading", "Original narration" }) do
+        card.kobo_card = { label = name, file = "Novel.epub", title = "Novel" }
+        row:free()
+        row:buildParts()
+        check(row.parts[1].widget.image and not card.kobo_card.cover, name .. " draws Hills without publishing a real picture")
+    end
     env.settings.library_hardcover = nil
     panel:closeMenu()
 end

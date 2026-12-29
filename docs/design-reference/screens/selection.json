@@ -3,7 +3,7 @@
   "id": "selected-word",
   "name": "Selected word",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:207",
+  "builder": "patches/2-kobo-reader-sheets.lua:218",
   "trigger": "Hold one word. The back arrow in Dictionary or Full entry returns to Selected word. With Dictionary on single word selection on, a hold opens the dictionary.",
   "measurements": "selection",
   "behavior": [
@@ -32,7 +32,7 @@
   "id": "selected-passage",
   "name": "Selected passage",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:241",
+  "builder": "patches/2-kobo-reader-sheets.lua:252",
   "trigger": "Hold and drag over text while Long-press on text asks what to do, hold longer with another choice there, or finish Extend selection",
   "measurements": "selection",
   "behavior": ["Without Audiobook Read-Along there is no Play narration from here."],
@@ -59,7 +59,7 @@
   "id": "selected-link",
   "name": "Selected link",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:234",
+  "builder": "patches/2-kobo-reader-sheets.lua:245",
   "trigger": "Hold a word or a passage that holds a link",
   "measurements": "selection",
   "states": [
@@ -77,7 +77,7 @@
   "id": "saved-highlight",
   "name": "Saved highlight",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:419",
+  "builder": "patches/2-kobo-reader-sheets.lua:443",
   "trigger": "Tap a highlight without a note, choose one in Choose highlight, or Saved note › Highlight actions",
   "measurements": "selection",
   "behavior": [
@@ -88,7 +88,7 @@
     "tag": "without-note",
     "reach": "Tap a highlight without a note",
     "condition": "Add note is offered",
-    "builder": "patches/2-kobo-reader-sheets.lua:522",
+    "builder": "patches/2-kobo-reader-sheets.lua:546",
     "pictures": [
      {"asset": "6fd0b813458d2b96", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[139, 450, 978, 54], [133, 586, 641, 38], [140, 686, 224, 38], [207, 796, 908, 38], [207, 902, 908, 29], [205, 1008, 910, 38], [140, 1115, 975, 28]]}
     ]
@@ -97,7 +97,7 @@
     "tag": "with-note",
     "reach": "Tap a highlight that has a note, then Highlight actions",
     "condition": "Edit note takes the place of Add note",
-    "builder": "patches/2-kobo-reader-sheets.lua:597",
+    "builder": "patches/2-kobo-reader-sheets.lua:621",
     "pictures": [
      {"asset": "9855e1efa7bcc876", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 401, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[139, 450, 978, 54], [133, 586, 641, 38], [140, 686, 222, 38], [207, 796, 908, 38], [207, 902, 908, 29], [205, 1008, 910, 38], [140, 1115, 975, 28]]}
     ]
@@ -106,7 +106,7 @@
     "tag": "color-disabled",
     "reach": "Tap a highlight without a note, or Saved note › Highlight actions",
     "condition": "The style is Invert, so the Color row is disabled",
-    "builder": "patches/2-kobo-reader-sheets.lua:525",
+    "builder": "patches/2-kobo-reader-sheets.lua:549",
     "pictures": [
      {"asset": "0a75b2016257cba4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 539, 1074, 803], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[139, 588, 978, 54], [133, 724, 989, 38], [140, 824, 224, 38], [207, 934, 81, 38], [205, 1146, 910, 38], [140, 1253, 975, 28]]}
     ]
@@ -117,7 +117,7 @@
   "id": "saved-note",
   "name": "Saved note",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:591",
+  "builder": "patches/2-kobo-reader-sheets.lua:615",
   "trigger": "Tap a highlight that has a note, or choose one in Choose highlight",
   "measurements": "selection",
   "behavior": ["Up to four lines of the note show as plain text; Read full note shows it all."],
@@ -136,7 +136,7 @@
   "id": "word-actions",
   "name": "Word actions",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:251",
+  "builder": "patches/2-kobo-reader-sheets.lua:262",
   "trigger": "Selected word › More actions",
   "measurements": "selection",
   "behavior": [
@@ -156,7 +156,7 @@
   "id": "selection-actions",
   "name": "Selection actions",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:284",
+  "builder": "patches/2-kobo-reader-sheets.lua:294",
   "trigger": "Selected passage › More actions, or Saved highlight › More actions › Text selection actions",
   "measurements": "selection",
   "behavior": [
@@ -175,7 +175,7 @@
     "tag": "saved-highlight",
     "reach": "Saved highlight › More actions › Text selection actions",
     "condition": "Commands for a saved highlight’s text, under the title Selection actions",
-    "builder": "patches/2-kobo-reader-sheets.lua:488",
+    "builder": "patches/2-kobo-reader-sheets.lua:512",
     "pictures": [
      {"asset": "8716913c6433843b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 613, 1074, 807], "stored": [632, 840], "colors": ["#fdfdfd", "#c8c8c8", "#353535", "#282828"], "bands": [[143, 662, 974, 41], [146, 798, 493, 40], [138, 1115, 977, 41], [140, 1225, 975, 28], [209, 1330, 906, 29]]}
     ]
@@ -184,7 +184,7 @@
     "tag": "saved-highlight-more",
     "reach": "Saved highlight › More actions › Text selection actions › More actions",
     "condition": "The remaining commands, under the title More actions",
-    "builder": "patches/2-kobo-reader-sheets.lua:282",
+    "builder": "patches/2-kobo-reader-sheets.lua:292",
     "pictures": [
      {"asset": "052f4cb5357a554e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 687, 1074, 701], "stored": [632, 840], "colors": ["#fdfdfd", "#353535", "#c8c8c8", "#282828"], "bands": [[143, 736, 974, 41], [140, 870, 154, 42], [137, 977, 978, 35], [138, 1082, 285, 38], [206, 1192, 909, 38], [205, 1298, 910, 29]]}
     ]
@@ -195,7 +195,7 @@
   "id": "text-tools",
   "name": "Text tools",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:264",
+  "builder": "patches/2-kobo-reader-sheets.lua:275",
   "trigger": "Word actions or Selection actions › Text tools",
   "measurements": "selection",
   "behavior": [
@@ -259,7 +259,7 @@
   "id": "highlight-actions",
   "name": "Highlight actions",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:484",
+  "builder": "patches/2-kobo-reader-sheets.lua:508",
   "trigger": "Saved highlight › More actions",
   "measurements": "selection",
   "behavior": ["Extend is disabled when the text of the highlight was edited."],
@@ -277,7 +277,7 @@
   "id": "highlight-adjust",
   "name": "Adjust selection",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:421",
+  "builder": "patches/2-kobo-reader-sheets.lua:445",
   "trigger": "Saved highlight › Adjust selection",
   "measurements": "selection",
   "states": [
@@ -325,7 +325,7 @@
   "id": "choose-highlight",
   "name": "Choose highlight",
   "where": "book",
-  "builder": "patches/2-kobo-reader-sheets.lua:626",
+  "builder": "patches/2-kobo-reader-sheets.lua:650",
   "trigger": "Tap where two or more saved highlights overlap",
   "measurements": "selection",
   "states": [
@@ -350,11 +350,16 @@
    {
     "tag": "question",
     "condition": "“You are extending a selection” explains how to finish the selection and offers Go on or Stop selecting.",
-    "builder": "patches/FernMarks.lua:1355",
+    "builder": "patches/FernMarks.lua:1388",
     "pictures": [
-     {"asset": "44e640ca220c074c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 387], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 814, 55], [140, 828, 662, 38], [132, 903, 1000, 96]]}
+     {"asset": "44e640ca220c074c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 387], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 814, 55], [140, 828, 662, 38], [132, 903, 1000, 96]], "context": "example"}
     ]
    }
+  ],
+  "behavior": [
+   "Close the choices to keep the start and pick another end. Stop selecting or tap the start to end Extend selection and remove an unfinished start.",
+   "Saving a note keeps the start. If a start is still in the book when you reopen it, Fern treats it as an ordinary highlight.",
+   "A saved highlight stays in the book until the longer range is saved. It keeps its note, style, color and creation date, even when the range expands to a sentence."
   ]
  },
  {
@@ -390,42 +395,54 @@
     "tag": "bookmark-removed",
     "reach": "Book panel › Bookmark this page on a page with a bookmark, or Bookmark details › Remove bookmark",
     "condition": "“Bookmark removed” with Undo",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "1598996b224709d1", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1370, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1433, 950, 37]]}
+    ]
    },
    {
     "tag": "reading-status-changed",
     "reach": "Change Reading status for several selected books",
     "condition": "“Reading status changed” with Undo",
     "builder": "patches/2-kobo-home-sheets.lua:920",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "2d248443a6e5ef6e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1370, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1433, 950, 49]]}
+    ]
    },
    {
     "tag": "speed-removed",
     "reach": "Edit the Quick speeds in Audio › Speed, or in Playback speed opened on a player, and remove a speed",
     "condition": "“Speed removed” with Undo",
     "builder": "patches/kobo-menu-screens.lua:936",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "9b71d32b00370e12", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [110, 1420, 474, 74], "bounds": [72, 1370, 1120, 164], "stored": [237, 37], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[124, 1433, 952, 49]], "backdrop": "mark-undo/bookmark-removed", "context": "audio-speed-panel/editing", "example": true}
+    ]
    },
    {
     "tag": "speeds-reset",
     "reach": "Audio › Speed, or Playback speed opened on a player › Edit › Reset to defaults",
     "condition": "“Speeds reset” with Undo",
     "builder": "patches/kobo-menu-screens.lua:944",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "dcdcdc8c4020b474", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [110, 1420, 474, 74], "bounds": [72, 1370, 1120, 164], "stored": [237, 37], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[124, 1433, 952, 49]], "backdrop": "mark-undo/bookmark-removed", "context": "audio-speed-panel/editing", "example": true}
+    ]
    },
    {
     "tag": "bookmarks-removed",
     "reach": "Remove several entries in Bookmarks & highlights",
-    "condition": "“Bookmarks removed” with Undo; for a single one, “Bookmark removed”",
-    "builder": "patches/2-fern-reading-annotations.lua:251",
-    "missing": "No picture of this state has been made."
+    "condition": "The Undo bar shows the count, for example “3 marks removed”. Removing one bookmark shows “Bookmark removed”.",
+    "builder": "patches/FernMarks.lua:250–260, 270–280",
+    "pictures": [
+     {"asset": "e7ea9e523cedd213", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1372, 1120, 169], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#c9c9c9"], "bands": [[123, 1435, 953, 37]], "context": "reader-marks/listed"}
+    ]
    },
    {
     "tag": "theme-reset",
     "reach": "Theme & colors › Restore the default look",
     "condition": "“Default look restored” with Undo",
     "builder": "patches/kobo-theme-menu.lua:700–719",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "c7bf37003582c5ab", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [118, 1420, 500, 64], "bounds": [72, 1370, 1120, 164], "stored": [250, 32], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1433, 950, 37]], "backdrop": "mark-undo/bookmark-removed"}
+    ]
    },
    {
     "tag": "timer-stopped",
@@ -450,7 +467,9 @@
     "reach": "A collection › hold a book › Remove from collection",
     "condition": "“Removed from collection” with Undo",
     "builder": "patches/2-fern-collections.lua:2115",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "13f4210833b68140", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1370, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1433, 950, 37]]}
+    ]
    }
   ]
  },
@@ -467,7 +486,7 @@
     "tag": "text",
     "condition": "The standard window with the note, the same from both ways in",
     "pictures": [
-     {"asset": "7374d1234c1f1b1e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 609, 1072, 461], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[147, 661, 962, 39], [142, 783, 607, 38], [142, 848, 593, 43], [132, 940, 1000, 96]]}
+     {"asset": "7374d1234c1f1b1e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 609, 1072, 461], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[147, 661, 962, 39], [142, 783, 607, 38], [142, 848, 593, 43], [132, 940, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -476,9 +495,9 @@
   "id": "note-edit",
   "name": "Note editor",
   "where": "book",
-  "builder": "patches/FernMarks.lua:1063 and patches/2-fern-reading-annotations.lua:192",
+  "builder": "patches/FernMarks.lua:710–759 · patches/2-fern-reading-annotations.lua:228–234",
   "trigger": "Add note or Edit note, or Save to note from a translation",
-  "measurements": "text-input",
+  "measurements": "navigation-input",
   "behavior": ["A note left with Cancel is back when the editor opens again (text-field, draft-kept)."],
   "states": [
    {
@@ -486,17 +505,17 @@
     "reach": "Add note or Edit note",
     "condition": "The note field opens with Cancel and Save above the keyboard.",
     "pictures": [
-     {"asset": "e19618174115019f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#7e552e", "#000000"], "bands": [[96, 241, 1072, 523], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "5e73bc6381d6fdb2", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 273, 1072, 523], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 307, 978, 65], [135, 380, 240, 31], [132, 453, 1000, 183], [132, 666, 1000, 96]], "context": "reader/reflowable", "keyboardTop": 1070}
     ],
     "builder": "patches/FernMarks.lua:759 and patches/2-fern-reading-annotations.lua:192"
    },
    {
     "tag": "translation-added",
     "reach": "Type a new note, choose Cancel, then translate the same text and save the translation to the note",
-    "condition": "The kept draft, a blank line and the translation. Only for a highlight without a saved note.",
+    "condition": "The translated text is still a draft. If a draft already exists, the translation follows a blank line. Cancel keeps it and Discard draft restores the saved note.",
     "builder": "patches/FernMarks.lua:1063",
     "pictures": [
-     {"asset": "59fe40f58966209c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 189, 1072, 627], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[134, 223, 980, 65], [134, 296, 345, 31], [141, 377, 960, 36], [188, 420, 81, 26], [132, 473, 1000, 183], [132, 686, 999, 96]]}
+     {"asset": "7bd2ddbaa99bb975", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 221, 1072, 627], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[134, 255, 980, 65], [134, 328, 345, 31], [141, 409, 960, 36], [188, 452, 81, 26], [132, 505, 1000, 183], [132, 718, 999, 96]], "context": "reader/reflowable", "keyboardTop": 1070}
     ]
    }
   ]
@@ -533,11 +552,30 @@
     "pictures": [
      {"asset": "f2c1a70fae2ba435", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#c7cabd"], "bands": [[53, 48, 1152, 42], [53, 181, 129, 24], [59, 248, 1146, 85], [59, 376, 1151, 36], [52, 478, 233, 24], [59, 545, 1152, 80], [53, 685, 283, 24], [128, 752, 1083, 38], [59, 792, 224, 36], [133, 844, 527, 39], [55, 939, 201, 24], [59, 1002, 1151, 36]]}
     ]
+   },
+   {
+    "tag": "long-preview",
+    "condition": "In landscape a long highlight and its note leave Filter, Search and Select clear.",
+    "builder": "patches/FernMarks.lua:255–285, 291–343, 383–409",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "02aeea3e472c80d0", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [773, 581], "colors": ["#fffdf6", "#252a24", "#7e552e", "#31382f"], "bands": [[51, 30, 1570, 59], [137, 103, 205, 29], [44, 176, 1592, 90], [53, 310, 129, 24], [52, 366, 1569, 546], [62, 955, 1564, 36], [30, 1156, 1589, 92]]}
+    ]
+   },
+   {
+    "tag": "preview-with-undo",
+    "condition": "After a bookmark is removed, the preview fits above the Undo bar. The footer stays available.",
+    "builder": "patches/FernMarks.lua:255–285, 291–343, 383–409",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "74f7446061b3fa7a", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [773, 581], "colors": ["#fffdf6", "#ffffff", "#252a24", "#7e552e"], "bands": [[51, 30, 1570, 59], [137, 103, 205, 29], [44, 176, 1592, 90], [53, 310, 129, 24], [52, 366, 1569, 546], [280, 956, 1120, 164], [30, 1156, 1589, 92]]}
+    ]
    }
   ],
   "behavior": [
    "The page lists bookmarks, highlights and notes. Filter, Search and Select are at the foot.",
-   "Going to a mark closes the panel. Back returns to the panel."
+   "Going to a mark closes the panel. Back returns to the panel.",
+   "The preview shows as many whole lines of a long highlight and its note as fit above the footer, up to the chosen limit. It leaves room for the Undo bar."
   ]
  },
  {
@@ -583,7 +621,7 @@
     "builder": "patches/FernMarks.lua:1031",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "78a1f8f522d9d149", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [142, 757, 979, 166], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[168, 787, 817, 117]]}
+     {"asset": "78a1f8f522d9d149", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [142, 757, 979, 166], "stored": [632, 840], "colors": ["#ffffff", "#000000"], "bands": [[168, 787, 817, 117]], "context": "reader-marks/listed"}
     ]
    }
   ]
@@ -592,24 +630,24 @@
   "id": "marks-search",
   "name": "Search bookmarks",
   "where": "book",
-  "builder": "patches/FernMarks.lua:1050",
+  "builder": "patches/FernMarks.lua:493–545",
   "trigger": "Book › Bookmarks & highlights › Search",
-  "measurements": "text-input",
+  "measurements": "navigation-input",
   "behavior": ["The field has a check box for Case sensitive and one for each kind of mark."],
   "states": [
    {
     "tag": "field",
     "condition": "Choose which kinds of marks to search and whether to match case.",
     "pictures": [
-     {"asset": "2df9658c6417d7e6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 109, 1072, 787], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 158, 518, 42], [132, 274, 1000, 96], [147, 410, 249, 44], [147, 498, 172, 36], [147, 586, 269, 36], [147, 674, 315, 36], [132, 766, 1000, 96]]}
+     {"asset": "1b19025f6281c843", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 141, 1072, 787], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 190, 518, 42], [132, 306, 1000, 96], [147, 442, 249, 44], [147, 530, 172, 36], [147, 618, 269, 36], [147, 706, 315, 36], [132, 798, 1000, 96]]}
     ]
    },
    {
     "tag": "landscape",
     "condition": "In landscape, Search bookmarks keeps its field and filters above the keyboard.",
-    "builder": "patches/FernMarks.lua:467",
+    "builder": "patches/FernMarks.lua:493–545",
     "pictures": [
-     {"asset": "55524434bab201db", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 125, 1560, 339], "stored": [840, 632], "colors": ["#fffdf6", "#ffffff", "#31382f", "#7e552e"], "bands": [[100, 140, 1496, 83], [96, 256, 1488, 96], [111, 392, 1431, 44]]}
+     {"asset": "a20b4a0d6627f67f", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 168, 1560, 339], "stored": [840, 632], "colors": ["#fffdf6", "#ffffff", "#31382f", "#7e552e"], "bands": [[100, 183, 1496, 82], [96, 298, 1488, 96], [111, 434, 1431, 44]]}
     ]
    }
   ]
@@ -626,7 +664,7 @@
   ],
   "opens": {
    "Edit text": ["mark-edit-text"],
-   "Remove bookmark": ["mark-undo/bookmarks-removed", "mark-details/delete-question"],
+   "Remove bookmark": ["mark-undo/bookmark-removed", "mark-details/delete-question"],
    "Add note, or Edit note": ["note-edit/editing"]
   },
   "states": [
@@ -653,16 +691,16 @@
   "id": "mark-edit-text",
   "name": "Edit highlighted text",
   "where": "book",
-  "builder": "frontend/apps/reader/modules/readerbookmark.lua:1465",
+  "builder": "patches/FernMarks.lua:710–759 · patches/2-fern-reading-annotations.lua:222–224",
   "trigger": "Bookmark details › Edit text",
-  "measurements": "text-input",
+  "measurements": "navigation-input",
   "states": [
    {
     "tag": "editing",
     "condition": "Text field",
     "builder": "patches/2-fern-reading-annotations.lua:222",
     "pictures": [
-     {"asset": "10421b7db219a62e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 241, 1072, 523], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 275, 235, 42], [137, 349, 370, 30], [132, 421, 1000, 183], [132, 634, 1000, 96]]}
+     {"asset": "ad707637097d107e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 273, 1072, 523], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#7e552e", "#31382f"], "bands": [[136, 307, 235, 42], [137, 381, 370, 30], [132, 453, 1000, 183], [132, 666, 1000, 96]], "context": "reader/reflowable", "keyboardTop": 1070}
     ]
    }
   ]
@@ -715,7 +753,9 @@
     "condition": "“Fetching bookmarks…” notice while books are read",
     "builder": "frontend/ui/widget/bookmarkbrowser.lua:40",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "332f792cb351e76e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [390, 786, 484, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[438, 825, 385, 38]], "context": "example"}
+    ]
    },
    {
     "tag": "filters",
@@ -778,10 +818,10 @@
     "tag": "search-field",
     "reach": "Library › Browse annotations",
     "condition": "Search bookmarks accepts text and a Case sensitive option.",
-    "builder": "patches/FernMarks.lua:493–512",
-    "measurements": "text-input",
+    "builder": "patches/FernMarks.lua:493–545",
+    "measurements": "navigation-input",
     "pictures": [
-     {"asset": "2085b56a074b2865", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#fffdf6", "#ffffff", "#31382f", "#f5f5f5"], "bands": [[46, 30, 1159, 58], [46, 103, 113, 24], [44, 176, 1176, 694], [62, 913, 1148, 36], [15, 995, 1234, 13], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "6d881c9bcf8a245b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 273, 1072, 522], "stored": [632, 840], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[136, 322, 518, 42], [132, 438, 1000, 96], [147, 574, 315, 36], [132, 666, 491, 96]]}
     ]
    },
    {
@@ -790,7 +830,39 @@
     "pictures": [
      {"asset": "35f752aa39e99f26", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#252a24"], "bands": [[46, 30, 1159, 58], [46, 103, 113, 24], [605, 792, 54, 78], [499, 920, 264, 37], [414, 1009, 437, 29]]}
     ]
+   },
+   {
+    "tag": "long-preview",
+    "condition": "In landscape a long highlight and its note leave Filter, Search and Select clear.",
+    "builder": "patches/FernMarks.lua:255–285, 291–343, 383–409",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "66f406ce5fb9ee48", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [773, 581], "colors": ["#fffdf6", "#252a24", "#7e552e", "#31382f"], "bands": [[46, 30, 1575, 58], [46, 103, 113, 24], [44, 176, 1592, 90], [53, 303, 1563, 32], [52, 376, 1569, 546], [62, 965, 1564, 36], [30, 1156, 1589, 92]]}
+    ]
+   },
+   {
+    "tag": "preview-with-undo",
+    "condition": "After a bookmark is removed, the preview fits above the Undo bar. The footer stays available.",
+    "builder": "patches/FernMarks.lua:255–285, 291–343, 383–409",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "84b75aefc0dbfcaa", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [773, 581], "colors": ["#fffdf6", "#ffffff", "#252a24", "#7e552e"], "bands": [[46, 30, 1575, 58], [46, 103, 113, 24], [44, 176, 1592, 90], [53, 303, 1563, 32], [52, 376, 1569, 505], [280, 956, 1120, 164], [30, 1156, 1589, 92]]}
+    ]
+   },
+   {
+    "tag": "extending",
+    "condition": "During Extend selection, Remove the highlight is unavailable for a mark in the open book. Delete the note text remains available when the highlight has a note.",
+    "builder": "patches/FernMarks.lua:434–481",
+    "reach": "While extending a selection, open Browse annotations and try to remove a highlight with a note from the open book.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "4d758cda703d1213", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [304, 358, 1072, 548], "bounds": [304, 358, 1072, 548], "stored": [536, 274], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[344, 392, 657, 42], [345, 465, 158, 31], [355, 541, 419, 80], [423, 710, 258, 31], [340, 775, 1000, 96]], "context": "browse-annotations/long-preview"}
+    ]
    }
+  ],
+  "behavior": [
+   "The preview shows as many whole lines of a long highlight and its note as fit above the footer, up to the chosen limit. It leaves room for the Undo bar.",
+   "While Extend selection is active, a selection containing a mark from the open book cannot be removed. Marks in other books can still be removed separately."
   ]
  },
  {
@@ -920,7 +992,7 @@
     "builder": "patches/2-fern-reading-lookup.lua:976",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "096ac194bba287ff", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[61, 120, 1075, 37], [60, 168, 1133, 741], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "c97f55106afaadf1", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e0e0e0", "#7e552e"], "bands": [[61, 120, 1075, 37], [60, 168, 1133, 741], [62, 919, 1103, 37], [61, 967, 1102, 36], [61, 1013, 1083, 37], [66, 1060, 1115, 10], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
     ]
    },
    {
@@ -964,7 +1036,7 @@
     "condition": "The word in a field with “Would you like to search with a preset?”: Cancel and Search with preset. Fuzzy search is on, as it is at first.",
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:1596",
     "pictures": [
-     {"asset": "2b81413f30bf7510", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 249, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 303, 279, 43], [137, 436, 647, 36], [136, 499, 992, 98], [136, 626, 992, 96]]}
+     {"asset": "8aa53b2fa28c12e4", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 282, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 336, 279, 43], [137, 469, 647, 36], [136, 532, 992, 98], [136, 659, 992, 96]], "context": "reader/reflowable", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -973,7 +1045,7 @@
     "condition": "The word in a field with “Would you like to use fuzzy search?”: Search with preset above Cancel and Fuzzy search",
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:1583",
     "pictures": [
-     {"asset": "1ed005cf33cbdbd1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 187, 1072, 630], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 241, 279, 43], [137, 373, 585, 37], [136, 437, 992, 98], [136, 564, 992, 96], [136, 688, 992, 96]]}
+     {"asset": "3ed795bc98364023", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 220, 1072, 630], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 274, 279, 43], [137, 406, 585, 37], [136, 470, 992, 98], [136, 597, 992, 96], [136, 721, 992, 96]], "context": "reader/reflowable", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -1040,7 +1112,8 @@
     "condition": "“Look up” has a field for a word or phrase and buttons for Search Wikipedia and Search dictionary.",
     "builder": "patches/2-fern-reading-lookup.lua:1160–1173",
     "pictures": [
-     {"asset": "626a25511fead32b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [62, 214, 1103, 37], [61, 262, 1132, 459], [61, 732, 1102, 36], [61, 778, 1083, 37], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [59, 1058, 1146, 34]]}
+     {"asset": "8e87da1d80963489", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#7e552e"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [62, 214, 1103, 37], [61, 262, 1102, 36], [61, 308, 1132, 460], [61, 778, 1083, 37], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [61, 1013, 1083, 37], [66, 1060, 1115, 10]]},
+     {"asset": "085caeab3fc94b3e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#000000"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [62, 214, 1103, 37], [61, 262, 1102, 36], [61, 308, 1132, 460], [61, 778, 1083, 37], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [61, 1013, 1083, 37], [66, 1060, 1115, 10]]}
     ]
    },
    {
@@ -1049,7 +1122,7 @@
     "condition": "With saved presets, Look up also offers Search with preset.",
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:1159",
     "pictures": [
-     {"asset": "131d910c8ed358fb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [61, 214, 1132, 601], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38]]}
+     {"asset": "1d24163895b00f79", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 257, 1072, 555], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 311, 221, 55], [136, 432, 992, 98], [136, 559, 992, 96], [136, 683, 992, 96]], "context": "reader/reflowable", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -1058,7 +1131,7 @@
     "condition": "“Look up” can search Wikipedia.",
     "builder": "frontend/apps/reader/modules/readerwikipedia.lua:47",
     "pictures": [
-     {"asset": "53ee0311bbef408a", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[61, 120, 1075, 37], [60, 168, 1069, 36], [62, 214, 1103, 37], [61, 262, 1132, 459], [61, 732, 1102, 36], [61, 778, 1083, 37], [62, 825, 1119, 37], [61, 873, 1132, 36], [62, 919, 1103, 37], [61, 967, 1102, 36], [15, 1005, 1234, 3], [60, 1056, 1145, 34]]}
+     {"asset": "ff31e4e1da9f1913", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 373, 221, 55], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "reader/reflowable", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    }
   ]
@@ -1113,7 +1186,7 @@
     "tag": "finished",
     "condition": "“Dictionary downloaded”, or “Download failed:” or “Extraction failed:” with the reason",
     "pictures": [
-     {"asset": "54c05e3a087255a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 42], [143, 896, 371, 29]]}
+     {"asset": "54c05e3a087255a6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 42], [143, 896, 371, 29]], "context": "dictionary-settings/download-list"}
     ]
    }
   ]
@@ -1188,7 +1261,9 @@
     "condition": "Pictures of the article in the image viewer",
     "measurements": "stock-view",
     "reach": "Full article › tap an article picture",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "c355351a649d86ae", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#272727", "#737373", "#e2e2e2"], "bands": [[55, 37, 1150, 36], [48, 123, 376, 27], [133, 192, 998, 1473]]}
+    ]
    },
    {
     "tag": "language-choices",
@@ -1218,7 +1293,8 @@
      {"asset": "0f2566cda6dccffb", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 188, 1072, 1033], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[131, 222, 984, 58], [133, 294, 149, 30], [132, 363, 1000, 99], [593, 558, 78, 70], [312, 681, 639, 50], [428, 772, 405, 37], [132, 882, 1000, 96], [132, 1039, 1007, 39], [132, 1145, 261, 37]]}
     ]
    }
-  ]
+  ],
+  "behavior": ["Retry requests the same article again."]
  },
  {
   "id": "wikipedia-epub",
@@ -1243,7 +1319,9 @@
     "reach": "Save a Wikipedia article",
     "condition": "“Retrieving Wikipedia article…”, “Retrieving image %1 / %2 …”, “Building EPUB…” and “Packing EPUB…”; a tap pauses with “Download paused”",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "036ba5e3bbd4d10c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [316, 774, 632, 132], "bounds": [329, 786, 606, 108], "stored": [316, 66], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[377, 825, 507, 38]], "backdrop": "reading-statistics/database-updated"}
+    ]
    },
    {
     "tag": "image-questions",
@@ -1372,14 +1450,14 @@
     "condition": "The search field and ranked passages above the keyboard.",
     "builder": "patches/kobo-menu-plan.lua:240",
     "pictures": [
-     {"asset": "b0fbeeadaa421df9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e9eee0", "#cccccc"], "bands": [[39, 129, 1150, 84], [192, 240, 1022, 3], [31, 249, 1188, 157], [35, 426, 1139, 29], [49, 485, 37, 39], [15, 539, 657, 35], [47, 599, 1142, 45], [22, 655, 1170, 40], [49, 710, 591, 33], [40, 785, 57, 19], [52, 826, 620, 53], [51, 888, 1164, 40]]}
+     {"asset": "220447c0ef3e8edc", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e0e0e0", "#ffffff", "#e9eee0"], "bands": [[39, 129, 1150, 84], [192, 240, 1022, 3], [31, 253, 1188, 161], [35, 426, 1139, 32], [49, 497, 37, 39], [15, 539, 417, 41], [22, 602, 1170, 105], [191, 710, 449, 29], [49, 756, 37, 7], [40, 805, 57, 19], [193, 826, 239, 35], [190, 888, 1025, 40]], "note": "Fern drew this with sample data."}
     ]
    },
    {
     "tag": "wide-keyboard",
-    "condition": "In landscape a taller keyboard leaves fewer passages visible.",
+    "condition": "In landscape, fewer passages fit above the keyboard.",
     "pictures": [
-     {"asset": "d1d7980451befb9c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#cccccc", "#e9eee0"], "bands": [[39, 129, 1547, 84], [213, 240, 1398, 3], [31, 253, 1604, 131], [52, 407, 620, 56], [51, 469, 1499, 40], [15, 589, 1650, 3], [79, 640, 1523, 34], [77, 772, 1525, 47], [77, 906, 1518, 47], [110, 1040, 1463, 38], [111, 1177, 1454, 34], [825, 1214, 29, 3]]}
+     {"asset": "fbafe89e0a53ad44", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#fffdf6", "#e0e0e0", "#ffffff", "#3a6452"], "bands": [[39, 129, 1547, 84], [213, 240, 1398, 3], [31, 253, 1604, 205], [193, 469, 1357, 40], [192, 524, 1100, 38], [52, 582, 32, 32], [51, 622, 381, 35], [201, 724, 1279, 34], [196, 835, 1287, 52], [267, 947, 1135, 54], [224, 1062, 1237, 41], [185, 1145, 1350, 104]], "note": "Fern drew this with sample data."}
     ]
    },
    {
@@ -1417,7 +1495,7 @@
     "condition": "The checks sit on the right. All lists matches. The arrows step backward or forward and Enter searches forward.",
     "measurements": "fulltext-field",
     "pictures": [
-     {"asset": "8ec3c395b86073c0", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [63, 137, 1137, 731], "colors": ["#fffdf6", "#3a6452", "#000000", "#31382f"], "bands": [[114, 191, 646, 43], [103, 312, 1057, 98], [105, 445, 1036, 40], [104, 559, 1037, 47], [106, 652, 1035, 47], [104, 739, 1054, 96]]}
+     {"asset": "43df368d3828046c", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 180, 1137, 710], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#000000", "#31382f"], "bands": [[114, 234, 646, 43], [103, 355, 1057, 98], [105, 488, 1036, 40], [104, 581, 1037, 47], [106, 674, 1035, 47], [104, 761, 1054, 96]], "context": "reader/reflowable", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ],
     "builder": "patches/FernFields.lua:120–145,1517–1527"
    },
@@ -1427,7 +1505,7 @@
     "builder": "patches/FernFields.lua:120–145,1517–1527",
     "tag": "field-in-landscape",
     "pictures": [
-     {"asset": "93a03c16d81b9a49", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [60, 12, 1560, 565], "colors": ["#090700", "#c9d0c7", "#ffffff", "#9bc5b3"], "bands": [[75, 27, 1530, 535]], "note": "Landscape in Night mode."}
+     {"asset": "8f6b848c83e7db0c", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 45, 1560, 584], "stored": [840, 632], "colors": ["#090700", "#c9d0c7", "#ffffff", "#9bc5b3"], "bands": [[75, 60, 1530, 554]]}
     ]
    },
    {
@@ -1445,7 +1523,7 @@
     "condition": "The error gives the reason and leaves the search field open.",
     "builder": "frontend/apps/reader/modules/readersearch.lua:279",
     "pictures": [
-     {"asset": "cae1fb27bbe0d53b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [96, 706, 1072, 266], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 896, 437, 38]]}
+     {"asset": "40bef46c67a397e9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 706, 1072, 266], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 55], [144, 896, 437, 38]], "context": "reader/reflowable", "keyboardTop": 1070, "windows": [[63, 180, 1137, 710], [96, 706, 1072, 266]], "note": "Fern drew this form with sample data."}
     ]
    }
   ]
@@ -1473,7 +1551,9 @@
     "condition": "An hourglass over the bar while a slow regular expression is looked for",
     "builder": "frontend/apps/reader/modules/readersearch.lua:534",
     "measurements": "button-dialog",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "04b086243d5100df", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 748, 1096, 184], "bounds": [96, 761, 1072, 158], "stored": [548, 92], "colors": ["#fffdf6", "#31382f"], "bands": [[132, 789, 1000, 96]], "backdrop": "reading-statistics/database-updated"}
+    ]
    },
    {
     "tag": "none",
@@ -1490,7 +1570,9 @@
     "reach": "Find in book › an arrow beside the field, or a step, with no result on that side",
     "condition": "“No results on following pages” or “No results on preceding pages”, as a short notice. The bar stays.",
     "builder": "frontend/apps/reader/modules/readersearch.lua:518",
-    "missing": "A render of this state in the current build is still needed."
+    "pictures": [
+     {"asset": "d19d85422a5b2148", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 762, 1096, 790], "bounds": [317, 1429, 630, 98], "stored": [548, 395], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[336, 1462, 594, 43]], "backdrop": "reading-statistics/database-updated"}
+    ]
    },
    {
     "tag": "expression-error",
@@ -1654,7 +1736,9 @@
     "tag": "page",
     "condition": "The styles as choices, then color, opacity, line height, note marker, and applying the style to every highlight",
     "measurements": "panel",
-    "missing": "A fixture of the current Highlights settings page is missing."
+    "pictures": [
+     {"asset": "07de6be61e77da61", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1264, 1308], "bounds": [0, 117, 1264, 1330], "stored": [632, 654], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 48], [31, 334, 75, 24], [47, 385, 385, 47], [35, 456, 65, 20], [49, 492, 450, 63], [15, 580, 353, 101], [20, 703, 621, 43], [49, 777, 37, 7], [40, 811, 664, 42], [195, 918, 1013, 42]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "color-choices",
@@ -1662,7 +1746,7 @@
     "condition": "A small window with one button for each color, above the panel",
     "builder": "frontend/apps/reader/modules/readerhighlight.lua:445",
     "pictures": [
-     {"asset": "9b328be477d3dd92", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 278, 1072, 1123], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#c7cabd", "#31382f"], "bands": [[136, 327, 973, 55], [140, 452, 131, 40], [140, 561, 197, 46], [140, 670, 978, 40], [140, 779, 171, 40], [140, 888, 154, 40], [140, 997, 150, 46], [140, 1106, 143, 40], [140, 1215, 180, 46], [140, 1324, 149, 46]]}
+     {"asset": "9b328be477d3dd92", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 278, 1072, 1123], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#c7cabd", "#31382f"], "bands": [[136, 327, 973, 55], [140, 452, 131, 40], [140, 561, 197, 46], [140, 670, 978, 40], [140, 779, 171, 40], [140, 888, 154, 40], [140, 997, 150, 46], [140, 1106, 143, 40], [140, 1215, 180, 46], [140, 1324, 149, 46]], "context": "page-highlights/page"}
     ]
    },
    {
@@ -1681,7 +1765,7 @@
     "builder": "frontend/apps/reader/modules/readerhighlight.lua:583",
     "measurements": "question",
     "pictures": [
-     {"asset": "c155ee63f657af7c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 608, 55], [144, 794, 956, 38], [142, 840, 89, 29], [132, 936, 1000, 96]]}
+     {"asset": "c155ee63f657af7c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 608, 55], [144, 794, 956, 38], [142, 840, 89, 29], [132, 936, 1000, 96]], "context": "page-highlights/page"}
     ]
    }
   ]
@@ -1701,7 +1785,7 @@
    {
     "tag": "page",
     "condition": "On and Off, a reminder when a book opens, and writing or deleting every highlight in the file",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "missing": "The example cut off the title. No picture with the full title was available."
    },
    {
     "tag": "warning",
@@ -1710,7 +1794,7 @@
     "builder": "frontend/apps/reader/modules/readerhighlight.lua:630",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "6793b0cf72694dd5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 612, 1072, 456], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[133, 658, 952, 38], [134, 704, 966, 38], [133, 750, 886, 38], [135, 796, 974, 38], [134, 842, 147, 29], [132, 938, 1000, 96]]}
+     {"asset": "6793b0cf72694dd5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 612, 1072, 456], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[133, 658, 952, 38], [134, 704, 966, 38], [133, 750, 886, 38], [135, 796, 974, 38], [134, 842, 147, 29], [132, 938, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -1720,7 +1804,7 @@
     "builder": "frontend/apps/reader/modules/readerhighlight.lua:344",
     "measurements": "notice",
     "pictures": [
-     {"asset": "979ef533444435d9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [329, 786, 605, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[374, 825, 513, 38]]}
+     {"asset": "979ef533444435d9", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [329, 786, 605, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[374, 825, 513, 38]], "context": "example"}
     ]
    }
   ]
@@ -1738,8 +1822,9 @@
     "condition": "Number editors: “Gray highlight opacity”, “Gray selection opacity”, “Highlight line height” and “Highlight very-long-press interval”",
     "builder": "patches/FernNavigation.lua:2573",
     "pictures": [
-     {"asset": "2f0ab7e39142640d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 622, 900, 435], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[223, 671, 615, 55], [420, 793, 424, 104], [218, 927, 405, 96]]}
-    ]
+     {"asset": "2f0ab7e39142640d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 622, 900, 435], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[223, 671, 615, 55], [420, 793, 424, 104], [218, 927, 405, 96]], "context": "page-long-press/page"}
+    ],
+    "measurements": "navigation-number"
    },
    {
     "tag": "pdf-question",
@@ -1748,7 +1833,7 @@
     "builder": "frontend/apps/reader/modules/readerhighlight.lua:682",
     "measurements": "question",
     "pictures": [
-     {"asset": "50d70264ecf33cbf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 743, 920, 55], [132, 856, 1000, 96]]}
+     {"asset": "50d70264ecf33cbf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 743, 920, 55], [132, 856, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -1778,7 +1863,9 @@
     "reach": "Settings › Controls › Long-press on text in a book",
     "condition": "Two choice pages: the place of the dialog, and when a prompt shows",
     "builder": "frontend/apps/reader/modules/readerhighlight.lua:787",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "56c992117b8a8940", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [182, 152, 748, 500], "bounds": [0, 117, 1264, 872], "stored": [374, 250], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 45], [31, 334, 75, 24], [47, 386, 297, 46], [35, 456, 65, 20], [49, 492, 304, 63], [15, 580, 104, 19], [47, 600, 402, 81], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]], "backdrop": "page-scrolling/page"}
+    ]
    }
   ]
  },
@@ -1808,15 +1895,19 @@
     "reach": "Settings › Reading › Chapter & bookmark settings › Bookmarks › Show in items or Sort by",
     "condition": "Two choice pages; Sort by also has Reverse sorting",
     "builder": "frontend/apps/reader/modules/readerbookmark.lua:202",
-    "missing": "A fixture of the current sort choices is missing."
+    "pictures": [
+     {"asset": "64a17d3181de58d3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 152, 1046, 500], "bounds": [0, 117, 1264, 872], "stored": [523, 250], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 48], [31, 334, 75, 24], [47, 385, 295, 47], [35, 456, 65, 20], [49, 492, 1159, 63], [15, 580, 104, 19], [47, 634, 41, 47], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "values",
     "reach": "Settings › Reading › Chapter & bookmark settings › Bookmarks › Max lines per bookmark, Bookmarks per page or Bookmark font size",
-    "condition": "Number editors",
-    "builder": "frontend/apps/reader/modules/readerbookmark.lua:115",
-    "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "condition": "Lines per mark, Bookmarks per page and Bookmark font size use the same window. Set stays dim until the value changes.",
+    "builder": "patches/FernMarks.lua:1394–1396 · patches/FernNavigation.lua:2617–2645, 2718–2740",
+    "measurements": "navigation-number",
+    "pictures": [
+     {"asset": "b2b910b8ee6363e6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this window on a blank page.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [182, 622, 900, 435], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[222, 671, 567, 55], [420, 793, 424, 104], [218, 927, 405, 96]], "context": "page-bookmark-settings/page"}
+    ]
    }
   ]
  },
@@ -1845,7 +1936,7 @@
     "condition": "Formats and services",
     "measurements": "panel",
     "pictures": [
-     {"asset": "fb8f2e21f8d4aafc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 311, 1072, 1057], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 360, 481, 55], [141, 487, 977, 34], [142, 528, 445, 34], [144, 616, 966, 32], [144, 725, 966, 38], [144, 834, 966, 38], [144, 943, 966, 29], [144, 1052, 966, 36], [147, 1148, 648, 41], [132, 1238, 1000, 96]]}
+     {"asset": "fb8f2e21f8d4aafc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 311, 1072, 1057], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 360, 481, 55], [141, 487, 977, 34], [142, 528, 445, 34], [144, 616, 966, 32], [144, 725, 966, 38], [144, 834, 966, 38], [144, 943, 966, 29], [144, 1052, 966, 36], [147, 1148, 648, 41], [132, 1238, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -1855,7 +1946,7 @@
     "builder": "plugins/exporter.koplugin/main.lua:333",
     "measurements": "panel",
     "pictures": [
-     {"asset": "dea3406de32cf96c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 305, 1072, 1069], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 359, 973, 42], [147, 506, 148, 36], [140, 607, 970, 38], [147, 703, 134, 39], [147, 791, 249, 36], [147, 879, 282, 41], [144, 980, 966, 29], [144, 1089, 966, 29], [147, 1185, 135, 36], [141, 1288, 969, 27]]}
+     {"asset": "dea3406de32cf96c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 305, 1072, 1069], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 359, 973, 42], [147, 506, 148, 36], [140, 607, 970, 38], [147, 703, 134, 39], [147, 791, 249, 36], [147, 879, 282, 41], [144, 980, 966, 29], [144, 1089, 966, 29], [147, 1185, 135, 36], [141, 1288, 969, 27]], "context": "example"}
     ]
    },
    {
@@ -1865,7 +1956,7 @@
     "builder": "plugins/exporter.koplugin/main.lua:343",
     "measurements": "button-dialog",
     "pictures": [
-     {"asset": "05b46d1ea6562a41", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 518, 1072, 643], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 572, 973, 55], [147, 719, 104, 36], [147, 807, 194, 41], [147, 895, 236, 36], [147, 983, 306, 41], [147, 1071, 168, 36]]}
+     {"asset": "05b46d1ea6562a41", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 518, 1072, 643], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 572, 973, 55], [147, 719, 104, 36], [147, 807, 194, 41], [147, 895, 236, 36], [147, 983, 306, 41], [147, 1071, 168, 36]], "context": "example"}
     ]
    },
    {
@@ -1875,7 +1966,7 @@
     "builder": "plugins/exporter.koplugin/main.lua:369",
     "measurements": "button-dialog",
     "pictures": [
-     {"asset": "79d72e37394d0657", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 298, 1072, 1083], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 352, 973, 55], [147, 499, 104, 36], [147, 587, 128, 36], [147, 675, 194, 41], [147, 763, 175, 36], [147, 851, 168, 36], [147, 939, 151, 36], [147, 1027, 147, 41], [147, 1115, 140, 36], [147, 1203, 177, 41], [147, 1291, 146, 41]]}
+     {"asset": "79d72e37394d0657", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 298, 1072, 1083], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 352, 973, 55], [147, 499, 104, 36], [147, 587, 128, 36], [147, 675, 194, 41], [147, 763, 175, 36], [147, 851, 168, 36], [147, 939, 151, 36], [147, 1027, 147, 41], [147, 1115, 140, 36], [147, 1203, 177, 41], [147, 1291, 146, 41]], "context": "example"}
     ]
    },
    {
@@ -1884,7 +1975,7 @@
     "condition": "“Exporting may take several seconds…”, for one second",
     "builder": "plugins/exporter.koplugin/main.lua:272",
     "pictures": [
-     {"asset": "4e51cf1fab81d343", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [484, 786, 295, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[532, 826, 196, 37]]}
+     {"asset": "4e51cf1fab81d343", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [484, 786, 295, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[532, 826, 196, 37]], "context": "example"}
     ]
    },
    {
@@ -1893,7 +1984,7 @@
     "condition": "One line per format or service: “%1: Exported to %2.”, “%1: Exported successfully.” or “%1: Failed to export.”",
     "builder": "plugins/exporter.koplugin/main.lua:267",
     "pictures": [
-     {"asset": "6ef7104f88965cca", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 679, 1072, 321], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#525849"], "bands": [[136, 733, 973, 55], [143, 864, 910, 34], [143, 923, 832, 34]]}
+     {"asset": "6ef7104f88965cca", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 679, 1072, 321], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#525849"], "bands": [[136, 733, 973, 55], [143, 864, 910, 34], [143, 923, 832, 34]], "context": "example"}
     ]
    },
    {
@@ -1902,14 +1993,14 @@
     "condition": "“No highlights to export”",
     "builder": "plugins/exporter.koplugin/main.lua:224",
     "pictures": [
-     {"asset": "464e1c41933d770d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [379, 786, 505, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[427, 825, 408, 38]]}
+     {"asset": "464e1c41933d770d", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [379, 786, 505, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[427, 825, 408, 38]], "context": "example"}
     ]
    },
    {
     "tag": "failed",
     "condition": "A service failure identifies the affected service and offers Retry.",
     "pictures": [
-     {"asset": "df5f8ecf0b0b3e76", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 548, 1072, 583], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[135, 597, 623, 55], [143, 724, 942, 34], [142, 765, 893, 32], [143, 806, 245, 34], [143, 865, 453, 34], [142, 924, 840, 26], [132, 1001, 1000, 96]]}
+     {"asset": "df5f8ecf0b0b3e76", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 548, 1072, 583], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[135, 597, 623, 55], [143, 724, 942, 34], [142, 765, 893, 32], [143, 806, 245, 34], [143, 865, 453, 34], [142, 924, 840, 26], [132, 1001, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -1928,7 +2019,7 @@
     "reach": "Reading tools › Export highlights › Set export filename",
     "condition": "Set filename patterns for one book or several. Info explains the fields and Default restores their patterns.",
     "pictures": [
-     {"asset": "6503ced86675b316", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 134, 1072, 737], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 188, 447, 55], [138, 319, 185, 34], [136, 356, 992, 84], [139, 468, 232, 34], [154, 532, 304, 29], [136, 618, 992, 96], [137, 742, 990, 96]]}
+     {"asset": "e9e7c715577427ac", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 166, 1072, 737], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 220, 447, 55], [138, 351, 185, 34], [136, 388, 992, 84], [139, 500, 232, 34], [154, 564, 304, 29], [136, 650, 992, 96], [137, 774, 990, 96]], "context": "example", "note": "Fern drew this form with sample data."}
     ]
    },
    {
@@ -1936,14 +2027,18 @@
     "reach": "Reading tools › Export highlights › Choose formats and services › Joplin",
     "condition": "“Set Joplin IP and port number”, and “Set authorization token for Joplin”",
     "builder": "plugins/exporter.koplugin/target/joplin.lua:174",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "a7c88f7806a17c58", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 275, 1072, 519], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#000000", "#31382f"], "bands": [[147, 329, 825, 55], [136, 450, 992, 84], [153, 580, 108, 28], [136, 665, 992, 96]], "context": "example", "note": "Fern drew this form with sample data."}
+    ]
    },
    {
     "tag": "nextcloud",
     "reach": "Reading tools › Export highlights › Choose formats and services › Nextcloud",
     "condition": "“Setup Nextcloud Notes plugin”: address and login fields",
     "builder": "plugins/exporter.koplugin/target/nextcloud.lua:36",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "0589ed0c6ebf778e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 79, 1072, 911], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#000000", "#31382f"], "bands": [[147, 133, 817, 55], [139, 264, 231, 26], [136, 301, 992, 84], [139, 415, 160, 24], [156, 479, 84, 27], [136, 562, 224, 34], [138, 713, 142, 32], [156, 775, 103, 29], [136, 861, 992, 96]], "context": "example", "note": "Fern drew this form with sample data."}
+    ]
    },
    {
     "tag": "readwise",
@@ -1951,7 +2046,7 @@
     "condition": "“Set authorization token for Readwise”",
     "builder": "plugins/exporter.koplugin/target/readwise.lua:27",
     "pictures": [
-     {"asset": "36b4204c867dda45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 604, 1072, 471], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 658, 973, 42], [142, 790, 968, 29], [147, 886, 403, 41], [144, 987, 966, 38]]}
+     {"asset": "36b4204c867dda45", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 604, 1072, 471], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 658, 973, 42], [142, 790, 968, 29], [147, 886, 403, 41], [144, 987, 966, 38]], "context": "example"}
     ]
    },
    {
@@ -1959,7 +2054,9 @@
     "reach": "Reading tools › Export highlights › Choose formats and services › XMNote",
     "condition": "“Set XMNote IP”: address field",
     "builder": "plugins/exporter.koplugin/target/xmnote.lua:34",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "d5c4de8f56950fac", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 375, 388, 41], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "example", "note": "Fern drew this form with sample data."}
+    ]
    },
    {
     "tag": "service-help",
@@ -1967,7 +2064,9 @@
     "condition": "A message box that explains how to set up the service",
     "builder": "plugins/exporter.koplugin/target/joplin.lua:257",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "4cc22878c364afe6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 554, 1096, 572], "bounds": [96, 566, 1072, 548], "stored": [548, 286], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[136, 612, 931, 38], [133, 658, 942, 38], [135, 704, 955, 38], [136, 750, 894, 38], [135, 796, 919, 38], [134, 842, 954, 38], [134, 888, 244, 38], [132, 984, 1000, 96]], "backdrop": "cloud-choose-service/account-notices", "context": "example"}
+    ]
    },
    {
     "tag": "markdown-style",
@@ -1975,7 +2074,9 @@
     "condition": "“Formatting style for %1”: a window with one choice at a time",
     "builder": "plugins/exporter.koplugin/target/markdown.lua:51",
     "measurements": "radio-choice",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "7c39e27956733d54", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [90, 326, 1084, 1028], "bounds": [96, 332, 1072, 1015], "stored": [542, 514], "colors": ["#fffdf6", "#7e552e", "#000000", "#31382f"], "bands": [[147, 387, 780, 55], [153, 563, 176, 40], [153, 638, 155, 40], [153, 713, 271, 40], [153, 788, 262, 49], [153, 863, 163, 40], [153, 938, 360, 49], [153, 1013, 881, 49], [153, 1088, 712, 49], [136, 1218, 992, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    }
   ]
  },
@@ -2045,7 +2146,9 @@
    {
     "tag": "page",
     "condition": "Manage dictionaries, presets, download, fuzzy search, history, window and text options, and Customize buttons",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "81d697d0107cf038", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1264, 1200], "bounds": [0, 117, 1264, 1223], "stored": [632, 600], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 602, 48], [31, 334, 75, 24], [47, 385, 804, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 1188, 54], [47, 635, 41, 45], [22, 703, 1186, 43], [49, 777, 37, 7], [39, 813, 1169, 40]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "download-list",
@@ -2061,7 +2164,9 @@
     "condition": "Number editor for the text size",
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:417",
     "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "4f0ed38250e1a33a", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 490, 1096, 700], "bounds": [96, 502, 1072, 675], "stored": [548, 350], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 541, 55], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "dictionary-settings/page"}
+    ]
    }
   ]
  },
@@ -2081,7 +2186,9 @@
    {
     "tag": "page",
     "condition": "“Create new preset from enabled dictionaries”, then the saved presets",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "f46e71b19b57236f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1226, 724], "bounds": [0, 117, 1264, 872], "stored": [613, 362], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 965, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "missing-dictionaries",
@@ -2107,7 +2214,9 @@
    {
     "tag": "page",
     "condition": "The switch that keeps the history, and Clean dictionary lookup history",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "bed1586b9763016e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 118, 1226, 758], "bounds": [0, 117, 1264, 872], "stored": [613, 379], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "clear-question",
@@ -2116,7 +2225,7 @@
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:377",
     "measurements": "question",
     "pictures": [
-     {"asset": "0d82412024abbac5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 595, 55], [140, 817, 654, 38], [132, 913, 1000, 96]]}
+     {"asset": "0d82412024abbac5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 595, 55], [140, 817, 654, 38], [132, 913, 1000, 96]], "context": "page-dictionary-history/page"}
     ]
    }
   ]
@@ -2139,7 +2248,9 @@
    {
     "tag": "page",
     "condition": "The buttons of the dictionary window, to turn on and put in order",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "2d5ec229795e77e8", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1220, 724], "bounds": [0, 117, 1264, 872], "stored": [610, 362], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 622, 48], [31, 334, 75, 24], [47, 388, 613, 44], [35, 456, 65, 20], [49, 495, 611, 60], [15, 580, 557, 100], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17], [52, 893, 32, 32]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "row-size",
@@ -2148,7 +2259,7 @@
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:623",
     "measurements": "number-editor",
     "pictures": [
-     {"asset": "e1d055431fac00da", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 584, 43], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+     {"asset": "e1d055431fac00da", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 584, 43], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "context": "page-dictionary-buttons/page"}
     ]
    },
    {
@@ -2168,7 +2279,7 @@
     "builder": "frontend/apps/reader/modules/readerdictionary.lua:717",
     "measurements": "question",
     "pictures": [
-     {"asset": "fdb842124bcab335", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 668, 1072, 343], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[134, 710, 943, 55], [135, 776, 202, 55], [132, 881, 1000, 96]]}
+     {"asset": "fdb842124bcab335", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 668, 1072, 343], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[134, 710, 943, 55], [135, 776, 202, 55], [132, 881, 1000, 96]], "context": "page-dictionary-buttons/page"}
     ]
    }
   ]
@@ -2178,7 +2289,7 @@
   "name": "Wikipedia settings",
   "where": "both",
   "builder": "frontend/apps/reader/modules/readerwikipedia.lua:137",
-  "trigger": "Optional features or Lookup & search › Wikipedia settings",
+  "trigger": "More › Words & translation › Wikipedia settings",
   "measurements": "panel",
   "opens": {
    "Set Wikipedia languages": ["wikipedia-settings/languages-field"],
@@ -2196,10 +2307,14 @@
    },
    {
     "tag": "choices",
-    "reach": "Optional features or Lookup & search › Wikipedia settings › Include images in EPUB or Images quality in EPUB",
-    "condition": "Two choice pages",
-    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:234",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "reach": "Wikipedia settings › Include images in EPUB or Images quality in EPUB",
+    "condition": "Choose whether to include images in an EPUB and what quality to use. Both choices start at Ask.",
+    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:226–261",
+    "pictures": [
+     {"asset": "c0f825de0902809a", "kind": "render", "date": "2026-12-28", "note": "The panel shortens the title to fit.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [192, 281, 1015, 29], [193, 388, 253, 37], [195, 495, 348, 37]]},
+     {"asset": "23513ef5346c7d85", "kind": "render", "date": "2026-12-28", "note": "The panel shortens the title to fit.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [192, 281, 1015, 29], [193, 388, 275, 37], [195, 495, 235, 37]]}
+    ],
+    "measurements": "panel"
    },
    {
     "tag": "languages-field",
@@ -2208,26 +2323,28 @@
     "builder": "frontend/apps/reader/modules/readerwikipedia.lua:168",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "5638032e2962633f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 132, 1088, 754], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [60, 1056, 1145, 34], [58, 1188, 1147, 47], [58, 1322, 1140, 47], [81, 1456, 1106, 38], [63, 1592, 1116, 35], [617, 1630, 29, 3]]}
+     {"asset": "975797305e276713", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 164, 1072, 741], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#000000", "#31382f"], "bands": [[145, 218, 577, 55], [139, 351, 929, 36], [139, 397, 960, 37], [137, 445, 848, 36], [174, 491, 121, 28], [139, 585, 960, 37], [136, 649, 992, 98], [136, 776, 992, 96]], "context": "wikipedia-settings/page", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "languages-landscape",
-    "condition": "“Wikipedia languages” with the Kobo turned: the field at the left, the buttons at the right",
+    "condition": "With the Kobo turned, Cancel and Save share the title row above the text field.",
     "reach": "Wikipedia settings › Set Wikipedia languages",
     "builder": "frontend/apps/reader/modules/readerwikipedia.lua:168",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "fedafe4dbbf0ac30", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[15, 23, 1650, 569], [79, 640, 1523, 34], [77, 772, 1525, 47], [77, 906, 1518, 47], [110, 1040, 1463, 38], [92, 1176, 1473, 35], [825, 1214, 29, 3]]}
+     {"asset": "fedafe4dbbf0ac30", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[15, 23, 1650, 569], [79, 640, 1523, 34], [77, 772, 1525, 47], [77, 906, 1518, 47], [110, 1040, 1463, 38], [92, 1176, 1473, 35], [825, 1214, 29, 3]], "context": "example"}
     ]
    },
    {
     "tag": "language-wrong",
     "reach": "Wikipedia settings › Set Wikipedia languages › Save, with something other than letters or a hyphen",
-    "condition": "“%1 does not look like a valid Wikipedia language.” The field stays open.",
-    "builder": "frontend/apps/reader/modules/readerwikipedia.lua:150",
-    "measurements": "message-box",
-    "missing": "A render of this state in the current build is still needed."
+    "condition": "“Check the language” gives examples of valid codes. The field stays open.",
+    "builder": "patches/2-fern-reading-lookup.lua:1443–1444 · frontend/apps/reader/modules/readerwikipedia.lua:145–155",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "7cbc8b1aa04fcbc0", "kind": "render", "date": "2026-12-28", "note": "The field behind the message contains a public web address and is omitted here.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 738, 972, 55], [141, 873, 974, 38], [142, 919, 599, 38]], "context": "example"}
+    ]
    }
   ]
  },
@@ -2243,7 +2360,9 @@
    {
     "tag": "page",
     "condition": "The switch that keeps the history, and Clean Wikipedia history",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "31f63ec759f43cd8", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 118, 1226, 758], "bounds": [0, 117, 1264, 872], "stored": [613, 379], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]], "backdrop": "page-scrolling/page"}
+    ]
    },
    {
     "tag": "clear-question",
@@ -2252,7 +2371,7 @@
     "builder": "frontend/apps/reader/modules/readerwikipedia.lua:285",
     "measurements": "question",
     "pictures": [
-     {"asset": "a5cb208b036b7d87", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 687, 55], [140, 817, 485, 29], [132, 913, 1000, 96]]}
+     {"asset": "a5cb208b036b7d87", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 687, 55], [140, 817, 485, 29], [132, 913, 1000, 96]], "context": "page-wikipedia-history/page"}
     ]
    }
   ]
@@ -2281,7 +2400,9 @@
     "reach": "Settings › Reading › Translation",
     "condition": "Two long lists of languages",
     "builder": "frontend/ui/translator.lua:415",
-    "missing": "The panel scene did not reach this lookup, search or annotation state."
+    "pictures": [
+     {"asset": "ec1fde3774bdd7cd", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#c7cabd", "#252a24"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 363, 45], [31, 334, 75, 24], [47, 385, 416, 47], [35, 456, 65, 20], [49, 492, 467, 63], [15, 580, 444, 101], [20, 703, 469, 40], [49, 777, 37, 7], [40, 813, 353, 37], [197, 920, 216, 37]]}
+    ]
    }
   ]
  },
@@ -2307,7 +2428,9 @@
     "condition": "Number editors",
     "builder": "frontend/apps/reader/modules/readersearch.lua:139",
     "measurements": "number-editor",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "85a9e8e6e81348f4", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 490, 1096, 700], "bounds": [96, 502, 1072, 675], "stored": [548, 350], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[145, 557, 475, 43], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "page-fulltext-settings/page"}
+    ]
    }
   ]
  },
@@ -2407,7 +2530,7 @@
     "builder": "patches/FernVocabulary.lua:311",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "81ccf2656001aadf", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 341, 374, 43], [136, 462, 992, 98], [137, 589, 990, 96]]}
+     {"asset": "0c0a6efe16872548", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[138, 373, 374, 43], [136, 494, 992, 98], [137, 621, 990, 96]]}
     ]
    },
    {
@@ -2416,7 +2539,9 @@
     "condition": "A message box about the two wildcards",
     "builder": "plugins/vocabbuilder.koplugin/main.lua:1525",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "72b38b8b4749e5b6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 554, 1096, 572], "bounds": [96, 566, 1072, 548], "stored": [548, 286], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[132, 612, 976, 38], [134, 658, 548, 38], [134, 704, 934, 38], [134, 750, 657, 38], [134, 842, 988, 34], [133, 888, 414, 38], [132, 984, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "vocabulary/words"}
+    ]
    },
    {
     "tag": "book-filter",
@@ -2443,7 +2568,9 @@
     "condition": "“Change book title to:” or “Enter book title:”. A title in use answers with a short notice.",
     "builder": "plugins/vocabbuilder.koplugin/main.lua:1797",
     "measurements": "text-input",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "a97bcea841c45592", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 268, 1096, 532], "bounds": [96, 319, 1072, 431], "stored": [548, 266], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[148, 341, 566, 55], [136, 462, 992, 98], [136, 589, 992, 96]], "backdrop": "wallabag/tags-and-limits", "context": "vocabulary/words", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "choose-book",
@@ -2500,7 +2627,9 @@
     "tag": "value",
     "condition": "“Text scan length”: number editor",
     "measurements": "number-editor",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "f35a7aa8d453c6d6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 288, 1096, 1104], "bounds": [96, 300, 1072, 1079], "stored": [548, 552], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[146, 355, 451, 55], [136, 486, 950, 28], [137, 534, 793, 36], [138, 581, 194, 27], [139, 628, 818, 36], [138, 674, 934, 37], [139, 722, 252, 27], [139, 815, 276, 28], [440, 935, 383, 102], [136, 1126, 992, 96], [136, 1250, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "japanese-support/pages"}
+    ]
    },
    {
     "tag": "deinflector-information",
@@ -2508,7 +2637,9 @@
     "condition": "“Deinflector has %1 and %2 loaded.”: how many rules and variants",
     "builder": "plugins/japanese.koplugin/deinflector.lua:423",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "39e3404ca7589adf", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [126, 736, 862, 56], "bounds": [96, 704, 1072, 272], "stored": [431, 28], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 838, 29], [132, 846, 1000, 96]], "backdrop": "cloud-choose-service/account-notices", "context": "japanese-support/pages"}
+    ]
    }
   ]
  }

@@ -4,6 +4,7 @@
 -- covers: patches/storyteller-keep-kobo-responsive-v2.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- What Storyteller Home does with the account that Storyteller Sync signs in:
 --   * the plugin's settings table stays the plugin's: Home never stores an empty one, which would hide the plugin's

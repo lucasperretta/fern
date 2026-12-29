@@ -2,6 +2,7 @@
 -- covers: assets/home-backgrounds/catalog.lua patches/2-clean-library-grid.lua patches/FernCurrentBook.lua
 -- covers: patches/FernHardcover.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- Home always uses the cover grid, whichever display mode stock had saved, and whether Fern starts on Home
 -- or in a book. Every other list keeps its own mode. The plugin starts as stock starts it.

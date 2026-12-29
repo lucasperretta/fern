@@ -1,7 +1,7 @@
 -- run-host:
 -- covers: patches/2-fern-home-progress.lua patches/FernCurrentBook.lua patches/KoboTheme.lua
 -- covers: patches/storyteller-home/StorytellerHomeTile.lua
--- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernRoundedCorners.lua patches/FernHardcover.lua
 -- tier: everyday
 -- Show current book, pixel by pixel: the card in the main shade of its cover, the cover at its right, the title,
 -- author and listening time in inks that can be read on it, in color, in gray and in Night mode. Stock paints
@@ -103,7 +103,8 @@ local function draw(where, layout)
     local source_w, source_h = art._bb:getWidth(), art._bb:getHeight()
     check(math.abs(b.w * source_h - b.h * source_w) <= math.max(source_w, source_h), where .. ": the cover keeps its shape")
     check(bb:getPixel(X + w + 35, Y + math.floor(h / 2)):getR() == 116, where .. ": nothing beside the card")
-    check(bb:getPixel(b.x, b.y):getR() == (night and 0 or 255) and bb:getPixel(b.x + b.w - 1, b.y + b.h - 1):getR() == (night and 255 or 0),
+    check((item.menu._fern_hardcover or bb:getPixel(b.x, b.y):getR() == (night and 0 or 255))
+        and bb:getPixel(b.x + b.w - 1, b.y + b.h - 1):getR() == (night and 255 or 0),
         where .. ": the whole cover shows, from its first row to its last")
     local function shown(x, y) -- as the eye sees it: Night mode inverts the screen
         local pixel = bb:getPixel(x, y)
@@ -339,6 +340,7 @@ do -- A wide cover on a low card; names of a book that is only on the Kobo.
 end
 
 do -- Hardcover: the binding fits into the cover's place, and the ribbon is on the front.
+    local hardcover = T.patch("FernHardcover")
     local dx, dy = 6, 12
     local function margin() return math.floor(item.height * 0.09 + 0.5) end
     item.menu._fern_hardcover = {
@@ -360,10 +362,15 @@ do -- Hardcover: the binding fits into the cover's place, and the ribbon is on t
             end
             bb:paintRect(left, top - rise, w + right, h + rise, BB.COLOR_BLACK)
         end,
-        front = function(bb, left, top, w, h, right, rise, radius)
+        front = function(bb, left, top, w, h, right, rise, on_artwork)
             check(front.x == left and front.y == top and front.w == w and front.h == h and right == dx and rise == dy
-                and ribbons == 0 and radius == 0, "Hardcover: the binding has the cover's place")
-            check(bb:getPixel(left, top):getR() == 255, "Hardcover: over the cover")
+                and ribbons == 0, "Hardcover: the binding has the cover's place")
+            check(bb:getPixel(left, top):getR() == (screen.night_mode and 0 or 255), "Hardcover: over the cover")
+            local middle = top + math.floor(h / 2)
+            local before = bb:getPixel(left, middle):getG()
+            hardcover.front(bb, left, top, w, h, right, rise, on_artwork)
+            local after = bb:getPixel(left, middle):getG()
+            check((after - before) * (screen.night_mode and -1 or 1) < 0, "Hardcover: the spine starts with a shadow")
             front.done = true
         end,
     }
@@ -374,6 +381,9 @@ do -- Hardcover: the binding fits into the cover's place, and the ribbon is on t
     end
     item.width, item.height = 1160, 402
     draw("Hardcover on a high card")
+    screen.night_mode = true
+    draw("Hardcover in Night mode")
+    screen.night_mode = false
     check(front.y - dy == Y + 36 and front.h + dy == 330, "Hardcover: 330 high with its pages")
     item.menu._fern_hardcover = nil
 end

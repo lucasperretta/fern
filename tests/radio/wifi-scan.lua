@@ -49,7 +49,10 @@ T.module("lj-wpaclient/wpa_ctrl", {
     end,
     readEvent = function() if due() and due() <= now() then return event() end end,
     attach = function() return wpa.attach_fails and "FAIL\n" or "OK\n" end,
-    detach = function() return "OK\n" end,
+    detach = function()
+        if wpa.late then wpa.events[1] = { at = now(), msg = wpa.late } end
+        return "OK\n"
+    end,
     control_command = function(_, command)
         if command ~= "SCAN" then return "OK\n" end
         wpa.scans = (wpa.scans or 0) + 1
@@ -66,6 +69,7 @@ T.module("lj-wpaclient/wpa_ctrl", {
             if wpa.list_fail then return "FAIL\n" end
             return "network id / ssid / bssid / flags\n" .. (wpa.rows or "")
         elseif command == "SCAN_RESULTS" then -- those of the last finished scan; none after a fresh power-on
+            if wpa.raw then return wpa.raw end
             if wpa.results_fail then return nil, "no reply" end
             local lines = { "bssid / frequency / signal level / flags / ssid" }
             if not wpa.results_at or now() >= wpa.results_at then
@@ -129,6 +133,15 @@ for _, case in ipairs({
     { "wpa_supplicant inactive ends KOReader's scan at once: unknown, not a fault", state = "INACTIVE", to = 1 },
     { "no control socket: unknown", no_socket = true },
     { "ATTACH refused: unknown, socket closed, no scan", attach_fails = true, scans = 0 },
+    { "completion queued during detach", late = "CTRL-EVENT-SCAN-RESULTS", hears = true },
+    { "failure queued during detach", late = "CTRL-EVENT-SCAN-FAILED" },
+    { "malformed results after completion", events = {done(1)}, list = nil, raw = "FAIL\n", hears = true },
+    { "a refused results query is unknown", raw = "FAIL\n" },
+    { "an empty datagram is unknown", raw = "" },
+    { "a truncated header is unknown", raw = "bssid / frequency / signal level / flags / ssid" },
+    { "a truncated row is unknown", raw = "bssid / frequency / signal level / flags / ssid\npartial" },
+    { "failed status while scanning is unknown", status_error = true },
+    { "an unfamiliar status cannot prove a fault", state = "UNKNOWN" },
     -- The deaf radio: the end of KOReader's scan decides, not a timer.
     { "the scan never finishes: false once KOReader's scan has run all its waits and lists nothing", hears = false,
         from = SCAN, waits = WAITS, scans = 1, events = { started(0.5) } },
@@ -152,6 +165,20 @@ for _, case in ipairs({
         eq(list[1].ssid, case.results[1], name .. ": the name")
         check(list[1].signal_quality, name .. ": as getNetworkList gives them")
     end
+end
+wpa, start = { events = {done(1)}, raw = "FAIL\n" }, k.clock
+local heard, invalid = backend:scanHears(true)
+check(heard and invalid == nil, "a refused list after completion is never an empty scan")
+for _, probe in ipairs({
+    { "no status, refused list", status_error=true, list_fail=true },
+    { "no status, valid list", status_error=true },
+    { "disconnected, refused list", state="DISCONNECTED", list_fail=true },
+    { "truncated list", rows="1\tname\tany\t[CUR" },
+    { "disconnected", state="DISCONNECTED", proved=true },
+}) do
+    wpa = probe
+    local current, err = backend:getCurrentNetwork()
+    eq(not current and err == nil, probe.proved == true, probe[1] .. ": negative needs a valid reply")
 end
 wpa, start = { results = { "testnet" }, results_at = 1, events = { done(1) } }, k.clock
 local list = backend:getNetworkList()
@@ -215,6 +242,7 @@ local network = {
     obtainIP = function() return 0 end,
     isConnected = function() return true end,
     -- 20.5 s on a deaf radio, or out of range with a list wanted (all its waits); about 1 s otherwise.
+    noAssociation = function() return not case.uncertain end,
     scanHears = function(_, list_wanted)
         case.checks[#case.checks + 1] = list_wanted
         local found = list_wanted and case.list or nil
@@ -264,6 +292,7 @@ for _, one in ipairs({
         configured = native(HOME), check = "slow", joins_at = 18, ok = true, scans = 1, from = 18, to = 18.01 },
     { "the slow scan lists Kobo Home's network and it joins shortly after",
         configured = native(HOME), saved = SAVED, list = { { ssid = HOME } }, check = "slow", joins_at = 18, ok = true, scans = 1 },
+    { "inconclusive status after the last scan", configured = native(HOME), check = "deaf", uncertain = true, scans = 1 },
     { "joined at the end of an unfinished scan: no fault", configured = native(HOME), check = "deaf", joins_at = 20.5, ok = true },
     { "joining at the end of an unfinished scan: it gets time to finish",
         configured = native(HOME), check = "deaf", joining_at = 20, joins_at = 21, ok = true },

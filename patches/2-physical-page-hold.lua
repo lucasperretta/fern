@@ -9,6 +9,13 @@ local logger = require("logger")
 local hold_microseconds = 550000
 local page_directions = { LPgBack = -1, RPgBack = -1, LPgFwd = 1, RPgFwd = 1 }
 local pending = {}
+-- A raw release may never reach UIManager (e.g. input polled by another
+-- window). A timer holding the down event can still tell the button is up.
+local down = setmetatable({}, { __mode = "v" })
+local function released(code)
+    if down[code] then down[code]._kobo_page_released = true end
+    down[code] = nil
+end
 
 -- Wake up on page-turn button press (Settings › Sleep & power › Sleep cover & wake) is on by default.
 -- Turning it off deletes KOReader's key, so a mark of our own keeps that choice: set it once only.
@@ -22,7 +29,13 @@ end
 local readPower = Device.input.handlePowerManagementOnlyEv
 if readPower then
     function Device.input:handlePowerManagementOnlyEv(event, ...)
-        if not Device.screen_saver_mode and page_directions[self.event_map[event.code]] then return end
+        if page_directions[self.event_map[event.code]] then
+            if event.value == 0 then
+                released(event.code)
+                pending[event.code] = nil
+            end
+            if not Device.screen_saver_mode then return end
+        end
         return readPower(self, event, ...)
     end
 end
@@ -72,6 +85,8 @@ function Device.input:handleKeyBoardEv(raw_event, ...)
         -- Normalization already applied KOReader's button inversion and screen rotation.
         -- Remember the hardware code to pair release with press even if the screen rotates.
         event._kobo_page_button = raw_event.code
+        if event.handler == "onKeyPress" then down[raw_event.code] = event end
+        if event.handler == "onKeyRelease" then released(raw_event.code) end
         if raw_event.time then
             event._kobo_page_time = raw_event.time.sec * 1000000 + raw_event.time.usec
         end

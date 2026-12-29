@@ -3,6 +3,7 @@
 -- covers: patches/storyteller-keep-kobo-responsive-v2.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- Storyteller Sync's API client logs why a request failed: the HTTP status, the server's error code or the network
 -- error. One line for each failure, none for a success. No line carries the server address, its base path, a book

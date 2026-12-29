@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: forks/audiobook.koplugin/focusdim.lua forks/audiobook.koplugin/mediaengine.lua
 -- covers: forks/audiobook.koplugin/pagebuttons.lua forks/audiobook.koplugin/speedprefs.lua
 -- covers: patches/FernHardcover.lua patches/FernHardcoverCover.lua patches/FernStorytellerAccount.lua
@@ -552,7 +553,7 @@ do
 end
 
 do
-    -- The mini player can start loading before the panel exists.
+    -- The minified player can start loading before the panel exists.
     local reader = newReader()
     local plugin = {
         _init_ok = true, _hasMediaOverlays = function() return true end,
@@ -567,16 +568,18 @@ do
     panel:paintTo(bb, 0, 0)
     local widget = panel.parts.rows[1].widget
     local function drawnDetail()
-        return panel.parts.rows[1].widget.parts[3].widget.text
+        local parts = panel.parts.rows[1].widget.parts
+        -- The Hills cover precedes the three lines. The action follows them.
+        return parts[#parts - 1].widget.text
     end
-    check(drawnDetail() == "Cancel loading", "the open card renders Cancel while the mini player's job runs")
+    check(drawnDetail() == "Cancel loading", "the open card renders Cancel while the minified player's job runs")
     plugin._overlay_job = nil
     plugin.media_sync.state = "playing"
     UI.dirty = {}
     widget:onTapSelect()
     check(not plugin.toggled, "a tap on the painted Cancel cannot pause playback")
     panel:refreshNarrationCard()
-    check(drawnDetail() == "Playing", "completion from the mini player redraws the actual card widget")
+    check(drawnDetail() == "Playing", "completion from the minified player redraws the actual card widget")
     panel:paintTo(bb, 0, 0)
     widget:onTapSelect()
     check(plugin.toggled == 1, "a tap on the updated card controls playback")

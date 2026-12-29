@@ -60,7 +60,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Bookmark sentence | Save the location of the current narration cue. |  |
 | Bookmarks & highlights | Full page with the open book’s saved marks, grouped by chapter, opened from the Book panel. |  |
 | bottom player | Taller bar docked at the bottom with all controls. Always shown on the listening lock screen. | taller player bar, expanded mini player, expanded player, tall bar |
-| Brightness | Frontlight level. |  |
+| Brightness | Frontlight level. At 0% the light is off. |  |
 | Browse annotations | Full page with the saved marks of all books, grouped by book. |  |
 | Browse bookmarks | More actions entry on the Home book sheet that lists the book’s highlights and bookmarks. |  |
 | bug hunt | Review for reproducible faults in existing behavior. | bug sweep |
@@ -150,7 +150,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Folders above | Window with the folders between the current one and the top, in the file browser. | folder path menu |
 | footnote | Linked note shown over the page. |  |
 | Forget device… | Remove a pairing. Fern keeps the nickname for the next pairing. | unpair |
-| Frontlight | Screen lighting controlled by Brightness and Warmth. | front light |
+| Frontlight | Screen lighting controlled by Brightness and Warmth. The light follows a drag. The ruler and percentage update on lift if the level changed. On either ruler, the left icon sets 0% and the right icon sets 100%. | front light |
 | full refresh | Redraw the whole display. | whole-screen refresh |
 | full-screen player | Obsolete. Its controls moved to the bottom player. | full player, fullscreen player |
 | General settings | Narration preferences under Narration settings. |  |
@@ -167,6 +167,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Highlight style | Appearance of the narration highlight. |  |
 | Highlights & bookmarks | Page for the saved marks of the books chosen with Select books. For one book, Browse bookmarks and Export highlights are directly under More actions on the Home book sheet. |  |
 | Highlights follow the palette | Use the palette for new highlights. |  |
+| Hills cover | Cover Fern draws with the title and two hills while artwork is loading, missing or unreadable. |  |
 | Hold to unlock | Press and hold to restore the bottom player’s touch controls. | unlock chip |
 | Home | Fern’s cover grid of local folders, books and Storyteller titles. | Fern Home, library screen |
 | Home background | Pattern or surface behind the cover grid, status bar and Home footer, independent of the shelves. | shelf background |
@@ -190,6 +191,7 @@ Read this before writing documentation, preparing output or talking to a develop
 | Keep player space | Reserve space for the minified player before playback. Ignored with No player. | reserve strip |
 | Keep the audiobook bar | Keep playback controls visible after stopping. |  |
 | kept queue | Download queue of an expired sign-in, or of one that Sign in or Server URL in a Home window replaced, that stays on storage, out of sight, until the server confirms the same account. |  |
+| keyboard | On-screen keys for entering text. Fern's English layout has separate keys, a wide spacebar, and alternate characters on hold. |  |
 | Kobo Home | Stock home screen outside Fern. | Nickel Home, stock Home |
 | Kobo Libra Colour | Reference reader for Fern. | Libra Color |
 | KOReader | Upstream reader Fern builds on. | KOReader base |

@@ -530,7 +530,8 @@ home(true)
 eq(wifi(), "wifi", "Wi-Fi with a network")
 bar.network.getCurrentNetwork = function() end
 k.ui.advance(5)
-status:refreshRadios(true)
+status:onFernWifiStatusChanged()
+k.ui.advance(0)
 eq(wifi(), "wifi-idle", "Wi-Fi with an address and no network")
 for _, reader in ipairs({ true, false }) do
     k.ui.advance(5)

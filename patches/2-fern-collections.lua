@@ -1022,9 +1022,9 @@ function Shelf:forget(file)
     end
 end
 
--- The scaled cover of a book for a box of w × h, binding included; nil without one.
+-- The scaled cover of a book for a box of w × h, binding included.
 function Shelf:cover(item, w, h)
-    local key = item.key .. "|" .. w
+    local key = item.key .. "|" .. w .. "|" .. h
     local cover = self.cache[key]
     if not cover then
         local image, free
@@ -1038,15 +1038,21 @@ function Shelf:cover(item, w, h)
         end
         if not image and not item.missing then image, free = coverOf(item.file), false end
         cover = {}
+        local dx, dy = 0, 0
+        if self.grid.binding and has_binding then dx, dy = Hardcover.depth(w, h) end
         if image then
-            local dx, dy = 0, 0
-            if self.grid.binding and has_binding then dx, dy = Hardcover.depth(w, h) end
             local ok, scaled = pcall(scaledCover, image, w - dx, h - dy)
-            if ok then cover = scaled end
+            if ok and scaled then cover = scaled end
             cover.dx, cover.dy = dx, dy
             if free then
                 if cover.owned == false then cover.owned = true else image:free() end
             end
+        end
+        if not cover.bb then
+            local props = self:props(item)
+            local hills = dofile(patch_dir .. "FernHills.lua")
+            cover = { x = 0, y = 0, dx = dx, dy = dy, w = w - dx, h = h - dy, owned = true,
+                bb = hills.face(props.title, self:author(item), w - dx, h - dy, props.language, item.file or item.text) }
         end
         cover.file = item.file
         self.cache[key] = cover
@@ -1088,24 +1094,11 @@ end
 function Shelf:edge() return self.colors.edge_rgb or self.colors.edge end
 
 function Shelf:paintBookTile(bb, item, cell)
-    local g, colors = self.grid, self.colors
+    local g = self.grid
     local layer = g.proxy._library_background
     local ledge = layer and layer.ledge
     local cover = self:cover(item, g.cw, g.ch)
     item._fern_ribbon_rise = nil
-    if not cover then
-        local box = self:cardBox(cell)
-        fill(bb, box.x, box.y, box.w, box.h, colors.paper, px(4))
-        outline(bb, box.x, box.y, box.w, box.h, px(4), self:edge(), px(4))
-        paintCentered(bb, lines(self:props(item).display_title, "serif", px(32), colors.ink, colors.paper,
-            box.w - px(36), 4), box.x + box.w / 2, box.y + box.h * 0.45)
-        local author = self:author(item)
-        if author then
-            paintCentered(bb, lines(author, nil, px(25), colors.muted, colors.paper, box.w - px(36), 1),
-                box.x + box.w / 2, box.y + box.h - px(38))
-        end
-        return box
-    end
     local binding = g.binding and cover.dx > 0 and cover.dy > 0
     local x = cell.x + floor((g.iw - cover.w) / 2) - floor(cover.dx / 2)
     local y = ledge and cell.y + g.ih - cover.h or cell.y + cover.dy + floor((g.ih - cover.h - cover.dy) / 2)
@@ -1529,7 +1522,12 @@ function Shelf:selectInBrowser()
     end
     manager.selected_files = files
     manager.title_bar:setRightIcon("check")
-    manager.file_chooser:updateItems(1, true)
+    -- updateItems reuses these entries. Both the check and the next tap use dim.
+    local chooser = manager.file_chooser
+    for _, item in ipairs(chooser.item_table) do
+        if item.is_file then item.dim = files[item.path] end
+    end
+    chooser:updateItems(1, true)
 end
 
 -- ── Opening and closing ─────────────────────────────────────────────────
@@ -1827,7 +1825,7 @@ function M.nameWindow(spec)
         screen = Screen:getWidth()
     end
     makeInput() -- the window measures it while it is made
-    win = W.frame{ width = width, onClose = function() input:onCloseWidget() end,
+    win = W.frame{ width = width, onClose = function() W.closeInput(input) end,
         buildBody = function(self, x, y, inner, m)
             local top = y + px(30)
             local title = self:box(spec.title, 50, inner, { serif = true })
@@ -1874,14 +1872,20 @@ function M.nameWindow(spec)
         end
         return getmetatable(self).handleEvent(self, event)
     end
+    local function reopen()
+        if not win.closed then input:onShowKeyboard(); win:refresh() end
+    end
+    function win:onSuspend()
+        UIManager:unschedule(reopen)
+        input:onCloseKeyboard()
+    end
     function win:onSetDimensions()
         if screen == Screen:getWidth() then return end
         entered = input:getText()
-        input:onCloseKeyboard()
-        input:onCloseWidget()
+        W.closeInput(input)
         makeInput()
         self:refresh()
-        UIManager:nextTick(function() if not self.closed then input:onShowKeyboard(); self:refresh() end end)
+        UIManager:nextTick(reopen)
     end
     win.is_always_active, win.input = true, function() return input end
     input.parent = win
@@ -2122,7 +2126,7 @@ end
 M.offerUndo = offerUndo
 
 -- Takes books out of a collection. Returns what puts each one back as it was.
-local function takeOut(win, name, files)
+local function takeOut(win, name, files, local_only)
     local taken, notes = {}, {}
     for file in pairs(files) do
         local coll = ReadCollection.coll[name]
@@ -2131,7 +2135,7 @@ local function takeOut(win, name, files)
             taken[real] = coll[real]
             coll[real] = nil
         end
-        local record = not isFile(file) and removedRecord(file)
+        local record = not local_only and not isFile(file) and removedRecord(file)
         if record and record.collections[name] ~= nil then
             notes[record] = record.collections[name]
             record.collections[name] = nil
@@ -2146,6 +2150,7 @@ local function takeOut(win, name, files)
         for record, order in pairs(notes) do record.collections[name] = record.collections[name] or order end
         if next(notes) then saveRemovedBooks() end
         save(win.manager, { name })
+        return true
     end
 end
 
@@ -2159,7 +2164,7 @@ end
 -- ── Choosing collections ────────────────────────────────────────────────
 -- spec: title, selected (names checked at first), exclude (a name left out), some (at
 -- least one is needed), filter (no new collection, Apply instead of Save),
--- detail, choose(names). A new collection is made only with Save.
+-- detail, move, choose(names, wanted). A new collection is made only with Save.
 function M.chooseCollections(win, spec)
     local selected, made, new_names, page = {}, {}, {}, nil
     for name in pairs(spec.selected or {}) do selected[name] = exists(name) or nil end
@@ -2209,6 +2214,12 @@ function M.chooseCollections(win, spec)
         foot(p, { { text = _("Select all"), run = all(true) }, { text = _("Deselect all"), run = all(nil) } }, {},
             { { text = spec.filter and _("Apply") or _("Save"), filled = true,
                 enabled = not spec.some or next(selected) ~= nil, run = function()
+                if spec.move then
+                    if not exists(spec.exclude) then return p:close() end
+                    for name in pairs(selected) do
+                        if not (exists(name) or made[name]) then return p:close() end
+                    end
+                end
                 -- One that is no longer checked would stay empty: it is not made.
                 local wanted = {}
                 for __, name in ipairs(new_names) do
@@ -2217,25 +2228,52 @@ function M.chooseCollections(win, spec)
                 for __, name in ipairs(wanted) do
                     if not exists(name) then ReadCollection:addCollection(name) end
                 end
-                if #wanted > 0 then save(win.manager, wanted) end
+                if #wanted > 0 and not spec.move then save(win.manager, wanted) end
                 p:close()
-                spec.choose(selected)
+                spec.choose(selected, wanted)
             end } })
     end })
 end
 
 -- Adds the selected books to the collections the reader checks.
 function M.addSelected(win, spec)
-    local files, count = spec.files, util.tableSize(spec.files)
-    return M.chooseCollections(win, { title = spec.title, exclude = spec.exclude, some = true, choose = function(names)
-        local undo = spec.move and takeOut(win, spec.exclude, files)
+    return M.chooseCollections(win, { title = spec.title, exclude = spec.exclude, some = true, move = spec.move, choose = function(names, wanted)
+        local files = spec.files
+        if spec.move then
+            local source = ReadCollection.coll[spec.exclude]
+            files = {}
+            for file in pairs(spec.files) do
+                local real = ffiUtil.realpath(file)
+                if real and source[real] and isFile(real) then files[real] = true end
+            end
+        end
         local list, before = {}, {}
         for name in pairs(names) do
             list[#list + 1], before[name] = name, {}
             for file in pairs(files) do before[name][file] = ReadCollection:isFileInCollection(file, name) end
         end
         ReadCollection:addItemsMultiple(files, names)
+        if spec.move then
+            for file in pairs(files) do
+                for _, name in ipairs(list) do
+                    if not ReadCollection.coll[name][file] then
+                        for destination, was in pairs(before) do
+                            if not was[file] then ReadCollection.coll[destination][file] = nil end
+                        end
+                        files[file] = nil
+                        break
+                    end
+                end
+            end
+        end
+        local count = util.tableSize(files)
+        if spec.move and count == 0 then
+            if #wanted > 0 then save(win.manager, wanted) end
+            return
+        end
+        -- Keep the source saved until all destination memberships have been saved.
         save(win.manager, list)
+        local undo = spec.move and takeOut(win, spec.exclude, files, true)
         if win.selected then win:endSelection() end
         touched(win)
         local one = #list == 1
@@ -2248,14 +2286,13 @@ function M.addSelected(win, spec)
             count, one and collectionTitle(list[1]) or #list)
         if not undo then return M.notify(text) end
         offerUndo(win, text, function()
+            if not undo() then return end
             for name, was in pairs(before) do
-                for file, inside in pairs(was) do
-                    local real = ffiUtil.realpath(file) or file
-                    if not inside and exists(name) then ReadCollection.coll[name][real] = nil end
+                for file in pairs(files) do
+                    if not was[file] and exists(name) then ReadCollection.coll[name][file] = nil end
                 end
             end
             save(win.manager, list)
-            undo()
         end)
     end })
 end

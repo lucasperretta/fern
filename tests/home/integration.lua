@@ -17,6 +17,8 @@
 -- covers: patches/kobo-menu-icons/ink/grid.svg
 -- covers: assets/home-backgrounds/shelf-mono-ledge.png
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHills.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 --[[
 Storyteller on Home as a whole: the cover grid sets it up, the catalog arrives, a tap downloads a book and the

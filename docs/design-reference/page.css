@@ -72,6 +72,8 @@ h1{font:normal clamp(32px,3.2vw,52px)/1.08 Georgia,serif;letter-spacing:-.045em}
 a.fold{align-items:center;color:inherit}a.fold .old{margin:0;font-size:16px}.start .grid{padding-bottom:12px}.more{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-size:13px;padding:8px 0;margin-bottom:26px}.more .ico{width:14px}
 .category>.old{flex:none;font-size:15px}.all{margin-bottom:4px}.mini .category>.old{display:none}
 .filters,.sourcebar{margin-bottom:14px}
+.sample-context{display:block;margin-bottom:12px;font-size:14px}
+:root:not(.inContext) .sample-context{display:none}
 @media(max-width:610px){.entry{grid-template-columns:minmax(0,1fr)}.cell .states a,.entry .states a{padding:9px 11px}.rest summary{padding:9px 2px}}
 .fold{white-space:normal;text-align:left;justify-content:flex-start;align-items:center}
 

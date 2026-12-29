@@ -3,6 +3,8 @@
 -- covers: forks/audiobook.koplugin/abscache.lua forks/audiobook.koplugin/abssync.lua
 -- covers: forks/audiobook.koplugin/main.lua forks/audiobook.koplugin/m4bparser.lua
 -- covers: patches/FernWindow.lua patches/FernWait.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
+-- covers: forks/audiobook.koplugin/mediaengine.lua forks/audiobook.koplugin/mediasync.lua
+-- covers: forks/audiobook.koplugin/utils.lua
 -- tier: read-along
 -- Audiobookshelf's screens above the plugin's own client, index and sync. Only the network answers
 -- from a table here: an invented server, with invented books.
@@ -48,7 +50,7 @@ local function exists(path) local f = io.open(path); if f then f:close() end ret
 -- ── The server ──────────────────────────────────────────────────────────
 local JSON = require("json")
 local server, asked = {}, {}
-local offline, headers, full
+local offline, headers, full, trace
 local util = require("util")
 util.diskUsage = function() return { available = full and 4096 or 2 ^ 32 } end
 T.module("socketutil", { FILE_BLOCK_TIMEOUT = 15, set_timeout = noop, reset_timeout = noop })
@@ -59,6 +61,10 @@ T.module("socket", { skip = function(n, ...) return select(n + 1, ...) end })
 T.module("socket.http", { request = function(r)
     local path = r.url:gsub("^https://audio%.example", "")
     asked[#asked + 1], headers = path, r.headers
+    if trace then
+        if r.source then eq(tonumber(r.headers["Content-Length"]), #r.source, "body byte count") end
+        trace[#trace+1] = {url=r.url, method=r.method, headers=r.headers, body=r.source and JSON.decode(r.source)}
+    end
     if offline then r.sink(nil); return nil, "timeout" end
     -- The write fails halfway, and the client closes nothing.
     if full == "write" and path:find("/download$") then return nil, "No space left on device" end
@@ -812,7 +818,336 @@ for _, text in ipairs({ "Hollow", "Kettles", "Lanterns", "Marker", "Wren", ".mp3
     check(not log:find(text, 1, true), "“" .. text .. "” is in the log")
 end
 
--- 24. Without Fern's window the plugin's screens still work, on KOReader's own widgets.
+-- 24. Download, resume, timer and Stop. The engine opens the real file paths
+-- but never starts a decoder or an audio device.
+do
+    local id, journal = "parts", dir .. "/abs_sync_journal.json"
+    local tracks = {}
+    for i, d in ipairs({120.25, 180.5, 299.25}) do
+        tracks[i] = { ino = i, duration = d, metadata = { filename = i .. ".mp3" } }
+        server["/api/items/parts/file/" .. i .. "/download"] = "track" .. i
+    end
+    account("reader")
+    local client = dofile(dir .. "/absclient.lua"):new{ server_url = store.abs_server_url, token = store.abs_api_token }
+    local book = { id = id, media = { duration = 600, tracks = tracks, audioFiles = {
+        tracks[3], { ino = 4, exclude = true, duration = 10 }, tracks[2], tracks[1] } } }
+    server["/api/items/parts/file/4/download"] = "excluded"
+    Browse._downloadItem(plugin, client, other, book)
+    k.ui.advance(1)
+    says("|Downloaded|"); closeAll()
+    other:_loadIndex()
+    local cached = other:getItem(id)
+    eq(#cached.audio_files, 3, "playable tracks only")
+    eq(read(cached.audio_files[1]), "track1", "server playback order")
+    -- An expanded response can have no tracks yet and still list playable files.
+    server["/api/items/raw"] = {id="raw", media={tracks={}, audioFiles={tracks[1], tracks[2]}}}
+    server["/api/items/raw/file/1/download"], server["/api/items/raw/file/2/download"] = "one", "two"
+    Browse._downloadItem(plugin, client, other, {id="raw"})
+    k.ui.advance(1)
+    closeAll()
+    other:_loadIndex()
+    local raw = other:getAudioPaths("raw")
+    eq(raw and #raw, 2, "empty tracks falls back to audioFiles")
+    eq(raw and read(raw[2]), "two", "usable files are downloaded")
+    local files = {}
+    for i = 1, 3 do files[i] = other:getItemAudioDir(id) .. "/" .. i .. ".mp3" end
+    local lengths = { .12025, .1805, .29925 }
+    local function index(paths, durations, total)
+        cached.audio_files, cached.audio_durations, cached.duration = paths, durations, total or 600
+        other.index.items[id] = cached
+        assert(other:_saveIndex())
+    end
+    local aligned = { {start=0}, {start=120.25}, {start=300.75} }
+    local progress
+    server["/api/me/progress/parts"] = function()
+        return progress == "none" and 404 or {currentTime=progress, lastUpdate=1700000000123}
+    end
+    local app, engine, ms
+    local function play(at, expected, seconds, root)
+        root = root or T.plugin()
+        local App = dofile(root .. "/main.lua")
+        T.upvalue(App.init, "Utils", dofile(root .. "/utils.lua"))
+        T.upvalue(App._startAudioFile, "PLUGIN_PATH", dir .. "/")
+        T.upvalue(App._startAbsSyncTimer, "UIManager", UI)
+        T.upvalue(App._playAbsItem, "T", function(fmt, v) return (fmt:gsub("%%1", v)) end)
+        T.upvalue(App._playAbsItem, "resumeRecording", function(_, _, _, _, resume) resume(); return true end)
+        app = setmetatable({path=dir, _init_ok=true, ui=plugin.ui, getSetting=plugin.getSetting,
+            setSetting=plugin.setSetting, notifyAudioPlaying=noop, _refreshNarrationCard=noop}, {__index=App})
+        app._abs_sync = Sync:new{plugin=app, plugin_dir=dir}
+        engine = dofile(root .. "/mediaengine.lua"):new{plugin=app, detectBackend=noop, probeDuration=noop,
+            _durationOf=noop, setVolume=noop, stop=noop, closeDeviceVolume=noop, play=function(self)
+                self.is_playing, self._play_start_time = true, UI:getTime()
+                return true
+            end}
+        engine.backend = "silent"
+        ms = dofile(root .. "/mediasync.lua"):new{plugin=app, media_engine=engine, showPlaybackBar=noop,
+            _startSyncLoop=noop, _startPositionPoller=noop, _waitForStartPage=noop}
+        app.media_sync, app.media_engine = ms, engine
+        progress, offline = at, at == nil
+        other:_loadIndex()
+        k.ui.tick()
+        dofile(root .. "/absbrowse.lua")._playCachedItem(app, other, id)
+        eq(ms.current_playlist_idx, expected, "file on reopen")
+        eq(engine._seek_offset, seconds, "seconds in the file")
+    end
+    local function tick()
+        app:_startAbsSyncTimer()
+        k.ui.advance(60)
+        UI:unschedule(app._abs_sync_tick)
+    end
+    local function stop(at)
+        if at then engine.getPosition = function() return at end end
+        app:stopReadAlong()
+        store = JSON.decode(JSON.encode(store))
+    end
+    local function reset()
+        os.remove(journal)
+        store.audio_positions, store.abs_resume_parts, store.bt_media_control = {}, {}, false
+        store.playback_speed = 1
+        account("reader")
+    end
+    reset()
+    play(172.5, 2, 52.25) -- fresh download
+    cached.chapters = { {start=0}, {start=145}, {start=410} }
+    index(files, lengths, 600.001)
+    local before = read(list_file)
+    play(172.5, 2, 52.25)
+    play(300.75, 3, 0)
+    play(432, 3, 131.25)
+    eq(read(list_file), before, "earlier index unchanged")
+    offline = true
+    stop(140)
+    eq(app:_getSavedPosition(files[1]), nil, "never store a book time in file one")
+    eq(app:_getSavedPosition(files[3]), 140, "file seconds for the old reader")
+    play(nil, 3, 140)
+    play("none", 3, 140)
+    play(0, 1, 0)
+    play(30, 1, 0)
+    play(445, 3, 144.25)
+    play(500.75, 3, 200)
+    play(172.5, 2, 52.25)
+    account("another"); play(nil, 1, 0)
+    account("reader"); account(); play(nil, 3, 140)
+    account("reader"); play(nil, 3, 140)
+    store.abs_server_url = "https://other.example"
+    play(nil, 1, 0)
+    store.abs_server_url = "https://audio.example"
+    index(files, { .10025, .2005, .29925 }); play(nil, 1, 0)
+    index({files[2],files[1],files[3]}, lengths); play(nil, 1, 0)
+    index({files[1],files[3]}, {.30075,.29925}); play(nil, 1, 0)
+    index(files, lengths)
+    os.remove(files[3]); play(nil, 1, 0); write(files[3], "restored")
+    play(nil, 3, 140)
+    offline, progress = false, 172.5
+    app._abs_sync:syncAllLocalItems(client, { listCachedItems=function() return {cached} end })
+    eq(app:_getSavedPosition(files[1]), 172.5, "pull uses the original first-file key")
+    play(nil, 2, 52.25)
+    -- Set FERN_AB_BASE to a clean copy of 74b8a98 to compare rollback and HTTP requests.
+    local baseline = os.getenv("FERN_AB_BASE")
+    if baseline then play(nil, 2, 27.5, baseline) end -- earlier chapter-count rule
+    reset()
+    index(files, {})
+    play(172.5, 2, 27.5) -- the earlier chapter rule when lengths are missing
+    offline = true
+    stop(64)
+    eq(app:_getSavedPosition(files[2]), 64)
+    app:_savePosition(files[1], 60)
+    play(nil, 1, 60)
+    reset()
+    cached.chapters = aligned
+    index(files, lengths)
+    play(432, 3, 131.25)
+    account("another")
+    offline = true
+    stop(142)
+    play(nil, 1, 0)
+    account("reader"); play(nil, 3, 142)
+    offline, progress = false, 172.5
+    app._abs_sync:syncAllLocalItems(client, { listCachedItems=function() return {cached} end })
+    play(nil, 2, 52.25)
+    if baseline then play(nil, 2, 52.25, baseline) end
+    reset()
+    account()
+    play(nil, 1, 0)
+    ms:_onPlaybackComplete(ms._chain_generation)
+    stop(66)
+    play(nil, 2, 66) -- last known account after Log out
+    account("another"); play(nil, 1, 0)
+    reset()
+    for _, durations in ipairs({ {}, {.12025,.1805}, {.1,.2,.2} }) do
+        index(files, durations)
+        play(172.5, 2, 52.25)
+        offline = true
+        stop(55)
+        eq(app:_getSavedPosition(files[2]), 55, "legacy save with uncertain lengths")
+        play(nil, 1, 0)
+    end
+    index({files[1]}, {.12025}, 120.25)
+    play(75, nil, 75)
+    offline = true
+    stop(89)
+    play(nil, nil, 89)
+    reset()
+    index(files, {120.25,180.5,299.25})
+    play(172.5, 2, 52.25)
+    offline = true
+    engine:setSpeed(1.5)
+    tick()
+    eq(app:_getSavedPosition(files[2]), 142.25)
+    play(nil, 2, 142.25)
+    local skip
+    engine.seek = function(_, n) skip=n end
+    ms:skipForward(30); eq(skip,30)
+    ms:skipBack(15); eq(skip,-15)
+    ms:seekToChapter(3)
+    eq(engine.current_path, files[3])
+    eq(engine._seek_offset, 0)
+    eq(ms._abs_item_id, nil, "a chapter change starts no new sync")
+    stop(88)
+    play(nil, 3, 88)
+    app:_clearPosition(files[1])
+    play(nil, 1, 0)
+    ms:_onPlaybackComplete(ms._chain_generation)
+    eq(engine.current_path, files[2])
+    eq(ms._abs_item_id, nil, "automatic advance starts no new sync")
+    stop(67)
+    play(nil, 2, 67)
+    if baseline then play(nil, 1, 0, baseline) end
+
+    local function same(a, b)
+        if type(a) ~= "table" or type(b) ~= "table" then return eq(a, b, "request field") end
+        for k, v in pairs(a) do same(v, b[k]) end
+        for k in pairs(b) do check(a[k] ~= nil, "request field " .. k) end
+    end
+    -- Compare the decision and next Stop with the installed plugin on the same index.
+    local function anotherDevice(root, remote)
+        reset()
+        play(200, 2, 79.75, root)
+        offline = true
+        os.time = function() return 1700000000 end
+        stop(79.75)
+        trace = {}
+        play(remote, 2, remote - 120.25, root)
+        k.ui.advance(8)
+        k.ui.tick()
+        os.time = function() return 1700000008 end
+        stop()
+        os.time = now
+        eq(#trace, 2, "one GET and one Stop")
+        eq(trace[2] and trace[2].body.currentTime, remote + 8, "Stop follows the server")
+        local requests = trace
+        trace = nil
+        return requests
+    end
+    for _, remote in ipairs({170, 230}) do
+        local actual = anotherDevice(nil, remote)
+        if baseline then same(actual, anotherDevice(baseline, remote)) end
+    end
+    reset()
+    app:_savePosition(files[1], 60)
+    play(200, 2, 79.75)
+    offline = true
+    stop(79.75)
+    play(nil, 2, 79.75) -- file one has not changed since the later Stop
+    play("none", 2, 79.75)
+    local first = store.audio_positions[app:_getAudioPositionKey(files[1])]
+    first.timestamp = first.timestamp + 1
+    play(nil, 1, 60) -- same time in the book, newer record
+    first.timestamp = first.timestamp - 1
+    first.position = 61
+    play(nil, 1, 61) -- different place at the same timestamp
+    first.position = 60
+    play(90, 1, 60) -- the original first-file time still wins within a minute
+    play(120, 1, 60)
+    play(121, 2, .75)
+
+    -- A later Stop supersedes the timer save in the starting file.
+    local function transition(root, how, start)
+        reset()
+        trace = {}
+        local target = how == "automatic" and start + 1 or 3
+        if start == 1 then play("none", 1, 0, root) else play(172.5, 2, 52.25, root) end
+        app:_startAbsSyncTimer()
+        k.ui.advance(60)
+        eq(#trace, 2, "one GET and one timer request")
+        if start == 1 then eq(app:_getSavedPosition(files[1]), 60, "timer saved file one") end
+        if how == "automatic" then ms:_onPlaybackComplete(ms._chain_generation) else ms:seekToChapter(3) end
+        eq(engine.current_path, files[target], how)
+        k.ui.advance(60)
+        k.ui.advance(60)
+        UI:unschedule(app._abs_sync_tick)
+        stop()
+        eq(#trace, 2, "no new timer or Stop request after " .. how)
+        eq(app:_getSavedPosition(files[target]), 120, "later file after " .. how)
+        local requests = trace
+        trace = nil
+        if not root then play(nil, target, 120) end
+        return requests
+    end
+    for start = 1, 2 do
+        for _, how in ipairs({"automatic", "chapters"}) do
+            local actual = transition(nil, how, start)
+            if baseline then same(actual, transition(baseline, how, start)) end
+        end
+    end
+
+    -- Playing file one again and stopping there replaces the later place.
+    transition(nil, "automatic", 1)
+    play(90, 1, 60)
+    offline = true
+    k.ui.advance(8)
+    k.ui.tick()
+    stop()
+    play(nil, 1, 68)
+
+    -- The optional clean plugin runs the identical course through the same HTTP recorder.
+    local function course(root, durations)
+        reset()
+        index(files, durations)
+        trace = {}
+        play(172.5, 2, 52.25, root)
+        engine.getPosition = function() return 83 end
+        tick()
+        eq(#trace, 2, "open and timer only")
+        stop(95)
+        eq(#trace, 3, "one Stop request")
+        app._abs_sync:recordProgress("b", "other", 86, 3600, false)
+        app._abs_sync:recordProgress("c", "another", 102, 720, false)
+        app._abs_sync:flush(client)
+        local requests = trace
+        trace = nil
+        eq(#requests, 4, "open, timer, Stop, batch")
+        eq(requests[1].method, "GET")
+        eq(requests[2].method, "POST")
+        eq(requests[3].method, "POST")
+        eq(requests[4].url, "https://audio.example/api/session/local-all")
+        eq(#requests[4].body, 2, "unchanged batch form")
+        return requests
+    end
+    local actual = course(nil, lengths)
+    eq(actual[2].body.currentTime, 203.25, "timer in whole seconds")
+    eq(actual[3].body.currentTime, 215.25, "stop in whole seconds")
+    eq(actual[3].body.duration, 600, "book duration")
+    if baseline then
+        local previous = course(baseline, lengths)
+        -- Only the two corrected numbers and their encoded byte count can differ.
+        for i = 2, 3 do
+            local a, b = actual[i], previous[i]
+            eq(b.body.currentTime, (i == 2 and 83 or 95) + .12025)
+            check(math.abs(b.body.duration - .6) < 1e-9)
+            eq(a.body.duration, 600)
+            a.body.duration, a.body.currentTime = b.body.duration, b.body.currentTime
+            a.headers["Content-Length"] = b.headers["Content-Length"]
+        end
+        same(actual, previous)
+        for _, ds in ipairs({{}, {.1,.2,.2}, {120.25,180.5,299.25}}) do
+            same(course(nil, ds), course(baseline, ds))
+        end
+    end
+    offline = false
+end
+
+-- 25. Without Fern's window the plugin's screens still work, on KOReader's own widgets.
 package.loaded.fern_window, package.loaded.fern_wait = nil, nil
 books = { item("a", "A Hollow Sky", "Sasha Wren", 8.2) }
 local menu

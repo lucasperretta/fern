@@ -3,6 +3,7 @@
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-auto-sync-default.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- Storyteller Sync when the Kobo goes to sleep, behind the Sleep screen and without a word:
 --   * with Wi-Fi on, one write of the page reached before Wi-Fi powers off;

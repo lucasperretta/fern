@@ -20,6 +20,7 @@
 -- covers: patches/FernBluetoothPopup.lua patches/FernConnectionActions.lua patches/FernLightWindow.lua
 -- covers: patches/FernNumber.lua patches/FernWindow.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- The Home footer: the place of its buttons, the page count that opens Go to page, More, Sort, Cloud, and what
 -- it shows while selecting books and in the folders above Home.

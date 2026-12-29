@@ -6,7 +6,7 @@ take the shared window of FernWindow.lua: paper, one line around it and no
 shadow, a serif title, wide buttons with one filled main action, choices as
 rows, and long text on pages. FernFields.lua draws them. This file attaches
 it to the stock classes and keeps the rules every caller relies on:
-- callbacks, labels, holds, timeouts, refresh types and the ways out stay the
+- callbacks, labels, holds, timeouts and the ways out stay the
   caller's. When a hook can't attach, the stock dialog opens in a Fern frame;
 - a page button turns a page of long text or rows. Otherwise it leaves a
   dialog that a tap outside would leave, the same way (stock binds only a
@@ -420,6 +420,42 @@ do
     local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
     if ok and InfoMessage.init then
         local init = InfoMessage.init
+        -- A timed notice left its outline on Home. Upgrade only stock's own dismissal
+        -- when it still stands alone after paint. A replacement window keeps its refresh.
+        local closeMessage = InfoMessage.onCloseWidget
+        if closeMessage and Device.model == "Kobo_monza" then
+            function InfoMessage:onCloseWidget(...)
+                local result = closeMessage(self, ...)
+                local chrome = package.loaded.kobo_reader_chrome
+                if self.timeout and not self.invisible and not self.no_refresh_on_close and not self._plugin_chrome
+                        and not Screen.night_mode and not G_reader_settings:isTrue("avoid_flashing_ui")
+                        and chrome and chrome.hasHomeStatusBar then
+                    local ui = require("ui/uimanager")
+                    local box = self.movable and self.movable.dimen
+                    local function clearNotice()
+                        local queue = ui._refresh_stack
+                        if not box or type(queue) ~= "table" or getmetatable(queue)
+                                or not chrome.hasHomeStatusBar(ui:getTopmostVisibleWidget()) then return end
+                        -- Inspect the entire queue before changing anything. A different layout stays stock.
+                        local target, count = nil, 0
+                        for index, entry in pairs(queue) do
+                            if type(index) ~= "number" or index < 1 or index > #queue or index % 1 ~= 0
+                                    or type(entry) ~= "table" or getmetatable(entry)
+                                    or type(entry.mode) ~= "string" or type(entry.region) ~= "table"
+                                    or type(entry.dither) ~= "boolean" then return end
+                            count = count + 1
+                            if entry.mode == "ui" and rawequal(entry.region, box) then target = entry end
+                        end
+                        if count == #queue and target then target.mode = "full" end
+                    end
+                    -- Run after the other refresh callbacks. KOReader replaces the rectangle on a merge.
+                    ui:setDirty(nil, function()
+                        ui:setDirty(nil, function() pcall(clearNotice) end)
+                    end)
+                end
+                return result
+            end
+        end
         local PICTURE = 40 -- FernWindow's space at the sides
         -- Stock's widget frees its picture with itself, also when stock builds
         -- the message again with smaller text. Here the picture stays until

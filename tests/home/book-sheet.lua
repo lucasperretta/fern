@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/2-kobo-home-sheets.lua patches/FernHardcover.lua patches/FernHardcoverCover.lua
 -- covers: patches/FernScrollBar.lua patches/KoboPopup.lua patches/KoboPressFeedback.lua
 -- covers: patches/KoboTheme.lua patches/KoboThemeLoad.lua patches/kobo-menu-icons/green/book-check.svg
@@ -12,6 +13,7 @@
 -- covers: patches/kobo-menu-icons/muted/arrow.svg patches/storyteller-home/StorytellerBookActions.lua
 -- covers: patches/kobo-menu-icons/green/download.svg patches/kobo-menu-icons/green/mark.svg
 -- covers: patches/kobo-menu-icons/muted/pen-off.svg
+-- covers: patches/kobo-menu-icons/green/cloud.svg
 -- tier: everyday
 -- The Home book sheet of a book on the Kobo: its pages and what each row does, Back to the row it came from,
 -- Remove download, Reset reading progress, Select books, and the buttons plugins add. Without Home's sheets, the plain popup.
@@ -22,9 +24,104 @@ local S, B = T.use("sheets"), T.use("book-sheet")
 local top, labels, row, tap, back = S.top, S.labels, S.row, S.tap, S.back
 local PATH, manager, chooser = B.path, B.manager, B.chooser
 
+do -- A miss lasts only for this sheet and this copy of the book.
+    local info = require("apps/filemanager/filemanagerbookinfo")
+    local props, cover = info.getDocProps, info.getCoverImage
+    local reads, lookups = 0, 0
+    function info.getDocProps(...) reads = reads + 1; return props(...) end
+    function info.getCoverImage() lookups = lookups + 1 end
+    local sheet = B.openLocal()
+    local hills = sheet.header_cover
+    tap("Book details"); back()
+    tap("More actions"); back()
+    eq(lookups, 1, "Back never reopens the book for the same missing cover")
+    eq(reads, 1, "Back reuses the book metadata")
+    check(hills and rawequal(hills, sheet.header_cover), "Back reuses Hills")
+    local lfs = require("libs/libkoreader-lfs")
+    local attributes = lfs.attributes
+    function lfs.attributes(path, field)
+        if path == PATH and not field then return { mode = "file", ino = 2 } end
+        return attributes(path, field)
+    end
+    sheet:refresh()
+    eq(lookups, 2, "a replacement file gets its own lookup")
+    lfs.attributes = attributes
+    S.close()
+    B.openLocal()
+    eq(lookups, 3, "a new sheet looks again")
+    S.close()
+    info.getDocProps, info.getCoverImage = props, cover
+end
+
+do -- Indexing can finish while Book details is open.
+    local bb = require("ffi/blitbuffer").new(31, 47)
+    local images = require("ui/renderimage")
+    local scale, db = rawget(images, "scaleBlitBuffer"), package.loaded.bookinfomanager
+    local info = require("apps/filemanager/filemanagerbookinfo")
+    local props, text = info.getDocProps, B.entry.text
+    local title, author, reads = nil, nil, 0
+    function info.getDocProps(_, path, _book_props, no_open_document)
+        eq(path, PATH, "reads this book's metadata")
+        check(no_open_document, "reads metadata without opening the book")
+        reads = reads + 1
+        return { title = title, authors = author }
+    end
+    B.entry.text = "new-book.epub"
+    B.entry.storyteller_sort = { title = B.entry.text }
+    manager.coverbrowser = { getBookInfo = function()
+        return { cover_fetched = true, has_cover = title ~= nil, title = title, authors = author }
+    end }
+    package.loaded.bookinfomanager = { getBookInfo = function() return { cover_bb = bb } end }
+    images.scaleBlitBuffer = function(_, image) return image end
+    local sheet = B.openLocal()
+    eq(sheet.title, "new-book.epub", "the file name while indexing")
+    check(sheet.header_cover and sheet.header_cover ~= bb, "Hills before the real picture arrives")
+    tap("Book details")
+    eq(reads, 1, "an unchanged index row keeps the cached metadata")
+    S.changes()
+    title, author = "Tides of Verdance", "E. L. Fernsby"
+    back()
+    eq(sheet.title, title, "Back shows the newly indexed title")
+    eq(sheet.header_detail, author, "Back shows the newly indexed author")
+    eq(S.changes(), 1, "the new picture needs no second refresh")
+    check(rawequal(sheet.header_cover, bb), "Back shows the newly indexed cover")
+    eq(reads, 2, "an index change rereads the metadata once")
+    sheet:refresh()
+    eq(reads, 2, "a fresh copy of the same index row keeps the metadata")
+    title = "Tides of Verdance, revised"
+    sheet:refresh()
+    eq(sheet.title, title, "a later title change is picked up with a thumbnail in place")
+    eq(reads, 3, "the later change rereads the metadata once")
+    S.close()
+    info.getDocProps, B.entry.text, B.entry.storyteller_sort = props, text, nil
+    local lfs = require("libs/libkoreader-lfs")
+    local attributes, lookup, render = lfs.attributes, B.controller.coverFor, rawget(images, "renderImageFile")
+    local file, version, reads = "/covers/example.jpg", 1, 0
+    function B.controller:coverFor() return file end
+    function lfs.attributes(path, field)
+        if path == file then return { mode = "file", size = 120, modification = version } end
+        return attributes(path, field)
+    end
+    function images:renderImageFile()
+        reads = reads + 1
+        return require("ffi/blitbuffer").new(31, 47)
+    end
+    sheet = B.openCloud()
+    local original = sheet.header_cover
+    sheet:refresh()
+    eq(reads, 1, "an unchanged file keeps its thumbnail")
+    version = 2
+    sheet:refresh()
+    check(reads == 2 and not rawequal(sheet.header_cover, original), "a new picture at the same path replaces the thumbnail")
+    S.close()
+    lfs.attributes, B.controller.coverFor, images.renderImageFile = attributes, lookup, render
+    manager.coverbrowser, images.scaleBlitBuffer, package.loaded.bookinfomanager = nil, scale, db
+end
+
 do -- The pages.
     local sheet = B.openLocal()
     check(sheet.kobo_sheet and sheet.title == "Tides of Verdance" and sheet.header_book, "the heading names the book")
+    check(sheet.header_cover and sheet.header_cover:getWidth() > 0, "Hills fills the Home book sheet heading")
     eq(sheet.header_detail, "E. L. Fernsby", "and its author, not where it is")
     eq(labels(), "Open book | Add to collection | Book details | Reading status | More actions", "the first page")
     check(not row("Open book").arrow and row("More actions").arrow and row("Reading status").arrow, "arrows lead somewhere")

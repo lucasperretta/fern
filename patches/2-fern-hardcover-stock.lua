@@ -98,17 +98,47 @@ local function hookMenu(module_name, item_name, is_list)
     end
     local OverlapGroup = is_list and require("ui/widget/overlapgroup")
     local VerticalGroup = is_list and require("ui/widget/verticalgroup")
+    -- The stock list reserves a small frame for an indexed book. Its
+    -- loading row has no picture slot. The stock grid has a slot in both.
+    local fake = not is_list and userpatch.getUpValue(stock_update, "FakeCover")
+    local function replaceMissing(row, center, frame)
+        local width, height
+        if is_list and getmetatable(frame) == FrameContainer and child(frame, nil)
+                and getmetatable(frame[1]) == CenterContainer then
+            width, height = frame[1].dimen.w, frame[1].dimen.h
+        elseif fake and getmetatable(frame) == fake then
+            height = row.height
+            width = math.min(row.width, math.floor(height * 2 / 3))
+        else
+            return
+        end
+        local manager = require("bookinfomanager")
+        local ok, info = pcall(manager.getBookInfo, manager, row.filepath, false)
+        local bb = dofile(directory .. "FernHills.lua").grid(row.entry, ok and info, math.floor(width), height)
+        local image = ImageWidget:new{ image = bb, image_disposable = true }
+        if is_list then
+            frame[1]:free()
+            frame[1] = image
+        else
+            frame:free()
+            center[1] = FrameContainer:new{ margin = 0, bordersize = 0, padding = 0, image }
+        end
+        row.menu._has_cover_images = true
+        decorate(image)
+    end
     wrapped_items[item] = true
     function item:update(...)
         local result = update(self, ...)
-        if type(self.menu) == "table" and stock_menus[self.menu.name] and self._has_cover_image
+        if type(self.menu) == "table" and stock_menus[self.menu.name] and self.do_cover_image
                 and not (self.is_directory or self.file_deleted) then
             local center = child(self._underline_container)
             if is_list then
                 center = child(child(center, VerticalGroup, 2), OverlapGroup)
             end
             local frame = child(center, CenterContainer)
-            if type(frame) == "table" and frame.padding == 0 and frame.margin == 0 then
+            if frame and not self._has_cover_image then
+                replaceMissing(self, center, frame)
+            elseif type(frame) == "table" and frame.padding == 0 and frame.margin == 0 then
                 decorate(child(frame, FrameContainer))
             end
         end
@@ -129,9 +159,18 @@ if stockFunction(genBookInfoGroup, "/ui/widget/bookstatuswidget.lua")
     function BookStatus:genBookInfoGroup(...)
         local center = genBookInfoGroup(self, ...)
         -- The Sleep screen uses the same widget in read-only mode.
-        if not self.readonly then
-            decorate(child(child(center, CenterContainer), HorizontalGroup, 2))
+        local group = child(center, CenterContainer)
+        local picture = child(group, HorizontalGroup, 2)
+        if not self.readonly and getmetatable(picture) == CenterContainer and #group == 2 then
+            local props = self.ui.doc_props or {}
+            local h = center.dimen.h
+            local w = math.min(math.floor(h * 2 / 3), center.dimen.w - group[1].width - picture.dimen.w)
+            local face = dofile(directory .. "FernHills.lua").face(props.title or props.display_title,
+                props.authors, w, h, props.language, self.ui.document and self.ui.document.file)
+            picture = ImageWidget:new{ image = face, image_disposable = true }
+            table.insert(group, 2, picture)
         end
+        decorate(picture)
         return center
     end
 else

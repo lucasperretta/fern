@@ -127,13 +127,15 @@ stalled = true
 local reason
 local began = W.k.clock
 scan(true, true, function(status) reason = status end)
+local hung = W.workers[#W.workers]
+eq(hung.pid, W.quiet.connection.pid, "track the scan separately from the launch status read")
 W.pass(LIMIT - 1)
 eq(reason, nil, "the scan has 65 s")
 W.wait(function() return reason end, 10)
 eq(reason, "failed", "and no more")
 eq((W.k.clock - began) / 1000000, LIMIT, "it ends at its limit")
 W.wait(function() return not W.quiet.cleanup end, 10)
-check(W.workers[1].stopped and W.workers[1].collected, "the worker that hung is stopped and collected")
+check(hung.stopped and hung.collected, "the worker that hung is stopped and collected")
 
 -- Wi-Fi was off and the reader waits for the list: KOReader's own scan and client over a wpa_supplicant that is a
 -- stand-in. A scan takes 1.5 s and is followed by "network not found" when no saved network was in it, and nothing

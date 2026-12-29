@@ -88,6 +88,60 @@ eq(ask("Delete Mr. Fox. Tales.epub?"), "Delete Mr. Fox. Tales.epub? / -")
 
 -- ── Messages ────────────────────────────────────────────────────────────
 local InfoMessage = require("ui/widget/infomessage")
+do
+    local home = { paintTo = noop, handleEvent = noop, dithered = true }
+    local chrome = package.loaded.kobo_reader_chrome
+    package.loaded.kobo_reader_chrome = { hasHomeStatusBar = function(window) return window == home end }
+    show(home)
+    local function dismiss(options, expected)
+        local notice = show(InfoMessage:new(options))
+        local box = notice.movable.dimen:copy()
+        local before = #k.screen_refreshes
+        ui:close(notice)
+        ui:forceRePaint()
+        eq(#k.screen_refreshes, before + 1, "one update on dismissal")
+        local last = k.screen_refreshes[before + 1]
+        eq(last.mode, expected, "notice dismissal over Home")
+        check(last.x == box.x and last.y == box.y and last.w == box.w and last.h == box.h, "only the notice rectangle")
+    end
+    dismiss({ text = "Film", timeout = 1 }, "Full")
+    k.settings.avoid_flashing_ui = true
+    dismiss({ text = "Film", timeout = 1 }, "UI")
+    k.settings.avoid_flashing_ui = nil
+    dismiss({ text = "Wait…" }, "UI")
+    k.screen.night_mode = true
+    dismiss({ text = "Film", timeout = 1 }, "UI")
+    k.screen.night_mode = false
+    local notice = show(InfoMessage:new{ text = "Film", timeout = 1 })
+    local before = #k.screen_refreshes
+    ui:close(notice)
+    ui:setDirty(home, function() return "ui", k.screen:getSize() end)
+    ui:forceRePaint()
+    eq(#k.screen_refreshes, before + 1, "the joined update still goes once")
+    eq(k.screen_refreshes[before + 1].mode, "UI", "a later refresh of Home does not inherit a clearing flash")
+    -- Show only the notice callback an unfamiliar queue. Stock keeps its own queue.
+    for _, other in ipairs({ false, 42, {}, setmetatable({}, { __index = function() error("changed entry") end }) }) do
+        local timed = show(InfoMessage:new{ text = "Film", timeout = 1 })
+        local count = #k.screen_refreshes
+        ui:close(timed)
+        local saved
+        ui:setDirty(nil, function()
+            saved = ui._refresh_stack
+            ui._refresh_stack = { saved[1], other }
+            ui:setDirty(nil, function() ui._refresh_stack = saved end)
+        end)
+        local ok = pcall(ui.forceRePaint, ui)
+        check(ok, "an unknown entry cannot stop a repaint")
+        if not ok then
+            ui._refresh_stack, ui._refresh_func_stack = saved, {}
+            ui:forceRePaint()
+        end
+        eq(#k.screen_refreshes, count + 1, "one stock update")
+        eq(k.screen_refreshes[count + 1].mode, "UI", "unknown queue leaves the entire request alone")
+    end
+    ui:close(home)
+    package.loaded.kobo_reader_chrome = chrome
+end
 local dismissed = 0
 local function message(more)
     more.dismiss_callback = function() dismissed = dismissed + 1 end

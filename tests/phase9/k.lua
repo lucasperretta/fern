@@ -292,6 +292,40 @@ for _i, land in ipairs({ false, true }) do
     k.ui.reset()
 end
 
+-- A long preview must leave both the footer and the Undo bar clear.
+for _, land in ipairs({ true, false }) do
+    scene(land)
+    local ui, marks = book()
+    local text = ("An invented passage with a little more text than can be shown. "):rep(49)
+    marks[1].text, marks[1].note = text, text
+    ui.annotation.annotations = { marks[1] }
+    G_reader_settings:saveSetting("bookmarks_items_max_lines", 10)
+    for _, size in ipairs({ false, 42 }) do
+        G_reader_settings:saveSetting("bookmarks_items_font_size", size or nil)
+        local list = Marks.open(ui)
+        local v = list.view
+        local function press(id)
+            local button = assert(v:control(id))
+            local row = assert(v:control(list:all()[1].id))
+            check(row.y + row.h <= button.y, "the preview ends above " .. id)
+            v:onGesture{ ges = "tap", pos = { x = v.dimen.x + button.x + button.w / 2,
+                y = v.dimen.y + button.y + button.h / 2 } }
+        end
+        press("search")
+        check(top().inputs and top().inputs.query, "a tap on Search opens the search field")
+        k.ui.reset()
+        list = Marks.open(ui)
+        v = list.view
+        press("select")
+        check(list.pick, "a tap on Select selects marks")
+        list.bar = { dimen = { y = 980 } }
+        list:refresh()
+        local row = assert(v:control(list:all()[1].id))
+        check(row.y + row.h <= 968, "space for Undo")
+        k.ui.reset()
+    end
+end
+
 -- ── What every install has saved ────────────────────────────────────────
 -- Texts laid out or measured, and their bytes, since the last call.
 local function layouts()
@@ -527,6 +561,23 @@ do
     end
     local l = browse()
     eq(#l:hits(), 3, "the marks of both books")
+    -- Count actual book reads while building headings, independently of timing.
+    local function headings(kind, expected)
+        local hits, reads = l:hits(kind), 0
+        local sample = {}
+        for i, m in ipairs(hits) do
+            sample[i] = setmetatable({}, { __index = function(_, field)
+                if field == "book" then reads = reads + 1 end
+                return m[field]
+            end })
+        end
+        local view = { section = function(_, _, _, _, o) return o.value end }
+        eq(l.src.head(l, view, hits[1], sample), expected, "count the visible marks in the first book")
+        eq(l.src.head(l, view, hits[#hits], sample), "1", "the second book has one mark")
+        check(reads <= #hits, "headings share one pass over the filtered marks")
+    end
+    headings("all", "2")
+    headings("note", "1")
     -- A mark added to that book since the list opened stays.
     table.insert(files["/books/a.epub"], mark(9))
     l:remove({ l:all()[1] })

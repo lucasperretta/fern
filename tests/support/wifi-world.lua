@@ -328,7 +328,7 @@ return function(T)
             turnOffWifi = function(_, done)
                 W.note("turn off")
                 W.radio.on, W.radio.connected = false, false
-                if done then done() end
+                if done then done(0) end
                 return 0
             end,
         }

@@ -1,0 +1,227 @@
+diff --git a/frontend/apps/reader/modules/readerannotation.lua b/frontend/apps/reader/modules/readerannotation.lua
+--- a/frontend/apps/reader/modules/readerannotation.lua
++++ b/frontend/apps/reader/modules/readerannotation.lua
+@@ -148,6 +148,7 @@
+     if self:importAnnotations() then
+         needs_update = true
+     end
++    for _, item in ipairs(self.annotations or {}) do item.is_tmp = nil end
+     if needs_update or needs_sort then
+         self.ui:registerPostReaderReadyCallback(function()
+             self:updateAnnotations(needs_update, needs_sort)
+diff --git a/frontend/apps/reader/modules/readerbookmark.lua b/frontend/apps/reader/modules/readerbookmark.lua
+--- a/frontend/apps/reader/modules/readerbookmark.lua
++++ b/frontend/apps/reader/modules/readerbookmark.lua
+@@ -1372,15 +1372,15 @@
+     return true
+ end
+
+-function ReaderBookmark:setBookmarkNote(item_or_index, is_new_note, new_note, caller_callback)
++function ReaderBookmark:setBookmarkNote(item_or_index, is_new_note, new_note, caller_callback, commit)
+     local item, index
+-    if self.bookmark_menu then
++    if not commit and self.bookmark_menu then
+         item = item_or_index -- in item_table
+         index = self:getBookmarkItemIndex(item)
+     else -- from Highlight
+         index = item_or_index
+     end
+-    local annotation = self.ui.annotation.annotations[index]
++    local annotation = commit and item_or_index or self.ui.annotation.annotations[index]
+     local type_before = item and item.type or self.getBookmarkType(annotation)
+     local input_text = annotation.note
+     if new_note then
+@@ -1423,11 +1423,18 @@
+                     is_enter_default = true,
+                     callback = function()
+                         local value = input_dialog:getInputText()
++                        if commit then
++                            annotation.note = value ~= "" and value or nil
++                            if commit() then caller_callback() end
++                            UIManager:close(input_dialog)
++                            return
++                        end
+                         self.ui.highlight:writePdfAnnotation("content", annotation, value)
+                         if value == "" then -- blank input deletes note
+                             value = nil
+                         end
+                         annotation.note = value
++                        if value then annotation.is_tmp = nil end
+                         local type_after = self.getBookmarkType(annotation)
+                         if type_before ~= type_after then
+                             if type_before == "highlight" then
+diff --git a/frontend/apps/reader/modules/readerhighlight.lua b/frontend/apps/reader/modules/readerhighlight.lua
+--- a/frontend/apps/reader/modules/readerhighlight.lua
++++ b/frontend/apps/reader/modules/readerhighlight.lua
+@@ -2208,12 +2208,14 @@
+     end
+ end
+
+-function ReaderHighlight:saveHighlight(extend_to_sentence)
++function ReaderHighlight:saveHighlight(extend_to_sentence, prepare_only)
+     logger.dbg("save highlight")
+     if self.hold_pos and not self.selected_text then
+         self:highlightFromHoldPos()
+     end
+     if self.selected_text and self.selected_text.pos0 and self.selected_text.pos1 then
++        -- Sentence expansion supplies geometry and text only.
++        local selection = self.selected_text.extension_start and self.selected_text
+         local pg_or_xp
+         if self.ui.rolling then
+             if extend_to_sentence then
+@@ -2226,28 +2228,55 @@
+         else
+             pg_or_xp = self.selected_text.pos0.page
+         end
++        selection = selection or self.selected_text
+         local item = {
+             page = self.ui.paging and self.selected_text.pos0.page or self.selected_text.pos0,
+             pos0 = self.selected_text.pos0,
+             pos1 = self.selected_text.pos1,
+             text = util.cleanupSelectedText(self.selected_text.text),
+-            datetime = self.selected_text.datetime,
+-            drawer = self.selected_text.drawer or self.view.highlight.saved_drawer,
+-            color = self.selected_text.color or self.view.highlight.saved_color,
+-            note = self.selected_text.note,
++            datetime = selection.datetime,
++            drawer = selection.drawer or self.view.highlight.saved_drawer,
++            color = selection.color or self.view.highlight.saved_color,
++            note = selection.note,
+             chapter = self.ui.toc:getTocTitleByPage(pg_or_xp),
+         }
+         if self.ui.paging then
+             item.pboxes = self.selected_text.pboxes
+             item.ext = self.selected_text.ext
+-            self:writePdfAnnotation("save", item)
+-        end
+-        local index = self.ui.annotation:addItem(item)
+-        self.view.footer:maybeUpdateFooter()
+-        self.ui:handleEvent(Event:new("AnnotationsModified",
+-            { item, nb_highlights_added = 1, index_modified = index, modify_datetime = self.selected_text.is_extended }))
+-        return index
+-    end
++        end
++        if prepare_only then return item end
++        return self:storeHighlight(item, selection.extension_start)
++    end
++end
++
++function ReaderHighlight:storeHighlight(item, start)
++    local annotation = self.ui.annotation
++    local old
++    if start and not start.is_tmp then
++        -- Only the very same mark may be replaced.
++        old = util.arrayContains(annotation.annotations, start)
++        if not old then return end
++    end
++    if self.ui.paging and not old then self:writePdfAnnotation("save", item) end
++    local index = annotation:addItem(item)
++    local changes = { item, index_modified = index, nb_highlights_added = 1 }
++    if old then
++        -- Insert in reading order before removing the original. Observers
++        -- see one edit, with both ranges for invalidating cached pages.
++        table.remove(annotation.annotations, index <= old and old + 1 or old)
++        if index > old then index = index - 1 end
++        changes = { item, start }
++        self:writePdfAnnotation("delete", start)
++        if self.ui.paging then self:writePdfAnnotation("save", item) end
++    end
++    if start then
++        changes.nb_notes_added = (item.note and 1 or 0) - (old and start.note and 1 or 0)
++        changes.nb_highlights_added = (old and 0 or 1) - changes.nb_notes_added
++    end
++    if self.ui.paging and start and item.note then self:writePdfAnnotation("content", item, item.note) end
++    self.view.footer:maybeUpdateFooter()
++    self.ui:handleEvent(Event:new("AnnotationsModified", changes))
++    return index
+ end
+
+ function ReaderHighlight:writePdfAnnotation(action, item, content)
+@@ -2322,6 +2351,17 @@
+ end
+
+ function ReaderHighlight:addNote(text)
++    local start = self.selected_text and self.selected_text.extension_start
++    if start then
++        -- The editor can outlive the choices. A pending range belongs
++        -- to this book and becomes a mark only on Save.
++        local document = self.ui.document
++        return self:showHighlightPrompt(function(item)
++            self:editNote(item, false, text, function()
++                return self.ui.document == document and self:storeHighlight(item, start)
++            end)
++        end, nil, true)
++    end
+     self:showHighlightPrompt(function(index)
+         if text then -- called from Translator to save translation to note
+             self:clear()
+@@ -2330,13 +2370,13 @@
+     end)
+ end
+
+-function ReaderHighlight:editNote(index, is_new_note, text)
++function ReaderHighlight:editNote(index, is_new_note, text, commit)
+     local note_updated_callback = function()
+         if self.view.highlight.note_mark then -- refresh note marker
+             UIManager:setDirty(self.dialog, "ui")
+         end
+     end
+-    self.ui.bookmark:setBookmarkNote(index, is_new_note, text, note_updated_callback)
++    self.ui.bookmark:setBookmarkNote(index, is_new_note, text, note_updated_callback, commit)
+ end
+
+ function ReaderHighlight:editHighlightStyle(index)
+@@ -2390,7 +2430,7 @@
+     UIManager:show(color_selector)
+ end
+
+-function ReaderHighlight:showHighlightPrompt(caller_callback, prompt)
++function ReaderHighlight:showHighlightPrompt(caller_callback, prompt, prepare_only)
+     if self.highlight_dialog then
+         UIManager:close(self.highlight_dialog)
+         self.highlight_dialog = nil
+@@ -2402,12 +2442,12 @@
+
+     local do_highlight = function(select_color)
+         if select_color then
+-            self:showHighlightPrompt(caller_callback, "color")
++            self:showHighlightPrompt(caller_callback, "color", prepare_only)
+         else
+-            local index = self:saveHighlight(true)
++            local result = self:saveHighlight(true, prepare_only)
+             self:clear()
+             if caller_callback then
+-                caller_callback(index)
++                caller_callback(result)
+             end
+         end
+     end
+@@ -2458,6 +2498,15 @@
+ end
+
+ function ReaderHighlight:startSelection(index)
++    -- Only Extend on an existing mark saves immediately. Adding a note
++    -- during selection keeps the choices at the end of the range.
++    self.extend_existing = index ~= nil
++    local start = self.selected_text and self.selected_text.extension_start
++    if not index and start and not start.is_tmp then
++        -- Extend selection again from the choices without saving a new mark.
++        index = util.arrayContains(self.ui.annotation.annotations, start)
++        if not index then return end
++    end
+     if index then -- extend existing highlight
+         UIManager:setDirty(self.dialog, "ui", self.view.flipping:getRefreshRegion())
+     else -- new highlight
+@@ -2520,9 +2569,10 @@
+         -- true to draw
+         new_text = self.ui.document:getTextFromXPointers(new_pos0, new_pos1, true)
+     end
+-    self:deleteHighlight(self.highlight_idx) -- starting fragment
++    if item1.is_tmp then self:deleteHighlight(self.highlight_idx) end
+     self.selected_text = {
+-        is_extended = not item1.is_tmp,
++        extension_start = item1,
++        is_extended = self.extend_existing,
+         datetime = item1.datetime,
+         drawer = item1.drawer,
+         color = item1.color,

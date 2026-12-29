@@ -145,7 +145,7 @@ diff --git a/StorytellerAuth.lua b/StorytellerAuth.lua
 diff --git a/StorytellerBookLink.lua b/StorytellerBookLink.lua
 --- a/StorytellerBookLink.lua
 +++ b/StorytellerBookLink.lua
-@@ -9,56 +9,153 @@
+@@ -9,56 +9,155 @@
  
  local StorytellerBookLink = {}
  
@@ -287,11 +287,13 @@ diff --git a/StorytellerBookLink.lua b/StorytellerBookLink.lua
 +
 +    -- A title alone cannot distinguish editions. Only a unique size
 +    -- match breaks a tie. An ambiguous title also rules out a filename guess.
-+    local file = plugin.ui.document.file
++    local file, stat = plugin.ui.document.file, plugin.ui.document.fern_stat
++    local size
++    if stat then size = stat.size
++    elseif file then size = require("libs/libkoreader-lfs").attributes(file, "size") end
 +    local function match(name)
 +        if not name or name == "" then return false end
 +        local first, count, exact, matches = nil, 0, nil, 0
-+        local size = file and require("libs/libkoreader-lfs").attributes(file, "size")
          for _, book in ipairs(books) do
 -            if book.title and book.title:lower() == lower_title then
 -                logger.dbg("StorytellerSync: Matched by title:", book.title)
@@ -341,7 +343,7 @@ diff --git a/StorytellerBookLink.lua b/StorytellerBookLink.lua
      end
  
      -- No auto-match — no automatic prompt on book open
-@@ -67,14 +164,23 @@
+@@ -67,14 +166,23 @@
  end
  
  function StorytellerBookLink.showBookLinkDialog(plugin)
@@ -366,7 +368,7 @@ diff --git a/StorytellerBookLink.lua b/StorytellerBookLink.lua
          Device:setIgnoreInput(false)
  
          if not ok or type(books) ~= "table" then
-@@ -96,7 +202,7 @@
+@@ -96,7 +204,7 @@
              return (a.title or "") < (b.title or "")
          end)
  
@@ -375,7 +377,7 @@ diff --git a/StorytellerBookLink.lua b/StorytellerBookLink.lua
          local buttons = {}
          for _i, book in ipairs(books) do
              local display_text = book.title or book.uuid
-@@ -107,9 +213,13 @@
+@@ -107,9 +215,13 @@
                  {
                      text = display_text,
                      callback = function()

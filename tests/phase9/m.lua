@@ -504,7 +504,7 @@ do
         return text
     end
     local data = read("docs/menu-redesign/panel.html")
-    for _, label in ipairs{ "Dot leaders", "Shrink bookmark font size to fit more text", "Show in items",
+    for _, label in ipairs{ "Shrink bookmark font size to fit more text", "Show in items",
             "Show separator between items", "Show highlight colors", "Also show default highlight color",
             "Books per calendar day", "Show hourly histogram in calendar days", "Document setting overrides" } do
         T.check(not data:find(label, 1, true), label)

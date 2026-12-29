@@ -1,6 +1,6 @@
 --[[--
 EPUB Media Overlay Parser -- Detect, parse, and extract timing data from EPUB 3 Media Overlays.
-Uses `unzip` CLI to extract files from the EPUB ZIP archive.
+Uses unzip and KOReader's archive reader to extract EPUB parts.
 Caches extracted audio to persistent storage (not /tmp, to avoid RAM exhaustion).
 
 @module koplugin.audiobook.epubmediaoverlay
@@ -903,6 +903,88 @@ function EpubMediaOverlay:partReady(path)
     return attr ~= nil and attr.mode == "file" and (not size or attr.size == size)
 end
 
+local function zipUInt(bytes, start, length)
+    local value = 0
+    for i = start + length - 1, start, -1 do value = value * 256 + bytes:byte(i) end
+    return value
+end
+
+-- Bound the directory scan before opening libarchive. Unzip handles large
+-- directories, split archives, ZIP64 and archives with comments as before.
+local function smallZipDirectory(epub)
+    local file = io.open(epub, "rb")
+    if not file then return false end
+    local offset = file:seek("end", -22)
+    local footer = offset and file:read(22)
+    file:close()
+    if not footer or #footer ~= 22 or footer:sub(1, 8) ~= "PK\005\006\000\000\000\000"
+            or footer:sub(21) ~= "\000\000" then return false end
+    local entries = zipUInt(footer, 11, 2)
+    local size = zipUInt(footer, 13, 4)
+    return entries > 0 and entries <= 512 and entries == zipUInt(footer, 9, 2)
+        and size <= 128 * 1024 and zipUInt(footer, 17, 4) + size == offset
+end
+
+-- Only bypass unzip for one regular member with the exact name and size.
+local function openPart(epub, member, size, ffi)
+    if not smallZipDirectory(epub) then return end
+    local ok, archiver = pcall(require, "ffi/archiver")
+    if not ok then return end
+    local loaded, lib = pcall(ffi.loadlib, "archive", "13")
+    if not loaded then return end
+    local reader = archiver.Reader:new()
+    if not reader:open(epub) then return end
+    local found = false
+    for entry in reader:iterate() do
+        if reader.index > 512 then
+            reader:close()
+            return
+        end
+        if entry.path == member then
+            if found or entry.mode ~= "file" or tonumber(entry.size) ~= size then
+                reader:close()
+                return
+            end
+            found = true
+        end
+    end
+    if found and not reader.err and reader:seek(member) then
+        -- Reader:seek reopens the archive and keeps its cached entry list.
+        -- Verify the header actually opened before using that stream.
+        local entry = reader.archive_entry
+        local name = lib.archive_entry_pathname(entry)
+        if name ~= nil and ffi.string(name) == member and lib.archive_entry_size(entry) == size
+                and lib.archive_entry_filetype(entry) == lib.AE_IFREG then return reader, lib end
+    end
+    reader:close()
+end
+
+-- Nil leaves the part untouched for unzip to try. Once a read or write fails
+-- keep the temporary file unpublished, including a CRC error at EOF.
+local function copyPartDirect(epub, member, size, buffer, to, go_on, ffi)
+    local reader, lib = openPart(epub, member, size, ffi)
+    if not reader then return nil end
+    local got, complete = 0, false
+    while not go_on or go_on() do
+        local count = tonumber(lib.archive_read_data(reader.archive, buffer, COPY_CHUNK))
+        if count == 0 then
+            complete = got == size
+            break
+        end
+        if count < 0 then
+            local err = lib.archive_error_string(reader.archive)
+            if got == 0 and err ~= nil and ffi.string(err):find("Unsupported ZIP compression method", 1, true) == 1 then
+                complete = nil
+            end
+            break
+        end
+        if got + count > size or tonumber(ffi.C.fwrite(buffer, 1, count, to)) ~= count then break end
+        got = got + count
+    end
+    reader:close()
+    return complete
+end
+
 --- Copy one part out of the EPUB: in a child process (overlayloader.lua), or
 -- in Fern's own for a jump to a part that isn't there yet.
 -- @param gentle    write in small pieces, for the copy behind the narration
@@ -919,28 +1001,36 @@ function EpubMediaOverlay:copyPart(path, gentle, go_on)
     if select(2, ffiutil.df(self._cache_dir)) < size then return false end
     local to = io.open(tmp, "wb")
     if not to then return false end
-    local member = self:_escapeUnzipMember(path:sub(#self._cache_dir + 2))
-    local from = io.popen("exec unzip -p " .. self:_quoteShell(self._epub_path) .. " "
-        .. self:_quoteShell(member) .. " 2>/dev/null")
     -- One buffer for all of it. A Lua string for each piece would pile up: the
     -- child has Fern's whole heap, and the collector falls behind with that.
     local ffi = require("ffi")
     require("ffi/posix_h")
     local buffer = ffi.new("char[?]", COPY_CHUNK)
-    local got, flushed = 0, 0
-    while from and not (go_on and not go_on()) do
-        local count = tonumber(ffi.C.fread(buffer, 1, COPY_CHUNK, from))
-        if count == 0 or tonumber(ffi.C.fwrite(buffer, 1, count, to)) ~= count then break end
-        got = got + count
-        if gentle and got - flushed >= COPY_FLUSH then
-            ffiutil.fsyncOpenedFile(to)
-            flushed = got
-        end
+    local member = path:sub(#self._cache_dir + 2)
+    local complete
+    if not gentle and size >= 32 * 1024 * 1024 and not member:find("[^%w_.%/-]")
+            and self:_validateZipMember(member) then
+        complete = copyPartDirect(self._epub_path, member, size, buffer, to, go_on, ffi)
     end
-    if from then from:close() end
+    if complete == nil then
+        local from = io.popen("exec unzip -p " .. self:_quoteShell(self._epub_path) .. " "
+            .. self:_quoteShell(self:_escapeUnzipMember(member)) .. " 2>/dev/null")
+        local got, flushed = 0, 0
+        while from and not (go_on and not go_on()) do
+            local count = tonumber(ffi.C.fread(buffer, 1, COPY_CHUNK, from))
+            if count == 0 or tonumber(ffi.C.fwrite(buffer, 1, count, to)) ~= count then break end
+            got = got + count
+            if gentle and got - flushed >= COPY_FLUSH then
+                ffiutil.fsyncOpenedFile(to)
+                flushed = got
+            end
+        end
+        if from then from:close() end
+        complete = got == size
+    end
     -- On storage before it gets its name: a power loss leaves no part that
     -- only looks whole.
-    local whole = got == size and to:flush() and ffiutil.fsyncOpenedFile(to, true)
+    local whole = complete and to:flush() and ffiutil.fsyncOpenedFile(to, true)
     whole = to:close() and whole and os.rename(tmp, path)
     if not whole then os.remove(tmp) end
     return whole and true or false

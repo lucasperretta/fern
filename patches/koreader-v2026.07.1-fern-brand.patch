@@ -50,3 +50,81 @@
          # Then siphon KOReader's language for i18n...
          if grep -q '\["language"\]' 'settings.reader.lua' 2>/dev/null; then
              usbms_lang="$(grep '\["language"\]' 'settings.reader.lua' | cut -d'"' -f4)"
+@@ -571,8 +580,76 @@
+             rm -rf "${USBMS_HOME}"
+             continue
+         fi
+-        env LANGUAGE="${usbms_lang}" ./usbms
++        # Only the temporary copy of KoboUSBMS needs firmware 6 battery paths.
++        # Leave the archive, the unpacked original and all USB decisions to KOReader.
++        fern_usbms_copy() (
++            case "$(cut -d, -f3,6 /mnt/onboard/.kobo/version 2>/dev/null)" in
++                6.*,*390) ;;
++                *) exit 1 ;;
++            esac
++            supply=/sys/class/power_supply
++            battery=bd71827_bat
++            if [ ! -r "$supply/$battery/status" ] || [ ! -r "$supply/$battery/capacity" ]; then
++                battery=battery
++                [ -r "$supply/battery/status" ] && [ -r "$supply/battery/capacity" ] || exit 1
++            fi
++            # Never enable a new cable sensor without the check for a wall charger.
++            if [ -r "$supply/bd71827_bat/charger_type" ]; then
++                charger=bd71827_bat
++            elif [ -r "$supply/battery/charger_type" ]; then
++                charger=battery
++            elif [ -r "$supply/ac/device/charger_type" ]; then
++                charger=ac/device
++            else
++                exit 1
++            fi
++            case "$battery:$charger" in
++                bd71827_bat:battery) want=894854cb05d3b739b9245ac168075f511f411391c2b7b2f617302e3342854e05 ;;
++                bd71827_bat:ac/device) want=ebb8c64c3e1d9d0dad836d0468d942b700c7993d4374dc1c5bdbc0c5a9a0971a ;;
++                battery:bd71827_bat) want=6d3c3ad924c1671a2e7a5c99a99c685ce297bba9286d99aad3be1ac5fd3054de ;;
++                battery:battery) want=d7c6b6e243ac791e00a33a987b440eba0db93cdf2270452772ed5d63e5029a92 ;;
++                battery:ac/device) want=e4de69e3563e392f1c5b95a1172a19f505e84c057fd59f898f557cfcdf2d99f3 ;;
++                *) exit 1 ;;
++            esac
++            matches() {
++                sum="$(sha256sum "$1")" && [ "${sum%% *}" = "$2" ]
++            }
++            matches ./usbms 5dc34fc57ebd177424f131d267f3e71b3c59ea66a8d6d3bc5529deb9ee18d382 || exit 1
++            mkdir -m 700 ./fern-usb || exit 1
++            # The Kobo's dd truncates on seek and lacks conv=notrunc. Write in order.
++            # Keep even the original bytes after each shorter string's new NUL.
++            put_path() {
++                printf '%s\000' "$2" || return 1
++                offset=$(($1 + ${#2} + 1))
++                if [ "$#" -eq 3 ]; then
++                    # At most 31 bytes before the next path.
++                    dd if=./usbms bs=1 skip="$offset" count="$(($3 - offset))"
++                else
++                    # Skip one block to the end of the last string, then copy the rest.
++                    dd if=./usbms bs="$offset" skip=1
++                fi
++            }
++            {
++                dd if=./usbms bs=248320 count=1 &&
++                    put_path 248320 "$battery/capacity" 248368 &&
++                    put_path 248368 "$charger/charger_type" 248420 &&
++                    put_path 248420 "$battery/status"
++            } >./fern-usb/usbms 2>/dev/null &&
++                matches ./fern-usb/usbms "$want" &&
++                chmod 700 ./fern-usb/usbms && [ -x ./fern-usb/usbms ]
++        )
++        usbms_program=./usbms
++        if fern_usbms_copy; then
++            usbms_program=./fern-usb/usbms
++        fi
++        env LANGUAGE="${usbms_lang}" "$usbms_program"
+         fail=$?
++        # Retry only if env could not start the copy. Never retry a refusal,
++        # a timeout or a failure after storage may have been unmounted.
++        if [ "$usbms_program" != ./usbms ] && { [ "$fail" -eq 126 ] || [ "$fail" -eq 127 ]; }; then
++            env LANGUAGE="${usbms_lang}" ./usbms
++            fail=$?
++        fi
+         if [ ${fail} -ne 0 ]; then
+             # NOTE: Early init failures return KO_RC_USBMS,
+             #       to allow simply restarting KOReader when we know the integrity of onboard hasn't been compromised...

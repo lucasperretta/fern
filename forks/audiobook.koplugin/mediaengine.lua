@@ -3045,6 +3045,12 @@ function MediaEngine:_startA2dpWatchdog(gen)
     UIManager:scheduleIn(2.0, tick)
 end
 
+local function cleanPulseExit(engine)
+    local worker = engine._pulse_worker
+    return worker and not pulseWorkerRunning(worker) and worker.status[0] == 0
+        and not (engine._pulse_error_file and engine:_fileExists(engine._pulse_error_file))
+end
+
 function MediaEngine:_startCompletionWatcher(gen)
     -- Watch for process exit via PID polling
     local function check()
@@ -3061,6 +3067,11 @@ function MediaEngine:_startCompletionWatcher(gen)
                 if h then h:close(); alive = true end
             end
             if not alive then
+                -- Pause won the race with this poll. Leave completion to Play.
+                if self.is_paused and cleanPulseExit(self) then
+                    self:releasePausedPulse()
+                    return
+                end
                 local worker_status = self._pulse_worker and tonumber(self._pulse_worker.status[0])
                 if self._pulse_worker then self:_forgetPulseWorker() end
                 self._pulse_worker = nil
@@ -3382,6 +3393,10 @@ end
 function MediaEngine:releasePausedPulse()
     if not self.is_paused or not self._pulse_clock then return end
     local position = self:getPosition()
+    -- Play or sleep can release the worker before the completion poll.
+    -- A rewound mark after output loss must still restart at that mark.
+    self._pulse_ended_paused = position == math.min(self._pulse_clock.last, self.current_duration or math.huge)
+        and cleanPulseExit(self)
     self._seek_offset, self._paused_position = position, position
     self._pulse_seek_paused = true
     self:_nextGeneration()
@@ -3413,6 +3428,13 @@ function MediaEngine:resume()
             -- Check again before play() stops the paused session.
             sink = bt:readAlongPulseSink(self.plugin:getSetting("bt_device_addr"))
             if not sink then return false, "no_pulse_sink" end
+        end
+        if self._pulse_ended_paused and self._on_complete then
+            local complete = self._on_complete
+            self._pulse_ended_paused, self._on_complete = nil, nil
+            self.is_playing, self.is_paused = false, false
+            complete()
+            return true, "completed"
         end
         return self:play(self._on_complete, self._on_fail, sink)
     end
@@ -3583,7 +3605,7 @@ function MediaEngine:stop()
         self._paused_position = nil
     end
     if self._pulse_seek_paused then self._paused_position = nil end
-    self._pulse_seek_paused = nil
+    self._pulse_seek_paused, self._pulse_ended_paused = nil, nil
     self:_nextGeneration()
     self.is_playing = false
     self.is_paused = false
@@ -3868,7 +3890,7 @@ function MediaEngine:seek(seconds, mode, force)
                 logger.warn("MediaEngine: skip no-op seek-by-restart",
                     "req=", seconds, "target=", target,
                     "current=", current, "seek_offset=", started_at)
-                return true
+                return true, "unchanged"
             end
         end
 
@@ -4530,6 +4552,9 @@ function MediaEngine:setSpeed(speed, no_flush)
         -- the no-op guard in seek() would otherwise drop it (PulseAudio,
         -- where position_latency_s is 0, never heard the change).
         if math.abs(speed - old_speed) >= 0.01 and self._speed_via_atempo ~= false then
+            -- A finished part has no stream to retune. Let Play handle
+            -- completion, even if the poll has not released the worker yet.
+            if self.is_paused and (self._pulse_ended_paused or cleanPulseExit(self)) then return end
             -- A held pause mark is already where to continue; only a live
             -- (playing or SIGSTOPped) stream's clock leads the listener.
             local held = self.is_paused and self._paused_position ~= nil

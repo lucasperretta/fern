@@ -23,8 +23,11 @@ local ReaderHighlight = require("apps/reader/modules/readerhighlight")
 local ReaderDictionary = require("apps/reader/modules/readerdictionary")
 local DictQuickLookup = require("ui/widget/dictquicklookup")
 local searched = {} -- the dictionary program, which gives two results for every word
+local search_seconds, blocked = 0, false
+function k.device.input:inhibitInputUntil(enabled) blocked = enabled end
 function ReaderDictionary:startSdcv(word)
     searched[#searched + 1] = word
+    k.ui.advance(search_seconds)
     return { { dict = "Oxford", word = word, definition = "The land along a sea." },
         { dict = "Collins", word = word, definition = "The land by water." } }
 end
@@ -89,7 +92,9 @@ tap("back")
 eq(top().kind, "word", "Back returns to the Selected word sheet")
 check(targets(top())["06_dictionary"], "with its rows")
 tap("06_dictionary")
+k.ui.advance(4)
 tap("full")
+check(not blocked, "Full entry accepts input after four seconds spent reading the definition")
 local window = top()
 eq(DictQuickLookup.window_list[1], window, "Full entry opens the dictionary window")
 local canvas = window._fern and window._fern.canvas
@@ -99,6 +104,14 @@ k.ui.tick()
 eq(#DictQuickLookup.window_list, 0, "Back closes the window")
 eq(top().kind, "word", "Back shows the Selected word sheet again")
 eq(hl.selected_text.text, "shore", "the word is still selected")
+
+-- A result arriving through the native route after a slow search still
+-- blocks the tap that was meant for the search window.
+hl = holdWord()
+search_seconds = 4
+blocked = false
+hl.ui.dictionary:stardictLookup("shore", { "Oxford" }, true)
+check(blocked, "a genuinely slow lookup still blocks pending input")
 
 -- ── Style and Color on the Saved highlight sheet ────────────────────────
 k.ui.reset()

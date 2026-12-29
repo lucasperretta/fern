@@ -20,6 +20,7 @@ On Home or in a book, swipe down from the top edge to open the panel. Use the ta
 
 - The status bar matches the rail’s fill and separator while the panel is open. In a book, the house leads to Home with a tap or a long press and turns black while you press it. The three-dot icon opens **More**. **Exit** is at the bottom of the rail.
 - In **Book → Find in book**, type a word or phrase. Exact phrases appear first. **Near match** marks a less exact result. **Similar words** groups spelling suggestions. Swipe for more, hold for the chapter or tap to read there. The three dots open options for the current chapter, earlier results and **Fulltext search**, including case, accents and regular expressions.
+- On Fern's English keyboard, hold a letter for alternate characters or tap **123** for symbols.
 - Tap **Fern** in the panel header or choose **More → About Fern** for the version and credits.
 - The scroll bar at the edge of a popup or sheet shows how much more you can scroll.
 - The panel closes when you tap outside it or tap ✕.
@@ -86,6 +87,8 @@ A sheet is a short list of actions that opens beside what you touched.
 ## 🏠 Home
 
 Home shows folders, local books and Storyteller books in a cover grid.
+
+If artwork is missing, unreadable or still loading, Fern draws a Hills cover with the title and, when available, the author. Without a title it uses the file name. The same cover appears in lists and book cards. It gives way to the real picture when available. Fern never saves it as the book’s artwork or uses it on the Sleep screen or listening lock screen.
 
 - The ivory download badge marks Storyteller books that are available, queued or downloading. When the download size is known, it shows an arrow above the percentage.
 - **Home → Reading progress** is on by default and shows an ivory ribbon with the percentage on local books. Books with no saved reading progress show **To read** on two lines. Choosing Reading or On hold as Reading status changes **To read** to **0%**. A check inside a seal marks finished books.

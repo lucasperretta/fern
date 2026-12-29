@@ -4,6 +4,7 @@
 -- covers: patches/storyteller-session-fixes.patch patches/storyteller-auto-sync-default.patch
 -- covers: patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- The panel's Sync now row while Storyteller Sync works in a worker, with the plugin's own workers: Keep Kobo can be
 -- cancelled during its check, and once the write has started the row says Saving… until the result is known.

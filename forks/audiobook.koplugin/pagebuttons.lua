@@ -100,7 +100,7 @@ local PageButtons = {
     HOLD_US = 550000,
     -- Volume repeat while a button is held (Button hold: Volume).
     REPEAT_S = 0.4,
-    -- A hold's first run this late waits once more for a queued release.
+    -- Keep the longer pause after a slow render.
     LATE_S = 0.1,
     -- 10 even steps from silent to full.
     VOLUME_STEP = 10,
@@ -576,14 +576,64 @@ local function stopRepeat(press)
     end
 end
 
+-- An interrupted hold must never restart or fall through to the page.
+-- Keep only the claim until release (or the next down if release was lost).
+local cancelled = {}
+local function cancel(id, press)
+    stopRepeat(press)
+    pending[id], cancelled[id] = nil, true
+end
+
 -- A repeating hold choice: runs at the hold threshold, then repeats. The
 -- closure is its own handle (UIManager:scheduleIn returns nothing).
-local function startRepeat(id, press)
+local function startRepeat(id, press, event)
     local UIManager = require("ui/uimanager")
-    local function tick()
+    local has_time, time = pcall(require, "ui/time")
+    -- Leave a short input poll before every step. A zero delay lets
+    -- UIManager drain both tasks before it calls Input:waitEvent.
+    local poll_s = 0.01
+    local due, armed, waiting
+    local function schedule(delay, callback)
+        press.timer = callback
+        UIManager:scheduleIn(delay, callback)
+    end
+    local tick
+    local function arm()
+        armed = has_time and time.now()
+        if due and armed - due > time.s(PageButtons.LATE_S) then
+            due = nil
+            return schedule(PageButtons.LATE_S - poll_s, arm)
+        end
+        -- Stock visits message queues only after all due tasks and
+        -- repaints, just before polling input. Remove the probe after
+        -- dispatch, even when the release cancels the step.
+        if UIManager.insertZMQ and not waiting then
+            local probe = { stop = function() end }
+            function probe.waitEvent()
+                UIManager:nextTick(function()
+                    UIManager:removeZMQ(probe)
+                    waiting = nil
+                end)
+            end
+            waiting = UIManager:insertZMQ(probe)
+        end
+        schedule(poll_s, tick)
+    end
+    local function plan(delay)
+        due = has_time and time.now() + time.s(delay)
+        schedule(delay - poll_s, arm)
+    end
+    tick = function()
         press.timer = nil
         if pending[id] ~= press then return end
+        if event._kobo_page_released then return cancel(id, press) end
         if PageButtons.player() ~= press.player then return end
+        -- A repaint can delay the poll, or dispatching the first batch
+        -- (e.g. rotation) can block while the release queues behind it.
+        if waiting or (armed and time.now() - armed >= time.s(2 * poll_s)) then
+            due = nil
+            return arm()
+        end
         press.steps = press.steps + 1
         local ok, more = pcall(press.on_hold.run, press.player, press)
         if not ok then
@@ -591,28 +641,9 @@ local function startRepeat(id, press)
             return
         end
         -- Nothing more to do (a volume limit, shown once): no repeat.
-        if more then
-            press.timer = tick
-            UIManager:scheduleIn(PageButtons.REPEAT_S, tick)
-        end
+        if more then plan(PageButtons.REPEAT_S) end
     end
-    -- A first run late by more than LATE_S (the UI was busy, e.g. a page
-    -- render) waits LATE_S more, so UIManager reads a release queued
-    -- meanwhile first and a short press never steps the volume. (A nextTick
-    -- would still run before input: stock reruns due tasks first.)
-    local has_time, time = pcall(require, "ui/time")
-    local due = has_time and time.now() + time.s(PageButtons.HOLD_US / 1000000)
-    local function first()
-        if due and time.now() - due > time.s(PageButtons.LATE_S) then
-            due = nil
-            press.timer = first
-            UIManager:scheduleIn(PageButtons.LATE_S, first)
-            return
-        end
-        tick()
-    end
-    press.timer = first
-    UIManager:scheduleIn(PageButtons.HOLD_US / 1000000, first)
+    plan(PageButtons.HOLD_US / 1000000)
 end
 
 local function release(press, held)
@@ -652,7 +683,7 @@ function PageButtons.install()
         local id = event._kobo_page_button or name
         if event.handler == "onKeyPress" then
             if pending[id] then stopRepeat(pending[id]) end
-            pending[id] = nil
+            pending[id], cancelled[id] = nil, nil
             for _, pressed in pairs(key.modifiers or {}) do
                 if pressed then return handleInputEvent(self, event, ...) end
             end
@@ -698,7 +729,11 @@ function PageButtons.install()
                 return
             end
             pending[id] = press
-            if press.on_hold.repeats then startRepeat(id, press) end
+            if press.on_hold.repeats then startRepeat(id, press, event) end
+            return
+        end
+        if cancelled[id] then
+            if event.handler == "onKeyRelease" then cancelled[id] = nil end
             return
         end
         local press = pending[id]

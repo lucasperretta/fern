@@ -3,6 +3,7 @@
 -- covers: patches/FernCurrentBook.lua assets/home-backgrounds/catalog.lua
 -- covers: patches/FernWindow.lua patches/KoboTheme.lua patches/KoboThemeLoad.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- What the Sleep screen starts with. Stock's own ui/screensaver saves "Leave screen as-is" with a message when it
 -- loads and finds no choice, and Home's cover grid loads it before the system notices patch runs.

@@ -3,12 +3,14 @@
   "id": "home",
   "name": "Home",
   "where": "Home",
-  "builder": "patches/2-clean-library-grid.lua:1342",
+  "builder": "patches/2-clean-library-grid.lua:1259–1322, 1349–1448, 1696–1718",
   "trigger": "Fern opens on the Home folder, or the reader leaves a book",
   "measurements": "home",
   "behavior": [
-   "The card takes its colors from the cover. Its title and author each take up to two lines.",
-   "In Night mode the shelves stay but the Home background is plain.",
+   "The current book card takes its colors from the cover. Its title and author each take up to two lines.",
+   "Hills fills in for missing, unreadable or pending artwork. Fern uses the original cover once available. It never saves Hills as book artwork or uses it on the Sleep screen or listening lock screen.",
+   "In Night mode the shelves stay and the Home background is plain. The current book keeps its spine shadow.",
+   "In Light mode on Kobo Libra Colour, Fern fits the Home background and shelves to the screen’s color steps when Color rendering and hardware dithering are on. Select books uses the original colors.",
    "Swipes up and down turn the pages of Home too when “Swipe vertically to turn pages” is on.",
    "Last read order, set in Sort books, places each book by its last reading on the Kobo or on another device, also a Storyteller book that is not on the Kobo. Server books without a reading time stay at the end.",
    "With Act on button down on, as it is at first, a page button turns the page of Home as it goes down, and a hold does nothing. With it off, a short press turns the page on release and a hold goes to the first or last page."
@@ -16,9 +18,9 @@
   "states": [
    {
     "tag": "covers-ready",
-    "condition": "Show current book gives the last book its own row. The Sage palette tints the status bar, the Home footer and the Wood shelves.",
+    "condition": "Show current book gives the last book its own row. The Sage palette tints the shelves. The Home background continues behind the status bar and the Home footer.",
     "pictures": [
-     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#2f4858", "#d2e0cb", "#6fa3a9", "#394b2f"], "bands": [[51, 31, 1127, 54], [52, 152, 1160, 402], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]], "note": "Default settings with sample books and reading positions."}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#44635c", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [52, 152, 1160, 402], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
@@ -27,7 +29,7 @@
     "condition": "The last book has its own card on page one: “Continue reading” with an open book, a short line, the title, the author when known, and the whole cover at the right. No narration time, because none is saved or known, or it does not fit.",
     "builder": "patches/FernCurrentBook.lua:485–566",
     "pictures": [
-     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [52, 152, 1160, 402], "colors": ["#2f4858", "#fdfdfd", "#2e4757", "#2c4352"], "bands": [[67, 167, 1130, 372]]}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [52, 152, 1160, 402], "stored": [632, 840], "colors": ["#44635c", "#476962", "#fdfdfd", "#43625b"], "bands": [[67, 167, 1130, 372]]}
     ]
    },
    {
@@ -36,16 +38,16 @@
     "condition": "The same card with a line below the author: a headphones symbol and the narration time left, from “<1 min left” to “5 h left” or “2 h 10 min left”. Only for an EPUB with a saved narration position and known timing, and only where the line fits.",
     "builder": "patches/FernCurrentBook.lua:402",
     "pictures": [
-     {"asset": "32f191cda086b328", "kind": "screenshot", "date": "2026-12-24", "note": "Simulated listening time.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e5d4b6", "#e3d2b4", "#2c5972"], "bands": [[51, 31, 1127, 54], [52, 152, 1160, 402], [88, 1597, 1089, 49]]}
+     {"asset": "e538064fa7db5ad9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#44635c", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [52, 152, 1160, 402], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]], "note": "Simulated listening time."}
     ]
    },
    {
     "tag": "current-book-no-cover",
     "reach": "Open a book without a cover, then go Home",
-    "condition": "The row holds only the drawn cover with the title, without the card, its caption or a time",
-    "builder": "patches/FernCurrentBook.lua:494",
+    "condition": "Continue reading takes its colors from a Hills cover. The title, author and time left still appear when known and space allows.",
+    "builder": "patches/2-clean-library-grid.lua:1696–1718 · patches/FernCurrentBook.lua:488–566",
     "pictures": [
-     {"asset": "53664eec85fe7abf", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e6d5b7", "#e3d2b4", "#e5d4b6", "#e4d3b5"], "bands": [[51, 31, 1127, 54], [124, 152, 1015, 402], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+     {"asset": "c07416cfddf41c8b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e3c993", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [110, 188, 1066, 330], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
@@ -54,81 +56,109 @@
     "condition": "No row: Show current book is off, or the last book is missing, is not in the Home folder’s list or is not on the Kobo. The row is also absent while Select books is on. Opening Search leaves the grid as it is; the row goes when the grid is built again, for example after typing, and comes back when Search closes.",
     "builder": "patches/2-clean-library-grid.lua:593",
     "pictures": [
-     {"asset": "a8f3bd2bdd632d7e", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [487, 647], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]], "note": "Show current book is off. The bars and shelves use their own colors in this example."}
+     {"asset": "71f3869651e1de7a", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "title-tiles-while-indexing",
-    "condition": "First start or new books: covers are still being read, tiles show text",
+    "condition": "While new books are being indexed, Hills uses the file name until the title is known. The author appears when available.",
     "pictures": [
-     {"asset": "d4ff4d26df2c7a71", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e3d2b4", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [81, 156, 1110, 268], [762, 447, 319, 6], [180, 475, 319, 6], [36, 529, 1192, 59], [84, 620, 1107, 268], [180, 911, 901, 6], [471, 939, 319, 6], [36, 993, 1192, 59], [255, 1084, 936, 76], [83, 1179, 1082, 43], [133, 1227, 1004, 41]]}
+     {"asset": "61ecc70bce80025e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#d1d4a9", "#e3c993", "#bfd4cb"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "cover-missing",
-    "condition": "A book has no usable cover, so its tile is a drawn placeholder",
+    "condition": "Without usable artwork, Hills draws the title above a landscape. A catalog book can still show a download badge.",
     "pictures": [
-     {"asset": "9ad05d27dc6bb5f7", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3d2b4", "#e6d5b7", "#e7d6b8", "#e4d3b5"], "bands": [[51, 31, 1127, 54], [36, 156, 1192, 432], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+     {"asset": "d4fd2e8c02c25bab", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#2f4858", "#987545", "#a23b47"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "shelves-wood",
-    "condition": "Show shelves is on and Shelf style is Wood. The picture shows the wood ledges with Shelves follow the palette off.",
+    "condition": "Soft walnut, the default Wood color, with Shelves follow the palette off.",
     "pictures": [
-     {"asset": "a8f3bd2bdd632d7e", "kind": "render", "date": "2026-12-22", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [487, 647], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+     {"asset": "71f3869651e1de7a", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+    ]
+   },
+   {
+    "tag": "shelves-honey",
+    "condition": "Honey oak with Shelves follow the palette off.",
+    "builder": "patches/2-clean-library-grid.lua:442–448, 1017–1066",
+    "pictures": [
+     {"asset": "a99791dd4dd960b8", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [40, 169, 1178, 390], [36, 567, 1192, 21], [39, 633, 1186, 391], [36, 1032, 1192, 20], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+    ]
+   },
+   {
+    "tag": "shelves-oak",
+    "condition": "Muted oak with Shelves follow the palette off.",
+    "builder": "patches/2-clean-library-grid.lua:442–448, 1017–1066",
+    "pictures": [
+     {"asset": "a5bef9c46e4d7223", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+    ]
+   },
+   {
+    "tag": "shelves-ash",
+    "condition": "Pale ash with Shelves follow the palette off.",
+    "builder": "patches/2-clean-library-grid.lua:442–448, 1017–1066",
+    "pictures": [
+     {"asset": "466f6cc870e205af", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [42, 169, 1174, 389], [36, 572, 1192, 16], [46, 633, 1174, 389], [37, 1035, 1191, 17], [40, 1097, 1185, 391], [38, 1490, 1188, 3], [988, 1500, 240, 5], [36, 1506, 1191, 10], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "shelves-grayscale",
     "condition": "Shelf style is Grayscale",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "ec70eb7406bb6500", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [49, 169, 1166, 387], [37, 585, 1190, 3], [49, 633, 1166, 387], [37, 1049, 1190, 3], [49, 1097, 1166, 387], [37, 1513, 1190, 3], [88, 1597, 1089, 49]]}
+    ]
    },
    {
     "tag": "shelves-off",
     "condition": "Show shelves is off",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "995f409c73638806", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [58, 188, 1147, 411], [58, 634, 1147, 411], [58, 1080, 1147, 411], [88, 1597, 1089, 49]]}
+    ]
    },
    {
     "tag": "flat-covers",
     "condition": "Hardcover is off",
     "pictures": [
-     {"asset": "73896da0a279887b", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [36, 160, 1192, 436], [36, 630, 1192, 436], [36, 1100, 1192, 436], [88, 1597, 1089, 49]]}
+     {"asset": "2b0a0e4e2e249698", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [36, 160, 1192, 419], [36, 580, 1192, 16], [36, 630, 1166, 411], [36, 1042, 1192, 24], [60, 1100, 1142, 404], [36, 1505, 1192, 31], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "progress-ribbons",
     "condition": "Reading progress is on: an ivory ribbon says To read, shows the percentage read from 0% to 99%, or carries a check in a seal when the book is finished. 0% shows once Reading or On hold was chosen as Reading status for a book at 0%.",
     "pictures": [
-     {"asset": "bea7e6e6da408843", "kind": "render", "date": "2026-12-23", "note": "62%, To read and the seal of a finished book. The books in the lower rows are on the server.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]},
-     {"asset": "dcb00ddea4e37a4d", "kind": "render", "date": "2026-12-23", "note": "A book at 0%.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e3d2b4", "#e5d4b6", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#44635c", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [52, 152, 1160, 402], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]},
+     {"asset": "d4fd2e8c02c25bab", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#2f4858", "#987545", "#a23b47"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "progress-off",
     "condition": "Reading progress is off",
     "pictures": [
-     {"asset": "5dc2692ace660249", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+     {"asset": "ce31658987ac48d1", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#987545", "#2f4858", "#365269"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "empty",
     "condition": "The Home folder holds no book and Cloud is off or signed out",
     "pictures": [
-     {"asset": "d74909146661733e", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e5d4b6", "#e6d5b7", "#e3d2b4"], "bands": [[51, 31, 1127, 54], [36, 529, 1192, 59], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
+     {"asset": "c71f42df75d37d6e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#aa8866", "#bb9977", "#775544"], "bands": [[51, 31, 1127, 54], [36, 529, 1192, 59], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "other-pages",
     "condition": "More books than one page holds; the pager and swipes move between pages",
     "pictures": [
-     {"asset": "dcb00ddea4e37a4d", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e3d2b4", "#e5d4b6", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
+     {"asset": "d4fd2e8c02c25bab", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#2f4858", "#987545", "#a23b47"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "catalog-books",
     "condition": "Cloud is on: Storyteller books appear with a download badge",
     "pictures": [
-     {"asset": "bea7e6e6da408843", "kind": "render", "date": "2026-12-23", "note": "Invented Storyteller catalog", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+     {"asset": "d4fd2e8c02c25bab", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#2f4858", "#987545", "#a23b47"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
@@ -142,29 +172,37 @@
     "tag": "with-folders",
     "condition": "The Home folder has subfolders, drawn as folder tiles",
     "pictures": [
-     {"asset": "dcb00ddea4e37a4d", "kind": "render", "date": "2026-12-23", "note": "On the second page of Home.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e3d2b4", "#e5d4b6", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
+     {"asset": "d4fd2e8c02c25bab", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#2f4858", "#987545", "#a23b47"], "bands": [[51, 31, 1127, 54], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "landscape",
     "condition": "In landscape the current book sits above a row of five covers.",
     "pictures": [
-     {"asset": "25c01b30293a83eb", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#2f4858", "#d2e0cb", "#e4d3b5", "#6fa3a9"], "bands": [[51, 31, 1543, 54], [52, 164, 1576, 402], [36, 645, 1608, 444], [88, 1181, 1505, 49]]}
+     {"asset": "7633395d53c4bbe8", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ddccaa", "#44635c", "#365269", "#648054"], "bands": [[51, 31, 1543, 54], [52, 164, 1576, 402], [36, 645, 1608, 444], [88, 1181, 1505, 49]]}
     ]
    },
    {
     "tag": "night-mode",
     "condition": "In Night mode the current book and two rows of covers sit on a plain background.",
     "pictures": [
-     {"asset": "6132da610a5af74d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#000000", "#2f4858", "#26341f", "#6fa3a9"], "bands": [[15, 15, 1234, 1650]]}
+     {"asset": "d21d9a74b85bac13", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#44635c", "#2f4858", "#365269"], "bands": [[15, 15, 1234, 1650]]}
     ]
    },
    {
     "tag": "landscape-at-night",
     "pictures": [
-     {"asset": "ad2de9e5b4f3614b", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 0, 1680, 1264], "colors": ["#2f4858", "#000000", "#26341f", "#6fa3a9"], "bands": [[15, 15, 1650, 1234]]}
+     {"asset": "5931138c10ccf8e3", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#000000", "#44635c", "#365269", "#648054"], "bands": [[15, 15, 1650, 1234]]}
     ],
     "condition": "Landscape in Night mode with Show current book on."
+   },
+   {
+    "tag": "higher-tide",
+    "condition": "Higher tide keeps five bands of color behind the current book and shelves.",
+    "builder": "patches/FernHomeColors.lua:191–238",
+    "pictures": [
+     {"asset": "0a792d104ed44a59", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3c993", "#eeddee", "#eedddd", "#ccddee"], "bands": [[51, 31, 1127, 54], [110, 188, 1066, 330], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+    ]
    }
   ]
  },
@@ -172,14 +210,15 @@
   "id": "home-footer",
   "name": "Home footer",
   "where": "Home",
-  "builder": "patches/kobo-bottom-panel.lua:286",
+  "builder": "patches/kobo-bottom-panel.lua:301–502",
   "trigger": "Always at the foot of Home and of the file browser",
   "measurements": "home-footer",
   "behavior": [
    "Sync reads the Storyteller catalog again and saves Reading positions that a closing book could not save. While it runs, the footer changes only in that the warning mark goes; the turning sync icon shows in the status bar (status-sign/syncing).",
    "A tap on the page count opens the Page number field (page-number-field).",
    "The name beside Up is left out at the top folder and where there is no room before the page count.",
-   "Sort books, Cloud and Sync do not depend on Storyteller Sync: without the plugin or an account they still stand there."
+   "Sort books, Cloud and Sync do not depend on Storyteller Sync: without the plugin or an account they still stand there.",
+   "With Wi-Fi off, Sync starts connecting quietly. Tap Sync again while it connects to see Cancel."
   ],
   "states": [
    {
@@ -187,14 +226,14 @@
     "reach": "Always at the foot of Home",
     "condition": "Up and More at the left, Sort books, Cloud and Sync at the right. A single page shows no page count.",
     "pictures": [
-     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 1563, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[88, 1597, 1089, 49]]}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1563, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[88, 1597, 1089, 49]]}
     ],
     "builder": "patches/kobo-bottom-panel.lua:417–475"
    },
    {
     "tag": "landscape",
     "pictures": [
-     {"asset": "25c01b30293a83eb", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "stored": [840, 632], "bounds": [0, 1147, 1680, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[88, 1181, 1505, 49]]}
+     {"asset": "7633395d53c4bbe8", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 1147, 1680, 117], "stored": [840, 632], "colors": ["#ddccaa", "#000000"], "bands": [[88, 1181, 1505, 49]]}
     ],
     "condition": "In landscape the buttons stay at the ends of the Home footer.",
     "builder": "patches/kobo-bottom-panel.lua:417–475"
@@ -221,7 +260,7 @@
     "condition": "The center shows the current page and total number of pages, without arrows.",
     "builder": "patches/kobo-bottom-panel.lua:417–475",
     "pictures": [
-     {"asset": "5208f67ff35cbf2f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 1563, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[88, 1597, 1089, 49]]}
+     {"asset": "d4fd2e8c02c25bab", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1563, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[88, 1597, 1089, 49]]}
     ]
    },
    {
@@ -230,7 +269,7 @@
     "condition": "Cloud shows the plain cloud: Storyteller books are listed",
     "builder": "patches/kobo-bottom-panel.lua:417–475",
     "pictures": [
-     {"asset": "f2a748c7d988869c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 1563, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[88, 1597, 1089, 49]]}
+     {"asset": "ebeec3b73164888f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1563, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[88, 1597, 1089, 49]]}
     ]
    },
    {
@@ -239,7 +278,7 @@
     "condition": "Cloud shows the crossed-out cloud: Storyteller books are hidden",
     "builder": "patches/kobo-bottom-panel.lua:417–475",
     "pictures": [
-     {"asset": "4b2b8d221f26330c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 1563, 1264, 117], "colors": ["#d2e0cb", "#000000"], "bands": [[88, 1597, 1089, 49]]}
+     {"asset": "c71f42df75d37d6e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1563, 1264, 117], "stored": [632, 840], "colors": ["#ddccaa", "#000000"], "bands": [[88, 1597, 1089, 49]]}
     ]
    },
    {
@@ -248,7 +287,7 @@
     "condition": "A warning mark on Sync: the catalog needs a new sign-in, the server answered with an error, or it could not be reached after one more try",
     "builder": "patches/kobo-bottom-panel.lua:201",
     "pictures": [
-     {"asset": "e2b5a34e79186c05", "kind": "render", "date": "2026-12-23", "note": "Simulated answer from the server", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 1563, 1264, 117], "stored": [632, 840], "colors": ["#e3d2b4", "#e2d1b3", "#e1d0b2", "#e0cfb1"], "bands": [[88, 1584, 1109, 62]]}
+     {"asset": "31d189419ff3986f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 1563, 1264, 117], "bounds": [0, 1563, 1264, 117], "stored": [632, 58], "colors": ["#ddccaa", "#000000"], "bands": [[88, 1584, 1109, 62]], "backdrop": "Home"}
     ]
    },
    {
@@ -314,17 +353,19 @@
      {"asset": "e80458a8c78a7528", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 1563, 1264, 117], "colors": ["#d2e0cb", "#3a6452", "#b0c4b0", "#000000"], "bands": [[88, 1582, 1156, 78]]}
     ]
    }
-  ]
+  ],
+  "opens": {"Sync while connecting": ["storyteller-sync-popup/connecting"]}
  },
  {
   "id": "home-search",
   "name": "Search",
   "where": "Home",
-  "builder": "patches/storyteller-home/StorytellerHomeSearch.lua:149",
+  "builder": "patches/storyteller-home/StorytellerHomeSearch.lua:126–138, 150–272",
   "trigger": "Tap Search in the status bar on Home or above the panel in a book. In a book, Fern closes the book first.",
   "measurements": "home-search",
   "behavior": [
-   "Results follow 0.6 seconds after the last letter. The field refreshes by itself when the visible results stay the same.",
+   "Results update 1.5 seconds after the last edit. Search closes the keyboard. Closing it applies any waiting text after the keyboard redraw, without waiting for the typing delay.",
+   "In Light mode on Kobo Libra Colour, Search uses the same background and shelf colors as Home. The delayed full refresh also needs Color rendering and hardware dithering on, scrolling stopped and Avoid mandatory black flashes in UI off. Otherwise Fern uses ordinary drawing.",
    "Books in the folders below Home are read in short steps while Search is open, so they can join the results a little later. What the grid hides stays out.",
    "Curly and straight quotation marks and apostrophes, dashes and the ellipsis count as the same: “ender's” finds the title with either apostrophe or with none."
   ],
@@ -333,36 +374,42 @@
     "tag": "keyboard-hidden",
     "condition": "The keyboard is closed and the results stay",
     "pictures": [
-     {"asset": "3846ae96a9ae4a74", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e5d4b6", "#e3d2b4", "#e6d5b7"], "bands": [[28, 32, 1197, 50], [36, 169, 1192, 419], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]], "note": "In this example, the bars and shelves use their own colors. The default uses the palette."}
+     {"asset": "4ba8447bddc278af", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#476962", "#bfd4cb", "#aa8866"], "bands": [[28, 32, 1197, 50], [36, 169, 1192, 419], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
     ]
    },
    {
     "tag": "empty-field",
     "condition": "Search just opened: the field with “Title, author, or series”, the keyboard, and the grid as it was",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "13212262e41a3574", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e0e0e0", "#44635c", "#ddccaa", "#ffffff"], "bands": [[28, 32, 1197, 50], [52, 152, 1160, 402], [36, 633, 1192, 419], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
+    ]
    },
    {
     "tag": "typing",
     "condition": "The field updates as the reader types. Results update after a short pause.",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "460d86835bf50d95", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 118], "bounds": [0, 0, 1264, 1680], "stored": [632, 59], "colors": ["#e0e0e0", "#44635c", "#ddccaa", "#ffffff"], "bands": [[28, 32, 1197, 50], [52, 152, 1160, 402], [36, 633, 1192, 419], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]], "backdrop": "home-search/empty-field"}
+    ]
    },
    {
     "tag": "matches",
     "condition": "Books match the text, with those in the folders below Home at any depth. Folders themselves are left out.",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "58eed74a9847f393", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e0e0e0", "#ffffff", "#476962"], "bands": [[28, 32, 1197, 50], [36, 169, 1192, 419], [36, 993, 1192, 59], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
+    ]
    },
    {
     "tag": "no-matches",
     "condition": "The query has no matches. The shelves are empty.",
     "pictures": [
-     {"asset": "750029971d73972d", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e5d4b6", "#e6d5b7", "#e3d2b4"], "bands": [[28, 32, 1197, 50], [36, 529, 1192, 59], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
+     {"asset": "5bd4d53aac193e39", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e0e0e0", "#ffffff", "#bb9977"], "bands": [[28, 32, 1197, 50], [36, 529, 1192, 59], [36, 993, 1192, 59], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
     ]
    },
    {
     "tag": "cloud-off",
     "condition": "Only books on the Kobo are searched, on Home and in the folders below it",
     "pictures": [
-     {"asset": "d84158032001bd9e", "kind": "render", "date": "2026-12-23", "note": "Invented Storyteller catalog", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e3d2b4", "#e7d6b8", "#e4d3b5", "#e6d5b7"], "bands": [[28, 32, 1197, 50], [36, 169, 1192, 419], [36, 633, 1192, 419], [36, 1097, 1192, 419], [88, 1597, 1089, 49]]}
+     {"asset": "1713792e31e2666e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#476962", "#aa8866", "#bb9977"], "bands": [[28, 32, 1197, 50], [36, 169, 1192, 419], [36, 993, 1192, 59], [36, 1457, 1192, 59], [88, 1597, 1089, 49]]}
     ]
    }
   ]
@@ -384,10 +431,11 @@
    },
    {
     "tag": "no-cover-or-author",
-    "condition": "The cover or the author is missing from the heading",
+    "condition": "Hills fills the cover slot. With no author, only the title or file name appears beside it.",
     "pictures": [
-     {"asset": "9bba276a45312145", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 494, 1074, 697], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#282828"], "bands": [[151, 547, 962, 40], [138, 675, 263, 41], [142, 787, 973, 30], [139, 896, 976, 29], [140, 999, 975, 44], [140, 1115, 975, 28]]}
-    ]
+     {"asset": "47a5eb148f49321b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [95, 494, 1074, 697], "bounds": [95, 494, 1074, 697], "stored": [537, 348], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#282828"], "bands": [[134, 509, 979, 117], [138, 675, 263, 41], [142, 787, 973, 30], [139, 896, 976, 29], [140, 999, 975, 44], [140, 1115, 975, 28]], "context": "example", "backdrop": "Home"}
+    ],
+    "builder": "patches/storyteller-home/StorytellerBookActions.lua:176–277"
    },
    {
     "tag": "book-gone",
@@ -404,7 +452,10 @@
     ]
    }
   ],
-  "behavior": ["Reading status is absent for a file that Fern cannot read as a book and never opened."]
+  "behavior": [
+   "Reading status is absent for a file that Fern cannot read as a book and never opened.",
+   "When indexing completes, the next sheet refresh picks up a new title or cover."
+  ]
  },
  {
   "id": "home-folder",
@@ -437,10 +488,11 @@
    },
    {
     "tag": "covers-being-read",
-    "condition": "Covers are still being read: tiles show the title in place of the cover, and each cover appears alone",
+    "condition": "The Home folder view mixes available covers with Hills for missing or pending artwork.",
     "pictures": [
-     {"asset": "d71814c2d98bde68", "kind": "render", "date": "2026-12-23", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 194, 1074, 1297], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#353535"], "bands": [[139, 242, 974, 41], [175, 360, 681, 319]]}
-    ]
+     {"asset": "25bb8bb87660f78e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [95, 142, 1074, 1400], "bounds": [95, 142, 1074, 1400], "stored": [537, 700], "colors": ["#fffdf6", "#1d2a44", "#d9a441", "#e9e3d3"], "bands": [[139, 190, 974, 41], [185, 414, 892, 320], [185, 747, 440, 320]], "context": "example", "backdrop": "Home"}
+    ],
+    "builder": "patches/2-fern-library-folder.lua:246–277"
    },
    {
     "tag": "selecting",
@@ -466,7 +518,8 @@
    }
   ],
   "behavior": [
-   "The view follows a book that is deleted, renamed or moved from it. In Night mode the covers keep their colors."
+   "The view follows a book that is deleted, renamed or moved from it. In Night mode the covers keep their colors.",
+   "Returning to a recently viewed page reuses its covers. Ignore metadata updates the title on a Hills cover."
   ]
  },
  {
@@ -543,7 +596,8 @@
    }
   ],
   "behavior": [
-   "Cancel and Actions flank the selection count. The rounded Actions button has a check and uses the palette’s primary fill."
+   "Cancel and Actions flank the selection count. The rounded Actions button has a check and uses the palette’s primary fill.",
+   "Starting Select books from More actions checks the book you held. Tap it once to clear the check."
   ]
  },
  {
@@ -562,7 +616,7 @@
     "reach": "Select books › Actions on Home or in the file browser",
     "condition": "Several books are selected. The title gives the count and the actions that apply are enabled.",
     "pictures": [
-     {"asset": "bebdbfae748975ce", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [95, 552, 1074, 575], "bounds": [95, 552, 1074, 575], "stored": [537, 288], "colors": ["#fffdf6", "#31382f", "#282828", "#c7cabd"], "bands": [[139, 601, 974, 40], [142, 728, 973, 30], [140, 831, 975, 44], [139, 946, 976, 29], [140, 1055, 975, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "bebdbfae748975ce", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [95, 552, 1074, 575], "bounds": [95, 552, 1074, 575], "stored": [537, 288], "colors": ["#fffdf6", "#31382f", "#282828", "#c7cabd"], "bands": [[139, 601, 974, 40], [142, 728, 973, 30], [140, 831, 975, 44], [139, 946, 976, 29], [140, 1055, 975, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "home/selecting"}
     ]
    },
    {
@@ -621,7 +675,9 @@
     "reach": "On Home, Selected books › Selection & file options › Select all files in folder",
     "condition": "After Select all files in folder, that row goes and Deselect all stays, until the sheet opens again",
     "builder": "patches/2-kobo-home-sheets.lua:996",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "8922b61ec2851fcc", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [48, 108, 1158, 1146], "bounds": [95, 443, 1074, 793], "stored": [579, 573], "colors": ["#fffdf6", "#282828", "#c7cabd", "#31382f"], "bands": [[144, 492, 969, 40], [209, 619, 195, 29], [138, 724, 977, 42], [138, 837, 977, 32], [209, 946, 449, 29], [209, 1055, 463, 38], [209, 1164, 226, 29]], "backdrop": "statistics-reset/short-books-question", "context": "home/selecting"}
+    ]
    }
   ]
  },
@@ -636,7 +692,9 @@
    {
     "tag": "several-chosen",
     "condition": "Browse bookmarks and Export highlights appear as available for the selected books. At least one action must be enabled.",
-    "missing": "The page was not drawn for books with saved marks."
+    "pictures": [
+     {"asset": "31542635781278ff", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [82, 624, 1100, 432], "bounds": [95, 661, 1074, 357], "stored": [550, 216], "colors": ["#fffdf6", "#282828", "#31382f", "#8e9486"], "bands": [[144, 709, 969, 54], [138, 837, 406, 32], [140, 943, 367, 41]], "backdrop": "profile-rules/turn-off-question", "context": "home/selecting"}
+    ]
    }
   ]
  },
@@ -649,7 +707,8 @@
   "measurements": "homesheet",
   "behavior": [
    "Book cover is disabled when the book has no cover. The older popup leaves disabled rows out, and shows the title and the series as rows.",
-   "More in this series is there only when Home knows another book of the series, on the Kobo or on the server. It is named by the book’s own series or by its Storyteller edition."
+   "More in this series is there only when Home knows another book of the series, on the Kobo or on the server. It is named by the book’s own series or by its Storyteller edition.",
+   "More in this series shows Hills for missing artwork. An edition already on the Kobo opens directly."
   ],
   "states": [
    {
@@ -694,11 +753,11 @@
   "id": "book-series",
   "name": "More in this series",
   "where": "Home",
-  "builder": "patches/storyteller-home/StorytellerBookActions.lua:371",
+  "builder": "patches/storyteller-home/StorytellerBookActions.lua:364",
   "trigger": "Book details on the Home book sheet › More in this series",
   "measurements": "home-folder",
   "behavior": [
-   "Shows the other books of the series, on the Kobo and on the server, in series order. The held book is left out. While Search is open, books in folders below Home count too.",
+   "Shows the other books of the series, on the Kobo and on the server, in series order. The held book is left out. While Search is open, books in folders below Home count too. Fern looks up linked copies when you tap More in this series.",
    "A tap opens a book on the Kobo. It downloads one that is only on the server, and the badge on its cover follows the download. A book that is downloading or waiting opens its own sheet. A hold opens the Home book sheet of that book.",
    "The page takes the series’ name as its title. Back returns to Book details. In Night mode the covers keep their colors."
   ],
@@ -706,9 +765,9 @@
   "states": [
    {
     "tag": "one-page",
-    "condition": "The books fit on one page: Home’s cover grid scaled down, without a page count",
+    "condition": "The other books fit on one page, without a page count. Hills appears for the volume without artwork.",
     "pictures": [
-     {"asset": "f88c5a300e63e27f", "kind": "render", "date": "2026-12-23", "note": "Invented Storyteller catalog", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 194, 1074, 1297], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[144, 243, 969, 53], [175, 360, 913, 319], [175, 729, 450, 319]]}
+     {"asset": "723540bf15f50f0f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [95, 142, 1074, 1400], "bounds": [95, 142, 1074, 1400], "stored": [537, 700], "colors": ["#fffdf6", "#8c6e9c", "#bed2df", "#31382f"], "bands": [[144, 190, 969, 41], [185, 414, 440, 320]], "context": "example", "backdrop": "Home"}
     ]
    },
    {
@@ -739,7 +798,9 @@
     "reach": "Hold a book with highlights or bookmarks on Home, then More actions",
     "condition": "With saved marks, the sheet offers Select books, Browse bookmarks, Export highlights and Files & folders. Cover & metadata appears when available.",
     "builder": "patches/storyteller-home/StorytellerBookActions.lua:429",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "3a59e425d3eff7af", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [48, 108, 1158, 1134], "bounds": [95, 498, 1074, 684], "stored": [579, 567], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#282828"], "bands": [[144, 546, 969, 41], [139, 674, 976, 29], [144, 779, 400, 37], [138, 888, 369, 42], [138, 1001, 977, 32], [138, 1106, 977, 38]], "backdrop": "statistics-reset/short-books-question", "context": "example"}
+    ]
    },
    {
     "tag": "never-opened",
@@ -753,7 +814,9 @@
     "condition": "Remove download appears above Files & folders for an unchanged Storyteller download still in the catalog.",
     "reach": "Hold a downloaded Storyteller book on Home, then More actions",
     "builder": "patches/storyteller-home/StorytellerBookActions.lua:438",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "2fb002abafc9097c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [48, 108, 1158, 1146], "bounds": [95, 443, 1074, 793], "stored": [579, 573], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[144, 491, 969, 41], [139, 619, 976, 29], [144, 724, 400, 37], [138, 833, 369, 42], [140, 943, 390, 35], [138, 1055, 977, 32], [138, 1160, 977, 38]], "backdrop": "statistics-reset/short-books-question", "context": "example"}
+    ]
    }
   ],
   "opens": {
@@ -816,12 +879,16 @@
    {
     "tag": "paste-available",
     "condition": "Paste follows Copy, because a file was cut or copied before",
-    "missing": "No file was copied before the sheet was drawn."
+    "pictures": [
+     {"asset": "3d03fc79f1b5cfcf", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [82, 376, 1100, 932], "bounds": [95, 389, 1074, 902], "stored": [550, 466], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[144, 437, 969, 41], [207, 565, 209, 38], [209, 676, 169, 27], [207, 785, 58, 27], [140, 888, 154, 42], [209, 1003, 91, 27], [209, 1110, 463, 38], [139, 1215, 399, 38]], "backdrop": "profile-rules/turn-off-question", "context": "example"}
+    ]
    },
    {
     "tag": "convertible-or-script",
     "condition": "The file can be converted or run, so extra rows appear",
-    "missing": "The test library has no file to convert and no script."
+    "pictures": [
+     {"asset": "db447394aac393e5", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [82, 376, 1100, 932], "bounds": [95, 389, 1074, 902], "stored": [550, 466], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[144, 437, 969, 41], [207, 565, 209, 38], [209, 676, 169, 27], [207, 785, 58, 27], [140, 888, 154, 42], [207, 1003, 137, 27], [139, 1215, 399, 38]], "backdrop": "browse-annotations/reading-books", "context": "example"}
+    ]
    }
   ]
  },
@@ -846,7 +913,7 @@
   "id": "page-library",
   "name": "Home in the panel",
   "where": "Home",
-  "builder": "patches/kobo-menu-screens.lua:2426",
+  "builder": "patches/kobo-menu-screens.lua:136–151, 2454–2460",
   "trigger": "Panel on Home › Home",
   "measurements": "panel",
   "opens": {
@@ -864,7 +931,7 @@
     "tag": "continue-reading",
     "reach": "Open the panel on Home",
     "condition": "The Continue reading card with cover, title and author above Recently opened, Collections & favorites, Rows & columns, Show current book, Reading progress, Covers & shelves, File browser settings and Storage",
-    "builder": "patches/kobo-menu-screens.lua:2427",
+    "builder": "patches/kobo-menu-screens.lua:136–151, 2454–2456",
     "pictures": [
      {"asset": "01dd002158902d6d", "kind": "render", "date": "2026-12-26", "note": "Drawn in the Oak palette, with an invented book.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1265], "stored": [632, 840], "colors": ["#fffdf6", "#f1e4cf", "#efe1cb", "#252a24"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [15, 268, 1158, 208], [47, 512, 1156, 62], [22, 580, 91, 24], [49, 641, 1154, 37], [40, 703, 57, 19], [196, 749, 1007, 35], [196, 855, 1012, 35], [197, 961, 1011, 41], [197, 1070, 1006, 31]]}
     ]
@@ -873,17 +940,30 @@
     "tag": "no-last-book",
     "reach": "Open the panel on Home",
     "condition": "No book was opened yet: a disabled Open last document row takes the place of the card",
-    "builder": "patches/kobo-menu-screens.lua:2427",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "builder": "patches/kobo-menu-screens.lua:136–151, 2454–2456",
+    "pictures": [
+     {"asset": "0f9be5185a95610e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 150, 1264, 1096], "bounds": [0, 117, 1264, 1116], "stored": [632, 548], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [47, 268, 41, 41], [35, 333, 65, 20], [49, 387, 1154, 45], [15, 457, 104, 19], [47, 492, 1156, 65], [22, 580, 1181, 55], [49, 654, 37, 7], [40, 703, 1168, 38], [197, 812, 1011, 41]], "backdrop": "shelf-style/hardcover-off"}
+    ]
    },
    {
     "tag": "last-book-missing",
     "reach": "Delete the last book from the Kobo, then open the panel on Home",
     "condition": "The last book’s file is gone: Open last document stands there and works",
-    "builder": "patches/kobo-menu-screens.lua:134",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "builder": "patches/kobo-menu-screens.lua:136–151, 2454–2456",
+    "pictures": [
+     {"asset": "4e9f318ac1459e39", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 150, 1264, 1096], "bounds": [0, 117, 1264, 1116], "stored": [632, 548], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [34, 212, 68, 17], [192, 240, 1022, 3], [47, 268, 562, 50], [35, 333, 65, 20], [49, 387, 1154, 45], [15, 457, 104, 19], [47, 492, 1156, 65], [22, 580, 1181, 55], [49, 654, 37, 7], [40, 703, 1168, 38], [197, 812, 1011, 41]], "backdrop": "shelf-style/hardcover-off"}
+    ]
+   },
+   {
+    "tag": "hills",
+    "condition": "Continue reading shows Hills in the cover slot when the book has no artwork.",
+    "builder": "patches/KoboMenuPanel.lua:975–1001 · patches/kobo-menu-screens.lua:136–151, 2454–2456",
+    "pictures": [
+     {"asset": "4fdb02c7331e0802", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [190, 263, 1026, 232], "bounds": [190, 263, 1026, 232], "stored": [513, 116], "colors": ["#f4eada", "#bfd4cb", "#fffdf6", "#c2a787"], "bands": [[216, 287, 957, 182]], "context": "page-library/continue-reading", "note": "The card was rendered on its own panel. The surrounding panel is an example."}
+    ]
    }
-  ]
+  ],
+  "behavior": ["Panel book cards keep a cover slot. Hills supplies the picture when artwork is unavailable."]
  },
  {
   "id": "page-library-in-book",
@@ -911,7 +991,9 @@
     "reach": "Open the first book ever opened on the Kobo, then Book › Other books",
     "condition": "No other book was opened before, so its row is disabled",
     "builder": "frontend/apps/reader/modules/readermenu.lua:322",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "pictures": [
+     {"asset": "824c37516764b0ed", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 120, 1226, 422], "bounds": [0, 117, 1264, 872], "stored": [613, 211], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [45, 270, 45, 35], [31, 334, 75, 24], [47, 387, 1156, 45], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7]], "backdrop": "page-layout/choices"}
+    ]
    }
   ]
  },
@@ -923,9 +1005,10 @@
   "trigger": "Home panel › Recently opened, or Book › Other books › Recently opened",
   "measurements": "home",
   "opens": {
-   "The menu button": ["history-filter/filters"],
    "Hold a book": ["browser-actions/from-recently-opened"],
-   "A book": ["open-file-question", "book-opening"]
+   "A book": ["open-file-question", "book-opening"],
+   "Select books": ["recently-opened/selecting", "recently-opened/actions"],
+   "Filter": ["history-filter/filters"]
   },
   "states": [
    {
@@ -933,7 +1016,7 @@
     "reach": "Library › Recently opened",
     "condition": "Books appear on shelves, newest first. Deleted files have a separate cover state.",
     "pictures": [
-     {"asset": "89c2b517f353bd75", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e3d2b4", "#e7d6b8", "#e4d3b5"], "bands": [[51, 31, 1127, 54], [68, 135, 1126, 51], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1131, 1192, 419], [84, 1599, 1091, 45]]}
+     {"asset": "8b546f0ede4dd7f0", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#fffdf6", "#203a3a", "#394b2f"], "bands": [[51, 31, 1127, 54], [68, 135, 1127, 51], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1131, 1192, 419], [84, 1599, 1091, 45]]}
     ]
    },
    {
@@ -952,7 +1035,30 @@
     "pictures": [
      {"asset": "663d7f9d8759f6ab", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [72, 1370, 1120, 164], "stored": [632, 840], "colors": ["#ffffff", "#f5f5f5", "#353535", "#282828"], "bands": [[126, 1433, 950, 49]]}
     ]
+   },
+   {
+    "tag": "selecting",
+    "condition": "A check marks each selected book. The footer shows Cancel, the count and Actions.",
+    "builder": "patches/2-fern-collections.lua:918–936, 2327–2334, 2359–2389",
+    "reach": "Hold a book in Recently opened and choose More actions › Select books.",
+    "pictures": [
+     {"asset": "c9cbdb691e14bd6f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e3d2b4", "#e7d6b8", "#e4d3b5"], "bands": [[51, 31, 1127, 54], [68, 135, 1126, 51], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1131, 1192, 419], [44, 1583, 1178, 78]]}
+    ]
+   },
+   {
+    "tag": "actions",
+    "condition": "Remove from Recently opened appears at the bottom of the actions for the selection.",
+    "builder": "patches/2-fern-recents.lua:226–234",
+    "reach": "Select books in Recently opened and tap Actions.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "39809d80f124af2e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 498, 1072, 684], "stored": [632, 840], "colors": ["#fffdf6", "#282828", "#31382f", "#c7cabd"], "bands": [[139, 547, 974, 40], [142, 674, 973, 30], [140, 777, 975, 44], [139, 892, 976, 29], [140, 1001, 975, 38], [144, 1110, 602, 38]]}
+    ]
    }
+  ],
+  "behavior": [
+   "Hills supplies a title and landscape when a book has no usable artwork. A deleted file keeps its separate Deleted tile.",
+   "Removing the open book saves the reading position and returns to Home."
   ]
  },
  {
@@ -960,34 +1066,31 @@
   "name": "History filters and search",
   "where": "both",
   "builder": "frontend/apps/filemanager/filemanagerhistory.lua:367",
-  "trigger": "Recently opened › menu",
+  "trigger": "Recently opened › Filter",
   "measurements": "button-dialog",
-  "opens": {
-   "Filter by collections": ["collections/choosing"],
-   "Search in filename and book metadata": ["history-filter/search-field"],
-   "Clear history of deleted files": ["history-filter/clear-question"]
-  },
+  "opens": {"Collection": ["collections/choosing"], "Remove deleted files…": ["history-filter/clear-question"]},
   "states": [
    {
     "tag": "filters",
-    "condition": "“Filter by book status” with six choices and their counts, Filter by collections, Search in filename and book metadata, and Clear history of deleted files when there are any",
+    "condition": "Filter books lists reading statuses with counts, Collection and “Remove deleted files…”.",
     "pictures": [
      {"asset": "7cdd68e2c8749cf5", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 334, 1074, 1011], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[141, 382, 972, 41], [134, 510, 990, 30], [138, 621, 924, 28], [138, 728, 924, 38], [136, 837, 919, 30], [138, 946, 917, 30], [138, 1055, 924, 30], [136, 1164, 979, 39], [138, 1273, 391, 29]]}
-    ]
+    ],
+    "builder": "patches/2-fern-recents.lua:124–153"
    },
    {
     "tag": "search-field",
     "reach": "Use Search in Recently opened or a gesture assigned to History search.",
     "condition": "The search field and Case sensitive option sit above the matching books. The count appears on the right.",
-    "builder": "patches/2-fern-recents.lua:246–256 and patches/2-fern-collections.lua:2586–2621",
-    "measurements": "text-input",
+    "builder": "patches/2-fern-recents.lua:241–246, 275–279 · patches/2-fern-collections.lua:2623–2688, 2821–2895",
+    "measurements": "library-search",
     "pictures": [
-     {"asset": "a6824a4103532edf", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#e5d4b6", "#e6d5b7", "#e7d6b8"], "bands": [[28, 32, 1197, 53], [67, 132, 1126, 44], [36, 203, 1192, 419], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "0b72b250fe038c11", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e0e0e0", "#ffffff", "#203a3a"], "bands": [[28, 32, 1197, 53], [67, 132, 1126, 44], [36, 203, 1192, 419], [36, 1027, 1192, 43], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
     ]
    },
    {
     "tag": "clear-question",
-    "reach": "Recently opened › menu, or File browser preferences › history settings › Clear history of deleted files",
+    "reach": "Recently opened › Filter › Remove deleted files…",
     "condition": "Question before deleted files are cleared",
     "builder": "frontend/apps/filemanager/filemanagerhistory.lua:353",
     "measurements": "question",
@@ -997,10 +1100,13 @@
    },
    {
     "tag": "landscape-search",
-    "condition": "The search and match count sit beside the covers when the keyboard is open in landscape.",
+    "condition": "The field spans the top of the screen. Case sensitive and the match count sit beside the covers.",
     "pictures": [
-     {"asset": "d3040001cb20c3ba", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#e6d5b7", "#e5d4b6", "#1d2a44"], "bands": [[28, 32, 1613, 53], [36, 132, 1624, 444], [15, 589, 1650, 3], [79, 640, 1523, 34], [77, 772, 1525, 47], [77, 906, 1518, 47], [110, 1040, 1463, 38], [111, 1177, 1454, 34], [825, 1214, 29, 3]]}
-    ]
+     {"asset": "28fcf31d37203ae4", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ddccaa", "#e0e0e0", "#ffffff", "#203a3a"], "bands": [[28, 32, 1613, 53], [36, 132, 1624, 444], [201, 724, 1279, 34], [196, 835, 1287, 52], [267, 947, 1135, 54], [224, 1062, 1237, 41], [185, 1145, 1350, 104]]}
+    ],
+    "measurements": "library-search",
+    "builder": "patches/2-fern-recents.lua:241–246, 275–279 · patches/2-fern-collections.lua:2623–2688, 2821–2895",
+    "reach": "In landscape, open Search in Recently opened and show the keyboard."
    }
   ]
  },
@@ -1012,7 +1118,8 @@
   "trigger": "On Home, open the panel and choose Collections & favorites › Collections. In a book, choose Book › Other books › Collections & favorites › Collections.",
   "measurements": "home",
   "behavior": [
-   "The sort and plus icons are in the footer. The magnifying glass searches the collections. A collection set to open first opens in place of the overview."
+   "Tap a card to open it. The sort and plus buttons sit in the footer.",
+   "Moving a book to another collection preserves the order of the collections."
   ],
   "opens": {
    "A collection": ["collection-books"],
@@ -1024,15 +1131,17 @@
    "Search": ["collection-options/search-field"],
    "Connected folders": ["collection-options/connected-folders"],
    "Join by file type": ["collection-options/file-type-field"],
-   "Join by status": ["collection-options/status-choice"]
+   "Join by status": ["collection-options/status-choice"],
+   "Sort": ["collections/sort"]
   },
   "states": [
    {
     "tag": "listed",
     "reach": "On Home, open the panel and choose Collections & favorites › Collections. In a book, choose Book › Other books › Collections & favorites › Collections.",
-    "condition": "Collections appear as cards with sample covers and a count. Tap a card to open it.",
+    "condition": "A star marks Favorites. A flag marks the collection that opens first.",
+    "builder": "patches/2-fern-collections.lua:2003–2008, 3381–3392",
     "pictures": [
-     {"asset": "c48838f92379ed71", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e4d3b5", "#e5d4b6", "#e3d2b4"], "bands": [[51, 31, 1127, 54], [70, 135, 1124, 40], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1491, 1192, 59], [84, 1599, 1089, 45]]}
+     {"asset": "c48838f92379ed71", "kind": "render", "date": "2026-12-28", "note": "The first card shows the Favorites star. The flag is beside the book count on the second card.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e4d3b5", "#e5d4b6", "#e3d2b4"], "bands": [[51, 31, 1127, 54], [70, 135, 1124, 40], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1491, 1192, 59], [84, 1599, 1089, 45]]}
     ]
    },
    {
@@ -1057,10 +1166,10 @@
     "tag": "name-field",
     "reach": "Tap plus in Collections & favorites, or hold a collection and choose Rename collection….",
     "condition": "New collection or Rename collection, with a name field and Save.",
-    "builder": "patches/2-fern-collections.lua:2186–2191,3283–3289,3406",
-    "measurements": "text-input",
+    "builder": "patches/2-fern-collections.lua:1807–1897, 1903–1911, 3322–3326, 3443–3447",
+    "measurements": "collection-field",
     "pictures": [
-     {"asset": "0cc14e74d47348af", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#e5d4b6", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [70, 135, 1124, 40], [15, 203, 1234, 805], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "6c619087fd4c0b0b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e0e0e0", "#fffdf6", "#ffffff"], "bands": [[51, 31, 1127, 54], [70, 135, 1125, 40], [36, 203, 1192, 867], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
     ]
    },
    {
@@ -1077,10 +1186,20 @@
     "tag": "name-taken",
     "reach": "Enter a name already used by another collection.",
     "condition": "The field stays open and says “%1” already exists.",
-    "builder": "patches/2-fern-collections.lua:1902",
-    "measurements": "message-box",
+    "builder": "patches/2-fern-collections.lua:1807–1897, 1903–1911, 3322–3326, 3443–3447",
+    "measurements": "collection-field",
     "pictures": [
-     {"asset": "0c2116596e4626e1", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e5d4b6", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [70, 135, 1124, 40], [15, 203, 1234, 805], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "0826c9612a1f84f5", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#fffdf6", "#e0e0e0", "#ffffff"], "bands": [[51, 31, 1127, 54], [70, 135, 1125, 40], [36, 203, 1192, 867], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
+    ]
+   },
+   {
+    "tag": "sort",
+    "condition": "Sort collections offers Sort A to Z, Sort Z to A and Manual sorting. In ascending order, Part 9 comes before Part 10.",
+    "builder": "patches/2-fern-collections.lua:3178–3215",
+    "reach": "Tap Sort below the collection cards.",
+    "measurements": "window",
+    "pictures": [
+     {"asset": "f00baf003517c17f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 607, 1072, 466], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#c7cabd"], "bands": [[137, 655, 976, 41], [136, 785, 183, 27], [136, 894, 185, 27], [138, 1001, 977, 38]]}
     ]
    }
   ]
@@ -1104,7 +1223,7 @@
     "reach": "Choose a collection or Favorites",
     "condition": "Its books",
     "pictures": [
-     {"asset": "4374bf5dc529c79c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e5d4b6", "#e3d2b4", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [68, 135, 1119, 40], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1491, 1192, 59], [84, 1599, 1091, 45]]}
+     {"asset": "798925e62b6266a2", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#203a3a", "#394b2f", "#d9a441"], "bands": [[51, 31, 1127, 54], [68, 135, 1119, 40], [36, 203, 1192, 419], [36, 667, 1192, 419], [36, 1491, 1192, 59], [84, 1599, 1091, 45]]}
     ]
    },
    {
@@ -1135,6 +1254,9 @@
      {"asset": "12b9c68e16a2c25c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e4d3b5", "#e3d2b4", "#e7d6b8"], "bands": [[51, 31, 1127, 54], [68, 135, 1126, 40], [36, 203, 1192, 419], [36, 637, 1192, 449], [36, 1491, 1192, 59], [44, 1583, 1178, 78]], "note": "Fern drew this screen with sample data."}
     ]
    }
+  ],
+  "behavior": [
+   "Hills supplies a title and landscape when a book has no usable artwork. A deleted file keeps its separate Deleted tile."
   ]
  },
  {
@@ -1154,7 +1276,8 @@
    "Actions": ["collection-options/choosing-books"],
    "Sort": ["collection-options/sort-by"],
    "Connect folder": ["path-chooser/folders-only"],
-   "Tap a connected folder": ["collection-options/folder-held"]
+   "Tap a connected folder": ["collection-options/folder-held"],
+   "Save as collection": ["collection-options/save-results"]
   },
   "states": [
    {
@@ -1180,10 +1303,10 @@
     "tag": "file-type-field",
     "reach": "Hold a collection › Connected folders › Join by file type.",
     "condition": "Join by file type takes file extensions. An empty field allows all types.",
-    "builder": "patches/2-fern-collections.lua:3323",
-    "measurements": "text-input",
+    "builder": "patches/2-fern-collections.lua:1807–1897, 3362–3370",
+    "measurements": "collection-field",
     "pictures": [
-     {"asset": "85e6e1f97760d69b", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e7d6b8", "#e6d5b7"], "bands": [[51, 31, 1127, 54], [70, 135, 1124, 40], [15, 203, 1234, 805], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "8a3ca4c154fcf80e", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e0e0e0", "#fffdf6", "#ffffff"], "bands": [[51, 31, 1127, 54], [68, 137, 1119, 38], [36, 203, 1192, 510], [36, 1027, 1192, 43], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
     ]
    },
    {
@@ -1218,10 +1341,10 @@
     "tag": "search-field",
     "reach": "Tap Search in Collections & favorites or in a collection.",
     "condition": "A search field filters the covers. Case sensitive and search in book text are available.",
-    "builder": "patches/2-fern-collections.lua:2589",
-    "measurements": "text-input",
+    "builder": "patches/2-fern-collections.lua:2542–2583, 2623–2688, 2821–2895, 3195–3201, 3458–3464",
+    "measurements": "library-search",
     "pictures": [
-     {"asset": "91e59103e2498b19", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#e5d4b6", "#e6d5b7", "#e7d6b8"], "bands": [[28, 32, 1197, 53], [67, 132, 1126, 44], [36, 203, 1192, 419], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "80c52df69025ba74", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ddccaa", "#e0e0e0", "#ffffff", "#203a3a"], "bands": [[28, 32, 1197, 53], [67, 132, 1126, 44], [36, 203, 1192, 419], [36, 1027, 1192, 43], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]]}
     ]
    },
    {
@@ -1230,14 +1353,16 @@
     "condition": "Search inside books shows the current book and the count with a way to stop.",
     "builder": "patches/2-fern-collections.lua:2732",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "6098b9d3410f2ad2", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [204, 648, 856, 335], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#282828", "#545454"], "bands": [[336, 710, 592, 50], [283, 788, 696, 38], [561, 855, 141, 84]]}
+    ]
    },
    {
     "tag": "no-results",
     "reach": "Search for text that matches no book in the collection.",
     "condition": "No covers match the search.",
-    "builder": "patches/2-fern-collections.lua:2531",
-    "measurements": "message-box",
+    "builder": "patches/2-fern-collections.lua:2542–2583, 2623–2688, 2821–2895, 3195–3201, 3458–3464",
+    "measurements": "library-search",
     "pictures": [
      {"asset": "8c127b507118bc3f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e6d5b7", "#e3d2b4", "#e5d4b6"], "bands": [[28, 32, 1197, 51], [67, 132, 1126, 44], [36, 563, 1192, 59], [204, 703, 856, 225], [36, 1027, 1192, 59], [36, 1491, 1192, 59], [84, 1599, 51, 45]], "note": "Fern drew this screen with sample data."}
     ]
@@ -1266,7 +1391,19 @@
     "condition": "A short notice states how many books were added.",
     "builder": "patches/2-fern-collections.lua:3033",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "66a717bb8821135f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [340, 22, 583, 99], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[356, 55, 548, 33]]}
+    ]
+   },
+   {
+    "tag": "save-results",
+    "condition": "Save as collection appears below the matches. The results stay temporary until you confirm a name.",
+    "builder": "patches/2-fern-collections.lua:2542–2583, 2623–2688, 2821–2895, 3195–3201, 3458–3464",
+    "reach": "Search inside a collection and hide the keyboard.",
+    "measurements": "library-search",
+    "pictures": [
+     {"asset": "b9959c7159d19049", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#e4d3b5", "#e5d4b6", "#e3d2b4", "#e6d5b7"], "bands": [[28, 32, 1197, 51], [67, 132, 1126, 44], [36, 203, 1192, 419], [36, 1027, 1192, 59], [36, 1491, 1192, 59], [84, 1599, 1135, 45]]}
+    ]
    }
   ]
  },
@@ -1315,9 +1452,9 @@
     "tag": "edit-field",
     "reach": "Book information › tap an editable field › Set custom.",
     "condition": "Set custom opens a text field titled with the field name.",
-    "builder": "patches/2-fern-book-info.lua:490",
+    "builder": "patches/2-fern-book-info.lua:487–493",
     "pictures": [
-     {"asset": "e9e780d9f8deb39e", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+     {"asset": "49af5cc7dcea8573", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[146, 373, 124, 43], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "book-information/listed", "keyboardTop": 1070}
     ]
    },
    {
@@ -1326,24 +1463,26 @@
     "condition": "Reset custom? compares the current and original values. Reset custom cover? explains what happens to the image.",
     "builder": "patches/2-fern-book-info.lua:369",
     "measurements": "question",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "32a9bef4c3f092c6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 568, 1072, 544], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[132, 619, 983, 40], [144, 733, 76, 27], [141, 784, 205, 29], [142, 857, 263, 29], [141, 910, 408, 29], [132, 982, 1000, 96]]}
+    ]
    },
    {
     "tag": "edit-review",
     "reach": "Book information › tap Rating or Review › Review.",
     "condition": "Rating and review has five stars and a Review row. Review opens its own editor with Save review.",
-    "builder": "patches/2-fern-book-info.lua:504",
+    "builder": "patches/2-fern-book-info.lua:80–99",
     "pictures": [
-     {"asset": "c9cbe6b3bcbdc3a5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 153, 1072, 698], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 207, 198, 43], [136, 328, 992, 365], [136, 722, 992, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "f262e7523ba6b1c0", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 186, 1072, 698], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 240, 198, 43], [136, 361, 992, 365], [136, 755, 992, 96]], "context": "book-information/listed", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "edit-review-landscape",
     "reach": "Book information › tap Rating or Review › Review.",
     "condition": "With the Kobo turned, Review opens its own editor. The keyboard stays below the field and Save review.",
-    "builder": "patches/2-fern-book-info.lua:504",
+    "builder": "patches/2-fern-book-info.lua:80–99",
     "pictures": [
-     {"asset": "4fbe282c522ae5f6", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 10, 1560, 568], "stored": [840, 632], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[111, 40, 1469, 96], [100, 183, 1480, 365]], "note": "Fern drew this screen with sample data."}
+     {"asset": "8328c4d7a78edb7b", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#fffdf6", "#e0e0e0", "#ffffff", "#7e552e"], "bands": [[60, 53, 1560, 568], [201, 724, 1279, 34], [196, 835, 1287, 52], [267, 947, 1135, 54], [224, 1062, 1237, 41], [185, 1176, 1253, 47]], "context": "example"}
     ]
    },
    {
@@ -1352,7 +1491,18 @@
     "condition": "Which kinds of page the row counts: screen pages, synthetic pages or publisher pages",
     "builder": "patches/2-fern-book-info.lua:440 and patches/2-fern-dialogs-shared.lua:459",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "063cbc6618090f40", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 763, 973, 53], [142, 898, 40, 27]]}
+    ]
+   },
+   {
+    "tag": "hills",
+    "condition": "The book card shows Hills when the book has no artwork.",
+    "builder": "patches/FernStatistics.lua:359–382",
+    "measurements": "data-list",
+    "pictures": [
+     {"asset": "bbf367c3f506494f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#e5bba9", "#c7cabd", "#252a24"], "bands": [[46, 48, 1167, 42], [52, 170, 542, 270], [52, 510, 1150, 34], [52, 616, 1150, 36], [54, 722, 1148, 36], [54, 828, 1148, 30], [56, 934, 1146, 39], [56, 1040, 1146, 39], [56, 1135, 197, 37], [55, 1180, 1146, 38], [55, 1225, 1081, 31], [601, 1606, 159, 24]]}
+    ]
    }
   ]
  },
@@ -1379,7 +1529,7 @@
     "builder": "frontend/apps/filemanager/filemanagerbookinfo.lua:438",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "34e139b901845cba", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 529, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "34e139b901845cba", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 529, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    }
   ]
@@ -1405,7 +1555,7 @@
     "builder": "frontend/apps/filemanager/filemanagerbookinfo.lua:455",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "b9bb570fcaaffd0f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 448, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "b9bb570fcaaffd0f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 448, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    }
   ]
@@ -1445,7 +1595,7 @@
   "id": "cover-grid-picker",
   "name": "Cover grid value",
   "where": "Home",
-  "builder": "patches/2-clean-library-grid.lua:206–213,248–252",
+  "builder": "patches/2-clean-library-grid.lua:217–235, 248–252",
   "trigger": "Rows & columns › tap the name or number of Columns, Rows, Cover spacing, Side margins or Crop tolerance",
   "measurements": "number-editor",
   "states": [
@@ -1497,7 +1647,9 @@
     "reach": "Home panel › Covers & shelves › Shelf style",
     "condition": "Hardcover is off: only Shelf angle is disabled",
     "builder": "patches/2-clean-library-grid.lua:425",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "pictures": [
+     {"asset": "0e38c631be74b8a2", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[34, 145, 1155, 84], [192, 240, 1022, 3], [47, 268, 1160, 42], [35, 333, 65, 20], [49, 388, 379, 44], [15, 457, 104, 19], [47, 489, 1156, 68], [22, 580, 1181, 59], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
    }
   ]
  },
@@ -1601,7 +1753,9 @@
    {
     "tag": "variants",
     "condition": "One pattern's four versions",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "pictures": [
+     {"asset": "52e9e050eadda3c3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 150, 1046, 610], "bounds": [0, 117, 1264, 806], "stored": [523, 305], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[34, 145, 1155, 84], [192, 240, 1022, 3], [47, 268, 277, 50], [35, 333, 65, 20], [49, 388, 344, 44], [15, 457, 104, 19], [47, 495, 339, 62], [22, 580, 344, 51], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]], "backdrop": "shelf-style/hardcover-off"}
+    ]
    }
   ]
  },
@@ -1672,12 +1826,16 @@
    {
     "tag": "detailed-list",
     "condition": "Rows for the detailed list",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "pictures": [
+     {"asset": "eed353fd7eaa0d2e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 152, 1048, 384], "bounds": [0, 117, 1264, 806], "stored": [524, 192], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 876, 50], [35, 333, 65, 20], [49, 386, 1159, 46], [15, 457, 104, 19], [47, 511, 41, 47], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "classic-list",
     "condition": "Rows for the classic list",
-    "missing": "The panel scene did not reach this library state with the needed books or shelf settings."
+    "pictures": [
+     {"asset": "c2d99431e921ad71", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [182, 152, 1046, 388], "bounds": [0, 117, 1264, 806], "stored": [523, 194], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 536, 50], [35, 333, 65, 20], [49, 386, 507, 46], [15, 457, 104, 19], [47, 493, 1161, 65], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    }
   ]
  },
@@ -1686,13 +1844,15 @@
   "name": "List and grid values",
   "where": "Home",
   "builder": "plugins/coverbrowser.koplugin/main.lua:207",
-  "trigger": "File browser preferences or List settings › items per page and font sizes",
+  "trigger": "Settings › System & language › Keyboard & lists › List settings › items per page or a font size",
   "measurements": "number-editor",
   "states": [
    {
     "tag": "values",
     "condition": "Number editors: two numbers for “Portrait mosaic mode”, “Landscape mosaic mode” and “Info lists items per page”, one for “Portrait list mode”, “Items per page” and “Item font size”",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "ebf1a396e3ce8e84", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 490, 1096, 700], "bounds": [96, 502, 1072, 675], "stored": [548, 350], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 488, 43], [472, 733, 319, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "list-settings/page"}
+    ]
    }
   ]
  },
@@ -1712,7 +1872,7 @@
     "condition": "Four questions in a row: Continue, Here only or Here and under, Don’t refresh or Refresh, and Don’t prune or Prune",
     "measurements": "question",
     "pictures": [
-     {"asset": "f61de2e996e52787", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 668, 1072, 343], "bounds": [96, 668, 1072, 343], "stored": [536, 172], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 710, 995, 42], [135, 776, 682, 42], [132, 881, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "f61de2e996e52787", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 668, 1072, 343], "bounds": [96, 668, 1072, 343], "stored": [536, 172], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 710, 995, 42], [135, 776, 682, 42], [132, 881, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list"}
     ]
    },
    {
@@ -1720,7 +1880,7 @@
     "reach": "Folder actions › Extract book information",
     "condition": "“Looking for books…”, “Found %1 books…”, then “Indexing %1 / %2…” with the name of the file",
     "pictures": [
-     {"asset": "0c8ea9201a2c7bba", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 707, 1072, 265], "bounds": [96, 707, 1072, 265], "stored": [536, 132], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 266, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "0c8ea9201a2c7bba", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 707, 1072, 265], "bounds": [96, 707, 1072, 265], "stored": [536, 132], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [140, 896, 266, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    },
    {
@@ -1730,7 +1890,7 @@
     "builder": "plugins/coverbrowser.koplugin/bookinfomanager.lua:827",
     "measurements": "question",
     "pictures": [
-     {"asset": "477b355fd8aded79", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 743, 914, 55], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "477b355fd8aded79", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 743, 914, 55], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list"}
     ]
    },
    {
@@ -1739,7 +1899,7 @@
     "condition": "“Processed %1 / %2 books.” with “One extracted successfully.” or “%1 extracted successfully.” below it",
     "builder": "plugins/coverbrowser.koplugin/bookinfomanager.lua:996",
     "pictures": [
-     {"asset": "22d9c9b17fb6e6b4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 707, 1072, 265], "bounds": [96, 707, 1072, 265], "stored": [536, 132], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 49], [144, 896, 442, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "22d9c9b17fb6e6b4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 707, 1072, 265], "bounds": [96, 707, 1072, 265], "stored": [536, 132], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 49], [144, 896, 442, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    },
    {
@@ -1748,7 +1908,7 @@
     "condition": "“Book info cache database updated.” for three seconds",
     "builder": "plugins/coverbrowser.koplugin/bookinfomanager.lua:195",
     "pictures": [
-     {"asset": "e4e0798ad2fda297", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 614, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "e4e0798ad2fda297", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 614, 38], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list"}
     ]
    },
    {
@@ -1757,7 +1917,7 @@
     "condition": "“No books were found.” or “No books were found that need to be indexed.”",
     "builder": "plugins/coverbrowser.koplugin/bookinfomanager.lua:875",
     "pictures": [
-     {"asset": "1320185a8a469ec5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 815, 29], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "1320185a8a469ec5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 704, 1072, 272], "bounds": [96, 704, 1072, 272], "stored": [536, 136], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 815, 29], [132, 846, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list"}
     ]
    },
    {
@@ -1766,7 +1926,7 @@
     "condition": "“Start-up of background extraction job failed.”",
     "builder": "plugins/coverbrowser.koplugin/covermenu.lua:127",
     "pictures": [
-     {"asset": "f88c367acedb2ed8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 686, 1072, 307], "bounds": [96, 686, 1072, 307], "stored": [536, 154], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 728, 973, 121], [144, 917, 598, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "f88c367acedb2ed8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 686, 1072, 307], "bounds": [96, 686, 1072, 307], "stored": [536, 154], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 728, 973, 121], [144, 917, 598, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list"}
     ]
    }
   ]
@@ -1783,7 +1943,7 @@
     "tag": "question",
     "condition": "“Set as Home folder?” shows the folder name and gives Cancel and Set as Home.",
     "pictures": [
-     {"asset": "4102ad0b7f4c552c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 547, 42], [144, 823, 193, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "4102ad0b7f4c552c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 547, 42], [144, 823, 193, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    }
   ]
@@ -1800,7 +1960,7 @@
     "tag": "question",
     "condition": "The question shows the number of chosen books and the new reading status.",
     "pictures": [
-     {"asset": "ee9278e036382df8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 853, 42], [141, 823, 341, 29], [132, 904, 1000, 96]], "note": "Fern drew this window on a plain background with sample data."}
+     {"asset": "ee9278e036382df8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 853, 42], [141, 823, 341, 29], [132, 904, 1000, 96]], "note": "Fern drew this window on a plain background with sample data.", "context": "example"}
     ]
    }
   ]
@@ -1871,7 +2031,7 @@
     "condition": "“Delete this metadata?” says which saved information would be lost.",
     "builder": "frontend/ui/widget/bookmetadataarchive.lua:107",
     "pictures": [
-     {"asset": "a4ad38f38694739d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 614, 1072, 452], "bounds": [96, 614, 1072, 452], "stored": [536, 226], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 598, 42], [140, 794, 921, 38], [141, 840, 312, 29], [132, 936, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "a4ad38f38694739d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 614, 1072, 452], "bounds": [96, 614, 1072, 452], "stored": [536, 226], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 598, 42], [140, 794, 921, 38], [141, 840, 312, 29], [132, 936, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "book-metadata-archive/listed"}
     ]
    },
    {
@@ -1880,7 +2040,7 @@
     "condition": "“Mark book as deleted?” keeps its metadata in the archive.",
     "builder": "frontend/ui/widget/bookmetadataarchive.lua:128",
     "pictures": [
-     {"asset": "f01a191fc3bf5cc7", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 637, 1072, 406], "bounds": [96, 637, 1072, 406], "stored": [536, 203], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 621, 42], [142, 817, 579, 38], [132, 913, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "f01a191fc3bf5cc7", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 637, 1072, 406], "bounds": [96, 637, 1072, 406], "stored": [536, 203], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 621, 42], [142, 817, 579, 38], [132, 913, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "book-metadata-archive/listed"}
     ]
    },
    {
@@ -1889,7 +2049,9 @@
     "condition": "A long message box about the archive",
     "builder": "frontend/ui/elements/common_settings_menu_table.lua:707",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "6ce43b64e1a32330", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 462, 1096, 756], "bounds": [96, 474, 1072, 732], "stored": [548, 378], "colors": ["#fffdf6", "#252a24", "#31382f"], "bands": [[136, 520, 994, 38], [134, 566, 751, 38], [134, 658, 817, 34], [135, 704, 396, 29], [132, 750, 822, 29], [136, 796, 336, 29], [132, 888, 997, 38], [136, 934, 943, 34], [134, 980, 130, 38], [132, 1076, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "book-metadata-archive/listed"}
+    ]
    },
    {
     "tag": "restore-question",
@@ -1916,7 +2078,7 @@
     "reach": "Book info cache management › Prune cache of removed books",
     "condition": "“Remove deleted books from the cover cache?” has Cancel and Remove.",
     "pictures": [
-     {"asset": "110ad75afb3dbf76", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 611, 1072, 457], "bounds": [96, 611, 1072, 457], "stored": [536, 228], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 653, 875, 42], [137, 719, 353, 42], [140, 842, 372, 29], [132, 938, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "110ad75afb3dbf76", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 611, 1072, 457], "bounds": [96, 611, 1072, 457], "stored": [536, 228], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 653, 875, 42], [137, 719, 353, 42], [140, 842, 372, 29], [132, 938, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "page-file-browser-preferences/cache-management"}
     ]
    },
    {
@@ -1925,7 +2087,7 @@
     "condition": "“Make the cover cache smaller?” has Cancel and Continue.",
     "builder": "plugins/coverbrowser.koplugin/main.lua:481",
     "pictures": [
-     {"asset": "16bdba76aab166fe", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 637, 1072, 406], "bounds": [96, 637, 1072, 406], "stored": [536, 203], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 848, 42], [140, 817, 372, 29], [132, 913, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "16bdba76aab166fe", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 637, 1072, 406], "bounds": [96, 637, 1072, 406], "stored": [536, 203], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 848, 42], [140, 817, 372, 29], [132, 913, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "page-file-browser-preferences/cache-management"}
     ]
    },
    {
@@ -1935,7 +2097,7 @@
     "builder": "plugins/coverbrowser.koplugin/main.lua:465",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "96fb71fc9467eb07", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [322, 786, 620, 108], "bounds": [322, 786, 620, 108], "stored": [310, 54], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[368, 825, 523, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "96fb71fc9467eb07", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [322, 786, 620, 108], "bounds": [322, 786, 620, 108], "stored": [310, 54], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[368, 825, 523, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "page-file-browser-preferences/cache-management"}
     ]
    },
    {
@@ -1944,7 +2106,7 @@
     "condition": "Delete the cover cache and reset the display mode settings.",
     "builder": "plugins/coverbrowser.koplugin/main.lua:502",
     "pictures": [
-     {"asset": "61cafd4f61bd686e", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 663, 648, 42], [144, 794, 928, 38], [142, 840, 823, 38], [132, 936, 1000, 96]]}
+     {"asset": "61cafd4f61bd686e", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 663, 648, 42], [144, 794, 928, 38], [142, 840, 823, 38], [132, 936, 1000, 96]], "context": "page-file-browser-preferences/cache-management"}
     ]
    },
    {
@@ -1953,7 +2115,9 @@
     "condition": "What was removed, or the size before and after",
     "builder": "plugins/coverbrowser.koplugin/main.lua:470",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "af1bfc7c97f62454", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [122, 736, 930, 56], "bounds": [96, 704, 1072, 272], "stored": [465, 28], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 750, 904, 29], [132, 846, 1000, 96]], "backdrop": "cloud-choose-service/account-notices", "context": "page-file-browser-preferences/cache-management"}
+    ]
    }
   ]
  },

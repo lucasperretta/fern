@@ -29,7 +29,9 @@
    {
     "tag": "empty",
     "condition": "The folder is empty: header and footer, without rows",
-    "missing": "No empty folder was opened."
+    "pictures": [
+     {"asset": "e3e35271b5ebb46b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#e7d4b7"], "bands": [[39, 24, 1181, 51], [47, 1598, 205, 47]]}
+    ]
    },
    {
     "tag": "deep-path",
@@ -100,26 +102,32 @@
     "reach": "Hold a folder that is already in Folder shortcuts",
     "condition": "The row reads Remove from folder shortcuts, with a trash icon. A tap removes it at once and the row turns into Add to folder shortcuts while the sheet stays.",
     "builder": "patches/2-fern-library-browser.lua:411",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "86f212de8ba26e86", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 389, 1074, 902], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#282828"], "bands": [[139, 440, 974, 38], [138, 567, 240, 30], [138, 676, 127, 30], [140, 779, 154, 42], [139, 892, 286, 29], [138, 1001, 405, 32], [139, 1106, 597, 38], [139, 1215, 208, 38]]}
+    ]
    },
    {
     "tag": "other-file",
     "reach": "Hold a file that is not a book: in the file browser, Recently opened or a collection. A held folder never leads here.",
     "condition": "A file Fern cannot read as a book",
-    "missing": "The test library has no file that Fern cannot read as a book."
+    "pictures": [
+     {"asset": "83559577c4e5017c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 389, 1074, 902], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#282828"], "bands": [[139, 438, 974, 40], [138, 567, 240, 30], [138, 676, 127, 30], [140, 779, 154, 42], [138, 888, 377, 38], [139, 1001, 286, 29], [140, 1111, 975, 28], [139, 1215, 208, 38]]}
+    ]
    },
    {
     "tag": "file-missing",
     "condition": "The file is gone",
-    "missing": "No file was removed while its sheet was open."
+    "pictures": [
+     {"asset": "e17a2018c19915ee", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 499, 55], [140, 823, 158, 38], [132, 904, 1000, 96]]}
+    ]
    },
    {
     "tag": "from-recently-opened",
-    "reach": "Home › Library › Recently opened › hold a book.",
-    "condition": "The Home book sheet adds Remove from Recently opened at the bottom.",
+    "reach": "Recently opened › hold a book",
+    "condition": "The Home book sheet includes Remove from Recently opened. More actions offers Select books when several books can be selected.",
     "builder": "patches/2-fern-collections.lua:2366 and patches/2-fern-recents.lua:157",
     "pictures": [
-     {"asset": "8b1c359049f99d42", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 438, 1074, 803], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[151, 492, 962, 40], [138, 620, 263, 41], [142, 732, 973, 30], [139, 841, 976, 29], [140, 944, 975, 44], [140, 1060, 975, 28], [144, 1168, 602, 38]]}
+     {"asset": "3b1bcb4cb6ef7143", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [95, 438, 1074, 808], "bounds": [95, 438, 1074, 808], "stored": [537, 404], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[134, 454, 979, 117], [138, 620, 263, 41], [142, 732, 973, 30], [139, 841, 976, 29], [140, 944, 975, 44], [140, 1060, 975, 28], [144, 1168, 602, 38]], "context": "recently-opened/listed"}
     ]
    },
    {
@@ -131,7 +139,8 @@
      {"asset": "ddb481d06342b310", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 439, 1074, 801], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[151, 492, 962, 40], [138, 620, 263, 41], [142, 732, 973, 30], [139, 841, 976, 29], [140, 944, 975, 44], [140, 1060, 975, 28], [144, 1168, 478, 29]], "note": "Fern drew this screen with sample data."}
     ]
    }
-  ]
+  ],
+  "opens": {"Select books in Recently opened": ["recently-opened/selecting"]}
  },
  {
   "id": "folder-actions",
@@ -166,7 +175,9 @@
     "reach": "Open Folder actions in a folder that is already in Folder shortcuts",
     "condition": "The row reads Remove from folder shortcuts. A tap removes the folder at once and the row turns into Add to folder shortcuts while the sheet stays.",
     "builder": "patches/2-kobo-home-sheets.lua:1111",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "0d1b5f87f7319b1a", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [95, 334, 1074, 1011], "stored": [632, 840], "colors": ["#fffdf6", "#c7cabd", "#31382f", "#282828"], "bands": [[139, 382, 974, 41], [138, 510, 262, 32], [138, 619, 355, 32], [138, 728, 598, 32], [138, 837, 405, 32], [138, 946, 398, 32], [138, 1055, 505, 38], [138, 1164, 287, 32]]}
+    ]
    }
   ]
  },
@@ -209,7 +220,7 @@
     "condition": "Add a shortcut offers Choose a folder… and lists the built-in and plugin folders. An unset folder is gray.",
     "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:466",
     "pictures": [
-     {"asset": "17220229811ef1b2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 485, 1072, 710], "bounds": [96, 485, 1072, 710], "stored": [536, 355], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[134, 539, 975, 42], [144, 671, 368, 32], [144, 775, 174, 39], [144, 889, 363, 32], [144, 998, 380, 32], [144, 1107, 622, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "17220229811ef1b2", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 485, 1072, 710], "bounds": [96, 485, 1072, 710], "stored": [536, 355], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[134, 539, 975, 42], [144, 671, 368, 32], [144, 775, 174, 39], [144, 889, 363, 32], [144, 998, 380, 32], [144, 1107, 622, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "folder-shortcuts/listed"}
     ]
    },
    {
@@ -218,7 +229,7 @@
     "condition": "Remove shortcut and Rename shortcut; for one of the built-in folders Set folder instead. Paste to folder, and Copy or Move selected files to folder, join while there is something to paste or files are chosen.",
     "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:357",
     "pictures": [
-     {"asset": "062b51da16c1c8fc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 605, 1072, 470], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 659, 973, 55], [143, 790, 313, 34], [144, 874, 372, 36], [147, 985, 366, 36]]}
+     {"asset": "062b51da16c1c8fc", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 605, 1072, 470], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 659, 973, 55], [143, 790, 313, 34], [144, 874, 372, 36], [147, 985, 366, 36]], "context": "folder-shortcuts/listed"}
     ]
    },
    {
@@ -227,7 +238,7 @@
     "condition": "Four checks: marker in the file list, name in the subtitle, path and type in this list",
     "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:542",
     "pictures": [
-     {"asset": "7da036e0bfac177f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 562, 1072, 555], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 616, 972, 55], [147, 763, 567, 36], [147, 851, 590, 36], [147, 939, 497, 41], [147, 1027, 493, 41]]}
+     {"asset": "7da036e0bfac177f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 562, 1072, 555], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 616, 972, 55], [147, 763, 567, 36], [147, 851, 590, 36], [147, 939, 497, 41], [147, 1027, 493, 41]], "context": "folder-shortcuts/listed"}
     ]
    }
   ]
@@ -245,7 +256,7 @@
     "condition": "Shortcut name opens a name field with the keyboard.",
     "builder": "patches/FernFileActions.lua:1652",
     "pictures": [
-     {"asset": "b0bcca2408602e8a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+     {"asset": "cdffbe2f0d414c61", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 373, 407, 43], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "browser/list", "keyboardTop": 1070}
     ]
    },
    {
@@ -255,7 +266,7 @@
     "builder": "frontend/apps/filemanager/filemanagershortcuts.lua:432",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "28a8855ecca35bc4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 764, 1072, 151], "bounds": [96, 764, 1072, 151], "stored": [536, 76], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 818, 975, 55]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "28a8855ecca35bc4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 764, 1072, 151], "bounds": [96, 764, 1072, 151], "stored": [536, 76], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 818, 975, 55]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    }
   ]
@@ -273,7 +284,7 @@
     "tag": "in-folder",
     "condition": "Folders above indents the path and checks the current folder. A house marks the Home folder.",
     "pictures": [
-     {"asset": "1a2754413517fc56", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 485, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#c7cabd"], "bands": [[136, 539, 973, 42], [144, 673, 81, 30], [190, 782, 143, 36], [236, 884, 887, 39], [282, 998, 269, 32], [328, 1109, 790, 30]], "note": "Fern drew this window on a plain background with sample data."}
+     {"asset": "1a2754413517fc56", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 485, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#c7cabd"], "bands": [[136, 539, 973, 42], [144, 673, 81, 30], [190, 782, 143, 36], [236, 884, 887, 39], [282, 998, 269, 32], [328, 1109, 790, 30]], "note": "Fern drew this window on a plain background with sample data.", "context": "browser/deep-path"}
     ],
     "reach": "Hold the house at the left of a folder’s title."
    }
@@ -290,11 +301,11 @@
   "states": [
    {
     "tag": "folder",
-    "reach": "File browser preferences › Home folder settings, Wikipedia settings, Bookmarks, Device & USB › Screenshot folder, Export highlights or Move to archive › the folder row",
+    "reach": "Files & Home folder › Home folder settings, Wikipedia settings, Bookmarks, Device & USB › Screenshot folder, Export highlights or Move to archive › the folder row",
     "condition": "The setting’s name, the current folder, Choose folder, and Use default where there is one",
     "builder": "frontend/apps/filemanager/filemanagerutil.lua:380",
     "pictures": [
-     {"asset": "d157951696022f08", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 605, 1072, 470], "bounds": [96, 605, 1072, 470], "stored": [536, 235], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 659, 972, 55], [143, 790, 313, 34], [144, 878, 966, 32], [144, 982, 269, 40]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "d157951696022f08", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 605, 1072, 470], "bounds": [96, 605, 1072, 470], "stored": [536, 235], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 659, 972, 55], [143, 790, 313, 34], [144, 878, 966, 32], [144, 982, 269, 40]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
@@ -303,7 +314,7 @@
     "condition": "“Current random image folder:” with Choose folder",
     "builder": "frontend/ui/screensaver.lua:184",
     "pictures": [
-     {"asset": "95cde158cfd24fb3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 659, 1072, 361], "bounds": [96, 659, 1072, 361], "stored": [536, 180], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 713, 972, 55], [143, 844, 228, 26], [144, 932, 966, 32]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "95cde158cfd24fb3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 659, 1072, 361], "bounds": [96, 659, 1072, 361], "stored": [536, 180], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 713, 972, 55], [143, 844, 228, 26], [144, 932, 966, 32]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
@@ -312,7 +323,7 @@
     "condition": "“Current image or document cover:” with Choose file",
     "builder": "frontend/ui/screensaver.lua:197",
     "pictures": [
-     {"asset": "65438260b200ee73", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 638, 1072, 403], "bounds": [96, 638, 1072, 403], "stored": [536, 202], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 680, 972, 67], [137, 758, 152, 30], [143, 869, 106, 22], [146, 947, 964, 42]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "65438260b200ee73", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 638, 1072, 403], "bounds": [96, 638, 1072, 403], "stored": [536, 202], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 680, 972, 67], [137, 758, 152, 30], [143, 869, 106, 22], [146, 947, 964, 42]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
@@ -321,14 +332,16 @@
     "condition": "Choose folder with Reset, which turns the archive off",
     "builder": "frontend/ui/elements/common_settings_menu_table.lua:736",
     "pictures": [
-     {"asset": "52812abb291a66c8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 605, 1072, 470], "bounds": [96, 605, 1072, 470], "stored": [536, 235], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 659, 973, 42], [143, 790, 313, 34], [144, 878, 966, 32], [144, 982, 165, 40]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "52812abb291a66c8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 605, 1072, 470], "bounds": [96, 605, 1072, 470], "stored": [536, 235], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 659, 973, 42], [143, 790, 313, 34], [144, 878, 966, 32], [144, 982, 165, 40]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
     "tag": "not-set",
     "condition": "“not set” in place of the folder or file, before the first choice",
     "builder": "frontend/apps/filemanager/filemanagerutil.lua:434",
-    "missing": "Not drawn apart from another state of this screen: the picture with Choose file says “not set”."
+    "pictures": [
+     {"asset": "65438260b200ee73", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 638, 1072, 403], "bounds": [96, 638, 1072, 403], "stored": [536, 202], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[137, 680, 972, 67], [137, 758, 152, 30], [143, 869, 106, 22], [146, 947, 964, 42]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
+    ]
    }
   ]
  },
@@ -359,7 +372,9 @@
    {
     "tag": "move-to",
     "condition": "Choose the destination folder before confirming the move.",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "54aa60e977dd3381", "kind": "render", "date": "2026-12-26", "note": "The same folder list opens with the title “Move to”.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#c7cabd", "#252a24"], "bands": [[48, 32, 1158, 108], [60, 228, 243, 40], [56, 323, 1142, 62], [56, 450, 1142, 36], [56, 557, 1142, 32], [56, 666, 1142, 38], [56, 775, 1142, 32], [56, 884, 1142, 32], [56, 993, 1142, 32], [56, 1102, 1142, 32], [56, 1211, 1142, 32], [56, 1320, 1142, 32]]}
+    ]
    },
    {
     "tag": "files",
@@ -375,7 +390,7 @@
     "builder": "frontend/ui/widget/pathchooser.lua:128",
     "measurements": "button-dialog",
     "pictures": [
-     {"asset": "24036752f37a75a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 447, 42], [144, 791, 277, 38], [143, 855, 516, 29], [132, 936, 1000, 96]]}
+     {"asset": "24036752f37a75a3", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 663, 447, 42], [144, 791, 277, 38], [143, 855, 516, 29], [132, 936, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -383,7 +398,9 @@
     "reach": "A setting that accepts either, such as the Sleep screen’s custom images",
     "condition": "The list has “Choose this folder” and the files. The title is “Choose a folder or file” unless the setting gives its own.",
     "builder": "patches/FernFileActions.lua:937",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "97ce8177144b2078", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#252a24", "#c7cabd"], "bands": [[48, 32, 1158, 108], [60, 228, 278, 40], [56, 341, 1142, 30], [58, 442, 1152, 44], [58, 551, 1152, 44], [58, 650, 1152, 70], [58, 769, 1152, 44], [47, 1572, 1188, 92]]}
+    ]
    },
    {
     "tag": "home-menu",
@@ -391,7 +408,9 @@
     "condition": "A small window with Folder shortcuts and New folder",
     "builder": "frontend/ui/widget/pathchooser.lua:157",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "1a73117b45b1e8a7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 636, 1096, 408], "bounds": [96, 648, 1072, 383], "stored": [548, 204], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 702, 972, 42], [144, 834, 966, 32], [149, 943, 961, 29]], "backdrop": "browse-annotations/reading-books", "context": "example"}
+    ]
    }
   ]
  },
@@ -409,7 +428,7 @@
     "tag": "blank",
     "condition": "Empty field",
     "pictures": [
-     {"asset": "127aaaff6280fe99", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 240, 1088, 528], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47]]}
+     {"asset": "ea95ad4480c04bf9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 273, 1072, 524], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 327, 303, 43], [136, 448, 992, 98], [136, 581, 490, 40], [136, 668, 487, 96]], "context": "browser/list", "keyboardTop": 1070}
     ]
    },
    {
@@ -418,14 +437,14 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1100",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "59b42762945c346a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 684, 43], [144, 823, 122, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "59b42762945c346a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 684, 43], [144, 823, 122, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
     "tag": "name-taken",
     "condition": "An existing folder name leaves Create unavailable until the name changes.",
     "pictures": [
-     {"asset": "7f58286641b2554c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#f6eedf"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 240, 1088, 528], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47]]}
+     {"asset": "c4b3dc5de89279b6", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 278, 1072, 514], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#31382f", "#000000"], "bands": [[147, 332, 303, 43], [136, 453, 992, 98], [136, 555, 633, 75], [136, 663, 487, 96]], "context": "browser/list", "keyboardTop": 1070}
     ]
    }
   ]
@@ -444,7 +463,7 @@
     "condition": "Rename shows the current file or folder name above the keyboard.",
     "builder": "patches/FernFileActions.lua:1593",
     "pictures": [
-     {"asset": "070d717c66ef278d", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1075, 45], [81, 192, 1070, 45], [80, 250, 1088, 468], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46]], "note": "Fern drew this screen with sample data."}
+     {"asset": "51f73c22c6d3badb", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 376, 221, 40], [136, 494, 992, 98], [136, 621, 992, 96]], "context": "browser/list", "keyboardTop": 1070}
     ]
    },
    {
@@ -453,7 +472,7 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1297",
     "measurements": "question",
     "pictures": [
-     {"asset": "f3055fac56859165", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 502, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "f3055fac56859165", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 502, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    },
    {
@@ -462,7 +481,7 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1269",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "606f600d4918089f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 538, 43], [140, 823, 509, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "606f600d4918089f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 538, 43], [140, 823, 509, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown.", "context": "example"}
     ]
    }
   ]
@@ -481,10 +500,13 @@
   "states": [
    {
     "tag": "confirm",
-    "condition": "One file or folder",
+    "condition": "“Delete file permanently?” shows the file name and its folder.",
     "pictures": [
-     {"asset": "81f43f4bf0118d44", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 570, 1072, 540], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 619, 679, 55], [140, 747, 266, 38], [143, 811, 333, 29], [147, 890, 607, 36], [132, 980, 1000, 96]]}
-    ]
+     {"asset": "81f43f4bf0118d44", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 570, 1072, 540], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 619, 679, 55], [140, 747, 266, 38], [143, 811, 333, 29], [147, 890, 607, 36], [132, 980, 1000, 96]], "context": "file-results/listed", "example": true}
+    ],
+    "reach": "Hold a File search result and choose Delete local book…",
+    "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:427–437 · patches/FernFileActions.lua:1384–1396",
+    "measurements": "window"
    },
    {
     "tag": "several",
@@ -492,16 +514,16 @@
     "condition": "“Delete selected files?” with a warning that they are lost for good",
     "builder": "frontend/apps/filemanager/filemanager.lua:556",
     "pictures": [
-     {"asset": "9a39e28c55c4c1c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 572, 42], [140, 823, 462, 38], [132, 904, 1000, 96]]}
+     {"asset": "9a39e28c55c4c1c4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 572, 42], [140, 823, 462, 38], [132, 904, 1000, 96]], "context": "browser/list", "example": true}
     ]
    },
    {
     "tag": "failed",
     "condition": "“Failed to delete:” with the file, or “Failed to delete %1 files.”, which stay chosen",
     "builder": "frontend/apps/filemanager/filemanager.lua:1187",
-    "measurements": "message-box",
+    "measurements": "window",
     "pictures": [
-     {"asset": "1598251fbe13ecf5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 493, 43], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "1598251fbe13ecf5", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 493, 43], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "file-results/listed", "example": true}
     ]
    }
   ]
@@ -521,7 +543,7 @@
     "condition": "“File already exists:” or “Folder already exists:” with Overwrite",
     "measurements": "question",
     "pictures": [
-     {"asset": "42de00003ff6fb08", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 502, 55], [140, 823, 266, 38], [132, 904, 1000, 96]]}
+     {"asset": "42de00003ff6fb08", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 502, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "context": "browser/list", "example": true}
     ]
    },
    {
@@ -530,7 +552,7 @@
     "condition": "The same words as a notice without a choice, because a file and a folder share the name",
     "builder": "frontend/apps/filemanager/filemanager.lua:988",
     "pictures": [
-     {"asset": "154901c9b4ecb639", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 653, 55], [144, 823, 193, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "154901c9b4ecb639", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 653, 55], [144, 823, 193, 29], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    },
    {
@@ -540,7 +562,7 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1008",
     "measurements": "question",
     "pictures": [
-     {"asset": "3100af6fef183b16", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 602, 1072, 476], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 651, 546, 42], [142, 779, 357, 29], [147, 858, 469, 41], [132, 948, 1000, 96]]}
+     {"asset": "3100af6fef183b16", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 602, 1072, 476], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 651, 546, 42], [142, 779, 357, 29], [147, 858, 469, 41], [132, 948, 1000, 96]], "context": "browser/list", "example": true}
     ]
    },
    {
@@ -549,7 +571,7 @@
     "condition": "Failed to move or Failed to copy names the file and the destination.",
     "builder": "patches/FernFileActions.lua:1425",
     "pictures": [
-     {"asset": "11415d7cc80b1da3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 475, 43], [140, 823, 520, 38], [132, 904, 1000, 96]]}
+     {"asset": "11415d7cc80b1da3", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 695, 475, 43], [140, 823, 520, 38], [132, 904, 1000, 96]], "context": "browser/list", "example": true}
     ]
    },
    {
@@ -558,7 +580,7 @@
     "condition": "“Failed to move” or “Failed to copy” gives the number of affected files. They stay selected.",
     "builder": "frontend/apps/filemanager/filemanager.lua:1063",
     "pictures": [
-     {"asset": "d61d8e68a37a86b4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 614, 1072, 452], "bounds": [96, 614, 1072, 452], "stored": [536, 226], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 454, 55], [142, 791, 100, 29], [140, 855, 431, 38], [132, 936, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "d61d8e68a37a86b4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 614, 1072, 452], "bounds": [96, 614, 1072, 452], "stored": [536, 226], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 454, 55], [142, 791, 100, 29], [140, 855, 431, 38], [132, 936, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    }
   ]
@@ -580,7 +602,7 @@
     "tag": "choices",
     "condition": "Engines that can open the file, with the default choices below",
     "pictures": [
-     {"asset": "df2e9b4a2465e076", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 440, 1072, 799], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#7e552e", "#31382f"], "bands": [[137, 489, 328, 55], [142, 617, 976, 38], [144, 728, 123, 27], [140, 836, 199, 28], [147, 931, 662, 41], [147, 1019, 674, 41], [132, 1109, 1000, 96]]}
+     {"asset": "df2e9b4a2465e076", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 440, 1072, 799], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf", "#7e552e", "#31382f"], "bands": [[137, 489, 328, 55], [142, 617, 976, 38], [144, 728, 123, 27], [140, 836, 199, 28], [147, 931, 662, 41], [147, 1019, 674, 41], [132, 1109, 1000, 96]], "context": "browser/list"}
     ]
    },
    {
@@ -588,7 +610,9 @@
     "reach": "File actions › Open with… for a file or a file type with a saved default",
     "condition": "The same dialog with Reset default for this file, Reset default for %1 files and View defaults for file types. A reset acts at once, without a question.",
     "builder": "frontend/apps/filemanager/filemanager.lua:1518",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "9c15c35db05e3f38", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 264, 1096, 1152], "bounds": [96, 277, 1072, 1126], "stored": [548, 576], "colors": ["#fffdf6", "#f6eedf", "#7e552e", "#31382f"], "bands": [[137, 326, 328, 55], [142, 454, 976, 38], [144, 565, 123, 27], [140, 673, 199, 28], [144, 776, 500, 40], [144, 885, 543, 43], [144, 995, 966, 42], [147, 1095, 662, 41], [147, 1183, 674, 41], [132, 1273, 1000, 96]], "backdrop": "browse-annotations/reading-books", "context": "browser/list"}
+    ]
    },
    {
     "tag": "always-this-file",
@@ -597,7 +621,7 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1578",
     "measurements": "question",
     "pictures": [
-     {"asset": "96c70f3b8e6a631a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 729, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "96c70f3b8e6a631a", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 729, 55], [140, 823, 266, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    },
    {
@@ -607,7 +631,7 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1588",
     "measurements": "question",
     "pictures": [
-     {"asset": "6da0e28a01804a6c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 729, 55], [143, 823, 136, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "6da0e28a01804a6c", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 646, 1072, 388], "bounds": [96, 646, 1072, 388], "stored": [536, 194], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[134, 695, 729, 55], [143, 823, 136, 38], [132, 904, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    },
    {
@@ -617,7 +641,7 @@
     "builder": "frontend/apps/filemanager/filemanager.lua:1556",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "f3087dff61bce04b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 594, 1072, 492], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 648, 973, 55], [144, 782, 978, 34], [144, 891, 979, 27], [140, 1000, 982, 34]]}
+     {"asset": "f3087dff61bce04b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 594, 1072, 492], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 648, 973, 55], [144, 782, 978, 34], [144, 891, 979, 27], [140, 1000, 982, 34]], "context": "browser/list"}
     ]
    }
   ]
@@ -636,7 +660,7 @@
     "reach": "File actions › Convert, for a Markdown file",
     "condition": "“Convert %1 to:” with HTML as the only choice",
     "pictures": [
-     {"asset": "5d13acd3af01e189", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 659, 1072, 361], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 715, 972, 40], [143, 844, 145, 26], [146, 926, 168, 42]]}
+     {"asset": "5d13acd3af01e189", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 659, 1072, 361], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[137, 715, 972, 40], [143, 844, 145, 26], [146, 926, 168, 42]], "context": "browser/list", "example": true}
     ]
    },
    {
@@ -646,7 +670,7 @@
     "builder": "frontend/apps/filemanager/filemanagerconverter.lua:93",
     "measurements": "question",
     "pictures": [
-     {"asset": "a93597520a24edf4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 743, 831, 55], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "a93597520a24edf4", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 694, 1072, 292], "bounds": [96, 694, 1072, 292], "stored": [536, 146], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 743, 831, 55], [132, 856, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    },
    {
@@ -656,7 +680,7 @@
     "builder": "frontend/apps/filemanager/filemanagerutil.lua:345",
     "measurements": "message-box",
     "pictures": [
-     {"asset": "85e8726d414dbadb", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [441, 778, 382, 126], "bounds": [441, 778, 382, 126], "stored": [191, 63], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[456, 793, 352, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "85e8726d414dbadb", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [441, 778, 382, 126], "bounds": [441, 778, 382, 126], "stored": [191, 63], "colors": ["#fffdf6", "#ffffff", "#31382f", "#252a24"], "bands": [[456, 793, 352, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    }
   ]
@@ -674,7 +698,7 @@
     "tag": "confirm",
     "condition": "“Reset this document?” with a check for each thing to reset",
     "pictures": [
-     {"asset": "8164b42997d54530", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 442, 1072, 796], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 491, 588, 42], [144, 621, 184, 27], [141, 683, 873, 38], [142, 733, 95, 34], [147, 805, 874, 75], [132, 1108, 1000, 96]]}
+     {"asset": "8164b42997d54530", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 442, 1072, 796], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 491, 588, 42], [144, 621, 184, 27], [141, 683, 873, 38], [142, 733, 95, 34], [147, 805, 874, 75], [132, 1108, 1000, 96]], "context": "browser/list", "example": true}
     ]
    },
    {
@@ -683,7 +707,7 @@
     "condition": "“Reset selected documents?” without checks",
     "builder": "frontend/apps/filemanager/filemanagerutil.lua:251",
     "pictures": [
-     {"asset": "643639733081b181", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 623, 1072, 434], "bounds": [96, 623, 1072, 434], "stored": [536, 217], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 672, 736, 42], [142, 800, 919, 38], [142, 846, 721, 38], [132, 927, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "643639733081b181", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 623, 1072, 434], "bounds": [96, 623, 1072, 434], "stored": [536, 217], "colors": ["#fffdf6", "#7e552e", "#252a24", "#31382f"], "bands": [[136, 672, 736, 42], [142, 800, 919, 38], [142, 846, 721, 38], [132, 927, 1000, 96]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "browser/list", "example": true}
     ]
    }
   ]
@@ -709,16 +733,16 @@
     "builder": "patches/FernFileActions.lua:1650–1657",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "1e97c177b1af7081", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#000000", "#7e552e"], "bands": [[81, 73, 1049, 46], [80, 133, 1088, 753], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "b31a9b5bf7c9b83f", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e0e0e0", "#3a6452"], "bands": [[96, 180, 1072, 710], [83, 1122, 1099, 34], [78, 1237, 1107, 52], [139, 1353, 975, 54], [101, 1472, 1067, 41], [67, 1557, 1160, 108]], "context": "home/covers-ready", "windows": [[96, 180, 1072, 710]], "keyboardTop": 1070}
     ]
    },
    {
     "tag": "landscape",
-    "condition": "The Kobo is turned: the title stays on one line, and the whole form stands above the keyboard",
+    "condition": "The 1560 px frame keeps the main actions beside the title and the form above the keyboard.",
     "builder": "patches/FernFileActions.lua:1650–1657",
     "measurements": "text-input",
     "pictures": [
-     {"asset": "67d83b782ead0369", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#fffdf6", "#000000", "#f5f5f5"], "bands": [[60, 51, 1560, 487], [15, 546, 1650, 46], [78, 642, 1524, 34], [76, 775, 1526, 46], [77, 908, 1516, 47], [110, 1042, 1463, 38], [93, 1178, 1472, 35], [828, 1216, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "0e1600b0e111a2b3", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [0, 0, 1680, 1264], "stored": [840, 632], "colors": ["#ffffff", "#e0e0e0", "#fffdf6", "#3a6452"], "bands": [[60, 140, 1560, 394], [201, 724, 1279, 34], [196, 835, 1287, 52], [267, 947, 1135, 54], [224, 1062, 1237, 41], [185, 1145, 1350, 104]], "context": "home/landscape", "windows": [[60, 140, 1560, 394]], "keyboardTop": 674}
     ]
    },
    {
@@ -726,7 +750,9 @@
     "condition": "“Searching… (tap to cancel)” while folders are read",
     "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:142",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "a2505d4aa6eaadab", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [300, 740, 664, 200], "bounds": [312, 752, 640, 176], "stored": [332, 100], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[361, 792, 545, 96]], "backdrop": "browse-annotations/reading-books", "context": "example"}
+    ]
    },
    {
     "tag": "no-results",
@@ -780,7 +806,7 @@
     "condition": "Tap the selection button to start choosing files. Tap it again for the count, Select all, Deselect all, Select in file browser and Exit select mode.",
     "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:578",
     "pictures": [
-     {"asset": "c3cf731ff4e7eb56", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 539, 1072, 601], "bounds": [96, 539, 1072, 601], "stored": [536, 300], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 593, 973, 42], [145, 725, 220, 29], [146, 832, 265, 34], [144, 943, 434, 32], [151, 1052, 349, 29]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "c3cf731ff4e7eb56", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [96, 539, 1072, 601], "bounds": [96, 539, 1072, 601], "stored": [536, 300], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[136, 593, 973, 42], [145, 725, 220, 29], [146, 832, 265, 34], [144, 943, 434, 32], [151, 1052, 349, 29]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "file-results/listed"}
     ]
    },
    {
@@ -789,7 +815,7 @@
     "condition": "Hold a book result for Reading status, Book information, Book description, Add to collection, Show folder, More actions and Delete local book….",
     "builder": "frontend/apps/filemanager/filemanagerfilesearcher.lua:483",
     "pictures": [
-     {"asset": "fa27843e5dabc016", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [95, 389, 1074, 902], "bounds": [95, 389, 1074, 902], "stored": [537, 451], "colors": ["#fffdf6", "#f5f5f5", "#31382f", "#c7cabd"], "bands": [[139, 437, 974, 41], [135, 559, 925, 47], [138, 670, 377, 38], [138, 780, 364, 41], [142, 892, 357, 30], [138, 1001, 278, 32], [140, 1111, 975, 28], [139, 1215, 399, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "fa27843e5dabc016", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [95, 389, 1074, 902], "bounds": [95, 389, 1074, 902], "stored": [537, 451], "colors": ["#fffdf6", "#f5f5f5", "#31382f", "#c7cabd"], "bands": [[139, 437, 974, 41], [135, 559, 925, 47], [138, 670, 377, 38], [138, 780, 364, 41], [142, 892, 357, 30], [138, 1001, 278, 32], [140, 1111, 975, 28], [139, 1215, 399, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "file-results/listed"}
     ]
    }
   ]
@@ -813,7 +839,7 @@
     "reach": "Reading tools › Move to archive › Move current book to archive or Copy current book to archive",
     "condition": "“Book moved” asks whether to open the book from the archive folder.",
     "pictures": [
-     {"asset": "df4e758df4f8b4f6", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 339, 42], [142, 823, 562, 38], [132, 904, 1000, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "df4e758df4f8b4f6", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 646, 1072, 388], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 695, 339, 42], [142, 823, 562, 38], [132, 904, 1000, 96]], "note": "Fern drew this screen with sample data.", "context": "move-to-archive/page"}
     ]
    },
    {
@@ -822,7 +848,9 @@
     "condition": "Move current book to archive, Copy current book to archive, Go to archive folder, Go to last copied/moved from folder, and the archive folder. All but the last are disabled until a folder is chosen.",
     "builder": "plugins/movetoarchive.koplugin/main.lua:53",
     "measurements": "panel",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "109504592cb3736d", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1226, 724], "bounds": [0, 117, 1264, 872], "stored": [613, 362], "colors": ["#fffdf6", "#efe1cb", "#999999", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 45, 35], [31, 334, 75, 24], [47, 391, 41, 41], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 613, 39], [49, 777, 37, 7], [39, 827, 59, 17]], "backdrop": "page-scrolling/page"}
+    ]
    }
   ]
  },
@@ -855,21 +883,27 @@
     "reach": "Open a ZIP or another archive › the menu button",
     "condition": "A small window with one row, Extract all files",
     "builder": "plugins/archiveviewer.koplugin/main.lua:97",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "e9cbf445fdf8ebdf", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [24, 72, 928, 834], "bounds": [36, 84, 560, 158], "stored": [464, 417], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[72, 112, 488, 96]], "backdrop": "archive-viewer/extract"}
+    ]
    },
    {
     "tag": "file",
     "reach": "Open a ZIP or another archive › a file",
     "condition": "“Extract %1 to %2?” with Extract, View and Choose folder, and a line that says a file of that name is overwritten",
     "builder": "plugins/archiveviewer.koplugin/main.lua:234",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "77091413a0a63d0c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 508, 1096, 664], "bounds": [96, 520, 1072, 639], "stored": [548, 332], "colors": ["#fffdf6", "#252a24", "#31382f", "#c7cabd"], "bands": [[136, 574, 973, 49], [142, 704, 832, 38], [142, 751, 211, 28], [138, 856, 319, 32], [138, 960, 155, 37], [214, 1074, 118, 27]], "backdrop": "archive-viewer/extract"}
+    ]
    },
    {
     "tag": "extract-all",
     "reach": "Open a ZIP or another archive › the menu button › Extract all files",
     "condition": "“Extract all files to %1?” with Extract and Choose folder, and a line that says files of the same name are overwritten",
     "builder": "plugins/archiveviewer.koplugin/main.lua:267",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "3538c48b3090d111", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 552, 1096, 576], "bounds": [96, 565, 1072, 550], "stored": [548, 288], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 614, 730, 49], [142, 740, 885, 38], [142, 787, 211, 28], [138, 892, 319, 32], [132, 985, 1000, 96]], "backdrop": "archive-viewer/extract"}
+    ]
    },
    {
     "tag": "extract",
@@ -877,7 +911,9 @@
     "condition": "“Extracted to %1” or “All files extracted to %1”, for two seconds",
     "builder": "plugins/archiveviewer.koplugin/main.lua:348",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "b54bfb03abac2cc4", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [324, 786, 616, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[372, 825, 519, 29]]}
+    ]
    },
    {
     "tag": "viewing",
@@ -885,7 +921,9 @@
     "condition": "A picture in the image viewer, or text in the text window",
     "builder": "plugins/archiveviewer.koplugin/main.lua:323",
     "measurements": "stock-view",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "77a16d5a38f59c84", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [48, 26, 1168, 1627], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000"], "bands": [[91, 80, 1076, 42], [81, 229, 226, 43], [81, 341, 919, 43], [88, 1400, 535, 96]], "context": "archive-viewer/listed"}
+    ]
    }
   ]
  },
@@ -901,19 +939,21 @@
   "states": [
    {
     "tag": "question",
-    "condition": "“Do you want to open %1?” with Open and Another",
-    "builder": "frontend/apps/filemanager/filemanager.lua:899",
+    "condition": "“Open this book?” shows the book card with Cancel, Another and Open.",
+    "builder": "patches/FernFileActions.lua:1455–1461",
     "pictures": [
-     {"asset": "325bdc13cdcd1498", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 442, 55], [140, 766, 922, 150], [132, 960, 999, 96]]}
+     {"asset": "325bdc13cdcd1498", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 590, 1072, 500], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 639, 442, 55], [140, 766, 922, 150], [132, 960, 999, 96]], "context": "browser/list", "example": true}
     ]
    },
    {
     "tag": "none",
     "reach": "Open random document in a folder without a file Fern can open",
-    "condition": "“File not found”",
-    "builder": "frontend/apps/filemanager/filemanager.lua:913",
+    "condition": "“No book found” explains “This folder has no books.”",
+    "builder": "patches/FernFileActions.lua:1462–1465",
     "measurements": "message-box",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "bdf14544ad982f87", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 694, 1096, 292], "bounds": [96, 706, 1072, 267], "stored": [548, 146], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 760, 973, 42], [140, 892, 440, 29]], "backdrop": "browse-annotations/reading-books", "context": "browser/empty"}
+    ]
    }
   ]
  },
@@ -924,10 +964,7 @@
   "builder": "patches/kobo-menu-plan.lua:44",
   "trigger": "Home panel › File browser settings",
   "measurements": "panel",
-  "opens": {
-   "A row with a value, such as Sort by": ["page-file-browser-settings/choices"],
-   "File browser preferences": ["page-file-browser-preferences"]
-  },
+  "opens": {"Files & Home folder": ["page-file-browser-settings/choices", "page-file-browser-preferences"]},
   "states": [
    {
     "tag": "page",
@@ -947,8 +984,10 @@
     "tag": "mixed-disabled",
     "reach": "Home panel › File browser settings",
     "condition": "Folders and files mixed is disabled, because the chosen order does not allow it",
-    "builder": "frontend/apps/filemanager/filemanagermenu.lua:481",
-    "missing": "The panel scene did not reach this file browser state with the needed preferences."
+    "builder": "frontend/apps/filemanager/filemanagermenu.lua:479–491 · patches/KoboMenuPanel.lua:2299, 2695–2697",
+    "pictures": [
+     {"asset": "70b34a02b4f67012", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[34, 145, 1155, 84], [192, 240, 1022, 3], [47, 268, 1156, 48], [35, 333, 65, 20], [49, 386, 1154, 46], [15, 457, 104, 19], [47, 494, 1161, 63], [22, 580, 91, 24], [49, 654, 37, 7], [40, 703, 1163, 39], [52, 812, 1151, 47], [51, 883, 36, 17]]}
+    ]
    }
   ]
  },
@@ -960,14 +999,12 @@
   "trigger": "Home panel › File browser settings › Files & Home folder",
   "measurements": "panel",
   "opens": {
-   "A group of rows": ["page-file-browser-preferences/subpages"],
-   "Items per page or a font size": ["list-values"],
-   "Clear history of deleted files": ["history-filter/clear-question"],
    "Set home folder": ["current-folder/folder"],
    "Book info cache management": ["page-file-browser-preferences/cache-management"],
    "Prune cache of removed books": ["cover-cache-tools/prune-question"],
    "Compact cache database": ["cover-cache-tools/compact-question"],
-   "Delete cache database": ["cover-cache-tools/empty-question"]
+   "Delete cache database": ["cover-cache-tools/empty-question"],
+   "History settings": ["page-file-browser-preferences/subpages"]
   },
   "states": [
    {
@@ -979,15 +1016,21 @@
    },
    {
     "tag": "subpages",
-    "condition": "Classic list, history, Home folder and cover list options",
-    "missing": "The panel scene did not reach this file browser state with the needed preferences."
+    "condition": "History settings has four switches. To remove deleted files, use Filter in Recently opened.",
+    "pictures": [
+     {"asset": "0336621b76221259", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[34, 145, 1155, 84], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 387, 1159, 45], [15, 457, 104, 19], [47, 491, 1161, 66], [22, 580, 1186, 59], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ],
+    "reach": "Home panel › File browser settings › Files & Home folder › History settings",
+    "builder": "patches/KoboMenuPanel.lua:2416–2427, 2695–2696"
    },
    {
     "tag": "cache-management",
-    "reach": "File browser preferences › Mosaic and detailed list settings › Book info cache management",
+    "reach": "Files & Home folder › “Mosaic and detailed list settings” › Book info cache management",
     "condition": "A page with four rows: Current cache size with the size, which does nothing, then Prune cache of removed books, Compact cache database and Delete cache database. Each of the last three opens a question.",
     "builder": "plugins/coverbrowser.koplugin/main.lua:444",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "49c81563de3a343b", "kind": "render", "date": "2026-12-28", "note": "The panel shortens the title to fit.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[34, 145, 1155, 84], [192, 240, 1022, 3], [47, 268, 652, 44], [35, 333, 65, 20], [49, 384, 736, 48], [15, 457, 104, 19], [47, 495, 639, 62], [22, 580, 621, 57], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]]}
+    ]
    }
   ]
  },
@@ -1049,7 +1092,9 @@
     "reach": "Cloud storage+ › + in the list of servers",
     "condition": "“Add new server” with Dropbox, FTP and WebDAV, then Arrange servers",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:588",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "f20bf9e83dc27192", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 22, 1264, 1128], "bounds": [96, 541, 1072, 597], "stored": [632, 564], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[134, 595, 975, 42], [136, 727, 149, 38], [136, 837, 58, 27], [133, 943, 151, 29], [132, 1053, 280, 36]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    },
    {
     "tag": "arrange",
@@ -1066,7 +1111,9 @@
     "reach": "Cloud storage+ › hold a server",
     "condition": "Set as default or Reset default, Remove server and Server settings, then Sync now and Sync settings",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:526",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "6872ff3252334353", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 22, 1264, 1182], "bounds": [96, 487, 1072, 705], "stored": [632, 591], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[137, 541, 972, 42], [136, 673, 228, 29], [136, 783, 259, 27], [134, 890, 261, 37], [134, 999, 163, 36], [134, 1106, 228, 37]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    },
    {
     "tag": "remove-question",
@@ -1083,7 +1130,9 @@
     "reach": "Hold a folder while a tool asks for a remote folder: Sync settings, Reading statistics or Vocabulary builder",
     "condition": "“Choose this folder?” with Cancel and Choose",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:285",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "abe28eefe450e534", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 624, 1096, 432], "bounds": [96, 637, 1072, 406], "stored": [548, 216], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[137, 686, 528, 42], [141, 819, 116, 27], [132, 913, 1000, 96]], "backdrop": "cloud-actions/upload-result"}
+    ]
    }
   ]
  },
@@ -1101,7 +1150,7 @@
     "condition": "Dropbox fields",
     "builder": "plugins/cloudstorage.koplugin/providers/dropbox.lua:383",
     "pictures": [
-     {"asset": "8a36a7a65720ca07", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[51, 31, 1127, 927], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "dd1c1f15754156e5", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 79, 1072, 912], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 133, 666, 55], [139, 266, 91, 24], [136, 301, 992, 84], [139, 413, 233, 34], [154, 477, 143, 17], [136, 551, 318, 47], [136, 637, 299, 34], [154, 701, 143, 17], [136, 775, 318, 47], [137, 862, 990, 96]], "context": "cloud/services", "keyboardTop": 1070}
     ]
    },
    {
@@ -1109,21 +1158,21 @@
     "condition": "FTP fields",
     "builder": "plugins/cloudstorage.koplugin/providers/ftp.lua:274",
     "pictures": [
-     {"asset": "fdc405727c74bdd8", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 84, 1072, 837], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 138, 525, 55], [139, 269, 692, 26], [136, 306, 911, 84], [139, 418, 653, 26], [155, 482, 626, 29], [641, 556, 318, 47], [138, 642, 178, 26], [153, 706, 118, 29], [137, 792, 990, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "b668e39a512a7340", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 116, 1072, 837], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 170, 525, 55], [139, 301, 692, 26], [136, 338, 842, 84], [139, 450, 653, 26], [156, 514, 646, 29], [641, 588, 318, 47], [138, 674, 178, 26], [153, 738, 120, 29], [137, 824, 990, 96]], "context": "cloud/services", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "webdav",
     "condition": "WebDAV fields",
     "pictures": [
-     {"asset": "1399265a223d0740", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "stored": [632, 840], "bounds": [0, 0, 1264, 1680], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[51, 31, 1127, 890], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]]}
+     {"asset": "49cf98cc2c3e1cf2", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 116, 1072, 837], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[145, 170, 431, 43], [139, 301, 628, 26], [136, 338, 909, 84], [139, 450, 653, 26], [156, 514, 646, 38], [641, 588, 318, 47], [138, 674, 178, 26], [153, 738, 120, 29], [137, 824, 990, 96]], "context": "cloud/services", "keyboardTop": 1070}
     ]
    },
    {
     "tag": "landscape",
     "condition": "WebDAV fields with the Kobo turned. Cancel, Info and Save sit in the title bar, above the fields and keyboard.",
     "pictures": [
-     {"asset": "b210019f559f5977", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 4, 1560, 581], "stored": [840, 632], "colors": ["#fffdf6", "#31382f", "#7e552e", "#000000"], "bands": [[109, 34, 1471, 96], [103, 187, 1270, 26], [100, 224, 1440, 163], [102, 434, 178, 26], [117, 498, 118, 29]], "note": "Fern drew this screen with sample data."}
+     {"asset": "b210019f559f5977", "kind": "render", "date": "2026-12-26", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [60, 4, 1560, 581], "stored": [840, 632], "colors": ["#fffdf6", "#31382f", "#7e552e", "#000000"], "bands": [[109, 34, 1471, 96], [103, 187, 1270, 26], [100, 224, 1440, 163], [102, 434, 178, 26], [117, 498, 118, 29]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    },
    {
@@ -1131,7 +1180,9 @@
     "condition": "What the server says about the account",
     "builder": "plugins/cloudstorage.koplugin/providers/dropbox.lua:366",
     "measurements": "message-box",
-    "missing": "A fixture of the current account information window is missing."
+    "pictures": [
+     {"asset": "402e2b3649bcbd28", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 576, 1096, 528], "bounds": [96, 589, 1072, 502], "stored": [548, 264], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 635, 192, 38], [136, 681, 304, 29], [136, 727, 476, 38], [134, 775, 208, 36], [134, 819, 329, 38], [134, 865, 350, 38], [132, 961, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "cloud/services"}
+    ]
    },
    {
     "tag": "help",
@@ -1139,7 +1190,7 @@
     "condition": "A message box about the address or the token the form asks for",
     "builder": "plugins/cloudstorage.koplugin/providers/webdav.lua:310",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "missing": "The message includes a real web address. The examples use invented addresses."
    }
   ]
  },
@@ -1174,14 +1225,18 @@
     "reach": "Cloud storage+ › a server › hold a file",
     "condition": "The file’s name with Delete and Select",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:324",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "d13bc4570b65132d", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 676, 1096, 326], "bounds": [96, 689, 1072, 301], "stored": [548, 163], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 743, 974, 55], [132, 860, 1000, 96]], "backdrop": "cloud-actions/upload-result"}
+    ]
    },
    {
     "tag": "choosing-files",
     "reach": "Cloud storage+ › a server › hold a file › Select, or hold the + button",
     "condition": "A check stands in the title and chosen files are dimmed. The check opens “%1 files selected” with Delete, Download, Deselect all, Select all files in folder and Exit select mode; without files it says “No files selected”.",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:369",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "e7e1d11bbaf593cb", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#fffdf6", "#f6eedf"], "bands": [[52, 35, 1154, 66], [137, 105, 10, 23], [56, 210, 1142, 30], [62, 336, 1144, 42], [62, 468, 1148, 42]]}
+    ]
    },
    {
     "tag": "sort-by",
@@ -1198,7 +1253,9 @@
     "condition": "Name field with “Enter folder after creation”. “Could not create folder:” shows when it fails.",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:900",
     "measurements": "text-input",
-    "missing": "A fixture of the current Cloud storage+ folder form is missing."
+    "pictures": [
+     {"asset": "0e58a66466e4a7be", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 261, 1096, 548], "bounds": [96, 273, 1072, 524], "stored": [548, 274], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 294, 303, 43], [136, 415, 992, 98], [136, 548, 490, 40], [136, 635, 992, 96]], "backdrop": "wallabag/tags-and-limits", "context": "cloud/files", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "delete-question",
@@ -1206,7 +1263,9 @@
     "condition": "“Delete this file?” for one, or “Delete %1 files?” for the chosen ones",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:334",
     "measurements": "question",
-    "missing": "A fixture of the current Cloud storage+ delete question is missing."
+    "pictures": [
+     {"asset": "ef167a3c1c44a89f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [32, 408, 1200, 590], "bounds": [96, 694, 1072, 292], "stored": [600, 295], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 377, 42], [132, 856, 1000, 96]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    },
    {
     "tag": "upload-question",
@@ -1214,7 +1273,9 @@
     "condition": "“Upload %1 files?” with Upload",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:857",
     "measurements": "question",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "36fded9e87d5b910", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 682, 1096, 316], "bounds": [96, 694, 1072, 292], "stored": [548, 158], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 743, 400, 55], [132, 856, 1000, 96]], "backdrop": "cloud-actions/upload-result"}
+    ]
    },
    {
     "tag": "uploading",
@@ -1222,7 +1283,9 @@
     "condition": "“Uploading…” for one file, or the count and name of each of several",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:834",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "96c38774d540652b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [479, 786, 306, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[526, 825, 208, 38]]}
+    ]
    },
    {
     "tag": "upload-result",
@@ -1230,7 +1293,9 @@
     "condition": "“File uploaded:” or “Could not upload file:”, or how many were uploaded and failed. A file over 150 MB is refused with a notice.",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:844",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "271635f1613b8705", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 761, 973, 55], [141, 896, 344, 38]]}
+    ]
    },
    {
     "tag": "delete-result",
@@ -1238,7 +1303,9 @@
     "condition": "The count and name of each file while they go, then how many were deleted or failed. For one file only “Could not delete file:” shows.",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:981",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "c0e9560bc71bc6ab", "kind": "render", "date": "2026-12-28", "note": "The example shows the result before the sample file list changes.", "frame": [1264, 1680], "crop": [84, 692, 1096, 296], "bounds": [96, 704, 1072, 272], "stored": [548, 148], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 255, 29], [132, 846, 1000, 96]], "backdrop": "cloud-actions/upload-result"}
+    ]
    }
   ]
  },
@@ -1270,13 +1337,15 @@
     "condition": "“Enter filename” with Set filename",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:749",
     "measurements": "text-input",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "dce3562207920d4f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 268, 1096, 532], "bounds": [96, 319, 1072, 431], "stored": [548, 266], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 341, 410, 43], [136, 462, 992, 98], [136, 589, 992, 96]], "backdrop": "wallabag/tags-and-limits", "context": "cloud/files", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "file-exists",
     "reach": "Cloud storage+ › a server › a file › Download, where the folder has a file of that name",
-    "condition": "Overwrite question",
-    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:796",
+    "condition": "“Replace file?” shows the file name with Cancel and Replace.",
+    "builder": "patches/2-fern-cloud.lua:43–73",
     "pictures": [
      {"asset": "9c0359d11348309f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 346, 55], [140, 817, 262, 38], [132, 913, 1000, 96]]}
     ]
@@ -1286,7 +1355,9 @@
     "reach": "Cloud storage+ › several chosen files › Download",
     "condition": "“Download %1 files?”, the folder and “Existing files will be overwritten.”, with Choose folder and Download",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:992",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "33593d5cd7001961", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [32, 408, 1200, 694], "bounds": [96, 591, 1072, 498], "stored": [600, 347], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 640, 483, 42], [144, 771, 299, 29], [141, 817, 120, 29], [144, 863, 564, 38], [132, 959, 999, 96]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    }
   ]
  },
@@ -1312,8 +1383,8 @@
    {
     "tag": "finished",
     "reach": "Cloud storage+ › a file › Download",
-    "condition": "“File saved to:” with “Would you like to read the downloaded book now?”. A file Fern cannot read gets the notice alone.",
-    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:698",
+    "condition": "After “Download complete”, choose Read later or Read now for a book Fern can open. Other files have Close.",
+    "builder": "patches/FernCloudTransfer.lua:241–251",
     "measurements": "question",
     "pictures": [
      {"asset": "4fc136592ca8ad67", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 547, 55], [140, 794, 262, 38], [141, 840, 893, 38], [132, 936, 1000, 96]]}
@@ -1322,8 +1393,8 @@
    {
     "tag": "failed",
     "reach": "Cloud storage+ › a file › Download",
-    "condition": "“Could not save file to:” with the place",
-    "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:709",
+    "condition": "“Could not save file” shows the file name and offers Close and Retry.",
+    "builder": "patches/FernCloudTransfer.lua:241–251",
     "pictures": [
      {"asset": "9b35ee229e51431f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 663, 581, 43], [140, 794, 262, 38], [142, 840, 721, 38], [132, 936, 1000, 96]]}
     ]
@@ -1342,7 +1413,9 @@
     "reach": "Cloud storage+ › several chosen files › Download",
     "condition": "How many files were downloaded and how many failed",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1043",
-    "missing": "A fixture of the current batch result is missing."
+    "pictures": [
+     {"asset": "35ba89ce4cd010a5", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 744, 1096, 192], "bounds": [96, 756, 1072, 168], "stored": [548, 96], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 802, 341, 29], [134, 848, 459, 29]], "backdrop": "cloud-actions/uploading"}
+    ]
    }
   ]
  },
@@ -1375,7 +1448,9 @@
     "reach": "Cloud storage+ › hold a server › Sync now",
     "condition": "“Retrieving files…”, then the count and name of each file. A tap asks whether to continue or abort.",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1147",
-    "missing": "A fixture of the current folder sync progress is missing."
+    "pictures": [
+     {"asset": "babb4b6ae4e09c7f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 22, 1264, 884], "bounds": [400, 786, 463, 108], "stored": [632, 442], "colors": ["#fffdf6", "#31382f", "#252a24", "#7e552e"], "bands": [[447, 817, 365, 46]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    },
    {
     "tag": "result",
@@ -1391,7 +1466,9 @@
     "reach": "Cloud storage+ › hold a server › Sync now",
     "condition": "“No files to download.”, because the Kobo folder has them all",
     "builder": "plugins/cloudstorage.koplugin/cloudstorage.lua:1138",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "b051d616e474f6d8", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 22, 1264, 884], "bounds": [398, 786, 468, 108], "stored": [632, 442], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[446, 825, 369, 29]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    }
   ]
  },
@@ -1436,7 +1513,9 @@
     "condition": "“Add new cloud storage” with Dropbox, FTP and WebDAV, then the fields of that service",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:124",
     "measurements": "button-dialog",
-    "missing": "Only the windows of the Cloud storage+ plugin were drawn, not KOReader’s older account chooser."
+    "pictures": [
+     {"asset": "ac2ad3375c3df784", "kind": "render", "date": "2026-12-28", "note": "The service choices appear before the account fields.", "frame": [1264, 1680], "crop": [84, 582, 1096, 514], "bounds": [96, 595, 1072, 489], "stored": [548, 257], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[134, 649, 975, 55], [136, 781, 149, 38], [136, 891, 58, 27], [133, 997, 151, 29]], "backdrop": "cloud-choose-service/sync-result"}
+    ]
    },
    {
     "tag": "account-notices",
@@ -1444,14 +1523,18 @@
     "condition": "A message box about the address or the token, or “Please fill in all fields.” for FTP and WebDAV",
     "builder": "frontend/apps/cloudstorage/webdav.lua:143",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "82aebd1eccf24d49", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 704, 1072, 272], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 369, 29], [132, 846, 1000, 96]], "context": "cloud-choose-service/list"}
+    ]
    },
    {
     "tag": "folder-files",
     "reach": "More › Libraries & services › Cloud storage › a server",
     "condition": "The folders and files of a server. “Cannot fetch list of folder contents” shows for three seconds when it does not answer.",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:169",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "434b0dd8474426ca", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [32, 22, 1200, 502], "bounds": [0, 0, 1264, 1680], "stored": [600, 251], "colors": ["#fffdf6"], "bands": [[52, 35, 1154, 59], [137, 104, 108, 24], [56, 210, 1142, 30], [62, 336, 1148, 42]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    },
    {
     "tag": "held-server",
@@ -1459,7 +1542,9 @@
     "condition": "Info, Edit and Delete; for Dropbox also Synchronize now and Synchronize settings. Delete acts at once, without a question.",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:436",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "ba5ed45dc602e592", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 654, 1096, 372], "bounds": [96, 667, 1072, 346], "stored": [548, 186], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[264, 710, 756, 29], [134, 926, 361, 38]], "backdrop": "cloud-choose-service/sync-result"}
+    ]
    },
    {
     "tag": "server-information",
@@ -1467,7 +1552,9 @@
     "condition": "What the server says about the account",
     "builder": "frontend/apps/cloudstorage/dropbox.lua:170",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "402e2b3649bcbd28", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 576, 1096, 528], "bounds": [96, 589, 1072, 502], "stored": [548, 264], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[132, 635, 192, 38], [136, 681, 304, 29], [136, 727, 476, 38], [134, 775, 208, 36], [134, 819, 329, 38], [134, 865, 350, 38], [132, 961, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "cloud-choose-service/list"}
+    ]
    },
    {
     "tag": "folder-menu",
@@ -1475,7 +1562,9 @@
     "condition": "Upload file, New folder and Return to cloud storage list, in a Dropbox or WebDAV folder. In an FTP folder the button goes back to the list.",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:594",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "7a88856ca2ab6de6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 572, 1096, 536], "bounds": [96, 594, 1072, 492], "stored": [548, 268], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[137, 648, 972, 55], [148, 780, 259, 30], [146, 886, 256, 41], [148, 998, 545, 38]], "backdrop": "cloud-choose-service/sync-settings"}
+    ]
    },
    {
     "tag": "new-folder",
@@ -1483,7 +1572,9 @@
     "condition": "Name field with “Enter folder after creation”",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:667",
     "measurements": "text-input",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "0e58a66466e4a7be", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 261, 1096, 548], "bounds": [96, 273, 1072, 524], "stored": [548, 274], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 294, 303, 43], [136, 415, 992, 98], [136, 548, 490, 40], [136, 635, 992, 96]], "backdrop": "wallabag/tags-and-limits", "context": "cloud-choose-service/folder-files", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "uploading",
@@ -1491,7 +1582,9 @@
     "condition": "“Uploading…”, then “File uploaded:” or “Could not upload file:”. A file over 150 MB is refused with a notice.",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:646",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "96c38774d540652b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [479, 786, 306, 108], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[526, 825, 208, 38]]}
+    ]
    },
    {
     "tag": "download-choices",
@@ -1499,7 +1592,9 @@
     "condition": "File name, size and folder, with Choose folder, Change filename, Cancel and Download",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:335",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "eee92765a43262a4", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 314, 1096, 1052], "bounds": [96, 327, 1072, 1026], "stored": [548, 526], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 376, 254, 42], [140, 502, 262, 38], [144, 594, 141, 29], [144, 640, 147, 29], [144, 732, 348, 29], [140, 778, 262, 38], [144, 870, 299, 29], [141, 916, 120, 29], [138, 1022, 319, 32], [212, 1130, 296, 38], [132, 1223, 1000, 96]], "backdrop": "cloud-choose-service/sync-settings"}
+    ]
    },
    {
     "tag": "filename-field",
@@ -1507,31 +1602,40 @@
     "condition": "“Enter filename” with Set filename",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:274",
     "measurements": "text-input",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "dce3562207920d4f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 268, 1096, 532], "bounds": [96, 319, 1072, 431], "stored": [548, 266], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[147, 341, 410, 43], [136, 462, 992, 98], [136, 589, 992, 96]], "backdrop": "wallabag/tags-and-limits", "context": "cloud-choose-service/folder-files", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "file-exists",
     "reach": "More › Libraries & services › Cloud storage › a server › a file › Download, where the folder has a file of that name",
-    "condition": "“File already exists. Would you like to overwrite it?”",
-    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:321",
+    "condition": "“Replace file?” shows the file name with Cancel and Replace.",
+    "builder": "patches/2-fern-cloud.lua:43–73",
     "measurements": "question",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "9c0359d11348309f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 346, 55], [140, 817, 262, 38], [132, 913, 1000, 96]]}
+    ]
    },
    {
     "tag": "downloading",
     "reach": "More › Libraries & services › Cloud storage › a server › a file › Download",
-    "condition": "“Downloading…” with a progress bar",
-    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:217",
+    "condition": "“Downloading…” shows the file name and progress, with Cancel.",
+    "builder": "patches/2-fern-cloud.lua:47–65 · patches/FernCloudTransfer.lua:205–238",
     "measurements": "progress-window",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "e43d8f801587b222", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 568, 1072, 544], "stored": [632, 840], "colors": ["#fffdf6", "#e7d4b7", "#31382f", "#7e552e"], "bands": [[135, 616, 486, 56], [140, 747, 262, 38], [140, 818, 433, 40], [141, 882, 981, 26], [132, 982, 1000, 96]]}
+    ]
    },
    {
     "tag": "download-result",
     "reach": "More › Libraries & services › Cloud storage › a server › a file › Download",
-    "condition": "“File saved to:” with the question “Would you like to read the downloaded book now?”, or “Could not save file to:”",
-    "builder": "frontend/apps/cloudstorage/dropbox.lua:36",
+    "condition": "“Download complete” offers to open the book. If the file could not be saved, Fern offers to try again.",
+    "builder": "patches/2-fern-cloud.lua:56–66 · patches/FernCloudTransfer.lua:241–251",
     "measurements": "question",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "4fc136592ca8ad67", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 663, 547, 55], [140, 794, 262, 38], [141, 840, 893, 38], [132, 936, 1000, 96]]},
+     {"asset": "9b35ee229e51431f", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 663, 581, 43], [140, 794, 262, 38], [142, 840, 721, 38], [132, 936, 1000, 96]]}
+    ]
    },
    {
     "tag": "sync-settings",
@@ -1539,15 +1643,19 @@
     "condition": "The Dropbox folder and the folder on the Kobo, each with a button to choose it",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:544",
     "measurements": "button-dialog",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "fce0f1306c77572b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 585, 1072, 510], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 634, 316, 55], [143, 762, 967, 29], [144, 871, 966, 32], [132, 965, 1000, 96]]}
+    ]
    },
    {
     "tag": "syncing",
     "reach": "More › Libraries & services › Cloud storage › hold a Dropbox server › Synchronize now",
-    "condition": "“Retrieving files…”, then the count and name of each file",
-    "builder": "frontend/apps/cloudstorage/cloudstorage.lua:485",
+    "condition": "“Retrieving files…” appears while Fern checks the folder. When there are files to download, the window shows the current file and count.",
+    "builder": "patches/2-fern-cloud.lua:228–284, 318–349",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "babb4b6ae4e09c7f", "kind": "render", "date": "2026-12-28", "note": "Both browsers show this notice. The example opens it in Cloud storage+.", "frame": [1264, 1680], "crop": [0, 22, 1264, 884], "bounds": [400, 786, 463, 108], "stored": [632, 442], "colors": ["#fffdf6", "#31382f", "#252a24", "#7e552e"], "bands": [[447, 817, 365, 46]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    },
    {
     "tag": "sync-result",
@@ -1555,7 +1663,9 @@
     "condition": "How many files were downloaded or failed, or “No files to download from Dropbox.”, for three seconds",
     "builder": "frontend/apps/cloudstorage/cloudstorage.lua:466",
     "measurements": "message-box",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "58c83ca439d6dc29", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 684, 1072, 311], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[136, 738, 973, 55], [144, 873, 341, 29], [142, 919, 459, 29]]}
+    ]
    }
   ]
  },
@@ -1563,20 +1673,20 @@
   "id": "usb-confirmation",
   "name": "Share storage via USB?",
   "where": "both",
-  "builder": "patches/2-fern-system-notices.lua:172",
+  "builder": "patches/2-fern-system-notices.lua:22–46, 137–150, 168–172",
   "trigger": "Tap the USB sign, or connect with no status bar on screen",
   "measurements": "window",
   "behavior": [
-   "After Share, Fern closes and a separate program takes the screen (usb-session). Fern starts again when it ends.",
-   "With “Disable confirmation popup” on, plugging in starts sharing without this question. “Start USB storage” never asks."
+   "Share closes Fern. KoboUSBMS handles the transfer. After a normal session Fern starts again.",
+   "Cancel leaves the USB sign available until you unplug the cable. With “Disable confirmation popup” on, connecting starts sharing directly. “Start USB storage” skips this question."
   ],
   "opens": {"Share": ["usb-session"]},
   "states": [
    {
     "tag": "question",
-    "condition": "“Share storage via USB?”",
+    "condition": "“Share storage via USB?” and “Fern closes and starts again when you finish.” with Cancel and Share.",
     "pictures": [
-     {"asset": "606062c3a2ad367e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 629, 55], [144, 817, 786, 38], [132, 913, 1000, 96]]}
+     {"asset": "606062c3a2ad367e", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 629, 55], [144, 817, 786, 38], [132, 913, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -1585,18 +1695,19 @@
   "id": "usb-session",
   "name": "USB storage session",
   "where": "both",
-  "builder": "koreader.sh:574",
+  "builder": "koreader.sh:538–602 · patches/koreader-v2026.07.1-fern-brand.patch:41–128",
   "trigger": "Share in “Share storage via USB?”, a USB cable with “Disable confirmation popup” on, or Device & USB › Start USB storage",
   "measurements": "external",
   "behavior": [
-   "If the session cannot be set up, Fern starts again at once. If it fails later, the Kobo waits 90 seconds and turns off."
+   "On firmware 6, KoboUSBMS can use the available battery and charger readings. An early setup failure returns to Fern.",
+   "A later session failure shuts down the Kobo after 90 seconds. If the temporary storage cannot be unmounted, shutdown follows after 30 seconds."
   ],
   "states": [
    {
     "tag": "sharing",
     "reach": "Share storage via USB? › Share",
-    "condition": "KoboUSBMS, a separate program, holds the screen while the computer uses the storage. Its picture is a gray frond, or its own when the copy fails. The rest of what it draws is not known from the code.",
-    "missing": "No picture of this state has been made."
+    "condition": "KoboUSBMS shows the large USB sign during sharing. Fern supplies a small gray frond when it can replace the program’s picture.",
+    "missing": "KoboUSBMS takes over after Fern closes. The renderer can only draw windows inside Fern."
    }
   ]
  }

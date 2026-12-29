@@ -17,7 +17,7 @@ reader's full refresh covers it.
   content's right edge, centred on the "Opening" row. The label row reserves
   its width; the title starts 11 px below it. A missing or failing icon
   leaves the card as it was without it.
-- Fallbacks: no book info or no cover: no cover slot. No title: the file
+- Fallbacks: no book info or no cover: Hills cover. No title: the file
   name without its extension. No author: that line drops. A failing book
   info call counts as no info.
 - Refresh: one "ui" refresh of the card box, dithered when a cover shows
@@ -178,13 +178,14 @@ end
 
 --- Read progress separately from the cover cache, which survives position changes.
 function M.content(file, info)
-    local title = info and nonEmpty(info.title) or fileTitle(file)
-    local author = info and nonEmpty(info.authors)
+    local title = info and not info.ignore_meta and nonEmpty(info.title) or fileTitle(file)
+    local author = info and not info.ignore_meta and nonEmpty(info.authors) or nil
     if author then author = author:gsub("%s*\n%s*", ", ") end
     local cover = info and info.has_cover and info.cover_bb or nil
     local home = package.loaded.fern_home_progress
     local progress = home and home.progressOf and home.progressOf(file)
-    return { title = title, author = author, cover = cover, part = progress and progress.part or 0 }
+    return { title = title, author = author, cover = cover, part = progress and progress.part or 0,
+        file = file, language = info and info.language }
 end
 
 -- The still clock for the label row, or nil when it can't be drawn.
@@ -242,9 +243,11 @@ function Card:init()
     local x = border + pad
     local top = border + pad
     local cover_w, cover_h = unit(44), unit(60)
-    if content.cover then
-        local image = has_hardcover and hardcoverCover(content.cover, cover_w, cover_h)
-            or ImageWidget:new{ image = content.cover, image_disposable = false,
+    do
+        local cover = content.cover or dofile(directory .. "FernHills.lua").slot(content.title, content.author,
+            cover_w, cover_h, content.language, content.file)
+        local image = has_hardcover and hardcoverCover(cover, cover_w, cover_h)
+            or ImageWidget:new{ image = cover, image_disposable = not content.cover,
                 width = cover_w, height = cover_h, scale_factor = 0 }
         local size = image:getSize()
         self.parts[#self.parts + 1] = { widget = image, x = x + math.floor((cover_w - size.w) / 2),
@@ -291,12 +294,12 @@ function Card:init()
     end
     y = y + px(S.slot_gap)
     self.slot = { x = x, y = y, w = text_w, h = px(S.slot) }
-    local inner_bottom = math.max(y + px(S.slot), content.cover and (top + cover_h) or 0)
+    local inner_bottom = math.max(y + px(S.slot), top + cover_h)
     local h = inner_bottom + pad + border
     self.width, self.height = w, h
     self.box = Geom:new{ x = math.floor((Screen:getWidth() - w) / 2), y = math.floor((Screen:getHeight() - h) / 2),
         w = w, h = h }
-    self.dithered = content.cover ~= nil
+    self.dithered = true
 end
 
 --- The card and its shadow, in screen coordinates.

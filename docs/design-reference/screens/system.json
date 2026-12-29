@@ -10,7 +10,7 @@
    {
     "tag": "idle",
     "condition": "The tab with Fern's mark",
-    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+    "missing": "Kobo Home and NickelMenu run outside Fern. The renderer can only draw screens inside Fern."
    }
   ]
  },
@@ -25,12 +25,12 @@
    {
     "tag": "opening",
     "condition": "“Opening Fern…” on Kobo Home until Fern draws",
-    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+    "missing": "Kobo Home and NickelMenu run outside Fern. The renderer can only draw screens inside Fern."
    },
    {
     "tag": "failed",
     "condition": "The launch failed and Kobo Home stays",
-    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+    "missing": "Kobo Home and NickelMenu run outside Fern. The renderer can only draw screens inside Fern."
    }
   ]
  },
@@ -44,13 +44,15 @@
   "states": [
    {
     "tag": "listed",
-    "condition": "Tools on Kobo Home",
-    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+    "condition": "Restart Kobo and Power off act on the first tap in Tools on Kobo Home.",
+    "missing": "Kobo Home and NickelMenu run outside Fern. The renderer can only draw screens inside Fern.",
+    "builder": "nickelmenu/fern-tools/tools:38–43"
    },
    {
     "tag": "result",
-    "condition": "A tool's message",
-    "missing": "Kobo Home and NickelMenu are outside KOReader, so they can’t be drawn with it."
+    "condition": "After saving a radio log, Tools can add “Fern has recorded a Wi-Fi radio fault.” for a power or scan problem. It asks you to copy the log over USB before restarting.",
+    "missing": "Kobo Home and NickelMenu run outside Fern. The renderer can only draw screens inside Fern.",
+    "builder": "nickelmenu/fern-tools/tools.sh:196–208, 223–233"
    }
   ]
  },
@@ -66,7 +68,7 @@
     "tag": "customization-failed",
     "condition": "“A customization did not load” with the file’s name, when a user patch cannot run",
     "pictures": [
-     {"asset": "1c9e83634eacfa22", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 869, 43], [140, 794, 403, 29], [142, 840, 245, 38], [132, 936, 1000, 96]]}
+     {"asset": "1c9e83634eacfa22", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 663, 869, 43], [140, 794, 403, 29], [142, 840, 245, 38], [132, 936, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -75,7 +77,7 @@
     "condition": "“Cannot open last file” with the file’s name, Close and Retry",
     "builder": "patches/2-fern-system-notices.lua:195",
     "pictures": [
-     {"asset": "a53839487939c8d2", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 663, 639, 55], [140, 794, 896, 38], [144, 840, 170, 38], [132, 936, 1000, 96]]}
+     {"asset": "a53839487939c8d2", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 614, 1072, 452], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[135, 663, 639, 55], [140, 794, 896, 38], [144, 840, 170, 38], [132, 936, 1000, 96]], "context": "example"}
     ]
    },
    {
@@ -83,7 +85,7 @@
     "condition": "“Fern was updated” after its start script changed, with Ignore and Exit",
     "builder": "patches/2-fern-system-notices.lua:192",
     "pictures": [
-     {"asset": "aa7f68f4a7e4cd5c", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 491, 55], [144, 817, 541, 38], [132, 913, 1000, 96]]}
+     {"asset": "aa7f68f4a7e4cd5c", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 686, 491, 55], [144, 817, 541, 38], [132, 913, 1000, 96]], "context": "example"}
     ]
    }
   ]
@@ -104,21 +106,21 @@
     "reach": "Put an update file in the ota folder, then start Fern",
     "condition": "“Updating Fern” and a progress bar on an empty screen",
     "builder": "patches/koreader-v2026.07.1-fern-brand.patch:8",
-    "missing": "No picture of this state has been made."
+    "missing": "These messages appear while Fern starts an update, outside the running reader."
    },
    {
     "tag": "successful",
     "reach": "Let that update finish",
     "condition": "“Update successful :)” and “Fern will start momentarily . . .”. When the start script changed too, also “Update contains a startup script update!”",
     "builder": "patches/koreader-v2026.07.1-fern-brand.patch:17",
-    "missing": "No picture of this state has been made."
+    "missing": "These messages appear while Fern starts an update, outside the running reader."
    },
    {
     "tag": "failed",
     "reach": "Start Fern with a damaged update file",
     "condition": "“Update failed :(” and “Fern may fail to function properly!”",
     "builder": "patches/koreader-v2026.07.1-fern-brand.patch:26",
-    "missing": "No picture of this state has been made."
+    "missing": "These messages appear while Fern starts an update, outside the running reader."
    }
   ]
  },
@@ -135,14 +137,14 @@
     "tag": "first-crash",
     "condition": "A gray screen with a large bomb, “Don’t Panic!” with the crash number and the error code, “Tap the screen to continue.”, and the last 25 lines of the log at the bottom. Fern starts again after a tap or 15 seconds.",
     "builder": "koreader.sh:476",
-    "missing": "No picture of this state has been made."
+    "missing": "The launcher draws this screen after Fern stops unexpectedly. The widget renderer runs inside the reader."
    },
    {
     "tag": "repeated-crash",
     "reach": "Fern stops again within 20 seconds of the last crash",
     "condition": "The same screen with a higher number and without “Tap the screen to continue.” It does not wait for a tap.",
     "builder": "koreader.sh:472",
-    "missing": "No picture of this state has been made."
+    "missing": "The launcher draws this screen after Fern stops unexpectedly. The widget renderer runs inside the reader."
    }
   ]
  }

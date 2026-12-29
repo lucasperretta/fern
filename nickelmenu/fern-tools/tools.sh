@@ -194,6 +194,7 @@ radio_log() {
     fi
 
     fault=$(marker_state "$root/tmp/fern-wifi-radio-fault")
+    scan=$(marker_state "$root/tmp/fern-wifi-radio-deaf")
     uptime=$(awk '{print $1}' "$root/proc/uptime" 2>/dev/null)
     if grep -q '^wlan_drv_gen4m ' "$root/proc/modules" 2>/dev/null; then module=loaded; else module='not loaded'; fi
     {
@@ -204,6 +205,7 @@ radio_log() {
         echo
         echo '== Radio state =='
         echo "Wi-Fi radio fault marker (/tmp/fern-wifi-radio-fault): $fault"
+        echo "Wi-Fi scan fault marker (/tmp/fern-wifi-radio-deaf): $scan"
         echo "Wi-Fi power-off failure marker (/tmp/fern-wifi-off-failed): $(marker_state "$root/tmp/fern-wifi-off-failed")"
         echo "Wi-Fi interface wlan0: $(exists "$root/sys/class/net/wlan0")"
         echo "Wi-Fi driver module wlan_drv_gen4m: $module"
@@ -227,7 +229,7 @@ radio_log() {
         tail -n +$((radio_keep + 1)) | while read -r old; do rm -f "$dir/$old"; done
 
     message="Saved $name in .adds/fern-tools: $kernel kernel lines, $system system log lines.$notes"
-    case "$fault" in present*) message="$message Fern has recorded a Wi-Fi radio fault." ;; esac
+    case "$fault:$scan" in present*|*:present*) message="$message Fern has recorded a Wi-Fi radio fault." ;; esac
     say "$message Copy it over USB before you restart."
 }
 

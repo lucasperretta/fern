@@ -19,11 +19,11 @@ local GUARD, SPENT = "/mnt/onboard/.adds/koreader/fern-wifi-restart.guard", "/tm
 local FLAG, TOOL = "/mnt/onboard/.adds/kobo-launch/open-fern-once", "/mnt/onboard/.adds/fern-tools/tools.sh"
 local MESSAGE = "show Wi-Fi isn’t responding. Restart the Kobo to fix it."
 local NOTICE = "Wi-Fi isn’t responding. Restarting the Kobo…"
-local SAVE_LOG = "run /bin/sh '" .. TOOL .. "' radio-log >/dev/null 2>&1"
+local SAVE_LOG = "run /bin/sh '" .. TOOL .. "' radio-log 2>/dev/null | grep -q '^Saved '"
 local QUIET, MANAGER = "log Kobo Wi-Fi: ", "log NetworkMgr:enableWifi: "
 local LOG_SERVES = QUIET .. "the radio log of this fault was saved when it was recorded"
 local SAVED = "saved" -- the network of a radio that hears nothing
-local LOG_LATE = QUIET .. "the radio log before the restart did not end; going on"
+local LOG_LATE = QUIET .. "the radio log before the restart did not end; skipping restart"
 
 -- ── A session ───────────────────────────────────────────────────────────────────────────────────────────────
 -- o.known: the fault is there when Fern starts. o.bring_up: what powering the radio on does: "fault" (default
@@ -65,11 +65,14 @@ local function fern(o)
             W.enable = power_on
             W.backend.turnOnWifi = power_on
             W.backend.getConfiguredNetworks = function() return W.bring_up == "deaf" and { { id = "0", ssid = SAVED, flags = "" } } or {} end
+            W.backend.noAssociation = function() return true end
             W.backend.scanHears = function() W.sleep(20.5); return W.bring_up ~= "deaf" end
             function W.command(line)
                 if line == "./wmt-wifi-power.sh deaf" then W.put(DEAF); return 3 end
                 if line:find("radio-log", 1, true) then
                     if W.during_log then W.during_log() end
+                    -- The tool prints its result and exits zero on a full disk.
+                    if o.full then return line:find("grep -q '^Saved '", 1, true) and 1 or 0 end
                     return o.tool or 0
                 end
                 return 0
@@ -318,18 +321,20 @@ end
 do
     local W = fern{ home = true, known = true, tool = 1 }
     W.pass(60)
-    restarted(W, "the radio log fails")
+    eq(W.count("reboot"), 0, "failed save prevents a restart")
     said(W, "the radio log before the restart failed or timed out", "the radio log fails")
+    W = fern{ home = true, known = true, full = true }
+    W.pass(60)
+    eq(W.count("reboot"), 0, "zero exit with a failed save message prevents a restart")
     W = fern{ home = true, known = true, tool = false }
     W.pass(60)
-    in_order(W, { "show " .. NOTICE, "write " .. GUARD, "write " .. FLAG, "run sync", "reboot" }, "no Fern tools")
+    eq(W.count("reboot"), 0, "missing tools prevent a restart")
     said(W, "no radio log before the restart: " .. TOOL .. " is missing", "no Fern tools")
-    files(W, "guard=true flag=true spent=false radio-log=0", "no Fern tools")
+    files(W, "guard=false flag=false spent=false radio-log=0", "no Fern tools")
 end
 for _, case in ipairs({
     { "a log that was saved with the fault", state = "saved\n" },
     { "a log that is still being saved", state = "running\n", ends = 2, bring_up = "fault" },
-    { "a log that never ends", state = "running\n", late = true },
 }) do
     local W = fern{ home = true, known = not case.bring_up, bring_up = case.bring_up, before = function(W) W.put(RADIO_LOG, case.state) end }
     local noticed
@@ -340,12 +345,12 @@ for _, case in ipairs({
     W.wait(function() return W.count("reboot") > 0 end, 60)
     local took = (W.k.clock - noticed) / 1000000
     W.pass(60)
-    in_order(W, { "show " .. NOTICE, case.late and LOG_LATE or LOG_SERVES, "write " .. GUARD, "write " .. FLAG, "run sync", "reboot" }, case[1])
+    in_order(W, { "show " .. NOTICE, LOG_SERVES, "write " .. GUARD, "write " .. FLAG, "run sync", "reboot" }, case[1])
     eq(W.count(SAVE_LOG), 0, case[1] .. ": no second one")
     eq(W.count("worker"), case.bring_up and 2 or 0, case[1] .. ": no worker for one") -- 2: the attempt, its power-off
     eq(W.count("reboot"), 1, case[1] .. ": one restart")
     files(W, "guard=true flag=true spent=false radio-log=0", case[1])
-    local least = case.late and 10 or case.ends and 3 or 1 -- the last look comes a second after the log
+    local least = case.ends and 3 or 1 -- the last look comes a second after the log
     check(took >= least and took < least + 0.6, ("%s: the restart %.2f s after the notice"):format(case[1], took))
 end
 do
@@ -358,21 +363,21 @@ do
     restarted(W, "a log left running is saved again")
     said(W, "the radio log of this fault stopped without a result", "a log left running")
     eq(W.count(LOG_LATE), 0, "a log left running: no wait for it")
-    -- The driver hangs, so the worker never ends: 9 s, and the restart goes on.
-    W = fern{ home = true, known = true, before = function(W)
-        W.unkillable = true
-        function W.during_log() W.sleep(100000) end
-    end }
-    local noticed
-    when_noticed(W, function() noticed = W.k.clock end)
-    W.wait(function() return noticed end)
-    W.wait(function() return W.count(LOG_LATE) > 0 end, 60)
-    eq((W.k.clock - noticed) / 1000000, 9, "a worker that never ends: the restart goes on after 9 s")
-    W.pass(60)
-    in_order(W, { "show " .. NOTICE, "worker", SAVE_LOG, LOG_LATE, "write " .. GUARD, "write " .. FLAG, "run sync", "reboot" },
-        "a worker that never ends")
-    eq(W.count("reboot"), 1, "a worker that never ends: one restart")
-    files(W, "guard=true flag=true spent=false radio-log=1", "a worker that never ends")
+    for _, mode in ipairs({"running", "timeout", "failed"}) do
+        W = fern{ home = true, known = true, before = function(W)
+            if mode == "timeout" then
+                W.unkillable = true
+                function W.during_log() W.sleep(100000) end
+            else
+                W.put(RADIO_LOG, "running\n")
+                if mode == "failed" then W.manager:scheduleIn(4, function() W.put(RADIO_LOG, "failed\n") end) end
+            end
+        end }
+        W.pass(60)
+        eq(W.count("reboot"), 0, mode .. ": no restart without a saved log")
+        check(not W.exists(GUARD) and not W.exists(FLAG), mode .. ": no guard or one-shot flag")
+        eq(W.count(MESSAGE), 1, mode .. ": restart advice instead")
+    end
 end
 
 -- ── After a wake ────────────────────────────────────────────────────────────────────────────────────────────
@@ -533,6 +538,16 @@ end
 
 -- ── The end of a fault ──────────────────────────────────────────────────────────────────────────────────────
 do
+    local early = fern{ off=true, files={DEAF} }
+    check(early.quiet:noticeRadioFault(), "queues the first fault")
+    early.pass(2.999)
+    early.quiet:wifiWorks()
+    early.pass(0.002)
+    eq(early.count(MESSAGE), 0, "recovery before display withdraws the notice")
+    early.put(DEAF)
+    check(early.quiet:noticeRadioFault(), "a later independent fault gets a notice")
+    early.pass(3.001)
+    eq(early.count(MESSAGE), 1, "the new fault is visible exactly once")
     local W = fern{ off = true, files = { FAULT, RADIO_LOG }, before = function(W) W.radio.on = true end }
     eq(W.quiet:radioFault(), false, "the interface is there: the radio answers")
     eq(W.exists(FAULT), false, "the interface is there: the fault is over")
@@ -579,7 +594,8 @@ do
     }
     function Popup:row(title, _, controls) rows[#rows + 1] = { title = title, controls = controls } end
     function dofile(path) return path:match("KoboPopup%.lua$") and Popup or load(path) end -- luacheck: ignore
-    local popup = load(T.repo .. "/patches/KoboStatusPopups.lua").openWifi({})
+    local popups = load(T.repo .. "/patches/KoboStatusPopups.lua")
+    local popup = popups.openWifi({})
     dofile = load -- luacheck: ignore
     local function build() rows = {}; popup.build(popup); return rows end
     W.bring_up = "fault"
@@ -588,6 +604,11 @@ do
     for _, row in ipairs(build()) do if row.title == MESSAGE:sub(6) then told = told + 1 end end
     eq(told, 1, "the Wi-Fi popup tells the reader to restart")
     state("On in the Wi-Fi popup", true, nil, false)
+    eq(popups.wifiRowValue(), MESSAGE:sub(6), "panel reports an active fault")
+    W.radio.on, W.radio.connected = true,true
+    W.quiet:wifiWorks()
+    check(popups.wifiRowValue() ~= MESSAGE:sub(6), "panel drops obsolete restart advice")
+    for _, row in ipairs(build()) do check(row.title ~= MESSAGE:sub(6), "popup drops obsolete restart advice") end
 
     local paths = {}
     for i = 1, #states do paths[i] = T.quote(folder .. "/" .. i) end

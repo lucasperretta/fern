@@ -167,7 +167,7 @@ local function put(win, widget, x, y, h)
     return widget:getSize().w
 end
 
-local function cover(win, file, bb, x, y, w, h)
+local function cover(win, file, bb, x, y, w, h, title, author)
     if bb then
         local ok, image = pcall(function()
             local RenderImage = require("ui/renderimage")
@@ -183,8 +183,8 @@ local function cover(win, file, bb, x, y, w, h)
         end
         logger.warn("Fern files: no cover for", file, image)
     end
-    win:rect(x, y, w, h, "edge", 6, 3)
-    win:icon("book-action-book", 52, x + (w - 52) / 2, y + (h - 52) / 2)
+    local face = dofile(dir .. "FernHills.lua").face(title, author, w, h, nil, file)
+    win:place(require("ui/widget/imagewidget"):new{ image = face, image_disposable = true }, x, y)
 end
 
 local CHECK_ROW, ROW = 88, 109
@@ -214,7 +214,7 @@ local function drawRow(win, id, row, x, y, width, options)
         left = left + 50 + 26
     end
     if row.cover then
-        cover(win, row.cover, row.cover_bb, left, y + 13, 100, 150)
+        cover(win, row.cover, row.cover_bb, left, y + 13, 100, 150, row.label, row.sub)
         left = left + 126
     elseif row.icon then
         win:icon(row.icon, 46, left, y + (h - 46) / 2, active and "icon" or "disabled")
@@ -321,7 +321,7 @@ local function measure(win, spec, block, width)
     elseif block.book then
         local title, author, bb = bookInfo(block.book, true)
         return 176, function(x, y)
-            cover(win, block.book, bb, x + 8, y + 10, 100, 150)
+            cover(win, block.book, bb, x + 8, y + 10, 100, 150, title, author)
             local name = label(win, title, 38, width - 140, { lines = 2 })
             local by = author and label(win, author, 31, width - 140, { fg = "muted" })
             local nh, bh = name:getSize().h, by and by:getSize().h or 0

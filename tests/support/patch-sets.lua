@@ -35,7 +35,7 @@ return function(T)
             all = "storyteller-",
             patches = { "storyteller-book-sync", "storyteller-keep-kobo-responsive-v2", "storyteller-suspend-sync",
                 "storyteller-session-fixes", "storyteller-auto-sync-default", "storyteller-sign-in-landscape",
-                "storyteller-home-sync" },
+                "storyteller-home-sync", "storyteller-continuous-sync" },
             offsets = {
                 ["storyteller-suspend-sync"] = { ["StorytellerBookSync.lua"] = { 116 } },
             },
@@ -50,7 +50,8 @@ return function(T)
                 "koreader-v2026.07.1-wifi-fixes", "koreader-v2026.07.1-wifi-address-renewal",
                 "koreader-v2026.07.1-monza-bt-handoff",
                 "koreader-v2026.07.1-reading-timer",
-                "koreader-v2026.07.1-home-rotation" },
+                "koreader-v2026.07.1-home-rotation", "koreader-v2026.07.1-radio-recovery",
+                "koreader-v2026.07.1-extend-highlight" },
             offsets = {
                 ["koreader-v2026.07.1-quiet-wake"] = {
                     ["frontend/device/kobo/device.lua"] = { 0, 0, 0, 7, 7 },

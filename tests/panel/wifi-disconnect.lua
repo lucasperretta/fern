@@ -12,6 +12,8 @@
 -- covers: patches/koreader-v2026.07.1-wifi-launch-trace.patch
 -- covers: patches/koreader-v2026.07.1-wifi-radio-fault.patch
 -- covers: patches/koreader-v2026.07.1-reading-timer.patch
+-- covers: patches/koreader-v2026.07.1-radio-recovery.patch
+-- covers: patches/koreader-v2026.07.1-extend-highlight.patch
 -- tier: everyday
 -- Disconnect in the status bar's Wi-Fi popup, then every way to connect again.
 -- Disconnect tells wpa_supplicant to drop the network, which also drops it from the running wpa_supplicant. A

@@ -173,6 +173,7 @@ function View:edit()
         self.entered=true
         self:defer()
     end
+    W.routeKeyboardGestures(input)
     local keyboard = input.keyboard
     local show,close = keyboard.onShow,keyboard.onCloseWidget
     function keyboard:onShow(...)

@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: icons/lucide-fine/arrow_upward.svg patches/2-kobo-home-sheets.lua patches/FernHardcover.lua
 -- covers: patches/FernHardcoverCover.lua patches/FernScrollBar.lua patches/KoboPopup.lua
 -- covers: patches/KoboPressFeedback.lua patches/KoboTheme.lua patches/KoboThemeLoad.lua

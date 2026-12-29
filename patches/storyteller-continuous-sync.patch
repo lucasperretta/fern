@@ -1,0 +1,28 @@
+diff --git a/main.lua b/main.lua
+--- a/main.lua
++++ b/main.lua
+@@ -386,6 +386,11 @@
+     end
+ end
+
++-- Continuous view reports the current page as the second PosUpdate argument.
++function StorytellerSync:_onPosUpdate(_, page)
++    return self:_onBookPageUpdate(page)
++end
++
+ -- Fern: with both on, automatic sync runs through the open/close check's
+ -- session (StorytellerBookSync.lua), never the engine. Each entry point reads
+ -- the setting when it runs, so switching it off stops what is already queued.
+@@ -450,6 +455,12 @@
+         self.onResume = boundary_sync and self._onBookResume or nil
+         self.onSuspend = boundary_sync and self._onBookSuspend or nil
+     end
++    local continuous_sync = boundary_sync and auto_sync and self.ui.rolling
++    self.onPosUpdate = continuous_sync and self._onPosUpdate or nil
++    if continuous_sync and self.ui.view and self.ui.view.view_mode == "scroll"
++            and self.book_sync.auto_page == nil then
++        self.book_sync.auto_page = self.ui:getCurrentPage()
++    end
+     self.onNetworkDisconnecting = boundary_sync and self._onNetworkDisconnecting or nil
+     if not auto_sync then
+         if self.book_sync.stopOpening then self.book_sync:stopOpening() end

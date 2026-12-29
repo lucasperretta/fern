@@ -38,7 +38,7 @@ local function scanTwice()
         end
         return evs
     end
-    local ok, list = pcall(Network.getNetworkList, Network)
+    local ok, list = xpcall(Network.getNetworkList, quiet.worker_error or function(e) return e end, Network)
     client.readAllEvents = readAllEvents
     if not ok then error(list, 0) end
     return list, missed >= 2
@@ -64,6 +64,7 @@ end
 -- Match the native preference order. A network already joining takes
 -- precedence over a saved network with a better signal.
 local function join(list, away)
+    quiet.worker_stage = "association"
     local current = Network:getCurrentNetwork(true)
     if not current and not Network:getCurrentNetwork() then
         for _, entry in ipairs(list) do
@@ -83,12 +84,15 @@ local function join(list, away)
     end
     if not current then return end
     if current.ssid == Network.lease_ssid and Network:isConnected() then return current end
+    quiet.worker_stage = "address"
     if Network:obtainIP() ~= 0 then return end
+    quiet.worker_stage = "verify"
     local after = Network:getCurrentNetwork(true)
     if after and after.ssid == current.ssid and Network:isConnected() then return after end
 end
 
 local function scan(powered, choose, interactive, report_empty)
+    quiet.worker_stage = "power"
     local browse = powered and choose
     if powered and not browse and Network.lease_ssid and Network:isConnected() then
         local current = Network:getCurrentNetwork(true)
@@ -99,6 +103,7 @@ local function scan(powered, choose, interactive, report_empty)
         if not quiet.enable_radio() then return end
         if powered then Network:reloadNetworks() end
     end
+    quiet.worker_stage = "scan"
     local list, away
     if not browse and (choose or interactive) then
         list, away = scanTwice()
@@ -106,7 +111,7 @@ local function scan(powered, choose, interactive, report_empty)
         list = Network:getNetworkList()
     end
     if list and #list == 0 and (not browse or report_empty) then
-        local watch = report_empty and {} or nil
+        local watch = report_empty and { worker_error = quiet.worker_error } or nil
         list, away = Network:getNetworkList(watch), false
         -- Zero entries after a timeout are not evidence of an empty room.
         if watch and list and #list == 0 and (watch.failed or not watch.heard) then return end
@@ -147,11 +152,13 @@ end
 local function worker(data, powered, choose, interactive, options)
     local result
     if options.work then
+        quiet.worker_stage = "join"
         result = options.work(data)
     else
         result = scan(powered, choose, interactive, options.report_empty)
     end
     if not result then return false end
+    quiet.worker_stage = "encode"
     local bytes = buffer.encode(result)
     if #bytes > capacity - 12 then return false end
     data[0] = #bytes

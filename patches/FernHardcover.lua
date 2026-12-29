@@ -75,7 +75,7 @@ end
 local stops = { { 0, -0.53 }, { 0.15, 0.33 }, { 0.39, 0.07 },
     { 0.58, -0.27 }, { 0.65, -0.47 }, { 0.73, 0.27 }, { 1, 0 } }
 
-function M.front(bb, x, y, w, h, dx, dy)
+function M.front(bb, x, y, w, h, dx, dy, on_artwork)
     if dx <= 0 or dy <= 0 or w <= 0 or h <= 0 then return end
     local width = round(min(w, h * 2 / 3) * 0.1)
     local k = 2
@@ -84,7 +84,7 @@ function M.front(bb, x, y, w, h, dx, dy)
         while u > stops[k][1] do k = k + 1 end
         local a, b = stops[k - 1], stops[k]
         local alpha = a[2] + (b[2] - a[2]) * (u - a[1]) / (b[1] - a[1])
-        if Screen.night_mode then alpha = -alpha end
+        if Screen.night_mode and not on_artwork then alpha = -alpha end
         local blend = alpha < 0 and bb.darkenRect or bb.lightenRect
         blend(bb, x + i, y, 1, h, math.abs(alpha))
     end

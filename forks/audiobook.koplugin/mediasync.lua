@@ -708,6 +708,7 @@ function MediaSync:start(audio_path, timing_data, chapters, cover_path, playlist
     self._seek_mark = nil
     self._layout_key = nil -- a reflow while stopped is not seen; the tick seeds it
     self:_setState(self.STATE.LOADING)
+    self._line_fit, self._pf_break = nil, nil -- cue indices start over in each part
     self.timing_data = timing_data
     self.chapters = chapters or {}
     self.cover_path = cover_path
@@ -999,6 +1000,7 @@ function MediaSync:stop(keep_chapter_menu, opts)
     self:_setState(self.STATE.STOPPED)
     self._chain_generation = self._chain_generation + 1
     if not track_transition then self._paused_seek_away = nil end
+    self._line_fit, self._pf_break = nil, nil
     self._layout_key, self._seek_mark = nil, nil
 
     if self._sync_timer then
@@ -1159,6 +1161,17 @@ function MediaSync:_clockScope()
     return "book"
 end
 
+-- The immediate seek, the frozen mark and the next poll use the same clock.
+local function playbackClock(sync, pos, dur, seeking)
+    if sync.overlay_mode then
+        local ch_pos, ch_dur = sync:_overlayChapterProgress(pos, seeking)
+        if ch_pos and ch_dur and ch_dur > 0 then
+            return ch_pos, ch_dur, "chapter"
+        end
+    end
+    return pos, dur, sync:_clockScope()
+end
+
 -- In a paused file with embedded chapters, the player needs the new
 -- bounds before formatting chapter time. No later tick will correct it.
 local function refreshPausedChapter(sync)
@@ -1189,14 +1202,7 @@ function MediaSync:_refreshPlaybackTimeUi()
         local ok, d = pcall(function() return self.media_engine:getDuration() end)
         if ok and d then dur = d end
     end
-    local bar_pos, bar_dur = pos, dur
-    local scope = self:_clockScope()
-    if self.overlay_mode then
-        local ch_pos, ch_dur = self:_overlayChapterProgress(pos)
-        if ch_pos and ch_dur and ch_dur > 0 then
-            bar_pos, bar_dur, scope = ch_pos, ch_dur, "chapter"
-        end
-    end
+    local bar_pos, bar_dur, scope = playbackClock(self, pos, dur)
     local chapter_set = refreshPausedChapter(self)
     pcall(function()
         -- force=true so e-ink paints immediately on pin / seek / pause.
@@ -1565,6 +1571,7 @@ function MediaSync:resume(auto)
     self:_setState(self.STATE.PLAYING)
     if self.media_engine then
         local ok, resumed, reason = pcall(self.media_engine.resume, self.media_engine)
+        if ok and reason == "completed" then return end -- the next part owns its clock and timers
         if not ok or resumed == false or self.state ~= self.STATE.PLAYING then
             if self.state == self.STATE.PLAYING then self:_setState(self.STATE.PAUSED) end
             if ok and reason == "no_pulse_sink" then waitForHeadphones() end
@@ -1772,17 +1779,27 @@ end
 function MediaSync:seekToTime(seconds, skip_full_refresh, force)
     if not self.media_engine then return end
     logger.warn("MediaSync: seekToTime", seconds)
+    local _, result = self.media_engine:seek(seconds, "absolute", force)
+    if result == "unchanged" then
+        -- The poll may have cached progress that the player ignored during a drag.
+        self._last_progress_pct = nil
+        self:_updatePosition()
+        if not skip_full_refresh then UIManager:setDirty("all", "ui") end
+        return
+    end
+    self._line_fit = nil
     self._seek_mark = tonumber(seconds)
-    self.media_engine:seek(seconds, "absolute", force)
     -- A paused file gets its chapter bounds and time together below.
-    if self.playback_bar and (self.state ~= self.STATE.PAUSED or self.overlay_mode) then
-        local dur = self.media_engine:getDuration() or 0
+    if self.playback_bar and self.state ~= self.STATE.PAUSED then
+        -- The decoder may still report the old chapter during a restart.
+        pcall(self._refreshPlaybackBarTitles, self, seconds)
+        local pos, dur, scope = playbackClock(self, seconds, self.media_engine:getDuration() or 0, true)
         if dur > 0 then
-            local pct = math.floor((seconds / dur) * 100)
+            local pct = math.floor((pos / dur) * 100)
             self._last_progress_pct = pct
             pcall(function()
                 self.playback_bar:updateProgress(pct)
-                self.playback_bar:updateTimeDisplay(seconds, dur, nil, self:_clockScope())
+                self.playback_bar:updateTimeDisplay(pos, dur, nil, scope)
             end)
         end
     end
@@ -1884,7 +1901,7 @@ function MediaSync:skipBack(seconds)
         return
     end
     if not self.media_engine then return end
-    self.media_engine:seek(-seconds, "relative")
+    if select(2, self.media_engine:seek(-seconds, "relative")) == "unchanged" then return self:_updatePosition() end
     if self.state == self.STATE.PAUSED then self:_updatePosition() end
 end
 
@@ -1923,10 +1940,10 @@ end
 --- Resolve the current Storyteller SMIL content-document chapter (not ~4 min audio part).
 -- Chapters are keyed by (audio_path, start_time within that file). Across playlist
 -- advances we must compare playlist order, not only the current file's local clock.
-function MediaSync:_resolveOverlayChapter()
+function MediaSync:_resolveOverlayChapter(pos)
     local chapters = self.plugin and self.plugin._smil_overlay_chapters
     if not chapters or #chapters == 0 then return nil, nil end
-    local current_time = self.media_engine and self.media_engine:getPosition() or 0
+    local current_time = pos or (self.media_engine and self.media_engine:getPosition()) or 0
     local current_path = self.media_engine and self.media_engine.current_path
     local path_order = {}
     if self.playlist_files then
@@ -2071,12 +2088,13 @@ function MediaSync:chapterPosition()
 end
 
 --- Push the live chapter title into the player (full + mini bar).
-function MediaSync:_refreshPlaybackBarTitles()
+function MediaSync:_refreshPlaybackBarTitles(seek_pos)
     if not self.playback_bar then return end
-    local ch, idx = self:getCurrentChapter()
+    local ch, idx = self:getCurrentChapter(seek_pos)
+    if seek_pos and idx == self._last_bar_chapter_idx then return end
     -- A restart can cross back into the old chapter before the next poll.
     -- Compare it with the title we show now, not the previous stream's.
-    if self.overlay_mode or self.state == self.STATE.PAUSED then self._last_bar_chapter_idx = idx end
+    if seek_pos or self.overlay_mode or self.state == self.STATE.PAUSED then self._last_bar_chapter_idx = idx end
     local label = ch and ch.title or nil
     if (not label or label == "") and self.playlist_files and self.current_playlist_idx then
         local f = self.playlist_files[self.current_playlist_idx]
@@ -2459,6 +2477,12 @@ function MediaSync:noteLayout()
     local key = self:_layoutKey()
     local changed = self._layout_key ~= nil and key ~= self._layout_key
     self._layout_key = key
+    -- The same page number can now end at a different word.
+    if changed then self._pf_break = nil end
+    local fit = self._line_fit
+    if fit and (changed or self.plugin.ui.document ~= fit.doc) then
+        self._line_fit = nil
+    end
     return changed
 end
 
@@ -2933,6 +2957,8 @@ end
 --- now when it is still on the view; never navigate. When it is not, the
 --- sync loop's retry looks for it again.
 function MediaSync:revalidateCueAfterRelayout()
+    -- A full reflow in Scroll Mode sends no PageUpdate.
+    self._pf_break = nil
     if not self.overlay_mode then return end
     if self.state ~= self.STATE.PLAYING and self.state ~= self.STATE.PAUSED then return end
     if self.plugin and self.plugin._readaloud_browsing_away then return end
@@ -3023,6 +3049,94 @@ function MediaSync:_followCueAfterRelayout(idx)
     return true
 end
 
+-- A line break can disappear from the stored words. Only overrule a
+-- proposed turn for short, plain lines at their own consecutive anchors.
+-- Never infer the end of a recording from an overlapping or partial span.
+function MediaSync:_joinedLinesFit(doc, cue, idx, page)
+    local clock = time.monotonic or time.now
+    local data, hm = self.timing_data, self.highlight_manager
+    local after = idx and data and data[idx + 1]
+    local before = idx and data and data[idx - 1]
+    -- The lookup can keep either clip during an overlap. Allow the
+    -- millisecond precision of the clip boundaries on both sides.
+    if not after or data[idx] ~= cue or not hm or not cue.elem_path or not cue.text_doc
+            or not cue.text or #cue.text > 512 or not cue.fragment_id
+            or not after.elem_path or not after.fragment_id or after.text_doc ~= cue.text_doc
+            or after.fragment_id == cue.fragment_id
+            or not after.start_time or cue.end_time > after.start_time + 0.001
+            or (before and (before.fragment_id == cue.fragment_id or not before.end_time
+                or not cue.start_time or before.end_time > cue.start_time + 0.001))
+            or doc:getVisiblePageCount() ~= 1 or doc:hasHiddenFlows()
+            or doc:getPageMargins().bottom < (self._reserved_mini_bar_h or 0) then return end
+    if self._entry_cue_group then
+        local group = self._cue_groups[self._entry_cue_group[idx]]
+        if not group or group.first ~= idx or group.last ~= idx then return end
+    end
+    -- Keep the ordinary fraction. A changed layout must release the turn
+    -- even between the render and the next PageUpdate.
+    local hash = doc:getDocumentRenderingHash(true)
+    if not hash or hash == 0 then return end
+    local fit = self._line_fit
+    if not fit or fit.doc ~= doc or fit.data ~= data or fit.cue ~= cue
+            or fit.after ~= after or fit.hash ~= hash then
+        fit = {doc=doc, data=data, cue=cue, after=after, hash=hash, pages={}}
+        self._line_fit = fit
+    end
+    if fit.pages[page] ~= nil then return fit.pages[page] end
+    -- Cache refusals and timeouts. A CREngine call can outlast the 25 ms budget.
+    fit.pages[page] = false
+    local deadline = clock() + time.ms(25)
+
+    local function anchor(entry)
+        if clock() >= deadline then return end
+        local id = hm:_toCrengineId(entry.fragment_id, entry.text_doc)
+        local xp = id and doc:getNormalizedXPointer("#" .. id)
+        local path = xp and self.plugin:_elementPathFromXPointer(xp)
+        local spine = xp and (tonumber(xp:match("/DocFragment%[(%d+)%]/")) or 1)
+        if path and path:gsub("%[1%]", "") == entry.elem_path
+                and self.plugin._smil_parser._spine_paths[spine] == entry.text_doc then return xp end
+    end
+    local first, following = anchor(cue), anchor(after)
+    if not first or not following or clock() >= deadline or not first:match("/span%[?%d*%]?$")
+            or following:sub(1, #first + 1) == first .. "/"
+            or first:sub(1, #following + 1) == following .. "/"
+            or doc:compareXPointers(first, following) ~= 1 then return end
+
+    -- A float may end after the closing words. Accept direct text only,
+    -- checking each run on this page. Never select a whole paragraph.
+    if clock() >= deadline then return end
+    local cursor, bytes = doc:getNextVisibleChar(first), 0
+    for n = 1, 4 do
+        if not cursor or clock() >= deadline or cursor:sub(1, #first + 1) ~= first .. "/" then return end
+        local path = cursor:sub(#first + 1):match("^(/text%(%)[^/]*%.)0$")
+        if not path or doc:getPageFromXPointer(cursor) ~= page or clock() >= deadline then return end
+        local text = doc:getTextFromXPointer(cursor)
+        if not text or #text == 0 then return end
+        bytes = bytes + #text
+        if bytes > 512 or clock() >= deadline then return end
+        local _, length = text:gsub("[^\128-\191]", "")
+        local finish = first .. path .. length
+        local last = first .. path .. (length - 1)
+        if not doc:isXPointerInDocument(last) or clock() >= deadline then return end
+        if length ~= 1 and (doc:getPageFromXPointer(last) ~= page or clock() >= deadline) then return end
+        cursor = doc:getNextVisibleChar(finish)
+        if cursor and cursor:sub(1, #following + 1) == following .. "/" then
+            if n == 1 or clock() >= deadline or not doc:isXPointerInCurrentPage(finish)
+                    or clock() >= deadline or doc:compareXPointers(finish, following) ~= 1
+                    or clock() >= deadline then return end
+            local raw = doc:getTextFromXPointers(first, finish)
+            if clock() >= deadline then return end
+            local want = Utils.normalizeForMatching(cue.text)
+            if not raw or #raw > 512 or not raw:find("\n", 1, true)
+                    or Utils.normalizeForMatching(raw) == want
+                    or Utils.normalizeForMatching((raw:gsub("[\r\n]", ""))) ~= want
+                    or clock() >= deadline then return end
+            fit.pages[page] = true
+            return true
+        end
+    end
+end
+
 function MediaSync:_followSentenceAcrossPages(sentence, pos)
     if not sentence or not pos then return end
     if not self.plugin then return end
@@ -3049,7 +3163,13 @@ function MediaSync:_followSentenceAcrossPages(sentence, pos)
     if not (ui and ui.rolling and ui.document) then return end
     local page = ui.document:getCurrentPage()
     local sent_idx = self._current_sentence_idx
-    if self._pf_sent_idx ~= sent_idx or self._pf_page ~= page or self._pf_break == nil then
+    -- ReaderRolling counts completed partial draws, even in Scroll Mode
+    -- where a small scroll and a new layout both send PosUpdate.
+    local partials = ui.rolling.nb_partial_rerenderings
+    if self._pf_sent_idx ~= sent_idx or self._pf_page ~= page
+            or self._pf_partials ~= partials or self._pf_break == nil then
+        if self._pf_partials ~= partials then self._line_fit = nil end
+        self._pf_partials = partials
         self._pf_sent_idx = sent_idx
         self._pf_page = page
         self._pf_break = self:_sentencePageBreakFraction(sentence)
@@ -3057,6 +3177,11 @@ function MediaSync:_followSentenceAcrossPages(sentence, pos)
     local brk = self._pf_break
     if type(brk) ~= "number" then return end
     if progress < brk then return end
+
+    if ui.view and ui.view.view_mode == "page" then
+        local ok, fit = pcall(self._joinedLinesFit, self, ui.document, sentence, sent_idx, page)
+        if ok and fit then return end
+    end
 
     logger.dbg("MediaSync: mid-sentence page follow  progress=",
         string.format("%.2f", progress), "break=", string.format("%.2f", brk),
@@ -3281,14 +3406,7 @@ function MediaSync:_updatePosition()
     end
 
     -- Update progress bar
-    local bar_pos, bar_dur = pos, dur
-    local scope = self:_clockScope()
-    if self.overlay_mode then
-        local ch_pos, ch_dur = self:_overlayChapterProgress(pos)
-        if ch_pos and ch_dur and ch_dur > 0 then
-            bar_pos, bar_dur, scope = ch_pos, ch_dur, "chapter"
-        end
-    end
+    local bar_pos, bar_dur, scope = playbackClock(self, pos, dur)
     if bar_dur and bar_dur > 0 and bar_pos then
         local pct = math.floor((bar_pos / bar_dur) * 100)
         if pct ~= self._last_progress_pct then
@@ -4536,15 +4654,15 @@ end
 -- Chapter queries
 -- ---------------------------------------------------------------------------
 
-function MediaSync:getCurrentChapter()
+function MediaSync:getCurrentChapter(pos)
     -- Storyteller / Media Overlay: prefer the flat SMIL chapter list so the
     -- title follows the content document across ~4 min audio-file boundaries.
     if self.overlay_mode then
-        local ch, idx = self:_resolveOverlayChapter()
+        local ch, idx = self:_resolveOverlayChapter(pos)
         if ch then return ch, idx end
     end
     if not self.chapters or #self.chapters == 0 then return nil end
-    local pos = self.media_engine:getPosition()
+    pos = pos or self.media_engine:getPosition()
     for i = #self.chapters, 1, -1 do
         local st = self.chapters[i].start_time or self.chapters[i].start or 0
         if pos >= st then
@@ -4560,9 +4678,11 @@ end
 --- In music that opens an audio part before the chapter's first sentence, the
 --- position is 0 and the third value is how long that music goes on. In the
 --- middle of a part, such music still counts to the chapter before it.
-function MediaSync:_overlayChapterProgress(pos)
+function MediaSync:_overlayChapterProgress(pos, seeking)
     pos = tonumber(pos) or 0
-    local ch, idx = self:_resolveOverlayChapter()
+    -- A poll can cross a chapter boundary while it reads the duration.
+    -- Only an immediate seek knows the chapter before the decoder does.
+    local ch, idx = self:_resolveOverlayChapter(seeking and pos or nil)
     if not ch then return nil, nil end
 
     local key = overlayChapterKey(ch)

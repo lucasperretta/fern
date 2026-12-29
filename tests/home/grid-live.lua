@@ -5,7 +5,7 @@
 --[[
 Cover grid layout in the panel, over the real Home and its cover grid: a tap on Columns or Rows changes the
 number at once, and Home redraws behind the open panel once per pause in the taps.
-  1. The wait is the one Search on Home uses, and every tap on either control starts it again, also a tap
+  1. The wait stays at 0.6 s, and every tap on either control starts it again, also a tap
      at the limit or on the other orientation's values.
   2. The number refreshes only its own row. The redraw sends one full refresh, with the panel drawn above it.
   3. Closing the panel, a rotation, another folder, a book, About Fern and every kind of Sleep screen during
@@ -119,8 +119,9 @@ T.eq(draws(), "", "Home waits")
 local row = widget("Columns")
 T.check(kinds() == "ui" and refreshes[1].h <= row.height + 2 and refreshes[1].w <= row.width + 2,
     "the number refreshes only its own row: " .. kinds())
+T.eq(Search.APPLY_DELAY, 0.6, "Cover grid layout keeps its shorter pause")
 wait(Search.APPLY_DELAY - 0.05)
-T.eq(draws(), "", "Home still waits just before Search would act")
+T.eq(draws(), "", "Home still waits just before the pause ends")
 reset()
 local paint_home, paint_panel = window.paintTo, panel.paintTo
 function window:paintTo(...) order[#order + 1] = "Home"; return paint_home(self, ...) end
@@ -146,7 +147,7 @@ local delay = Search.APPLY_DELAY
 Search.APPLY_DELAY = 2
 tap("Rows", "-")
 wait(1.9)
-T.eq(draws(), "", "the wait is Search's own value, not a copy")
+T.eq(draws(), "", "the wait follows the shared default")
 wait(0.2)
 T.eq(draws(), "6x3", "and ends with it")
 Search.APPLY_DELAY = delay

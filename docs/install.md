@@ -192,7 +192,7 @@ Everything Fern needs on the Kobo, and what each part is for. Paths are relative
 | Path | Purpose | Source |
 |---|---|---|
 | `.adds/koreader/` | KOReader v2026.07.1, the reader itself | KOReader ZIP |
-| `.adds/koreader/koreader.sh` | Start script, with the Libra Colour firmware 6 launch fix and launch timing; marks a launch from Kobo Home for the automatic Wi-Fi restart; shows a frond during a USB storage session | Fern (replaces stock) |
+| `.adds/koreader/koreader.sh` | Start script, with the Libra Colour firmware 6 launch fix and launch timing; marks a launch from Kobo Home for the automatic Wi-Fi restart; finds the firmware 6 battery and charger files for USB storage and shows the frond during sharing | Fern (replaces stock) |
 | `.adds/koreader/nickel.sh` | Clean return to Kobo Home on exit | Fern (replaces stock) |
 | `.adds/koreader/enable-wifi.sh` | Wi-Fi bring-up for this model on firmware 6 | Fern (replaces stock) |
 | `.adds/koreader/disable-wifi.sh` | Turns Wi-Fi off through the checked radio power helper below | Fern (replaces stock) |
@@ -203,9 +203,10 @@ Everything Fern needs on the Kobo, and what each part is for. Paths are relative
 | `.adds/koreader/frontend/ui/network/koboquietwifi.lua` | New file used by the quiet Wi-Fi restore, and to restart the Kobo once by itself when the Wi-Fi radio is stuck as Fern opens | Fern (new) |
 | `.adds/koreader/frontend/ui/uimanager.lua` | Screen refresh when the narration moves on in Light mode | Fern (replaces stock) |
 | `.adds/koreader/frontend/apps/filemanager/filemanager.lua`, `frontend/apps/reader/modules/readerview.lua` | Updates for Home and the reader | Fern (replace stock) |
+| `.adds/koreader/frontend/apps/reader/modules/readerannotation.lua`, `readerbookmark.lua`, `readerhighlight.lua` | Keep saved highlights and notes during **Extend selection** and restore unfinished selections as highlights | Fern (replace stock) |
 | `.adds/koreader/plugins/readtimer.koplugin/main.lua` | Reading timer updates both displays with one task and stops updating when the book closes or the timer ends | Fern (replaces stock) |
 
-That is fifteen stock files replaced and two added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
+That is 18 stock files replaced and two added. The package holds the patched copies; the patches themselves are `patches/koreader-v2026.07.1-*.patch` in the repository.
 
 ### Fern's interface
 
@@ -237,7 +238,8 @@ That is fifteen stock files replaced and two added. The package holds the patche
 | `.adds/koreader/patches/2-fern-maintenance.lua` | System statistics, Terminal and Text editor headers, alias editing and Report a bug |
 | `.adds/koreader/patches/2-fern-reading-footer.lua` | The reading footer without KOReader's progress bar and page count; off on a new install |
 | `.adds/koreader/patches/2-fern-name.lua` | The Fern name in the file browser title and the About dialog, and no KOReader logo on a failed OPDS page or as the HTTP inspector's tab icon |
-| `.adds/koreader/patches/2-clean-library-grid.lua`, `2-material-library-icons.lua`, `FernCurrentBook.lua`, `FernHardcover.lua` | Home cover grid, Show current book, Hardcover, shelves, backgrounds and icons |
+| `.adds/koreader/patches/2-clean-library-grid.lua`, `2-material-library-icons.lua`, `FernCurrentBook.lua`, `FernHardcover.lua`, `FernHomeColors.lua` | Home cover grid, Show current book, Hardcover, shelves, backgrounds and icons |
+| `.adds/koreader/patches/FernHomeSearchRefresh.lua` | Changed areas and the final full refresh during Search on Home |
 | `.adds/koreader/patches/2-fern-collections.lua`, `2-fern-recents.lua` | Collections & favorites and Recently opened on Home's shelves |
 | `.adds/koreader/patches/FernFileActions.lua`, `2-fern-export-forms.lua` | The windows for files and folders, lists you can arrange, and the page before Export highlights |
 | `.adds/koreader/patches/FernStorage.lua` | Storage: free space, what your books take, and Remove for Storyteller downloads |

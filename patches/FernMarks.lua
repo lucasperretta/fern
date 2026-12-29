@@ -60,6 +60,7 @@ function M.setNote(ui, item, note)
     local kind = ui.bookmark.getBookmarkType(item)
     ui.highlight:writePdfAnnotation("content", item, note or "")
     item.note = note
+    if note then item.is_tmp = nil end
     local after = ui.bookmark.getBookmarkType(item)
     if kind ~= after then
         local added = after == "note" and 1 or -1
@@ -92,6 +93,11 @@ function M.removeHere(ui, list, notes)
         local index = indexOf(annotations, m.item)
         if index then
             ui.bookmark:removeItem(m.item, index)
+            -- Stock removeItem announces highlights and notes only. Match
+            -- toggleBookmark so thumbnails and the chapter page lose the corner.
+            if not m.item.drawer then
+                ui:handleEvent(Event:new("AnnotationsModified", { m.item, index_modified = -index }))
+            end
             gone[#gone + 1] = m.item
         end
     end
@@ -283,7 +289,7 @@ function List:remove(list, notes)
 end
 
 -- A row: the color or the bookmark sign, the text, its note and the page.
-function List:row(v, m, x, w)
+function List:row(v, m, x, w, room)
     local item, pick = m.item, self.pick
     local size = self.src.size or 38
     local cap = self.src.lines or self.src.least and max(1, floor((self.src.least - 39) / lineHeight(size))) or 2
@@ -308,7 +314,17 @@ function List:row(v, m, x, w)
         fit.h = fit.lines * lineHeight(size) + (note and fit.notes * lineHeight(33) + 6 or 0)
         known[key] = fit
     end
-    local height = max(fit.h + 39, 89, self.src.least or 0)
+    -- An oversized first row has no following page to move to. Keep whole
+    -- lines of each preview above the footer, leaving the cached fit intact.
+    if fit.h + 39 > room then
+        local th, nh = lineHeight(size), lineHeight(33)
+        local available = room - 39 - (note and 6 or 0)
+        local lines = min(fit.lines, max(1, floor((available - (note and nh or 0)) / th)))
+        local notes = min(fit.notes, max(1, floor((available - lines * th) / nh)))
+        fit = { tw = fit.tw, nw = fit.nw, lines = lines, notes = notes,
+            h = lines * th + (note and notes * nh + 6 or 0) }
+    end
+    local height = min(room, max(fit.h + 39, 89, self.src.least or 0))
     return { id = m.id, height = height, current = m.start, draw = function(y)
         local h = height - 3
         local top = y + (h - fit.h) / 2
@@ -364,15 +380,17 @@ function List:show()
                 self:refresh()
             end)
         end,
-        list = function(v, x, w)
+        list = function(v, x, w, room)
             local rows, heads = {}, {}
             local hits = self:hits()
             for i, m in ipairs(hits) do
-                rows[i] = self:row(v, m, x, w)
+                local head
                 if m.group then
-                    heads[m.group] = heads[m.group] or src.head(self, v, m, hits, x, w)
-                    rows[i].group = heads[m.group]
+                    head = heads[m.group] or src.head(self, v, m, hits, x, w)
+                    heads[m.group] = head
                 end
+                rows[i] = self:row(v, m, x, w, room - (head and head.height or 0))
+                rows[i].group = head
             end
             if #self:all() == 0 then return rows, { "mark", src.none[1], src.none[2] } end
             return rows, { "search", _("No results."), not self.query and _("No mark has this filter.") or nil }
@@ -416,8 +434,9 @@ end
 
 -- Stock removes nothing while a selection is being extended: the marks around
 -- it are counted by place.
-function List:locked()
-    return not self.src.many and self.ui.highlight and self.ui.highlight.select_mode and true or false
+function List:locked(book)
+    return (not self.src.many or book and book.is_current_file)
+        and self.ui.highlight and self.ui.highlight.select_mode and true or false
 end
 
 function List:select()
@@ -426,8 +445,10 @@ function List:select()
 end
 
 function List:askRemove(list, back)
+    local locked = false
     local marks, saved, notes, books, seen = 0, 0, 0, 0, {}
     for _i, m in ipairs(list) do
+        if self:locked(m.book) then locked = true end
         if m.item.drawer then marks = marks + 1 else saved = saved + 1 end
         if m.item.note then notes = notes + 1 end
         if m.book and not seen[m.book] then seen[m.book], books = true, books + 1 end
@@ -454,7 +475,7 @@ function List:askRemove(list, back)
                     sub = notes == 0 and _("No note text here.") or one and (mark and _("The highlight stays.") or _("The bookmark stays."))
                         or _("The highlights and bookmarks stay."),
                     run = v:after(function() self:remove(list, true) end) }, x, w),
-                v:row({ id = "marks", icon = "trash", rule = false,
+                v:row({ id = "marks", icon = "trash", rule = false, enabled = not locked,
                     text = not one and T(_("Remove %1 marks"), #list) or mark and _("Remove the highlight") or _("Remove the bookmark"),
                     sub = sub, run = v:after(function() self:remove(list) end) }, x, w),
             }
@@ -768,18 +789,21 @@ function M.note(ui, item, o)
     if o.handed and o.handed ~= "" then text, line, icon = added(text, o.handed), "Translation added below.", "check" end
     local function saved(now)
         local note = now ~= "" and now or nil
-        if note ~= item.note then
-            local before = item.note
+        local before = item.note
+        if o.commit then
+            item.note = note
+            if not o.commit() then return end
+        elseif note ~= before then
             M.setNote(ui, item, note)
-            if before and not note then
-                local document = ui.document
-                local list = o.list or M.list(M.book(ui))
-                if o.done then o.done() end
-                return list:offer(_("Note deleted"), function()
-                    if ui.document == document and indexOf(ui.annotation.annotations, item) and not item.note then M.setNote(ui, item, before) end
-                    return true
-                end)
-            end
+        end
+        if before and not note then
+            local document = ui.document
+            local list = o.list or M.list(M.book(ui))
+            if o.done then o.done() end
+            return list:offer(_("Note deleted"), function()
+                if ui.document == document and indexOf(ui.annotation.annotations, item) and not item.note then M.setNote(ui, item, before) end
+                return true
+            end)
         end
         if o.done then o.done() end
     end
@@ -800,7 +824,7 @@ function M.note(ui, item, o)
                     keep(now)
                     view():close("swap")
                     local function back(translation)
-                        return M.note(ui, item, { is_new = o.is_new, done = o.done, cancelled = o.cancelled, list = o.list,
+                        return M.note(ui, item, { is_new = o.is_new, commit = o.commit, done = o.done, cancelled = o.cancelled, list = o.list,
                             state = { text = translation and added(now, translation) or now, added = translation ~= nil } })
                     end
                     M.translate(item.text, function() back() end, back)
@@ -1110,9 +1134,16 @@ function M.shelf(browser, files)
         return table.concat(parts, " · ")
     end
     function src.head(list, v, m, hits, x, w)
-        local n = 0
-        for _i, other in ipairs(hits) do if other.book == m.book then n = n + 1 end end
-        return v:section(m.book.doc_props.display_title, x, w, { value = tostring(n), side = 190,
+        -- Each redraw has its own filtered hits. Count them once for all headings.
+        if not hits.counts then
+            local counts = {}
+            for _i, other in ipairs(hits) do
+                local book = other.book
+                counts[book] = (counts[book] or 0) + 1
+            end
+            hits.counts = counts
+        end
+        return v:section(m.book.doc_props.display_title, x, w, { value = tostring(hits.counts[m.book]), side = 190,
             run = not list.pick and function() src.bookWindow(list, m.book) end or nil })
     end
     function src.remove(list, notes)
@@ -1353,7 +1384,8 @@ local function bookFile()
     local file = ui and ui.document and ui.document.file
     return file and file:gsub(".*/", "") or ""
 end
-Nav.question("You are currently in SELECT mode.\nTo finish highlighting, long press where the highlight should end and press the HIGHLIGHT button.\nYou can also exit select mode by tapping on the start of the highlight.",
+M.select_message = "You are currently in SELECT mode.\nTo finish highlighting, long press where the highlight should end and press the HIGHLIGHT button.\nYou can also exit select mode by tapping on the start of the highlight."
+Nav.question(M.select_message,
     "You are extending a selection", "Turn the page and hold the last word.", "Go on", { stay = _("Stop selecting") })
 Nav.question("Are you sure you want to update all highlights?", "Change all highlights?",
     "Every highlight in this book takes the current style and color.", "Change")

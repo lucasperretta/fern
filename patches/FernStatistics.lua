@@ -366,13 +366,10 @@ function P.stars(c, x, y, rating, pick, gap)
 end
 
 local fit_cover
-function P.cover(c, image, x, y, w, h)
+function P.cover(c, image, x, y, w, h, book)
     if not image then
-        c:rect(x, y, w, h, "tint", 6)
-        c:rect(x, y, w, h, "edge", 6, 3)
-        local size = floor(min(w, h) * 0.5)
-        P.icon(c, "book", size, x + (w - size) / 2, y + (h - size) / 2)
-        return
+        image = dofile(dir .. "FernHills.lua").slot(book.title or book.text, book.author or book.sub,
+            w, h, book.language, book.file)
     end
     if fit_cover == nil then
         local ok, fit = pcall(dofile, dir .. "FernHardcoverCover.lua")
@@ -406,7 +403,7 @@ function P.card(c, w, book, more, cover_w)
     local extra = more and more.h or 0
     local h = max(cover_h, th + extra)
     return h + 60, function(x, y)
-        P.cover(c, book.cover, x + 8, y + 30 + floor((h - cover_h) / 2), cover_w, cover_h)
+        P.cover(c, book.cover, x + 8, y + 30 + floor((h - cover_h) / 2), cover_w, cover_h, book)
         local left, ty = x + 8 + cover_w + 36, y + 30 + floor((h - th - extra) / 2)
         c:place(title, left, ty)
         ty = ty + title:getSize().h + 4
@@ -465,7 +462,7 @@ function P.measure(c, w, row)
         if row.cover ~= nil then
             local cover = row.cover
             if type(cover) == "function" then cover = cover() end
-            P.cover(c, cover or nil, x + 8, y + (row.tall and floor((h - 108) / 2) or 12), 72, 108)
+            P.cover(c, cover or nil, x + 8, y + (row.tall and floor((h - 108) / 2) or 12), 72, 108, row)
         end
         local ty = y + floor((h - th) / 2)
         c:place(text, x + left, ty)

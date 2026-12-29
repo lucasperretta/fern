@@ -3,6 +3,7 @@
 -- covers: patches/storyteller-keep-kobo-responsive-v2.patch patches/storyteller-session-fixes.patch
 -- covers: patches/storyteller-suspend-sync.patch patches/storyteller-sign-in-landscape.patch
 -- covers: patches/storyteller-home-sync.patch
+-- covers: patches/storyteller-continuous-sync.patch
 -- tier: everyday
 -- "Automatically sync" is on by default once Storyteller is signed in, and stays off only when the user switches it
 -- off. On upgrade only a stored auto_sync = true is kept, as the user's choice; a stored false (upstream saved it

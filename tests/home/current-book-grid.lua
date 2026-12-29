@@ -1,6 +1,8 @@
 -- run-host:
 -- covers: assets/home-backgrounds/* patches/2-clean-library-grid.lua patches/FernHardcover.lua
 -- covers: patches/KoboTheme.lua
+-- covers: patches/FernHills.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- Show current book on Home: the last book opened gets the first row of the first page, and every other book
 -- keeps its order, page, focus and gestures. The card itself is a stand-in here; current-book.lua draws it.

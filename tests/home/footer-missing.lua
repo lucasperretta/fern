@@ -13,6 +13,7 @@
 -- covers: patches/FernBluetoothPopup.lua patches/FernConnectionActions.lua patches/FernLightWindow.lua
 -- covers: patches/FernNumber.lua patches/FernWindow.lua
 -- covers: patches/FernRoundedCorners.lua
+-- covers: patches/FernHomeColors.lua
 -- tier: everyday
 -- A folder above Home when Fern's footer is not there (kobo-bottom-panel.lua missing): stock's own row shows
 -- through, so its button to go up and its page arrows wear Fern's icons at their old tap size.

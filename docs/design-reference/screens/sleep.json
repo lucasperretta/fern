@@ -9,7 +9,8 @@
   "behavior": [
    "“Hide reboot/poweroff message” in the Sleep screen settings leaves out “Powered off” and “Rebooting…”.",
    "The words about the wake gesture are absent when that message is turned off in the Sleep screen message settings; the picture then stays alone.",
-   "A new install starts with the book cover, without a message."
+   "A new install starts with the book cover, without a message.",
+   "The chapter page is drawn separately. Removing a bookmark also removes its mark from the next prepared chapter page."
   ],
   "states": [
    {
@@ -33,7 +34,9 @@
     "reach": "Choose AI whole cover in Around the cover, and wait until the service has made the picture",
     "condition": "The service’s picture of the complete cover fills the screen, without the real cover on top. With AI sides the real cover stands on top of the painted sides. Until there is a picture, Blurred cover shows.",
     "builder": "patches/2-sleep-screen-crop.lua:619",
-    "missing": "Not drawn apart: the preview in Sleep screen cover, AI whole cover, shows the same picture small."
+    "pictures": [
+     {"asset": "a1f1273d60243830", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#1b2e27", "#5b8170", "#efe3c2", "#d8b25a"], "bands": [[15, 15, 1234, 1650]]}
+    ]
    },
    {
     "tag": "cover-shadow",
@@ -69,7 +72,9 @@
    {
     "tag": "picture",
     "condition": "A custom or random picture",
-    "missing": "The test library has no picture for the Sleep screen."
+    "pictures": [
+     {"asset": "b9b8793362b98e67", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#1b2e27", "#5b8170", "#000000", "#efe3c2"], "bands": [[15, 15, 1234, 1650]]}
+    ]
    },
    {
     "tag": "reading-progress",
@@ -94,11 +99,14 @@
    },
    {
     "tag": "gesture-to-wake",
-    "reach": "In Wallpaper options, set Wake message to a gesture, then wake the Kobo from sleep.",
-    "condition": "With a gesture for it: “Waiting for specific gesture to exit screensaver.”, or the reader’s own text. Without one: “No exit screensaver gesture configured. Tap to exit.”",
-    "builder": "frontend/ui/widget/screensaverlockwidget.lua:104",
+    "reach": "Choose a gesture in Wallpaper options › Wake message and leave the message on. Wake the Kobo.",
+    "condition": "On wake, a message asks for the assigned gesture. If no gesture is assigned, it tells you to tap to exit.",
+    "builder": "patches/KoboMenuPanel.lua:2508–2509 · frontend/ui/widget/screensaverlockwidget.lua:24–33, 92–112, 143–149",
     "measurements": "message-box",
-    "missing": "It needs a Kobo that goes to sleep and wakes."
+    "pictures": [
+     {"asset": "5e49c2f63f0d0677", "kind": "render", "date": "2026-12-28", "note": "The renderer drew the message over an invented cover. It did not wake a device.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 705, 1072, 270], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[133, 750, 827, 38], [132, 846, 1000, 96]]}
+    ],
+    "behavior": ["The message can show your own words. With a gesture assigned, perform it to leave the Sleep screen."]
    },
    {
     "tag": "powered-off",
@@ -116,6 +124,24 @@
     "builder": "frontend/ui/uimanager.lua:96",
     "pictures": [
      {"asset": "8b242846c08afbac", "kind": "render", "date": "2026-12-23", "note": "Simulated restart", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#000000", "#7da49f", "#4d7776", "#5d8584"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "dialog-open",
+    "condition": "The usual Sleep screen covers the dialog. On wake Fern can restore Bluetooth if sleep turned it off.",
+    "builder": "patches/koreader-v2026.07.1-radio-recovery.patch:1–32, 66–90",
+    "reach": "Put the Kobo to sleep with only a dialog open.",
+    "pictures": [
+     {"asset": "b2afeabbcbe57ae5", "kind": "render", "date": "2026-12-23", "note": "The same cover illustrates the Sleep screen. The picture cannot show the radio state.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#7da49f", "#4d7776", "#5d8584", "#214c52"], "bands": [[15, 15, 1234, 1650]]}
+    ]
+   },
+   {
+    "tag": "wifi-off-failed",
+    "condition": "The Sleep screen can appear before the Kobo finishes going to sleep. If Wi-Fi stays on, the Kobo can try again.",
+    "builder": "patches/koreader-v2026.07.1-radio-recovery.patch:20–32, 44–63",
+    "reach": "Put the Kobo to sleep while Wi-Fi is on.",
+    "pictures": [
+     {"asset": "b2afeabbcbe57ae5", "kind": "render", "date": "2026-12-23", "note": "The same cover illustrates the Sleep screen. The picture cannot show the radio state.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#7da49f", "#4d7776", "#5d8584", "#214c52"], "bands": [[15, 15, 1234, 1650]]}
     ]
    }
   ]
@@ -143,7 +169,9 @@
    {
     "tag": "preview",
     "condition": "On Home: live preview, Around the cover, Blur, Blend sides, Cover shadow and Cropping",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "22c6069626a554aa", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1264, 898], "bounds": [0, 117, 1264, 920], "stored": [632, 449], "colors": ["#fffdf6", "#d2d2d2", "#efe1cb", "#f4e9d8"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 266, 1161, 43], [35, 333, 1152, 35], [49, 383, 1164, 69], [15, 457, 104, 19], [47, 499, 1140, 59], [20, 580, 1193, 245], [295, 868, 507, 42], [52, 941, 1135, 32], [51, 997, 36, 17]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "fill-and-shadow",
@@ -178,7 +206,9 @@
     "reach": "Choose AI whole cover in Around the cover",
     "condition": "AI whole cover with a picture: Make this one again, AI setup with its state, and Cropping. The preview shows that picture, without the real cover on top.",
     "builder": "patches/kobo-menu-screens.lua:1572",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "46c50373747a777e", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 120, 1264, 930], "bounds": [0, 117, 1264, 920], "stored": [632, 465], "colors": ["#fffdf6", "#efe1cb", "#1b2e27", "#5b8170"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [15, 266, 1193, 589], [295, 882, 231, 28], [52, 941, 32, 32], [51, 997, 36, 17]], "backdrop": "shelf-style/hardcover-off"}
+    ]
    },
    {
     "tag": "previous-version",
@@ -207,7 +237,9 @@
     "reach": "Choose AI whole cover for a cover that the service refuses",
     "condition": "“Refused as a whole, uses AI sides” under Make this one again: the preview and the Sleep screen show the cover’s AI sides. Make this one again then makes the sides again.",
     "builder": "patches/FernAiSides.lua:2017",
-    "missing": "It needs a cover the service refused as a whole and painted sides for it. The test book has none, and making them costs money."
+    "pictures": [
+     {"asset": "b8d89ceea980ad98", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 120, 1264, 930], "bounds": [0, 117, 1264, 920], "stored": [632, 465], "colors": ["#fffdf6", "#d2d2d2", "#efe1cb", "#2d5d60"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [15, 266, 1193, 589], [295, 882, 231, 28], [52, 941, 32, 32], [51, 997, 36, 17]], "backdrop": "shelf-style/hardcover-off"}
+    ]
    },
    {
     "tag": "landscape",
@@ -252,7 +284,9 @@
     "tag": "preview-failed",
     "condition": "“No preview for this cover.” replaces a preview that could not be drawn",
     "builder": "patches/kobo-menu-screens.lua:1712",
-    "missing": "Every cover of the test library can be drawn."
+    "pictures": [
+     {"asset": "5218e5aac74197fc", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1264, 898], "bounds": [0, 117, 1264, 920], "stored": [632, 449], "colors": ["#fffdf6", "#efe1cb", "#f4e9d8", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 266, 1161, 43], [35, 333, 1152, 35], [49, 393, 1164, 59], [15, 457, 104, 19], [20, 499, 1193, 118], [49, 654, 37, 7], [40, 664, 1147, 58], [679, 775, 529, 33], [679, 868, 123, 27], [52, 941, 1135, 32]], "backdrop": "ssh-status/off"}
+    ]
    }
   ],
   "opens": {"AI setup": ["ai-setup"]}
@@ -305,7 +339,9 @@
    {
     "tag": "working",
     "condition": "Status: Set up, or Working after the first picture",
-    "missing": "The panel scene did not reach this sleep option with the needed settings."
+    "pictures": [
+     {"asset": "d32711b54f0f8bf0", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 154, 1264, 1216], "bounds": [0, 117, 1264, 1241], "stored": [632, 608], "colors": ["#fffdf6", "#efe1cb", "#f4e9d8", "#c7cabd"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1164, 48], [35, 333, 65, 20], [49, 386, 1164, 46], [15, 457, 104, 19], [47, 492, 1165, 66], [20, 580, 256, 28], [49, 654, 1138, 35], [40, 703, 57, 19], [194, 752, 100, 27], [219, 825, 968, 29]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "not-working",
@@ -314,7 +350,9 @@
      "What is wrong is one of four: “The service no longer accepts the API key.”, “The credit of this API key is used up.”, “The service offers no image model that works.” or “The service has not worked for over an hour.” After it always comes “Covers without a picture show Blurred cover until this works.”"
     ],
     "builder": "patches/FernAiSides.lua:2049",
-    "missing": "The panel scene did not reach this sleep option with the needed settings."
+    "pictures": [
+     {"asset": "f216654dac4640d7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1488], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#f4e9d8", "#252a24"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1164, 48], [35, 333, 65, 20], [15, 384, 1136, 92], [47, 511, 372, 54], [20, 580, 95, 24], [49, 633, 1164, 39], [40, 703, 57, 19], [197, 739, 1015, 37], [195, 834, 81, 21], [219, 908, 968, 28]]}
+    ]
    },
    {
     "tag": "remark",
@@ -323,14 +361,18 @@
      "The remark is “The service could not be reached. Fern tries again later.”, “The service is busy. Fern tries again later.”, “There is too little free storage. Fern tries again later.”, “The last try failed. Fern tries again later.” or “This service can’t check pictures. They are used unchecked.”"
     ],
     "builder": "patches/FernAiSides.lua:2062",
-    "missing": "The panel scene did not reach this sleep option with the needed settings."
+    "pictures": [
+     {"asset": "d93c3151ac5f5285", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1446], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#f4e9d8", "#c7cabd"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1164, 48], [35, 333, 65, 20], [49, 387, 748, 45], [15, 457, 104, 19], [47, 481, 372, 77], [20, 580, 1193, 50], [49, 654, 37, 7], [40, 697, 1172, 37], [195, 792, 81, 21], [219, 866, 968, 28]]}
+    ]
    },
    {
     "tag": "check-off",
     "reach": "Choose Off in Check the result",
     "condition": "Without Checked by",
     "builder": "patches/kobo-menu-screens.lua:1885",
-    "missing": "The panel scene did not reach this sleep option with the needed settings."
+    "pictures": [
+     {"asset": "4e5c03150656e73c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 154, 1264, 1052], "bounds": [0, 117, 1264, 1076], "stored": [632, 526], "colors": ["#fffdf6", "#efe1cb", "#f4e9d8", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1164, 48], [35, 333, 65, 20], [49, 386, 1164, 46], [15, 457, 104, 19], [47, 492, 1165, 66], [20, 580, 256, 28], [49, 654, 1138, 35], [40, 703, 57, 19], [194, 752, 100, 27], [219, 825, 968, 29]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "key-box",
@@ -338,7 +380,9 @@
     "condition": "An empty box that hides what is typed, with Cancel, Remove and Save. Remove is absent until there is a key.",
     "builder": "patches/kobo-menu-screens.lua:1861",
     "measurements": "text-input",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "3c1a3931bf73ec6f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 184, 1096, 700], "bounds": [96, 197, 1072, 675], "stored": [548, 350], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[145, 219, 209, 55], [139, 352, 842, 36], [138, 399, 964, 36], [139, 446, 60, 36], [136, 509, 992, 98], [136, 624, 318, 47], [137, 711, 990, 96]], "backdrop": "wallabag/tags-and-limits", "context": "ai-setup/working", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "address",
@@ -346,7 +390,9 @@
     "condition": "The address in use, with Cancel and Save",
     "builder": "patches/kobo-menu-screens.lua:1876",
     "measurements": "text-input",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "0e17bbed5dbaa2ba", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 282, 1072, 506], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#000000"], "bands": [[145, 336, 224, 43], [136, 469, 724, 36], [136, 532, 992, 98], [136, 659, 992, 96]], "context": "ai-setup/working", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
+    ]
    },
    {
     "tag": "instructions",
@@ -354,7 +400,9 @@
     "condition": "The text in use, over several lines, with Cancel, Reset to default, Save and two arrows to scroll. Reset to default fills in the default text; Save keeps it.",
     "builder": "patches/kobo-menu-screens.lua:1897",
     "measurements": "text-input",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "dd601216bace3256", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 37, 1096, 996], "bounds": [96, 50, 1072, 970], "stored": [548, 498], "colors": ["#fffdf6", "#000000", "#31382f", "#919191"], "bands": [[147, 71, 338, 43], [136, 192, 992, 637], [136, 858, 588, 96]], "backdrop": "wallabag/tags-and-limits", "context": "ai-setup/working", "keyboardTop": 1070}
+    ]
    }
   ],
   "opens": {
@@ -419,7 +467,9 @@
     "tag": "ai-sides-warning",
     "condition": "The image service stopped working: a warning sign and “AI sides are not working” or “AI whole cover is not working” under Sleep screen cover",
     "builder": "patches/kobo-menu-screens.lua:1745",
-    "missing": "The panel scene did not reach this sleep option with the needed settings."
+    "pictures": [
+     {"asset": "3c25eff65183d55b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [180, 152, 1048, 500], "bounds": [0, 117, 1264, 806], "stored": [524, 250], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [35, 256, 1168, 97], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 492, 1156, 66], [20, 580, 1183, 59], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32], [51, 883, 36, 17]], "backdrop": "ssh-status/off"}
+    ]
    }
   ]
  },
@@ -519,7 +569,7 @@
     "tag": "value",
     "condition": "Number editor",
     "pictures": [
-     {"asset": "2e1bd46e25758a4b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 346, 43], [439, 733, 386, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+     {"asset": "2e1bd46e25758a4b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 346, 43], [439, 733, 386, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "context": "sleep-fit/choices"}
     ]
    }
   ]
@@ -575,14 +625,14 @@
     "tag": "sleep-message",
     "condition": "The text shown while asleep",
     "pictures": [
-     {"asset": "f32438b132dbd692", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 287, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 341, 590, 55], [136, 462, 992, 98], [137, 589, 990, 96]]}
+     {"asset": "dea9516b837648ae", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 373, 590, 55], [136, 494, 992, 98], [137, 621, 990, 96]], "context": "page-sleep-power/page", "keyboardTop": 1070, "note": "Fern drew this form with sample data."}
     ]
    },
    {
     "tag": "exit-message",
     "condition": "The text shown while waiting for the wake gesture",
     "pictures": [
-     {"asset": "73032628664de3b4", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 310, 1264, 1370], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#000000", "#3a6452"], "bands": [[80, 325, 1088, 393], [81, 723, 1070, 45], [82, 781, 1040, 46], [81, 840, 1047, 46], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35]]}
+     {"asset": "11fb88b6e413d60b", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 319, 1072, 431], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 373, 357, 55], [136, 494, 992, 98], [137, 621, 990, 96]], "context": "sleep-wake-delay/choices", "keyboardTop": 1070}
     ]
    },
    {
@@ -608,13 +658,15 @@
    {
     "tag": "position",
     "condition": "Number editor for the height",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "d005fd4ee0eb1ab7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 334, 1096, 1010], "bounds": [96, 347, 1072, 985], "stored": [548, 505], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[145, 402, 668, 55], [138, 533, 870, 37], [139, 580, 356, 28], [140, 676, 183, 35], [138, 722, 223, 27], [138, 769, 211, 27], [398, 888, 467, 102], [136, 1079, 992, 96], [136, 1203, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "sleep-message/container"}
+    ]
    },
    {
     "tag": "opacity",
     "condition": "Number editor for the opacity",
     "pictures": [
-     {"asset": "db3fb3b399a485a1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 448, 55], [423, 733, 418, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+     {"asset": "db3fb3b399a485a1", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 448, 55], [423, 733, 418, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "context": "sleep-message/container"}
     ]
    }
   ]
@@ -623,7 +675,7 @@
   "id": "page-sleep-cover-wake",
   "name": "Sleep cover & waking",
   "where": "both",
-  "builder": "patches/kobo-menu-plan.lua:122",
+  "builder": "patches/kobo-menu-plan.lua:122 · patches/2-physical-page-hold.lua:13–26",
   "trigger": "Settings › Sleep & power › Sleep cover & waking",
   "measurements": "panel",
   "states": [
@@ -634,7 +686,8 @@
      {"asset": "ea2771e56881cae8", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 382, 1159, 50], [15, 457, 104, 19], [47, 491, 1161, 67], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19]]}
     ]
    }
-  ]
+  ],
+  "behavior": ["Wake up on page-turn button press starts on. If you turn it off, Fern keeps that choice."]
  },
  {
   "id": "sleep-wake-delay",
@@ -666,7 +719,7 @@
     "tag": "value",
     "condition": "Two numbers: how many and how long between them",
     "pictures": [
-     {"asset": "c6219decff7149b6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 465, 1072, 750], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 520, 551, 55], [269, 693, 749, 47], [222, 771, 867, 102], [136, 962, 992, 96], [136, 1086, 487, 96]]}
+     {"asset": "c6219decff7149b6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 465, 1072, 750], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 520, 551, 55], [269, 693, 749, 47], [222, 771, 867, 102], [136, 962, 992, 96], [136, 1086, 487, 96]], "context": "display-eink/page"}
     ]
    }
   ]
@@ -693,7 +746,9 @@
     "condition": "“%1: %2” with the new time, or “%1: disabled”, for three seconds",
     "builder": "plugins/autosuspend.koplugin/main.lua:482",
     "measurements": "message-box",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "63bc3a5ce85b0665", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [264, 774, 736, 132], "bounds": [276, 786, 711, 108], "stored": [368, 66], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[320, 825, 616, 38]], "backdrop": "reading-statistics/database-updated", "context": "page-sleep-power/page"}
+    ]
    }
   ]
  },
@@ -709,14 +764,16 @@
    {
     "tag": "page",
     "condition": "Its page in the panel",
-    "missing": "A fixture of the current Automatic dimmer page is missing. The value editor has its own picture."
+    "pictures": [
+     {"asset": "5a8e039e6ff080bc", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [182, 152, 1046, 394], "bounds": [0, 117, 1264, 806], "stored": [523, 197], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[47, 145, 1142, 65], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 385, 566, 47], [15, 457, 104, 19], [47, 490, 849, 68], [20, 580, 95, 24], [49, 654, 37, 7], [40, 703, 57, 19], [52, 827, 32, 32]], "backdrop": "ssh-status/off"}
+    ]
    },
    {
     "tag": "value",
     "condition": "Three number editors: “Automatic dimmer idle time”, “Automatic dimmer duration” and “Dim to percentage”",
     "measurements": "number-editor",
     "pictures": [
-     {"asset": "242e32a40fb75acd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 504, 55], [423, 733, 418, 102], [136, 924, 992, 96], [136, 1048, 487, 96]]}
+     {"asset": "242e32a40fb75acd", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 504, 55], [423, 733, 418, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "context": "auto-dimmer/page"}
     ]
    }
   ]
@@ -728,7 +785,15 @@
   "builder": "plugins/autostandby.koplugin/main.lua:156",
   "trigger": "Sleep & power › Auto-standby, where the plugin is on",
   "measurements": "number-editor",
-  "states": [{"tag": "value", "condition": "Number editors", "missing": "The plugin doesn’t load on a Kobo."}]
+  "states": [
+   {
+    "tag": "value",
+    "condition": "Number editors",
+    "pictures": [
+     {"asset": "d8300e8fdaf2c7f9", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 552, 1096, 576], "bounds": [96, 564, 1072, 551], "stored": [548, 288], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 619, 622, 55], [472, 795, 319, 102], [136, 986, 487, 96]], "backdrop": "reading-statistics/database-updated", "context": "page-sleep-power/page"}
+    ]
+   }
+  ]
  },
  {
   "id": "keep-alive",
@@ -742,7 +807,7 @@
     "tag": "question",
     "condition": "“The system won't sleep while this message is showing.” with Close and Stay alive; Stay alive keeps the Kobo awake after the window closes",
     "pictures": [
-     {"asset": "4fb9549bfbf8bc07", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 614, 55], [140, 817, 769, 38], [132, 913, 1000, 96]]}
+     {"asset": "4fb9549bfbf8bc07", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 614, 55], [140, 817, 769, 38], [132, 913, 1000, 96]], "context": "page-sleep-power/page"}
     ]
    }
   ]
@@ -777,7 +842,7 @@
     "tag": "power-off",
     "condition": "“Power off the Kobo?” with Power off",
     "pictures": [
-     {"asset": "d3ef29c580ccc97e", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 552, 42], [132, 856, 1000, 96]]}
+     {"asset": "d3ef29c580ccc97e", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 552, 42], [132, 856, 1000, 96]], "context": "page-power/page"}
     ]
    },
    {
@@ -785,7 +850,7 @@
     "condition": "“Reboot the Kobo?” with Reboot",
     "builder": "patches/2-fern-system-notices.lua:176",
     "pictures": [
-     {"asset": "8b73028d7be6bd19", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 482, 42], [132, 856, 1000, 96]]}
+     {"asset": "8b73028d7be6bd19", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 694, 1072, 292], "stored": [632, 840], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 743, 482, 42], [132, 856, 1000, 96]], "context": "page-power/page"}
     ]
    }
   ]
@@ -803,7 +868,7 @@
     "condition": "“This will take effect on next restart.”, or a text of the setting’s own, with Restart later and Restart now",
     "builder": "patches/2-fern-dialogs-shared.lua:645",
     "pictures": [
-     {"asset": "9e5257fea9765427", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 728, 55], [140, 817, 618, 29], [132, 913, 1000, 96]]}
+     {"asset": "9e5257fea9765427", "kind": "render", "date": "2026-12-26", "note": "Fern drew this with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 637, 1072, 406], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#252a24"], "bands": [[136, 686, 728, 55], [140, 817, 618, 29], [132, 913, 1000, 96]], "context": "example"}
     ]
    }
   ]

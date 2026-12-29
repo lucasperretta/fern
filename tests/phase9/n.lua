@@ -836,7 +836,18 @@ for _i, land in ipairs({ false, true }) do
     local Toc = dofile(T.stock() .. "/frontend/apps/reader/modules/readertoc.lua")
     T.module("apps/reader/modules/readertoc", Toc)
     T.patch("2-fern-reading-lists")
-    local function firstBook() Toc:new{ ui = { menu = { registerToMainMenu = function() end } } } end
+    local function firstBook()
+        return Toc:new{ ui = { menu = { registerToMainMenu = function() end },
+            document = { canHaveAlternativeToc = function() return not land end } } }
+    end
+    local old_choice = "toc_items_with_dots"
+    set:saveSetting(old_choice, true)
+    local items = {}
+    firstBook():addToMainMenu(items)
+    check(items[old_choice] == nil, "Fern leaves the obsolete control out of the native menu")
+    check(items.table_of_contents and items.toc_items_show_chapter_length, "Chapters and chapter length still register")
+    eq(set:readSetting(old_choice), true, "menu registration leaves a saved choice alone")
+    set:delSetting(old_choice)
     clean()
     local drawn = row()
     firstBook()

@@ -123,7 +123,7 @@ function M.status(ui, close_callback)
         end,
         build = function(c, x, y, w)
             local land = P.landscape()
-            local h, card = P.card(c, w, { title = title, author = author, cover = cover }, { h = 92, draw = function(left, top, wide)
+            local h, card = P.card(c, w, { title = title, author = author, cover = cover, file = file, language = ui.doc_props and ui.doc_props.language }, { h = 92, draw = function(left, top, wide)
                 P.progress(c, left, top + 18, wide - 8, share)
                 local text = c:box(T(_("%1 % read"), math.floor(share * 100 + 0.5)), 31, wide, { fg = "muted" })
                 c:place(text, left, top + 50)
@@ -190,7 +190,7 @@ function M.ending(reader_status, stock)
             end
             local summary = ui.doc_settings:readSetting("summary") or {}
             local done = summary.status == "complete"
-            local h, card = P.card(c, w, { title = title, author = author, cover = cover }, { h = 104, draw = function(left, top)
+            local h, card = P.card(c, w, { title = title, author = author, cover = cover, file = file, language = ui.doc_props and ui.doc_props.language }, { h = 104, draw = function(left, top)
                 P.stars(c, left - 12, top + 8, summary.rating, function(stars) saveRating(ui, stars); c:refresh() end)
             end }, P.landscape() and 140 or 180)
             card(x, y)
@@ -298,7 +298,7 @@ function M.page(info, o)
             local index = value("series_index")
             local rows = { { block = function(canvas, wide)
                 local h, card = P.card(canvas, wide, { title = value("title") or file or n_a, author = value("authors") and tostring(value("authors")):gsub("\n", ", "),
-                    line = series and series .. (index and " · " .. index or "") or nil, cover = cover }, nil, P.landscape() and 130 or 180)
+                    line = series and series .. (index and " · " .. index or "") or nil, cover = cover, file = path, language = value("language") }, nil, P.landscape() and 130 or 180)
                 return h + 3, function(left, top)
                     card(left, top)
                     canvas:rect(left, top + h, wide, 3, "rule")

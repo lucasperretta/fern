@@ -230,6 +230,8 @@ def check_shell(shell):
     check("radio log: fault marker present with its time, off-failure marker absent",
           "(/tmp/fern-wifi-radio-fault): present (since 20" in text and "(/tmp/fern-wifi-off-failed): absent" in text
           and "Fern has recorded a Wi-Fi radio fault." in out)
+    check("radio log: scan marker is independent of power failure",
+          "(/tmp/fern-wifi-radio-deaf): absent" in text)
     check("radio log: interfaces, driver module, uptime and time saved",
           all(s in text for s in ["Wi-Fi interface wlan0: absent", "Bluetooth adapter hci0: present",
                                   "wlan_drv_gen4m: loaded", "Uptime: 10084.34 s", "Saved: 2026-12-10 10:18:02 UTC"]))
@@ -256,6 +258,13 @@ def check_shell(shell):
           "(/tmp/fern-wifi-radio-fault): absent" in text and "(/tmp/fern-wifi-off-failed): present" in text
           and "Wi-Fi interface wlan0: present" in text and "radio fault" not in out)
 
+    put("tmp/fern-wifi-radio-deaf", "")
+    code, out = run("radio-log")
+    text = read_log("radio-log-20261210-101900.txt")
+    check("radio log: scan fault without a power fault",
+          "(/tmp/fern-wifi-radio-deaf): present" in text and "(/tmp/fern-wifi-radio-fault): absent" in text
+          and "radio fault" in out)
+    os.remove(os.path.join(root, "tmp/fern-wifi-radio-deaf"))
     os.makedirs(os.path.join(root, "var/log"))
     put("var/log/messages.0", "Dec 10 07:56:07 kobo user.info nickel: WiFi off (older file)\n")
     put("var/log/messages", "Dec 10 10:05:04 kobo user.info nickel: WiFi on (newer file)\n"

@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/koreader-v2026.07.1-radio-recovery.patch
 -- covers: patches/koreader-v2026.07.1-quiet-wake.patch patches/koreader-v2026.07.1-wifi-fixes.patch
 -- covers: patches/koreader-v2026.07.1-wifi-radio-fault.patch patches/koreader-v2026.07.1-wifi-auto-restart.patch
 -- covers: patches/koreader-v2026.07.1-radio-log-autosave.patch patches/koreader-v2026.07.1-wifi-launch-trace.patch
@@ -452,7 +453,15 @@ local suspend = file:read("*a"):match("\nfunction Kobo:suspend%(%).-\nend\n")
 file:close()
 for _, case in ipairs({
     { "on the cable", "guard", charging = true },
+    { "Wi-Fi still up at the limit", "Wi-Fi off,Bluetooth,arm sleep,kernel sleep", failed=true, still=true, count=20 },
+    { "last Wi-Fi deferral", "Wi-Fi off,guard", failed=true, count=19 },
+    { "Bluetooth veto at the Wi-Fi limit", "Wi-Fi off,Bluetooth,guard", failed=true, count=20, blocked=true },
+    { "Off reports failure", "Wi-Fi off,guard", failed=true },
+    { "interface survived Off", "Wi-Fi off,guard", still=true },
     { "Bluetooth is still on", "Wi-Fi off,Bluetooth,guard", blocked = true },
+    { "plugin disabled", "Wi-Fi off,Bluetooth,arm sleep,kernel sleep", adapter=true },
+    { "adapter after plugin check", "Wi-Fi off,Bluetooth,guard", handled=true, adapter=true },
+    { "password dialog", "Wi-Fi off,Bluetooth,adapter off,arm sleep,kernel sleep", dialog=true, adapter=true },
     { "Bluetooth is off", "Wi-Fi off,Bluetooth,arm sleep,kernel sleep" },
     { "another Kobo", "Wi-Fi off,arm sleep,kernel sleep", model = "Kobo_other" },
 }) do
@@ -460,28 +469,53 @@ for _, case in ipairs({
     local steps = {}
     local function note(step) steps[#steps + 1] = step end
     local Kobo = {
-        model = case.model or "Kobo_monza", isMTK = function() return true end,
+        unexpected_wakeup_count = case.count or 0,
+        fern_dialog_sleep = case.dialog, model = case.model or "Kobo_monza", isMTK = function() return true end,
         powerd = { isCharging = function() return case.charging == true end },
         scheduleUnexpectedWakeupGuard = function() note("guard") end,
     }
-    T.module("ui/network/manager", { isWifiOn = function() return true end, disableWifi = function() note("Wi-Fi off") end })
+    local on = true
+    T.module("ui/network/manager", { isWifiOn = function() return on end,
+        disableWifi = function() note("Wi-Fi off"); on = case.still; return not case.failed end })
     setfenv(assert(loadstring(suspend)), setmetatable({
-        Kobo = Kobo, logger = require("logger"),
+        Kobo = Kobo, logger = require("logger"), lfs = { attributes = function() return case.adapter end },
         UIManager = {
             unschedule = function() end, scheduleIn = function() note("kernel sleep") end,
             broadcastEvent = function(_, event)
                 T.eq(event.handler, "onFernPrepareBluetoothSleep", case[1] .. ": the player is asked to power Bluetooth off")
                 note("Bluetooth")
                 event.args[1].blocked = case.blocked
+                event.args[1].handled = case.handled
             end,
         },
         ffiUtil = { writeToSysfs = function(value, path)
+            if path == "/dev/wmtBluetooth" and value == "0" then
+                note("adapter off")
+                case.adapter = nil
+                return true
+            end
             T.eq(value .. " " .. path, "1 /sys/power/state-extended", case[1] .. ": what arms the sleep")
             note("arm sleep")
             return true
         end },
     }, { __index = _G }))()
     Kobo:suspend()
+    T.eq(Kobo.fern_dialog_bluetooth, case.dialog, case[1] .. ": restore only our adapter")
     T.eq(table.concat(steps, ","), case[2], "sleep: " .. case[1])
+end
+for _, case in ipairs({{0,false,true},{0,true,false},{2,false,false},{2,true,false}}) do
+    local W = session{}
+    function W.network:turnOffWifi(done)
+        W.radio.on = case[2]
+        done(case[1])
+        return case[1]
+    end
+    W.radio.on = true
+    local result = W.network:disableWifi()
+    T.eq(result, case[3], "Off needs both a clean write and a missing interface")
+    W.radio.on = true
+    require("ui/network/networklistener"):onInfoWifiOff()
+    T.eq(W.count("show Wi-Fi off."), case[3] and 1 or 0, "announce only verified Off")
+    T.eq(W.count("event NetworkDisconnected"), 2, "disassociation is independent of power")
 end
 T.finish()

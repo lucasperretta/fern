@@ -42,17 +42,21 @@
    },
    {
     "tag": "several-pages",
-    "reach": "Open a long page, such as General settings",
-    "condition": "“n / m” between Previous and Next stands under the rows, because they do not fit",
+    "reach": "On Home, open a long settings page such as Language.",
+    "condition": "Previous, the page count and Next appear below the rows when they do not fit on one page.",
     "builder": "patches/KoboMenuPanel.lua:1744",
-    "missing": "A landscape picture of the current Home panel is missing."
+    "pictures": [
+     {"asset": "8a2ffd5be7d8cb48", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#c7cabd", "#252a24"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 340, 50], [35, 333, 65, 20], [49, 385, 644, 47], [15, 457, 104, 19], [47, 492, 324, 66], [20, 580, 370, 56], [49, 654, 37, 7], [40, 703, 363, 40], [197, 813, 239, 40], [197, 920, 201, 40]]}
+    ]
    },
    {
     "tag": "long-title",
     "reach": "Open a panel page with a long title",
     "condition": "The About Fern control shrinks to its frond because the title needs the room",
     "builder": "patches/KoboMenuPanel.lua:1700",
-    "missing": "The previous picture predates the current panel routes. A matching long-title fixture is missing."
+    "pictures": [
+     {"asset": "d94f022d419393a7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 118, 1228, 636], "bounds": [0, 117, 1264, 806], "stored": [614, 318], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#252a24"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1161, 50], [35, 333, 65, 20], [49, 393, 37, 39], [15, 457, 104, 19], [47, 512, 41, 45], [22, 580, 91, 24], [49, 654, 37, 7], [39, 704, 59, 17], [52, 827, 32, 32], [51, 883, 36, 17]], "backdrop": "ssh-status/off"}
+    ]
    }
   ]
  },
@@ -60,7 +64,7 @@
   "id": "panel-book",
   "name": "Book panel",
   "where": "book",
-  "builder": "patches/kobo-menu-screens.lua:2484",
+  "builder": "patches/kobo-menu-screens.lua:2490–2501",
   "trigger": "Open the panel in a book and tap Book",
   "measurements": "panel",
   "behavior": [
@@ -102,15 +106,19 @@
     "tag": "book-rows",
     "reach": "Open Book in the panel",
     "condition": "Chapters, Go to page, Find in book, Bookmarks & highlights, Bookmark this page, Browse pages, Book details and Other books.",
-    "builder": "patches/kobo-menu-screens.lua:2442",
-    "missing": "The current order of Book actions is shown in the reflowable-book and fixed-layout states."
+    "builder": "patches/kobo-menu-screens.lua:2490–2501",
+    "pictures": [
+     {"asset": "e89435f2a530a614", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [45, 270, 374, 48], [31, 334, 75, 24], [47, 384, 405, 48], [35, 456, 65, 20], [49, 491, 1154, 64], [15, 580, 1188, 100], [22, 703, 1186, 43], [49, 777, 37, 7], [40, 814, 1163, 39]]}
+    ]
    },
    {
     "tag": "page-bookmarked",
     "reach": "Open Book on a page with a bookmark",
     "condition": "Bookmark this page is checked: the page has a bookmark",
-    "builder": "patches/kobo-menu-screens.lua:2136",
-    "missing": "The current Book panel needs a picture with Bookmark this page checked."
+    "builder": "patches/kobo-menu-screens.lua:2155–2168",
+    "pictures": [
+     {"asset": "8308b1bd79222487", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 120, 1264, 1018], "bounds": [0, 117, 1264, 1009], "stored": [632, 509], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 1142, 65], [39, 211, 59, 18], [192, 240, 1022, 3], [45, 270, 374, 48], [31, 334, 75, 24], [47, 384, 405, 48], [35, 456, 65, 20], [49, 491, 1154, 64], [15, 580, 1188, 100], [22, 703, 1186, 43], [49, 777, 37, 7], [40, 814, 1163, 39]], "backdrop": "page-scrolling/page"}
+    ]
    }
   ]
  },
@@ -178,17 +186,20 @@
   "states": [
    {
     "tag": "on-home",
-    "condition": "Menu search, Reading statistics, Reading timer, Annotations & files, Words & translation, Plugins & profiles, Support & diagnostics and About Fern.",
+    "condition": "About Fern comes last and shows the release number when available. Extra plugins can add a Plugins row above Support & diagnostics.",
+    "builder": "patches/KoboMenuPanel.lua:2639–2645, 2904–2916 · patches/KoboAbout.lua:240–248",
     "pictures": [
-     {"asset": "7f0256e1c17b74ae", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 41, 18], [47, 167, 1142, 43], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 435, 47], [35, 333, 65, 20], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 489, 1156, 68], [22, 580, 1181, 55], [49, 654, 37, 7], [39, 704, 1164, 37]]}
+     {"asset": "7f0256e1c17b74ae", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[47, 145, 41, 18], [47, 167, 1142, 43], [35, 211, 66, 19], [192, 240, 1022, 3], [47, 268, 435, 47], [35, 333, 65, 20], [49, 388, 1154, 44], [15, 457, 104, 19], [47, 489, 1156, 68], [22, 580, 1181, 55], [49, 654, 37, 7], [39, 704, 1164, 37]]},
+     {"asset": "a1814e8d8bb37115", "kind": "render", "date": "2026-12-28", "note": "The renderer supplied the release number 0.4.0 and extra plugins.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[194, 167, 995, 43], [192, 240, 1022, 3], [196, 277, 286, 38], [197, 388, 1006, 37], [198, 489, 1005, 43], [196, 602, 1007, 33], [195, 706, 1008, 35], [200, 812, 1003, 41], [198, 923, 1005, 37], [196, 1026, 1007, 41], [200, 1133, 1013, 40]]}
     ]
    },
    {
     "tag": "in-book",
-    "condition": "Menu search, Reading statistics, Reading timer, Annotations & files, Words & translation, Plugins & profiles, Support & diagnostics and About Fern.",
-    "builder": "patches/kobo-menu-screens.lua:2404",
+    "condition": "About Fern comes last and shows the release number when available. Extra plugins can add a Plugins row above Support & diagnostics.",
+    "builder": "patches/KoboMenuPanel.lua:2639–2645, 2904–2916 · patches/KoboAbout.lua:240–248",
     "pictures": [
-     {"asset": "5aeb6cb9cfeb510c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 437, 45], [31, 334, 75, 24], [47, 388, 1156, 44], [35, 456, 65, 20], [49, 489, 1154, 66], [15, 580, 104, 19], [47, 602, 1156, 78], [22, 703, 1181, 38], [49, 777, 37, 7], [39, 812, 1164, 41]]}
+     {"asset": "5aeb6cb9cfeb510c", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1009], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 437, 45], [31, 334, 75, 24], [47, 388, 1156, 44], [35, 456, 65, 20], [49, 489, 1154, 66], [15, 580, 104, 19], [47, 602, 1156, 78], [22, 703, 1181, 38], [49, 777, 37, 7], [39, 812, 1164, 41]]},
+     {"asset": "5182ce1eab2ab275", "kind": "render", "date": "2026-12-28", "note": "The renderer supplied the release number 0.4.0 and extra plugins.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1116], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#c7cabd"], "bands": [[194, 167, 995, 43], [192, 240, 1022, 3], [196, 277, 286, 38], [197, 388, 1006, 37], [198, 489, 1005, 43], [196, 602, 1007, 33], [195, 706, 1008, 35], [200, 812, 1003, 41], [198, 923, 1005, 37], [196, 1026, 1007, 41], [200, 1133, 1013, 40]]}
     ]
    }
   ]
@@ -197,14 +208,14 @@
   "id": "panel-about",
   "name": "About Fern",
   "where": "both",
-  "builder": "patches/KoboAbout.lua:149",
-  "trigger": "More › About Fern or the About Fern control at the top of a panel page",
+  "builder": "patches/KoboAbout.lua:46–59, 149–224, 236–248 · patches/kobo-menu-screens.lua:2428–2435 · patches/KoboMenuPanel.lua:1446–1456, 1771",
+  "trigger": "Choose More › About Fern or tap the Fern control in a panel header. More and About Fern omit that control.",
   "measurements": "panel-about",
   "states": [
    {
     "tag": "page",
-    "reach": "More › About Fern or the About Fern control at the top of a panel page",
-    "condition": "Version, base and credits",
+    "reach": "Choose More › About Fern or tap the Fern control in a panel header. More and About Fern omit that control.",
+    "condition": "The release number appears beside Fern. Version 0.4.0 reads “Version 0.4”, while a nonzero patch number stays visible.",
     "behavior": [
      "One page in portrait, two in landscape, at the normal text size. It never scrolls.",
      "The arrows, the page buttons and swipes to the side go round the pages. A swipe down doesn’t change the page.",
@@ -212,12 +223,15 @@
      "The text and the address don’t respond to a tap. The status bar opens its controls: on Home the panel closes, in a book it stays behind them.",
      "With larger interface text the page continues on more pages."
     ],
-    "missing": "The render shows the development build. A picture from a released build is missing."
+    "builder": "patches/KoboAbout.lua:45–58, 149–170 · release/build-release.py:209–218",
+    "pictures": [
+     {"asset": "73296fc7d672a21b", "kind": "render", "date": "2026-12-28", "note": "The renderer supplied the release number 0.4.0.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1050], "stored": [632, 840], "colors": ["#fffdf6", "#ebf0e2", "#e9eee0", "#d2e0cb"], "bands": [[201, 164, 988, 46], [192, 240, 1022, 3], [263, 297, 469, 115], [404, 415, 464, 31], [194, 498, 201, 19], [195, 555, 563, 32], [195, 606, 270, 28], [194, 649, 1019, 28], [192, 691, 1021, 28], [193, 733, 1020, 28], [195, 775, 1018, 27], [193, 817, 1019, 28]]}
+    ]
    },
    {
     "tag": "development-build",
-    "reach": "More › About Fern or the About Fern control at the top of a panel page",
-    "condition": "“Development build” in place of the version",
+    "reach": "Choose More › About Fern or tap the Fern control in a panel header. More and About Fern omit that control.",
+    "condition": "Without a valid release number the card reads “Development build”.",
     "builder": "patches/KoboAbout.lua:166",
     "behavior": [
      "One page in portrait, two in landscape, at the normal text size. It never scrolls.",
@@ -405,7 +419,7 @@
    {
     "tag": "choices",
     "condition": "Levels from quality to speed",
-    "missing": "KOReader offers these levels only on some other devices, not on a Kobo."
+    "missing": "These levels are available only on other devices."
    }
   ]
  },
@@ -439,14 +453,14 @@
     "tag": "text",
     "condition": "Earlier notices, the newest first, each with its time. A list too long for the window shows as pages of text.",
     "pictures": [
-     {"asset": "2af651332a71c46e", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 601, 1072, 478], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 655, 973, 42], [136, 787, 993, 38], [132, 896, 997, 38], [136, 1005, 993, 29]]}
+     {"asset": "2af651332a71c46e", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 601, 1072, 478], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 655, 973, 42], [136, 787, 993, 38], [132, 896, 997, 38], [136, 1005, 993, 29]], "context": "display-notifications/choices"}
     ]
    },
    {
     "tag": "none",
     "condition": "“No notifications available”",
     "pictures": [
-     {"asset": "72d02aa8992dd900", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 42], [144, 896, 623, 38]]}
+     {"asset": "72d02aa8992dd900", "kind": "render", "date": "2026-12-26", "note": "Drawn alone, without the screen behind it.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 707, 1072, 265], "stored": [632, 840], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[136, 761, 973, 42], [144, 896, 623, 38]], "context": "display-notifications/choices"}
     ]
    }
   ]
@@ -479,7 +493,7 @@
     "reach": "Only on a device with a D-pad: Controls › Physical buttons, then turn on one of the inversions",
     "condition": "Inverting both sides disables the rows for the left and the right side, and one of those disables the row for both",
     "builder": "frontend/ui/elements/physical_buttons.lua:12",
-    "missing": "The panel scene did not reach this state with the needed system or control settings."
+    "missing": "The control requires a directional pad. The Kobo Libra Colour has page buttons."
    }
   ]
  },
@@ -513,15 +527,21 @@
    },
    {
     "tag": "choices",
-    "condition": "Menu activation and intervals",
-    "missing": "A fixture of the current gesture settings choices is missing."
+    "condition": "Activate menu offers “With a tap” and “With a swipe”.",
+    "pictures": [
+     {"asset": "7c206627b2aaba7c", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 49], [192, 240, 1022, 3], [197, 278, 1011, 40], [197, 385, 1011, 40]]}
+    ],
+    "builder": "patches/KoboMenuPanel.lua:2667–2678 · patches/kobo-menu-plan.lua:106–114, 594–602",
+    "reach": "Settings › Controls › Gesture bindings › Activate menu"
    },
    {
     "tag": "scrolling-live",
     "reach": "In a book, choose continuous view on Page, then open Settings › Controls › Scrolling.",
     "condition": "Scrolling works: the book is in continuous view",
     "builder": "frontend/apps/reader/modules/readerscrolling.lua:92",
-    "missing": "A fixture of current gesture settings in a continuous-view book is missing."
+    "pictures": [
+     {"asset": "e16a48142e1ac2a3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 872], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1162, 48], [31, 334, 75, 24], [47, 385, 468, 47], [35, 456, 65, 20], [49, 492, 549, 63], [15, 580, 658, 101], [20, 703, 95, 24], [49, 777, 37, 7], [40, 826, 57, 19], [52, 893, 32, 32]]}
+    ]
    }
   ]
  },
@@ -553,12 +573,16 @@
     "tag": "actions",
     "reach": "Choose a gesture",
     "condition": "Actions to give a gesture, in groups",
-    "missing": "The panel scene did not reach this state with the needed system or control settings."
+    "pictures": [
+     {"asset": "a3f79cd57352b338", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 508, 48], [31, 334, 75, 24], [47, 385, 441, 47], [35, 456, 65, 20], [49, 492, 354, 63], [15, 580, 1193, 101], [20, 703, 1188, 40], [49, 777, 37, 7], [40, 811, 1168, 42], [196, 922, 1012, 34]]}
+    ]
    },
    {
     "tag": "in-book",
     "condition": "The book's own gestures",
-    "missing": "The panel scene did not reach this state with the needed system or control settings."
+    "pictures": [
+     {"asset": "ff96ea6505b9a0ab", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 152, 1264, 1308], "bounds": [0, 117, 1264, 1330], "stored": [632, 654], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 1163, 48], [31, 334, 75, 24], [47, 385, 1156, 47], [35, 456, 65, 20], [49, 492, 1154, 63], [15, 580, 1188, 101], [20, 703, 1183, 43], [49, 777, 37, 7], [40, 813, 1163, 40], [197, 920, 1006, 40]], "backdrop": "page-scrolling/page"}
+    ]
    }
   ]
  },
@@ -584,7 +608,9 @@
     "condition": "A message box with every action of the gesture",
     "builder": "plugins/gestures.koplugin/main.lua:597",
     "measurements": "message-box",
-    "missing": "The panel scene lacks a saved gesture to tap for this view."
+    "pictures": [
+     {"asset": "7f5dd0a864b9881b", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 22, 1264, 962], "bounds": [96, 707, 1072, 265], "stored": [632, 481], "colors": ["#fffdf6", "#31382f", "#252a24", "#8e9486"], "bands": [[135, 761, 974, 42], [144, 896, 196, 29]], "backdrop": "cloud-actions/choosing-files"}
+    ]
    }
   ]
  },
@@ -601,7 +627,7 @@
     "tag": "value",
     "condition": "Seven number editors: Text selection rate, Tap interval, Tap interval on keyboard, Double tap interval, Two finger tap duration, Long-press interval and Swipe interval",
     "pictures": [
-     {"asset": "25155c09e7cd8144", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 537, 55], [391, 733, 482, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "note": "Fern drew this screen with sample data."}
+     {"asset": "25155c09e7cd8144", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 502, 1072, 675], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#000000", "#919191"], "bands": [[147, 557, 537, 55], [391, 733, 482, 102], [136, 924, 992, 96], [136, 1048, 487, 96]], "note": "Fern drew this screen with sample data.", "context": "example"}
     ]
    }
   ]
@@ -619,10 +645,11 @@
    {
     "tag": "recording",
     "condition": "“Multiswipe recorder”: a field that fills with the directions, with Cancel and Save",
-    "measurements": "text-input",
+    "measurements": "window",
     "pictures": [
      {"asset": "4f6671d2a29dae94", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 553, 1072, 573], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[136, 602, 567, 55], [142, 732, 543, 38], [132, 996, 491, 96]]}
-    ]
+    ],
+    "builder": "patches/2-fern-setting-windows.lua:94–132"
    },
    {
     "tag": "refused",
@@ -630,21 +657,27 @@
     "condition": "“Recorded multiswipe already exists.”, for five seconds",
     "builder": "plugins/gestures.koplugin/main.lua:479",
     "measurements": "message-box",
-    "missing": "It needs a multiswipe on the screen."
+    "pictures": [
+     {"asset": "9d34ec36036d5d5a", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [256, 774, 752, 132], "bounds": [269, 786, 726, 108], "stored": [376, 66], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[317, 825, 627, 38]], "backdrop": "reading-statistics/database-updated", "context": "gesture-manager/gestures"}
+    ]
    },
    {
     "tag": "first-use-question",
     "reach": "Make a multiswipe before multiswipes were turned on or off",
     "condition": "“You have just performed your first multiswipe gesture.” with a text about them, Turn off and Turn on",
     "builder": "plugins/gestures.koplugin/main.lua:1334",
-    "missing": "It needs a multiswipe on the screen."
+    "pictures": [
+     {"asset": "528fa5bf746c8420", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 460, 1096, 758], "bounds": [96, 473, 1072, 733], "stored": [548, 379], "colors": ["#fffdf6", "#252a24", "#31382f", "#8e9486"], "bands": [[134, 515, 964, 55], [135, 581, 529, 55], [144, 704, 912, 38], [143, 750, 937, 38], [141, 796, 388, 29], [140, 888, 888, 38], [142, 934, 912, 38], [142, 980, 263, 29], [132, 1076, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "gesture-manager/gestures"}
+    ]
    },
    {
     "tag": "remove-question",
     "reach": "Gesture manager › hold a custom multiswipe",
     "condition": "“Remove custom multiswipe %1?”",
     "builder": "plugins/gestures.koplugin/main.lua:540",
-    "missing": "No picture of this state has been made."
+    "pictures": [
+     {"asset": "d3dedd2fb80957d3", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 656, 1096, 368], "bounds": [96, 668, 1072, 343], "stored": [548, 184], "colors": ["#fffdf6", "#7e552e", "#31382f", "#252a24"], "bands": [[136, 705, 912, 60], [142, 772, 74, 52], [132, 881, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "gesture-manager/gestures"}
+    ]
    }
   ]
  },
@@ -738,7 +771,9 @@
    {
     "tag": "time-and-units",
     "condition": "Time, duration, units and fallback fonts",
-    "missing": "A fixture of the current time and units page is missing."
+    "pictures": [
+     {"asset": "8fad27d4d3a9f71d", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 120, 1264, 1018], "bounds": [0, 117, 1264, 1009], "stored": [632, 509], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#c7cabd"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 387, 50], [35, 333, 65, 20], [49, 384, 528, 48], [15, 457, 104, 19], [47, 495, 1156, 63], [20, 580, 477, 52], [49, 654, 37, 7], [40, 703, 467, 41], [196, 812, 368, 41], [196, 924, 158, 28]], "backdrop": "shelf-style/hardcover-off"}
+    ]
    }
   ]
  },
@@ -824,66 +859,89 @@
   "trigger": "Settings › System & language › Keyboard & lists",
   "measurements": "panel",
   "opens": {
-   "Keyboard layouts": ["page-keyboard/layouts"],
+   "Keyboard": ["page-keyboard/layouts"],
+   "Keyboard layouts": ["page-keyboard/keyboard-layouts"],
    "A fifth layout": ["page-keyboard/too-many"],
    "Keyboard appearance settings": ["page-keyboard/font-size"],
-   "Layout-specific keyboard settings": ["page-keyboard/layout-settings"]
+   "Layout-specific keyboard settings": ["page-keyboard/layout-settings"],
+   "External Keyboard": ["external-keyboard/page"],
+   "List settings": ["list-settings/page"]
   },
   "states": [
    {
     "tag": "page",
-    "condition": "Keyboard & lists groups keyboard and list settings.",
-    "missing": "The panel scene did not reach this state with the needed system or control settings."
+    "condition": "On Home, Keyboard & lists includes Keyboard and List settings. External Keyboard appears on devices that support it.",
+    "pictures": [
+     {"asset": "3a46186affef5efd", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#d2e0cb", "#ebf0e2"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 1006, 40], [197, 389, 1006, 36], [197, 492, 1006, 40]]}
+    ],
+    "builder": "patches/kobo-menu-plan.lua:134–141, 622–628 · patches/2-clean-library-grid.lua:1143–1149"
    },
    {
     "tag": "layouts",
-    "condition": "Keyboard has a row for layouts, layout-specific settings, and keyboard appearance.",
+    "condition": "Keyboard layouts shows the selected languages or their count. The other rows control individual layouts, typing and appearance.",
+    "title": "Keyboard",
+    "reach": "Settings › System & language › Keyboard & lists › Keyboard",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:124–167",
     "pictures": [
-     {"asset": "c87c89cb9f77d036", "kind": "render", "date": "2026-12-26", "note": "The panel shows sample settings.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#efe1cb", "#252a24", "#dfc59f"], "bands": [[35, 145, 1154, 85], [192, 240, 1022, 3], [47, 268, 1156, 50], [35, 333, 65, 20], [49, 384, 1154, 48], [15, 457, 104, 19], [47, 491, 1161, 67], [20, 580, 1188, 59], [49, 654, 37, 7], [40, 703, 735, 43]]}
+     {"asset": "ecadfe5ea6383862", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [196, 277, 1007, 41], [196, 384, 1007, 41], [196, 491, 1012, 41], [197, 599, 1011, 40], [197, 706, 578, 40]]}
+    ]
+   },
+   {
+    "tag": "keyboard-layouts",
+    "condition": "A check marks each selected keyboard layout. Tap a language to add or remove it. Hold one to make it the default.",
+    "reach": "Settings › System & language › Keyboard & lists › Keyboard › Keyboard layouts",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:48–86, 125–147",
+    "pictures": [
+     {"asset": "69e6a28158e06a26", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 1563], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#c7cabd", "#252a24"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [197, 278, 1011, 40], [197, 385, 1011, 40], [197, 492, 1011, 37], [197, 596, 1011, 40], [197, 706, 1011, 37], [197, 813, 1011, 37], [197, 920, 1011, 40], [197, 1027, 1011, 40], [197, 1134, 1011, 40], [197, 1241, 1011, 40]]}
     ]
    },
    {
     "tag": "too-many",
-    "reach": "Settings › System & language › Keyboard & lists › Keyboard › Keyboard layouts › enable a fifth layout.",
-    "condition": "“Up to four layouts can be enabled.”, for two seconds",
-    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:72",
-    "measurements": "message-box",
+    "reach": "Settings › System & language › Keyboard & lists › Keyboard › Keyboard layouts › tap a fifth language.",
+    "condition": "The four checks stay in place. “Up to four layouts can be enabled.” appears for two seconds.",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:59–78",
+    "measurements": "notice",
     "pictures": [
-     {"asset": "38d29e14b5db1725", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [281, 786, 701, 108], "bounds": [281, 786, 701, 108], "stored": [350, 54], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[328, 825, 603, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data. Only the window is shown."}
+     {"asset": "38d29e14b5db1725", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [281, 786, 701, 108], "bounds": [281, 786, 701, 108], "stored": [350, 54], "colors": ["#fffdf6", "#31382f", "#252a24", "#ffffff"], "bands": [[328, 825, 603, 38]], "backdrop": "Paper", "note": "Fern drew this window with sample data.", "context": "page-keyboard/keyboard-layouts"}
     ]
    },
    {
     "tag": "font-size",
-    "reach": "Optional features › Keyboard › Keyboard appearance settings",
-    "condition": "“Keyboard font size”: a text field for a number from 16 to 30, with check boxes for bold, border and compact",
-    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:171",
+    "reach": "Settings › System & language › Keyboard & lists › Keyboard › Keyboard appearance settings",
+    "condition": "Keyboard font size accepts 16 to 30. The checkboxes control bold labels, borders and compact spacing.",
+    "builder": "frontend/ui/elements/menu_keyboard_layout.lua:163–227",
     "measurements": "text-input",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "4fd3618ebf2e12a0", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 180, 1072, 710], "stored": [632, 840], "colors": ["#fffdf6", "#3a6452", "#31382f", "#000000"], "bands": [[147, 234, 515, 55], [136, 355, 992, 98], [136, 488, 171, 40], [136, 581, 254, 40], [136, 674, 203, 47], [136, 761, 992, 96]], "context": "page-keyboard/layouts", "keyboardTop": 1070}
+    ]
    },
    {
     "tag": "layout-settings",
-    "reach": "Optional features › Keyboard › Layout-specific keyboard settings",
+    "reach": "Settings › System & language › Keyboard & lists › Keyboard › Layout-specific keyboard settings",
     "condition": "Shows a row for each enabled keyboard layout with settings. The picture shows the page with none available.",
     "builder": "frontend/ui/elements/menu_keyboard_layout.lua:117",
     "pictures": [
      {"asset": "5c61cb7ed1175a2f", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 117, 1264, 806], "stored": [632, 840], "colors": ["#fffdf6", "#e9eee0", "#252a24", "#d2e0cb"], "bands": [[201, 161, 988, 62], [192, 240, 1022, 3], [196, 277, 781, 41]], "note": "Fern drew this screen with sample data."}
     ]
    }
+  ],
+  "behavior": [
+   "The English layout uses separate rounded keys even with “with border” checked. The font size, bold labels and compact spacing still apply."
   ]
  },
  {
   "id": "system-keyboard",
   "name": "Keyboard layout chooser",
   "where": "both",
-  "builder": "frontend/ui/widget/virtualkeyboard.lua:347",
-  "trigger": "The globe key",
+  "builder": "patches/2-fern-dialogs-shared.lua:1514",
+  "trigger": "In English, hold 123, or ABC when symbols are showing. On layouts with a globe key, hold the globe.",
   "measurements": "stock-view",
   "states": [
    {
     "tag": "choices",
     "condition": "Keyboard layout lists enabled layouts. A check marks the current layout. More layouts opens the complete list.",
     "pictures": [
-     {"asset": "3b65ae4bf2325c93", "kind": "render", "date": "2026-12-26", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [0, 0, 1264, 1680], "stored": [632, 840], "colors": ["#ffffff", "#fffdf6", "#e7d4b7", "#000000"], "bands": [[81, 73, 1049, 46], [80, 133, 1088, 753], [82, 900, 1054, 45], [81, 958, 1081, 46], [15, 1005, 1234, 3], [59, 1058, 1146, 34], [57, 1191, 1148, 46], [58, 1324, 1138, 47], [81, 1458, 1106, 38], [63, 1594, 1116, 35], [620, 1632, 21, 3]], "note": "Fern drew this screen with sample data."}
+     {"asset": "1f69a1d67a4b60e5", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [96, 236, 1072, 597], "stored": [632, 840], "colors": ["#fffdf6", "#d2e0cb", "#31382f", "#252a24"], "bands": [[136, 290, 973, 55], [136, 422, 986, 38], [136, 530, 132, 38], [136, 639, 140, 37], [136, 746, 976, 38]]}
     ]
    }
   ]
@@ -912,7 +970,9 @@
    {
     "tag": "in-book",
     "condition": "Only System statistics and Terminal emulator. Edit Fern defaults and Developer options are on Home only.",
-    "missing": "The panel scene did not reach this state with the needed system or control settings."
+    "pictures": [
+     {"asset": "53b2618e2cf88bc7", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 148, 1226, 728], "bounds": [0, 117, 1264, 872], "stored": [613, 364], "colors": ["#fffdf6", "#efe1cb", "#dfc59f", "#f1e4cf"], "bands": [[40, 146, 1149, 84], [192, 240, 1022, 3], [45, 270, 498, 48], [31, 334, 75, 24], [47, 388, 532, 44], [35, 456, 65, 20], [49, 516, 37, 39], [15, 580, 104, 19], [47, 635, 41, 45], [22, 703, 91, 24], [49, 777, 37, 7], [39, 827, 59, 17]], "backdrop": "page-font-families/choices"}
+    ]
    }
   ]
  },
@@ -1007,14 +1067,18 @@
    {
     "tag": "message",
     "condition": "The row’s help in a message box, also for a disabled row that has one",
-    "missing": "A picture of this state with the current panel is missing."
+    "pictures": [
+     {"asset": "c3b93bbd06010d1f", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [84, 668, 1096, 344], "bounds": [96, 681, 1072, 318], "stored": [548, 172], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[134, 727, 891, 38], [133, 773, 106, 38], [132, 869, 1000, 96]], "backdrop": "reading-statistics/database-updated", "context": "example"}
+    ]
    },
    {
     "tag": "full-name",
     "reach": "Hold a row without help whose name ends in “…”",
     "condition": "The complete text of a row that is cut short",
     "builder": "frontend/ui/widget/touchmenu.lua:940",
-    "missing": "A render of this state in the current build is pending."
+    "pictures": [
+     {"asset": "455fdeb7d90cd6a6", "kind": "render", "date": "2026-12-28", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [126, 736, 536, 66], "bounds": [96, 704, 1072, 272], "stored": [268, 33], "colors": ["#fffdf6", "#31382f", "#252a24"], "bands": [[136, 750, 513, 38], [132, 846, 1000, 96]], "backdrop": "cloud-choose-service/account-notices", "context": "example"}
+    ]
    }
   ]
  },
@@ -1024,26 +1088,28 @@
   "where": "both",
   "builder": "patches/FernMenuSearch.lua:227",
   "trigger": "More › Menu search, or a gesture assigned to Menu search.",
-  "measurements": "text-input",
-  "opens": {"Search": ["menu-results", "menu-search/none"]},
+  "measurements": "menu-search",
+  "opens": {"Type": ["menu-results", "menu-search/none"]},
   "states": [
    {
     "tag": "field",
-    "condition": "Search field with the earlier text, or “Help” the first time",
+    "condition": "On Home, the empty field says “Search settings on Home”. The list narrows as you type.",
     "pictures": [
-     {"asset": "0047854aace27be6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 934], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#252a24", "#c7cabd"], "bands": [[103, 62, 1039, 42], [123, 209, 3, 47], [112, 329, 171, 39], [184, 425, 286, 36], [185, 475, 80, 21], [110, 536, 347, 71], [113, 647, 441, 71], [112, 758, 344, 71], [102, 866, 572, 30]]}
+     {"asset": "1d645f43c72aa26a", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 1045], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[103, 62, 1039, 42], [123, 209, 3, 47], [112, 329, 171, 39], [184, 425, 286, 36], [185, 475, 80, 21], [110, 536, 347, 71], [113, 647, 441, 71], [112, 758, 344, 71], [113, 869, 362, 71], [102, 977, 572, 30]], "note": "Fern drew this with sample data."}
     ],
     "reach": "Open More › Menu search, or use a gesture assigned to Menu search."
    },
    {
     "tag": "none",
-    "condition": "“No menus containing '%1' found.”",
-    "measurements": "message-box",
+    "condition": "“No matches on Home. Settings of a book are found from an open book.”",
+    "measurements": "menu-search",
     "pictures": [
-     {"asset": "db7721473a9926c2", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 397], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#ba9870", "#252a24"], "bands": [[103, 62, 1039, 42], [124, 209, 143, 47], [102, 320, 1003, 30]]}
-    ]
+     {"asset": "0694ed5d5e7f1a04", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 397], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#ba9870", "#252a24"], "bands": [[103, 62, 1039, 42], [124, 209, 143, 47], [102, 320, 1003, 30]], "note": "Fern drew this with sample data."}
+    ],
+    "builder": "patches/FernMenuSearch.lua:305–320, 390–410"
    }
-  ]
+  ],
+  "behavior": ["Open takes you to the first match. Reopening the search from a result restores the query."]
  },
  {
   "id": "menu-results",
@@ -1051,21 +1117,21 @@
   "where": "both",
   "builder": "patches/FernMenuSearch.lua:281, 305",
   "trigger": "Type in Menu search",
-  "measurements": "text-input",
+  "measurements": "menu-search",
   "opens": {},
   "states": [
    {
     "tag": "listed",
     "condition": "Matches show the label and its route. This search finds margins in a reflowable book.",
     "pictures": [
-     {"asset": "86380fc7140ee8f6", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 986], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[103, 62, 1039, 42], [126, 209, 122, 47], [114, 314, 442, 78], [113, 425, 559, 78], [114, 537, 345, 77], [114, 648, 345, 77], [184, 758, 52, 27], [185, 806, 711, 30], [184, 870, 45, 26], [185, 917, 711, 30]]}
+     {"asset": "467afd9dc72d71c9", "kind": "render", "date": "2026-12-28", "frame": [1264, 1680], "crop": [0, 0, 1264, 1680], "bounds": [63, 8, 1138, 986], "stored": [632, 840], "colors": ["#fffdf6", "#31382f", "#c7cabd", "#252a24"], "bands": [[103, 62, 1039, 42], [126, 209, 122, 47], [114, 314, 442, 78], [113, 425, 559, 78], [114, 537, 345, 77], [114, 648, 345, 77], [184, 758, 52, 27], [185, 806, 711, 30], [184, 870, 45, 26], [185, 917, 711, 30]], "note": "Fern drew this with sample data."}
     ]
    },
    {
     "tag": "wide",
     "condition": "In landscape the results sit above a wider keyboard.",
     "pictures": [
-     {"asset": "f56ee1b0ad71411b", "kind": "render", "date": "2026-12-26", "note": "Fern drew this screen with sample data.", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [84, 8, 1512, 573], "stored": [840, 632], "colors": ["#fffdf6", "#31382f", "#ba9870", "#252a24"], "bands": [[124, 62, 1413, 42], [147, 209, 122, 47], [135, 314, 442, 78], [134, 425, 559, 78], [121, 533, 540, 30]]}
+     {"asset": "f9183a536b817e1e", "kind": "render", "date": "2026-12-28", "frame": [1680, 1264], "crop": [0, 0, 1680, 1264], "bounds": [84, 8, 1512, 601], "stored": [840, 632], "colors": ["#fffdf6", "#31382f", "#252a24", "#ba9870"], "bands": [[124, 62, 1413, 42], [147, 209, 122, 47], [135, 314, 442, 78], [134, 425, 559, 78], [121, 533, 540, 30]], "note": "Fern drew this with sample data."}
     ]
    }
   ],

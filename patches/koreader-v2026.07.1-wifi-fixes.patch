@@ -1340,7 +1340,7 @@
      end
      if Device:hasWifiManager() and (NetworkMgr:isWifiOn()
              or (quiet_wifi and (quiet_wifi.connection or quiet_wifi.cleanup))) then
-@@ -228,13 +231,17 @@
+@@ -228,13 +231,19 @@
  if Device:hasWifiRestore() then
      function NetworkListener:onResume()
          local quiet_wifi = NetworkMgr.quietWifi
@@ -1353,7 +1353,9 @@
 +            slept = quiet_wifi:woke()
 +        end
 +        if NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi")
-+                and not (quiet_wifi and G_reader_settings:isTrue("fern_wifi_user_off")) then
++                and not (quiet_wifi and G_reader_settings:isTrue("fern_wifi_user_off"))
++                and (slept or not (quiet_wifi and quiet_wifi.inherited_wifi)
++                    or G_reader_settings:isTrue("wifi_was_on")) then
              logger.dbg("NetworkListener: onResume will restore Wi-Fi in the background")
              if quiet_wifi then
 -                quiet_wifi:restore()

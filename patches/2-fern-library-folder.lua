@@ -132,6 +132,7 @@ end
 
 -- ── The grid inside the panel ───────────────────────────────────────────
 local Grid = InputContainer:extend{}
+local Hills
 
 function Grid:init()
     self.dimen = Geom:new{ x = 0, y = 0, w = self.width, h = self.height }
@@ -141,7 +142,7 @@ function Grid:init()
         Hold = { GestureRange:new{ ges = "hold", range = range } },
         Swipe = { GestureRange:new{ ges = "swipe", range = range } },
     }
-    self.cache = {}
+    self.cache, self.recent_pages = {}, {}
     if has_binding and G_reader_settings:nilOrTrue("library_hardcover") then
         self.binding = Hardcover
     end
@@ -199,33 +200,25 @@ end
 
 function Grid:paintPlaceholder(bb, r, item, colors)
     local line = math.max(1, math.floor(self.unit + 0.5))
-    local radius = item.is_file and 0 or self.radius
-    fillRoundedRect(bb, r.x, r.y, r.w, r.h, colors.paper, radius)
-    bb:paintBorder(r.x, r.y, r.w, r.h, line, colors.edge, radius)
+    fillRoundedRect(bb, r.x, r.y, r.w, r.h, colors.paper, self.radius)
+    bb:paintBorder(r.x, r.y, r.w, r.h, line, colors.edge, self.radius)
     local pad = math.floor(r.w / 10)
-    if item.is_file then
-        local title = self:text(item.text, math.max(NAME_PX, r.w / 9), r.w - 2 * pad, colors.ink, true, false, 4)
-        local size = title:getSize()
-        title:paintTo(bb, r.x + pad, r.y + math.floor((r.h - size.h) / 2))
-        title:free()
-    else
-        local s = sheets()
-        local px = math.floor(r.w / 3)
-        local glyph = s and s.rowGlyph and s.rowGlyph("folder", px)
-        if glyph then
-            glyph:paintTo(bb, r.x + math.floor((r.w - px) / 2), r.y + math.floor(r.h / 2) - px)
-            glyph:free()
-        end
-        local name = self:text(item.text, math.max(NAME_PX, r.w / 10), r.w - 2 * pad, colors.ink, false, false, 2)
-        name:paintTo(bb, r.x + pad, r.y + math.floor(r.h / 2) + math.floor(px / 4))
-        name:free()
-        local count_px = math.max(DETAIL_PX, r.w / 12)
-        if item.count and self:fits(item.count, count_px, r.w - 2 * pad) then
-            local count = self:text(item.count, count_px, r.w - 2 * pad, colors.muted, false, false, 1)
-            local top = r.y + r.h - pad - count:getSize().h
-            count:paintTo(bb, r.x + pad, top)
-            count:free()
-        end
+    local s = sheets()
+    local px = math.floor(r.w / 3)
+    local glyph = s and s.rowGlyph and s.rowGlyph("folder", px)
+    if glyph then
+        glyph:paintTo(bb, r.x + math.floor((r.w - px) / 2), r.y + math.floor(r.h / 2) - px)
+        glyph:free()
+    end
+    local name = self:text(item.text, math.max(NAME_PX, r.w / 10), r.w - 2 * pad, colors.ink, false, false, 2)
+    name:paintTo(bb, r.x + pad, r.y + math.floor(r.h / 2) + math.floor(px / 4))
+    name:free()
+    local count_px = math.max(DETAIL_PX, r.w / 12)
+    if item.count and self:fits(item.count, count_px, r.w - 2 * pad) then
+        local count = self:text(item.count, count_px, r.w - 2 * pad, colors.muted, false, false, 1)
+        local top = r.y + r.h - pad - count:getSize().h
+        count:paintTo(bb, r.x + pad, top)
+        count:free()
     end
 end
 
@@ -234,6 +227,22 @@ function Grid:paintTo(bb, x, y)
     self.has_cover = false
     local colors = self.colors
     local first, last = self:pageItems()
+    -- Keep generated covers of the last three pages. Extraction replaces any
+    -- that gets a picture. The series grid still retries catalog covers.
+    local recent = self.recent_pages
+    if recent[1] ~= self.page then
+        for index, page in ipairs(recent) do
+            if page == self.page then table.remove(recent, index); break end
+        end
+        table.insert(recent, 1, self.page)
+        local oldest = table.remove(recent, 4)
+        for path, cached in pairs(self.cache) do
+            if cached.none and (cached.page == oldest or self.cover_of) then
+                cached.bb:free()
+                self.cache[path] = nil
+            end
+        end
+    end
     for index = first, last do
         local item = self.items[index]
         item._fern_ribbon_rise = nil
@@ -241,21 +250,27 @@ function Grid:paintTo(bb, x, y)
         r.x, r.y = r.x + x, r.y + y
         local cached = self.cache[item.path]
         if cached == nil and item.is_file then
-            local image, owned
+            local image, owned, info
             if self.cover_of then image, owned = self.cover_of(item) end
             if not image and (not item.storyteller_book or item.storyteller_local) then
-                image, owned = coverOf(item.path), nil
+                image, info = coverOf(item.path)
+                owned = nil
             end
-            cached = { none = true }
+            local depth, rise = 0, 0
+            if self.binding then depth, rise = self.binding.depth(r.w, r.h) end
             if image then
-                local depth, rise = 0, 0
-                if self.binding then depth, rise = self.binding.depth(r.w, r.h) end
                 local ok, scaled, dx, dy = pcall(scaledCover, image, r.w - depth, r.h - rise, self.grid.tolerance)
                 if ok and scaled then
                     cached = { bb = scaled, dx = dx, dy = dy, depth = depth, rise = rise }
                 end
                 if owned and scaled ~= image then image:free() end
             end
+            if not cached then
+                Hills = package.loaded.fern_hills or Hills or dofile(patch_dir .. "FernHills.lua")
+                cached = { none = true, dx = 0, dy = 0, depth = depth, rise = rise,
+                    bb = Hills.grid(item, info, r.w - depth, r.h - rise) }
+            end
+            cached.page = self.page
             self.cache[item.path] = cached
         end
         if cached and cached.bb then
@@ -270,7 +285,7 @@ function Grid:paintTo(bb, x, y)
             bb:blitFrom(cached.bb, cx, cy, cached.dx, cached.dy, cw, ch)
             -- Night mode inverts the whole screen: inverted once more, a cover keeps its
             -- colors, as on Home (KOReader's image widget does the same).
-            if self.night_covers and Screen.night_mode then bb:invertRect(cx, cy, cw, ch) end
+            if (self.night_covers or cached.none) and Screen.night_mode then bb:invertRect(cx, cy, cw, ch) end
             if binding then binding.front(bb, cx, cy, cw, ch, depth, rise) end
             item._fern_bounds = Geom:new{ x = cx, y = cy, w = cw, h = ch }
             self.has_cover = true
@@ -449,9 +464,8 @@ local function missingCovers(items, grid)
     return missing, manager
 end
 
--- The book sheet's Ignore cover / Unignore cover (coverbrowser) changes the cover setting and
--- updates Home's own list under the panel; the open folder keeps its scaled covers. Watch the
--- setting at its source so the open folder's tile follows. One wrapper, installed once.
+-- Watch Ignore cover and Ignore metadata at their source in Cover browser so
+-- the open folder follows the change. One wrapper, installed once.
 local open_folder -- forget(path) of the folder on screen, nil when none is open
 local function watchCoverSettings()
     local ok, bim = pcall(require, "bookinfomanager")
@@ -463,7 +477,9 @@ local function watchCoverSettings()
     local set = bim.setBookInfoProperties
     bim.setBookInfoProperties = function(self, path, props, ...)
         local result = set(self, path, props, ...)
-        if open_folder and type(props) == "table" and props.ignore_cover ~= nil then open_folder(path) end
+        if open_folder and type(props) == "table" and (props.ignore_cover ~= nil or props.ignore_meta ~= nil) then
+            open_folder(path, props.ignore_cover == nil)
+        end
         return result
     end
 end
@@ -729,7 +745,9 @@ function M.open(chooser, entry)
                     waiting[file] = nil
                     -- A page turn may already have painted the finished cover.
                     local cached = view and view.cache[file]
-                    if cached and cached.none and info.has_cover and not info.ignore_cover then
+                    if cached and cached.none and ((info.has_cover and not info.ignore_cover)
+                            or (not info.ignore_meta and (info.title or info.authors))) then
+                        cached.bb:free()
                         view.cache[file] = nil
                         if index and panel.visible then
                             UIManager:setDirty(panel, function()
@@ -804,16 +822,18 @@ function M.open(chooser, entry)
         if extract and bim.extractInBackground == hold then bim.extractInBackground = extract end
         if state.home_files then UIManager:nextTick(state.askForHome) end
     end
-    -- A cover setting changed for a book on the folder's page: its tile alone, as a late cover.
-    state.forget = function(file)
+    -- Invalidate kept covers on any page. Only a tile on the current page needs a refresh.
+    state.forget = function(file, metadata_only)
         local view = state.view
-        if manager._fern_folder ~= panel or not panel.visible or not view then return end
+        if manager._fern_folder ~= panel or not view then return end
+        local cached = view.cache[file]
+        if metadata_only and not (cached and cached.none) then return end
+        if cached and cached.bb then cached.bb:free() end
+        view.cache[file] = nil
+        if not panel.visible then return end
         local first, last = view:pageItems()
         for index = first, last do
             if view.items[index] and view.items[index].path == file then
-                local cached = view.cache[file]
-                if cached and cached.bb then cached.bb:free() end
-                view.cache[file] = nil
                 UIManager:setDirty(panel, function()
                     local now = view.cache[file]
                     return "ui", view:screenTile(index), now and now.bb and true or nil

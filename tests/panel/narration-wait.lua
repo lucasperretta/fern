@@ -1,4 +1,5 @@
 -- run-host:
+-- covers: patches/FernHills.lua
 -- covers: patches/FernExtensions.lua patches/FernLanguageTools.lua
 -- covers: patches/KoboMenuPanel.lua patches/kobo-menu-screens.lua patches/2-kobo-menu-panel.lua patches/FernWait.lua
 -- covers: patches/FernTextPage.lua patches/FernWindow.lua patches/FernNumber.lua patches/kobo-menu-plan.lua
