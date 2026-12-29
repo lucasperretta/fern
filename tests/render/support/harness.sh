@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the render tests. Not a test. Sourced with the test's own empty folder as $1.
 # The harness itself is tests/menu-render/ (see its README): it draws a scene with the real widgets in an ARM
 # virtual machine and leaves out/*.png and render.log in $KOBO_RENDER_OUT.
