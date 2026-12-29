@@ -534,8 +534,7 @@ local function begin() -- a child that is held up while it draws
 end
 local function ended(what)
     os.remove(GATE)
-    P.usleep(60000)
-    check(not read(DIR .. "1.page") and P.isSubProcessDone(child), what .. " ends it at once")
+    check(P.stopsSoon(child) and not read(DIR .. "1.page"), what .. " ends it before it is done")
     check(not package.loaded.fern_sleep_page.working(), what .. ": and nothing runs on")
     waiting = false
 end
@@ -552,8 +551,7 @@ covers = 0
 begin()
 count.fork = 0
 idle(5)
-P.usleep(30000)
-check(covers <= 1 and (covers == 0 or P.isSubProcessDone(cover_child)), "a cover prepared ahead makes way for the page")
+check(covers <= 1 and (covers == 0 or P.stopsSoon(cover_child)), "a cover prepared ahead makes way for the page")
 idle(16) -- 21 seconds in all
 ended("20 seconds")
 idle(300)

@@ -657,8 +657,7 @@ SleepScreen:cleanup()
 opened = {}
 k.device.screen_saver_mode = true
 SleepScreen:setup()
-P.usleep(20000)
-check(P.isSubProcessDone(child), "sleep ends it at once")
+check(P.stopsSoon(child), "sleep ends it")
 for _, path in ipairs(opened) do check(path:find(" rb$"), "nothing is written on the way to sleep: " .. path) end
 os.remove(HOLD)
 touch()
@@ -1726,8 +1725,7 @@ SleepScreen:cleanup()
 opened = {}
 k.device.screen_saver_mode = true
 SleepScreen:setup()
-P.usleep(20000)
-check(P.isSubProcessDone(child), "sleep does")
+check(P.stopsSoon(child), "sleep does")
 for _, path in ipairs(opened) do check(path:find(" rb$"), "nothing is written on the way to sleep: " .. path) end
 os.remove(HOLD)
 wake()

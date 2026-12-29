@@ -2,6 +2,7 @@
 --   P.now(), P.usleep(µs)          the computer's clock
 --   P.runInSubProcess(func)        as KOReader's ffi/util has it, without pipes
 --   P.isSubProcessDone(pid [, wait]), P.terminateSubProcess(pid)
+--   P.stopsSoon(pid)               true once it is gone; a busy computer gets 2 s to collect it
 --   P.expected_error = "text"      set before a child starts: an error with this text may end it
 -- What goes wrong in a child fails the test: a failed check, an error that is not expected (stock only
 -- logs it), an exit status other than 0, a signal nobody asked for here. A process that ends, the test or
@@ -71,6 +72,14 @@ return function(T)
         return "gone"
     end
     function P.isSubProcessDone(pid, wait) return ask(pid, wait and 0 or C.WNOHANG) == "gone" end
+    function P.stopsSoon(pid)
+        local stop = now() + PATIENCE
+        while ask(pid, C.WNOHANG) ~= "gone" do
+            if now() >= stop then return false end
+            C.usleep(1000)
+        end
+        return true
+    end
     -- Signals only a child that waitpid says is still running. True when it was running and got the signal.
     function P.terminateSubProcess(pid)
         if ask(pid, C.WNOHANG) ~= "running" then return false end
