@@ -410,6 +410,20 @@ local function idle(seconds)
     end
 end
 local function rest(seconds) touch(); idle(seconds) end
+-- The same while the service holds its answer: a child gets the real time it needs until its request is there.
+local function held(seconds)
+    local function sent()
+        local found = 0
+        for _, line in ipairs(lines(REQUESTS)) do if line:find("^POST") or line:find("^LOOK") then found = found + 1 end end
+        return found
+    end
+    local before = sent()
+    for _ = 1, seconds * 2 do
+        k.ui.advance(0.5)
+        local stop = P.now() + 5000000
+        while atWork() and sent() == before and P.now() < stop do P.usleep(500) end
+    end
+end
 local function later(seconds, count) -- the same, so many times after a while
     for _ = 1, count or 1 do started = started + seconds; rest(60) end
 end
@@ -636,7 +650,7 @@ local function underWay(change)
     check(not P.isSubProcessDone(child), "the request is under way")
 end
 local function collected(what)
-    check(P.isSubProcessDone(child), what .. ": no process is left")
+    check(P.stopsSoon(child), what .. ": no process is left")
     os.remove(HOLD)
 end
 underWay()
@@ -670,21 +684,19 @@ eq(asked() .. " " .. pictures(), "2 a", "after waking it is asked for again, onc
 underWay()
 connected = false
 k.ui.advance(2)
-P.usleep(20000)
 collected("Wi-Fi off")
 connected = true
 underWay()
 k.ui.advance(500)
-P.usleep(20000)
 collected("a run past its time")
 -- A cover whose requests always end early is not asked for without an end.
 forget()
 for _ = 1, 6 do
     write(HOLD, "x")
     touch()
-    for _ = 1, 60 do k.ui.advance(0.5); P.usleep(3000) end
+    held(30)
     Ai.sleep()
-    P.usleep(20000)
+    check(P.stopsSoon(child), "sleep ends each of them")
     os.remove(HOLD)
     k.ui.advance(3)
     startFern()
@@ -1746,10 +1758,10 @@ end
 local function cutCheck()
     write(HOLD, "x")
     touch()
-    for _ = 1, 50 do k.ui.advance(0.5); P.usleep(2000) end
+    held(25)
     opened = {}
     Ai.sleep()
-    P.usleep(20000)
+    check(P.stopsSoon(child), "sleep ends the check")
     for _, path in ipairs(opened) do check(path:find(" rb$"), "stopping writes nothing: " .. path) end
     os.remove(HOLD)
 end
