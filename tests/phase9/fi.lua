@@ -41,7 +41,8 @@ do
         out[0] = (size==2 and 0xC0 or 0xE0)+code
         return size
     end
-    ffi.loadlib = function(name) return name=="utf8proc" and lib or nil end
+    -- An error for any other, as for a missing one: after a nil the screen would draw with it on Linux.
+    ffi.loadlib = function(name) return name=="utf8proc" and lib or error("no library "..tostring(name)) end
 end
 local Search = dofile("patches/FernBookSearch.lua")
 local function run(query, pages, limit)
